@@ -229,6 +229,17 @@ class CallViewModel(
     val audioUnavailable: StateFlow<Boolean> = _audioUnavailable.asStateFlow()
 
     init {
+        // The node asks for a keyframe on this device's camera stream when its video resumes
+        // after edge held some (edge 45.3): the next frame is one, so nobody waits seconds for a picture.
+        session.keyframeWanted.onEach { stream ->
+            // Matched by stream id against this device's own streams: the camera, and a share.
+            val mine = (session.state.value as? ai.ciris.mobile.shared.calls.CallState.InCall)?.myStreamId
+            val sharing = (share?.state?.value as? ai.ciris.mobile.shared.calls.CallShare.State.Sharing)?.streamId
+            when (stream) {
+                mine -> camera?.requestKeyframe()
+                sharing -> shareVideo?.requestKeyframe()
+            }
+        }.launchIn(scope)
         // Audio follows the node's ready; a member's departure releases their slot.
         state.onEach { s ->
             if (s is CallState.InCall && s.ready && audio == null && !starting) {

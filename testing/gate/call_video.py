@@ -487,12 +487,18 @@ def ring_answered(caller: TestAutomationServer, callee: TestAutomationServer, *,
     return out
 
 
-def ring_declined(caller: TestAutomationServer, callee: TestAutomationServer, *, room: str) -> List[Check]:
+def ring_declined(caller: TestAutomationServer, callee: TestAutomationServer, *, room: str,
+                  parties: Tuple[Party, ...] = ()) -> List[Check]:
     """A second ring, declined: the caller is told, and no call is left ringing on the callee."""
     for who, d in (("caller", caller), ("callee", callee)):
         err = leave(d)
         if err:
             return [Check("ring-decline", FAIL, f"the {who} could not leave the first call: {err}; {screen_of(d)}")]
+    # A call joined while the first is still live on either node joins it and rings nobody:
+    # wait until neither node shows a leg before calling again.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and any(legs_joined(p, room) for p in parties):
+        time.sleep(2.0)
     # Leave returns to the room's chat: the second call starts from its Call button.
     if wait_tag(caller, lambda e: e.test_tag == "btn_chat_call", 20) is None:
         return [Check("ring-decline", FAIL, "the caller was not back in the room after leaving: "
@@ -609,7 +615,7 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
         checks += judge("leg-hears-peer", leg_seen, video_gated, server_version)
         checks += judge("peer-hears-leg", peer_seen, video_gated, server_version)
         if ringing:
-            checks += ring_declined(peer_drv, drv, room=v.room_id)
+            checks += ring_declined(peer_drv, drv, room=v.room_id, parties=(local, remote))
         for d in (drv, peer_drv):
             try:
                 if "btn_call_leave" in d.tags():

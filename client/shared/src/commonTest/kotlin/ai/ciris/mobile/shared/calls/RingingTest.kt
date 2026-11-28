@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -320,6 +321,20 @@ class RingingTest {
         t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-bob","person":"bob-person"}"""))
         runCurrent()
         assertEquals(setOf("native-bob"), assertIs<CallState.InCall>(s.state.value).attendees.keys)
+    }
+
+    /** Edge 45.3 via CIRISServer 0.5.255: `keyframe_wanted {stream_id}` on the socket carrying the stream. */
+    @Test fun aKeyframeRequestReachesTheSession() = runTest {
+        val t = FakeCall()
+        val s = CallSession("r", t, backgroundScope)
+        val asked = mutableListOf<String>()
+        backgroundScope.launch { s.keyframeWanted.collect { asked += it } }
+        s.join(video = true); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"keyframe_wanted","stream_id":"${"ab".repeat(32)}"}"""))
+        runCurrent()
+        assertEquals(listOf("ab".repeat(32)), asked)
+        // Not state: the call is unchanged by it.
+        assertIs<CallState.InCall>(s.state.value)
     }
 
     @Test fun anUnknownRungStateIsOther() {

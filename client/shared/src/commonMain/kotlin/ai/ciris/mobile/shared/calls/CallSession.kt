@@ -118,6 +118,12 @@ class CallSession(
                 alert = answer.alert,
             )
             myNode = answer.inCall?.meNode
+            PlatformLogger.i(
+                TAG,
+                "[join] tiles=${answer.let(::tilesOf).keys} in_call=" + (answer.inCall?.let { ic ->
+                    "me=${ic.meNode}/${ic.mePerson} people=" + ic.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" }
+                } ?: "-") + " attendee_people=${answer.attendeePeople}",
+            )
             reader = scope.launch { s.incoming.collect { onMessage(it) } }
         }
     }
@@ -204,7 +210,15 @@ class CallSession(
         }
     }
 
+    private val _keyframeWanted = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Stream ids (hex) the node asked for a keyframe on: this device's camera, if it is that stream. */
+    val keyframeWanted: kotlinx.coroutines.flow.SharedFlow<String> = _keyframeWanted
+
     private fun onEvent(event: CallEvent) {
+        if (event is CallEvent.KeyframeWanted) {
+            _keyframeWanted.tryEmit(event.streamId)
+            return
+        }
         if (event is CallEvent.CallEnded) {
             // Before the socket closes: the event names why; the close reason only repeats it.
             PlatformLogger.i(TAG, "[ended] ended=${event.ended} reason_id=${event.reasonId ?: "-"}")
@@ -221,8 +235,11 @@ class CallSession(
             when (event) {
                 is CallEvent.Ready -> call.copy(ready = true, frameBudgetBytes = event.frameBudgetBytes, fragmenting = event.fragmenting)
                 // This device's own attendance is not a tile: you are not someone else in the call.
-                is CallEvent.AttendeeJoined -> if (event.member == myNode) call else
-                    call.copy(attendees = call.attendees - (event.person ?: "") + (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = event.person)))
+                is CallEvent.AttendeeJoined -> if (event.member == myNode) call.also {
+                    PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}: this device, no tile")
+                } else call.also {
+                    PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}")
+                }.copy(attendees = call.attendees - (event.person ?: "") + (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = event.person)))
                 is CallEvent.AttendeeLeft ->
                     call.copy(
                         attendees = call.attendees - event.member,
@@ -289,6 +306,7 @@ class CallSession(
                     PlatformLogger.i(TAG, "[ring] no answer why=${event.why}")
                     call.copy(noAnswer = event.why)
                 }
+                is CallEvent.KeyframeWanted -> call // handled before this: not state
                 is CallEvent.StreamReplaced -> {
                     val prior = call.attendees[event.member] ?: Attendee(event.member)
                     call.copy(attendees = call.attendees + (event.member to prior.copy(streamId = streamIdBytes(event.newStreamId))))
@@ -619,6 +637,13 @@ sealed interface CallEvent {
     data class Rung(val members: List<RungMember>) : CallEvent
     data class Declined(val member: String, val person: String?, val reason: String) : CallEvent
     data class NoAnswerEvent(val why: NoAnswer) : CallEvent
+    /**
+     * Send a keyframe next on [streamId] (edge 45.3 via CIRISServer 0.5.255): this device's
+     * video resumed after edge held or dropped some, and receivers need a picture to start
+     * from. At most once a second per stream, always on the main call socket, a share's too:
+     * the share socket carries frames only (CIRISServer, 2026-11-28).
+     */
+    data class KeyframeWanted(val streamId: String) : CallEvent
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -730,6 +755,7 @@ sealed interface CallEvent {
                     },
                 )
                 "declined" -> str("member")?.let { Declined(it, str("person"), str("reason") ?: "declined") }
+                "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it) }
                 "no_answer" -> NoAnswerEvent(if (str("why") == "timeout") NoAnswer.TIMEOUT else NoAnswer.DECLINED)
                 else -> null
             }
