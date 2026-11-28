@@ -882,10 +882,16 @@ private fun trustChips(canonical: Boolean, trust: PeerTrustState, tag: String? =
     add(ChipSpec(trustLabel(trust), tag = tag, tone = trust.reading().second))
 }
 
+/**
+ * The node's own stance on this contact's KEY (`x_private:trust_state`), in words that
+ * say so. "Trusted" on a person's row read as "I trust this person", and a contact is not
+ * a trust edge: "trust" in a person's face means a row in their trust set (CC,
+ * 2026-11-27). The network screens keep their transport words.
+ */
 @Composable
 private fun trustLabel(trust: PeerTrustState): String = when (trust) {
-    PeerTrustState.TRUSTED -> localizedString("mobile.contacts_trust_trusted")
-    PeerTrustState.UNTRUSTED -> localizedString("mobile.contacts_trust_untrusted")
-    PeerTrustState.BLOCKED -> localizedString("mobile.contacts_trust_blocked")
-    PeerTrustState.UNKNOWN -> localizedString("mobile.contacts_trust_unknown")
+    PeerTrustState.TRUSTED -> localizedString("mobile.contacts_key_accepted")
+    PeerTrustState.UNTRUSTED -> localizedString("mobile.contacts_key_not_accepted")
+    PeerTrustState.BLOCKED -> localizedString("mobile.contacts_key_blocked")
+    PeerTrustState.UNKNOWN -> localizedString("mobile.contacts_key_undecided")
 }

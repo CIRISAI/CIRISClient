@@ -68,6 +68,15 @@ class CallViewModel(
 ) {
     private val transportRef: CallTransport = transport(scope)
     val session = CallSession(room, transportRef, scope)
+
+    private val _reach = MutableStateFlow<List<ai.ciris.mobile.shared.calls.ReachMember>?>(null)
+    /** How reachable the room's other people are before this device calls (CIRISServer 0.5.255); null until read, or where the node has none. */
+    val reach: StateFlow<List<ai.ciris.mobile.shared.calls.ReachMember>?> = _reach
+
+    /** Read once when the call screen opens, before any choice is made. */
+    fun loadReach() {
+        scope.launch { _reach.value = runCatching { transportRef.reach(room) }.getOrNull() }
+    }
     val state: StateFlow<CallState> = session.state
 
     private val _relayChoice = MutableStateFlow(RelayChoice.Choice())

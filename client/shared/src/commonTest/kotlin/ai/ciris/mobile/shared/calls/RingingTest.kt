@@ -371,6 +371,32 @@ class RingingTest {
         assertEquals(listOf("native-bob", "native-cat"), CallSession.tilesFor(call).map { it.member })
     }
 
+    // ── Reach before calling (CIRISServer 0.5.255 + edge 45.3, plan 2.3) ──
+
+    @Test fun theVectorsReachParses() {
+        val r = ReachMember.parseList(obj("""{"reach":{"view":"this_node","members":[{"member":"bob-person-user-n7utwedh3z",
+            "person":"bob-person-user-n7utwedh3z","nodes":["native-bob-v5lo2uulck"],"in_call":false,
+            "last_heard_ms_ago":412000,"reachable_now":null,"reach_state":"unknown"}]}}"""))
+        assertEquals(listOf(ReachMember("bob-person-user-n7utwedh3z", listOf("native-bob-v5lo2uulck"), false, 412000, null, "unknown")), r)
+        assertNull(ReachMember.parseList(obj("""{"joined":{}}""")))
+    }
+
+    private fun reach(now: Boolean?, ago: Long?, inCall: Boolean = false) = ReachMember("p", emptyList(), inCall, ago, now, null)
+
+    @Test fun eachReachSaysOneSentence() {
+        assertEquals("mobile.call_reach_in_call" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 5, inCall = true)))
+        assertEquals("mobile.call_reach_now" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(true, 412000)))
+        // Francesco's node, off the network for days: said before the call, not after it.
+        assertEquals("mobile.call_reach_not_now_heard_days" to 5L,
+            ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 5L * 86_400_000)))
+        assertEquals("mobile.call_reach_heard_min" to 6L, ai.ciris.mobile.shared.ui.screens.reachLine(reach(null, 412000)))
+        // A day and a half is hours, so "days" is never one.
+        assertEquals("mobile.call_reach_not_now_heard_hours" to 36L,
+            ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 36L * 3_600_000)))
+        assertEquals("mobile.call_reach_not_now" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, null)))
+        assertEquals("mobile.call_reach_unknown" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(null, null)))
+    }
+
     @Test fun anUnknownRungStateIsOther() {
         assertEquals(RungState.OTHER, RungState.of("teleported"))
     }

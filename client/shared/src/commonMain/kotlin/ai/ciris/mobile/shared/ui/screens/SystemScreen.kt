@@ -79,7 +79,9 @@ fun SystemScreen(
      * an un-wired caller renders "still asking" rather than a fabricated
      * healthy zero — the collapse this whole surface exists to prevent.
      */
-    nodeState: NodeStateReadout = NodeStateReadout.Loading
+    nodeState: NodeStateReadout = NodeStateReadout.Loading,
+    /** This install's versions and its upgrade (plan 2.6), shown where an agent says (CIRISAgent 2.24). */
+    install: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -143,6 +145,7 @@ fun SystemScreen(
             item {
                 NodeStateSection(nodeState)
             }
+            install?.let { item { it() } }
 
             if (isLoading && systemData.health == null) {
                 item {

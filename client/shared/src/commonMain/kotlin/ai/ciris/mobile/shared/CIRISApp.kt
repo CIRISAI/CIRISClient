@@ -4412,6 +4412,14 @@ fun CIRISApp(
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
                 SystemScreen(
+                    install = if (clientMode?.isAgent == true) {
+                        {
+                            ai.ciris.mobile.shared.ui.screens.InstallCard(
+                                load = { apiClient.installInfo() },
+                                run = { argv -> ai.ciris.mobile.shared.platform.runUpgrade(argv) },
+                            )
+                        }
+                    } else null,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.

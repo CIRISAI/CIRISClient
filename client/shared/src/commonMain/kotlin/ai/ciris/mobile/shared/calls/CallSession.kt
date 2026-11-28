@@ -869,6 +869,8 @@ interface CallTransport {
     suspend fun join(room: String, video: Boolean, relay: Boolean?): CallJoinAnswer = join(room, video)
     /** With the opener's [alert] (CIRISServer 0.5.255); a transport that cannot say it leaves it to the node. */
     suspend fun join(room: String, video: Boolean, relay: Boolean?, alert: CallAlert?): CallJoinAnswer = join(room, video, relay)
+    /** `GET /v1/chat/{room}/call`'s `reach`, before joining (CIRISServer 0.5.255); null where the node has none. */
+    suspend fun reach(room: String): List<ReachMember>? = null
     suspend fun leave(room: String)
 
     /** POST …/call/relay `{relay}`: switch relaying live. A node without the route refuses by name. */
@@ -1051,3 +1053,38 @@ data class InCallPeople(val meNode: String?, val mePerson: String?, val people: 
 }
 
 data class InCallPerson(val person: String, val nodes: List<String>, val connected: Boolean)
+
+/**
+ * How reachable one other person in the room is, as this node sees it (CIRISServer
+ * 0.5.255 `reach.members[]`, edge 45.3 peer_reach): [reachableNow] true for a live link
+ * or a path to dial, false for none, null when the node could not tell.
+ */
+data class ReachMember(
+    val person: String,
+    val nodes: List<String>,
+    val inCall: Boolean,
+    val lastHeardMsAgo: Long?,
+    val reachableNow: Boolean?,
+    val reachState: String?,
+) {
+    companion object {
+        /** The `reach` object, at the top level or under `joined`; null when absent. */
+        fun parseList(o: JsonObject): List<ReachMember>? {
+            val reach = (o["reach"] ?: (o["joined"] as? JsonObject)?.get("reach")) as? JsonObject ?: return null
+            return (reach["members"] as? JsonArray).orEmpty().mapNotNull { e ->
+                val m = e as? JsonObject ?: return@mapNotNull null
+                fun str(k: String) = (m[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                fun bool(k: String) = (m[k] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull()
+                val person = str("person") ?: str("member") ?: return@mapNotNull null
+                ReachMember(
+                    person = person,
+                    nodes = (m["nodes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull },
+                    inCall = bool("in_call") ?: false,
+                    lastHeardMsAgo = (m["last_heard_ms_ago"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull,
+                    reachableNow = bool("reachable_now"),
+                    reachState = str("reach_state"),
+                )
+            }
+        }
+    }
+}

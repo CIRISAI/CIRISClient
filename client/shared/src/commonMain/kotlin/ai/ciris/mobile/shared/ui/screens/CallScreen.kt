@@ -118,6 +118,7 @@ fun CallScreen(
         ) {
             when (val s = state) {
                 null -> {
+                    call?.let { ReachLines(it, nameOf) }
                     CallChoice(onChoose = { advance(it, emptySet()) })
                     if (alertOffered) AlertChoice(alert, onChoose = { alert = it })
                 }
@@ -837,4 +838,41 @@ private fun NoAnswerLine(why: ai.ciris.mobile.shared.calls.NoAnswer) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.testable("txt_call_no_answer", why.name.lowercase()),
     )
+}
+
+/**
+ * Before calling: whether each other person in the room can be reached now, and when
+ * they were last heard from (CIRISServer 0.5.255 `reach`, plan item 2.3). A call to
+ * someone whose node has been off the network for days should say so before it rings,
+ * not after it has looked open for a minute.
+ */
+@Composable
+private fun ReachLines(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, nameOf: (String) -> String?) {
+    androidx.compose.runtime.LaunchedEffect(call) { call.loadReach() }
+    val reach by call.reach.collectAsState()
+    reach?.sortedBy { it.person }?.forEach { m ->
+        val who = nameOf(m.person) ?: localizedString("mobile.call_someone")
+        val (key, n) = reachLine(m)
+        Text(
+            if (n != null) localizedString(key, mapOf("who" to who, "n" to n.toString())) else localizedString(key, "who", who),
+            color = if (m.reachableNow == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("row_call_reach_${m.person}", m.reachState ?: (m.reachableNow?.toString() ?: "unknown")),
+        )
+    }
+}
+
+/** The one sentence for a person's reach, and its number if it has one. Every key is a literal, so each is checked. */
+internal fun reachLine(m: ai.ciris.mobile.shared.calls.ReachMember): Pair<String, Long?> {
+    if (m.inCall) return "mobile.call_reach_in_call" to null
+    if (m.reachableNow == true) return "mobile.call_reach_now" to null
+    val ago = m.lastHeardMsAgo
+    val notNow = m.reachableNow == false
+    return when {
+        ago == null -> (if (notNow) "mobile.call_reach_not_now" else "mobile.call_reach_unknown") to null
+        ago < 60_000 -> (if (notNow) "mobile.call_reach_not_now_heard_just_now" else "mobile.call_reach_heard_just_now") to null
+        ago < 3_600_000 -> (if (notNow) "mobile.call_reach_not_now_heard_min" else "mobile.call_reach_heard_min") to ago / 60_000
+        // Hours up to two days, so "days" is never one.
+        ago < 172_800_000 -> (if (notNow) "mobile.call_reach_not_now_heard_hours" else "mobile.call_reach_heard_hours") to ago / 3_600_000
+        else -> (if (notNow) "mobile.call_reach_not_now_heard_days" else "mobile.call_reach_heard_days") to ago / 86_400_000
+    }
 }
