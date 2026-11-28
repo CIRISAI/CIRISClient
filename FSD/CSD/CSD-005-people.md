@@ -80,7 +80,7 @@ fields:
     use: display-only
     type: "enum[trusted,untrusted,blocked,unknown]"
     example: "trusted"
-    renders: "a chip on the row: Trusted / Untrusted / Blocked / Unknown — tagged per row (PeopleTags.rowTrust) so the state is readable without opening the receipt"
+    renders: "a chip on the row naming this node's stance on the contact's KEY: Key accepted / Key not accepted / Blocked / Key not decided — never 'trusted', because a contact is not a trust edge (CC, 2026-11-27); tagged per row (PeopleTags.rowTrust) so the state is readable without opening the receipt"
     tag: "contacts_row_trust_*"
   - ceg: x_private:contact_input
     use: emit
@@ -276,7 +276,9 @@ expect:
 Scan instead of paste: `btn_scan_contact_code` fills `input_contacts_add_key`
 and does not submit; `btn_contacts_add_submit` is still the act.
 
-Every row carries its trust state as a chip:
+Every row carries the node's stance on that contact's key as a chip. It never says
+"trusted": a contact is not a trust edge, and "trust" on a person's row means a row in
+their trust set (CC, 2026-11-27).
 
 ```yaml
 expect:

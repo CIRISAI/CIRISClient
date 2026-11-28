@@ -91,7 +91,10 @@ fun CallScreen(
         if (answer != null && state == null) advance(answer, emptySet())
     }
 
+    val inCall = call?.state?.collectAsState()?.value is ai.ciris.mobile.shared.calls.CallState.InCall &&
+        state is CallPermissionState.Ready
     Scaffold(
+        bottomBar = { if (inCall && call != null) CallControls(call, onBack) },
         topBar = {
             ScreenTopBar(
                 title = { Text(roomLabel.ifBlank { localizedString("mobile.call_title") }) },
@@ -115,6 +118,7 @@ fun CallScreen(
         ) {
             when (val s = state) {
                 null -> {
+                    call?.let { ReachLines(it, nameOf) }
                     CallChoice(onChoose = { advance(it, emptySet()) })
                     if (alertOffered) AlertChoice(alert, onChoose = { alert = it })
                 }
@@ -465,7 +469,8 @@ private fun LiveCall(
                     if (isShare) Text(localizedString("mobile.call_someones_screen", "who", owner))
                 }
             }
-            if (s.attendees.isEmpty()) {
+            val tiles = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s)
+            if (tiles.isEmpty()) {
                 Text(localizedString("mobile.call_alone"), modifier = Modifier.testable("state_call_alone"))
             }
             RungLines(s, nameOf)
@@ -474,8 +479,8 @@ private fun LiveCall(
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 while (true) { kotlinx.coroutines.delay(500); tick++ }
             }
-            Column(modifier = Modifier.testable("card_call_tiles", s.attendees.size.toString())) {
-                s.attendees.values.sortedBy { it.member }.forEach { a ->
+            Column(modifier = Modifier.testable("card_call_tiles", tiles.size.toString())) {
+                tiles.forEach { a ->
                     val heard = call.heard(a.member).also { tick }
                     val who = a.person?.let { nameOf(it) ?: localizedString("mobile.call_someone") }
                         ?: localizedString("mobile.call_someone")
@@ -539,23 +544,39 @@ private fun LiveCall(
                     modifier = Modifier.testable("row_call_departed_$member", reason.wire),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                val cameraOff by call.cameraOff.collectAsState()
-                if (!videoUnavailable) {
-                    OutlinedButton(
-                        onClick = { call.setCameraOff(!cameraOff) },
-                        modifier = Modifier.weight(1f).testableClickable("btn_call_camera") { call.setCameraOff(!cameraOff) },
-                    ) { Text(localizedString(if (cameraOff) "mobile.call_camera_on" else "mobile.call_camera_off")) }
-                }
+        }
+    }
+}
+
+/**
+ * Camera, mute and Leave, in the screen's bottom bar while in a call: always on screen,
+ * however long the call's content grows (the two-node ring run found Leave scrolled
+ * out of reach behind extra tiles).
+ */
+@Composable
+private fun CallControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, onBack: () -> Unit) {
+    val muted by call.muted.collectAsState()
+    val videoUnavailable by call.videoUnavailable.collectAsState()
+    val cameraOff by call.cameraOff.collectAsState()
+    androidx.compose.material3.Surface(tonalElevation = 3.dp) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testable("card_call_controls"),
+        ) {
+            if (!videoUnavailable) {
                 OutlinedButton(
-                    onClick = { call.setMuted(!muted) },
-                    modifier = Modifier.weight(1f).testableClickable("btn_call_mute") { call.setMuted(!muted) },
-                ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
-                Button(
-                    onClick = { call.leave(); onBack() },
-                    modifier = Modifier.weight(1f).testableClickable("btn_call_leave") { call.leave(); onBack() },
-                ) { Text(localizedString("mobile.call_leave")) }
+                    onClick = { call.setCameraOff(!cameraOff) },
+                    modifier = Modifier.weight(1f).testableClickable("btn_call_camera") { call.setCameraOff(!cameraOff) },
+                ) { Text(localizedString(if (cameraOff) "mobile.call_camera_on" else "mobile.call_camera_off")) }
             }
+            OutlinedButton(
+                onClick = { call.setMuted(!muted) },
+                modifier = Modifier.weight(1f).testableClickable("btn_call_mute") { call.setMuted(!muted) },
+            ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
+            Button(
+                onClick = { call.leave(); onBack() },
+                modifier = Modifier.weight(1f).testableClickable("btn_call_leave") { call.leave(); onBack() },
+            ) { Text(localizedString("mobile.call_leave")) }
         }
     }
 }
@@ -785,7 +806,10 @@ private fun MediaPathPanel(
  */
 @Composable
 private fun RungLines(s: ai.ciris.mobile.shared.calls.CallState.InCall, nameOf: (String) -> String?) {
-    val joined = s.attendees.values.mapNotNull { it.person }.toSet() + s.attendees.keys
+    // Someone is in the call when a leg to them is up or their node's media arrives, not
+    // because the attendance record still lists them (it keeps the last minute's).
+    val joined = (s.people?.filter { it.connected }?.map { it.person }.orEmpty() +
+        s.attendees.values.filter { it.streamId != null }.mapNotNull { it.person }).toSet()
     s.rung.filterKeys { it !in joined }.toList().sortedBy { it.first }.forEach { (person, state) ->
         val key = when (state) {
             ai.ciris.mobile.shared.calls.RungState.RINGING -> "mobile.call_rung_ringing"
@@ -817,4 +841,41 @@ private fun NoAnswerLine(why: ai.ciris.mobile.shared.calls.NoAnswer) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.testable("txt_call_no_answer", why.name.lowercase()),
     )
+}
+
+/**
+ * Before calling: whether each other person in the room can be reached now, and when
+ * they were last heard from (CIRISServer 0.5.255 `reach`, plan item 2.3). A call to
+ * someone whose node has been off the network for days should say so before it rings,
+ * not after it has looked open for a minute.
+ */
+@Composable
+private fun ReachLines(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, nameOf: (String) -> String?) {
+    androidx.compose.runtime.LaunchedEffect(call) { call.loadReach() }
+    val reach by call.reach.collectAsState()
+    reach?.sortedBy { it.person }?.forEach { m ->
+        val who = nameOf(m.person) ?: localizedString("mobile.call_someone")
+        val (key, n) = reachLine(m)
+        Text(
+            if (n != null) localizedString(key, mapOf("who" to who, "n" to n.toString())) else localizedString(key, "who", who),
+            color = if (m.reachableNow == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("row_call_reach_${m.person}", m.reachState ?: (m.reachableNow?.toString() ?: "unknown")),
+        )
+    }
+}
+
+/** The one sentence for a person's reach, and its number if it has one. Every key is a literal, so each is checked. */
+internal fun reachLine(m: ai.ciris.mobile.shared.calls.ReachMember): Pair<String, Long?> {
+    if (m.inCall) return "mobile.call_reach_in_call" to null
+    if (m.reachableNow == true) return "mobile.call_reach_now" to null
+    val ago = m.lastHeardMsAgo
+    val notNow = m.reachableNow == false
+    return when {
+        ago == null -> (if (notNow) "mobile.call_reach_not_now" else "mobile.call_reach_unknown") to null
+        ago < 60_000 -> (if (notNow) "mobile.call_reach_not_now_heard_just_now" else "mobile.call_reach_heard_just_now") to null
+        ago < 3_600_000 -> (if (notNow) "mobile.call_reach_not_now_heard_min" else "mobile.call_reach_heard_min") to ago / 60_000
+        // Hours up to two days, so "days" is never one.
+        ago < 172_800_000 -> (if (notNow) "mobile.call_reach_not_now_heard_hours" else "mobile.call_reach_heard_hours") to ago / 3_600_000
+        else -> (if (notNow) "mobile.call_reach_not_now_heard_days" else "mobile.call_reach_heard_days") to ago / 86_400_000
+    }
 }

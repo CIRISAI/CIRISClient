@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -251,6 +252,157 @@ class RingingTest {
         ))
         runCurrent()
         assertEquals(mapOf("bob" to RungState.NOTIFIED), assertIs<CallState.InCall>(s.state.value).rung)
+    }
+
+    // ── Tiles: one per other person's node, never you (CIRISServer 0.5.255 `in_call`) ──
+
+    /** The two-node ring run: three tiles in a two-person call, two of them persons from the attendance record. */
+    @Test fun theAttendanceRecordIsNotTheTiles() {
+        val a = CallJoinAnswer.parse(obj("""{"call_id":"c","attendees":["bob-person","me-person","native-bob"],
+            "in_call":{"me":{"node":"native-me","person":"me-person"},
+                       "people":[{"person":"bob-person","nodes":["native-bob"],"connected":true}]}}"""))
+        val tiles = CallSession.tilesOf(a)
+        assertEquals(setOf("native-bob"), tiles.keys)
+        assertEquals("bob-person", tiles["native-bob"]?.person)
+        assertEquals("native-me", a.inCall?.meNode)
+    }
+
+    /** CIRISServer 0.5.255 vectors, events.in_call_example (fe941545). */
+    @Test fun theVectorsInCallParses() {
+        val a = CallJoinAnswer.parse(obj("""{"call_id":"c","in_call":{"me":{"node":"native-alice-ubcv3slgha",
+            "person":"alice-person-user-dep4jeokqy"},"people":[{"person":"bob-person-user-n7utwedh3z",
+            "nodes":["native-bob-v5lo2uulck"],"connected":true}]}}"""))
+        assertEquals(InCallPeople("native-alice-ubcv3slgha", "alice-person-user-dep4jeokqy",
+            listOf(InCallPerson("bob-person-user-n7utwedh3z", listOf("native-bob-v5lo2uulck"), true))), a.inCall)
+        // GET call state carries it under `joined`.
+        assertEquals("native-alice-ubcv3slgha",
+            CallJoinAnswer.parse(obj("""{"joined":{"in_call":{"me":{"node":"native-alice-ubcv3slgha"},"people":[]}}}""")).inCall?.meNode)
+    }
+
+    @Test fun someoneNotYetSeenIsATileUntilTheirNodeJoins() = runTest {
+        val t = object : CallTransport {
+            val socket = FakeSocket()
+            override suspend fun join(room: String, video: Boolean) = CallJoinAnswer(
+                "c1", "s-me", 1, 244, null, emptyList(),
+                inCall = InCallPeople("native-me", "me-person", listOf(InCallPerson("bob-person", emptyList(), false))),
+            )
+            override suspend fun leave(room: String) = Unit
+            override suspend fun openFrames(room: String): CallSocket = socket
+        }
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        assertEquals(setOf("bob-person"), assertIs<CallState.InCall>(s.state.value).attendees.keys)
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-bob","person":"bob-person"}"""))
+        runCurrent()
+        assertEquals(setOf("native-bob"), assertIs<CallState.InCall>(s.state.value).attendees.keys)
+    }
+
+    @Test fun beforeInCallTheAttendeeNodesAreTheTiles() {
+        val a = CallJoinAnswer.parse(obj("""{"call_id":"c","attendees":["bob-person","me-person"],
+            "attendee_people":[{"member":"native-bob","person":"bob-person"}]}"""))
+        assertEquals(setOf("native-bob"), CallSession.tilesOf(a).keys)
+    }
+
+    private class InCallTransport : CallTransport {
+        val socket = FakeSocket()
+        override suspend fun join(room: String, video: Boolean) = CallJoinAnswer(
+            "c1", "s-me", 1, 244, null, listOf("me-person"),
+            inCall = InCallPeople("native-me", "me-person", emptyList()),
+        )
+        override suspend fun leave(room: String) = Unit
+        override suspend fun openFrames(room: String): CallSocket = socket
+    }
+
+    @Test fun yourOwnAttendanceIsNeverATile() = runTest {
+        val t = InCallTransport()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-me","person":"me-person"}"""))
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-bob","person":"bob-person"}"""))
+        runCurrent()
+        assertEquals(setOf("native-bob"), assertIs<CallState.InCall>(s.state.value).attendees.keys)
+    }
+
+    /** Edge 45.3 via CIRISServer 0.5.255: `keyframe_wanted {stream_id}` on the socket carrying the stream. */
+    @Test fun aKeyframeRequestReachesTheSession() = runTest {
+        val t = FakeCall()
+        val s = CallSession("r", t, backgroundScope)
+        val asked = mutableListOf<String>()
+        backgroundScope.launch { s.keyframeWanted.collect { asked += it } }
+        s.join(video = true); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"keyframe_wanted","stream_id":"${"ab".repeat(32)}"}"""))
+        runCurrent()
+        assertEquals(listOf("ab".repeat(32)), asked)
+        // Not state: the call is unchanged by it.
+        assertIs<CallState.InCall>(s.state.value)
+    }
+
+    /**
+     * The two-node run on 0.5.255 fe941545: attendee_joined names the PERSON, the media's
+     * publisher is the NODE. One tile per person, carrying that node's media.
+     */
+    @Test fun onePersonIsOneTileWhateverKeysArrive() = runTest {
+        val t = FakeCall()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"bob-person","person":"bob-person"}"""))
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"in_call","me":{"node":"native-me","person":"me-person"},
+            "people":[{"person":"bob-person","nodes":["native-bob"],"connected":true}]}"""))
+        runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Binary(CallFrames.encode(
+            ReceivedFrame(CallFrames.CODEC_OPAQUE, Layer.BASE, "native-bob", ByteArray(32) { 1 }, 1uL, 1uL, byteArrayOf(0x78)),
+        )))
+        runCurrent()
+        val tiles = CallSession.tilesFor(assertIs<CallState.InCall>(s.state.value))
+        assertEquals(listOf("native-bob"), tiles.map { it.member })
+        assertEquals("bob-person", tiles.single().person)
+    }
+
+    @Test fun someoneWhoseNodeIsNotYetHeardIsStillATile() {
+        val call = CallState.InCall("c", "s", 1, 244, null, attendees = emptyMap(),
+            people = listOf(InCallPerson("bob-person", emptyList(), false)))
+        assertEquals(listOf("bob-person"), CallSession.tilesFor(call).map { it.member })
+    }
+
+    /** 0.5.255 d5db8ffd: a decliner stays in in_call for a minute with no node; they are not "connecting". */
+    @Test fun someoneWhoDeclinedIsNoTile() {
+        val call = CallState.InCall("c", "s", 1, 244, null, attendees = emptyMap(),
+            people = listOf(InCallPerson("bob-person", emptyList(), false)),
+            rung = mapOf("bob-person" to RungState.DECLINED))
+        assertTrue(CallSession.tilesFor(call).isEmpty())
+    }
+
+    @Test fun mediaFromANodeNoPersonListsYetIsNotHidden() {
+        val call = CallState.InCall("c", "s", 1, 244, null,
+            attendees = mapOf("native-cat" to Attendee("native-cat")),
+            people = listOf(InCallPerson("bob-person", listOf("native-bob"), true)))
+        assertEquals(listOf("native-bob", "native-cat"), CallSession.tilesFor(call).map { it.member })
+    }
+
+    // ── Reach before calling (CIRISServer 0.5.255 + edge 45.3, plan 2.3) ──
+
+    @Test fun theVectorsReachParses() {
+        val r = ReachMember.parseList(obj("""{"reach":{"view":"this_node","members":[{"member":"bob-person-user-n7utwedh3z",
+            "person":"bob-person-user-n7utwedh3z","nodes":["native-bob-v5lo2uulck"],"in_call":false,
+            "last_heard_ms_ago":412000,"reachable_now":null,"reach_state":"unknown"}]}}"""))
+        assertEquals(listOf(ReachMember("bob-person-user-n7utwedh3z", listOf("native-bob-v5lo2uulck"), false, 412000, null, "unknown")), r)
+        assertNull(ReachMember.parseList(obj("""{"joined":{}}""")))
+    }
+
+    private fun reach(now: Boolean?, ago: Long?, inCall: Boolean = false) = ReachMember("p", emptyList(), inCall, ago, now, null)
+
+    @Test fun eachReachSaysOneSentence() {
+        assertEquals("mobile.call_reach_in_call" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 5, inCall = true)))
+        assertEquals("mobile.call_reach_now" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(true, 412000)))
+        // Francesco's node, off the network for days: said before the call, not after it.
+        assertEquals("mobile.call_reach_not_now_heard_days" to 5L,
+            ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 5L * 86_400_000)))
+        assertEquals("mobile.call_reach_heard_min" to 6L, ai.ciris.mobile.shared.ui.screens.reachLine(reach(null, 412000)))
+        // A day and a half is hours, so "days" is never one.
+        assertEquals("mobile.call_reach_not_now_heard_hours" to 36L,
+            ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, 36L * 3_600_000)))
+        assertEquals("mobile.call_reach_not_now" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(false, null)))
+        assertEquals("mobile.call_reach_unknown" to null, ai.ciris.mobile.shared.ui.screens.reachLine(reach(null, null)))
     }
 
     @Test fun anUnknownRungStateIsOther() {

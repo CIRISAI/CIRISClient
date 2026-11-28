@@ -967,6 +967,26 @@ class CIRISApiClient internal constructor(
      * answers the same path with its own 0.x version, and ciris-agent releases
      * are 2.x, so anything below 2.0 is not taken as an agent version.
      */
+    /**
+     * The agent's `install` block from its health (CIRISAgent 2.24), sent signed in so the
+     * executable and the upgrade command come too. Null from a node, an older agent, or on failure.
+     */
+    suspend fun installInfo(): ai.ciris.mobile.shared.models.InstallInfo? {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$baseUrl/v1/system/health") { authHeader()?.let { header("Authorization", it) } }
+            if (response.status.value !in 200..299) null
+            else (Json.parseToJsonElement(response.bodyAsText()) as? JsonObject)?.let {
+                ai.ciris.mobile.shared.models.InstallInfo.fromHealth(it)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            client.close()
+        }
+    }
+
     private suspend fun agentVersionOrNull(client: io.ktor.client.HttpClient): String? = try {
         val response = client.get("$baseUrl/v1/system/health")
         if (response.status.value !in 200..299) null else {
@@ -2302,6 +2322,21 @@ class CIRISApiClient internal constructor(
         }
 
         override suspend fun leave(room: String) = leave(room, ai.ciris.mobile.shared.calls.LeaveReason.LEFT)
+
+        override suspend fun reach(room: String): List<ai.ciris.mobile.shared.calls.ReachMember>? {
+            val client = federationHttpClient()
+            try {
+                val response = client.get("$nodeUrl${callPath(room)}") { authHeader()?.let { header("Authorization", it) } }
+                if (!response.status.isSuccess()) return null
+                val o = jsonConfig.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+                return ai.ciris.mobile.shared.calls.ReachMember.parseList(o)
+            } catch (e: Exception) {
+                logInfo("callReach", "no reach: ${e.message?.take(120)}")
+                return null
+            } finally {
+                client.close()
+            }
+        }
 
         override suspend fun setRelay(room: String, relay: Boolean): ai.ciris.mobile.shared.calls.RelayAnswer {
             val method = "setCallRelay"

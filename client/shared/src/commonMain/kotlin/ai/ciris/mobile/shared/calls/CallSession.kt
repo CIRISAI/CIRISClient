@@ -53,6 +53,8 @@ class CallSession(
 
     private var socket: CallSocket? = null
     private var reader: Job? = null
+    /** This device's node, when the node says (`in_call.me`): its own attendance is never a tile. */
+    private var myNode: String? = null
 
     /**
      * [relay] is this device's choice to carry others' media (CSD-134 §2.1, the
@@ -107,13 +109,21 @@ class CallSession(
                 epoch = answer.epoch,
                 frameBudgetBytes = answer.frameBudgetBytes,
                 serviceTier = answer.serviceTier,
-                attendees = answer.attendees.associateWith { Attendee(it, person = answer.attendeePeople[it]) },
+                attendees = tilesOf(answer),
                 videoAllowed = answer.videoAllowed,
                 videoMaxPeople = answer.videoMaxPeople,
                 relaying = answer.relay?.relaying,
                 relayingFor = answer.relay?.relayingFor ?: 0,
                 relaySeat = answer.relay?.serveSeat ?: false,
                 alert = answer.alert,
+                people = answer.inCall?.people,
+            )
+            myNode = answer.inCall?.meNode
+            PlatformLogger.i(
+                TAG,
+                "[join] tiles=${answer.let(::tilesOf).keys} in_call=" + (answer.inCall?.let { ic ->
+                    "me=${ic.meNode}/${ic.mePerson} people=" + ic.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" }
+                } ?: "-") + " attendee_people=${answer.attendeePeople}",
             )
             reader = scope.launch { s.incoming.collect { onMessage(it) } }
         }
@@ -201,7 +211,15 @@ class CallSession(
         }
     }
 
+    private val _keyframeWanted = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Stream ids (hex) the node asked for a keyframe on: this device's camera, if it is that stream. */
+    val keyframeWanted: kotlinx.coroutines.flow.SharedFlow<String> = _keyframeWanted
+
     private fun onEvent(event: CallEvent) {
+        if (event is CallEvent.KeyframeWanted) {
+            _keyframeWanted.tryEmit(event.streamId)
+            return
+        }
         if (event is CallEvent.CallEnded) {
             // Before the socket closes: the event names why; the close reason only repeats it.
             PlatformLogger.i(TAG, "[ended] ended=${event.ended} reason_id=${event.reasonId ?: "-"}")
@@ -217,8 +235,12 @@ class CallSession(
         updateCall { call ->
             when (event) {
                 is CallEvent.Ready -> call.copy(ready = true, frameBudgetBytes = event.frameBudgetBytes, fragmenting = event.fragmenting)
-                is CallEvent.AttendeeJoined ->
-                    call.copy(attendees = call.attendees + (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = event.person)))
+                // This device's own attendance is not a tile: you are not someone else in the call.
+                is CallEvent.AttendeeJoined -> if (event.member == myNode) call.also {
+                    PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}: this device, no tile")
+                } else call.also {
+                    PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}")
+                }.copy(attendees = call.attendees - (event.person ?: "") + (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = event.person)))
                 is CallEvent.AttendeeLeft ->
                     call.copy(
                         attendees = call.attendees - event.member,
@@ -285,6 +307,12 @@ class CallSession(
                     PlatformLogger.i(TAG, "[ring] no answer why=${event.why}")
                     call.copy(noAnswer = event.why)
                 }
+                is CallEvent.KeyframeWanted -> call // handled before this: not state
+                is CallEvent.InCallChanged -> {
+                    event.inCall.meNode?.let { myNode = it }
+                    PlatformLogger.i(TAG, "[in_call] " + event.inCall.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" })
+                    call.copy(people = event.inCall.people)
+                }
                 is CallEvent.StreamReplaced -> {
                     val prior = call.attendees[event.member] ?: Attendee(event.member)
                     call.copy(attendees = call.attendees + (event.member to prior.copy(streamId = streamIdBytes(event.newStreamId))))
@@ -314,6 +342,58 @@ class CallSession(
          * characters. Anything else leaves the tile's stream unset until its first
          * frame names it, so a format we did not expect costs nothing.
          */
+        /**
+         * The tiles a join starts with: one per NODE of each OTHER person in the call.
+         * `attendees` is edge's attendance record, signed by persons and holding this
+         * device's own (CIRISServer, 2026-11-28), so a tile per key in it drew the other
+         * person twice and drew you. 0.5.255's `in_call.people` names the others and their
+         * nodes; before it, `attendee_people` maps each attendee NODE to its person.
+         */
+        /**
+         * The tiles to draw: one per OTHER person, from [CallState.InCall.people], each
+         * carrying the media of the first of that person's nodes that this device has
+         * heard from (media is tied to a person by its publisher node being one of theirs).
+         * A node heard from that no person lists yet is drawn too, so media never goes
+         * unseen while `in_call` catches up. Attendance keys (persons) are never tiles.
+         * Before `in_call`, the attendees as they are.
+         */
+        fun tilesFor(call: CallState.InCall): List<Attendee> {
+            val people = call.people ?: return call.attendees.values.sortedBy { it.member }
+            val listed = people.flatMap { it.nodes }.toSet()
+            val persons = people.map { it.person }.toSet()
+            // in_call keeps the last minute's attendance: someone who declined, was busy or
+            // could not be reached is listed with no node and not connected. They are not
+            // connecting, so they are no tile; the ring line says what happened (0.5.255 d5db8ffd).
+            val notComing = setOf(RungState.DECLINED, RungState.BUSY, RungState.UNREACHABLE, RungState.REFUSED)
+            val byPerson = people.filterNot { p ->
+                !p.connected && p.nodes.none { it in call.attendees } && call.rung[p.person] in notComing
+            }.sortedBy { it.person }.map { p ->
+                val node = p.nodes.firstOrNull { it in call.attendees } ?: p.nodes.firstOrNull()
+                val heard = node?.let { call.attendees[it] }
+                (heard ?: Attendee(node ?: p.person)).copy(person = p.person)
+            }
+            val strays = call.attendees.values.filter {
+                it.member !in listed && it.member !in persons && it.person !in persons
+            }.sortedBy { it.member }
+            return byPerson + strays
+        }
+
+        internal fun tilesOf(answer: CallJoinAnswer): Map<String, Attendee> {
+            answer.inCall?.let { inCall ->
+                // A person whose node is not seen yet keeps a tile under their person key, so
+                // they read as connecting rather than vanish; their node's attendee_joined replaces it.
+                return inCall.people.flatMap { p ->
+                    if (p.nodes.isEmpty()) listOf(p.person to Attendee(p.person, person = p.person))
+                    else p.nodes.map { n -> n to Attendee(n, person = p.person) }
+                }.toMap()
+            }
+            if (answer.attendeePeople.isNotEmpty()) {
+                val persons = answer.attendeePeople.values.toSet()
+                return answer.attendeePeople.filterKeys { it !in persons }.mapValues { (n, p) -> Attendee(n, person = p) }
+            }
+            return answer.attendees.associateWith { Attendee(it) }
+        }
+
         internal fun streamIdBytes(text: String?): ByteArray? {
             if (text == null || text.length != 64 || !text.all { it in '0'..'9' || it in 'a'..'f' }) return null
             return ByteArray(32) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
@@ -382,6 +462,12 @@ sealed interface CallState {
         val noAnswer: NoAnswer? = null,
         /** How the node told the room, from the join answer; null when this joined a call already going. */
         val alert: CallAlert? = null,
+        /**
+         * Who else is in the call, by person with their nodes (CIRISServer 0.5.255 `in_call`):
+         * from the join answer, then each `in_call` event. Null from a node before it. The
+         * tiles are drawn from this, one per person ([CallSession.tilesFor]).
+         */
+        val people: List<InCallPerson>? = null,
     ) : CallState
 
     /** The node said no, by id (`call.not_a_member`, `call.anonymous_mode`, …). */
@@ -592,6 +678,15 @@ sealed interface CallEvent {
     data class Rung(val members: List<RungMember>) : CallEvent
     data class Declined(val member: String, val person: String?, val reason: String) : CallEvent
     data class NoAnswerEvent(val why: NoAnswer) : CallEvent
+    /**
+     * Send a keyframe next on [streamId] (edge 45.3 via CIRISServer 0.5.255): this device's
+     * video resumed after edge held or dropped some, and receivers need a picture to start
+     * from. At most once a second per stream, always on the main call socket, a share's too:
+     * the share socket carries frames only (CIRISServer, 2026-11-28).
+     */
+    data class KeyframeWanted(val streamId: String) : CallEvent
+    /** Who is in the call changed (CIRISServer 0.5.255): live legs plus the last minute's attendance. */
+    data class InCallChanged(val inCall: InCallPeople) : CallEvent
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -703,6 +798,8 @@ sealed interface CallEvent {
                     },
                 )
                 "declined" -> str("member")?.let { Declined(it, str("person"), str("reason") ?: "declined") }
+                "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it) }
+                "in_call" -> InCallChanged(InCallPeople.parse(o))
                 "no_answer" -> NoAnswerEvent(if (str("why") == "timeout") NoAnswer.TIMEOUT else NoAnswer.DECLINED)
                 else -> null
             }
@@ -727,6 +824,8 @@ data class CallJoinAnswer(
     val attendeePeople: Map<String, String> = emptyMap(),
     /** The alert the node used (CIRISServer 0.5.255); null for a join into a live call, or from an older node. */
     val alert: CallAlert? = null,
+    /** Who else is in the call, by person with their nodes, and which node is this device (CIRISServer 0.5.255). */
+    val inCall: InCallPeople? = null,
 ) {
     companion object {
         /**
@@ -758,6 +857,8 @@ data class CallJoinAnswer(
                         m to who
                     }.toMap(),
                 alert = CallAlert.of(str("alert")),
+                inCall = ((o["in_call"] ?: (o["joined"] as? JsonObject)?.get("in_call")) as? JsonObject)
+                    ?.let { InCallPeople.parse(it) },
             )
         }
     }
@@ -774,6 +875,8 @@ interface CallTransport {
     suspend fun join(room: String, video: Boolean, relay: Boolean?): CallJoinAnswer = join(room, video)
     /** With the opener's [alert] (CIRISServer 0.5.255); a transport that cannot say it leaves it to the node. */
     suspend fun join(room: String, video: Boolean, relay: Boolean?, alert: CallAlert?): CallJoinAnswer = join(room, video, relay)
+    /** `GET /v1/chat/{room}/call`'s `reach`, before joining (CIRISServer 0.5.255); null where the node has none. */
+    suspend fun reach(room: String): List<ReachMember>? = null
     suspend fun leave(room: String)
 
     /** POST …/call/relay `{relay}`: switch relaying live. A node without the route refuses by name. */
@@ -928,5 +1031,66 @@ enum class CallAlert(val wire: String) {
         const val RING_UP_TO_PEOPLE = 4
         fun defaultFor(roomPeople: Int?): CallAlert =
             if ((roomPeople ?: 2) <= RING_UP_TO_PEOPLE) RING else NOTIFY
+    }
+}
+
+/**
+ * The join answer's `in_call` (CIRISServer 0.5.255): this device, and one entry per OTHER
+ * person in the call with the nodes they are in it from. [InCallPerson.connected] is
+ * whether a leg to one of those nodes is up.
+ */
+data class InCallPeople(val meNode: String?, val mePerson: String?, val people: List<InCallPerson>) {
+    companion object {
+        fun parse(o: JsonObject): InCallPeople {
+            fun str(x: JsonObject?, k: String) = (x?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+            val me = o["me"] as? JsonObject
+            val people = (o["people"] as? JsonArray).orEmpty().mapNotNull { e ->
+                val p = e as? JsonObject ?: return@mapNotNull null
+                val person = str(p, "person") ?: return@mapNotNull null
+                InCallPerson(
+                    person = person,
+                    nodes = (p["nodes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull },
+                    connected = (p["connected"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+                )
+            }
+            return InCallPeople(str(me, "node"), str(me, "person"), people)
+        }
+    }
+}
+
+data class InCallPerson(val person: String, val nodes: List<String>, val connected: Boolean)
+
+/**
+ * How reachable one other person in the room is, as this node sees it (CIRISServer
+ * 0.5.255 `reach.members[]`, edge 45.3 peer_reach): [reachableNow] true for a live link
+ * or a path to dial, false for none, null when the node could not tell.
+ */
+data class ReachMember(
+    val person: String,
+    val nodes: List<String>,
+    val inCall: Boolean,
+    val lastHeardMsAgo: Long?,
+    val reachableNow: Boolean?,
+    val reachState: String?,
+) {
+    companion object {
+        /** The `reach` object, at the top level or under `joined`; null when absent. */
+        fun parseList(o: JsonObject): List<ReachMember>? {
+            val reach = (o["reach"] ?: (o["joined"] as? JsonObject)?.get("reach")) as? JsonObject ?: return null
+            return (reach["members"] as? JsonArray).orEmpty().mapNotNull { e ->
+                val m = e as? JsonObject ?: return@mapNotNull null
+                fun str(k: String) = (m[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                fun bool(k: String) = (m[k] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull()
+                val person = str("person") ?: str("member") ?: return@mapNotNull null
+                ReachMember(
+                    person = person,
+                    nodes = (m["nodes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull },
+                    inCall = bool("in_call") ?: false,
+                    lastHeardMsAgo = (m["last_heard_ms_ago"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull,
+                    reachableNow = bool("reachable_now"),
+                    reachState = str("reach_state"),
+                )
+            }
+        }
     }
 }

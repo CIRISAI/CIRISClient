@@ -68,6 +68,15 @@ class CallViewModel(
 ) {
     private val transportRef: CallTransport = transport(scope)
     val session = CallSession(room, transportRef, scope)
+
+    private val _reach = MutableStateFlow<List<ai.ciris.mobile.shared.calls.ReachMember>?>(null)
+    /** How reachable the room's other people are before this device calls (CIRISServer 0.5.255); null until read, or where the node has none. */
+    val reach: StateFlow<List<ai.ciris.mobile.shared.calls.ReachMember>?> = _reach
+
+    /** Read once when the call screen opens, before any choice is made. */
+    fun loadReach() {
+        scope.launch { _reach.value = runCatching { transportRef.reach(room) }.getOrNull() }
+    }
     val state: StateFlow<CallState> = session.state
 
     private val _relayChoice = MutableStateFlow(RelayChoice.Choice())
@@ -229,6 +238,17 @@ class CallViewModel(
     val audioUnavailable: StateFlow<Boolean> = _audioUnavailable.asStateFlow()
 
     init {
+        // The node asks for a keyframe on this device's camera stream when its video resumes
+        // after edge held some (edge 45.3): the next frame is one, so nobody waits seconds for a picture.
+        session.keyframeWanted.onEach { stream ->
+            // Matched by stream id against this device's own streams: the camera, and a share.
+            val mine = (session.state.value as? ai.ciris.mobile.shared.calls.CallState.InCall)?.myStreamId
+            val sharing = (share?.state?.value as? ai.ciris.mobile.shared.calls.CallShare.State.Sharing)?.streamId
+            when (stream) {
+                mine -> camera?.requestKeyframe()
+                sharing -> shareVideo?.requestKeyframe()
+            }
+        }.launchIn(scope)
         // Audio follows the node's ready; a member's departure releases their slot.
         state.onEach { s ->
             if (s is CallState.InCall && s.ready && audio == null && !starting) {
