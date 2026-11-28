@@ -116,6 +116,7 @@ class CallSession(
                 relayingFor = answer.relay?.relayingFor ?: 0,
                 relaySeat = answer.relay?.serveSeat ?: false,
                 alert = answer.alert,
+                people = answer.inCall?.people,
             )
             myNode = answer.inCall?.meNode
             PlatformLogger.i(
@@ -307,6 +308,11 @@ class CallSession(
                     call.copy(noAnswer = event.why)
                 }
                 is CallEvent.KeyframeWanted -> call // handled before this: not state
+                is CallEvent.InCallChanged -> {
+                    event.inCall.meNode?.let { myNode = it }
+                    PlatformLogger.i(TAG, "[in_call] " + event.inCall.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" })
+                    call.copy(people = event.inCall.people)
+                }
                 is CallEvent.StreamReplaced -> {
                     val prior = call.attendees[event.member] ?: Attendee(event.member)
                     call.copy(attendees = call.attendees + (event.member to prior.copy(streamId = streamIdBytes(event.newStreamId))))
@@ -343,6 +349,29 @@ class CallSession(
          * person twice and drew you. 0.5.255's `in_call.people` names the others and their
          * nodes; before it, `attendee_people` maps each attendee NODE to its person.
          */
+        /**
+         * The tiles to draw: one per OTHER person, from [CallState.InCall.people], each
+         * carrying the media of the first of that person's nodes that this device has
+         * heard from (media is tied to a person by its publisher node being one of theirs).
+         * A node heard from that no person lists yet is drawn too, so media never goes
+         * unseen while `in_call` catches up. Attendance keys (persons) are never tiles.
+         * Before `in_call`, the attendees as they are.
+         */
+        fun tilesFor(call: CallState.InCall): List<Attendee> {
+            val people = call.people ?: return call.attendees.values.sortedBy { it.member }
+            val listed = people.flatMap { it.nodes }.toSet()
+            val persons = people.map { it.person }.toSet()
+            val byPerson = people.sortedBy { it.person }.map { p ->
+                val node = p.nodes.firstOrNull { it in call.attendees } ?: p.nodes.firstOrNull()
+                val heard = node?.let { call.attendees[it] }
+                (heard ?: Attendee(node ?: p.person)).copy(person = p.person)
+            }
+            val strays = call.attendees.values.filter {
+                it.member !in listed && it.member !in persons && it.person !in persons
+            }.sortedBy { it.member }
+            return byPerson + strays
+        }
+
         internal fun tilesOf(answer: CallJoinAnswer): Map<String, Attendee> {
             answer.inCall?.let { inCall ->
                 // A person whose node is not seen yet keeps a tile under their person key, so
@@ -427,6 +456,12 @@ sealed interface CallState {
         val noAnswer: NoAnswer? = null,
         /** How the node told the room, from the join answer; null when this joined a call already going. */
         val alert: CallAlert? = null,
+        /**
+         * Who else is in the call, by person with their nodes (CIRISServer 0.5.255 `in_call`):
+         * from the join answer, then each `in_call` event. Null from a node before it. The
+         * tiles are drawn from this, one per person ([CallSession.tilesFor]).
+         */
+        val people: List<InCallPerson>? = null,
     ) : CallState
 
     /** The node said no, by id (`call.not_a_member`, `call.anonymous_mode`, …). */
@@ -644,6 +679,8 @@ sealed interface CallEvent {
      * the share socket carries frames only (CIRISServer, 2026-11-28).
      */
     data class KeyframeWanted(val streamId: String) : CallEvent
+    /** Who is in the call changed (CIRISServer 0.5.255): live legs plus the last minute's attendance. */
+    data class InCallChanged(val inCall: InCallPeople) : CallEvent
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -756,6 +793,7 @@ sealed interface CallEvent {
                 )
                 "declined" -> str("member")?.let { Declined(it, str("person"), str("reason") ?: "declined") }
                 "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it) }
+                "in_call" -> InCallChanged(InCallPeople.parse(o))
                 "no_answer" -> NoAnswerEvent(if (str("why") == "timeout") NoAnswer.TIMEOUT else NoAnswer.DECLINED)
                 else -> null
             }

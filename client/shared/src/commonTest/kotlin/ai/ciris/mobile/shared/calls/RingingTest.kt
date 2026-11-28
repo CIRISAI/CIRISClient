@@ -337,6 +337,40 @@ class RingingTest {
         assertIs<CallState.InCall>(s.state.value)
     }
 
+    /**
+     * The two-node run on 0.5.255 fe941545: attendee_joined names the PERSON, the media's
+     * publisher is the NODE. One tile per person, carrying that node's media.
+     */
+    @Test fun onePersonIsOneTileWhateverKeysArrive() = runTest {
+        val t = FakeCall()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"bob-person","person":"bob-person"}"""))
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"in_call","me":{"node":"native-me","person":"me-person"},
+            "people":[{"person":"bob-person","nodes":["native-bob"],"connected":true}]}"""))
+        runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Binary(CallFrames.encode(
+            ReceivedFrame(CallFrames.CODEC_OPAQUE, Layer.BASE, "native-bob", ByteArray(32) { 1 }, 1uL, 1uL, byteArrayOf(0x78)),
+        )))
+        runCurrent()
+        val tiles = CallSession.tilesFor(assertIs<CallState.InCall>(s.state.value))
+        assertEquals(listOf("native-bob"), tiles.map { it.member })
+        assertEquals("bob-person", tiles.single().person)
+    }
+
+    @Test fun someoneWhoseNodeIsNotYetHeardIsStillATile() {
+        val call = CallState.InCall("c", "s", 1, 244, null, attendees = emptyMap(),
+            people = listOf(InCallPerson("bob-person", emptyList(), false)))
+        assertEquals(listOf("bob-person"), CallSession.tilesFor(call).map { it.member })
+    }
+
+    @Test fun mediaFromANodeNoPersonListsYetIsNotHidden() {
+        val call = CallState.InCall("c", "s", 1, 244, null,
+            attendees = mapOf("native-cat" to Attendee("native-cat")),
+            people = listOf(InCallPerson("bob-person", listOf("native-bob"), true)))
+        assertEquals(listOf("native-bob", "native-cat"), CallSession.tilesFor(call).map { it.member })
+    }
+
     @Test fun anUnknownRungStateIsOther() {
         assertEquals(RungState.OTHER, RungState.of("teleported"))
     }

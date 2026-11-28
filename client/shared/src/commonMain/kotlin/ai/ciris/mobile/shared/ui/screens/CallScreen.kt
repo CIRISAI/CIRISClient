@@ -468,7 +468,8 @@ private fun LiveCall(
                     if (isShare) Text(localizedString("mobile.call_someones_screen", "who", owner))
                 }
             }
-            if (s.attendees.isEmpty()) {
+            val tiles = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s)
+            if (tiles.isEmpty()) {
                 Text(localizedString("mobile.call_alone"), modifier = Modifier.testable("state_call_alone"))
             }
             RungLines(s, nameOf)
@@ -477,8 +478,8 @@ private fun LiveCall(
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 while (true) { kotlinx.coroutines.delay(500); tick++ }
             }
-            Column(modifier = Modifier.testable("card_call_tiles", s.attendees.size.toString())) {
-                s.attendees.values.sortedBy { it.member }.forEach { a ->
+            Column(modifier = Modifier.testable("card_call_tiles", tiles.size.toString())) {
+                tiles.forEach { a ->
                     val heard = call.heard(a.member).also { tick }
                     val who = a.person?.let { nameOf(it) ?: localizedString("mobile.call_someone") }
                         ?: localizedString("mobile.call_someone")
@@ -804,7 +805,7 @@ private fun MediaPathPanel(
  */
 @Composable
 private fun RungLines(s: ai.ciris.mobile.shared.calls.CallState.InCall, nameOf: (String) -> String?) {
-    val joined = s.attendees.values.mapNotNull { it.person }.toSet() + s.attendees.keys
+    val joined = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s).mapNotNull { it.person }.toSet() + s.attendees.keys
     s.rung.filterKeys { it !in joined }.toList().sortedBy { it.first }.forEach { (person, state) ->
         val key = when (state) {
             ai.ciris.mobile.shared.calls.RungState.RINGING -> "mobile.call_rung_ringing"
