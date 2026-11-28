@@ -561,7 +561,7 @@ private fun CallControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, 
     androidx.compose.material3.Surface(tonalElevation = 3.dp) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testable("bar_call_controls"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testable("card_call_controls"),
         ) {
             if (!videoUnavailable) {
                 OutlinedButton(
