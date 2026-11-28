@@ -364,6 +364,14 @@ class RingingTest {
         assertEquals(listOf("bob-person"), CallSession.tilesFor(call).map { it.member })
     }
 
+    /** 0.5.255 d5db8ffd: a decliner stays in in_call for a minute with no node; they are not "connecting". */
+    @Test fun someoneWhoDeclinedIsNoTile() {
+        val call = CallState.InCall("c", "s", 1, 244, null, attendees = emptyMap(),
+            people = listOf(InCallPerson("bob-person", emptyList(), false)),
+            rung = mapOf("bob-person" to RungState.DECLINED))
+        assertTrue(CallSession.tilesFor(call).isEmpty())
+    }
+
     @Test fun mediaFromANodeNoPersonListsYetIsNotHidden() {
         val call = CallState.InCall("c", "s", 1, 244, null,
             attendees = mapOf("native-cat" to Attendee("native-cat")),

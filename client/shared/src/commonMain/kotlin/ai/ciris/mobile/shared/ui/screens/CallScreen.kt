@@ -806,7 +806,10 @@ private fun MediaPathPanel(
  */
 @Composable
 private fun RungLines(s: ai.ciris.mobile.shared.calls.CallState.InCall, nameOf: (String) -> String?) {
-    val joined = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s).mapNotNull { it.person }.toSet() + s.attendees.keys
+    // Someone is in the call when a leg to them is up or their node's media arrives, not
+    // because the attendance record still lists them (it keeps the last minute's).
+    val joined = (s.people?.filter { it.connected }?.map { it.person }.orEmpty() +
+        s.attendees.values.filter { it.streamId != null }.mapNotNull { it.person }).toSet()
     s.rung.filterKeys { it !in joined }.toList().sortedBy { it.first }.forEach { (person, state) ->
         val key = when (state) {
             ai.ciris.mobile.shared.calls.RungState.RINGING -> "mobile.call_rung_ringing"

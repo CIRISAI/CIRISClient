@@ -361,7 +361,13 @@ class CallSession(
             val people = call.people ?: return call.attendees.values.sortedBy { it.member }
             val listed = people.flatMap { it.nodes }.toSet()
             val persons = people.map { it.person }.toSet()
-            val byPerson = people.sortedBy { it.person }.map { p ->
+            // in_call keeps the last minute's attendance: someone who declined, was busy or
+            // could not be reached is listed with no node and not connected. They are not
+            // connecting, so they are no tile; the ring line says what happened (0.5.255 d5db8ffd).
+            val notComing = setOf(RungState.DECLINED, RungState.BUSY, RungState.UNREACHABLE, RungState.REFUSED)
+            val byPerson = people.filterNot { p ->
+                !p.connected && p.nodes.none { it in call.attendees } && call.rung[p.person] in notComing
+            }.sortedBy { it.person }.map { p ->
                 val node = p.nodes.firstOrNull { it in call.attendees } ?: p.nodes.firstOrNull()
                 val heard = node?.let { call.attendees[it] }
                 (heard ?: Attendee(node ?: p.person)).copy(person = p.person)
