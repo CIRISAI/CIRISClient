@@ -2795,7 +2795,7 @@
         "languages": 29,
         "keys": 6138
       },
-      "notes": "Tested: (filled from the five-platform run on the release commit).",
+      "notes": "For CIRISServer v0.5.255 (edge v45.3.1, calls of four) and CIRISAgent 2.24.0. Tested on the release branch: five-platform node legs against ciris-server v0.5.255. Run 46209457547 (2cf593ef): Windows desktop PASS; macOS desktop PASS, with the two-client call ringing, answered from the banner, one tile per side, picture and tone both ways, and a second ring declined. Run 46222782434 (b4f146a5, the same client tree plus a CI wait for the Linux node's ports): Linux desktop PASS and Android emulator PASS, each with the same call steps, Android and desktop exchanging picture and tone. iOS simulator (run 46209457547): its embedded node is the agent's pin, 0.5.254, so its call is mixed-version; it rang nobody (that node has no chat:call:ring), joined, and carried tone both ways but no picture either way. iOS video against 0.5.255 is untested, and by Eric's ruling (2026-11-29) this does not gate the tag; it runs on agent 2.24.0's bundle, which embeds 0.5.255, before 2.24.0 ships. The with-AI legs did not run for this tag (Eric, 2026-11-28): they run on agent release/2.24.0 before it ships. Before the tag, the two-node ring check passed end to end on the 0.5.255 candidate d5db8ffd. New strings are machine-translated and reviewed by a judge of a different model family: draft / machine_reviewed, with no native-fluency review.",
       "published": null
     }
   ]
