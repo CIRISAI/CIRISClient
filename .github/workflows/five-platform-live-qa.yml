@@ -543,6 +543,9 @@ jobs:
         uses: ./.github/actions/ciris-node
 
       - name: macOS desktop
+        # A dispatch of platforms=ios runs the iOS leg alone: the macOS desktop
+        # leg failing first (run 46293922463, a sign-in flake) left iOS unrun.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms != 'ios' }}
         run: |
           python3 -m testing.gate.run_platform --platform desktop \
             --jar "$(python3 -m testing.gate.candidate_artifacts --kind desktop | tail -1)" \
