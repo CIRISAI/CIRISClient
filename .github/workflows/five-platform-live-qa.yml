@@ -373,7 +373,15 @@ jobs:
               pids=$(sudo lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)
               [ -n "$pids" ] && { echo "stopping the seeded node on :$port ($pids)"; sudo kill $pids || true; }
             done
-            sleep 2
+            # Wait until the ports are FREE, not a fixed 2 s: a 0.5.255 node (edge 45.3.1)
+            # took longer to let go, and the Android leg's fresh node then failed with
+            # "Address already in use" (run 46221630919). After 30 s, it is killed.
+            for _ in $(seq 1 30); do
+              busy=$(sudo lsof -ti tcp:4242 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti tcp:4243 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti udp:4242 2>/dev/null || true)
+              [ -z "$busy" ] && break
+              sleep 1
+            done
+            [ -n "$busy" ] && { echo "still holding the node ports after 30 s: $busy; killing"; sudo kill -9 $busy || true; sleep 2; }
           else
             echo "seeded=false" >> "$GITHUB_OUTPUT"
           fi
