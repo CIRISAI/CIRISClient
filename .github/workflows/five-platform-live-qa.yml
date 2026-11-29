@@ -134,6 +134,11 @@ on:
         required: false
         default: ""
         type: string
+      ios_agent_ref:
+        description: "Node-only iOS leg: the CIRISAgent ref whose iOS bundle (engine + embedded ciris-server) the app embeds, e.g. release/2.24.0 to test an unreleased agent's node; empty = the agent's default branch"
+        required: false
+        default: ""
+        type: string
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
   # slow and too costly to gate every commit. A nightly failure lands before the
   # next tag, which is the moment that matters.
@@ -549,6 +554,10 @@ jobs:
         id: ios
         uses: ./.github/actions/ios-sim-app
         with:
+          # Empty = the agent's default branch. An unreleased agent's branch tests the node
+          # it will ship: 0.5.244's iOS leg embedded the agent's 0.5.254 pin, so its video
+          # against 0.5.255 was untested until release/2.24.0 (run 46209457547).
+          agent-ref: ${{ inputs.ios_agent_ref }}
           run-server-version: ${{ needs.server.outputs.version }}
 
       # iOS is the leg most likely to be red for reasons of its own, and it runs
