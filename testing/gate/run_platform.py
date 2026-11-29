@@ -92,6 +92,17 @@ def plan_for(args) -> bringup.Plan:
     if args.platform == "ios":
         if not args.app:
             raise bringup.CannotRun("--app is required for ios")
+        # The agent's node-only hand-off needs a relaunch on iOS (session_fixture.RELAUNCH).
+        from testing.gate import session_fixture  # noqa: PLC0415
+
+        def relaunch(bundle=args.bundle_id, udid=args.udid) -> None:
+            import os as _os, subprocess as _sp  # noqa: PLC0415, E401
+            _sp.run(["xcrun", "simctl", "terminate", udid, bundle], check=False)
+            env = dict(_os.environ, SIMCTL_CHILD_CIRIS_TEST_MODE="true")
+            env[f"SIMCTL_CHILD_{bringup.RUN_KIND_ENV_VAR}"] = bringup.forwarded_run_kind()
+            _sp.run(["xcrun", "simctl", "launch", udid, bundle], check=False, env=env)
+
+        session_fixture.RELAUNCH = relaunch
         return bringup.ios_simulator_plan(Path(args.app), args.bundle_id, udid=args.udid)
     if args.platform == "desktop":
         if not args.jar:
