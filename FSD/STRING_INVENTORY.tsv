@@ -344,11 +344,11 @@ auth.self_login.substrate_error	server	server	-	-	-	-	-
 auth.session.invalid_token	server	server	-	-	-	-	-
 auth.session.missing_bearer	server	server	-	-	-	-	-
 auth.session_expired	server	client,server	literal	-	-	-	-
-call.alert_unknown	unclaimed	-	-	-	-	-	-
+call.alert_unknown	server	server	-	-	-	-	-
 call.anonymous_mode	server	client,server	literal	-	-	-	-
 call.bad_layer_policy	server	server	-	-	-	-	-
 call.cross_origin	server	server	-	-	-	-	-
-call.decline_reason_unknown	unclaimed	-	-	-	-	-	-
+call.decline_reason_unknown	server	server	-	-	-	-	-
 call.end.expired	server	client,server	literal	-	-	-	-
 call.end.hung_up	server	server	-	-	28	differs:14	-
 call.end.revoked	server	server	-	-	-	-	-
@@ -369,7 +369,7 @@ call.media_path_failed.peer_unsupported	unclaimed	-	-	-	-	-	-
 call.media_path_failed.punch_no_answer	unclaimed	-	-	-	-	-	-
 call.media_path_failed.punch_one_way	unclaimed	-	-	-	-	-	-
 call.media_path_failed.refused_by_peer_policy	unclaimed	-	-	-	-	-	-
-call.no_answer	client	client	literal	-	29	same	-
+call.no_answer	server	client,server	literal	-	29	same	-
 call.no_share	server	server	-	-	-	-	-
 call.not_a_member	server	server	-	-	-	-	-
 call.not_joined	server	server	-	-	-	-	-
