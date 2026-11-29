@@ -589,9 +589,15 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
         checks.append(Check("join", PASS, "both clients joined, and both nodes show the leg"))
         # One tile for the other person, and none for yourself: a tile per key the
         # node names, if it names people as well as nodes, would be one per person too many.
-        time.sleep(5.0)
+        # A node before 0.5.255 has no in_call: the tile comes with the first media, so wait for it.
         for who, d, other in (("leg", drv, v.peer_node_key_id), ("peer", peer_drv, v.local_node_key_id)):
-            t = tiles_of(d)
+            t: List[str] = []
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                t = tiles_of(d)
+                if t:
+                    break
+                time.sleep(2.0)
             checks.append(Check(f"{who}-tiles", PASS if t == [other] else FAIL,
                                 f"{who} shows tiles {t}; expected only the other node {other}"))
 
