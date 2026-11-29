@@ -21,9 +21,18 @@ private object IosCallMediaPlatform : CallMediaPlatform {
         MediaSource.CAMERA -> AVMediaTypeVideo
     }
 
+    /**
+     * In test mode the camera is the moving test pattern (TestModeDevices), so a missing
+     * camera is not a reason to join audio only. The simulator has no camera: without
+     * this, its calls joined voice and the node carried no video for it either way
+     * (five-platform run 46229885831). Desktop does the same (OpenToAskMediaPlatform).
+     */
+    private fun testPattern(source: MediaSource) = source == MediaSource.CAMERA && TestAutomation.isEnabled()
+
     override fun access(source: MediaSource): MediaAccess {
         // The simulator has no camera; a device without one has no video device.
         if (AVCaptureDevice.defaultDeviceWithMediaType(mediaType(source)) == null) {
+            if (testPattern(source)) return MediaAccess.Granted
             return MediaAccess.Unavailable(MediaUnavailable.NO_DEVICE)
         }
         return when (AVCaptureDevice.authorizationStatusForMediaType(mediaType(source))) {
@@ -35,6 +44,9 @@ private object IosCallMediaPlatform : CallMediaPlatform {
     }
 
     override fun requestAccess(source: MediaSource, onResult: (granted: Boolean) -> Unit) {
+        if (testPattern(source) && AVCaptureDevice.defaultDeviceWithMediaType(mediaType(source)) == null) {
+            return onResult(true)
+        }
         AVCaptureDevice.requestAccessForMediaType(mediaType(source)) { granted ->
             dispatch_async(dispatch_get_main_queue()) { onResult(granted) }
         }

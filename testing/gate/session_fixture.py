@@ -46,6 +46,8 @@ own install alone.
 
 from __future__ import annotations
 
+from typing import Callable
+
 import argparse
 import os
 import sys
@@ -407,6 +409,13 @@ def configure_llm(drv: TestAutomationServer, llm: LlmChoice) -> str:
         f"provider refused it: {_llm_verdict(drv, llm)}")
 
 
+#: Set by the iOS leg (run_platform): ends and starts the app again. An agent's iOS host
+#: cannot hand off to node-only in the same process (CIRISAgent#1152: the first runtime's
+#: Edge keeps :4242), so from agent 2.24 it stops with `node_only_relaunch_required` and
+#: the node serves on the NEXT launch. Only a leg that can relaunch its app sets it.
+RELAUNCH: "Callable[[], None] | None" = None
+
+
 def run_setup(drv: TestAutomationServer, username: str, password: str,
               device: str = "gate", llm: LlmChoice | None = None) -> None:
     """Drive the first-run wizard until the node has an owner — or find that
@@ -589,7 +598,16 @@ def run_setup(drv: TestAutomationServer, username: str, password: str,
     # agent's setup-complete reloads its runtime first, and the client may sign
     # the new owner straight in: anywhere past Setup is "done".
     _await_claim(drv)
-    if not _settle_past_setup(drv, timeout=180):
+    settled = _settle_past_setup(drv, timeout=180)
+    if not settled and RELAUNCH is not None:
+        # The node-only hand-off happens at the next launch (agent 2.24): relaunch, then
+        # wait for the app and its node to come back before judging setup.
+        print("  setup did not return to Login: relaunching the app for the node-only hand-off")
+        RELAUNCH()
+        drv.wait_for_server(timeout=180)
+        drv.wait_for_ui(timeout=180)
+        settled = _settle_past_setup(drv, timeout=180)
+    if not settled:
         raise SessionUnavailable(
             f"setup never returned to Login (on {drv.screen()!r}) — the claim did not finish"
         )
