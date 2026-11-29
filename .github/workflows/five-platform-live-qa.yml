@@ -139,6 +139,11 @@ on:
         required: false
         default: ""
         type: string
+      ios_sqlite_readers:
+        description: "Node-only iOS leg, diagnostic: CIRIS_PERSIST_SQLITE_READERS for the app's embedded node (edge opens the iOS store with no reader pool by default; an operator's value wins). Empty = edge's default"
+        required: false
+        default: ""
+        type: string
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
   # slow and too costly to gate every commit. A nightly failure lands before the
   # next tag, which is the moment that matters.
@@ -563,8 +568,17 @@ jobs:
       # iOS is the leg most likely to be red for reasons of its own, and it runs
       # LAST so a macOS desktop result exists either way.
       - name: iOS simulator
+        env:
+          SQLITE_READERS: ${{ inputs.ios_sqlite_readers }}
         run: |
           set -euo pipefail
+          # `simctl launch` forwards SIMCTL_CHILD_* from its own environment into the
+          # app (bringup.py and the relaunch both merge os.environ). Exported only when
+          # given, so an empty input leaves the variable unset and edge on its default.
+          if [ -n "${SQLITE_READERS:-}" ]; then
+            export SIMCTL_CHILD_CIRIS_PERSIST_SQLITE_READERS="$SQLITE_READERS"
+            echo "embedded node: CIRIS_PERSIST_SQLITE_READERS=$SQLITE_READERS"
+          fi
           # `python3` is the 3.10 set up above now, not the 3.12 the macOS leg
           # installed PyYAML into — the flow runner needs it here too.
           python3 -m pip install --quiet pyyaml
