@@ -74,7 +74,7 @@ meaning, not the final string.
 | PRIVACY | Everything on (rung 1) | Home, phone | A message arrives in under a second | A watcher can see when you are active | Yes |
 | PRIVACY | Hide when I talk (rung 2) | Server | A watcher can't see when or how much you send to people who also chose this | Each message waits about {gap_s}. Uses data whether you send or not. Calls and files can still be seen | Yes |
 | PRIVACY | Always hide when I talk (rung 3) | Listed, disabled: "This needs more of the network to take part first." | No call or file shows a watcher what you are doing | No calls or streams. A 1 MB file takes {file_1mb_s}. People who didn't choose this can't be reached | Yes |
-| PRIVACY | Help others connect | On at rung 2, off at rung 3 | Others can reach people through you | Uses your data; routes already handed out can't be recalled. Off: "You can connect through others, but others can't connect through you." | Yes |
+| PRIVACY | Help others connect | On at every position (CC ruling 2026-11-30: relay is independent of the privacy option). Phone: on only on Wi-Fi while charging, and the person may override, with the cost stated. A serve seat: a fact, not an option. With anonymous mode: no item | Others can reach people through you | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic: no unhidden traffic, no files over 64 KiB, no calls. Off: "You can connect through others, but others can't connect through you." | Yes |
 | PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Selecting that option turns Wi-Fi on and mobile data off; both off returns to "Everything on" | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved | Yes |
 | PRIVACY, phone | "Always hide when I talk", once offered | One setting for the device: both networks on, no network controls | Hidden on every network, so "always" stays true | The option states the mobile data figures | Yes; leaving it for rung 2 keeps both on until changed |
 | AI | Agent template (`btn_setup_advanced`) | Ally | As CSD-082 | Chosen once, at setup | No |
@@ -86,7 +86,7 @@ performance, and privacy (what it hides and what it does not). Numbers are the
 node's, for this device's class. The client highlights what differs from the
 selected option and computes nothing else.
 
-**Not shown:** helping on a client-only node, on rung 1, or with announce off.
+**Not shown:** helping on a client-only node, or with anonymous mode. It is shown at all three privacy positions (CC ruling 2026-11-30). With announce off it is unruled: ask CC before building.
 Traces and scoring appear when the node serves them; a disclosure with no `replication` grant has none to ask (`setup_consent_empty`, CSD-083).
 **Absent, not greyed:** the anonymous line and helping for a minor or an undeclared
 age. The anonymous line is also absent on add-device, an existing install, a remote
@@ -195,8 +195,56 @@ and nothing is shown. That is an accepted gap with no HA installs on 0.6.
 | a phone's facts | `shaping_set_device_state`, before the table is read, or a phone sees the wrong class | CIRISClient · CIRISEdge | **not built** (C2, E8) |
 | the anonymous choice and its refusal | a selectable `choice` option. Selecting it is refused with `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness` and the per-layer counts (§2.2.1) | CIRISServer | **not built**, 0.6: pending (CIRISServer) |
 | an unanswered choice, later | the `self` queue (CIRISServer#851, not built); until then a notice on CSD-032's surface | CIRISServer | **not built** (S4) |
-
 | an upgraded home (§2.3) | `GET /v1/setup/status` at the **node URL**: `prior_mesh: {edition, reset_at, archive_until}` until setup completes, absent otherwise. The old data is moved to `<home>/archive/mesh-v1-<date>/`, never read, and deleted 30 days after a successful setup | CIRISServer | 0.6: pending (CIRISServer) |
+
+### 3.1 On 0.6 (edition 2): `/v1/setup/options`
+
+Agreed with CIRISServer on 2026-11-30. 0.6: pending (CIRISServer); the server
+builds it next. On a v62 node it replaces the `privacy-choices` rows above. The
+source of truth for the numbers is CIRISEdge `src/mesh/shape/book.rs`
+`ShapingPolicy::wizard_class_table(link_count)`, and `src/mesh/onion_status.rs` for
+anonymous mode. Edge 47.0.0's tag waits on the client confirming the served numbers
+match that table, at the bulk-plane commit edge names.
+
+`GET /v1/setup/options` at the node URL. It is open before the claim (numbers and
+tokens, no personal data), so a remote client shows it read-only, and readable by
+the owner session after. The body:
+
+- `announce.default`
+- `shaping`:
+  - `node_class`: `server`, `home`, `phone_wifi` or `phone_cellular`;
+  - `positions`: `off`, `offering`, `shaped_only`;
+  - `default_position`: a position, or on a phone `{wifi, cellular}`;
+  - `link_count`;
+  - `classes[4]`: edge's row field for field (`class`, `on_by_default`,
+    `mean_latency_ms` (null for off), `bytes_per_s`, `monthly_cell_bytes_each_way`,
+    `monthly_cover_bytes_each_way`), plus `file_1mb_ms`, computed by the server.
+- `relay`:
+  - `default`, a map keyed by position. All three positions are true, because CC
+    ruled relay independent of shaping;
+  - `carries` (`shaped_only`: `rows_and_tier_packets`);
+  - `can_opt_out`, false on a serve seat;
+  - `phone_wifi_charging_only`;
+  - `is_fact`, true on a serve seat, which shows relay as a fact and not a choice.
+
+  The whole `relay` member is absent when anonymous mode is chosen.
+- `anonymous`: `available`, `refusal_token`, `text`, `relays_per_layer[]`,
+  `min_relays_per_layer` (3).
+
+`POST /v1/setup/options {announce, shaping, relay, anonymous}`. On a phone,
+`shaping` is `{wifi, cellular}`. Loopback only before the claim, owner session after.
+`200 {applied}`, or a refusal in the shape of the node's other refusals:
+`409 {reason_id, field, text, relays_per_layer}`. The reason ids:
+
+- `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness`, for anonymous
+  mode below the floor;
+- `setup_anonymous_requires_unannounced`, for announce and anonymous together.
+  This is checked first, so the reason is stable.
+
+On a refusal **nothing** is applied, the other choices included, and the person
+submits again. The screen keys its words on `reason_id`; `text` is only the fallback.
+Benefits and downsides are the client's own localized strings, keyed by choice and
+position. The node serves numbers and tokens, never prose, except CC's one fixed string.
 
 **The client computes nothing.** Numbers are raw values from the node, formatted
 for locale. A word it does not know renders as the option's disabled state.
