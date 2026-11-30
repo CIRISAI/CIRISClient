@@ -61,7 +61,7 @@ meaning, not the final string.
 | YOU | New identity or add this device | None; Next waits | A new identity starts clean; adding keeps one person across devices | A new identity is a new person to everyone who knew the old one | No |
 | YOU | With or without an AI assistant | As CSD-082 / CSD-083 | Without: no model, no provider. With: an assistant that acts for you | Without: no assistant. With: a provider or local model to set up | Yes |
 | YOU | Age band | None; required | The band protects the right people | Declining means the protective `minor` default | CSD-082 |
-| YOU | Anonymous identity (held) | Not selectable | Shown so nobody is surprised it exists | "Not ready yet"; first run or never, and it can't be undone | No |
+| YOU | Anonymous identity | Not chosen; shown and selectable | Nobody can tell which node is yours | First run or never, and it can't be undone. Until the network is large enough the node refuses it by name (`onion_tier_unavailable_floor`) and the screen says so with the helper counts it serves (§2.2.1) | No |
 | YOU | Name, password, fed-ID label | As CSD-082 | Yours to sign in with and be known by | The label is seen by people you connect with | CSD-082 |
 | YOU | Device name (an `entry`, no options) | Empty | You can tell your devices apart | The approver sees it on add-device | CSD-093 |
 | YOU | An existing fed-ID (`btn_federation_associate_existing`, `btn_federation_import_usb`) | Not chosen | Keeps an identity you already have | Needs the key to hand; a new identity is the other path | No |
@@ -92,6 +92,27 @@ Traces and scoring appear when the node serves them; a disclosure with no `repli
 age. The anonymous line is also absent on add-device, an existing install, a remote
 client and a serve seat.
 
+#### 2.2.1 Anonymous identity: selectable, refused by name until the network can carry it
+
+Steward ruling, 2026-11-30 (relayed first-hand by CIRISEdge and CIRISServer; CC is
+setting the served string). The ruling replaces this card's earlier "held, not
+selectable" line:
+
+- The choice is **shown and selectable**. Selecting it asks the node, and until the
+  anonymous tier is up the node **refuses** it with one of two reason tokens:
+  `onion_tier_unavailable_floor` (a layer has fewer than three relays) or
+  `onion_tier_unavailable_liveness` (fewer than three per layer answer). Both show
+  CC's string, exactly and with no full stop: "The mesh is not large enough for
+  anonymous mode yet". Both show the node's per-layer counts as raw numbers. No
+  anonymous identity is created and nothing **falls back**: the choice stays unmade,
+  the person's other first-run choices stay as they were, and they pick another option.
+- Beside it is the ruled warning: a device that announces now can never become
+  anonymous later. To be anonymous once the tier is up means setting up a separate
+  device.
+- The refusal is a new id, so its strings are new localization keys. They will be
+  written from CC's served string when the server's setup API carries it, and not
+  before. The string is fixed; the count line waits for the API shape.
+
 Words that never reach the screen: "shaped", "shaped only", "link", "relay", "rung".
 Options state numbers, never "fastest" or "a bit slower".
 
@@ -120,11 +141,11 @@ fields:
     tag: "proposed:opt_setup_privacy_network_*"
     blocked_by: "CIRISEdge#942"
   - ceg: x_private:anonymous_identity_listing
-    use: display-only
+    use: emit
     type: unconfirmed
-    example: "Not ready yet. Helpers on the network today: 12."
-    renders: "a held line on YOU after the age band: title, reason, and 'You can only choose this when you first set up a device, and it can't be undone.' Without a count it shows the line without one. Selecting it is not possible"
-    tag: "proposed:txt_setup_anonymous_identity"
+    example: "The mesh is not large enough for anonymous mode yet"
+    renders: "a selectable option on YOU after the age band, with its benefit, its downside ('You can only choose this when you first set up a device, and it can't be undone') and the ruled warning beside it (§2.2.1). Selecting it asks the node; below the floor the refusal shows CC's string and the per-layer counts, the choice stays unmade and nothing falls back"
+    tag: "proposed:opt_setup_anonymous_identity"
     blocked_by: "CIRISServer#854"
 ```
 
@@ -134,6 +155,33 @@ empty: {tag: "proposed:setup_privacy_only_option", renders: "the node served one
 error: {tag: "proposed:setup_privacy_error", renders: "'Your privacy settings couldn't be loaded; your device stays at its default.' No fallback copy, no figures. Next works, and the unanswered choice waits for later"}
 populated: {tag: "proposed:card_setup_privacy", renders: "the options, their lists, and helping where shown"}
 ```
+
+### 2.3 Before the wizard: an install the mesh upgrade reset
+
+Server 0.6 starts a new mesh (v62). Where it starts over a home that held the 0.5.x
+mesh, it sets the old data aside and reports `prior_mesh` on `GET /v1/setup/status`
+until setup completes. That install is a first run with nothing carried over: no
+owner, contacts or files. Steward, 2026-11-30: "existing installs need an explanation
+that the CIRIS mesh has been upgraded to v2, and all contacts and files will need to
+be re-added".
+
+So, on a first run whose node reports `prior_mesh`, one screen comes before the
+first-run route (Login, or Setup under the HA addon). It is
+`Screen.MeshUpgraded`, tagged `screen_mesh_upgraded`:
+
+| tag | says |
+|---|---|
+| `txt_mesh_upgraded_title` | the mesh has been upgraded |
+| `txt_mesh_upgraded_body` | version 2 is a new start; nothing carries over, so this device is set up again from the beginning, including how you sign in |
+| `txt_mesh_upgraded_readd` | contacts and files need to be added again |
+| `txt_mesh_upgraded_archive` | the old data stays on this device for 30 days after setup finishes, then is deleted; the new mesh can't use it and the app can't bring it back |
+| `btn_mesh_upgraded_continue` | "Set up again": goes on to the first-run route |
+
+It asks nothing and writes nothing. When `prior_mesh` is absent (a new install, or a
+0.5.x node) it does not appear, and the client keeps no record of its own: the node
+did the reset, so the node's word decides. Back stays on the screen, as on Login and
+Setup. Under the HA addon the client does not run the node, so its loopback read fails
+and nothing is shown. That is an accepted gap with no HA installs on 0.6.
 
 ## 3. Contracts (who)
 
@@ -145,14 +193,19 @@ populated: {tag: "proposed:card_setup_privacy", renders: "the options, their lis
 | the choice surviving the no-AI replacement, a crash or a phone kill | a hold file under the home, read at compose; an owner-signed `config:*` row supersedes it after the claim | CIRISServer | **not built** (S3) |
 | the settings | `net.shaping_opt_in`, `net.shaping_opt_in_cellular`, `net.shaped_only`, `net.relay_offering`. The rung is derived, never stored: 1 both opt-ins off; 2 at least one on, `shaped_only` off; 3 `shaped_only` and both on. A write of `shaped_only` with an opt-in off is refused | CIRISServer | **not built** (S1, 0.5.245) |
 | a phone's facts | `shaping_set_device_state`, before the table is read, or a phone sees the wrong class | CIRISClient · CIRISEdge | **not built** (C2, E8) |
-| the anonymous listing and its count | the `choice` item with one option, `available: false` | CIRISServer | **not built** (CIRISServer#854, S6) |
+| the anonymous choice and its refusal | a selectable `choice` option. Selecting it is refused with `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness` and the per-layer counts (§2.2.1) | CIRISServer | **not built**, 0.6: pending (CIRISServer) |
 | an unanswered choice, later | the `self` queue (CIRISServer#851, not built); until then a notice on CSD-032's surface | CIRISServer | **not built** (S4) |
+
+| an upgraded home (§2.3) | `GET /v1/setup/status` at the **node URL**: `prior_mesh: {edition, reset_at, archive_until}` until setup completes, absent otherwise. The old data is moved to `<home>/archive/mesh-v1-<date>/`, never read, and deleted 30 days after a successful setup | CIRISServer | 0.6: pending (CIRISServer) |
 
 **The client computes nothing.** Numbers are raw values from the node, formatted
 for locale. A word it does not know renders as the option's disabled state.
 
 ## 4. Flow (how)
 
+0. **An upgraded home:** on a first run, the client reads `prior_mesh` from the
+   node. If it is there, §2.3's screen shows first, and its button continues to the
+   first-run route. Any failure reading it shows nothing extra.
 1. **PRIVACY opens:** the client reports device facts (phones), then reads the
    table, passing the Join answer. The preselected rung is the class default, with its cost on screen.
 2. **Selecting** previews from the served table and writes nothing.
@@ -173,6 +226,11 @@ notice states the cost and the choice. The canonical stays off until measured, o
 the steward's go, and nothing may claim that it shapes.
 
 ## 5. QA plan
+
+The upgrade notice (§2.3) is drivable once a 0.6 node exists. On a 0.5.x home
+upgraded to 0.6, the first run shows `screen_mesh_upgraded`, and
+`btn_mesh_upgraded_continue` reaches Login. On a new 0.6 home, the first run goes
+straight to Login. `PriorMeshTest` covers the parse.
 
 Nothing is drivable yet. When S2 and C1 exist:
 
