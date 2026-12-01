@@ -3452,6 +3452,11 @@ mobile.memory_tap_details	client	client	dynamic	-	-	-	-
 mobile.memory_time_range	client	client	dynamic	-	78	differs:9	-
 mobile.memory_total_nodes	client	client	dynamic	-	103	differs:8	-
 mobile.memory_try_graph	client	client	dynamic	-	-	-	-
+mobile.mesh_upgraded_archive	client	client	literal	-	-	-	-
+mobile.mesh_upgraded_body	client	client	literal	-	-	-	-
+mobile.mesh_upgraded_continue	client	client	literal	-	-	-	-
+mobile.mesh_upgraded_readd	client	client	literal	-	-	-	-
+mobile.mesh_upgraded_title	client	client	literal	-	-	-	-
 mobile.moderation_allegation_label	client	client	literal	-	-	-	-
 mobile.moderation_appeal_effect	client	client	literal	-	-	-	-
 mobile.moderation_appeal_fact_grounds	client	client	literal	-	269	differs:16	fact

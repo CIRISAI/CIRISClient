@@ -987,6 +987,27 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    /**
+     * `prior_mesh` from the NODE's `GET /v1/setup/status` (server 0.6, clean mesh;
+     * CSD-088 §2.3). [baseUrl] must be the node's address. Null on any failure, or
+     * when the member is absent (a 0.5.x node, or a new install): no notice.
+     */
+    suspend fun priorMesh(): ai.ciris.mobile.shared.models.PriorMesh? {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$baseUrl/v1/setup/status")
+            if (response.status.value !in 200..299) null
+            else (Json.parseToJsonElement(response.bodyAsText()) as? JsonObject)?.let {
+                ai.ciris.mobile.shared.models.PriorMesh.fromSetupStatus(it)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            client.close()
+        }
+    }
+
     private suspend fun agentVersionOrNull(client: io.ktor.client.HttpClient): String? = try {
         val response = client.get("$baseUrl/v1/system/health")
         if (response.status.value !in 200..299) null else {

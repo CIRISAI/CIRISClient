@@ -538,7 +538,7 @@ fun CIRISApp(
     PlatformBackHandler(enabled = currentScreen !is Screen.Startup && currentScreen != homeTarget()) {
         currentScreen = when (currentScreen) {
             // Login/Setup flow - don't go back, let user complete the flow
-            is Screen.Login, is Screen.Setup -> currentScreen
+            is Screen.Login, is Screen.Setup, is Screen.MeshUpgraded -> currentScreen
 
             // GraphMemory goes back to Memory list
             is Screen.GraphMemory -> Screen.Memory
@@ -1805,16 +1805,25 @@ fun CIRISApp(
                 return@LaunchedEffect
             } else if (isFirstRun == true) {
                 // First run
-                if (isHAAddonMode) {
+                val firstRunScreen = if (isHAAddonMode) {
                     // HA Addon mode - skip login, go directly to setup
                     // HA handles auth via SUPERVISOR_TOKEN
                     platformLog(TAG, "[INFO] First run in HA Addon mode, skipping login, navigating to Setup")
-                    currentScreen = Screen.Setup
+                    Screen.Setup
                 } else {
                     // Normal mode - show login screen first
                     platformLog(TAG, "[INFO] First run detected, navigating to Login")
-                    currentScreen = Screen.Login
+                    Screen.Login
                 }
+                // A CLEAN-MESH UPGRADE IS A FIRST RUN THAT NEEDS SAYING (CSD-088 §2.3).
+                // Server 0.6 resets an existing 0.5.x home to a new mesh and says so
+                // in `prior_mesh` until setup completes. Without this the person
+                // meets the wizard with no word of why, or of their contacts and files.
+                val prior = CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL).priorMesh()
+                currentScreen = if (prior != null) {
+                    platformLog(TAG, "[INFO] prior_mesh edition=${prior.edition} reset_at=${prior.resetAt}: mesh-upgrade notice first")
+                    Screen.MeshUpgraded(firstRunScreen)
+                } else firstRunScreen
             } else if (isHAAddonMode) {
                 // Not first run + HA addon mode - ingress handles auth via HTTP headers
                 // No client-side token needed - backend extracts user from Ingress-Token header
@@ -2098,6 +2107,7 @@ fun CIRISApp(
             val activeSurface = screenToSurface(currentScreen)
             val showSidebar = currentScreen !is Screen.Startup &&
                 currentScreen !is Screen.Login &&
+                currentScreen !is Screen.MeshUpgraded &&
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
@@ -2130,6 +2140,11 @@ fun CIRISApp(
             when (currentScreen) {
             Screen.Startup -> {
                 StartupScreen(viewModel = startupViewModel)
+            }
+
+            is Screen.MeshUpgraded -> {
+                val next = (currentScreen as Screen.MeshUpgraded).next
+                ai.ciris.mobile.shared.ui.screens.MeshUpgradedScreen(onContinue = { currentScreen = next })
             }
 
             Screen.Login -> {
@@ -6527,6 +6542,11 @@ internal sealed class Screen {
     object Startup : Screen()
     object Login : Screen()
     object Setup : Screen()
+    /**
+     * Before the wizard on an install the node reset to a new mesh (CSD-088 §2.3):
+     * says what the upgrade means, then goes on to [next], the first-run route.
+     */
+    data class MeshUpgraded(val next: Screen) : Screen()
     object Interact : Screen()
     object Settings : Screen()
     object Billing : Screen()
@@ -6845,6 +6865,7 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     // were one branch once and it sent five of them to Help (CSD-085 §2).
     // 1. Pre-shell: no sidebar (the same four `showSidebar` drops), so no surface.
     Screen.Startup, Screen.Login, Screen.Setup, Screen.ServerConnection -> null
+    is Screen.MeshUpgraded -> null
     // 2. In-shell leaves of Nodes — both of ClaimNode's entries and
     //    VerifyAgent's entry and exit are Manage Nodes / the shell — keep the
     //    Nodes card lit, the convention UserChat -> Contacts states above.
