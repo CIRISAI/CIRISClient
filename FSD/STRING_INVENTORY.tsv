@@ -344,7 +344,10 @@ auth.self_login.substrate_error	server	server	-	-	-	-	-
 auth.session.invalid_token	server	server	-	-	-	-	-
 auth.session.missing_bearer	server	server	-	-	-	-	-
 auth.session_expired	server	client,server	literal	-	-	-	-
+binding.challenge_malformed	unclaimed	-	-	-	-	-	-
+binding.flows_malformed	unclaimed	-	-	-	-	-	-
 call.alert_unknown	server	server	-	-	-	-	-
+call.already_in_a_call	unclaimed	-	-	-	-	-	-
 call.anonymous_mode	server	client,server	literal	-	-	-	-
 call.bad_layer_policy	server	server	-	-	-	-	-
 call.cross_origin	server	server	-	-	-	-	-
@@ -370,6 +373,7 @@ call.media_path_failed.punch_no_answer	unclaimed	-	-	-	-	-	-
 call.media_path_failed.punch_one_way	unclaimed	-	-	-	-	-	-
 call.media_path_failed.refused_by_peer_policy	unclaimed	-	-	-	-	-	-
 call.no_answer	server	client,server	literal	-	29	same	-
+call.no_room_key	unclaimed	-	-	-	-	-	-
 call.no_share	server	server	-	-	-	-	-
 call.not_a_member	server	server	-	-	-	-	-
 call.not_joined	server	server	-	-	-	-	-
@@ -382,6 +386,7 @@ call.relay_standing.peer_relay_in_use	unclaimed	-	-	-	-	-	-
 call.relay_standing.refused_by_policy	unclaimed	-	-	-	-	-	-
 call.relay_unavailable	client	client	literal	-	-	-	-
 call.room_may_keep.not_yet	server	server	-	-	-	-	-
+call.room_not_found	unclaimed	-	-	-	-	-	-
 call.session_absent	server	server	-	-	-	-	-
 call.shaped_only	server	client,server	literal	-	-	-	-
 call.share_already_live	server	server	-	-	-	-	-
@@ -435,9 +440,11 @@ chat.delegate_may_not_author	server	server	-	-	-	-	-
 chat.delegation_denied	server	server	-	-	36	same	-
 chat.emit_failed	server	server	-	-	-	-	-
 chat.empty_message	server	server	-	-	-	-	-
+chat.file_too_large_inline	unclaimed	-	-	-	-	-	-
 chat.malformed_body	server	server	-	-	37	same	-
 chat.message_not_found	server	server	-	-	-	-	-
 chat.message_not_live	server	server	-	-	-	-	-
+chat.message_size	unclaimed	-	-	-	-	-	-
 chat.message_too_large	server	server	-	-	-	-	-
 chat.not_a_contact	server	server	-	-	-	-	-
 chat.not_a_member	server	server	-	-	-	-	-
@@ -445,6 +452,7 @@ chat.not_a_pair_room	server	server	-	-	-	-	-
 chat.not_author	server	server	-	-	-	-	-
 chat.reason_invalid	server	server	-	-	-	-	-
 chat.room_key_failed	server	server	-	-	-	-	-
+chat.room_keys_unavailable	unclaimed	-	-	-	-	-	-
 chat.room_not_keyed_yet	unclaimed	-	-	-	-	-	-
 chat.self_chat	server	server	-	-	-	-	-
 chat.state.awaiting_peer	server	server	-	-	-	-	-
@@ -456,6 +464,7 @@ chat.unknown_community	server	server	-	-	-	-	-
 chat.unknown_fed_id	server	server	-	-	-	-	-
 chat.unknown_revision_op	server	server	-	-	-	-	-
 chat.unsupported_content_type	server	server	-	-	-	-	-
+chat.write_failed	unclaimed	-	-	-	-	-	-
 claim.bad_request	server	server	-	-	-	-	-
 claim.binding_unsigned	server	server	-	-	-	-	-
 claim.cohort_invalid	server	server	-	-	-	-	-
@@ -577,6 +586,7 @@ community.change_stale	server	server	-	-	-	-	-
 community.delegate_may_not_author	server	server	-	-	-	-	-
 community.delegation_denied	server	server	-	-	-	-	-
 community.last_founder	server	server	-	-	-	-	-
+community.malformed	unclaimed	-	-	-	-	-	-
 community.malformed_body	server	server	-	-	-	-	-
 community.name_empty	server	server	-	-	-	-	-
 community.not_a_contact	server	server	-	-	-	-	-
@@ -584,10 +594,13 @@ community.not_a_member	server	server	-	-	-	-	-
 community.not_authorized	server	server	-	-	-	-	-
 community.not_found	server	client,server	literal	-	-	-	-
 community.pair_room_fixed	server	server	-	-	-	-	-
+community.private_room	unclaimed	-	-	-	-	-	-
 community.quorum_pending	server	client,server	literal	-	-	-	-
 community.room_full	server	client,server	literal	-	-	-	-
 community.store_unavailable	server	server	-	-	-	-	-
+community.tier_unknown	unclaimed	-	-	-	-	-	-
 community.two_people_only	server	client,server	literal	-	-	-	-
+community.undecided	unclaimed	-	-	-	-	-	-
 community.write_failed	server	server	-	-	-	-	-
 conscience.forced_ponder_rationale	agent	agent	-	-	-	-	-
 conscience.override_rationale	agent	agent	-	-	-	-	-
@@ -859,6 +872,12 @@ family.quorum_pending	server	server	-	-	-	-	-
 family.readd_unsupported	unclaimed	-	-	-	-	-	-
 family.store_unavailable	server	server	-	-	-	-	-
 family.unknown_member_key	server	server	-	-	-	-	-
+files.blob_plane_failed	unclaimed	-	-	-	-	-	-
+files.bytes_not_held	unclaimed	-	-	-	-	-	-
+files.bytes_not_kept	unclaimed	-	-	-	-	-	-
+files.empty	unclaimed	-	-	-	-	-	-
+files.not_found	unclaimed	-	-	-	-	-	-
+files.withdrawn	unclaimed	-	-	-	-	-	-
 filter_all	client	client	literal	-	-	-	-
 filter_clear	client	client	literal	-	67	differs:22	-
 filter_error	client	client	literal	-	59	same	-
@@ -1065,8 +1084,12 @@ location.permits	server	server	-	-	-	-	-
 location.purpose	server	server	-	-	-	-	-
 location.title	server	server	-	-	-	-	-
 logs_search_placeholder	client	client	literal	-	94	differs:10	-
+membership.acceptance_answers_no_proposal_of_ours	unclaimed	-	-	-	-	-	-
 membership.acceptance_mismatch	server	server	-	-	-	-	-
+membership.acceptance_not_by_joiner	unclaimed	-	-	-	-	-	-
 membership.already_answered	server	server	-	-	-	-	-
+membership.answer_carries_no_acceptance	unclaimed	-	-	-	-	-	-
+membership.author_signer_unavailable	unclaimed	-	-	-	-	-	-
 membership.awaiting_acceptance	server	server	-	-	-	-	-
 membership.bad_expiry	server	server	-	-	-	-	-
 membership.consent_required	client	client	literal	-	-	-	-
@@ -1077,9 +1100,14 @@ membership.invite_closed	server	server	-	-	-	-	-
 membership.invite_expired	server	server	-	-	-	-	-
 membership.invite_not_found	server	server	-	-	-	-	-
 membership.invite_not_here_yet	server	server	-	-	-	-	-
+membership.invitee_has_no_binding_key	unclaimed	-	-	-	-	-	-
+membership.invitee_malformed	unclaimed	-	-	-	-	-	-
+membership.join_by_vouch_only	unclaimed	-	-	-	-	-	-
+membership.no_mesh	unclaimed	-	-	-	-	-	-
 membership.not_the_invitee	server	server	-	-	-	-	-
 membership.not_the_proposer	server	server	-	-	-	-	-
 membership.owner_session_required	server	server	-	-	-	-	-
+membership.proposal_expired	unclaimed	-	-	-	-	-	-
 membership.refused	server	server	-	-	-	-	-
 membership.signer_unavailable	server	server	-	-	-	-	-
 membership.store_unavailable	server	server	-	-	-	-	-

@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Uno de los dos miembros no está en el directorio de federación de este nodo, por lo que la sala no puede fundarse.",
     "unsupported_content_type": "Solo se admiten mensajes de texto sin formato. Ese tipo de contenido fue rechazado.",
     "attachment_not_in_room": "Ese archivo no está en esta sala. Compártelo en la sala primero, y luego envíalo.",
+    "file_too_large_inline": "Ese archivo es demasiado grande para enviarlo en una sala.",
+    "message_size": "Ese mensaje es demasiado largo.",
+    "room_keys_unavailable": "Este nodo no tiene claves de sala en este momento.",
+    "write_failed": "No se pudo guardar el mensaje.",
     "state": {
       "ready": "Cifrado de extremo a extremo.",
       "awaiting_peer": "Esperando a que se unan a este chat. Verán tu invitación la próxima vez que su dispositivo se sincronice, y tus mensajes se enviarán en cuanto lo hagan.",
@@ -6455,6 +6459,10 @@
     "write_failed": "El nodo no pudo escribir el cambio.",
     "two_people_only": "Por ahora, una sala tiene espacio para dos personas.",
     "room_full": "Esta sala está llena.",
+    "malformed": "No se pudo leer la solicitud.",
+    "private_room": "Solo es posible unirse a una sala privada por invitación.",
+    "tier_unknown": "Solo se pueden crear salas de comunidad.",
+    "undecided": "La sala todavía no tiene una lista de miembros.",
     "pair_room_fixed": "Un chat entre dos personas no puede cambiar sus miembros. Crea una sala para hablar con más personas."
   },
   "partnership_queue": {
@@ -6504,7 +6512,16 @@
     "refused": "Las reglas del grupo rechazaron ese cambio de membresía.",
     "signer_unavailable": "No se pudo abrir tu identidad para firmar esta respuesta.",
     "store_unavailable": "El nodo no pudo leer ni escribir sus registros de membresía. No se cambió nada.",
-    "supersede_cannot_add": "Un cambio al registro del grupo no puede añadir a nadie. Los miembros nuevos se unen por invitación."
+    "supersede_cannot_add": "Un cambio al registro del grupo no puede añadir a nadie. Los miembros nuevos se unen por invitación.",
+    "acceptance_answers_no_proposal_of_ours": "Esa aceptación no responde a ninguna invitación de este dispositivo.",
+    "acceptance_not_by_joiner": "Esa aceptación no fue firmada por la persona invitada.",
+    "answer_carries_no_acceptance": "Esa respuesta no incluye ninguna aceptación.",
+    "author_signer_unavailable": "Este nodo no puede firmar en tu nombre ahora mismo.",
+    "invitee_has_no_binding_key": "Esa persona todavía no tiene ningún dispositivo que pueda recibir una invitación.",
+    "invitee_malformed": "No se pudo leer la identidad de esa persona.",
+    "no_mesh": "La malla no se está ejecutando en este nodo, así que no se puede enviar nada.",
+    "proposal_expired": "Esa invitación ya caducó.",
+    "join_by_vouch_only": "Un miembro debe avalarte antes de que puedas unirte a esta sala."
   },
   "custody": {
     "inline_no_receipt": "Este archivo es lo bastante pequeño para almacenarse en una sola pieza, y un archivo almacenado en una sola pieza todavía no tiene recibo de entrega. Tus otros dispositivos pueden tenerlo, pero este dispositivo no puede saberlo.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Eso no es un motivo para rechazar una llamada.",
     "no_answer": "Nadie contestó.",
-    "alert_unknown": "Esa no es una forma de avisar a la sala sobre una llamada."
+    "alert_unknown": "Esa no es una forma de avisar a la sala sobre una llamada.",
+    "already_in_a_call": "Este dispositivo ya está en una llamada en otra sala.",
+    "no_room_key": "Este dispositivo todavía no tiene la clave de la sala, así que no puede iniciar la llamada.",
+    "room_not_found": "Esa sala no está en este dispositivo."
   },
   "decisions": {
     "not_found": "Esa decisión ya no está abierta para ti.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "El nodo no conoce la solicitud de este aplazamiento."
+  },
+  "binding": {
+    "challenge_malformed": "No se pudo leer la verificación de inicio de sesión de la sala.",
+    "flows_malformed": "No se pudo leer el mensaje de inicio de sesión de la sala."
+  },
+  "files": {
+    "blob_plane_failed": "El almacenamiento de archivos no está disponible en este nodo.",
+    "bytes_not_held": "El contenido del archivo no está en este dispositivo.",
+    "bytes_not_kept": "El contenido del archivo no se pudo conservar.",
+    "empty": "Un archivo no puede estar vacío.",
+    "not_found": "Ese archivo no está en esta sala.",
+    "withdrawn": "Ese archivo fue retirado."
   }
 }

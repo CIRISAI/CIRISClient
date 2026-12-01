@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "L’un des deux membres n’est pas dans l’annuaire de fédération de ce nœud ; la salle ne peut donc pas être fondée.",
     "unsupported_content_type": "Seuls les messages en texte brut sont pris en charge. Ce type de contenu a été refusé.",
     "attachment_not_in_room": "Ce fichier n'est pas dans ce salon. Partagez-le d'abord dans le salon, puis envoyez-le.",
+    "file_too_large_inline": "Ce fichier est trop volumineux pour être envoyé dans un salon.",
+    "message_size": "Ce message est trop long.",
+    "room_keys_unavailable": "Ce nœud n'a pas de clés de salon pour le moment.",
+    "write_failed": "Le message n'a pas pu être enregistré.",
     "state": {
       "ready": "Chiffré de bout en bout.",
       "awaiting_peer": "En attente qu'ils rejoignent cette discussion. Ils verront votre invitation lors de la prochaine synchronisation de leur appareil, et vos messages seront envoyés une fois qu'ils l'auront fait.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Le nœud n'a pas pu lire ni écrire son répertoire.",
     "write_failed": "Le nœud n'a pas pu écrire la modification.",
     "two_people_only": "Une pièce accueille deux personnes pour le moment.",
-    "room_full": "Ce salon est plein."
+    "room_full": "Ce salon est plein.",
+    "malformed": "La demande n'a pas pu être lue.",
+    "private_room": "Un salon privé ne peut être rejoint que sur invitation.",
+    "tier_unknown": "Seuls des salons communautaires peuvent être créés.",
+    "undecided": "Ce salon n'a pas encore de liste de membres."
   },
   "partnership_queue": {
     "title": "Partenariat avec cet agent",
@@ -6504,7 +6512,16 @@
     "refused": "Les règles du groupe ont refusé cette modification d'adhésion.",
     "signer_unavailable": "Votre identité n'a pas pu être ouverte pour signer cette réponse.",
     "store_unavailable": "Le nœud n'a pas pu lire ou écrire ses enregistrements d'adhésion. Rien n'a été modifié.",
-    "supersede_cannot_add": "Une modification de l'enregistrement du groupe ne peut ajouter personne. Les nouveaux membres rejoignent sur invitation."
+    "supersede_cannot_add": "Une modification de l'enregistrement du groupe ne peut ajouter personne. Les nouveaux membres rejoignent sur invitation.",
+    "acceptance_answers_no_proposal_of_ours": "Cette acceptation ne répond à aucune invitation envoyée par cet appareil.",
+    "acceptance_not_by_joiner": "Cette acceptation n'a pas été signée par la personne invitée.",
+    "answer_carries_no_acceptance": "Cette réponse ne contient aucune acceptation.",
+    "author_signer_unavailable": "Ce nœud ne peut pas signer en votre nom pour le moment.",
+    "invitee_has_no_binding_key": "Cette personne n'a pas encore d'appareil capable de recevoir une invitation.",
+    "invitee_malformed": "L'identité de cette personne n'a pas pu être lue.",
+    "no_mesh": "Le maillage n'est pas en cours d'exécution sur ce nœud, rien ne peut donc être envoyé.",
+    "proposal_expired": "Cette invitation a expiré.",
+    "join_by_vouch_only": "Un membre doit se porter garant de vous avant que vous puissiez rejoindre cette salle."
   },
   "custody": {
     "inline_no_receipt": "Ce fichier est assez petit pour être stocké en un seul morceau, et un fichier stocké en un seul morceau n'a pas encore d'accusé de réception. Vos autres appareils peuvent le détenir, mais cet appareil ne peut pas en être informé.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Ce n'est pas une raison valable pour refuser un appel.",
     "no_answer": "Personne n'a répondu.",
-    "alert_unknown": "Ce n'est pas une façon d'informer le salon qu'un appel a lieu."
+    "alert_unknown": "Ce n'est pas une façon d'informer le salon qu'un appel a lieu.",
+    "already_in_a_call": "Cet appareil est déjà en appel dans un autre salon.",
+    "no_room_key": "Cet appareil ne dispose pas encore de la clé du salon, il ne peut donc pas démarrer l'appel.",
+    "room_not_found": "Ce salon n'est pas sur cet appareil."
   },
   "decisions": {
     "not_found": "Cette décision n'est plus ouverte pour vous.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Le nœud ne connaît pas la requête de ce report."
+  },
+  "binding": {
+    "challenge_malformed": "La vérification de connexion du salon n'a pas pu être lue.",
+    "flows_malformed": "Le message de connexion du salon n'a pas pu être lu."
+  },
+  "files": {
+    "blob_plane_failed": "Le stockage de fichiers n'est pas disponible sur ce nœud.",
+    "bytes_not_held": "Le contenu du fichier n'est pas sur cet appareil.",
+    "bytes_not_kept": "Le contenu du fichier n'a pas pu être conservé.",
+    "empty": "Un fichier ne peut pas être vide.",
+    "not_found": "Ce fichier n'est pas dans ce salon.",
+    "withdrawn": "Ce fichier a été retiré."
   }
 }

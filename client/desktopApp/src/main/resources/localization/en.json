@@ -467,7 +467,11 @@
     "unknown_community": "This node knows no such conversation.",
     "unknown_fed_id": "One of the two members is not in this node's federation directory, so the room cannot be founded.",
     "unsupported_content_type": "Only plain text messages are supported. That content type was refused.",
-    "attachment_not_in_room": "That file is not in this room. Share it into the room first, then send it."
+    "attachment_not_in_room": "That file is not in this room. Share it into the room first, then send it.",
+    "file_too_large_inline": "That file is too large to send in a room.",
+    "message_size": "That message is too long.",
+    "room_keys_unavailable": "This node has no room keys right now.",
+    "write_failed": "The message couldn't be saved."
   },
   "claim": {
     "bad_request": "That claim request couldn't be read.",
@@ -6517,7 +6521,11 @@
     "store_unavailable": "The node could not read or write its directory.",
     "write_failed": "The node could not write the change.",
     "two_people_only": "A room holds two people for now.",
-    "room_full": "This room is full."
+    "room_full": "This room is full.",
+    "malformed": "The request couldn't be read.",
+    "private_room": "A private room is joined by invitation only.",
+    "tier_unknown": "Only community rooms can be created.",
+    "undecided": "The room has no member list yet."
   },
   "membership": {
     "consent_required": "Someone has to accept an invitation before they join. Nobody is added to a household or a community without their own yes.",
@@ -6538,7 +6546,16 @@
     "refused": "The group's rules refused that membership change.",
     "signer_unavailable": "Your identity could not be opened to sign this answer.",
     "store_unavailable": "The node could not read or write its membership records. Nothing was changed.",
-    "supersede_cannot_add": "A change to the group's record can't add anyone. New members join by invitation."
+    "supersede_cannot_add": "A change to the group's record can't add anyone. New members join by invitation.",
+    "acceptance_answers_no_proposal_of_ours": "That acceptance answers no invitation from this device.",
+    "acceptance_not_by_joiner": "That acceptance wasn't signed by the person invited.",
+    "answer_carries_no_acceptance": "That answer carries no acceptance.",
+    "author_signer_unavailable": "This node can't sign for you right now.",
+    "invitee_has_no_binding_key": "That person has no device that can receive an invitation yet.",
+    "invitee_malformed": "That person's identity couldn't be read.",
+    "no_mesh": "The mesh isn't running on this node, so nothing can be sent.",
+    "proposal_expired": "That invitation has expired.",
+    "join_by_vouch_only": "A member has to vouch for you before you can join this room."
   },
   "custody": {
     "inline_no_receipt": "This file is small enough to be stored in one piece, and a file stored in one piece has no delivery receipt yet. Your other devices may hold it, but this device can't be told so.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "That isn't a reason for declining a call.",
     "no_answer": "Nobody answered.",
-    "alert_unknown": "That isn't a way of letting the room know about a call."
+    "alert_unknown": "That isn't a way of letting the room know about a call.",
+    "already_in_a_call": "This device is already in a call in another room.",
+    "no_room_key": "This device doesn't have the room's key yet, so it can't start the call.",
+    "room_not_found": "That room isn't on this device."
   },
   "decisions": {
     "not_found": "That decision isn't open for you any more.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "The node doesn't know this deferral's request."
+  },
+  "binding": {
+    "challenge_malformed": "The room's sign-in check couldn't be read.",
+    "flows_malformed": "The room's sign-in message couldn't be read."
+  },
+  "files": {
+    "blob_plane_failed": "File storage isn't available on this node.",
+    "bytes_not_held": "The file's contents aren't on this device.",
+    "bytes_not_kept": "The file's contents couldn't be kept.",
+    "empty": "A file can't be empty.",
+    "not_found": "That file isn't in this room.",
+    "withdrawn": "That file was withdrawn."
   }
 }

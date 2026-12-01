@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Ọ̀kan nínú àwọn ọmọ ẹgbẹ́ méjèèjì kò sí nínú àkójọ ìṣọ̀kan nóòdù yìí, nítorí náà a kò lè dá yàrá náà sílẹ̀.",
     "unsupported_content_type": "Àwọn ìfiránṣẹ́ tí í ṣe ọ̀rọ̀ lásán nìkan ni a ń gbà. A kọ̀ irú àkóónú yẹn.",
     "attachment_not_in_room": "Fáìlì yẹn kò sí nínú yàrá yìí. Kọ́kọ́ pín in sínú yàrá náà, kí o sì fi ránṣẹ́.",
+    "file_too_large_inline": "Fáìlì yẹn tóbi jù láti fi ránṣẹ́ sí inú yàrá kan.",
+    "message_size": "Ìfiránṣẹ́ yẹn gùn jù.",
+    "room_keys_unavailable": "Nódù yìí kò ní àwọn kọ́kọ́rọ́ yàrá kankan lọ́wọ́lọ́wọ́ báyìí.",
+    "write_failed": "A kò lè fi ìfiránṣẹ́ náà pamọ́.",
     "state": {
       "join_requested": "A ti fi ìbéèrè láti darapọ̀ mọ́ ìfọ̀rọ̀wérọ̀ ránṣẹ́. Ó ń dúró de wọn láti gbà ọ́ wọlé — èyí máa parí fúnra rẹ̀ nígbà tí ẹ̀rọ wọn bá dáhùn.",
       "ready": "Fífi kóòdù pamọ́ láti òpin dé òpin.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Nódù náà kò lè ka tàbí kọ sínú àkọsílẹ̀ rẹ̀.",
     "write_failed": "Nódù náà kò lè kọ àyípadà náà.",
     "two_people_only": "Yàrá kan lè gba ènìyàn méjì fún ìsinsìnyí.",
-    "room_full": "Yàrá yìí ti kún."
+    "room_full": "Yàrá yìí ti kún.",
+    "malformed": "A kò lè ka ìbéèrè náà.",
+    "private_room": "Ìpè nìkan ni a fi lè darapọ̀ mọ́ yàrá àṣírí.",
+    "tier_unknown": "Àwọn yàrá àwùjọ nìkan ni a lè dá.",
+    "undecided": "Yàrá náà kò tíì ní àkọsílẹ̀ ọmọ ẹgbẹ́."
   },
   "partnership_queue": {
     "title": "Ṣíṣe àjọṣepọ̀ pẹ̀lú aṣojú yìí",
@@ -6504,7 +6512,16 @@
     "refused": "Àwọn òfin àwùjọ kọ̀ ìyípadà-ọmọ-ẹgbẹ́ yẹn.",
     "signer_unavailable": "A kò lè ṣí ìdánimọ̀ rẹ láti fọwọ́sí ìdáhùn yìí.",
     "store_unavailable": "Nódù náà kò lè ka tàbí kọ àwọn àkọsílẹ̀ ọmọ-ẹgbẹ́ rẹ̀. A kò yí ohunkóhun padà.",
-    "supersede_cannot_add": "Ìyípadà sí àkọsílẹ̀ àwùjọ kò lè fi ẹnikẹ́ni kún un. Àwọn ọmọ ẹgbẹ́ tuntun a máa darapọ̀ mọ́ nípasẹ̀ ìpè."
+    "supersede_cannot_add": "Ìyípadà sí àkọsílẹ̀ àwùjọ kò lè fi ẹnikẹ́ni kún un. Àwọn ọmọ ẹgbẹ́ tuntun a máa darapọ̀ mọ́ nípasẹ̀ ìpè.",
+    "acceptance_answers_no_proposal_of_ours": "Ìtẹ́wọ́gbà yẹn kò dáhùn sí ìpè kankan láti ẹ̀rọ yìí.",
+    "acceptance_not_by_joiner": "Kì í ṣe ẹni tí a pè ni ó fi ọwọ́ sí ìtẹ́wọ́gbà yẹn.",
+    "answer_carries_no_acceptance": "Ìdáhùn yẹn kò gbé ìtẹ́wọ́gbà kankan.",
+    "author_signer_unavailable": "Nódù yìí kò lè fọwọ́ sí fún ọ lọ́wọ́lọ́wọ́ báyìí.",
+    "invitee_has_no_binding_key": "Ẹni yẹn kò tíì ní ẹ̀rọ tí ó lè gba ìpè kan.",
+    "invitee_malformed": "A kò lè ka ìdánimọ̀ ẹni yẹn.",
+    "no_mesh": "Mesh kò ṣiṣẹ́ lórí nódù yìí, nítorí náà a kò lè fi ohunkóhun ránṣẹ́.",
+    "proposal_expired": "Ìpè yẹn ti pé àkókò.",
+    "join_by_vouch_only": "Ọmọ ẹgbẹ́ kan gbọ́dọ̀ jẹ́rìí fún ọ kí o tó lè darapọ̀ mọ́ yàrá yìí."
   },
   "custody": {
     "inline_no_receipt": "Fáìlì yìí kéré tó láti fi pa mọ́ ní ẹ̀ka kan ṣoṣo, fáìlì tí a bá fi pa mọ́ ní ẹ̀ka kan ṣoṣo kò sì ní ìwé-ẹ̀rí ìfijíṣẹ́ kankan síi. Àwọn ẹ̀rọ rẹ mìíràn lè ní i, ṣùgbọ́n a kò lè sọ fún ẹ̀rọ yìí bẹ́ẹ̀.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Èyí kì í ṣe ìdí fún kíkọ̀ ìpè.",
     "no_answer": "Kò sí ẹni tí ó dáhùn.",
-    "alert_unknown": "Èyí kì í ṣe ọ̀nà láti jẹ́ kí yàrá náà mọ̀ nípa ìpè kan."
+    "alert_unknown": "Èyí kì í ṣe ọ̀nà láti jẹ́ kí yàrá náà mọ̀ nípa ìpè kan.",
+    "already_in_a_call": "Ẹ̀rọ yìí ti wà nínú ìpè kan ní yàrá mìíràn.",
+    "no_room_key": "Ẹ̀rọ yìí kò tíì ní kọ́kọ́rọ́ yàrá náà, nítorí náà kò lè bẹ̀rẹ̀ ìpè náà.",
+    "room_not_found": "Yàrá yẹn kò sí lórí ẹ̀rọ yìí."
   },
   "decisions": {
     "not_found": "Ìpinnu yẹn kò sí ní ṣíṣí fún ọ mọ́.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Nódù náà kò mọ ìbéèrè ìdádúró yìí."
+  },
+  "binding": {
+    "challenge_malformed": "A kò lè ka àyẹ̀wò ìwọlé yàrá náà.",
+    "flows_malformed": "A kò lè ka ìfiránṣẹ́ ìwọlé yàrá náà."
+  },
+  "files": {
+    "blob_plane_failed": "Ibi ìpamọ́ fáìlì kò sí lórí nódù yìí.",
+    "bytes_not_held": "Àkóónú fáìlì náà kò sí lórí ẹ̀rọ yìí.",
+    "bytes_not_kept": "A kò lè pa àkóónú fáìlì náà mọ́.",
+    "empty": "Fáìlì kò lè jẹ́ òfo.",
+    "not_found": "Fáìlì yẹn kò sí nínú yàrá yìí.",
+    "withdrawn": "A ti yọ fáìlì yẹn kúrò."
   }
 }

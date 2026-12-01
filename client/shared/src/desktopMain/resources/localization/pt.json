@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Um dos dois membros não está no diretório de federação deste nó, pelo que a sala não pode ser criada.",
     "unsupported_content_type": "Apenas mensagens em texto simples são suportadas. Esse tipo de conteúdo foi recusado.",
     "attachment_not_in_room": "Esse arquivo não está nesta sala. Compartilhe-o na sala primeiro e depois envie-o.",
+    "file_too_large_inline": "Esse arquivo é grande demais para ser enviado em uma sala.",
+    "message_size": "Essa mensagem é longa demais.",
+    "room_keys_unavailable": "Este nó não tem chaves de sala no momento.",
+    "write_failed": "A mensagem não pôde ser salva.",
     "state": {
       "ready": "Criptografado de ponta a ponta.",
       "awaiting_peer": "Aguardando a outra pessoa entrar nesta conversa. Ela verá seu convite na próxima sincronização do dispositivo dela, e suas mensagens serão enviadas assim que isso acontecer.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "O nó não conseguiu ler ou escrever no seu diretório.",
     "write_failed": "O nó não conseguiu escrever a alteração.",
     "two_people_only": "Por enquanto, uma sala comporta duas pessoas.",
-    "room_full": "Esta sala está cheia."
+    "room_full": "Esta sala está cheia.",
+    "malformed": "A solicitação não pôde ser lida.",
+    "private_room": "Uma sala privada só pode ser acessada por convite.",
+    "tier_unknown": "Somente salas de comunidade podem ser criadas.",
+    "undecided": "A sala ainda não tem uma lista de membros."
   },
   "partnership_queue": {
     "title": "Parceria com este agente",
@@ -6504,7 +6512,16 @@
     "refused": "As regras do grupo recusaram essa alteração de associação.",
     "signer_unavailable": "Sua identidade não pôde ser aberta para assinar esta resposta.",
     "store_unavailable": "O nó não conseguiu ler ou escrever seus registros de associação. Nada foi alterado.",
-    "supersede_cannot_add": "Uma alteração no registro do grupo não pode adicionar ninguém. Novos membros entram por convite."
+    "supersede_cannot_add": "Uma alteração no registro do grupo não pode adicionar ninguém. Novos membros entram por convite.",
+    "acceptance_answers_no_proposal_of_ours": "Essa aceitação não corresponde a nenhum convite deste dispositivo.",
+    "acceptance_not_by_joiner": "Essa aceitação não foi assinada pela pessoa convidada.",
+    "answer_carries_no_acceptance": "Essa resposta não contém nenhuma aceitação.",
+    "author_signer_unavailable": "Este nó não pode assinar em seu nome agora.",
+    "invitee_has_no_binding_key": "Essa pessoa ainda não tem nenhum dispositivo capaz de receber um convite.",
+    "invitee_malformed": "A identidade dessa pessoa não pôde ser lida.",
+    "no_mesh": "A malha não está em execução neste nó, portanto nada pode ser enviado.",
+    "proposal_expired": "Esse convite expirou.",
+    "join_by_vouch_only": "Um membro precisa garantir por você antes que você possa entrar nesta sala."
   },
   "custody": {
     "inline_no_receipt": "Este arquivo é pequeno o suficiente para ser armazenado em uma única peça, e um arquivo armazenado em uma única peça ainda não tem recibo de entrega. Seus outros dispositivos podem tê-lo, mas este dispositivo não pode ser informado disso.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Isso não é um motivo para recusar uma chamada.",
     "no_answer": "Ninguém atendeu.",
-    "alert_unknown": "Essa não é uma forma de avisar a sala sobre uma chamada."
+    "alert_unknown": "Essa não é uma forma de avisar a sala sobre uma chamada.",
+    "already_in_a_call": "Este dispositivo já está em uma chamada em outra sala.",
+    "no_room_key": "Este dispositivo ainda não tem a chave da sala, portanto não pode iniciar a chamada.",
+    "room_not_found": "Essa sala não está neste dispositivo."
   },
   "decisions": {
     "not_found": "Essa decisão não está mais aberta para você.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "O nó não conhece a solicitação deste adiamento."
+  },
+  "binding": {
+    "challenge_malformed": "A verificação de entrada da sala não pôde ser lida.",
+    "flows_malformed": "A mensagem de entrada da sala não pôde ser lida."
+  },
+  "files": {
+    "blob_plane_failed": "O armazenamento de arquivos não está disponível neste nó.",
+    "bytes_not_held": "O conteúdo do arquivo não está neste dispositivo.",
+    "bytes_not_kept": "O conteúdo do arquivo não pôde ser mantido.",
+    "empty": "Um arquivo não pode estar vazio.",
+    "not_found": "Esse arquivo não está nesta sala.",
+    "withdrawn": "Esse arquivo foi retirado."
   }
 }
