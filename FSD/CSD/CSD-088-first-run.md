@@ -193,14 +193,17 @@ and nothing is shown. That is an accepted gap with no HA installs on 0.6.
 | the choice surviving the no-AI replacement, a crash or a phone kill | a hold file under the home, read at compose; an owner-signed `config:*` row supersedes it after the claim | CIRISServer | **not built** (S3) |
 | the settings | `net.shaping_opt_in`, `net.shaping_opt_in_cellular`, `net.shaped_only`, `net.relay_offering`. The rung is derived, never stored: 1 both opt-ins off; 2 at least one on, `shaped_only` off; 3 `shaped_only` and both on. A write of `shaped_only` with an opt-in off is refused | CIRISServer | **not built** (S1, 0.5.245) |
 | a phone's facts | `shaping_set_device_state`, before the table is read, or a phone sees the wrong class | CIRISClient · CIRISEdge | **not built** (C2, E8) |
-| the anonymous choice and its refusal | a selectable `choice` option. Selecting it is refused with `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness` and the per-layer counts (§2.2.1) | CIRISServer | **not built**, 0.6: pending (CIRISServer) |
+| the anonymous choice and its refusal | a selectable `choice` option. Selecting it is refused with `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness` and the per-layer counts (§2.2.1) | CIRISServer | built on 0.6 (CIRISServer `feat/0.6-v62-47` @ 2dbf39d0, §3.1); no client UI yet |
 | an unanswered choice, later | the `self` queue (CIRISServer#851, not built); until then a notice on CSD-032's surface | CIRISServer | **not built** (S4) |
-| an upgraded home (§2.3) | `GET /v1/setup/status` at the **node URL**: `prior_mesh: {edition, reset_at, archive_until}` until setup completes, absent otherwise. The old data is moved to `<home>/archive/mesh-v1-<date>/`, never read, and deleted 30 days after a successful setup | CIRISServer | 0.6: pending (CIRISServer) |
+| an upgraded home (§2.3) | `GET /v1/setup/status` at the **node URL**: `prior_mesh: {edition, reset_at, archive_until}` until setup completes, absent otherwise. The old data is moved to `<home>/archive/mesh-v1-<date>/`, never read, and deleted 30 days after a successful setup. `archive_until` is `null` while the field is served (it is set when setup completes, and the field then disappears) | CIRISServer | built on 0.6 (`feat/0.6-v62-47` @ 2dbf39d0); the client reads it (§2.3) |
 
 ### 3.1 On 0.6 (edition 2): `/v1/setup/options`
 
-Agreed with CIRISServer on 2026-11-30. 0.6: pending (CIRISServer); the server
-builds it next. On a v62 node it replaces the `privacy-choices` rows above. The
+Agreed with CIRISServer on 2026-11-30 and built the same day: CIRISServer
+`feat/0.6-v62-47` @ 2dbf39d0, `FSD/SERVER_0_6_SETUP_API.md`, `tests/setup_first_run.rs`
+10/10. The claim-gated half (the owner session after the claim) can't be run until
+persist's owner-binding fix lands. GET and the pre-claim POST work on any fresh 0.6 home.
+On a v62 node it replaces the `privacy-choices` rows above. The
 source of truth for the numbers is CIRISEdge `src/mesh/shape/book.rs`
 `ShapingPolicy::wizard_class_table(link_count)`, and `src/mesh/onion_status.rs` for
 anonymous mode. Edge 47.0.0's tag waits on the client confirming the served numbers
@@ -212,7 +215,10 @@ the owner session after. The body:
 
 - `announce.default`
 - `shaping`:
-  - `node_class`: `server`, `home`, `phone_wifi` or `phone_cellular`;
+  - `node_class`: `server`, `home`, `phone_wifi` or `phone_cellular`. A phone
+    build always reports `phone_wifi`, because the node can't see the network, so a
+    phone shows both its wifi and cellular positions whatever this says.
+    `CIRIS_DEVICE_CLASS` overrides it;
   - `positions`: `off`, `offering`, `shaped_only`;
   - `default_position`: a position, or on a phone `{wifi, cellular}`;
   - `link_count`;
@@ -231,19 +237,35 @@ the owner session after. The body:
     inferring it. As with `default` by position, GET serves every answer the person
     can reach before the POST.
 
-  The whole `relay` member is absent when anonymous mode is chosen.
+  GET lists what this node can choose, not what has been chosen, so `relay` is
+  always served, even after anonymous mode is kept. The **client** hides the relay
+  control whenever anonymous is selected, and sends `relay: true` (the default) in
+  that case. The node applies it at the next start.
 - `anonymous`: `available`, `refusal_token`, `text`, `relays_per_layer[]`,
   `min_relays_per_layer` (3).
 
-`POST /v1/setup/options {announce, shaping, relay, anonymous}`. On a phone,
-`shaping` is `{wifi, cellular}`. Loopback only before the claim, owner session after.
-`200 {applied}`, or a refusal in the shape of the node's other refusals:
-`409 {reason_id, field, text, relays_per_layer}`. The reason ids:
+`POST /v1/setup/options {announce, shaping, relay, anonymous}`, all four required.
+On a phone, `shaping` is `{wifi, cellular}` (a single position is accepted and used
+for both). Loopback only before the claim, owner session after.
+`200 {applied, effective}`, where `effective` is always `"next_start"` at edge
+000e2739: edge can't change shaping, relay or announce on a running mesh, so the node
+keeps the choices and applies them when the mesh next starts. The screen says the
+choices take effect on the next start and never claims they are live. Otherwise it
+answers a refusal in the shape of the node's other refusals:
+`409 {reason_id, field, text, relays_per_layer}`. The reason ids, in the order the
+node checks them:
 
-- `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness`, for anonymous
-  mode below the floor;
-- `setup_anonymous_requires_unannounced`, for announce and anonymous together.
-  This is checked first, so the reason is stable.
+1. `setup_anonymous_requires_unannounced`, for announce and anonymous together.
+   This is checked first, so the reason is stable;
+2. `onion_tier_unavailable_floor` or `onion_tier_unavailable_liveness`, for anonymous
+   mode below the floor;
+3. `setup_seat_must_relay` (`field: relay`), for relay off on a serve seat. The screen
+   never offers that, because `is_fact` is true there.
+
+The same body shape also comes back as 400 `setup_options_bad_request` (`field` is
+`body`, or `shaping` for a per-network object on a node that isn't a phone) and as 503
+`setup_options_store_unavailable` (the choices could not be saved). All of these are
+flat tokens, keyed directly in en.json.
 
 On a refusal **nothing** is applied, the other choices included, and the person
 submits again. The screen keys its words on `reason_id`; `text` is only the fallback.
