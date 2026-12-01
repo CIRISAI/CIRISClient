@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Mmoja wa wanachama wawili hayumo katika orodha ya shirikisho ya nodi hii, kwa hivyo chumba hakiwezi kuanzishwa.",
     "unsupported_content_type": "Jumbe za maandishi wazi tu ndizo zinazotumika. Aina hiyo ya maudhui imekataliwa.",
     "attachment_not_in_room": "Faili hilo halipo kwenye chumba hiki. Lishiriki kwenye chumba kwanza, kisha ulitume.",
+    "file_too_large_inline": "Faili hilo ni kubwa mno kutuma kwenye chumba.",
+    "message_size": "Ujumbe huo ni mrefu mno.",
+    "room_keys_unavailable": "Nodi hii haina funguo za chumba kwa sasa.",
+    "write_failed": "Ujumbe haukuweza kuhifadhiwa.",
     "state": {
       "ready": "Imesimbwa kutoka mwanzo hadi mwisho.",
       "awaiting_peer": "Inasubiri wajiunge na gumzo hili. Watauona mwaliko wako wakati kifaa chao kitakaposawazishwa tena, na jumbe zako zitatumwa mara watakapofanya hivyo.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Nodi haikuweza kusoma au kuandika saraka yake.",
     "write_failed": "Nodi haikuweza kuandika mabadiliko hayo.",
     "two_people_only": "Kwa sasa, chumba kinashikilia watu wawili.",
-    "room_full": "Chumba hiki kimejaa."
+    "room_full": "Chumba hiki kimejaa.",
+    "malformed": "Ombi hilo halikuweza kusomwa.",
+    "private_room": "Watu hujiunga na chumba cha faragha kwa mwaliko tu.",
+    "tier_unknown": "Vyumba vya jamii pekee ndivyo vinavyoweza kuundwa.",
+    "undecided": "Chumba hakina orodha ya wanachama bado."
   },
   "partnership_queue": {
     "title": "Kushirikiana na wakala huyu",
@@ -6504,7 +6512,16 @@
     "refused": "Kanuni za kikundi zilikataa mabadiliko hayo ya uanachama.",
     "signer_unavailable": "Utambulisho wako haukuweza kufunguliwa ili kutia saini jibu hili.",
     "store_unavailable": "Nodi haikuweza kusoma au kuandika rekodi zake za uanachama. Hakuna kilichobadilishwa.",
-    "supersede_cannot_add": "Mabadiliko kwenye rekodi ya kikundi hayawezi kuongeza mtu yeyote. Wanachama wapya hujiunga kwa mwaliko."
+    "supersede_cannot_add": "Mabadiliko kwenye rekodi ya kikundi hayawezi kuongeza mtu yeyote. Wanachama wapya hujiunga kwa mwaliko.",
+    "acceptance_answers_no_proposal_of_ours": "Kukubali huko hakukujibu mwaliko wowote kutoka kifaa hiki.",
+    "acceptance_not_by_joiner": "Kukubali huko hakukutiwa saini na mtu aliyealikwa.",
+    "answer_carries_no_acceptance": "Jibu hilo halibebi kukubali kokote.",
+    "author_signer_unavailable": "Nodi hii haiwezi kutia saini kwa niaba yako kwa sasa.",
+    "invitee_has_no_binding_key": "Mtu huyo hana kifaa kinachoweza kupokea mwaliko bado.",
+    "invitee_malformed": "Utambulisho wa mtu huyo haukuweza kusomwa.",
+    "no_mesh": "Mesh haifanyi kazi kwenye nodi hii, kwa hivyo hakuna kinachoweza kutumwa.",
+    "proposal_expired": "Mwaliko huo umepitwa na wakati.",
+    "join_by_vouch_only": "Mwanachama lazima akudhamini kabla hujaweza kujiunga na chumba hiki."
   },
   "custody": {
     "inline_no_receipt": "Faili hii ni ndogo vya kutosha kuhifadhiwa kama kipande kimoja, na faili iliyohifadhiwa kama kipande kimoja haina risiti ya uwasilishaji bado. Vifaa vyako vingine vinaweza kuishikilia, lakini kifaa hiki hakiwezi kuarifiwa hilo.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Hiyo si sababu ya kukataa simu.",
     "no_answer": "Hakuna aliyejibu.",
-    "alert_unknown": "Hiyo si njia ya kujulisha chumba kuhusu simu."
+    "alert_unknown": "Hiyo si njia ya kujulisha chumba kuhusu simu.",
+    "already_in_a_call": "Kifaa hiki kiko tayari kwenye simu katika chumba kingine.",
+    "no_room_key": "Kifaa hiki hakina ufunguo wa chumba bado, kwa hivyo hakiwezi kuanzisha simu.",
+    "room_not_found": "Chumba hicho hakipo kwenye kifaa hiki."
   },
   "decisions": {
     "not_found": "Uamuzi huo haupo wazi kwako tena.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Nodi haijui ombi la uahirishaji huu."
+  },
+  "binding": {
+    "challenge_malformed": "Ukaguzi wa kuingia wa chumba haukuweza kusomwa.",
+    "flows_malformed": "Ujumbe wa kuingia wa chumba haukuweza kusomwa."
+  },
+  "files": {
+    "blob_plane_failed": "Hifadhi ya faili haipatikani kwenye nodi hii.",
+    "bytes_not_held": "Maudhui ya faili hayapo kwenye kifaa hiki.",
+    "bytes_not_kept": "Maudhui ya faili hayakuweza kuhifadhiwa.",
+    "empty": "Faili haliwezi kuwa tupu.",
+    "not_found": "Faili hilo halipo kwenye chumba hiki.",
+    "withdrawn": "Faili hilo limeondolewa."
   }
 }

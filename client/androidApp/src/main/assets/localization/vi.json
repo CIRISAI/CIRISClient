@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Một trong hai thành viên không có trong danh bạ liên kết của nút này, nên không thể lập phòng.",
     "unsupported_content_type": "Chỉ hỗ trợ tin nhắn văn bản thuần. Loại nội dung đó đã bị từ chối.",
     "attachment_not_in_room": "Tệp đó không có trong phòng này. Hãy chia sẻ nó vào phòng trước, sau đó gửi nó.",
+    "file_too_large_inline": "Tệp đó quá lớn để gửi trong một phòng.",
+    "message_size": "Tin nhắn đó quá dài.",
+    "room_keys_unavailable": "Nút này hiện không có khóa phòng nào.",
+    "write_failed": "Không thể lưu tin nhắn.",
     "state": {
       "ready": "Được mã hóa đầu cuối.",
       "awaiting_peer": "Đang chờ họ tham gia cuộc trò chuyện này. Họ sẽ thấy lời mời của bạn khi thiết bị của họ đồng bộ lần tiếp theo, và tin nhắn của bạn sẽ được gửi ngay khi điều đó xảy ra.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Nút không thể đọc hoặc ghi vào thư mục của nó.",
     "write_failed": "Nút không thể ghi thay đổi.",
     "two_people_only": "Hiện tại, một phòng chỉ chứa được hai người.",
-    "room_full": "Phòng này đã đầy."
+    "room_full": "Phòng này đã đầy.",
+    "malformed": "Không thể đọc được yêu cầu.",
+    "private_room": "Một phòng riêng tư chỉ có thể tham gia bằng lời mời.",
+    "tier_unknown": "Chỉ có thể tạo phòng cộng đồng.",
+    "undecided": "Phòng này chưa có danh sách thành viên."
   },
   "partnership_queue": {
     "title": "Hợp tác với tác nhân này",
@@ -6504,7 +6512,16 @@
     "refused": "Các quy định của nhóm đã từ chối thay đổi thành viên đó.",
     "signer_unavailable": "Không thể mở danh tính của bạn để ký câu trả lời này.",
     "store_unavailable": "Nút không thể đọc hoặc ghi các bản ghi thành viên của nó. Không có gì bị thay đổi.",
-    "supersede_cannot_add": "Một thay đổi đối với bản ghi của nhóm không thể thêm bất kỳ ai. Thành viên mới tham gia bằng lời mời."
+    "supersede_cannot_add": "Một thay đổi đối với bản ghi của nhóm không thể thêm bất kỳ ai. Thành viên mới tham gia bằng lời mời.",
+    "acceptance_answers_no_proposal_of_ours": "Sự chấp nhận đó không trả lời lời mời nào từ thiết bị này.",
+    "acceptance_not_by_joiner": "Sự chấp nhận đó không được ký bởi người được mời.",
+    "answer_carries_no_acceptance": "Câu trả lời đó không mang theo sự chấp nhận nào.",
+    "author_signer_unavailable": "Nút này hiện không thể ký thay bạn.",
+    "invitee_has_no_binding_key": "Người đó chưa có thiết bị nào có thể nhận lời mời.",
+    "invitee_malformed": "Không thể đọc được danh tính của người đó.",
+    "no_mesh": "Mesh không hoạt động trên nút này, nên không có gì có thể được gửi đi.",
+    "proposal_expired": "Lời mời đó đã hết hạn.",
+    "join_by_vouch_only": "Một thành viên phải bảo đảm cho bạn trước khi bạn có thể tham gia phòng này."
   },
   "custody": {
     "inline_no_receipt": "Tệp này nhỏ đủ để được lưu trữ thành một khối duy nhất, và một tệp được lưu thành một khối như vậy chưa có biên nhận giao. Các thiết bị khác của bạn có thể đang giữ nó, nhưng thiết bị này không thể được cho biết điều đó.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Đó không phải là lý do để từ chối một cuộc gọi.",
     "no_answer": "Không ai trả lời.",
-    "alert_unknown": "Đó không phải là cách để cho phòng biết về một cuộc gọi."
+    "alert_unknown": "Đó không phải là cách để cho phòng biết về một cuộc gọi.",
+    "already_in_a_call": "Thiết bị này đang trong một cuộc gọi ở phòng khác.",
+    "no_room_key": "Thiết bị này chưa có khóa của phòng, nên không thể bắt đầu cuộc gọi.",
+    "room_not_found": "Phòng đó không có trên thiết bị này."
   },
   "decisions": {
     "not_found": "Quyết định đó không còn mở cho bạn nữa.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Nút không biết yêu cầu của việc hoãn này."
+  },
+  "binding": {
+    "challenge_malformed": "Không thể đọc được kiểm tra đăng nhập của phòng.",
+    "flows_malformed": "Không thể đọc được tin nhắn đăng nhập của phòng."
+  },
+  "files": {
+    "blob_plane_failed": "Lưu trữ tệp không khả dụng trên nút này.",
+    "bytes_not_held": "Nội dung của tệp không có trên thiết bị này.",
+    "bytes_not_kept": "Không thể giữ lại nội dung của tệp.",
+    "empty": "Tệp không thể trống.",
+    "not_found": "Tệp đó không có trong phòng này.",
+    "withdrawn": "Tệp đó đã bị thu hồi."
   }
 }

@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Uno dei due membri non è nella directory di federazione di questo nodo, quindi la stanza non può essere creata.",
     "unsupported_content_type": "Sono supportati solo i messaggi in testo semplice. Quel tipo di contenuto è stato rifiutato.",
     "attachment_not_in_room": "Quel file non è in questa stanza. Condividilo prima nella stanza, poi invialo.",
+    "file_too_large_inline": "Quel file è troppo grande per essere inviato in una stanza.",
+    "message_size": "Quel messaggio è troppo lungo.",
+    "room_keys_unavailable": "Questo nodo non ha chiavi di stanza in questo momento.",
+    "write_failed": "Non è stato possibile salvare il messaggio.",
     "state": {
       "ready": "Crittografia end-to-end.",
       "awaiting_peer": "In attesa che si unisca a questa chat. Vedrà il tuo invito quando il suo dispositivo si sincronizzerà la prossima volta, e i tuoi messaggi verranno inviati non appena lo farà.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Il nodo non è riuscito a leggere o scrivere la propria directory.",
     "write_failed": "Il nodo non è riuscito a scrivere la modifica.",
     "two_people_only": "Per ora, una stanza ospita due persone.",
-    "room_full": "Questa stanza è piena."
+    "room_full": "Questa stanza è piena.",
+    "malformed": "Non è stato possibile leggere la richiesta.",
+    "private_room": "Si entra in una stanza privata solo su invito.",
+    "tier_unknown": "Possono essere create solo stanze di community.",
+    "undecided": "La stanza non ha ancora un elenco dei membri."
   },
   "partnership_queue": {
     "title": "Partnership con questo agente",
@@ -6504,7 +6512,16 @@
     "refused": "Le regole del gruppo hanno rifiutato quella modifica di appartenenza.",
     "signer_unavailable": "Non è stato possibile aprire la tua identità per firmare questa risposta.",
     "store_unavailable": "Il nodo non è riuscito a leggere o scrivere i propri registri di appartenenza. Nulla è stato modificato.",
-    "supersede_cannot_add": "Una modifica al registro del gruppo non può aggiungere nessuno. I nuovi membri entrano tramite invito."
+    "supersede_cannot_add": "Una modifica al registro del gruppo non può aggiungere nessuno. I nuovi membri entrano tramite invito.",
+    "acceptance_answers_no_proposal_of_ours": "Quell'accettazione non risponde a nessun invito di questo dispositivo.",
+    "acceptance_not_by_joiner": "Quell'accettazione non è stata firmata dalla persona invitata.",
+    "answer_carries_no_acceptance": "Quella risposta non contiene alcuna accettazione.",
+    "author_signer_unavailable": "Questo nodo non può firmare per te in questo momento.",
+    "invitee_has_no_binding_key": "Quella persona non ha ancora un dispositivo in grado di ricevere un invito.",
+    "invitee_malformed": "Non è stato possibile leggere l'identità di quella persona.",
+    "no_mesh": "La mesh non è in esecuzione su questo nodo, quindi non è possibile inviare nulla.",
+    "proposal_expired": "Quell'invito è scaduto.",
+    "join_by_vouch_only": "Un membro deve garantire per te prima che tu possa unirti a questa stanza."
   },
   "custody": {
     "inline_no_receipt": "Questo file è abbastanza piccolo da essere memorizzato in un unico pezzo, e un file memorizzato in un unico pezzo non ha ancora una ricevuta di consegna. I tuoi altri dispositivi potrebbero già possederlo, ma questo dispositivo non può saperlo.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Questo non è un motivo per rifiutare una chiamata.",
     "no_answer": "Nessuno ha risposto.",
-    "alert_unknown": "Questo tipo di avviso non è un modo per far sapere alla stanza di una chiamata."
+    "alert_unknown": "Questo tipo di avviso non è un modo per far sapere alla stanza di una chiamata.",
+    "already_in_a_call": "Questo dispositivo è già in una chiamata in un'altra stanza.",
+    "no_room_key": "Questo dispositivo non ha ancora la chiave della stanza, quindi non può avviare la chiamata.",
+    "room_not_found": "Quella stanza non è su questo dispositivo."
   },
   "decisions": {
     "not_found": "Questa decisione non è più aperta per te.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Il nodo non conosce la richiesta di questo rinvio."
+  },
+  "binding": {
+    "challenge_malformed": "Non è stato possibile leggere il controllo di accesso della stanza.",
+    "flows_malformed": "Non è stato possibile leggere il messaggio di accesso della stanza."
+  },
+  "files": {
+    "blob_plane_failed": "L'archiviazione dei file non è disponibile su questo nodo.",
+    "bytes_not_held": "Il contenuto del file non è su questo dispositivo.",
+    "bytes_not_kept": "Non è stato possibile conservare il contenuto del file.",
+    "empty": "Un file non può essere vuoto.",
+    "not_found": "Quel file non è in questa stanza.",
+    "withdrawn": "Quel file è stato ritirato."
   }
 }

@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "两位成员之一不在此节点的联邦目录中，因此无法建立聊天室。",
     "unsupported_content_type": "仅支持纯文本消息。该内容类型已被拒绝。",
     "attachment_not_in_room": "该文件不在此房间中。请先将其分享到房间中，然后再发送。",
+    "file_too_large_inline": "该文件过大，无法在房间中发送。",
+    "message_size": "该消息过长。",
+    "room_keys_unavailable": "此节点当前没有任何房间密钥。",
+    "write_failed": "该消息无法保存。",
     "state": {
       "ready": "端到端加密。",
       "awaiting_peer": "正在等待对方加入此聊天。对方设备下次同步时将会看到您的邀请，届时您的消息才会发送。",
@@ -6455,6 +6459,10 @@
     "write_failed": "本节点无法写入此更改。",
     "two_people_only": "聊天室目前仅支持两人。",
     "room_full": "此聊天室已满。",
+    "malformed": "该请求无法读取。",
+    "private_room": "私密房间仅可通过邀请加入。",
+    "tier_unknown": "只能创建社区房间。",
+    "undecided": "该房间尚无成员名单。",
     "pair_room_fixed": "两人之间的聊天无法更改成员。请创建一个聊天室与更多人交谈。"
   },
   "partnership_queue": {
@@ -6504,7 +6512,16 @@
     "refused": "群组规则拒绝了此成员变更。",
     "signer_unavailable": "无法打开您的身份以对此回复进行签名。",
     "store_unavailable": "节点无法读取或写入其成员记录。未做任何更改。",
-    "supersede_cannot_add": "对群组记录的更改无法添加任何人。新成员须通过邀请加入。"
+    "supersede_cannot_add": "对群组记录的更改无法添加任何人。新成员须通过邀请加入。",
+    "acceptance_answers_no_proposal_of_ours": "该接受回复并非针对此设备发出的任何邀请。",
+    "acceptance_not_by_joiner": "该接受并非由受邀者本人签名。",
+    "answer_carries_no_acceptance": "该回复不包含任何接受内容。",
+    "author_signer_unavailable": "此节点当前无法代您签名。",
+    "invitee_has_no_binding_key": "对方尚无可接收邀请的设备。",
+    "invitee_malformed": "无法读取对方的身份信息。",
+    "no_mesh": "此节点上的网络未运行，因此无法发送任何内容。",
+    "proposal_expired": "该邀请已过期。",
+    "join_by_vouch_only": "必须有成员为您担保，您才能加入此聊天室。"
   },
   "custody": {
     "inline_no_receipt": "此文件足够小，可以整块存储，而以整块方式存储的文件目前还没有收据。您的其他设备可能持有它，但此设备无法得知这一点。",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "这不是拒接通话的理由。",
     "no_answer": "无人接听。",
-    "alert_unknown": "这不是一种让房间知晓通话的方式。"
+    "alert_unknown": "这不是一种让房间知晓通话的方式。",
+    "already_in_a_call": "此设备已在另一个房间中通话。",
+    "no_room_key": "此设备尚未获得该房间的密钥，因此无法发起通话。",
+    "room_not_found": "此设备上没有该房间。"
   },
   "decisions": {
     "not_found": "该决定对您已不再开放。",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "此节点不知道此延迟的请求。"
+  },
+  "binding": {
+    "challenge_malformed": "该房间的登录核验信息无法读取。",
+    "flows_malformed": "该房间的登录消息无法读取。"
+  },
+  "files": {
+    "blob_plane_failed": "此节点无法使用文件存储。",
+    "bytes_not_held": "此设备上没有该文件的内容。",
+    "bytes_not_kept": "该文件的内容无法保留。",
+    "empty": "文件不能为空。",
+    "not_found": "该文件不在此房间中。",
+    "withdrawn": "该文件已被撤回。"
   }
 }

@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Eines der beiden Mitglieder ist nicht im Föderationsverzeichnis dieses Knotens, daher kann der Raum nicht gegründet werden.",
     "unsupported_content_type": "Es werden nur reine Textnachrichten unterstützt. Dieser Inhaltstyp wurde abgelehnt.",
     "attachment_not_in_room": "Diese Datei befindet sich nicht in diesem Raum. Teilen Sie sie zuerst in den Raum, dann senden Sie sie.",
+    "file_too_large_inline": "Diese Datei ist zu groß, um in einem Raum gesendet zu werden.",
+    "message_size": "Diese Nachricht ist zu lang.",
+    "room_keys_unavailable": "Dieser Knoten hat derzeit keine Raumschlüssel.",
+    "write_failed": "Die Nachricht konnte nicht gespeichert werden.",
     "state": {
       "ready": "Ende-zu-Ende-verschlüsselt.",
       "awaiting_peer": "Warten darauf, dass die andere Person diesem Chat beitritt. Sie sieht Ihre Einladung, sobald ihr Gerät das nächste Mal synchronisiert, und Ihre Nachrichten werden gesendet, sobald sie beigetreten ist.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Der Knoten konnte sein Verzeichnis nicht lesen oder schreiben.",
     "write_failed": "Der Knoten konnte die Änderung nicht schreiben.",
     "two_people_only": "Ein Raum fasst vorerst zwei Personen.",
-    "room_full": "Dieser Raum ist voll."
+    "room_full": "Dieser Raum ist voll.",
+    "malformed": "Die Anfrage konnte nicht gelesen werden.",
+    "private_room": "Einem privaten Raum kann nur durch Einladung beigetreten werden.",
+    "tier_unknown": "Es können nur Community-Räume erstellt werden.",
+    "undecided": "Der Raum hat noch keine Mitgliederliste."
   },
   "partnership_queue": {
     "revocable_not_undoable": "Eine Partnerschaft kann jederzeit beendet werden, das ist jedoch kein Rückgängigmachen: Der Agent trennt Ihre Identität sofort und lässt das, was er gelernt hat, über 90 Tage verblassen.",
@@ -6504,7 +6512,16 @@
     "refused": "Die Regeln der Gruppe haben diese Mitgliedschaftsänderung abgelehnt.",
     "signer_unavailable": "Ihre Identität konnte nicht geöffnet werden, um diese Antwort zu signieren.",
     "store_unavailable": "Der Knoten konnte seine Mitgliedschaftseinträge nicht lesen oder schreiben. Es wurde nichts geändert.",
-    "supersede_cannot_add": "Eine Änderung am Eintrag der Gruppe kann niemanden hinzufügen. Neue Mitglieder treten per Einladung bei."
+    "supersede_cannot_add": "Eine Änderung am Eintrag der Gruppe kann niemanden hinzufügen. Neue Mitglieder treten per Einladung bei.",
+    "acceptance_answers_no_proposal_of_ours": "Diese Annahme beantwortet keine Einladung von diesem Gerät.",
+    "acceptance_not_by_joiner": "Diese Annahme wurde nicht von der eingeladenen Person signiert.",
+    "answer_carries_no_acceptance": "Diese Antwort enthält keine Annahme.",
+    "author_signer_unavailable": "Dieser Knoten kann derzeit nicht als Sie signieren.",
+    "invitee_has_no_binding_key": "Diese Person hat noch kein Gerät, das eine Einladung empfangen kann.",
+    "invitee_malformed": "Die Identität dieser Person konnte nicht gelesen werden.",
+    "no_mesh": "Das Mesh läuft nicht auf diesem Knoten, daher kann nichts gesendet werden.",
+    "proposal_expired": "Diese Einladung ist abgelaufen.",
+    "join_by_vouch_only": "Ein Mitglied muss für Sie bürgen, bevor Sie diesem Raum beitreten können."
   },
   "custody": {
     "inline_no_receipt": "Diese Datei ist klein genug, um in einem Stück gespeichert zu werden, und eine in einem Stück gespeicherte Datei hat noch keine Empfangsbestätigung. Ihre anderen Geräte könnten sie halten, aber dieses Gerät kann darüber nichts erfahren.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Das ist kein Grund, einen Anruf abzulehnen.",
     "no_answer": "Niemand hat abgenommen.",
-    "alert_unknown": "Das ist keine Möglichkeit, den Raum über einen Anruf zu informieren."
+    "alert_unknown": "Das ist keine Möglichkeit, den Raum über einen Anruf zu informieren.",
+    "already_in_a_call": "Dieses Gerät befindet sich bereits in einem Anruf in einem anderen Raum.",
+    "no_room_key": "Dieses Gerät hat den Schlüssel des Raums noch nicht und kann den Anruf daher nicht starten.",
+    "room_not_found": "Dieser Raum befindet sich nicht auf diesem Gerät."
   },
   "decisions": {
     "not_found": "Diese Entscheidung steht für Sie nicht mehr offen.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Der Knoten kennt die Anfrage dieser Rückstellung nicht."
+  },
+  "binding": {
+    "challenge_malformed": "Die Anmeldeprüfung des Raums konnte nicht gelesen werden.",
+    "flows_malformed": "Die Anmeldenachricht des Raums konnte nicht gelesen werden."
+  },
+  "files": {
+    "blob_plane_failed": "Dateispeicher ist auf diesem Knoten nicht verfügbar.",
+    "bytes_not_held": "Der Inhalt der Datei befindet sich nicht auf diesem Gerät.",
+    "bytes_not_kept": "Der Inhalt der Datei konnte nicht aufbewahrt werden.",
+    "empty": "Eine Datei darf nicht leer sein.",
+    "not_found": "Diese Datei befindet sich nicht in diesem Raum.",
+    "withdrawn": "Diese Datei wurde zurückgezogen."
   }
 }

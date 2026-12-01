@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Salah satu dari kedua anggota tidak ada di direktori federasi node ini, sehingga ruangan tidak dapat dibentuk.",
     "unsupported_content_type": "Hanya pesan teks biasa yang didukung. Jenis konten tersebut ditolak.",
     "attachment_not_in_room": "Berkas itu tidak ada di ruang ini. Bagikan dulu ke ruang ini, lalu kirim.",
+    "file_too_large_inline": "Berkas tersebut terlalu besar untuk dikirim di dalam ruang.",
+    "message_size": "Pesan tersebut terlalu panjang.",
+    "room_keys_unavailable": "Node ini tidak memiliki kunci ruang saat ini.",
+    "write_failed": "Pesan tersebut tidak dapat disimpan.",
     "state": {
       "ready": "Terenkripsi ujung ke ujung.",
       "awaiting_peer": "Menunggu mereka bergabung ke obrolan ini. Mereka akan melihat undangan Anda saat perangkat mereka melakukan sinkronisasi berikutnya, dan pesan Anda akan terkirim setelah mereka melakukannya.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Node tidak dapat membaca atau menulis direktorinya.",
     "write_failed": "Node tidak dapat menulis perubahan tersebut.",
     "two_people_only": "Untuk saat ini, sebuah ruangan menampung dua orang.",
-    "room_full": "Ruangan ini penuh."
+    "room_full": "Ruangan ini penuh.",
+    "malformed": "Permintaan tersebut tidak dapat dibaca.",
+    "private_room": "Ruang privat hanya dapat diikuti melalui undangan.",
+    "tier_unknown": "Hanya ruang komunitas yang dapat dibuat.",
+    "undecided": "Ruang tersebut belum memiliki daftar anggota."
   },
   "partnership_queue": {
     "title": "Bermitra dengan agen ini",
@@ -6504,7 +6512,16 @@
     "refused": "Aturan grup menolak perubahan keanggotaan tersebut.",
     "signer_unavailable": "Identitas Anda tidak dapat dibuka untuk menandatangani jawaban ini.",
     "store_unavailable": "Node tidak dapat membaca atau menulis catatan keanggotaannya. Tidak ada yang diubah.",
-    "supersede_cannot_add": "Perubahan pada catatan grup tidak dapat menambahkan siapa pun. Anggota baru bergabung melalui undangan."
+    "supersede_cannot_add": "Perubahan pada catatan grup tidak dapat menambahkan siapa pun. Anggota baru bergabung melalui undangan.",
+    "acceptance_answers_no_proposal_of_ours": "Penerimaan tersebut tidak menjawab undangan apa pun dari perangkat ini.",
+    "acceptance_not_by_joiner": "Penerimaan tersebut tidak ditandatangani oleh orang yang diundang.",
+    "answer_carries_no_acceptance": "Jawaban tersebut tidak memuat penerimaan.",
+    "author_signer_unavailable": "Node ini tidak dapat menandatangani untuk Anda saat ini.",
+    "invitee_has_no_binding_key": "Orang tersebut belum memiliki perangkat yang dapat menerima undangan.",
+    "invitee_malformed": "Identitas orang tersebut tidak dapat dibaca.",
+    "no_mesh": "Mesh tidak berjalan di node ini, sehingga tidak ada yang dapat dikirim.",
+    "proposal_expired": "Undangan tersebut telah kedaluwarsa.",
+    "join_by_vouch_only": "Seorang anggota harus menjamin Anda sebelum Anda dapat bergabung dengan ruangan ini."
   },
   "custody": {
     "inline_no_receipt": "File ini cukup kecil untuk disimpan dalam satu bagian, dan file yang disimpan dalam satu bagian belum memiliki tanda terima pengiriman. Perangkat lain Anda mungkin menyimpannya, tetapi perangkat ini belum dapat diberi tahu soal itu.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Itu bukan alasan untuk menolak panggilan.",
     "no_answer": "Tidak ada yang menjawab.",
-    "alert_unknown": "Itu bukan cara untuk memberi tahu ruang tentang panggilan."
+    "alert_unknown": "Itu bukan cara untuk memberi tahu ruang tentang panggilan.",
+    "already_in_a_call": "Perangkat ini sudah berada dalam panggilan di ruang lain.",
+    "no_room_key": "Perangkat ini belum memiliki kunci ruang tersebut, sehingga tidak dapat memulai panggilan.",
+    "room_not_found": "Ruang tersebut tidak ada di perangkat ini."
   },
   "decisions": {
     "not_found": "Keputusan itu tidak lagi terbuka untuk Anda.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Node ini tidak mengetahui permintaan dari penangguhan ini."
+  },
+  "binding": {
+    "challenge_malformed": "Pemeriksaan masuk ruang tersebut tidak dapat dibaca.",
+    "flows_malformed": "Pesan masuk ruang tersebut tidak dapat dibaca."
+  },
+  "files": {
+    "blob_plane_failed": "Penyimpanan berkas tidak tersedia di node ini.",
+    "bytes_not_held": "Isi berkas tersebut tidak ada di perangkat ini.",
+    "bytes_not_kept": "Isi berkas tersebut tidak dapat disimpan.",
+    "empty": "Berkas tidak boleh kosong.",
+    "not_found": "Berkas tersebut tidak ada di ruang ini.",
+    "withdrawn": "Berkas tersebut telah ditarik."
   }
 }

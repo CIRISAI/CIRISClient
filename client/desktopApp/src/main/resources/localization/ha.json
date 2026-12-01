@@ -6145,6 +6145,10 @@
     "unknown_fed_id": "Ɗaya daga cikin membobin biyu ba ya cikin jerin adireshin tarayya na wannan node, don haka ba za a iya kafa ɗakin ba.",
     "unsupported_content_type": "Ana goyon bayan saƙonnin rubutu na yau da kullun kaɗai. An ƙi wannan nau'in abun ciki.",
     "attachment_not_in_room": "Wannan fayil ba ya cikin wannan ɗaki ba. Ku raba shi cikin ɗakin da farko, sannan ku aika shi.",
+    "file_too_large_inline": "Wannan fayil ya yi girma sosai don a aika shi a ɗaki.",
+    "message_size": "Wannan saƙo ya yi tsayi sosai.",
+    "room_keys_unavailable": "Wannan kumburi ba shi da maɓallan ɗaki a yanzu.",
+    "write_failed": "Ba a iya ajiye saƙon ba.",
     "state": {
       "ready": "An ɓoye shi daga ƙarshe zuwa ƙarshe.",
       "awaiting_peer": "Ana jiran su shiga wannan hirar. Za su ga gayyatarku lokacin da na'urarsu ta sake yin sync na gaba, sannan za a aika saƙonninku da zarar hakan ya faru.",
@@ -6455,7 +6459,11 @@
     "store_unavailable": "Kumburin bai iya karanta ko rubuta kundin adireshinsa ba.",
     "write_failed": "Kumburin bai iya rubuta canjin ba.",
     "two_people_only": "Ɗaki yana riƙe da mutum biyu a yanzu.",
-    "room_full": "Wannan ɗaki ya cika."
+    "room_full": "Wannan ɗaki ya cika.",
+    "malformed": "Ba a iya karanta buƙatar ba.",
+    "private_room": "Ana shiga ɗaki mai zaman kansa ta hanyar gayyata kaɗai.",
+    "tier_unknown": "Ana iya ƙirƙirar ɗakunan al'umma kaɗai.",
+    "undecided": "Ɗakin ba shi da jerin membobi tukuna."
   },
   "partnership_queue": {
     "title": "Haɗin gwiwa da wannan wakili",
@@ -6504,7 +6512,16 @@
     "refused": "Dokokin ƙungiya sun ƙi wancan canjin memba.",
     "signer_unavailable": "Ba a iya buɗe shaidarku don sa hannu kan wannan amsar ba.",
     "store_unavailable": "Node ɗin bai iya karanta ko rubuta rikodin membobinsa ba. Ba a canza komai ba.",
-    "supersede_cannot_add": "Canji ga rikodin ƙungiya ba zai iya ƙara kowa ba. Sabbin membobi suna shiga ta hanyar gayyata."
+    "supersede_cannot_add": "Canji ga rikodin ƙungiya ba zai iya ƙara kowa ba. Sabbin membobi suna shiga ta hanyar gayyata.",
+    "acceptance_answers_no_proposal_of_ours": "Wancan karɓuwar ba ta amsa wata gayyata daga wannan na'ura ba.",
+    "acceptance_not_by_joiner": "Ba mutumin da aka gayyace ba ne ya sa hannu a kan wancan karɓuwar.",
+    "answer_carries_no_acceptance": "Wancan amsa ba ta ɗauke da wata karɓuwa ba.",
+    "author_signer_unavailable": "Wannan kumburi ba zai iya sa hannu a madadinku a yanzu ba.",
+    "invitee_has_no_binding_key": "Wancan mutumin ba shi da na'urar da za ta iya karɓar gayyata tukuna.",
+    "invitee_malformed": "Ba a iya karanta shaidar wancan mutumin ba.",
+    "no_mesh": "Mesh ɗin ba ya aiki a wannan kumburi, don haka ba za a iya aika komai ba.",
+    "proposal_expired": "Wancan gayyata ta ƙare.",
+    "join_by_vouch_only": "Dole ne wani memba ya tabbatar da ku kafin ku iya shiga wannan ɗakin."
   },
   "custody": {
     "inline_no_receipt": "Wannan fayil ya isa ƙarami don a ajiye shi gaba ɗaya, kuma fayil da an ajiye gaba ɗaya ba shi da rasit na isarwa tukuna. Wasu na'urorinku na iya samun sa, amma ba za a iya gaya wa wannan na'urar hakan ba.",
@@ -6666,7 +6683,10 @@
     },
     "decline_reason_unknown": "Wannan ba dalili ba ne na ƙin amsa kira.",
     "no_answer": "Babu wanda ya amsa.",
-    "alert_unknown": "Wannan ba hanyar sanar da ɗakin game da kira ba ce."
+    "alert_unknown": "Wannan ba hanyar sanar da ɗakin game da kira ba ce.",
+    "already_in_a_call": "Wannan na'ura tana cikin kira a wani ɗaki dabam tuni.",
+    "no_room_key": "Wannan na'ura ba ta da maɓallin ɗakin tukuna, don haka ba za ta iya fara kiran ba.",
+    "room_not_found": "Wannan ɗaki ba ya cikin wannan na'ura ba."
   },
   "decisions": {
     "not_found": "Wannan shawarar ba ta ƙara buɗewa gare ku ba.",
@@ -6681,5 +6701,17 @@
   },
   "deferral": {
     "unknown_request": "Kumburin bai san buƙatar wannan jinkiri ba."
+  },
+  "binding": {
+    "challenge_malformed": "Ba a iya karanta binciken shiga na ɗakin ba.",
+    "flows_malformed": "Ba a iya karanta saƙon shiga na ɗakin ba."
+  },
+  "files": {
+    "blob_plane_failed": "Ajiyar fayiloli ba ta samuwa a wannan kumburi.",
+    "bytes_not_held": "Abin da ke cikin fayil ɗin ba ya cikin wannan na'ura ba.",
+    "bytes_not_kept": "Ba a iya ajiye abin da ke cikin fayil ɗin ba.",
+    "empty": "Fayil ba zai iya zama babu kome ba.",
+    "not_found": "Wannan fayil ba ya cikin wannan ɗaki ba.",
+    "withdrawn": "An janye wannan fayil."
   }
 }
