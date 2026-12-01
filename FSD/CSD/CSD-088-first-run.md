@@ -86,7 +86,7 @@ performance, and privacy (what it hides and what it does not). Numbers are the
 node's, for this device's class. The client highlights what differs from the
 selected option and computes nothing else.
 
-**Not shown:** helping on a client-only node, or with anonymous mode. It is shown at all three privacy positions (CC ruling 2026-11-30). With announce off it is unruled: ask CC before building.
+**Not shown:** helping on a client-only node, or with anonymous mode. It is shown at all three privacy positions (CC ruling 2026-11-30). With announce off it is still shown and still on by default, but it carries for contacts only (CC ruling 2026-11-30, derived from three passages, not existing text). The take reads "carries for your contacts only; not placed as a relay for strangers while you are not announced". Turning it off means it carries for nobody.
 Traces and scoring appear when the node serves them; a disclosure with no `replication` grant has none to ask (`setup_consent_empty`, CSD-083).
 **Absent, not greyed:** the anonymous line and helping for a minor or an undeclared
 age. The anonymous line is also absent on add-device, an existing install, a remote
@@ -225,7 +225,11 @@ the owner session after. The body:
   - `carries` (`shaped_only`: `rows_and_tier_packets`);
   - `can_opt_out`, false on a serve seat;
   - `phone_wifi_charging_only`;
-  - `is_fact`, true on a serve seat, which shows relay as a fact and not a choice.
+  - `is_fact`, true on a serve seat, which shows relay as a fact and not a choice;
+  - `reach`: `{"announced": "all", "unannounced": "contacts_only"}`, always both.
+    The screen shows the take for whatever announce is set to at that moment, never
+    inferring it. As with `default` by position, GET serves every answer the person
+    can reach before the POST.
 
   The whole `relay` member is absent when anonymous mode is chosen.
 - `anonymous`: `available`, `refusal_token`, `text`, `relays_per_layer[]`,
