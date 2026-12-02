@@ -191,8 +191,8 @@ laws:
 The model below was explored on a copy with the fences renamed; §5 has the count.
 Sending to the agent puts no row on a node: `POST /v1/agent/interact` is the
 agent's own channel, so the write is `row: null` and takes one step. The
-emergency stop is `row: null` as well; whether it should be confirmed is an open
-question (§2.3). The status bar's instruments (credits, wallet, trust shield, node
+emergency stop is `row: null` as well, and takes one step by Eric's ruling
+(§2.3). The status bar's instruments (credits, wallet, trust shield, node
 switcher, the cell visualisation) are other cards' reads (§3, second table) and
 are not followed, except the billing sign-in banner, whose tag carries this
 screen's surface id.
@@ -310,10 +310,19 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   `{room, notes: [{attestation_id, asserted_at, author_key_id, body?, state}]}`
   (`NoteListing`, `Drive.kt`), so on 0.6 it reads no room and a note without
   `state` does not decode. A code gap below, until CSD-008 takes it.
-* **Open question (Eric decides):** whether the emergency stop is confirmed.
-  CC's table has no row for an agent runtime shutdown (it is not a CEG row), so
-  L6 does not decide it. It is one tap today, and it calls the graceful
-  `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
+* **The emergency stop is one step, with no ConfirmSheet** (Eric, 2026-12-02, as
+  relayed by CIRISConstitution: "no, don't wait for confirmation, stop is always
+  easy since it is reversible"). It is CC 4.5.13's general form: a stop narrows
+  and has a way back, so it is never confirmed. What is stopped is drawn at the
+  press (L12), and the way back is offered after it. This does not reach the
+  accord's halt, which is another row and keeps its cell. CC's table has no row
+  for an agent runtime shutdown (it is not a CEG row), so L6 does not decide it;
+  the card's `confirm: false` is this ruling's. It is one tap today, and it calls
+  the graceful `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
+* **Open question (CIRISClient and CIRISAgent):** the way back. After the stop
+  the runtime is down, and this screen offers no "start again"; under the
+  launcher the person starts the agent from outside the app. Whether the screen
+  must offer it, and by which route, is not decided.
 
 ```yaml csd:code_gaps
 - id: history-failure-drawn-as-empty
