@@ -328,9 +328,20 @@ pushed). On a node at 62.0.3 the screen states, with the act and not as a
 question: other people's copies of the words are removed, and a copy someone
 already took elsewhere is not recalled. The way back (send again) is offered
 after it. The sentence must match the pin the node runs, so on 62.0.2 and 0.5
-it says the body is kept. How the client learns which holds is open: owner
-CIRISServer (a member on the transcript or on conformance; never the version
-string).
+it says the body is kept. The node says which (CIRISServer c04e9b6f, pushed, not
+run here): `GET /v1/chat/{id}/messages` carries a top-level
+`withdraw_effect: {message, file}`.
+
+| `withdraw_effect` | `message` | `file` |
+|---|---|---|
+| persist 62.0.2 (today) | `body_kept` | `bytes_cut_at_author` |
+| persist 62.0.3 (the re-pin) | `words_removed_except_signer` | `bytes_removed_except_signer` |
+| absent (a 0.5 node) | read as `body_kept` | read as `bytes_cut_at_author` |
+
+Any other value is unknown, and the screen falls back to the cautious sheet (a
+confirm). The file half is CSD-007's: a file withdraw keeps its confirm while
+the value is `bytes_cut_at_author` and is one step at
+`bytes_removed_except_signer`.
 
 **A call's opening row.** On 0.6 the transcript carries a row with
 `dimension: chat:call:v1` and no words. The screen shows it as a line,
@@ -627,7 +638,6 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'en.json mobile.chat_revise_fact_permanent says This can''t be undone'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: 'This can.t be undone\. The original stays in the room'
-  blocked_on: 'CIRISServer: how the client reads which withdraw behaviour the node runs (a served member, not the version string)'
 - id: pair-open-unconfirmed
   card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
   code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'
