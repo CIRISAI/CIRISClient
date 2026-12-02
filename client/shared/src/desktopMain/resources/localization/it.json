@@ -18,9 +18,17 @@
       "pkcs11_required": "Il conferimento di un dovere richiede la funzionalità `pkcs11`: il titolare firma con la propria YubiKey e con la metà ML-DSA incapsulata nella USB, esattamente come avviene nella cerimonia canonica di co-scrub.",
       "refused": "Il substrato ha rifiutato questo conferimento. Non è ammesso e nessuna autorità è stata concessa.",
       "sign_failed": "La chiave del titolare dell'accordo non ha prodotto una firma. Nulla è stato modificato.",
-      "unknown_duty": "Questo non è un dovere riconosciuto da questa mesh. Concederlo apparirebbe qui come autorità e verrebbe rifiutato a ogni porta."
+      "unknown_duty": "Questo non è un dovere riconosciuto da questa mesh. Concederlo apparirebbe qui come autorità e verrebbe rifiutato a ogni porta.",
+      "assemble": "Questo nodo non è riuscito ad assemblare il conferimento.",
+      "holder_identity_mismatch": "La chiave che ha aperto la custodia non è il titolare indicato da questo conferimento.",
+      "no_duty": "Un conferimento richiede almeno un dovere."
     },
-    "genesis_superseded": "la ri-emissione con proposta/cofirma 2 di 3 è stata ritirata; la genesi è un'unica cerimonia firmata da tutti e tre i titolari su /v1/accord/final-genesis (pianifica, firma, completa)"
+    "genesis_superseded": "la ri-emissione con proposta/cofirma 2 di 3 è stata ritirata; la genesi è un'unica cerimonia firmata da tutti e tre i titolari su /v1/accord/final-genesis (pianifica, firma, completa)",
+    "canonical_supersede_awaits_persist": "Cambiare un seggio non è ancora disponibile su questo nodo. Un seggio cambia tramite un emendamento della cerimonia di genesi.",
+    "canonical_withdraw_awaits_persist": "Lasciare un seggio non è ancora disponibile su questo nodo. Un seggio si lascia tramite un emendamento della cerimonia di genesi.",
+    "coscrub_awaits_persist": "La cofirma di un aggiornamento della chiave non è ancora disponibile su questo nodo.",
+    "family_cosign_awaits_persist": "La cofirma per una famiglia non è ancora disponibile su questo nodo.",
+    "remint_retired": "La ri-emissione tramite proposta e cofirma è stata ritirata; la genesi è già firmata."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "questo nodo non ha una parte responsabile (owner-binding) — contatti e chat sono rifiutati (CC 3.2 / CC 1.13.5). Rivendica prima la proprietà tramite POST /v1/setup/root.",
       "not_owner": "contatti e chat sono superfici riservate al proprietario (SYSTEM_ADMIN)",
       "store_unavailable": "Il nodo non è riuscito a raggiungere il proprio archivio sessioni, quindi non può sapere chi sei. Nulla è stato modificato — riprova quando il nodo sarà di nuovo funzionante."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Non è stato possibile leggere la richiesta di accesso.",
+      "bad_signature": "La firma di accesso non corrisponde alla chiave del proprietario.",
+      "challenge_unknown": "Quella sfida di accesso è scaduta oppure è già stata usata. Riprova.",
+      "no_key_record": "Questo nodo non detiene ancora la chiave del suo proprietario.",
+      "no_owner_account": "L'account del proprietario di questo nodo è mancante o inattivo.",
+      "node_unresolved": "Questo nodo non può identificarsi in questo momento.",
+      "not_the_owner": "Quella chiave non è il proprietario di questo nodo.",
+      "owner_unreadable": "Questo nodo non è riuscito a leggere chi lo possiede.",
+      "store_unavailable": "Questo nodo non è riuscito a leggere l'account del suo proprietario.",
+      "unowned": "Questo nodo non ha ancora un proprietario."
+    },
+    "self_login_awaits_persist": "Accedere in questo modo non è ancora disponibile su questo nodo.",
+    "signed_request_awaits_persist": "Questo nodo non può ancora verificare le richieste firmate."
   },
   "common_back": "Indietro",
   "common_cancel": "Annulla",
@@ -1180,6 +1202,10 @@
     "install_upgrade_failed": "Non è stato possibile avviare l'aggiornamento da qui. Esegui invece il comando seguente.",
     "install_paste_command": "Per aggiornare questa installazione, esegui:",
     "install_python_location": "Posizione di Python",
+    "interact_paused_note": "L'agente è in pausa. I messaggi che invii restano in attesa finché non lo riprendi. Anche riavviare l'agente lo riprende.",
+    "interact_pause_refused": "L'agente non si è messo in pausa: {reason}",
+    "interact_resume_refused": "L'agente non ha ripreso: {reason}",
+    "interact_runtime_unreadable": "Questo accesso non può vedere né modificare se l'agente è in pausa.",
     "contact_requests_heading": "Vuole connettersi",
     "contact_requests_title_named": "{label} (nome scelto da sé) vuole connettersi",
     "contact_requests_title_someone": "Qualcuno vuole connettersi",
@@ -5852,7 +5878,8 @@
     "weather_service": "Meteo",
     "weather_service_desc": "Ottieni previsioni meteo locali",
     "welcome_desc": "CIRIS è un assistente IA etico che funziona sul tuo dispositivo. Le tue conversazioni e i tuoi dati restano privati.",
-    "welcome_title": "Benvenuto su CIRIS"
+    "welcome_title": "Benvenuto su CIRIS",
+    "add_device_awaits_edge": "Aggiungere un dispositivo tramite codice non è ancora disponibile."
   },
   "setup_details_expand": "[EN] Show Details",
   "setup_validation_age_required": "Scegli la tua fascia d'età.",
@@ -6082,7 +6109,12 @@
     "bundle_not_in_force": "Questo nodo non è ancora in esecuzione sul bundle che contiene, quindi non ne serve alcuno.",
     "not_a_serve_node": "questo nodo non è un nodo serve del bundle che contiene, quindi non serve alcuna riga di transito",
     "no_transit_row": "questo nodo non ha ancora pubblicato alcuna riga di instradamento firmata con una coppia KEX di transito — necessita di una release di trasporto sigillato (edge v43+) in esecuzione sul proprio trasporto",
-    "store_unavailable": "questo nodo non è riuscito a leggere le proprie righe di instradamento"
+    "store_unavailable": "questo nodo non è riuscito a leggere le proprie righe di instradamento",
+    "genesis_unreadable": "Questo nodo non è riuscito a leggere i suoi record di genesi.",
+    "import_refused": "Questo nodo non ha accettato quelle dichiarazioni di genesi.",
+    "malformed_body": "La richiesta deve elencare le dichiarazioni di genesi, ciascuna in base64.",
+    "not_a_seat": "Questo nodo non è un seggio conteggiato nella genesi attuale.",
+    "withdraw_failed": "Questo nodo non è riuscito a ritirare la propria accettazione di quella radice di fiducia."
   },
   "users_active": "Attivi",
   "users_api_role": "Ruolo API",
@@ -6179,7 +6211,9 @@
     "unreachable": "Sono un tuo contatto, ma nessuno dei loro dispositivi ha risposto. I messaggi arrivano quando uno dei loro dispositivi torna online.",
     "unresolvable": "Quell'identificatore non corrisponde a nessun contatto.",
     "not_a_contact": "Non è un contatto qui: nessun consenso concesso attivo lo nomina.",
-    "not_reachable_without_code": "Questa identità non è raggiungibile senza un codice."
+    "not_reachable_without_code": "Questa identità non è raggiungibile senza un codice.",
+    "code_names_no_node": "Quel codice non indica alcun dispositivo su cui raggiungerli. Chiedi loro di condividere un codice di contatto che includa uno dei loro dispositivi.",
+    "no_contact_record": "Non sono tra i tuoi contatti su questo nodo."
   },
   "ceg": {
     "envelope": {
@@ -6297,7 +6331,8 @@
     "no_rendition": "Questo file non ha un'anteprima che il nodo possa generare.",
     "image_too_large": "Questa immagine è troppo grande perché il nodo possa generarne un'anteprima.",
     "image_undecodable": "Il nodo non è riuscito a leggere questa immagine per generarne un'anteprima.",
-    "unknown_rendition": "L'app ha richiesto un tipo di anteprima che il nodo non genera."
+    "unknown_rendition": "L'app ha richiesto un tipo di anteprima che il nodo non genera.",
+    "delegated_session": "Un accesso delegato non può aprire l'archivio o le note."
   },
   "notes": {
     "author_signer_unavailable": "Questo nodo non può firmare come te in questo momento, quindi la nota non è stata scritta.",
@@ -6306,7 +6341,9 @@
     "no_node_key": "Questo nodo non è riuscito a trovare la propria chiave.",
     "owner_session_required": "Accedi come proprietario di questo nodo per usare le tue note.",
     "delegate_may_not_author": "un delegato non può scrivere, modificare o ritirare una nota: viene firmata nel grafo come parole proprie del proprietario, e una delega che termina non può revocarne la firma",
-    "not_found": "Non è una delle tue note."
+    "not_found": "Non è una delle tue note.",
+    "no_self_room": "Le note vivono in una stanza personale. Crea prima una stanza privata senza nessun altro al suo interno.",
+    "not_yours": "Solo la persona che ha scritto una nota può modificarla."
   },
   "self": {
     "author_signer_unavailable": "Non è stato possibile aprire la tua identità per firmare questa modifica.",
@@ -6333,7 +6370,12 @@
     "announce_refused": "non è stato possibile annunciare la proprietà di quel nodo da questo dispositivo",
     "sessions_unavailable": "Il nodo non è riuscito a determinare quale dei tuoi dispositivi stia rispondendo. Riprova a breve.",
     "roster_proposal_unknown": "Non esiste alcuna modifica aperta ai tuoi dispositivi con quell'id.",
-    "roster_own_proposal": "Questo dispositivo ha proposto quella modifica; un altro dei tuoi dispositivi deve rispondere."
+    "roster_own_proposal": "Questo dispositivo ha proposto quella modifica; un altro dei tuoi dispositivi deve rispondere.",
+    "portable_occurrence": {
+      "not_the_owner": "La chiave di questo dispositivo non è il proprietario a cui appartiene questo nodo, quindi non può aggiungere una chiave portatile."
+    },
+    "portable_occurrence_awaits_persist": "Aggiungere una chiave portatile alla tua identità non è ancora disponibile.",
+    "portable_occurrence_failed": "Questo nodo non è riuscito ad aggiungere quella chiave portatile alla tua identità."
   },
   "households": {
     "empty": "Non fai ancora parte di una famiglia. Formane una qui, poi aggiungi persone dai tuoi contatti.",
@@ -6466,7 +6508,10 @@
     "malformed": "Non è stato possibile leggere la richiesta.",
     "private_room": "Si entra in una stanza privata solo su invito.",
     "tier_unknown": "Possono essere create solo stanze di community.",
-    "undecided": "La stanza non ha ancora un elenco dei membri."
+    "undecided": "La stanza non ha ancora un elenco dei membri.",
+    "already_voiced": "Hai già firmato questa modifica.",
+    "not_pending": "Quella modifica non è in attesa di nessuno.",
+    "subject_may_not_voice": "Non puoi firmare una modifica che riguarda te stesso."
   },
   "partnership_queue": {
     "title": "Partnership con questo agente",
@@ -6604,7 +6649,39 @@
     "unexpected": "risposta inattesa dal tuo altro dispositivo",
     "unknown_identity": "non è stato possibile trovare quell'identità",
     "unreachable": "non è stato possibile raggiungere il tuo altro dispositivo",
-    "node_proof": "questo dispositivo non è riuscito a dimostrare quale nodo sia"
+    "node_proof": "questo dispositivo non è riuscito a dimostrare quale nodo sia",
+    "cancelled": "Hai annullato l'aggiunta di questo dispositivo.",
+    "code_names_no_node": "Quel codice non indica alcun dispositivo da raggiungere. Usa il codice che il tuo altro dispositivo mostra in Aggiungi un dispositivo.",
+    "code_too_old": "Quel codice è troppo vecchio per aggiungere un dispositivo. Apri Aggiungi un dispositivo sul tuo altro dispositivo per ottenere un nuovo codice.",
+    "contact_dial_refused": "Questo dispositivo non è riuscito a comporre quel codice.",
+    "contact_dial_waiting": "Questo dispositivo non è ancora riuscito a comporre il codice. Tieni entrambi i dispositivi sulla stessa rete e riprova.",
+    "delegated_session": "Solo tu puoi aggiungere un dispositivo alla tua identità; una sessione delegata non può.",
+    "denied": "Il tuo altro dispositivo ha detto no: i codici non corrispondevano, oppure hai rifiutato.",
+    "device_class_unknown": "Quel tipo di dispositivo non può essere il dispositivo di una persona.",
+    "expired": "Nessuno ha confermato il codice in tempo. Ricomincia su entrambi i dispositivi.",
+    "join_in_flight": "Questo dispositivo sta già chiedendo di unirsi. Attendi che la richiesta si concluda, oppure annullala.",
+    "join_pending": "Quel dispositivo ha già una richiesta di adesione in attesa di concludersi.",
+    "malformed_body": "La richiesta di aggiungere un dispositivo non è valida.",
+    "malformed_code": "Quel codice non è arrivato completo. Mostra di nuovo il codice sul tuo altro dispositivo e usa quello nuovo.",
+    "node_owned_by_another": "Questo dispositivo appartiene già a qualcun altro, quindi è stato aggiunto a te senza cambiarne il proprietario.",
+    "node_owner_refused": "Questo dispositivo è stato aggiunto, ma non è stato possibile registrarti come suo proprietario.",
+    "not_a_person_code": "Quello non è il codice di una persona. Usa il codice che il tuo altro dispositivo mostra in Aggiungi un dispositivo.",
+    "not_awaiting": "Nessuna richiesta di adesione da quel dispositivo è in attesa di concludersi qui.",
+    "not_confirmed_here": "Questo dispositivo non ha confermato quell'adesione.",
+    "not_this_person": "Quel dispositivo ha chiesto di unirsi a una persona diversa.",
+    "not_waiting": "Quella richiesta di adesione è già stata decisa.",
+    "occurrence_refused": "Non è stato possibile creare il record del dispositivo per il nuovo dispositivo.",
+    "own_node": "Quel codice è di questo stesso dispositivo. Usa il codice che il tuo altro dispositivo mostra.",
+    "owner_binding_unavailable": "Il tuo altro dispositivo non ha potuto firmare la proprietà di questo dispositivo. Il dispositivo è stato aggiunto; apri le sue impostazioni per rivendicarlo.",
+    "owner_busy": "Il tuo altro dispositivo è occupato. Riprova tra un minuto.",
+    "owner_pen_unavailable": "Questo dispositivo non può firmare per te in questo momento, quindi non può aggiungere il dispositivo.",
+    "record_malformed": "Non è stato possibile leggere il record della chiave del nuovo dispositivo.",
+    "record_not_a_device_key": "Quella chiave non può essere il dispositivo di una persona.",
+    "record_not_issued_by_the_person": "Il record della chiave del nuovo dispositivo non è stato emesso da te.",
+    "refused": "Il tuo altro dispositivo ha rifiutato la richiesta.",
+    "seat_failed": "Non è stato possibile aggiungere il nuovo dispositivo.",
+    "voice_malformed": "Non è stato possibile leggere la risposta del nuovo dispositivo.",
+    "voice_not_the_devices": "La risposta del nuovo dispositivo non è la sua."
   },
   "sign_owner_binding": {
     "bad_request": "Non è stato possibile leggere quella richiesta di associazione di proprietà.",
@@ -6714,9 +6791,52 @@
     "bytes_not_held": "Il contenuto del file non è su questo dispositivo.",
     "bytes_not_kept": "Non è stato possibile conservare il contenuto del file.",
     "empty": "Un file non può essere vuoto.",
-    "not_found": "Quel file non è in questa stanza.",
-    "withdrawn": "Quel file è stato ritirato."
+    "not_found": "Questo file non è in nessuna delle tue stanze.",
+    "withdrawn": "Quel file è stato ritirato.",
+    "custody_awaits_persist": "Questo nodo non può ancora mostrare chi conserva le copie di un file.",
+    "custody_of_a_stream": "Un file di grandi dimensioni viene conservato in parti, quindi non esiste un unico elenco di chi lo conserva.",
+    "custody_read_failed": "Questo nodo non è riuscito a leggere chi conserva le copie di questo file.",
+    "not_yours": "Solo la persona che ha condiviso un file può ritirarlo.",
+    "revision_awaits_persist": "Rinominare, spostare o sostituire un file non è ancora disponibile."
   },
   "call_room_has_no_key": "Le chiamate nelle stanze pubbliche attendono la moderazione.",
-  "files_chunked_not_served": "I file più grandi di 1 MB non possono ancora essere inviati."
+  "files_chunked_not_served": "I file più grandi di 1 MB non possono ancora essere inviati.",
+  "config": {
+    "set_awaits_persist": "Questo nodo non può ancora modificare le sue impostazioni.",
+    "write_failed": "Questo nodo non è riuscito a salvare quell'impostazione."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Gli inviti alla famiglia e le modifiche all'appartenenza non sono ancora disponibili su questo nodo."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Adottare un aggiornamento della chiave cofirmato non è ancora disponibile su questo nodo.",
+    "people_nodes_not_in_62": "Questo nodo non può ancora elencare i dispositivi di una persona.",
+    "people_nodes_unavailable": "Questo nodo non è riuscito a leggere i dispositivi di quella persona."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Questo nodo non può ancora firmare per se stesso su una casa divisa."
+  },
+  "self_identity": {
+    "alias_held": "Questa casa ha già una chiave con quel nome. Scegli un'altra etichetta."
+  },
+  "server": {
+    "not_in_0_6": "Questo non è ancora disponibile in questa versione."
+  },
+  "mesh_shape_file_too_large": "I collegamenti sagomati non trasportano file di queste dimensioni ({size} byte).",
+  "mesh_wire_shape_never_shaped": "Al livello di privacy di questo nodo, i file non vengono ancora trasportati ({size} byte).",
+  "traces": {
+    "delegated_session": "Un accesso delegato non può leggere le tracce dell'agente del proprietario.",
+    "not_held": "Questo nodo non detiene quella traccia.",
+    "owner_session_required": "Solo il proprietario di questo nodo, con accesso effettuato, può leggere le tracce del suo agente.",
+    "read_failed": "Questo nodo non è riuscito a leggere quella traccia."
+  },
+  "memory": {
+    "graph_unreadable": "Non è stato possibile leggere il grafo della memoria.",
+    "no_graph_backend": "L'archivio di questo nodo non ha un grafo della memoria da leggere.",
+    "node_not_found": "Nessuna memoria con questo id è presente su questo nodo.",
+    "query_malformed": "Non è stato possibile leggere la query della memoria.",
+    "unknown_scope": "Ambito di memoria sconosciuto (usa local, identity, environment o community).",
+    "visualize_not_on_node": "L'immagine del grafo della memoria viene disegnata dall'agente, e nessun agente è in esecuzione su questo nodo.",
+    "write_not_on_node": "Le memorie vengono scritte dall'agente, e nessun agente è in esecuzione su questo nodo."
+  }
 }

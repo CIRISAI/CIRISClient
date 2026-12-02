@@ -2,8 +2,8 @@
 
 This is the how-to. The standard is [`CSD5.md`](CSD5.md) and it wins wherever the
 two differ. The worked example is CSD-070 Commons
-([`CSD/CSD-070-commons.md`](CSD/CSD-070-commons.md) §2.3), the only card adopted
-so far. Read its three blocks once before writing your own.
+([`CSD/CSD-070-commons.md`](CSD/CSD-070-commons.md) §2.3), the first card adopted.
+Read its three blocks once before writing your own.
 
 CSD/5 adds one thing to a card: which control is drawn, in which state, with what
 enabled, for each answer the node can give and each thing the person can type. A
@@ -85,7 +85,7 @@ join and for anyone checking `shown_digest`.
 | file | why |
 |---|---|
 | `FSD/CSD5.md` | the laws (§4), the block reference (§5), what is not checked (§6) |
-| `packaging/csd5/ui_primitives.json` | the 24 primitives, their prefixes and slots, the 13 states. The standard's one copy is CIRISConstitution's `manifests/ui_primitives.json`; see "Who owns what" below |
+| `packaging/csd5/ui_primitives.json` | the 24 primitives, their prefixes and slots, the 17 states. A byte-for-byte copy of CIRISConstitution's `manifests/ui_primitives.json`, pinned in `packaging/csd5/PIN.tsv`; see "Who owns what" below |
 | the card's Kotlin screen and view model | what is actually drawn and sent |
 | the server source for each route the card calls | what the node can actually answer |
 | CIRISConstitution `manifests/transitions.json` | the `confirm` cell for each row a write puts down |
@@ -101,16 +101,16 @@ change is listed here so a card is not written against something stale.
 
 | thing | owner | state |
 |---|---|---|
-| the registry, `manifests/ui_primitives.json` | CC | landed on rc19, marked `draft`. Same primitives, prefixes, slots, states and laws as this repo's copy. This repo does not pin it yet; until it does, edit neither copy without telling CC |
-| the `confirm` cell, `manifests/transitions.json` | CC | landed. One value per (family, verb). Not pinned here yet, so `confirm:` is still copied by hand |
-| the families a `row:` may name, `manifests/namespace_registry.json` | CC | rc19 has 184 families. **This repo pins rc6 (158).** rc19 folded families that differed only in their last segment: `capacity:<factor>` is now `capacity:{factor}`, `detection:<detector>` is `detection:{detector}`, `accord:lifecycle:active` is `accord:lifecycle:{kind}`. A `row:` on one of those names the folded row once the pin moves |
+| the registry, `manifests/ui_primitives.json` | CC | draft 3, **pinned** byte for byte in `packaging/csd5/PIN.tsv` (CC rc22 `f4671933`). The gate fails on a local edit: change it in CC, then re-vendor. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
+| the `confirm` cell, `manifests/transitions.json` | CC | **pinned** in `packaging/model/` (`check_csd_model.py --vendor`). The gate holds each write's `confirm:` to its cell (`CSD5.md` §4) |
+| the families a `row:` may name, `manifests/namespace_registry.json` | CC | **pinned at rc22** in `client/ceg/namespace_registry.json` (187 families). rc19 folded families that differed only in their last segment (`capacity:{factor}`, `detection:{detector}`, `accord:lifecycle:{kind}`), so a `row:` names the folded family |
 | the block grammar (`csd:inputs`, `csd:view`, `csd:acts`, guards, effects) | this repo | unchanged |
 | the normative text of the laws | not decided | no Part of the CC states them. **Do not cite a CC section number for CSD/5**: none is assigned, and rc19 re-cuts the decimals. Cite `FSD/CSD5.md` |
 
-To vendor, pin five files by sha256 at one CC commit: `ui_primitives.json`,
-`transitions.json`, `choice_item.cddl`, `view.cddl`, `namespace_registry.json`.
-Pin `EventLifecycle.lean` by sha256 too and check that each theorem a law cites
-is named in it. Not done yet; today only the namespace registry is pinned.
+Pinned today, all at CC rc22 `f4671933`: `ui_primitives.json` (`packaging/csd5/PIN.tsv`),
+`transitions.json` (`packaging/model/PIN.tsv`) and `namespace_registry.json`
+(`client/ceg/`). Not pinned yet: `choice_item.cddl`, `view.cddl`, and
+`EventLifecycle.lean` with a check that each theorem a law cites is named in it.
 
 Pin by commit, not by branch. `transitions.json` and `namespace_registry.json`
 re-hash whenever Part 3 prose is edited, even when no cell changes. The durable
@@ -142,8 +142,10 @@ Every tag starts `prefix_surface_`. The surface is the card's `surface:` id with
 
 Six surface ids are shared by more than one card (`health_reputation`,
 `contacts`, `files`, `nodes`, `identity_management`, `layer_family`). If yours is
-one, decide first whether the cards are one screen written twice or two screens
-that need two ids. Do not adopt until that is settled.
+one, the rule is this (Eric, agreed with CIRISConstitution, 2026-12-02): each card
+models its own Kotlin file and declares only the instances it draws. The surface id
+in the tag keeps tags unique, and the check holds it: no instance is declared by two
+cards, and a tag that two cards derive fails the gate.
 
 ### Step 2. List the inputs (`csd:inputs`)
 
@@ -186,8 +188,8 @@ A screen is decided by three kinds of input and nothing else (L8).
        - a supersede (an edit) → confirmed only when it promotes the row's scope.
      A write whose scope the person picks AND can be `self` needs a confirm that
      depends on the pick. The gate does not hold that yet: say so in the card
-     and raise it before adopting. Nothing checks your reading against the
-     manifest yet, so a reviewer must.
+     and raise it before adopting. The gate compares your `confirm:` with the
+     pinned cell and names the cell when they differ.
 6. **`defs:`** names for guards you repeat.
 
 A refusal is an answer. A non-2xx with a body is an answer. `failed` means
@@ -291,11 +293,34 @@ has seen it.
 | anything in the three blocks | re-run the check, then `--write-tla`, and commit the regenerated module and join export |
 | the Kotlin screen (a control, a guard, a tag) | change the card in the same commit; the tag scan fails otherwise |
 | a route's answer shape on the server | re-read the source and correct `carries:` and `where:` |
-| the namespace pin moved (rc6 today) | re-check every adopted card's `row:` against the new families |
+| the namespace pin moved (rc22 today) | re-check every adopted card's `row:` against the new families |
 | a row a write puts down, or CC changed a `confirm` cell | update `row:` and `confirm:`, then move the write behind or out from behind a sheet |
 | an English string used as a `reason:` | keep the key; changed meaning is a new key ([`TEXT_REFERENCES.md`](TEXT_REFERENCES.md)) |
 | a tag's name | list every flow and every repo that drives it (CIRISAgent, CEWPOS), and land the rename with them |
-| the registry (a primitive, prefix, slot, state or law) | bump its `draft` number; that is CIRISConstitution's file once it publishes one |
+| the registry (a primitive, prefix, slot, state or law) | propose it to CIRISConstitution, which owns the file and its `draft` number; then re-vendor it and its sha256 into `packaging/csd5/PIN.tsv` and fix every card the gate names |
+
+### A block that cannot pass yet: the draft fence
+
+Sometimes a write is right and the gate still refuses it, for a reason outside the
+card: CIRISConstitution has said a confirm cell over-states and changes at its next
+pin, or the registry draft that can say it is not pinned yet. Do not bend the block
+to pass, and do not leave it out. Put it in a fence the gate does not check:
+
+````
+```yaml csd5-draft
+writes:
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: false}
+acts:
+  - {id: chat_decline, ...}
+```
+````
+
+Beside it, say in words why it is a draft, whose the mismatch is (the table's, the
+registry's), and what moves it into the gated blocks. The gate reads one thing from
+the fence: the `id:`s it names. A Kotlin tag whose instance is named there is
+drafted, not unaccounted. An id written anywhere else excuses nothing. A whole card
+may be a draft this way (CSD-091 until the chat cell is corrected); it then has no
+`csd:inputs` block and is not counted as adopted.
 
 When a count in `baseline.json` falls, the gate says so. Run `--write-baseline`
 and commit it. Never raise it by hand.
@@ -310,7 +335,7 @@ cannot.
 - [ ] Each `where:` cites server source, and the source says that.
 - [ ] Each read's `carries:` covers everything that changes the drawing.
 - [ ] Each `row:` is the row the route really writes.
-- [ ] Each `confirm:` matches CC's `transitions.json` for that family and verb, and is marked provisional on a family CC has not settled.
+- [ ] Each `confirm:` matches CC's `transitions.json` for that family and verb (the gate checks this), and is marked provisional on a family CC has not settled.
 - [ ] No CC section number is given as the home of a CSD/5 law (none is assigned). Citing the existing CC rule a law is carried from is right, and those decimals will be re-cut in rc19, so cite the theorem or manifest member beside the number.
 - [ ] Any effect with no `on_refused` really is unchanged by a refusal.
 

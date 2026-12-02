@@ -18,9 +18,17 @@
       "pkcs11_required": "Conférer un devoir nécessite la fonctionnalité `pkcs11` — le titulaire signe avec sa YubiKey ainsi qu'avec la moitié ML-DSA encapsulée sur USB, exactement comme le fait la cérémonie canonique de co-scrub.",
       "refused": "Le substrat a refusé cette attribution. Elle n'est pas admise et aucune autorité n'a été accordée.",
       "sign_failed": "La clé du détenteur d'accord n'a produit aucune signature. Rien n'a été modifié.",
-      "unknown_duty": "Ce n'est pas un devoir reconnu par ce maillage. L'accorder apparaîtrait ici comme une autorité, mais serait refusé à chaque porte."
+      "unknown_duty": "Ce n'est pas un devoir reconnu par ce maillage. L'accorder apparaîtrait ici comme une autorité, mais serait refusé à chaque porte.",
+      "assemble": "Ce nœud n'a pas pu assembler l'attribution.",
+      "holder_identity_mismatch": "La clé qui a ouvert la garde n'est pas le détenteur que nomme cette attribution.",
+      "no_duty": "Une attribution nécessite au moins un devoir."
     },
-    "genesis_superseded": "la ré-émission par proposition/cosignature à 2 sur 3 est retirée ; la genèse est une cérémonie unique signée par les trois détenteurs à /v1/accord/final-genesis (plan, sign, finish)"
+    "genesis_superseded": "la ré-émission par proposition/cosignature à 2 sur 3 est retirée ; la genèse est une cérémonie unique signée par les trois détenteurs à /v1/accord/final-genesis (plan, sign, finish)",
+    "canonical_supersede_awaits_persist": "Le changement de siège n'est pas encore disponible sur ce nœud. Un siège change par le biais d'un amendement de la cérémonie de genèse.",
+    "canonical_withdraw_awaits_persist": "Quitter un siège n'est pas encore disponible sur ce nœud. Un siège se quitte par le biais d'un amendement de la cérémonie de genèse.",
+    "coscrub_awaits_persist": "La cosignature d'une mise à niveau de clé n'est pas encore disponible sur ce nœud.",
+    "family_cosign_awaits_persist": "La cosignature pour un foyer n'est pas encore disponible sur ce nœud.",
+    "remint_retired": "La ré-émission par proposition et cosignature est retirée ; la genèse est déjà signée."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "ce nœud n’a pas de partie responsable (owner-binding) — les contacts et la discussion sont refusés (CC 3.2 / CC 1.13.5). Revendiquez d’abord la propriété via POST /v1/setup/root.",
       "not_owner": "les contacts et la discussion sont des surfaces réservées au propriétaire (SYSTEM_ADMIN)",
       "store_unavailable": "Le nœud n’a pas pu joindre son magasin de sessions et ne peut donc pas savoir qui vous êtes. Rien n’a été modifié — réessayez une fois le nœud rétabli."
-    }
+    },
+    "owner_login": {
+      "bad_request": "La demande de connexion n'a pas pu être lue.",
+      "bad_signature": "La signature de connexion ne correspond pas à la clé du propriétaire.",
+      "challenge_unknown": "Ce défi de connexion a expiré ou a déjà été utilisé. Réessayez.",
+      "no_key_record": "Ce nœud ne détient pas encore la clé de son propriétaire.",
+      "no_owner_account": "Le compte propriétaire de ce nœud est manquant ou inactif.",
+      "node_unresolved": "Ce nœud ne peut pas s'identifier pour le moment.",
+      "not_the_owner": "Cette clé n'est pas celle du propriétaire de ce nœud.",
+      "owner_unreadable": "Ce nœud n'a pas pu lire qui le possède.",
+      "store_unavailable": "Ce nœud n'a pas pu lire le compte de son propriétaire.",
+      "unowned": "Ce nœud n'a pas encore de propriétaire."
+    },
+    "self_login_awaits_persist": "La connexion de cette manière n'est pas encore disponible sur ce nœud.",
+    "signed_request_awaits_persist": "Ce nœud ne peut pas encore vérifier les demandes signées."
   },
   "common_back": "Retour",
   "common_cancel": "Annuler",
@@ -1195,6 +1217,10 @@
     "install_upgrade_failed": "La mise à jour n'a pas pu être lancée depuis ici. Exécutez plutôt la commande ci-dessous.",
     "install_paste_command": "Pour mettre à jour cette installation, exécutez :",
     "install_python_location": "Emplacement de Python",
+    "interact_paused_note": "L'agent est en pause. Les messages que vous envoyez attendent que vous le repreniez. Redémarrer l'agent le reprend également.",
+    "interact_pause_refused": "L'agent ne s'est pas mis en pause : {reason}",
+    "interact_resume_refused": "L'agent n'a pas repris : {reason}",
+    "interact_runtime_unreadable": "Cette connexion ne peut pas voir ni modifier si l'agent est en pause.",
     "contact_requests_heading": "Souhaite se connecter",
     "contact_requests_title_named": "{label} (nom choisi par cette personne) souhaite se connecter",
     "contact_requests_title_someone": "Quelqu'un souhaite se connecter",
@@ -5852,7 +5878,8 @@
     "weather_service": "Météo",
     "weather_service_desc": "Obtenez les prévisions météo locales",
     "welcome_desc": "CIRIS est un assistant IA éthique qui fonctionne sur votre appareil. Vos conversations et données restent privées.",
-    "welcome_title": "Bienvenue sur CIRIS"
+    "welcome_title": "Bienvenue sur CIRIS",
+    "add_device_awaits_edge": "L'ajout d'un appareil par code n'est pas encore disponible."
   },
   "setup_details_expand": "Développer les détails",
   "setup_validation_age_required": "Veuillez choisir votre tranche d'âge.",
@@ -6082,7 +6109,12 @@
     "bundle_not_in_force": "Ce nœud n'est pas encore en cours d'exécution sur le paquet qu'il porte ; il n'en sert donc aucun.",
     "not_a_serve_node": "ce nœud n'est pas un nœud de service du bundle qu'il porte, il ne sert donc aucune ligne de transit",
     "no_transit_row": "ce nœud n'a encore publié aucune ligne de route (route row) signée avec une paire KEX de transit — il doit faire tourner son transport sous une version « sealed-transport » (CIRISEdge v43+)",
-    "store_unavailable": "ce nœud n'a pas pu lire ses propres lignes de route"
+    "store_unavailable": "ce nœud n'a pas pu lire ses propres lignes de route",
+    "genesis_unreadable": "Ce nœud n'a pas pu lire ses enregistrements de genèse.",
+    "import_refused": "Ce nœud n'a pas accepté ces déclarations de genèse.",
+    "malformed_body": "La demande doit lister les déclarations de genèse, chacune en base64.",
+    "not_a_seat": "Ce nœud n'est pas un siège comptabilisé dans la genèse actuelle.",
+    "withdraw_failed": "Ce nœud n'a pas pu retirer son acceptation de cette racine de confiance."
   },
   "users_active": "Actif",
   "users_api_role": "Rôle API",
@@ -6179,7 +6211,9 @@
     "unreachable": "C'est un contact, mais aucun de ses appareils n'a répondu. Les messages passeront dès qu'un de ses appareils sera de nouveau en ligne.",
     "unresolvable": "Cet identifiant ne correspond à aucun contact.",
     "not_a_contact": "Cette personne n'est pas un contact ici : aucune autorisation de consentement active ne la nomme.",
-    "not_reachable_without_code": "Cette identité n'est pas accessible sans code."
+    "not_reachable_without_code": "Cette identité n'est pas accessible sans code.",
+    "code_names_no_node": "Ce code ne désigne aucun appareil permettant de les joindre. Demandez-leur de partager un code de contact incluant l'un de leurs appareils.",
+    "no_contact_record": "Cette personne ne fait pas partie de vos contacts sur ce nœud."
   },
   "ceg": {
     "envelope": {
@@ -6297,7 +6331,8 @@
     "no_rendition": "Ce fichier n'a aucun aperçu que le nœud puisse générer.",
     "image_too_large": "Cette image est trop volumineuse pour que le nœud puisse en générer un aperçu.",
     "image_undecodable": "Le nœud n'a pas pu lire cette image pour en générer un aperçu.",
-    "unknown_rendition": "L'application a demandé un type d'aperçu que le nœud ne génère pas."
+    "unknown_rendition": "L'application a demandé un type d'aperçu que le nœud ne génère pas.",
+    "delegated_session": "Une connexion déléguée ne peut pas ouvrir le disque ou les notes."
   },
   "notes": {
     "author_signer_unavailable": "Ce nœud ne peut pas signer en votre nom pour le moment, la note n'a donc pas été écrite.",
@@ -6306,7 +6341,9 @@
     "no_node_key": "Ce nœud n'a pas pu trouver sa propre clé.",
     "owner_session_required": "Connectez-vous en tant que propriétaire de ce nœud pour utiliser vos notes.",
     "delegate_may_not_author": "un délégué ne peut pas écrire, modifier ou retirer une note : elle est signée dans le graphe comme les propres mots du propriétaire, et une délégation qui se termine ne peut pas annuler cette signature",
-    "not_found": "Ce n'est pas une de vos notes."
+    "not_found": "Ce n'est pas une de vos notes.",
+    "no_self_room": "Les notes vivent dans une pièce qui vous est propre. Créez d'abord une pièce privée dans laquelle personne d'autre ne se trouve.",
+    "not_yours": "Seule la personne qui a écrit une note peut la modifier."
   },
   "self": {
     "author_signer_unavailable": "Votre identité n'a pas pu être ouverte pour signer cette modification.",
@@ -6333,7 +6370,12 @@
     "announce_refused": "la propriété de ce nœud n'a pas pu être annoncée depuis cet appareil",
     "sessions_unavailable": "Le nœud n'a pas pu déterminer lequel de vos appareils répond. Réessayez dans un instant.",
     "roster_proposal_unknown": "Il n'existe aucune modification ouverte de vos appareils portant cet identifiant.",
-    "roster_own_proposal": "Cet appareil a proposé cette modification ; un autre de vos appareils y répond."
+    "roster_own_proposal": "Cet appareil a proposé cette modification ; un autre de vos appareils y répond.",
+    "portable_occurrence": {
+      "not_the_owner": "La clé de cet appareil n'est pas celle du propriétaire auquel appartient ce nœud ; il ne peut donc pas ajouter de clé portable."
+    },
+    "portable_occurrence_awaits_persist": "L'ajout d'une clé portable à votre identité n'est pas encore disponible.",
+    "portable_occurrence_failed": "Ce nœud n'a pas pu ajouter cette clé portable à votre identité."
   },
   "households": {
     "empty": "Vous ne faites pas encore partie d'un foyer. Formez-en un ici, puis ajoutez des personnes depuis vos contacts.",
@@ -6466,7 +6508,10 @@
     "malformed": "La demande n'a pas pu être lue.",
     "private_room": "Un salon privé ne peut être rejoint que sur invitation.",
     "tier_unknown": "Seuls des salons communautaires peuvent être créés.",
-    "undecided": "Ce salon n'a pas encore de liste de membres."
+    "undecided": "Ce salon n'a pas encore de liste de membres.",
+    "already_voiced": "Vous avez déjà signé cette modification.",
+    "not_pending": "Cette modification n'attend personne.",
+    "subject_may_not_voice": "Vous ne pouvez pas signer une modification vous concernant."
   },
   "partnership_queue": {
     "title": "Partenariat avec cet agent",
@@ -6604,7 +6649,39 @@
     "unexpected": "réponse inattendue de votre autre appareil",
     "unknown_identity": "impossible de trouver cette identité",
     "unreachable": "impossible de joindre votre autre appareil",
-    "node_proof": "cet appareil n'a pas pu prouver de quel nœud il s'agit"
+    "node_proof": "cet appareil n'a pas pu prouver de quel nœud il s'agit",
+    "expired": "Personne n'a confirmé le code à temps. Recommencez sur les deux appareils.",
+    "join_in_flight": "Cet appareil demande déjà à rejoindre. Attendez que cette demande se termine, ou annulez-la.",
+    "join_pending": "Cet appareil a déjà une demande d'adhésion en attente de finalisation.",
+    "malformed_body": "La demande d'ajout d'un appareil est mal formée.",
+    "malformed_code": "Ce code n'est pas arrivé en entier. Affichez à nouveau le code sur votre autre appareil et utilisez le nouveau.",
+    "node_owned_by_another": "Cet appareil appartient déjà à quelqu'un d'autre ; il vous a donc été ajouté sans changer son propriétaire.",
+    "node_owner_refused": "Cet appareil a été ajouté, mais il n'a pas pu vous enregistrer comme son propriétaire.",
+    "not_a_person_code": "Ce n'est pas le code d'une personne. Utilisez le code affiché par votre autre appareil sous Ajouter un appareil.",
+    "not_awaiting": "Aucune demande d'adhésion de cet appareil n'attend d'être finalisée ici.",
+    "not_confirmed_here": "Cet appareil n'a pas confirmé cette adhésion.",
+    "not_this_person": "Cet appareil a demandé à rejoindre une autre personne.",
+    "not_waiting": "Cette demande d'adhésion a déjà été tranchée.",
+    "occurrence_refused": "Votre enregistrement d'appareil pour le nouvel appareil n'a pas pu être créé.",
+    "own_node": "Ce code est celui de cet appareil. Utilisez le code affiché par votre autre appareil.",
+    "owner_binding_unavailable": "Votre autre appareil n'a pas pu signer la propriété de cet appareil. L'appareil est ajouté ; ouvrez ses paramètres pour le revendiquer.",
+    "owner_busy": "Votre autre appareil est occupé. Réessayez dans une minute.",
+    "owner_pen_unavailable": "Cet appareil ne peut pas signer en votre nom pour le moment ; il ne peut donc pas ajouter l'appareil.",
+    "record_malformed": "L'enregistrement de clé du nouvel appareil n'a pas pu être lu.",
+    "record_not_issued_by_the_person": "L'enregistrement de clé du nouvel appareil n'a pas été émis par vous.",
+    "refused": "Votre autre appareil a refusé la demande.",
+    "seat_failed": "Le nouvel appareil n'a pas pu être ajouté.",
+    "voice_malformed": "La réponse du nouvel appareil n'a pas pu être lue.",
+    "cancelled": "Vous avez annulé l'ajout de cet appareil.",
+    "code_names_no_node": "Ce code ne désigne aucun appareil à joindre. Utilisez le code affiché par votre autre appareil sous Ajouter un appareil.",
+    "code_too_old": "Ce code est trop ancien pour ajouter un appareil. Ouvrez Ajouter un appareil sur votre autre appareil pour obtenir un nouveau code.",
+    "contact_dial_refused": "Cet appareil n'a pas pu composer ce code.",
+    "contact_dial_waiting": "Cet appareil n'a pas encore pu composer ce code. Gardez les deux appareils sur le même réseau et réessayez.",
+    "delegated_session": "Vous seul pouvez ajouter un appareil à votre identité ; une session déléguée ne le peut pas.",
+    "denied": "Votre autre appareil a refusé : les codes ne correspondaient pas, ou vous avez refusé.",
+    "device_class_unknown": "Un appareil personnel ne peut pas être de ce type.",
+    "record_not_a_device_key": "Cette clé ne peut pas être celle de l'appareil d'une personne.",
+    "voice_not_the_devices": "La réponse ne vient pas du nouvel appareil lui-même."
   },
   "sign_owner_binding": {
     "bad_request": "Cette demande de liaison de propriétaire n'a pas pu être lue.",
@@ -6714,9 +6791,52 @@
     "bytes_not_held": "Le contenu du fichier n'est pas sur cet appareil.",
     "bytes_not_kept": "Le contenu du fichier n'a pas pu être conservé.",
     "empty": "Un fichier ne peut pas être vide.",
-    "not_found": "Ce fichier n'est pas dans ce salon.",
-    "withdrawn": "Ce fichier a été retiré."
+    "not_found": "Ce fichier ne se trouve dans aucune de vos salles.",
+    "withdrawn": "Ce fichier a été retiré.",
+    "custody_awaits_persist": "Ce nœud ne peut pas encore indiquer qui conserve des copies d'un fichier.",
+    "custody_of_a_stream": "Un fichier volumineux est conservé en plusieurs parties, il n'existe donc pas de liste unique de qui le conserve.",
+    "custody_read_failed": "Ce nœud n'a pas pu lire qui conserve des copies de ce fichier.",
+    "not_yours": "Seule la personne qui a partagé un fichier peut le retirer.",
+    "revision_awaits_persist": "Renommer, déplacer ou remplacer un fichier n'est pas encore disponible."
   },
   "call_room_has_no_key": "Les appels dans les salons publics attendent la modération.",
-  "files_chunked_not_served": "Les fichiers de plus de 1 Mo ne peuvent pas encore être envoyés."
+  "files_chunked_not_served": "Les fichiers de plus de 1 Mo ne peuvent pas encore être envoyés.",
+  "config": {
+    "set_awaits_persist": "Ce nœud ne peut pas encore modifier ses paramètres.",
+    "write_failed": "Ce nœud n'a pas pu enregistrer ce paramètre."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Les invitations au foyer et les changements d'adhésion ne sont pas encore disponibles sur ce nœud."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "L'adoption d'une mise à niveau de clé cosignée n'est pas encore disponible sur ce nœud.",
+    "people_nodes_not_in_62": "Ce nœud ne peut pas encore énumérer les appareils d'une personne.",
+    "people_nodes_unavailable": "Ce nœud n'a pas pu lire les appareils de cette personne."
+  },
+  "self_identity": {
+    "alias_held": "Ce domicile possède déjà une clé portant ce nom. Choisissez un autre libellé."
+  },
+  "server": {
+    "not_in_0_6": "Ceci n'est pas encore disponible dans cette version."
+  },
+  "mesh_shape_file_too_large": "Les liens façonnés ne transportent pas de fichiers de cette taille ({size} octets).",
+  "mesh_wire_shape_never_shaped": "Au niveau de confidentialité de ce nœud, les fichiers ne sont pas encore transportés ({size} octets).",
+  "traces": {
+    "delegated_session": "Une connexion déléguée ne peut pas lire les traces de l'agent du propriétaire.",
+    "not_held": "Ce nœud ne détient pas cette trace.",
+    "owner_session_required": "Seul le propriétaire de ce nœud, connecté, peut lire les traces de son agent.",
+    "read_failed": "Ce nœud n'a pas pu lire cette trace."
+  },
+  "memory": {
+    "graph_unreadable": "Le graphe de mémoire n'a pas pu être lu.",
+    "no_graph_backend": "Le stockage de ce nœud ne contient aucun graphe de mémoire à lire.",
+    "node_not_found": "Aucune mémoire portant cet identifiant n'est présente sur ce nœud.",
+    "query_malformed": "La requête de mémoire n'a pas pu être lue.",
+    "visualize_not_on_node": "L'image du graphe de mémoire est dessinée par l'agent, et aucun agent n'est en cours d'exécution sur ce nœud.",
+    "write_not_on_node": "Les mémoires sont écrites par l'agent, et aucun agent n'est en cours d'exécution sur ce nœud.",
+    "unknown_scope": "Portée de mémoire inconnue (utilisez local, identity, environment ou community)."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Ce nœud ne peut pas encore signer pour lui-même sur un domicile divisé."
+  }
 }

@@ -8,6 +8,24 @@ stage: building
 owner: CIRISClient
 ```
 
+> **0.6 CHANGES THE RULE THIS CARD DRAWS (CIRISServer, 2026-12-02).** As of CC
+> rc23 (pre11 already carries the `moderation_overturn` policy row; the server
+> reads it at pre12), 0.5's reverse quorum does not come back. One objection
+> raises a brake, `m` reverse it, and `m`-of-`n` dismiss it: none of that
+> returns. Instead, members sign `objection:raised` naming a duty holder's act.
+> Within the `moderation_overturn` window the act is lifted by a strict majority
+> of the members seated at the act's head, the act's author apart, with a floor
+> of two voices. Otherwise it stands. There is no dismissal and no reversal row. A
+> lifted item returns behind the consent interstitial, never to plain view. The
+> numbers are read from CC's policy table, never written here.
+> The 0.6.0 surface (CIRISServer#919) has five parts: raise an objection; an
+> act's standing (window open, lifted or stands, and how many more objections
+> are needed); the `moderation_action` ballot with its fallback; election; and
+> recall. The dismissal branch below, with its dry run, co-signers and L7
+> finding, is the 0.5 screen. This card is rewritten from #919's FSD section
+> once persist's producers land, against the model re-pinned at rc23. Until
+> then it describes 0.5.x, which the client still serves.
+
 ## 1. Mission (why)
 
 **One member of a cohort can raise a brake on a pending commons act, with one

@@ -1,0 +1,350 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "format": 1
+ },
+ "card": "CSD-005",
+ "surface": "contacts",
+ "registry_draft": 3,
+ "distinct_states": 21656,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "add_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "add_key": {
+   "type": "text",
+   "lives_while": null
+  },
+  "add_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "answered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "receipt_open": {
+   "type": "bool",
+   "lives_while": "has_rows"
+  },
+  "remove_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "answered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "two": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  },
+  "contacts": {
+   "of": [],
+   "carries": {
+    "mounted": {
+     "type": "bool"
+    },
+    "refused": {
+     "type": "bool"
+    },
+    "rows": {
+     "type": "bool"
+    },
+    "keys_missing": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "contacts.mounted or (not contacts.refused and not contacts.rows)",
+    "not contacts.refused or not contacts.rows",
+    "contacts.rows or not contacts.keys_missing"
+   ]
+  },
+  "invites": {
+   "of": [],
+   "carries": {
+    "waiting": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "contacts = ok and contacts.mounted and not contacts.refused",
+  "has_rows": "listed and contacts.rows",
+  "add_card": "not (contacts = ok and not contacts.mounted) and (add_open or (listed and not contacts.rows) or add_result != none)",
+  "invited": "has_rows and invites = ok and invites.waiting"
+ },
+ "writes": {
+  "add": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "sends": [
+    "add_key"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add_submit",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_add_submit"
+     },
+     "shows": [
+      "add_key"
+     ],
+     "sent_from": "action",
+     "present": "add_card",
+     "enabled": "add_key != blank",
+     "per": null
+    }
+   ]
+  },
+  "remove": {
+   "family": "consent:replication:{version}",
+   "verb": "withdraw",
+   "scope": "federation",
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_remove.<contact>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and receipt_open",
+     "enabled": null,
+     "per": "contact"
+    }
+   ]
+  },
+  "accept": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "accept",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_contacts_accept",
+      "fact_1": "sheet_contacts_accept__fact_1",
+      "fact_2": "sheet_contacts_accept__fact_2",
+      "fact_3": "sheet_contacts_accept__fact_3",
+      "note": "sheet_contacts_accept__note",
+      "confirm": "sheet_contacts_accept__confirm",
+      "cancel": "sheet_contacts_accept__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "invited",
+     "opened_by": [
+      {
+       "id": "chat_accept",
+       "present": "invited",
+       "enabled": null,
+       "per": "contact",
+       "tags": {
+        "root": "btn_contacts_chat_accept.<contact>"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_contacts_list",
+    "idle": "state_contacts_list__idle",
+    "loading": "state_contacts_list__loading",
+    "error": "state_contacts_list__error",
+    "refused": "state_contacts_list__refused",
+    "not_on_this_node": "state_contacts_list__not_on_this_node",
+    "empty": "state_contacts_list__empty",
+    "populated": "state_contacts_list__populated"
+   },
+   "states": {
+    "idle": "contacts = idle",
+    "loading": "contacts = pending",
+    "error": "contacts = failed",
+    "refused": "contacts = ok and contacts.mounted and contacts.refused",
+    "not_on_this_node": "contacts = ok and not contacts.mounted",
+    "empty": "listed and not contacts.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "search",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_contacts_search"
+   }
+  },
+  {
+   "id": "add",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "card_contacts_add"
+   }
+  },
+  {
+   "id": "add_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "add_key"
+   },
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "input_contacts_add_key"
+   }
+  },
+  {
+   "id": "code",
+   "primitive": "QrCode",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "scan_contacts_code"
+   }
+  },
+  {
+   "id": "add_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and add_result != none",
+   "tags": {
+    "root": "txt_contacts_add_result"
+   }
+  },
+  {
+   "id": "contact",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "contact",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_contacts_contact.<contact>"
+   }
+  },
+  {
+   "id": "trust",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_contacts_trust.<contact>"
+   }
+  },
+  {
+   "id": "reach",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_contacts_reach.<contact>"
+   }
+  },
+  {
+   "id": "projection_missing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.keys_missing and edition = ok and not edition.two",
+   "tags": {
+    "root": "txt_contacts_projection_missing.<contact>"
+   }
+  },
+  {
+   "id": "chat_invite",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "invites"
+   },
+   "per": "contact",
+   "present": "invited",
+   "tags": {
+    "root": "txt_contacts_chat_invite.<contact>"
+   }
+  },
+  {
+   "id": "receipt",
+   "primitive": "ReceiptSheet",
+   "bound_to": null,
+   "per": "contact",
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "receipt_contacts_receipt.<contact>"
+   }
+  },
+  {
+   "id": "remove_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "remove_result != none",
+   "tags": {
+    "root": "txt_contacts_remove_result"
+   }
+  }
+ ]
+}

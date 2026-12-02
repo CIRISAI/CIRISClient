@@ -18,9 +18,17 @@
       "pkcs11_required": "Melimpahkan sebuah tugas memerlukan fitur `pkcs11` — pemegangnya menandatangani dengan YubiKey miliknya ditambah paruh ML-DSA yang dibungkus USB, persis seperti yang dilakukan upacara co-scrub kanonik.",
       "refused": "Substrat menolak penganugerahan ini. Ia tidak diterima, dan tidak ada wewenang yang diberikan.",
       "sign_failed": "Kunci pemegang accord tidak menghasilkan tanda tangan. Tidak ada yang diubah.",
-      "unknown_duty": "Itu bukan tugas yang dikenali oleh mesh ini. Memberikannya akan tampak sebagai wewenang di sini dan akan ditolak di setiap gerbang."
+      "unknown_duty": "Itu bukan tugas yang dikenali oleh mesh ini. Memberikannya akan tampak sebagai wewenang di sini dan akan ditolak di setiap gerbang.",
+      "assemble": "Node ini tidak dapat menyusun penganugerahan ini.",
+      "holder_identity_mismatch": "Kunci yang membuka kustodi bukan pemegang yang dinamai dalam penganugerahan ini.",
+      "no_duty": "Penganugerahan memerlukan setidaknya satu tugas."
     },
-    "genesis_superseded": "proses propose/cosign re-mint 2-dari-3 sudah dihentikan; genesis kini adalah satu upacara yang ditandatangani oleh ketiga pemegang di /v1/accord/final-genesis (plan, sign, finish)"
+    "genesis_superseded": "proses propose/cosign re-mint 2-dari-3 sudah dihentikan; genesis kini adalah satu upacara yang ditandatangani oleh ketiga pemegang di /v1/accord/final-genesis (plan, sign, finish)",
+    "canonical_supersede_awaits_persist": "Mengganti kursi belum tersedia di node ini. Kursi berganti melalui amendemen upacara genesis.",
+    "canonical_withdraw_awaits_persist": "Meninggalkan kursi belum tersedia di node ini. Kursi ditinggalkan melalui amendemen upacara genesis.",
+    "coscrub_awaits_persist": "Penandatanganan bersama untuk peningkatan kunci belum tersedia di node ini.",
+    "family_cosign_awaits_persist": "Penandatanganan bersama untuk keluarga belum tersedia di node ini.",
+    "remint_retired": "Proses re-mint melalui propose dan cosign sudah dihentikan; genesis sudah ditandatangani."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "node ini tidak memiliki pihak penanggung jawab (owner-binding) — kontak dan obrolan ditolak (CC 3.2 / CC 1.13.5). Klaim kepemilikan terlebih dahulu melalui POST /v1/setup/root.",
       "not_owner": "kontak dan obrolan adalah antarmuka khusus pemilik (SYSTEM_ADMIN)",
       "store_unavailable": "Node tidak dapat mengakses penyimpanan sesinya, sehingga tidak dapat mengetahui siapa Anda. Tidak ada yang diubah — coba lagi setelah node kembali sehat."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Permintaan masuk tidak dapat dibaca.",
+      "bad_signature": "Tanda tangan masuk tidak cocok dengan kunci pemilik.",
+      "challenge_unknown": "Tantangan masuk tersebut sudah kedaluwarsa atau sudah digunakan. Coba lagi.",
+      "no_key_record": "Node ini belum memiliki kunci pemiliknya.",
+      "no_owner_account": "Akun pemilik node ini tidak ada atau tidak aktif.",
+      "node_unresolved": "Node ini tidak dapat mengidentifikasi dirinya saat ini.",
+      "not_the_owner": "Kunci itu bukan pemilik node ini.",
+      "owner_unreadable": "Node ini tidak dapat membaca siapa pemiliknya.",
+      "store_unavailable": "Node ini tidak dapat membaca akun pemiliknya.",
+      "unowned": "Node ini belum memiliki pemilik."
+    },
+    "self_login_awaits_persist": "Masuk dengan cara ini belum tersedia di node ini.",
+    "signed_request_awaits_persist": "Node ini belum dapat memeriksa permintaan yang ditandatangani."
   },
   "common_back": "Kembali",
   "common_cancel": "Batal",
@@ -1201,6 +1223,10 @@
     "install_upgrade_failed": "Pemutakhiran tidak dapat dimulai dari sini. Jalankan perintah di bawah ini.",
     "install_paste_command": "Untuk memutakhirkan instalasi ini, jalankan:",
     "install_python_location": "Lokasi Python",
+    "interact_paused_note": "Agen sedang berhenti sejenak. Pesan yang Anda kirim akan menunggu hingga Anda melanjutkannya. Memulai ulang agen juga akan melanjutkannya.",
+    "interact_pause_refused": "Agen tidak berhenti sejenak: {reason}",
+    "interact_resume_refused": "Agen tidak melanjutkan: {reason}",
+    "interact_runtime_unreadable": "Proses masuk ini tidak dapat melihat atau mengubah apakah agen sedang berhenti sejenak.",
     "claim_node_cohort_biosphere": "Semua makhluk hidup (biosfer)",
     "claim_node_cohort_federation": "Seluruh federasi (federasi)",
     "claim_node_cohort_more": "Lebih banyak opsi",
@@ -5852,7 +5878,8 @@
     "weather_service": "Cuaca",
     "weather_service_desc": "Dapatkan prakiraan cuaca lokal",
     "welcome_desc": "CIRIS adalah asisten AI etis yang berjalan di perangkat Anda. Percakapan dan data Anda tetap privat.",
-    "welcome_title": "Selamat Datang di CIRIS"
+    "welcome_title": "Selamat Datang di CIRIS",
+    "add_device_awaits_edge": "Menambahkan perangkat melalui kode belum tersedia."
   },
   "setup_details_expand": "Tampilkan Detail",
   "setup_validation_age_required": "Silakan pilih rentang usia Anda.",
@@ -6082,7 +6109,12 @@
     "bundle_not_in_force": "Node ini belum berjalan pada bundle yang dibawanya, sehingga tidak melayani satu pun di dalamnya.",
     "not_a_serve_node": "node ini bukan serve node dari bundle yang dibawanya, sehingga tidak melayani baris transit apa pun",
     "no_transit_row": "node ini belum menerbitkan baris rute bertanda tangan dengan pasangan transit KEX — node ini memerlukan rilis sealed-transport (edge v43+) yang menjalankan transportnya",
-    "store_unavailable": "node ini tidak dapat membaca baris rutenya sendiri"
+    "store_unavailable": "node ini tidak dapat membaca baris rutenya sendiri",
+    "genesis_unreadable": "Node ini tidak dapat membaca catatan genesisnya.",
+    "import_refused": "Node ini tidak menerima pernyataan genesis tersebut.",
+    "malformed_body": "Permintaan harus mencantumkan pernyataan genesis, masing-masing dalam base64.",
+    "not_a_seat": "Node ini bukan kursi yang terhitung dalam genesis saat ini.",
+    "withdraw_failed": "Node ini tidak dapat mencabut penerimaannya atas akar kepercayaan tersebut."
   },
   "users_active": "Aktif",
   "users_api_role": "Peran API",
@@ -6179,7 +6211,9 @@
     "unreachable": "Mereka adalah kontak, tetapi tidak ada perangkat mereka yang merespons. Pesan akan terkirim saat salah satu perangkat mereka kembali online.",
     "unresolvable": "Pengenal itu tidak dapat diresolusi menjadi kontak.",
     "not_a_contact": "Mereka bukan kontak di sini: tidak ada izin persetujuan aktif yang menyebut nama mereka.",
-    "not_reachable_without_code": "Identitas ini tidak dapat dijangkau tanpa kode."
+    "not_reachable_without_code": "Identitas ini tidak dapat dijangkau tanpa kode.",
+    "code_names_no_node": "Kode itu tidak menyebutkan perangkat yang dapat digunakan untuk menghubungi mereka. Minta mereka membagikan kode kontak yang menyertakan salah satu perangkat mereka.",
+    "no_contact_record": "Mereka bukan salah satu kontak Anda di node ini."
   },
   "ceg": {
     "envelope": {
@@ -6297,7 +6331,8 @@
     "no_rendition": "Berkas ini tidak memiliki pratinjau yang dapat dibuat oleh node.",
     "image_too_large": "Gambar ini terlalu besar bagi node untuk membuat pratinjau.",
     "image_undecodable": "Node tidak dapat membaca gambar ini untuk membuat pratinjau.",
-    "unknown_rendition": "Aplikasi meminta jenis pratinjau yang tidak dibuat oleh node."
+    "unknown_rendition": "Aplikasi meminta jenis pratinjau yang tidak dibuat oleh node.",
+    "delegated_session": "Sesi masuk delegasi tidak dapat membuka drive atau catatan."
   },
   "notes": {
     "author_signer_unavailable": "Node ini tidak dapat menandatangani sebagai Anda saat ini, sehingga catatan tidak ditulis.",
@@ -6306,7 +6341,9 @@
     "no_node_key": "Node ini tidak dapat menemukan kuncinya sendiri.",
     "owner_session_required": "Masuk sebagai pemilik node ini untuk menggunakan catatan Anda.",
     "delegate_may_not_author": "delegasi tidak dapat menulis, mengubah, atau menarik catatan: catatan tersebut ditandatangani ke dalam graf sebagai kata-kata pemilik sendiri, dan delegasi yang berakhir tidak dapat membatalkan tanda tangan tersebut",
-    "not_found": "Itu bukan salah satu catatan Anda."
+    "not_found": "Itu bukan salah satu catatan Anda.",
+    "no_self_room": "Catatan disimpan di ruangan milik Anda sendiri. Buat terlebih dahulu ruangan privat yang tidak berisi orang lain.",
+    "not_yours": "Hanya orang yang menulis catatan yang dapat mengubahnya."
   },
   "self": {
     "author_signer_unavailable": "Identitas Anda tidak dapat dibuka untuk menandatangani perubahan ini.",
@@ -6333,7 +6370,12 @@
     "announce_refused": "kepemilikan node tersebut tidak dapat diumumkan dari perangkat ini",
     "sessions_unavailable": "Node tidak dapat membaca perangkat mana dari Anda yang sedang menjawab. Coba lagi sebentar lagi.",
     "roster_proposal_unknown": "Tidak ada perubahan terbuka pada perangkat Anda dengan id tersebut.",
-    "roster_own_proposal": "Perangkat ini yang mengajukan perubahan itu; perangkat lain Anda yang menjawabnya."
+    "roster_own_proposal": "Perangkat ini yang mengajukan perubahan itu; perangkat lain Anda yang menjawabnya.",
+    "portable_occurrence": {
+      "not_the_owner": "Kunci perangkat ini bukan pemilik node ini, sehingga tidak dapat menambahkan kunci portabel."
+    },
+    "portable_occurrence_awaits_persist": "Menambahkan kunci portabel ke identitas Anda belum tersedia.",
+    "portable_occurrence_failed": "Node ini tidak dapat menambahkan kunci portabel tersebut ke identitas Anda."
   },
   "households": {
     "empty": "Anda belum menjadi anggota keluarga mana pun. Bentuk satu di sini, lalu tambahkan orang dari kontak Anda.",
@@ -6466,7 +6508,10 @@
     "malformed": "Permintaan tersebut tidak dapat dibaca.",
     "private_room": "Ruang privat hanya dapat diikuti melalui undangan.",
     "tier_unknown": "Hanya ruang komunitas yang dapat dibuat.",
-    "undecided": "Ruang tersebut belum memiliki daftar anggota."
+    "undecided": "Ruang tersebut belum memiliki daftar anggota.",
+    "already_voiced": "Anda sudah menandatangani perubahan ini.",
+    "not_pending": "Perubahan itu tidak sedang menunggu siapa pun.",
+    "subject_may_not_voice": "Anda tidak dapat menandatangani perubahan tentang diri Anda sendiri."
   },
   "partnership_queue": {
     "title": "Bermitra dengan agen ini",
@@ -6604,7 +6649,39 @@
     "unexpected": "jawaban tidak terduga dari perangkat lain Anda",
     "unknown_identity": "tidak dapat menemukan identitas tersebut",
     "unreachable": "tidak dapat menjangkau perangkat lain Anda",
-    "node_proof": "perangkat ini tidak dapat membuktikan identitas node-nya"
+    "node_proof": "perangkat ini tidak dapat membuktikan identitas node-nya",
+    "cancelled": "Anda membatalkan penambahan perangkat ini.",
+    "code_names_no_node": "Kode itu tidak menyebutkan perangkat yang dapat dihubungi. Gunakan kode yang ditampilkan perangkat lain Anda di menu Tambah perangkat.",
+    "code_too_old": "Kode itu sudah terlalu lama untuk menambahkan perangkat. Buka Tambah perangkat di perangkat lain Anda untuk mendapatkan kode baru.",
+    "contact_dial_refused": "Perangkat ini tidak dapat menghubungi kode tersebut.",
+    "contact_dial_waiting": "Perangkat ini belum dapat menghubungi kode tersebut. Pastikan kedua perangkat berada di jaringan yang sama, lalu coba lagi.",
+    "delegated_session": "Hanya Anda yang dapat menambahkan perangkat ke identitas Anda; sesi delegasi tidak dapat melakukannya.",
+    "denied": "Perangkat lain Anda menolak: kode tidak cocok, atau Anda menolaknya.",
+    "device_class_unknown": "Jenis perangkat itu bukan jenis yang dapat menjadi perangkat milik seseorang.",
+    "expired": "Tidak ada yang mengonfirmasi kode ini tepat waktu. Mulai lagi dari kedua perangkat.",
+    "join_in_flight": "Perangkat ini sudah meminta untuk bergabung. Tunggu permintaan tersebut selesai, atau batalkan.",
+    "join_pending": "Perangkat itu sudah memiliki permintaan bergabung yang sedang menunggu selesai.",
+    "malformed_body": "Permintaan untuk menambahkan perangkat tidak valid.",
+    "malformed_code": "Kode tersebut tidak diterima secara utuh. Tampilkan kembali kode di perangkat lain Anda dan gunakan kode yang baru.",
+    "node_owned_by_another": "Perangkat ini sudah dimiliki orang lain, sehingga ditambahkan ke Anda tanpa mengubah kepemilikannya.",
+    "node_owner_refused": "Perangkat ini berhasil ditambahkan, tetapi tidak dapat mencatat Anda sebagai pemiliknya.",
+    "not_a_person_code": "Itu bukan kode milik seseorang. Gunakan kode yang ditampilkan perangkat lain Anda di menu Tambah perangkat.",
+    "not_awaiting": "Tidak ada permintaan bergabung dari perangkat itu yang menunggu selesai di sini.",
+    "not_confirmed_here": "Perangkat ini tidak mengonfirmasi permintaan bergabung tersebut.",
+    "not_this_person": "Perangkat itu meminta bergabung dengan orang yang berbeda.",
+    "not_waiting": "Permintaan bergabung tersebut sudah diputuskan.",
+    "occurrence_refused": "Catatan perangkat untuk perangkat baru Anda tidak dapat dibuat.",
+    "own_node": "Kode itu adalah milik perangkat ini sendiri. Gunakan kode yang ditampilkan perangkat lain Anda.",
+    "owner_binding_unavailable": "Perangkat lain Anda tidak dapat menandatangani kepemilikan perangkat ini. Perangkat ini sudah ditambahkan; buka pengaturannya untuk mengklaimnya.",
+    "owner_busy": "Perangkat lain Anda sedang sibuk. Coba lagi dalam satu menit.",
+    "owner_pen_unavailable": "Perangkat ini tidak dapat menandatangani untuk Anda saat ini, sehingga tidak dapat menambahkan perangkat tersebut.",
+    "record_malformed": "Catatan kunci perangkat baru tidak dapat dibaca.",
+    "record_not_a_device_key": "Kunci itu tidak dapat menjadi perangkat milik seseorang.",
+    "record_not_issued_by_the_person": "Catatan kunci perangkat baru tidak diterbitkan oleh Anda.",
+    "refused": "Perangkat lain Anda menolak permintaan tersebut.",
+    "seat_failed": "Perangkat baru tidak dapat ditambahkan.",
+    "voice_malformed": "Jawaban dari perangkat baru tidak dapat dibaca.",
+    "voice_not_the_devices": "Jawaban tersebut bukan berasal dari perangkat baru itu sendiri."
   },
   "sign_owner_binding": {
     "bad_request": "Permintaan owner binding tersebut tidak dapat dibaca.",
@@ -6714,9 +6791,52 @@
     "bytes_not_held": "Isi berkas tersebut tidak ada di perangkat ini.",
     "bytes_not_kept": "Isi berkas tersebut tidak dapat disimpan.",
     "empty": "Berkas tidak boleh kosong.",
-    "not_found": "Berkas tersebut tidak ada di ruang ini.",
-    "withdrawn": "Berkas tersebut telah ditarik."
+    "not_found": "Berkas itu tidak ada di ruang mana pun milik Anda.",
+    "withdrawn": "Berkas tersebut telah ditarik.",
+    "custody_awaits_persist": "Node ini belum dapat menampilkan siapa yang menyimpan salinan berkas.",
+    "custody_of_a_stream": "Berkas besar disimpan dalam beberapa bagian, sehingga tidak ada satu daftar tunggal tentang siapa yang menyimpannya.",
+    "custody_read_failed": "Node ini tidak dapat membaca siapa yang menyimpan salinan berkas ini.",
+    "not_yours": "Hanya orang yang membagikan berkas yang dapat menariknya kembali.",
+    "revision_awaits_persist": "Mengganti nama, memindahkan, atau mengganti berkas belum tersedia."
   },
   "call_room_has_no_key": "Panggilan di ruang publik menunggu moderasi.",
-  "files_chunked_not_served": "Berkas yang lebih besar dari 1 MB belum dapat dikirim."
+  "files_chunked_not_served": "Berkas yang lebih besar dari 1 MB belum dapat dikirim.",
+  "config": {
+    "set_awaits_persist": "Node ini belum dapat mengubah pengaturannya.",
+    "write_failed": "Node ini tidak dapat menyimpan pengaturan tersebut."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Undangan keluarga dan perubahan keanggotaan belum tersedia di node ini."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Mengadopsi peningkatan kunci yang ditandatangani bersama belum tersedia di node ini.",
+    "people_nodes_not_in_62": "Node ini belum dapat mencantumkan daftar perangkat milik seseorang.",
+    "people_nodes_unavailable": "Node ini tidak dapat membaca perangkat milik orang tersebut."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Node ini belum dapat menandatangani untuk dirinya sendiri pada home yang terbagi."
+  },
+  "self_identity": {
+    "alias_held": "Home ini sudah memiliki kunci dengan nama tersebut. Pilih label lain."
+  },
+  "server": {
+    "not_in_0_6": "Ini belum tersedia di versi ini."
+  },
+  "mesh_shape_file_too_large": "Tautan yang dibentuk tidak membawa berkas sebesar ini ({size} byte).",
+  "mesh_wire_shape_never_shaped": "Pada tingkat privasi node ini, berkas belum dapat dibawa ({size} byte).",
+  "traces": {
+    "delegated_session": "Sesi masuk delegasi tidak dapat membaca jejak agen milik pemilik.",
+    "not_held": "Node ini tidak menyimpan jejak tersebut.",
+    "owner_session_required": "Hanya pemilik node ini yang sudah masuk yang dapat membaca jejak agennya.",
+    "read_failed": "Node ini tidak dapat membaca jejak tersebut."
+  },
+  "memory": {
+    "graph_unreadable": "Graf memori tidak dapat dibaca.",
+    "no_graph_backend": "Penyimpanan node ini tidak memiliki graf memori untuk dibaca.",
+    "node_not_found": "Tidak ada memori dengan id ini di node ini.",
+    "query_malformed": "Kueri memori tidak dapat dibaca.",
+    "unknown_scope": "Cakupan memori tidak dikenal (gunakan local, identity, environment, atau community).",
+    "visualize_not_on_node": "Gambar graf memori dibuat oleh agen, dan tidak ada agen yang berjalan di node ini.",
+    "write_not_on_node": "Memori ditulis oleh agen, dan tidak ada agen yang berjalan di node ini."
+  }
 }

@@ -18,9 +18,17 @@
       "pkcs11_required": "Damƙa wani aiki yana buƙatar fasalin `pkcs11` — mai riƙe shi yana sa hannu da YubiKey nasa tare da rabin ML-DSA da aka nannaɗe a USB, daidai kamar yadda bikin co-scrub na canonical yake yi.",
       "refused": "Substrate ɗin ya ƙi wannan bayarwar iko. Ba a karɓe ta ba, kuma ba a ba da wani iko ba.",
       "sign_failed": "Maɓallin mai riƙon accord bai samar da sa hannu ba. Ba a canza komai ba.",
-      "unknown_duty": "Wannan ba aiki ba ne da wannan mesh ɗin ya sani. Bayar da shi zai bayyana a matsayin iko a nan, kuma za a ƙi shi a kowace ƙofa."
+      "unknown_duty": "Wannan ba aiki ba ne da wannan mesh ɗin ya sani. Bayar da shi zai bayyana a matsayin iko a nan, kuma za a ƙi shi a kowace ƙofa.",
+      "assemble": "Wannan kumburi bai iya tattara bayarwar iko ba.",
+      "holder_identity_mismatch": "Maɓallin da ya buɗe kulawar ba shi ne mai riƙe wanda wannan bayarwar iko ta ambata ba.",
+      "no_duty": "Bayarwar iko tana buƙatar aƙalla aiki ɗaya."
     },
-    "genesis_superseded": "Tsarin shirya/haɗa-sa-hannu na 2-of-3 na sake-fitarwa an yi masa ritaya; genesis biki ne guda ɗaya da dukkan masu riƙe uku ke sa hannu a kai a /v1/accord/final-genesis (shirya, sa hannu, kammala)"
+    "genesis_superseded": "Tsarin shirya/haɗa-sa-hannu na 2-of-3 na sake-fitarwa an yi masa ritaya; genesis biki ne guda ɗaya da dukkan masu riƙe uku ke sa hannu a kai a /v1/accord/final-genesis (shirya, sa hannu, kammala)",
+    "canonical_supersede_awaits_persist": "Canza kujera ba ya samuwa a kan wannan kumburi tukuna. Kujera tana canzawa ta hanyar gyare-gyaren bikin genesis.",
+    "canonical_withdraw_awaits_persist": "Barin kujera ba ya samuwa a kan wannan kumburi tukuna. Kujera tana barin ta hanyar gyare-gyaren bikin genesis.",
+    "coscrub_awaits_persist": "Sa hannu tare don haɓaka maɓalli ba ya samuwa a kan wannan kumburi tukuna.",
+    "family_cosign_awaits_persist": "Sa hannu tare domin iyali ba ya samuwa a kan wannan kumburi tukuna.",
+    "remint_retired": "Sake-fitarwa ta hanyar shirya da haɗa-sa-hannu an yi mata ritaya; an riga an sa hannu kan genesis."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "wannan node ba shi da mai alhaki (owner-binding) — an ƙi lambobin sadarwa da hira (CC 3.2 / CC 1.13.5). Fara neman mallaka ta hanyar POST /v1/setup/root.",
       "not_owner": "lambobin sadarwa da hira wuraren mai shi (SYSTEM_ADMIN) ne",
       "store_unavailable": "Node ɗin ya kasa isa ga ma'ajiyar zamansa, don haka ba zai iya sanin ko wanene kai ba. Ba a canza komai ba — sake gwadawa da zarar node ɗin ya warke."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Ba a iya karanta buƙatar shiga ba.",
+      "bad_signature": "Sa hannun shiga bai dace da maɓallin mai mallaka ba.",
+      "challenge_unknown": "Wannan ƙalubalen shiga ya ƙare ko an riga an yi amfani da shi. Sake gwadawa.",
+      "no_key_record": "Wannan kumburi ba ya riƙe da maɓallin mai mallakarsa tukuna.",
+      "no_owner_account": "Asusun mai mallakar wannan kumburi ya ɓace ko bai aiki ba.",
+      "node_unresolved": "Wannan kumburi ba zai iya gane kansa yanzu ba.",
+      "not_the_owner": "Wannan maɓalli ba mai mallakar wannan kumburi ba ne.",
+      "owner_unreadable": "Wannan kumburi ba ya iya karanta wanda ke mallakarsa ba.",
+      "store_unavailable": "Wannan kumburi ba ya iya karanta asusun mai mallakarsa ba.",
+      "unowned": "Wannan kumburi ba shi da mai mallaka tukuna."
+    },
+    "self_login_awaits_persist": "Shiga ta wannan hanyar ba ya samuwa a kan wannan kumburi tukuna.",
+    "signed_request_awaits_persist": "Wannan kumburi ba zai iya bincika buƙatun da aka sa hannu a kai tukuna ba."
   },
   "common_back": "Komawa",
   "common_cancel": "Soke",
@@ -2178,6 +2200,10 @@
     "install_upgrade_failed": "An kasa fara sabuntawa daga nan. Maimakon haka, ku gudanar da umarnin da ke ƙasa.",
     "install_paste_command": "Don sabunta wannan shigarwar, ku gudanar da:",
     "install_python_location": "Wurin Python",
+    "interact_paused_note": "Wakilin yana dakatacce. Saƙonnin da kuka aika za su jira har sai kun ci gaba da shi. Sake kunna wakilin shi ma yana dawo da shi daga dakatawa.",
+    "interact_pause_refused": "Wakilin bai dakatar ba: {reason}",
+    "interact_resume_refused": "Wakilin bai ci gaba ba: {reason}",
+    "interact_runtime_unreadable": "Wannan shigar ba za ta iya ganowa ko canza ko wakilin yana dakatacce ba.",
     "wa_update_not_allowed": "Mai gudanarwa ko Hukumar Hikima kaɗai ne zai iya yanke hukunci kan shawarar da ke jira. Wannan asusun ba zai iya ba.",
     "wa_update_changed": "Wani ya riga ya yanke hukunci kan wannan shawarar kafin ku, don haka babu abin da ya canza. Jerin yanzu yana nuna matsayinta.",
     "wa_update_failed": "Wakili bai karɓi wannan canjin ba. Sake gwadawa.",
@@ -5852,7 +5878,8 @@
     "weather_service": "Yanayi",
     "weather_service_desc": "Samun hasashen yanayin gida",
     "welcome_desc": "CIRIS mataimaki ne na AI mai ɗaukar nauyin ɗabi'a wanda ke aiki akan na'urar ku. Tattaunawar ku da bayanan ku na kasancewa masu sirri.",
-    "welcome_title": "Maraba zuwa CIRIS"
+    "welcome_title": "Maraba zuwa CIRIS",
+    "add_device_awaits_edge": "Ƙara na'ura ta hanyar lamba ba ta samuwa tukuna."
   },
   "setup_details_expand": "Bayani",
   "setup_validation_age_required": "Don Allah ku zaɓi kewayon shekarunku.",
@@ -6082,7 +6109,12 @@
     "bundle_not_in_force": "Wannan kumburi har yanzu ba ya gudana a kan fakitin da yake ɗauke da shi ba, don haka ba ya bayar da ko ɗaya.",
     "not_a_serve_node": "Wannan kumburi ba kumburin bayarwa ba ne na fakitin da yake ɗauke da shi, don haka ba ya bayar da wani layin transit.",
     "no_transit_row": "wannan node bai wallafa layin hanya (route row) da aka sanya wa hannu mai haɗin KEX na transit ba tukuna — dole ne transport ɗinsa ya kasance yana gudana a kan fitarwar sealed-transport (edge v43+)",
-    "store_unavailable": "Wannan kumburi ya kasa karanta layukan hanyoyinsa na kansa."
+    "store_unavailable": "Wannan kumburi ya kasa karanta layukan hanyoyinsa na kansa.",
+    "genesis_unreadable": "Wannan kumburi ba ya iya karanta rikodin genesis ɗinsa ba.",
+    "import_refused": "Wannan kumburi bai karɓi waɗannan maganganun genesis ba.",
+    "malformed_body": "Buƙatar dole ta lissafa maganganun genesis, kowanne a base64.",
+    "not_a_seat": "Wannan kumburi ba kujera da aka ƙidaya ba ne a cikin genesis na yanzu.",
+    "withdraw_failed": "Wannan kumburi bai iya janye karɓar wannan tushen amincewa ba."
   },
   "users_active": "Mai Aiki",
   "users_api_role": "Matsayin API",
@@ -6179,7 +6211,9 @@
     "unreachable": "Su lambar sadarwa ne, amma babu wata na'urarsu da ta amsa. Saƙonni za su wuce lokacin da ɗaya daga cikin na'urorinsu ta sake kan layi.",
     "unresolvable": "Wannan mai ganewa ba ya komawa ga wani abokin hulɗa ba.",
     "not_a_contact": "Ba lambar sadarwa ba ne a nan: babu izinin yarda mai aiki da ya ambace su.",
-    "not_reachable_without_code": "Wannan shaidar ba za a iya isa gare ta ba tare da lamba ba."
+    "not_reachable_without_code": "Wannan shaidar ba za a iya isa gare ta ba tare da lamba ba.",
+    "code_names_no_node": "Wannan lambar ba ta ambaci wata na'ura da za a kai su ba. Ku tambaye su su raba lambar sadarwa wadda ta ƙunshi ɗaya daga cikin na'urorinsu.",
+    "no_contact_record": "Ba su cikin lambobin sadarwarku a wannan kumburi ba."
   },
   "ceg": {
     "envelope": {
@@ -6297,7 +6331,8 @@
     "image_too_large": "Wannan hoto ya girma sosai don kumburi ya iya yin preview nasa.",
     "image_undecodable": "Kumburi bai iya karanta wannan hoto don yin preview ba.",
     "unknown_rendition": "Manhajar ta nemi irin preview wanda kumburi ba ya yi.",
-    "not_a_member": "Ba ku cikin mambobin wannan ɗakin ba."
+    "not_a_member": "Ba ku cikin mambobin wannan ɗakin ba.",
+    "delegated_session": "Shigar Wakilci ba za ta iya buɗe rumbun ajiya ko bayanai ba."
   },
   "notes": {
     "author_signer_unavailable": "Wannan kumburi ba zai iya sa hannu a madadinku yanzu ba, don haka ba a rubuta bayani ba.",
@@ -6306,7 +6341,9 @@
     "no_node_key": "Wannan kumburi bai iya samun maɓallinsa na kansa ba.",
     "owner_session_required": "Ku shiga a matsayin mai wannan kumburi domin amfani da bayananku.",
     "delegate_may_not_author": "wakili ba shi da ikon rubuta, canza, ko janye bayani: an sa hannu a kai a cikin Zane na alaƙa a matsayin ainihin kalaman mai mallaka, kuma Wakilci da ya ƙare ba zai iya janye sa hannun ba",
-    "not_found": "Wancan ba ɗaya daga cikin bayananku ba ne."
+    "not_found": "Wancan ba ɗaya daga cikin bayananku ba ne.",
+    "no_self_room": "Bayanai suna rayuwa a ɗaki naku. Ku ƙirƙiri ɗaki na sirri wanda babu wani a ciki tukuna.",
+    "not_yours": "Mutumin da ya rubuta bayani ne kaɗai zai iya gyara shi."
   },
   "self": {
     "author_signer_unavailable": "Ba a iya buɗe shaidarku don sa hannu a kan wannan canjin ba.",
@@ -6333,7 +6370,12 @@
     "announce_refused": "ba a iya sanar da mallakar wancan node daga wannan na'ura ba",
     "sessions_unavailable": "Node ɗin bai iya karanta wace daga cikin na'urorinku take amsawa ba. Sake gwadawa ba da daɗewa ba.",
     "roster_proposal_unknown": "Babu wani canji a buɗe ga na'urorinku da wannan id.",
-    "roster_own_proposal": "Wannan na'ura ta gabatar da wannan canjin; wata na'urarku ce za ta amsa shi."
+    "roster_own_proposal": "Wannan na'ura ta gabatar da wannan canjin; wata na'urarku ce za ta amsa shi.",
+    "portable_occurrence": {
+      "not_the_owner": "Maɓallin wannan na'ura ba shi ne mai mallakar wannan kumburi ba, don haka ba zai iya ƙara maɓalli mai ɗaukuwa ba."
+    },
+    "portable_occurrence_awaits_persist": "Ƙara maɓalli mai ɗaukuwa ga shaidarku ba ya samuwa tukuna.",
+    "portable_occurrence_failed": "Wannan kumburi ba ya iya ƙara wannan maɓallin mai ɗaukuwa ga shaidarku ba."
   },
   "households": {
     "empty": "Ba ku cikin iyali tukuna. Ku kafa ɗaya a nan, sannan ku ƙara mutane daga lambobin sadarwar ku.",
@@ -6466,7 +6508,10 @@
     "malformed": "Ba a iya karanta buƙatar ba.",
     "private_room": "Ana shiga ɗaki mai zaman kansa ta hanyar gayyata kaɗai.",
     "tier_unknown": "Ana iya ƙirƙirar ɗakunan al'umma kaɗai.",
-    "undecided": "Ɗakin ba shi da jerin membobi tukuna."
+    "undecided": "Ɗakin ba shi da jerin membobi tukuna.",
+    "already_voiced": "Kun riga kun sa hannu kan wannan canjin.",
+    "not_pending": "Wannan canjin ba ya jiran wani.",
+    "subject_may_not_voice": "Ba za ku iya sa hannu kan canjin da ya shafe ku da kanku ba."
   },
   "partnership_queue": {
     "title": "Haɗin gwiwa da wannan wakili",
@@ -6604,7 +6649,39 @@
     "unexpected": "amsa da ba a zata ba daga sauran na'urarku",
     "unknown_identity": "an kasa samun wannan shaidar",
     "unreachable": "an kasa isa ga sauran na'urarku",
-    "node_proof": "wannan na'ura ta kasa tabbatar da wane kumburi take"
+    "node_proof": "wannan na'ura ta kasa tabbatar da wane kumburi take",
+    "cancelled": "Kun soke ƙara wannan na'ura.",
+    "code_names_no_node": "Wannan lambar ba ta ambaci wata na'ura da za a kai ba. Yi amfani da lambar da sauran na'urarku ke nunawa a ƙarƙashin Ƙara na'ura.",
+    "code_too_old": "Wannan lambar ta yi tsufa don ƙara na'ura. Buɗe Ƙara na'ura a kan sauran na'urarku don samun sabuwar lamba.",
+    "contact_dial_refused": "Wannan na'ura ba ta iya kiran wannan lambar ba.",
+    "contact_dial_waiting": "Wannan na'ura ba ta iya kiran lambar tukuna ba. Ku riƙe na'urorin biyu a kan hanyar sadarwa ɗaya sannan ku sake gwadawa.",
+    "delegated_session": "Ku kaɗai ne za ku iya ƙara na'ura ga shaidarku; zaman Wakilci ba zai iya ba.",
+    "denied": "Sauran na'urarku ta ce a'a: lambobin ba su dace ba, ko kun ƙi.",
+    "device_class_unknown": "Wannan irin na'ura ba za ta iya zama na'urar wani mutum ba.",
+    "expired": "Babu wanda ya tabbatar da lambar cikin lokaci. Sake farawa a kan na'urorin biyu.",
+    "join_in_flight": "Wannan na'ura tana roƙon shiga tuni. Ku jira wannan buƙatar ta ƙare, ko ku soke ta.",
+    "join_pending": "Wannan na'ura tana da buƙatar shiga da ke jiran kammalawa tuni.",
+    "malformed_body": "Buƙatar ƙara na'ura ba daidai ba ce.",
+    "malformed_code": "Wannan lambar ba ta zo cikakke ba. Ku nuna lambar a kan sauran na'urarku kuma, sannan ku yi amfani da sabuwar.",
+    "node_owned_by_another": "Wannan na'ura tana ga wani mutum dabam tuni, don haka an ƙara ta gare ku ba tare da canza wanda ke mallakarta ba.",
+    "node_owner_refused": "An ƙara wannan na'ura, amma ba a iya rubuta ku a matsayin mai mallakarta ba.",
+    "not_a_person_code": "Wannan ba lambar mutum ba ce. Yi amfani da lambar da sauran na'urarku ke nunawa a ƙarƙashin Ƙara na'ura.",
+    "not_awaiting": "Babu buƙatar shiga daga wannan na'ura da ke jiran kammalawa a nan.",
+    "not_confirmed_here": "Wannan na'ura ba ta tabbatar da wannan shigan ba.",
+    "not_this_person": "Wannan na'ura ta nemi shiga wani mutum dabam.",
+    "not_waiting": "An riga an yanke shawara kan wannan buƙatar shiga.",
+    "occurrence_refused": "Ba a iya ƙirƙiro rikodin na'urarku na sabuwar na'urar ba.",
+    "own_node": "Wannan lambar ta wannan na'urar ce kanta. Yi amfani da lambar da sauran na'urarku ke nunawa.",
+    "owner_binding_unavailable": "Sauran na'urarku ba ta iya sa hannu kan mallakar wannan na'ura ba. An ƙara na'urar; buɗe saitunanta don neman mallakarta.",
+    "owner_busy": "Sauran na'urarku tana shagaltu. Sake gwadawa a cikin minti ɗaya.",
+    "owner_pen_unavailable": "Wannan na'ura ba za ta iya sa hannu a madadinku yanzu ba, don haka ba za ta iya ƙara na'urar ba.",
+    "record_malformed": "Ba a iya karanta rikodin maɓallin sabuwar na'urar ba.",
+    "record_not_a_device_key": "Wannan maɓalli ba zai iya zama maɓallin na'urar mutum ba.",
+    "record_not_issued_by_the_person": "Rikodin maɓallin sabuwar na'urar ba ku ne kuka fitar da shi ba.",
+    "refused": "Sauran na'urarku ta ƙi buƙatar.",
+    "seat_failed": "Ba a iya ƙara sabuwar na'urar ba.",
+    "voice_malformed": "Ba a iya karanta amsar sabuwar na'urar ba.",
+    "voice_not_the_devices": "Amsar sabuwar na'urar ba nata ba ce."
   },
   "sign_owner_binding": {
     "bad_request": "Ba a iya karanta wannan buƙatar owner binding ba.",
@@ -6714,9 +6791,52 @@
     "bytes_not_held": "Abin da ke cikin fayil ɗin ba ya cikin wannan na'ura ba.",
     "bytes_not_kept": "Ba a iya ajiye abin da ke cikin fayil ɗin ba.",
     "empty": "Fayil ba zai iya zama babu kome ba.",
-    "not_found": "Wannan fayil ba ya cikin wannan ɗaki ba.",
-    "withdrawn": "An janye wannan fayil."
+    "not_found": "Wannan fayil ba ya cikin ko ɗaya daga cikin ɗakunanku ba.",
+    "withdrawn": "An janye wannan fayil.",
+    "custody_awaits_persist": "Wannan kumburi ba zai iya nuna wanda ke riƙe da kwafin fayil tukuna ba.",
+    "custody_of_a_stream": "Babban fayil ana ajiye shi a sassa, don haka babu jerin guda ɗaya na wanda ke riƙe da shi.",
+    "custody_read_failed": "Wannan kumburi ba ya iya karanta wanda ke riƙe da kwafin wannan fayil ɗin ba.",
+    "not_yours": "Mutumin da ya raba fayil ne kaɗai zai iya janye shi.",
+    "revision_awaits_persist": "Sake suna, matsarwa, ko maye gurbin fayil ba ya samuwa tukuna."
   },
   "call_room_has_no_key": "Kiraye-kiraye a ɗakunan jama'a suna jiran tantancewa.",
-  "files_chunked_not_served": "Fayilolin da suka fi 1 MB girma ba za a iya aika su ba tukuna."
+  "files_chunked_not_served": "Fayilolin da suka fi 1 MB girma ba za a iya aika su ba tukuna.",
+  "config": {
+    "set_awaits_persist": "Wannan kumburi ba zai iya canza saitunansa tukuna ba.",
+    "write_failed": "Wannan kumburi ba ya iya ajiye wannan saitin ba."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Gayyatar iyali da canje-canjen mambobi ba su samuwa a kan wannan kumburi tukuna."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Karɓar haɓakar maɓalli da aka haɗa-sa-hannu a kai ba ta samuwa a kan wannan kumburi tukuna.",
+    "people_nodes_not_in_62": "Wannan kumburi ba zai iya lissafa na'urorin mutum tukuna ba.",
+    "people_nodes_unavailable": "Wannan kumburi ba ya iya karanta na'urorin wannan mutumin ba."
+  },
+  "self_identity": {
+    "alias_held": "Wannan gida yana da maɓalli mai wannan sunan tuni. Ku zaɓi wata lakabi dabam."
+  },
+  "server": {
+    "not_in_0_6": "Wannan ba ya samuwa a cikin wannan sigar tukuna."
+  },
+  "mesh_shape_file_too_large": "Hanyoyin sadarwa masu ƙayyadadden girma ba su ɗauke fayiloli masu wannan girman ({size} bytes).",
+  "mesh_wire_shape_never_shaped": "A matakin sirrin wannan kumburi, ba a ɗaukar fayiloli tukuna ({size} bytes).",
+  "traces": {
+    "delegated_session": "Shigar Wakilci ba za ta iya karanta alamun ayyukan Wakili na mai mallaka ba.",
+    "not_held": "Wannan kumburi ba ya riƙe da wannan alamar ba.",
+    "owner_session_required": "Mai mallakar wannan kumburi kaɗai, wanda ya shiga, zai iya karanta alamun ayyukan Wakilinsa.",
+    "read_failed": "Wannan kumburi ba ya iya karanta wannan alamar ba."
+  },
+  "memory": {
+    "graph_unreadable": "Ba a iya karanta Zane na alaƙa na ƙwaƙwalwa ba.",
+    "no_graph_backend": "Ajiyar wannan kumburi ba ta da Zane na alaƙa na ƙwaƙwalwa don karantawa.",
+    "node_not_found": "Babu ƙwaƙwalwa mai wannan id a kan wannan kumburi.",
+    "query_malformed": "Ba a iya karanta tambayar ƙwaƙwalwa ba.",
+    "unknown_scope": "Irin fagen ƙwaƙwalwa da ba a sani ba (ku yi amfani da na gida, asali, muhalli ko al'umma).",
+    "visualize_not_on_node": "Hoton Zane na alaƙa na ƙwaƙwalwa Wakili ne ke zanawa, kuma babu Wakili da ke gudana a kan wannan kumburi.",
+    "write_not_on_node": "Wakili ne ke rubuta ƙwaƙwalwa, kuma babu Wakili da ke gudana a kan wannan kumburi."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Wannan kumburi ba zai iya sa hannu da kansa a kan gida da aka raba ba tukuna."
+  }
 }

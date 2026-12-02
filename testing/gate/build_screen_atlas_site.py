@@ -148,6 +148,40 @@ code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12px}
 .watch{margin-left:auto;font:500 13px/1 system-ui;color:var(--accent);text-decoration:none;
       border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--panel)}
 .watch:hover{text-decoration:underline}
+/* CSD/5 hero: what every screen below is held to. */
+.hero{border-bottom:1px solid var(--line);background:var(--panel);padding-block:26px 22px;
+  padding-inline:max(20px,calc((100% - 1180px)/2))}
+.hero .eb{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent);margin:0 0 6px}
+.hero h2{font-size:clamp(22px,3.2vw,30px);line-height:1.15;margin:0 0 10px;
+  letter-spacing:-.02em;text-wrap:balance}
+.hero .lede{font-size:15px;line-height:1.55;max-width:68ch;margin:0 0 18px;color:var(--ink)}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto minmax(0,1.1fr) auto minmax(0,1fr);
+  gap:10px;align-items:stretch;margin:0 0 18px}
+.flow .in,.flow .card5,.flow .out{border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  background:var(--bg)}
+.flow .card5{border-color:var(--accent)}
+.flow b{display:block;font-size:13px;margin-bottom:2px}
+.flow span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.flow .ar{align-self:center;color:var(--muted);font-size:18px}
+@media (max-width:900px){.flow{grid-template-columns:1fr 1fr 1fr}.flow .ar{display:none}
+  .flow .card5,.flow .out{grid-column:span 3}}
+@media (max-width:520px){.flow{grid-template-columns:1fr}.flow .card5,.flow .out{grid-column:auto}}
+.laws{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 18px;
+  margin:0 0 16px;padding:0;list-style:none}
+.laws li{font-size:13px;line-height:1.45;color:var(--muted)}
+.laws li b{color:var(--ink);font-weight:600}
+.laws li code{font-size:11px;margin-right:4px}
+.proof{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px 14px;
+  margin:0 0 14px;max-width:90ch}
+.proof h3{font-size:13.5px;margin:0 0 6px}
+.proof p{font-size:13px;line-height:1.5;margin:0 0 6px;color:var(--muted)}
+.proof p.yet{color:var(--ink);margin:0}
+.hero .not{font-size:12.5px;color:var(--muted);max-width:90ch;margin:0 0 12px}
+.hero .links{display:flex;gap:8px;flex-wrap:wrap}
+.hero .links a{font-size:12.5px;color:var(--accent);text-decoration:none;border:1px solid var(--line);
+  border-radius:6px;padding:5px 9px}
+.hero .links a:hover,.hero .links a:focus-visible{text-decoration:underline}
 </style></head><body>
 <header>
   <h1>CIRIS Screen Atlas</h1>
@@ -158,6 +192,53 @@ code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12px}
        survives. -->
   <a class="watch" href="circles.html" title="The plain-words explainer, animated (3¾ min)">▶ Watch the explainer</a>
 </header>
+<!-- CSD/5 hero. Kept in build_screen_atlas_site.py so a regeneration keeps it. -->
+<section class="hero" aria-labelledby="hero-h">
+  <p class="eb">CSD/5 &middot; draft standard, proposed</p>
+  <h2 id="hero-h">A screen is a function of its inputs.</h2>
+  <p class="lede">Every screen in this atlas has a card. Under CSD/5 the card writes down what the
+    screen depends on, what it draws from that, and what the person can do there. A checker then
+    walks every state those declarations allow and tests twelve laws in each one. If a card can
+    reach a state where the screen would mislead, the check fails. The standard is new: one card
+    (Commons) has its model today, and the calls card is in draft. The rest are being moved over.</p>
+  <div class="flow" role="list" aria-label="How a screen is decided">
+    <div class="in" role="listitem"><b>Where it sits</b><span>Circle, window size, node or agent. Fixed for a run.</span></div>
+    <div class="in" role="listitem"><b>What you entered</b><span>What the person typed, picked or opened on this screen.</span></div>
+    <div class="in" role="listitem"><b>What the node said</b><span>Not asked, asked, no answer, or an answer. A refusal is an answer.</span></div>
+    <div class="ar" aria-hidden="true">&rarr;</div>
+    <div class="card5" role="listitem"><b>The card</b><span>Declares the inputs, the view and the acts, from 24 shared building blocks.</span></div>
+    <div class="ar" aria-hidden="true">&rarr;</div>
+    <div class="out" role="listitem"><b>The screen</b><span>Exactly one state per block, with every control tagged by a name derived from the card.</span></div>
+  </div>
+  <ul class="laws" aria-label="Some of the twelve laws">
+    <li><code>L3</code><b>An honest zero.</b> A failed read is never drawn as &ldquo;nothing here&rdquo;.</li>
+    <li><code>L4</code><b>An honest number.</b> No default 0 shown as the node&rsquo;s figure.</li>
+    <li><code>L5</code><b>A reasoned refusal.</b> A disabled button says why.</li>
+    <li><code>L6</code><b>Confirm only when it matters.</b> A write that widens or can&rsquo;t be undone is confirmed. Leaving never is.</li>
+    <li><code>L7</code><b>The preview is the action.</b> What you were shown is what gets sent.</li>
+    <li><code>L12</code><b>Shown is sent.</b> Nothing goes out that wasn&rsquo;t on screen when you pressed.</li>
+  </ul>
+  <div class="proof" aria-labelledby="proof-h">
+    <h3 id="proof-h">What&rsquo;s proven underneath, and what isn&rsquo;t yet</h3>
+    <p>What a CIRIS screen may show is defined as a function of the signed records a device holds.
+      The constitution&rsquo;s models check that function: nothing is offered that the rules would refuse,
+      and nothing waits or widens without saying so. What a node concludes from those records is the
+      same in every order they arrive, which is proven in Lean.</p>
+    <p>Each card reads its writes and confirmations from the constitution&rsquo;s table of state changes,
+      and each card&rsquo;s own model is checked against that table.</p>
+    <p class="yet"><b>Not yet:</b> the step that ties every state of a card to that function is not built,
+      and the app&rsquo;s code is not proven to match its card.</p>
+  </div>
+  <p class="not">What it is not: a proof about the app&rsquo;s code. The checker reads the card. The tie to the code is
+    the derived tags, which are also what the five-platform test flows press. Where a card and the code
+    still differ, the card lists the gap in the open. It is not a usability or native-language review either.</p>
+  <div class="links">
+    <a href="https://github.com/CIRISAI/CIRISClient/blob/main/FSD/CSD5.md">Read the standard</a>
+    <a href="https://github.com/CIRISAI/CIRISClient/blob/main/FSD/CSD5_GUIDE.md">How to write a card</a>
+    <a href="https://github.com/CIRISAI/CIRISClient/blob/main/packaging/csd5/ui_primitives.json">The building blocks and laws</a>
+    <a href="https://github.com/CIRISAI/CIRISClient/tree/main/FSD/CSD">All cards</a>
+  </div>
+</section>
 <div class="wrap">
   <nav><input type="search" id="q" placeholder="Filter screens…"><div id="tree"></div></nav>
   <main>

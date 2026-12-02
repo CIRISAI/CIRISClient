@@ -1,6 +1,6 @@
 # CSD-007 — Files (the drive plane)
 
-**CSD**: CSD-007 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, B3 ("Files holds files")
+**CSD**: CSD-007 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, B3 ("Files holds files")
 **Pairs with**: CSD-107 (Where is this file — the custody card every row's receipt opens) · CSD-008 (notes to self, the chat of one in Just me › Chats) · CSD-100 (the household whose files Family › Files lists) · `FSD/MEDIA_EDGE.md` (the renderer stack)
 **Flow**: `testing/flows/drafts/csd-007-files.yaml` (staged; floor `unreleased`)
 
@@ -219,6 +219,268 @@ reveal confirm, and the bytes otherwise answer 403 `drive.withheld_by_moderation
 Moving a live-flagged file answers 409 `drive.flagged_by_moderation`, by id. The
 listing's `viewer_duties` settles the moderator's acts on the panel.
 
+### 2.1 The screen as a function of its inputs (CSD/5)
+
+The three blocks below are the Files tab in its three circles: what it holds, what
+it draws from that, and what the person can do (`FSD/CSD5.md`, how-to in
+`FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py` walks every state they allow and
+checks the twelve laws in each; `formal/csd5/CSD007.tla` is the same model for TLC.
+Where the blocks and `FilesScreen.kt` disagree, the blocks say what the screen must
+do and §6 lists the difference as a code gap.
+
+**One surface, two cards.** `files` is shared with CSD-107 (Where is this file),
+whose sheet is drawn by `FileCustodySheet.kt`. This card takes the reading that they
+are one screen whose parts are drawn by different files: this card models
+`FilesScreen.kt`, and CSD-107 adopts for its own file. That reading is CIRISClient's
+to confirm (§6, open questions).
+
+**What the model covers, and what it leaves out.** The circle is the context:
+`self` is Just me, `family` one household's room, `community` and `affiliations`
+every community room the person is in. Everyone has no Files tab, so nothing is
+drawn there. The listing, opening a file, adding one and withdrawing one are
+modelled. Rename and move are not: rename is a supersede whose widening is
+`by_scope_change`, and move signs at a room the person picks, which can be Just me;
+the gate cannot hold either until `confirm:` grows a `when` (`CSD5.md` §4). The
+moderation acts are CSD-065's, the custody sheet CSD-107's, and the picker mode
+(choosing a file for a chat message) and the room panel (CSD-091, CSD-110) are not
+modelled. The screen asks its reads when it opens, so `idle` lasts only until then;
+CSD/5 has no read a screen starts by itself, and the model starts them from Refresh.
+The households read is the Family hub's (CSD-100); the model asks it in every
+circle and draws it only in Family.
+
+**A digest mismatch is a failed read.** `failed` is "no answer, or one that could
+not be read" (`CSD5.md` §1). Bytes that do not hash to the digest sent with them are
+an answer that could not be read, so the sheet draws `error`, in the words
+"Unreadable", and nothing from the bytes.
+
+**The upload is drawn as a read.** A file goes up as one streamed request, and
+Stop is drawn only while its bytes are going. CSD/5 answers a write the moment it
+is sent and has no write in flight (`CSD5.md` §6 item 1), so the stream is
+modelled as the read `upload`: the write's `on_ok` is the node taking the request,
+and `upload` is the body going up, whose answer is the line the card draws. It is a
+modelling device, not a second request (§6, open questions).
+
+**Every write here is checked against CC's table, with one exception the table
+owes.** A file is a `file:{version}` attest. A file added to Just me is one step.
+A file added into a room from that room's own surface does not widen: that is CC's
+reading of L6 (CC 4.5.13), so it is one step too, and the code, which adds with one
+press, is right. The pinned cell (`if_widens`, `by_scope`) over-states it: at
+`family` and `community` it says the row widens and asks for a confirm. The mismatch
+is the table's, not the screen's, and CC resolves it at the next pin. Until then the
+gate would hold these two writes to the pinned cell, so they sit in the draft block
+below, outside the gate, as one step. No confirm is faked to pass it.
+
+Withdrawing is confirmed. A withdraw is a way out, and a way out is one step,
+except for CC's one condition: if the same press destroys the person's only copy (the
+file's bytes), that part is confirmed (CC 4.5.13). A file withdraw does destroy this
+node's copy on both lines. On 0.6 a withdraw or recant of a file row cuts the blob's
+bytes on the author's node (persist `cut_if_withdrawn`). On 0.5 the local copy is
+evicted unless another live row binds the same bytes. So the confirm the code puts in
+front of every withdraw (`dialog_file_withdraw`) is right, and CC confirms it. The
+pinned `file:{version}` withdraw cell reads `false`; the card holds the write above the
+cell under CC's condition, so the gate refuses it today and the withdraw sits in the
+draft block below with the room adds. The sheet must say two things before the press: this
+node's copy of the bytes is destroyed, and the file on the person's own disk, outside
+CIRIS, is untouched. Today it says only that the others here will no longer see it
+(§6: `withdraw-wording`).
+
+```yaml csd:inputs
+context: [circle]
+local:
+  add_result:      {type: enum, values: [none, refused, failed]}
+  receipt_open:    {type: bool, lives_while: has_rows}
+reads:
+  # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
+  edition:
+    of: []
+    carries:
+      two: {type: bool}
+  # GET /v1/families, the Family hub's model (CSD-100 §3). `picked`: a household is chosen.
+  households:
+    of: []
+    carries:
+      refused: {type: bool}
+      picked:  {type: bool}
+    where:
+      - "not households.refused or not households.picked"
+  # GET /v1/drive. 0.5: src/drive.rs (§3). A bare 404 is a node without the route.
+  # 0.6: {self_rooms, files, total}, files being file:v1 rows in rooms (observed on a
+  # 0.6 node, 2026-12-02); there is no drive object.
+  drive:
+    of: []
+    carries:
+      mounted: {type: bool}
+      refused: {type: bool}
+      rows:    {type: bool}
+    where:
+      - "drive.mounted or (not drive.refused and not drive.rows)"
+      - "not drive.refused or not drive.rows"
+  # GET /v1/files/{id}. 0.5: 409 drive.awaiting_key is `waiting`; 409 drive.not_fetched,
+  # 403 drive.not_granted, 413 drive.too_large_for_whole_read are refusals by id.
+  # 0.6: {name, format, size, sha256, data_base64} (observed on a 0.6 node, 2026-12-02).
+  file:
+    of: []
+    carries:
+      outcome: {type: enum, values: [opened, waiting, refused]}
+      digest:  {type: enum, values: [verified, not_sent]}
+    where:
+      - "file.outcome = opened or file.digest = not_sent"
+  # The body of a streamed POST going up (see above). 0.5: `crossed` false is a file that
+  # reached nobody (local tier). 0.6 has no local tier, so a write always crosses.
+  upload:
+    of: []
+    carries:
+      crossed: {type: bool}
+writes:
+  # POST /v1/files, no room: Just me. 0.6 founds the self room on the first write.
+  add_self:      {sends: [], row: {family: "file:{version}", verb: attest, scope: self}, confirm: false}
+defs:
+  on_screen: "circle != federation"
+  has_room:  "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)"
+  listed:    "drive = ok and drive.mounted and not drive.refused"
+  has_rows:  "on_screen and has_room and listed and drive.rows"
+  can_add_household: "circle = family and households = ok and not households.refused and households.picked"
+  can_add_room:      "circle in [community, affiliations] and has_rows"
+  opened:    "file = ok and file.outcome = opened"
+```
+
+`picked` stands for "a household was chosen in the hub, or there is one to fall back
+to"; with none, the tab says so and asks the node nothing (`FilesViewModel.refresh(null)`).
+A community tab adds only where it lists a room to add to.
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+instances:
+  - id: household
+    primitive: StateBlock
+    of: households
+    present: "circle = family"
+    states:
+      idle:      "households = idle"
+      loading:   "households = pending"
+      error:     "households = failed"
+      refused:   "households = ok and households.refused"
+      empty:     "households = ok and not households.refused and not households.picked"
+      populated: "households = ok and not households.refused and households.picked"
+  - id: list
+    primitive: StateBlock
+    of: drive
+    present: "on_screen and has_room"
+    states:
+      idle:             "drive = idle"
+      loading:          "drive = pending"
+      error:            "drive = failed"
+      refused:          "drive = ok and drive.mounted and drive.refused"
+      not_on_this_node: "drive = ok and not drive.mounted"
+      empty:            "listed and not drive.rows"
+      populated:        "listed and drive.rows"
+  - {id: file_row, primitive: ItemRow, per: file, present: has_rows}
+  - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows}
+  - {id: receipt, primitive: ReceiptSheet, per: file, present: "has_rows and receipt_open"}
+  - id: file
+    primitive: StateBlock
+    of: file
+    present: "file != idle"
+    states:
+      loading:   "file = pending"
+      error:     "file = failed"
+      refused:   "file = ok and file.outcome = refused"
+      waiting:   "file = ok and file.outcome = waiting"
+      populated: opened
+    was: {loading: file_opening, error: file_not_opened, refused: file_too_large}
+  - {id: digest, primitive: FieldRow, of: file, present: opened}
+  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or upload != idle)"}
+  - {id: written, primitive: FieldRow, of: upload, present: "on_screen and upload = ok"}
+  - {id: written_nobody, primitive: FieldRow, of: upload, present: "on_screen and upload = ok and not upload.crossed and edition = ok and not edition.two"}
+  - {id: add_refusal, primitive: FieldRow, present: "on_screen and add_result != none"}
+```
+
+```yaml csd:acts
+acts:
+  - {id: refresh, present: on_screen, effect: [{ask: households}, {ask: drive}, {ask: edition}]}
+  - id: add
+    present: "circle = self"
+    effect:
+      - issue: add_self
+        on_ok: [{set: {add_result: none}}, {ask: upload}]
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  - {id: add_cancel, present: "on_screen and upload = pending", effect: [{drop: [upload]}]}
+  - {id: add_status_close, present: "on_screen and (add_result != none or upload in [ok, failed])", effect: [{drop: [upload]}, {set: {add_result: none}}]}
+  - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
+  - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}]}
+  - {id: close, present: "file != idle", effect: [{drop: [file]}]}
+  - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}]}
+  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
+```
+
+**Draft, not gated: the room adds and the withdraw.** This fence is not a `csd:`
+block, so `check_csd5.py` does not read it. Both are the pinned table's mismatches:
+the room-add cell over-states, and the withdraw cell (`false`) does not carry CC's
+only-copy condition, so the gate refuses the confirm the card and CC require. The withdraw's result line and its close go with it. It moves into `csd:inputs` and `csd:acts` when
+the model is re-pinned at CC's next pin with the cell corrected.
+
+```yaml csd5-draft
+local:
+  withdraw_result: {type: enum, values: [none, answered, refused, failed]}
+writes:
+  # DELETE /v1/files/{id}?cohort&room_id, author only. Confirmed: it destroys this node's
+  # copy of the bytes (CC 4.5.13's only-copy condition; persist cut_if_withdrawn on 0.6).
+  # The pinned cell reads false. 0.6: pending (CIRISServer).
+  withdraw:      {sends: [], row: {family: "file:{version}", verb: withdraw, scope: self}, confirm: true}
+  # POST /v1/files with the household's room. 0.6: POST /v1/chat/{room}/files.
+  add_family:    {sends: [], row: {family: "file:{version}", verb: attest, scope: family}, confirm: false}
+  # POST /v1/files with the community room. 0.6: POST /v1/chat/{room}/files.
+  add_community: {sends: [], row: {family: "file:{version}", verb: attest, scope: community}, confirm: false}
+acts:
+  - id: add_household
+    present: can_add_household
+    effect:
+      - issue: add_family
+        on_ok: [{set: {add_result: none}}, {ask: upload}]
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  - id: add_room
+    present: can_add_room
+    effect:
+      - issue: add_community
+        on_ok: [{set: {add_result: none}}, {ask: upload}]
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  - {id: withdraw, per: file, present: "has_rows and receipt_open", effect: [{open: withdraw_sheet}]}
+  - {id: act_result_close, present: "withdraw_result != none", effect: [{set: {withdraw_result: none}}], was: btn_file_act_result_close}
+view:
+  - {id: withdraw_result, primitive: FieldRow, present: "withdraw_result != none", was: dialog_file_act_result}
+  - id: withdraw_sheet
+    primitive: ConfirmSheet
+    while: "has_rows and receipt_open"
+    was: dialog_file_withdraw
+    confirm:
+      - set: {receipt_open: false}
+      - issue: withdraw
+        on_ok: [{set: {withdraw_result: answered}}, {ask: drive}]
+        on_refused: [{set: {withdraw_result: refused}}]
+        on_fail: [{set: {withdraw_result: failed}}]
+```
+
+**Old tags.** Two tags on this screen are already the derived ones
+(`btn_files_add_cancel`, `btn_files_add_status_close`), and the literals the scan can
+read are under `was:`. The rest are built from `FilesTags` constants, which the tag
+scan cannot read (it reads only a literal at the call), so they are listed here.
+Nothing is renamed with this card.
+
+| today | derived |
+|---|---|
+| `files_loading` / `files_error` / `files_node_too_old` / `files_empty` / `files_list` | `state_files_list`, value `loading` / `error` (or `refused`) / `not_on_this_node` / `empty` / `populated` |
+| `files_no_household`, `files_households_*`, `files_household` | `state_files_household`, value `empty` / `error` / `refused` / `populated` |
+| `files_row_<id>` | `row_files_file_row.<id>`, with `txt_files_bytes.<id>` for its third line |
+| `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room` (the draft block above), one step |
+| `files_add_status` | `card_files_add_status`, with `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` |
+| `sheet_file`, `file_opening` / `file_not_opened` / `file_unreadable` / `file_too_large` / `file_awaiting_key` | `state_files_file`, value `loading` / `error` / `error` / `refused` / `waiting` |
+| `file_digest_verified` / `file_digest_not_sent`, `btn_file_check_again`, `btn_file_close` | `txt_files_digest`, `btn_files_check_again`, `btn_files_close` |
+| `btn_receipt_<id>`, `btn_receipt_act_withdraw…` | `btn_files_receipt.<id>`, `btn_files_withdraw.<id>`, which opens the confirm (`dialog_file_withdraw`, under `was:`) |
+
 ## 3. Contracts (who)
 
 Sources: CIRISServer `v0.5.217` and `v0.5.218`, `src/drive.rs` and
@@ -257,6 +519,25 @@ version. Rows marked "not called" are live on the node and not wired here.
 
 Refusals arrive as `{error: <id>, detail: <english>}`; `NodeRefusal.fromBody`
 reads the id from `error` when it is dotted. The `drive.*` ids are localized.
+
+### 3.1 On 0.6 (edition 2)
+
+Gate every line below on `"edition": 2` from `GET /v1/federation/conformance`,
+never on the server's version string; a 0.5.x node has no `edition` member and
+keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. In this tree the
+client does not do any of it yet: each difference is a code gap in §6.
+
+| value | 0.6 |
+|---|---|
+| the listing, `GET /v1/drive` | there is no drive object. The answer is `{self_rooms, files, total}`, and a file is a `file:v1` row in a room |
+| one file, `GET /v1/files/{id}` | `name`, `format`, `size`, `sha256` and `data_base64`. The digest to check is `sha256` |
+| add to Just me, `POST /v1/files` with no `community_id` | founds the self room on the first write |
+| add to a room | `POST /v1/chat/{room}/files` |
+| a file over 1 MiB | 413 `files_chunked_not_served`, in English "Files larger than 1 MB can't be sent yet." Interim: CIRISServer#896 removes it |
+| where a write lands | there is no local tier, so a write is never "only on this device" |
+| notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008) |
+| a body and a file in one message | server bug CIRISServer#922: the body is lost. Open, owner CIRISServer |
+| custody, media policy, rename, move, withdraw, the moderation acts | 0.6: pending (CIRISServer) |
 
 ## 4. Flow (how)
 
@@ -313,6 +594,14 @@ room (`FilesViewModelTest`: no room asks nothing; the room is on the line; an
 add goes there), and that every drive call reaches the node's socket while an
 agent at the api base sees none of it (`DriveWireTest`, two real sockets).
 
+**CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
+clauses are read from the 0.5 server source §3 cites. The 0.6 shapes in §3.1 were
+observed on a real 0.6 node on 2026-12-02; nothing else in §2.1 was. `check_csd5.py`
+walks the states of §2.1 and the twelve laws hold in each, and TLC agrees on
+`formal/csd5/CSD007.tla` (the count is in the module's header and
+`formal/csd5/README.md`). The model is the card's ruling: §6 lists the places the
+code does not draw it yet.
+
 **Not tested here.** The native file picker (a platform dialog, not drivable
 over `/act`). Upload was exercised through the view model and `POST /v1/files`
 directly. Also untested: community rooms, since no community room existed on
@@ -320,3 +609,95 @@ the scratch node, and the not-fetched / not-granted states, which need a
 second device (view-model tests cover them). A 0.5.217 node has not been run
 against this build; the digest and policy behaviour is asserted against the
 handler source cited in §3.
+
+## 6. Delta — card vs code, and open questions
+
+The card cites the model; it does not restate it. `packaging/check_csd_model.py`
+holds these lines to the pinned `transitions.json` and `STATE_TABLE.tsv`.
+
+```yaml csd:model
+- act: 'file:{version} attest'
+  roles: 'self'
+  policy: 'selfAct'
+  confirm: 'true'
+- act: 'file:{version} withdraw'
+  confirm: 'false'
+- var: blob.delivery
+  states: 'inline chunked'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/DriveApi.kt
+  code.inline: 'suspend fun writeFile\('
+  code.chunked: 'suspend fun writeFileStreamed\('
+```
+
+`chunked` is the model's state for a file above the inline cap. 0.6 does not
+serve it yet (413 `files_chunked_not_served`, §3.1); the client can still send one.
+
+Every place the code does not do what this card says. Each entry is checked
+against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
+commit that closes it.
+
+```yaml csd:code_gaps
+- id: drive-listing-v2
+  card: 'on edition 2 GET /v1/drive answers {self_rooms, files, total}; there is no drive object'
+  code: 'DriveListing reads rooms and entries, which a 0.6 answer does not carry, so every 0.6 listing decodes as no files and is drawn as empty'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
+  open_until: 'self_rooms'
+- id: file-open-v2
+  card: 'on edition 2 GET /v1/files/{id} answers name, format, size, sha256 and data_base64'
+  code: 'OpenedFile requires bytes_base64 and reads content_digest, so a 0.6 file does not decode and the sheet says it could not be opened'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
+  open_until: 'data_base64'
+- id: room-write-route
+  card: 'on edition 2 a file is added to a room with POST /v1/chat/{room}/files; POST /v1/files with no community_id is Just me and founds the self room'
+  code: 'every add is POST /v1/files with cohort and room_id'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'v1/chat/[^"]*/files'
+- id: chunked-not-served
+  card: 'on edition 2 a file over 1 MiB is refused 413 files_chunked_not_served, drawn as "Files larger than 1 MB can''t be sent yet." (interim; CIRISServer#896 removes it)'
+  code: 'the bundle has no files_chunked_not_served, so the refusal is drawn as the node''s own English'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_until: 'files_chunked_not_served'
+- id: no-local-tier
+  card: 'on edition 2 there is no local tier, so a write is never said to be only on this device'
+  code: 'the add line says "only on this device" whenever crossed is false, on any edition, and FileWritten requires crossed'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+  open_while: '!add\.result\.crossed -> localizedString\("mobile\.files_written_nobody"'
+- id: notes-listing-v2
+  card: 'on edition 2 GET /v1/notes answers {self_rooms, notes}, each note in the message shape'
+  code: 'NoteListing reads one room and notes with body and state'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
+  open_while: 'class NoteListing\(\s*val room: String'
+  owner: 'CSD-008 draws the notes; listed here because Files leaves them out'
+- id: withdraw-wording
+  card: 'the withdraw confirm says that this node''s copy of the bytes is destroyed and that the file on the person''s own disk, outside CIRIS, is untouched'
+  code: 'files_withdraw_explain says only "The others here will no longer see it."'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_while: '"files_withdraw_explain": "Withdraw \{name\}\? The others here will no longer see it\."'
+```
+
+**Open questions.**
+
+1. **Two cards on one surface.** This card models `FilesScreen.kt` and leaves
+   `FileCustodySheet.kt` to CSD-107. Who decides: CIRISClient (Eric), before CSD-107
+   adopts.
+2. **A write in flight.** CSD/5 has no write in flight, so Stop on a streamed
+   upload is reached only by drawing the stream as a read (§2.1). Whether the
+   standard grows a write that is pending, or keeps this device, is CIRISClient's
+   (the owner of `CSD5.md`).
+3. **Tags the scan cannot see.** `check_csd5.py` reads a tag only where it is a
+   literal at the call, so the `FilesTags` constants cannot be named under `was:`.
+   Who decides: CIRISClient (the checker), or the rename that inlines them.
+4. **What a body and a file together become on 0.6.** CIRISServer#922: a message
+   with a body and a file loses the body. Owner: CIRISServer. It is the chat's
+   (CSD-091) to draw, and named here because the file plane is where it lands.
+5. **Does a withdraw destroy the author's copy? Closed:** yes, on both lines
+   (CIRISServer: on 0.6 persist `cut_if_withdrawn`; on 0.5 the local copy is evicted
+   unless another live row binds the same bytes), so the withdraw is confirmed (CC
+   4.5.13, confirmed by CC). The sheet's wording is `withdraw-wording` in §6.
+6. **The room-add cell, and the withdraw cell.** The pinned `file:{version}` attest
+   cell says a room add widens; CC's reading (CC 4.5.13) says it does not. The
+   withdraw cell reads `false` with no only-copy arm, and CC rules the file withdraw
+   confirmed. Owner: CIRISConstitution, at the next pin; then the draft block moves
+   into the gated blocks.
+7. **Rename and move.** Both wait on `confirm: {value, when}` in the gate
+   (`CSD5.md` §4) before this card can model them. Owner: CIRISClient.

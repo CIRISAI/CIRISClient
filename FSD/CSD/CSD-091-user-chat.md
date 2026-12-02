@@ -1,6 +1,6 @@
 # CSD-091 — User chat (one room, two people, every message an attestation)
 
-**CSD**: CSD-091 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, leftovers
+**CSD**: CSD-091 · **Standard**: CSD/3 (`CSD.md`), CSD/5 draft (`CSD5.md`, §2.3, not adopted until CC's next pin) · **Origin**: the Locked Spec, leftovers
 **Flow**: `testing/flows/drafts/csd-091-user-chat.yaml` (floor `>=0.5.225`)
 **Reads with**: CSD-134 (calls, which this card's header will start), CSD-005 (People, where a pair room starts), CSD-103 (the Chats tab that lists rooms), CSD-006 (the receipt every row carries), CSD-107 (Where is this file, on a row that is a file)
 
@@ -227,6 +227,444 @@ it (`chat_attached`), and a message may then have a blank caption. The send name
 file offers Open attached file (`btn_chat_attachment_{id}`) through the room's
 drive. Replacing a message keeps its file, so Attach is hidden while editing.
 
+### 2.3 The screen as a function of its inputs (CSD/5, DRAFT)
+
+**These three blocks are a draft, fenced `yaml csd5-draft:*` so the CSD/5 gate
+does not adopt them yet.** Each write's `confirm:` is CC's reading of L6
+(CC 4.5.13, given 2026-12-02), and two of them disagree with the table pinned
+today (rc22 `f4671933`), so the gate would fail them until CC re-pins:
+
+| write | confirm | why | the pinned table | the screen |
+|---|---|---|---|---|
+| a message (`chat:*` attest, scope `community`) | **false** | a message typed in a room's composer, at that room's scope, does not widen. It widens only when the row's scope is wider than the surface it was entered on: sharing from Just me into a room, forwarding to another room | `widens: by_scope`, so true at `community`. **The mismatch is the table's**, and CC changes the cell at the next pin | one step. Not a code gap |
+| Withdraw, Recant (`chat:*` withdraw / recant) | **false** | a way out takes one step unless the same press destroys the person's only copy (CC 4.5.13). It does not: the author's node KEEPS the body, on 0.5 and 0.6 (CIRISServer, 2026-12-02). The `withdraws` / `recants` composer row targets the original; only file rows are byte-cut | `confirm: false` | each opens `dialog_chat_withdraw` / `dialog_chat_recant` first. **A code gap** (`revise-confirmed`): the dialogs go |
+| Replace (`chat:*` supersede) | **false** | the body is kept (a `supersedes` composer row targets the original), and the same room at the same scope does not widen. The composer cannot change the room's scope, so on this screen a replacement never widens | `widens: by_scope_change`, which the gate cannot decide from a boolean yet (`CSD5.md` §4) | one step. Not a code gap |
+
+### 2.3.1 The first open is the confirmed step (CC 4.5.13)
+
+**Settled by CIRISConstitution (CC 4.5.13, 2026-12-02).** The FIRST open of a
+pair room founds the room and invites the contact, and that is when the person's
+identity rows first go to that peer. It is a `membership:{stage}` attest, whose
+cell is `confirm: true` (`when: always`). So it is sent from a ConfirmSheet that
+shows four facts:
+
+1. **what moves:** the room and the invitation, with the person's identity as the
+   peer will see it;
+2. **where it goes:** that one contact;
+3. **that it widens;**
+4. **the way back:** leaving the room, or withdrawing the invitation.
+
+Every message after that, in the room that exists, takes one step (§2.3).
+
+**The preview is a dry run. 0.6: pending push (CIRISServer)**: built in the 0.6
+server code, not pushed yet, read from the server session's account and not run.
+`POST /v1/chat {key_id, dry_run: true}` writes no rows and answers
+`{dry_run: true, state, would_found, would_invite, would_accept, already_member,
+community_id}`, where `state` is one of the four below and `community_id` is
+null when there is no room yet. The open is that write's preview (L7: the write
+is sent only while the dry run is held, for the same `key_id`), and the dry run's
+`state` decides whether the sheet is drawn:
+
+| dry run `state` | what the open would do | confirmed |
+|---|---|---|
+| `would_found` | found the room AND invite the contact (`membership:{stage}` attest) | **yes**, the four-fact sheet above |
+| `would_invite` | the room is held but the contact is not seated: invite them again, into the same room | **yes**, the same sheet |
+| `would_accept` | they invited you; this accepts their room. The invitee's `membership:acceptance`, the same `membership:{stage}` attest cell (`confirm: true`, `when: always`; STATE_TABLE `member.stage` `accepted_awaiting_group`, signer the invitee) | **yes**. People already puts its accept sheet in front of it (`ContactsScreen.kt`, `confirmAccept`) |
+| `already_member` | sends nothing | no, one step |
+
+As the press's model would carry it, when People (CSD-005) adopts CSD/5 (not a
+gated block here: the press is People's):
+
+```yaml
+previews:
+  open_dry_run: {covers: [contact]}       # POST /v1/chat {key_id, dry_run: true}; 0.6: pending push (CIRISServer)
+writes:
+  open: {sends: [contact], previewed_by: open_dry_run,
+         row: {family: "membership:{stage}", verb: attest, scope: community}, confirm: true}
+  # sent from the four-fact sheet when the dry run says would_found or would_invite,
+  # from the accept sheet when it says would_accept; already_member sends nothing.
+```
+
+```yaml csd5-draft:people
+writes:
+  # membership:decline, refs.answers = the proposal, signed by the invitee. One step (CC ruling).
+  # The pinned cell says true for every stage; CC adds an arm by stage at the next pin.
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, confirm: false}
+```
+
+Today the first two cases open on one tap with no sheet (`openOrAccept` sends
+them straight to `onOpenChat` when no invitation waits, and so does the Open chat
+button after adding a contact): the code gap `pair-open-unconfirmed`. The client
+does not ask the dry run yet.
+
+**Declining is an attest on `membership:{stage}`, at stage decline** (CC ruling,
+2026-12-02): the server's `membership:decline` row, `refs.answers` naming the
+proposal, signed by the invitee. It is not a withdraw, and it takes one step. The
+pinned cell (`membership:{stage}` attest, `confirm: true`, `when: always`)
+over-states it for decline, as for resignation; **the mismatch is the table's**,
+and CC adds an arm by stage at the next pin. As People's press would carry it:
+
+**What a withdraw does, honestly (CIRISServer, 2026-12-02).** A withdraw or a
+recant changes how the message is shown, and destroys the text nowhere. The
+author's node keeps the body, and every other member's node keeps the original
+row. So the screen never says or implies that a message is deleted for the
+others, and never that the retraction cannot be undone: today
+`mobile.chat_revise_fact_permanent` ("This can't be undone. The original stays
+in the room's record.") does the second, which is the gap
+`revise-copy-says-permanent`. Only a file row is byte-cut.
+
+**That is true of the pins today, and it changes (CIRISServer relaying
+CIRISPersist, 2026-12-02).** It holds on 0.5 and on the current 0.6 pin (persist
+62.0.2). In persist 62.0.3, which the server re-pins to, a withdrawn message's
+words are dropped by every holder but the signer; the signer's own copy is kept
+and served to nobody; the signed row and the withdrawal row stay. So after that
+re-pin the signer still has a way back (attest again from the kept copy), and
+the others lose the words. CIRISPersist has asked CIRISConstitution whether the
+confirm rule changes because of this. **Until CC answers, the message withdraw's
+step is pending:** this card does not say whether it is one step or confirmed
+after 62.0.3, the two gaps below are blocked on that answer, and no Kotlin
+changes on their account. The sentence the screen shows about what the others
+keep must match the pin the node runs.
+
+Declining a pair-room invitation is also a way out, one step; that press is on
+People (CSD-005), and its confirm is the code gap `pair-decline-confirmed`
+below. The model was explored on a copy with the fences renamed: see §5 for its
+count and every failure it names.
+
+The surface id is the flow's, `chat`, so the derived tags are the ones the
+Kotlin already draws wherever they can be (`btn_chat_send`, `input_chat_body`,
+`btn_chat_refresh`, …). The one Send button is two acts here, `send` and
+`save_replace`, because it writes two different rows. The room is one read,
+`room`: for a pair it is `POST /v1/chat` and then, once the pair is open,
+`GET /v1/chat/{id}/messages`; for a room of more than two it is the `GET` alone
+and its phase is always `open`. Opening a pair the first time also founds the
+room and proposes the other person (a `membership:{stage}` row). That press is
+on People (CSD-005), not here, so it is not a write of this model; what it must
+be is in §2.3.1. The moderation
+items under a message's ⋮ (CSD-065) and the files panel's own acts (CSD-007) are
+not followed.
+
+```yaml csd5-draft:inputs
+context: [window]
+local:
+  draft:         {type: text}
+  editing:       {type: bool}
+  attached:      {type: bool}
+  files_open:    {type: bool}
+  reason:        {type: enum, values: [none, given], lives_while: "sheet in [withdraw, recant]"}
+  write_refused: {type: bool}
+reads:
+  room:
+    of: []
+    carries:
+      # A typed refusal (chat.not_a_contact, chat.not_a_member, …), on the open or the read.
+      refused:        {type: bool}
+      # pairPhase (models/chat/UserChat.kt) from POST /v1/chat's `state`; always open for a room of more than two.
+      phase:          {type: enum, values: [open, invited, joining, awaiting]}
+      # 0.6 (CIRISServer d05e8183): `invitation_refused: {reason_id, error}` on the opener's answer,
+      # null when the invitation left. Measured on a 0.6 node; the client does not read it yet.
+      invite_refused: {type: bool}
+      # the transcript names at least one message
+      any:            {type: bool}
+      # a row's `viewer_ops` lists replace, withdraw and recant (author-only, live-only)
+      ops:            {type: bool}
+      # the transcript says `accepts_attachments: true` (0.5.243)
+      attach:         {type: bool}
+    where:
+      - "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)"
+      # No transcript is read until the pair is open (UserChatViewModel.openPair).
+      - "room.phase = open or (not room.any and not room.ops and not room.attach)"
+      # Only the opener's answer, which is `invited`, carries a refused invitation.
+      - "not room.invite_refused or room.phase = invited"
+      - "room.any or not room.ops"
+writes:
+  # CC 4.5.13 reading (2026-12-02): a message typed in this room's composer, at this room's scope, does
+  # not widen, so it takes one step. The pinned cell (by_scope) still says true; CC changes it at the next pin.
+  send:         {sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, confirm: false}
+  # by_scope_change: the composer cannot change the room's scope, so a replacement never widens: one step.
+  save_replace: {sends: [draft], row: {family: "chat:*", verb: supersede, scope: community}, confirm: false}
+  # One step: the author's node keeps the body (CIRISServer, 2026-12-02); a composer row targets the original.
+  withdraw:     {sends: [reason], row: {family: "chat:*", verb: withdraw, scope: community}, confirm: false}
+  recant:       {sends: [reason], row: {family: "chat:*", verb: recant, scope: community}, confirm: false}
+defs:
+  answered:  "room = ok and not room.refused"
+  open_room: "answered and room.phase = open"
+  populated: "open_room and room.any"
+  joining:   "answered and room.phase != open"
+```
+
+```yaml csd5-draft:view
+flow: chat
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+instances:
+  - id: room
+    primitive: StateBlock
+    of: room
+    states:
+      idle:      "room = idle"
+      loading:   "room = pending"
+      error:     "room = failed"
+      refused:   "room = ok and (room.refused or room.invite_refused)"
+      waiting:   "answered and not room.invite_refused and room.phase != open"
+      empty:     "open_room and not room.any"
+      populated: populated
+    was: {loading: chat_loading, error: chat_refusal, refused: chat_refusal, waiting: chat_pair_waiting, empty: chat_empty, populated: chat_transcript}
+  - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_${message.attestationId}"}
+  - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: populated, was: "chat_note_${message.attestationId}"}
+  - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: populated, was: "note_chat_file_added.${row.entry.attestationId}"}
+  - {id: duty_badge, primitive: Chip, of: room, per: message, present: populated, was: "chat_msg_duty_badge_${message.attestationId}"}
+  - {id: unopened, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_msg_unopened_${message.attestationId}"}
+  - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_moderation_note_${message.attestationId}"}
+  - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
+  - {id: editing_banner, primitive: FieldRow, present: "editing and not joining", was: chat_editing_banner}
+  - {id: attached, primitive: FieldRow, present: "attached and not joining", was: chat_attached}
+  - {id: length_counter, primitive: FieldRow, present: "draft != blank and not joining", was: chat_length_counter}
+  - {id: body, primitive: Field, var: draft, present: "not joining"}
+  - {id: room_files, primitive: CardShell, present: "files_open and room = ok", was: chat_room_files_panel}
+  - id: reason
+    primitive: Choice
+    var: reason
+    present: "sheet in [withdraw, recant]"
+    was: "chat_${op}_reason_$code"
+  - id: withdraw
+    primitive: ConfirmSheet
+    while: "populated and room.ops"
+    shows: [reason]
+    confirm:
+      - issue: withdraw
+        on_ok: [{set: {write_refused: false}}, {ask: room}]
+        on_refused: [{set: {write_refused: true}}]
+        on_fail: [{set: {write_refused: true}}]
+    was: {root: "dialog_chat_$op", fact_1: "chat_${op}_fact_1", fact_2: "chat_${op}_fact_2", fact_3: "chat_${op}_fact_3", confirm: "btn_chat_${op}_confirm", cancel: "btn_chat_${op}_cancel"}
+  - id: recant
+    primitive: ConfirmSheet
+    while: "populated and room.ops"
+    shows: [reason]
+    confirm:
+      - issue: recant
+        on_ok: [{set: {write_refused: false}}, {ask: room}]
+        on_refused: [{set: {write_refused: true}}]
+        on_fail: [{set: {write_refused: true}}]
+    was: {root: "dialog_chat_$op", fact_1: "chat_${op}_fact_1", fact_2: "chat_${op}_fact_2", fact_3: "chat_${op}_fact_3", confirm: "btn_chat_${op}_confirm", cancel: "btn_chat_${op}_cancel"}
+```
+
+```yaml csd5-draft:acts
+acts:
+  - {id: back, present: "window = wide", effect: [{leave: true}]}
+  # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
+  - {id: call, present: "room = ok", effect: [{leave: true}]}
+  - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
+  - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
+  # Draws no reason while a read is in flight: a debt to clear before adoption (no key exists).
+  - {id: refresh, enabled: "room != pending", reason: null, effect: [{ask: room}]}
+  - id: send
+    present: "not joining and not editing"
+    # Draws no reason when disabled: a debt to clear before adoption (no key exists).
+    enabled: "(draft != blank or attached) and open_room"
+    reason: null
+    shows: [attached]
+    effect:
+      - issue: send
+        on_ok: [{set: {draft: blank, attached: false, write_refused: false}}, {ask: room}]
+        on_refused: [{set: {write_refused: true}}]
+        on_fail: [{set: {write_refused: true}}]
+  - id: save_replace
+    present: "not joining and editing"
+    enabled: "draft != blank and open_room"
+    reason: null
+    effect:
+      - issue: save_replace
+        on_ok: [{set: {draft: blank, editing: false, write_refused: false}}, {ask: room}]
+        on_refused: [{set: {write_refused: true}}]
+        on_fail: [{set: {write_refused: true}}]
+  - {id: edit_cancel, present: "editing and not joining", effect: [{set: {editing: false, draft: blank}}]}
+  - {id: attach, present: "open_room and room.attach and not editing", effect: [{set: {files_open: true}}]}
+  - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
+  - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
+  - {id: file_added_open, per: file, present: populated, effect: [{set: {files_open: true}}], was: "btn_chat_file_added_open.${row.entry.attestationId}"}
+  - {id: attachment_open, per: message, present: populated, effect: [{set: {files_open: true}}], was: "btn_chat_attachment_${message.attestationId}"}
+  - {id: replace, per: message, present: populated, enabled: "room.ops", reason: mobile.chat_op_not_permitted, effect: [{set: {editing: true}}]}
+  - {id: withdraw_open, per: message, present: populated, enabled: "room.ops", reason: mobile.chat_op_not_permitted, effect: [{set: {reason: none}}, {open: withdraw}]}
+  - {id: recant_open, per: message, present: populated, enabled: "room.ops", reason: mobile.chat_op_not_permitted, effect: [{set: {reason: none}}, {open: recant}]}
+```
+
+Replace puts the message's text into the composer; an effect in the model can
+only blank a text, so the model starts the edit with whatever the draft held.
+The real screen fills it, which only makes `save_replace` enabled sooner.
+
+### 2.4 On a 0.6 node (edition 2)
+
+A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
+(`NodeEdition`). Measured on a real 0.6 node, server `d05e8183` + `de978631`
+(2026-12-02). The client fixes are on a branch not in this tree, so in this
+tree each one is a code gap below.
+
+* **`POST /v1/chat` answers more.** `invitation_refused: {reason_id, error}`,
+  null when the invitation left, and `already_member`. There is one room per
+  pair for the opener. The opener's screen must show a refused invitation as
+  `refused` with the node's reason, not as "Waiting for them to accept" for
+  ever. Today `ChatCommunity` reads neither member.
+* **An invitation names its person.** A pair invite carries
+  `is_pair_room: true` and `chat_with: <the opener's PERSON key>`; its
+  `proposer_key_id` is the opener's ROOM key. So an invitation is matched to a
+  contact by `chat_with`. Today People matches by `group_id` equal to the
+  contact's derived `chat_community_id` (CSD-005's view model).
+* **Accepting is the same press.** When the joiner sends `POST /v1/chat` with
+  `key_id` equal to `chat_with`, the node accepts and answers
+  `{state: "accepted", community_id, freshly_created: false, reply_id,
+  awaiting}`. The client already reads `accepted` as joining.
+* **An invitation needs an introduction for now (CIRISServer#921).** Until
+  persist 62.0.3 ships `person_rows`, the opener's `POST /v1/chat` must carry
+  `{key_id, introduction}`, where the introduction is the invitee's own
+  `GET /v1/self/device-rows`. Without it the node answers
+  `membership.invitee_has_no_binding_key`, en "That person has no device that
+  can receive an invitation yet." (the string is in `en.json`). The screen must
+  show that refusal. Today the client sends no introduction and, because the
+  refusal rides `invitation_refused` on a 2xx, shows nothing.
+* **The race (confirmed in server code):** if neither node holds the other's
+  invitation when each person presses, both found a room, and there are two
+  rooms with no tie-break yet. **Open, owners CIRISServer and CIRISEdge**, with
+  the server's suggested rule: the lower community id wins, and the other side
+  withdraws its own.
+* **After acceptance a pair room has ONE id on both sides**: the founder's.
+* **Relay-only chat is open (CIRISServer#926).** A pair of nodes that reach
+  each other only through a relay cannot chat yet.
+* **A body with a file loses the body (CIRISServer#922).** A message with both
+  a caption and an attachment lands without the caption on 0.6.
+* The transcript, send, history and revision routes were not re-read against
+  0.6 for this card. Where a row of §3 has no measured 0.6 shape it is
+  **0.6: pending (CIRISServer)**.
+
+**Open questions, with who decides.**
+
+Answered by CIRISConstitution (CC 4.5.13 readings, 2026-12-02), and applied in
+§2.3: a message at its room's scope does not widen (the pinned `chat:*` attest
+cell over-states it and changes at the next pin); withdraw and recant take one
+step unless the press destroys the person's only copy; a replacement at the same
+scope takes one step; declining a pair-room invitation is a way out. What stays
+open:
+
+1. **CIRISClient (the gate):** `check_csd5.py` reads `confirm:` as one boolean
+   and cannot hold a `by_scope_change` cell; until it grows
+   `confirm: {value, when}`, Replace fails the gate even at the next pin.
+2. **CIRISServer:** push the `POST /v1/chat` dry run (§2.3.1); until then it is
+   0.6: pending push (CIRISServer).
+3. **CIRISServer and CIRISEdge:** the two-rooms race above, with the suggested
+   rule (the lower community id wins; the other side withdraws its own).
+4. **CIRISConstitution:** the arm by stage on the `membership:{stage}` attest
+   cell (decline and resignation take one step), at the next pin.
+
+**Model.** What this card draws and offers, cited from CIRISConstitution's
+formal model (pinned in `packaging/model/`) and held to it by
+`packaging/check_csd_model.py`.
+
+```yaml csd:model
+- var: row.standing
+  states: 'admitted withdrawn recanted superseded tombstoned'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  code.admitted: 'STATUS_LIVE = "live"'
+  code.withdrawn: 'STATUS_WITHDRAWN = "withdrawn"'
+  code.recanted: 'STATUS_RECANTED = "recanted"'
+  code.superseded: 'STATUS_SUPERSEDED = "superseded"'
+- var: member.stage
+  states: 'proposed accepted_awaiting_group declined member removed resigned'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  code.proposed: 'STATE_INVITED = "invited"'
+  code.accepted_awaiting_group: 'STATE_ACCEPTED = "accepted"'
+  code.member: 'STATE_OPEN = "open"'
+# The pinned cell says confirm true for a chat message; CC's 4.5.13 reading (2026-12-02) is that a
+# message at its room's scope does not widen, and the cell changes at the next pin. Cited as pinned.
+- act: 'chat:* attest'
+  roles: 'registered'
+  policy: 'selfAct'
+  confirm: 'true'
+- act: 'chat:* supersede'
+  roles: 'author'
+  policy: 'selfAct'
+  confirm: 'true'
+- act: 'chat:* withdraw'
+  roles: 'author subject'
+  policy: 'selfAct'
+  confirm: 'false'
+- act: 'chat:* recant'
+  roles: 'author'
+  policy: 'selfAct'
+  confirm: 'false'
+- act: 'membership:{stage} attest'
+  roles: 'founder member self'
+  policy: 'cosigned'
+  confirm: 'true'
+```
+
+```yaml csd:code_gaps
+- id: revise-confirmed
+  card: 'withdraw and recant are exits and take one step (CC 4.5.13): the author''s node keeps the body on 0.5 and 0.6, so no copy is destroyed (CIRISServer, 2026-12-02)'
+  code: 'Withdraw and Recant each open ChatRevisionConfirm (dialog_chat_withdraw, dialog_chat_recant) before sending'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'ChatRevisionConfirm\('
+  blocked_on: 'CIRISConstitution: whether the confirm rule changes when persist 62.0.3 drops a withdrawn message''s words on every holder but the signer (asked by CIRISPersist, 2026-12-02)'
+- id: revise-copy-says-permanent
+  card: 'a withdraw or recant changes how the message is shown and destroys the text nowhere; other members'' nodes keep the original row, so nothing says or implies it is deleted for anyone, or that it cannot be undone (the table offers undo: attest)'
+  code: 'en.json mobile.chat_revise_fact_permanent says This can''t be undone'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_while: 'This can.t be undone\. The original stays in the room'
+  blocked_on: 'CIRISConstitution and persist 62.0.3: what the others keep after a withdraw decides the sentence'
+- id: pair-open-unconfirmed
+  card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
+  code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'if \(pairInvites\.containsKey\(c\.keyId\)\) confirmAccept = c else onOpenChat\(c\)'
+- id: pair-decline-confirmed
+  card: 'declining a pair-room invitation is a way out and takes one step (CC 4.5.13 reading, 2026-12-02)'
+  code: 'People puts a ConfirmSheet (contacts_chat_decline) in front of declinePairInvite'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'onConfirm = \{ confirmDecline = null; viewModel\.declinePairInvite'
+- id: invitation-refused-unread
+  card: '0.6: POST /v1/chat answers invitation_refused {reason_id, error} (null when the invitation left); the opener sees the refusal with its reason, as refused, not as waiting'
+  code: 'ChatCommunity has no invitation_refused member, so a refused invitation draws chat_pair_waiting for ever'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  open_until: 'invitation_refused'
+- id: already-member-unread
+  card: '0.6: POST /v1/chat answers already_member'
+  code: 'ChatCommunity does not read already_member'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  open_until: 'already_member'
+- id: invite-needs-introduction
+  card: '0.6 until persist 62.0.3 person_rows (CIRISServer#921): the opener sends {key_id, introduction}, the introduction being the invitee''s GET /v1/self/device-rows; without it the node answers membership.invitee_has_no_binding_key, which the screen shows'
+  code: 'StartChatRequest carries key_id only, and nothing reads /v1/self/device-rows'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  open_until: 'introduction'
+  blocked_on: 'CIRISServer#921 (falls away at persist 62.0.3)'
+- id: pair-invite-matched-by-room-id
+  card: '0.6: a pair invitation names the opener by chat_with (their PERSON key); proposer_key_id is their ROOM key. An invitation is matched to a contact by chat_with'
+  code: 'People matches an invitation to the contact whose chat_community_id equals its group_id'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
+  open_while: 'byRoom\[invite\.groupId\]'
+- id: send-enabled-before-open
+  card: 'Send is enabled only in an open room the node has answered for'
+  code: 'canSend ignores the room; before the open answers, the press reaches send(), which returns without a word'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'val canSend = !sending && \(draft\.isNotBlank\(\) \|\| attached != null\) &&'
+- id: reload-keeps-transcript
+  card: 'while the room is asked again it is loading; the last transcript is not drawn as the answer (L3; the registry''s loading_known is the state for showing what was known)'
+  code: 'chat_loading is drawn only when the timeline is empty; a re-read keeps the old rows drawn as chat_transcript'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'loading && timeline\.isEmpty\(\) ->'
+- id: pair-declined-and-left
+  card: 'a pair room''s membership has every state of member.stage: an invitation can be declined, and a member can be removed or resign'
+  code: 'PairPhase has open, invited, joining and awaiting; a declined invitation still draws Waiting for them to accept, and a departed member is not drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  open_until: 'STATE_DECLINED'
+  model: 'member.stage.declined member.stage.removed member.stage.resigned'
+- id: tombstoned-message
+  card: 'a message can be tombstoned by the trust-root quorum (row.standing)'
+  code: 'CegChatMessage has live, superseded, withdrawn and recanted; a tombstoned row maps to live'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
+  open_until: 'STATUS_TOMBSTONED'
+  model: 'row.standing.tombstoned'
+```
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -349,6 +787,31 @@ is pinned at unit level instead
 and §5 disclaims it for the matrix.
 
 ## 5. QA plan
+
+**The CSD/5 draft (§2.3), explored on a copy with its fences renamed
+(2026-12-02).** `check_csd5.py` reaches **1,092 states**, derives 52 tags, and
+accounts for every tag literal in `ChatScreen.kt` that carries `_chat_`. It fails
+on exactly what §2.3 says, and on one thing the tool cannot do:
+
+```
+FAIL L6 ConfirmSheet withdraw puts a confirm in front of the write `withdraw`, which takes one step
+FAIL L6 ConfirmSheet recant puts a confirm in front of the write `recant`, which takes one step
+FAIL L6 write `send` says `confirm: false` and CC's table says true (`chat:*` attest, at scope community)
+FAIL L6 write `save_replace`: `chat:*` supersede widens `by_scope_change`; the card cannot yet say the scope of the row it replaces
+FAIL L9 Choice reason is never enabled
+FAIL L5 ratchet: adds disabled Actions that draw no reason: refresh, save_replace, send
+```
+
+The first two are the screen's (`revise-confirmed`): the author's node keeps
+the body, so the dialogs go. The third is the pinned
+table's, and goes at CC's next pin. The fourth is the gate's: it needs
+`confirm: {value, when}`. The L9 line is the explorer's limit, not the screen's: an open ConfirmSheet's
+only moves are confirm and cancel, so a picker inside the sheet (the optional
+reason code) is never explored. CSD-070 avoids it by picking before the sheet
+opens. The three undrawn reasons need `en.json` keys before adoption. No TLA+
+module is committed for a draft; TLC is run when the card is adopted.
+Read from source, not observed on a node: every `where:` clause. Observed on a
+0.6 node: the facts of §2.4.
 
 **0.5.218 and CIRISServer#698.** #698 is open. Its measurement on the 0.5.218 tree (edge v33.1, synthetic trust root) keyed the pair room in ~7 s with peers still ADVISORY and saw no `SignedTransportDestination` failures, so the half of #698 this flow fails on is probably release-bound and may clear with the 0.5.218 binary — unconfirmed on a released binary. On 0.5.218 a pair room does not exist after one side's `POST /v1/chat`. The CREATOR's open answers `invited`; the room is open only after the JOINER's own `POST /v1/chat` (or an accept) and the creator's widening. The draft flow therefore needs its peer side to open the chat too (the two-node fixture's peer must call `POST /v1/chat` for the leg's person) and must expect `chat_pair_waiting` on the side that opens first. It stays in drafts until it has run against a released 0.5.218 node. The waiting states, the legacy (no `state`) path, and the accept/decline wire are pinned at unit and wire level instead: `UserChatViewModelTest` (`theOpenerOfAnInvitedRoomWaitsForThemAndReadsNoTranscript`, `theRoomBecomesANormalRoomWhenTheyAccept`, `theInviteeWhoAcceptedIsJoiningEvenWhenTheNextAnswerSaysAwaitingInvitation`, `a0_5_217AnswerWithNoStateBehavesExactlyAsBefore`), `PairRoomInvitationTest`, `Server218ChatEvictWireTest`.
 
