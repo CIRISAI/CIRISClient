@@ -11,7 +11,7 @@ reading of the standard, and CC's registry wins where they differ. L6 is keyed o
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: one card, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6 deleted (§8).
+**Adopted by**: one card, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8).
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not
@@ -475,10 +475,11 @@ behalf and replicates to every peer. Each widens beyond `self`, so each is
 confirmed. CC's table does give the objection row a withdraw by its author, so
 the card draws no "cannot be taken back".
 
-**0.6 deleted this surface.** CIRISServer 0.6 removed 0.5's commons objections,
-ballots and dismissals, and is rebuilding them as CIRISServer#919. CSD-070 is
-kept as the worked example and as the record of what adoption found. It is not
-a 0.6 screen, and the next card to adopt CSD/5 should be one. Writing its three
+**0.6 is rebuilding this surface.** CIRISServer 0.6 removed 0.5's commons
+objections, ballots and dismissals, and is rebuilding them for 0.6.0 as
+CIRISServer#919 (Eric, 2026-12-02: moderation, including room governance, is in
+0.6.0). The card's `where:` clauses and branches cite 0.5 server source. They are
+re-read against the rebuilt routes before the card counts for 0.6. Writing its three
 blocks, and reading the server source the `where:` clauses cite, found:
 
 | law | what the screen did | status |
