@@ -18,9 +18,17 @@
       "pkcs11_required": "Das Übertragen einer Pflicht erfordert die Funktion `pkcs11` – der Inhaber signiert mit seinem YubiKey sowie der USB-gekapselten ML-DSA-Hälfte, genau wie bei der kanonischen Co-Scrub-Zeremonie.",
       "refused": "Das Substrat hat diese Übertragung abgelehnt. Sie ist nicht zugelassen, und es wurde keine Befugnis erteilt.",
       "sign_failed": "Der Schlüssel des Accord-Inhabers hat keine Signatur erzeugt. Es wurde nichts geändert.",
-      "unknown_duty": "Das ist keine Pflicht, die dieses Mesh kennt. Sie zu erteilen, würde hier als Befugnis erscheinen und an jedem Tor abgelehnt werden."
+      "unknown_duty": "Das ist keine Pflicht, die dieses Mesh kennt. Sie zu erteilen, würde hier als Befugnis erscheinen und an jedem Tor abgelehnt werden.",
+      "assemble": "Dieser Knoten konnte die Übertragung nicht zusammenstellen.",
+      "holder_identity_mismatch": "Der Schlüssel, der die Verwahrung geöffnet hat, ist nicht der Inhaber, den diese Übertragung benennt.",
+      "no_duty": "Eine Übertragung braucht mindestens eine Pflicht."
     },
-    "genesis_superseded": "Das 2-von-3-Verfahren aus Vorschlag und Mitzeichnung zur Neuausstellung ist eingestellt; die Genesis ist eine einzige Zeremonie, die von allen drei Inhabern unter /v1/accord/final-genesis signiert wird (planen, signieren, abschließen)"
+    "genesis_superseded": "Das 2-von-3-Verfahren aus Vorschlag und Mitzeichnung zur Neuausstellung ist eingestellt; die Genesis ist eine einzige Zeremonie, die von allen drei Inhabern unter /v1/accord/final-genesis signiert wird (planen, signieren, abschließen)",
+    "canonical_supersede_awaits_persist": "Das Ändern eines Sitzes ist auf diesem Knoten noch nicht verfügbar. Ein Sitz ändert sich durch die Änderung der Genesis-Zeremonie.",
+    "canonical_withdraw_awaits_persist": "Das Verlassen eines Sitzes ist auf diesem Knoten noch nicht verfügbar. Ein Sitz scheidet durch die Änderung der Genesis-Zeremonie aus.",
+    "coscrub_awaits_persist": "Die Mitzeichnung einer Schlüsselaktualisierung ist auf diesem Knoten noch nicht verfügbar.",
+    "family_cosign_awaits_persist": "Die Mitzeichnung für einen Haushalt ist auf diesem Knoten noch nicht verfügbar.",
+    "remint_retired": "Die Neuausstellung durch Vorschlag und Mitzeichnung ist eingestellt; die Genesis ist bereits signiert."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "dieser Knoten hat keine verantwortliche Partei (Owner-Binding) — Kontakte und Chat werden verweigert (CC 3.2 / CC 1.13.5). Übernehmen Sie zuerst die Eigentümerschaft über POST /v1/setup/root.",
       "not_owner": "Kontakte und Chat sind Eigentümer-Oberflächen (SYSTEM_ADMIN)",
       "store_unavailable": "Der Knoten konnte seinen Sitzungsspeicher nicht erreichen und kann daher nicht feststellen, wer Sie sind. Es wurde nichts geändert — versuchen Sie es erneut, sobald der Knoten wieder funktionsfähig ist."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Die Anmeldeanfrage konnte nicht gelesen werden.",
+      "bad_signature": "Die Anmeldesignatur stimmt nicht mit dem Schlüssel des Eigentümers überein.",
+      "challenge_unknown": "Diese Anmelde-Challenge ist abgelaufen oder wurde bereits verwendet. Versuchen Sie es erneut.",
+      "no_key_record": "Dieser Knoten besitzt den Schlüssel seines Eigentümers noch nicht.",
+      "no_owner_account": "Das Eigentümerkonto dieses Knotens fehlt oder ist inaktiv.",
+      "node_unresolved": "Dieser Knoten kann sich derzeit nicht identifizieren.",
+      "not_the_owner": "Dieser Schlüssel ist nicht der Eigentümer dieses Knotens.",
+      "owner_unreadable": "Dieser Knoten konnte nicht lesen, wer ihn besitzt.",
+      "store_unavailable": "Dieser Knoten konnte das Konto seines Eigentümers nicht lesen.",
+      "unowned": "Dieser Knoten hat noch keinen Eigentümer."
+    },
+    "self_login_awaits_persist": "Die Anmeldung auf diese Weise ist auf diesem Knoten noch nicht verfügbar.",
+    "signed_request_awaits_persist": "Dieser Knoten kann signierte Anfragen noch nicht prüfen."
   },
   "common_back": "Zurück",
   "common_cancel": "Abbrechen",
@@ -5851,7 +5873,8 @@
     "weather_service": "Wetter",
     "weather_service_desc": "Lokale Wettervorhersagen abrufen",
     "welcome_desc": "CIRIS ist ein ethischer KI-Assistent, der auf Ihrem Gerät läuft. Ihre Gespräche und Daten bleiben privat.",
-    "welcome_title": "Willkommen bei CIRIS"
+    "welcome_title": "Willkommen bei CIRIS",
+    "add_device_awaits_edge": "Das Hinzufügen eines Geräts per Code ist noch nicht verfügbar."
   },
   "setup_details_expand": "Details anzeigen",
   "setup_validation_age_required": "Bitte wählen Sie Ihre Altersgruppe.",
@@ -6079,6 +6102,11 @@
     "no_root": "Welcher Root? Der Pfad muss die root_key_id angeben, deren Vertrauen entzogen werden soll",
     "bundle_unlabelled": "Dieses Bundle wurde ausgestellt, bevor die Vertrauenswurzel-Zeilen ihre Aufgabenkennzeichnungen trugen (trust:charter:v1); auf diesem Knoten würde es als gar keine Charta installiert werden. Importieren Sie stattdessen ein Bundle aus der finalen Genesis (FSD/FINAL_GENESIS.md). Auf diesem Knoten wurde nichts geändert.",
     "bundle_not_in_force": "Dieser Knoten läuft noch nicht auf dem Bundle, das er trägt, daher stellt er keines bereit.",
+    "genesis_unreadable": "Dieser Knoten konnte seine Genesis-Aufzeichnungen nicht lesen.",
+    "import_refused": "Dieser Knoten hat diese Genesis-Erklärungen nicht akzeptiert.",
+    "malformed_body": "Die Anfrage muss die Genesis-Erklärungen auflisten, jede in Base64.",
+    "not_a_seat": "Dieser Knoten ist kein gezählter Sitz in der aktuellen Genesis.",
+    "withdraw_failed": "Dieser Knoten konnte seine Annahme dieser Vertrauenswurzel nicht zurückziehen.",
     "not_a_serve_node": "Dieser Knoten ist kein Serve-Knoten des Bundles, das er trägt, daher stellt er keine Transit-Zeile bereit",
     "no_transit_row": "Dieser Knoten hat noch keine signierte Routen-Zeile mit einem Transit-KEX-Paar veröffentlicht — er benötigt ein Sealed-Transport-Release (Edge v43+), das seinen Transport ausführt",
     "store_unavailable": "Dieser Knoten konnte seine eigenen Routen-Zeilen nicht lesen"
@@ -6176,7 +6204,9 @@
     "unknown_fed_id": "Wir können die Person noch nicht finden. Bitten Sie sie um ihren Kontaktcode und fügen Sie diesen stattdessen ein: Ein Kontaktcode funktioniert auch, bevor ihre Daten dieses Gerät erreichen.",
     "unreachable": "Die Person ist ein Kontakt, aber keines ihrer Geräte hat geantwortet. Nachrichten werden zugestellt, sobald eines ihrer Geräte wieder online ist.",
     "unresolvable": "Diese Kennung lässt sich keinem Kontakt zuordnen.",
-    "not_a_contact": "Diese Person ist hier kein Kontakt: Keine aktive Einwilligung nennt sie."
+    "not_a_contact": "Diese Person ist hier kein Kontakt: Keine aktive Einwilligung nennt sie.",
+    "code_names_no_node": "Dieser Code benennt kein Gerät, über das diese Person erreichbar ist. Bitten Sie sie, einen Kontaktcode zu teilen, der eines ihrer Geräte enthält.",
+    "no_contact_record": "Diese Person gehört auf diesem Knoten nicht zu Ihren Kontakten."
   },
   "ceg": {
     "envelope": {
@@ -6276,6 +6306,7 @@
     "image_too_large": "Dieses Bild ist zu groß, als dass der Knoten eine Vorschau erstellen könnte.",
     "image_undecodable": "Der Knoten konnte dieses Bild nicht lesen, um eine Vorschau zu erstellen.",
     "unknown_rendition": "Die App hat eine Art von Vorschau angefordert, die der Knoten nicht erstellt.",
+    "delegated_session": "Eine delegierte Anmeldung kann das Laufwerk oder die Notizen nicht öffnen.",
     "store_unavailable": "Dieser Knoten konnte seinen Dateispeicher nicht erreichen.",
     "too_large": "Diese Datei ist zu groß, um hier hinzugefügt zu werden.",
     "unknown_cohort": "Das ist kein Ort, an dem Dateien abgelegt werden können. Verwenden Sie Nur ich, eine Familie oder eine Community.",
@@ -6303,7 +6334,9 @@
     "no_node_key": "Dieser Knoten konnte seinen eigenen Schlüssel nicht finden.",
     "owner_session_required": "Melden Sie sich als Eigentümer dieses Knotens an, um Ihre Notizen zu nutzen.",
     "delegate_may_not_author": "ein Delegierter darf keine Notiz schreiben, ändern oder zurückziehen: sie wird als eigene Worte des Eigentümers in den Graphen signiert, und eine beendete Delegation kann diese Signatur nicht aufheben",
-    "not_found": "Das ist keine Ihrer Notizen."
+    "not_found": "Das ist keine Ihrer Notizen.",
+    "no_self_room": "Notizen befinden sich in einem eigenen Raum. Erstellen Sie zuerst einen privaten Raum, in dem sich sonst niemand befindet.",
+    "not_yours": "Nur die Person, die eine Notiz geschrieben hat, kann sie bearbeiten."
   },
   "self": {
     "author_signer_unavailable": "Ihre Identität konnte nicht geöffnet werden, um diese Änderung zu signieren.",
@@ -6330,7 +6363,12 @@
     "announce_refused": "die Eigentümerschaft dieses Knotens konnte von diesem Gerät nicht angekündigt werden",
     "sessions_unavailable": "Der Knoten konnte nicht lesen, welches Ihrer Geräte antwortet. Versuchen Sie es in Kürze erneut.",
     "roster_proposal_unknown": "Es gibt keine offene Änderung an Ihren Geräten mit dieser ID.",
-    "roster_own_proposal": "Dieses Gerät hat diese Änderung vorgeschlagen; ein anderes Ihrer Geräte antwortet darauf."
+    "roster_own_proposal": "Dieses Gerät hat diese Änderung vorgeschlagen; ein anderes Ihrer Geräte antwortet darauf.",
+    "portable_occurrence": {
+      "not_the_owner": "Der Schlüssel dieses Geräts ist nicht der Eigentümer, dem dieser Knoten gehört, daher kann er keinen portablen Schlüssel hinzufügen."
+    },
+    "portable_occurrence_awaits_persist": "Das Hinzufügen eines portablen Schlüssels zu Ihrer Identität ist noch nicht verfügbar.",
+    "portable_occurrence_failed": "Dieser Knoten konnte diesen portablen Schlüssel nicht zu Ihrer Identität hinzufügen."
   },
   "households": {
     "create_founding_label": "Wer von Anfang an dabei ist",
@@ -6463,7 +6501,10 @@
     "malformed": "Die Anfrage konnte nicht gelesen werden.",
     "private_room": "Einem privaten Raum kann nur durch Einladung beigetreten werden.",
     "tier_unknown": "Es können nur Community-Räume erstellt werden.",
-    "undecided": "Der Raum hat noch keine Mitgliederliste."
+    "undecided": "Der Raum hat noch keine Mitgliederliste.",
+    "already_voiced": "Sie haben diese Änderung bereits signiert.",
+    "not_pending": "Diese Änderung wartet auf niemanden.",
+    "subject_may_not_voice": "Sie können eine Änderung, die Sie selbst betrifft, nicht signieren."
   },
   "partnership_queue": {
     "revocable_not_undoable": "Eine Partnerschaft kann jederzeit beendet werden, das ist jedoch kein Rückgängigmachen: Der Agent trennt Ihre Identität sofort und lässt das, was er gelernt hat, über 90 Tage verblassen.",
@@ -6601,7 +6642,39 @@
     "unexpected": "Unerwartete Antwort von Ihrem anderen Gerät",
     "unknown_identity": "Diese Identität konnte nicht gefunden werden",
     "unreachable": "Ihr anderes Gerät konnte nicht erreicht werden",
-    "node_proof": "Dieses Gerät konnte nicht nachweisen, welcher Knoten es ist"
+    "node_proof": "Dieses Gerät konnte nicht nachweisen, welcher Knoten es ist",
+    "cancelled": "Sie haben das Hinzufügen dieses Geräts abgebrochen.",
+    "code_names_no_node": "Dieser Code benennt kein erreichbares Gerät. Verwenden Sie den Code, den Ihr anderes Gerät unter „Gerät hinzufügen\" anzeigt.",
+    "code_too_old": "Dieser Code ist zu alt, um ein Gerät hinzuzufügen. Öffnen Sie „Gerät hinzufügen\" auf Ihrem anderen Gerät, um einen neuen Code zu erhalten.",
+    "contact_dial_refused": "Dieses Gerät konnte diesen Code nicht anwählen.",
+    "contact_dial_waiting": "Dieses Gerät konnte den Code noch nicht anwählen. Halten Sie beide Geräte im selben Netzwerk und versuchen Sie es erneut.",
+    "delegated_session": "Nur Sie können ein Gerät zu Ihrer Identität hinzufügen; eine delegierte Sitzung kann dies nicht.",
+    "denied": "Ihr anderes Gerät hat abgelehnt: Die Codes stimmten nicht überein, oder Sie haben abgelehnt.",
+    "device_class_unknown": "Diese Geräteart kann kein persönliches Gerät sein.",
+    "expired": "Niemand hat den Code rechtzeitig bestätigt. Beginnen Sie auf beiden Geräten erneut.",
+    "join_in_flight": "Dieses Gerät fragt bereits an, beizutreten. Warten Sie, bis diese Anfrage abgeschlossen ist, oder brechen Sie sie ab.",
+    "join_pending": "Für dieses Gerät wartet bereits ein Beitritt auf den Abschluss.",
+    "malformed_body": "Die Anfrage zum Hinzufügen eines Geräts ist fehlerhaft.",
+    "malformed_code": "Dieser Code ist nicht vollständig angekommen. Zeigen Sie den Code auf Ihrem anderen Gerät erneut an und verwenden Sie den neuen.",
+    "node_owned_by_another": "Dieses Gerät gehört bereits jemand anderem, daher wurde es Ihnen hinzugefügt, ohne den Eigentümer zu ändern.",
+    "node_owner_refused": "Dieses Gerät wurde hinzugefügt, konnte Sie jedoch nicht als Eigentümer vermerken.",
+    "not_a_person_code": "Das ist kein persönlicher Code. Verwenden Sie den Code, den Ihr anderes Gerät unter „Gerät hinzufügen\" anzeigt.",
+    "not_awaiting": "Hier wartet kein Beitritt dieses Geräts auf den Abschluss.",
+    "not_confirmed_here": "Dieses Gerät hat diesen Beitritt nicht bestätigt.",
+    "not_this_person": "Dieses Gerät hat angefragt, einer anderen Person beizutreten.",
+    "not_waiting": "Über diese Beitrittsanfrage wurde bereits entschieden.",
+    "occurrence_refused": "Ihr Geräteeintrag für das neue Gerät konnte nicht erstellt werden.",
+    "own_node": "Dieser Code ist der dieses Geräts selbst. Verwenden Sie den Code, den Ihr anderes Gerät anzeigt.",
+    "owner_binding_unavailable": "Ihr anderes Gerät konnte die Eigentümerschaft dieses Geräts nicht signieren. Das Gerät wurde hinzugefügt; öffnen Sie dessen Einstellungen, um es zu beanspruchen.",
+    "owner_busy": "Ihr anderes Gerät ist beschäftigt. Versuchen Sie es in einer Minute erneut.",
+    "owner_pen_unavailable": "Dieses Gerät kann derzeit nicht für Sie signieren und kann das Gerät daher nicht hinzufügen.",
+    "record_malformed": "Der Schlüsseleintrag des neuen Geräts konnte nicht gelesen werden.",
+    "record_not_a_device_key": "Dieser Schlüssel kann nicht das Gerät einer Person sein.",
+    "record_not_issued_by_the_person": "Der Schlüsseleintrag des neuen Geräts wurde nicht von Ihnen ausgestellt.",
+    "refused": "Ihr anderes Gerät hat die Anfrage abgelehnt.",
+    "seat_failed": "Das neue Gerät konnte nicht hinzugefügt werden.",
+    "voice_malformed": "Die Antwort des neuen Geräts konnte nicht gelesen werden.",
+    "voice_not_the_devices": "Die Antwort des neuen Geräts stammt nicht von ihm selbst."
   },
   "sign_owner_binding": {
     "bad_request": "Diese Owner-Binding-Anfrage konnte nicht gelesen werden.",
@@ -6711,7 +6784,50 @@
     "bytes_not_held": "Der Inhalt der Datei befindet sich nicht auf diesem Gerät.",
     "bytes_not_kept": "Der Inhalt der Datei konnte nicht aufbewahrt werden.",
     "empty": "Eine Datei darf nicht leer sein.",
-    "not_found": "Diese Datei befindet sich nicht in diesem Raum.",
-    "withdrawn": "Diese Datei wurde zurückgezogen."
+    "not_found": "Diese Datei befindet sich in keinem Ihrer Räume.",
+    "withdrawn": "Diese Datei wurde zurückgezogen.",
+    "custody_awaits_persist": "Dieser Knoten kann noch nicht anzeigen, wer Kopien einer Datei aufbewahrt.",
+    "custody_of_a_stream": "Eine große Datei wird in Teilen aufbewahrt, daher gibt es keine einzelne Liste darüber, wer sie aufbewahrt.",
+    "custody_read_failed": "Dieser Knoten konnte nicht lesen, wer Kopien dieser Datei aufbewahrt.",
+    "not_yours": "Nur die Person, die eine Datei geteilt hat, kann sie zurückziehen.",
+    "revision_awaits_persist": "Das Umbenennen, Verschieben oder Ersetzen einer Datei ist noch nicht verfügbar."
+  },
+  "config": {
+    "set_awaits_persist": "Dieser Knoten kann seine Einstellungen noch nicht ändern.",
+    "write_failed": "Dieser Knoten konnte diese Einstellung nicht speichern."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Haushaltseinladungen und Mitgliedschaftsänderungen sind auf diesem Knoten noch nicht verfügbar."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Die Übernahme einer mitsignierten Schlüsselaktualisierung ist auf diesem Knoten noch nicht verfügbar.",
+    "people_nodes_not_in_62": "Dieser Knoten kann die Geräte einer Person noch nicht auflisten.",
+    "people_nodes_unavailable": "Dieser Knoten konnte die Geräte dieser Person nicht lesen."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Dieser Knoten kann auf einem geteilten Zuhause noch nicht für sich selbst signieren."
+  },
+  "self_identity": {
+    "alias_held": "Dieses Zuhause hat bereits einen Schlüssel mit diesem Namen. Wählen Sie eine andere Bezeichnung."
+  },
+  "server": {
+    "not_in_0_6": "Dies ist in dieser Version noch nicht verfügbar."
+  },
+  "mesh_shape_file_too_large": "Geformte Verbindungen übertragen keine Dateien dieser Größe ({size} Bytes).",
+  "mesh_wire_shape_never_shaped": "Auf der Datenschutzstufe dieses Knotens werden Dateien noch nicht übertragen ({size} Bytes).",
+  "traces": {
+    "delegated_session": "Eine delegierte Anmeldung kann die Agent-Traces des Eigentümers nicht lesen.",
+    "not_held": "Dieser Knoten besitzt diesen Trace nicht.",
+    "owner_session_required": "Nur der angemeldete Eigentümer dieses Knotens kann die Traces seines Agenten lesen.",
+    "read_failed": "Dieser Knoten konnte diesen Trace nicht lesen."
+  },
+  "memory": {
+    "graph_unreadable": "Der Speichergraph konnte nicht gelesen werden.",
+    "no_graph_backend": "Der Speicher dieses Knotens enthält keinen lesbaren Speichergraphen.",
+    "node_not_found": "Auf diesem Knoten befindet sich kein Speicher mit dieser ID.",
+    "query_malformed": "Die Speicherabfrage konnte nicht gelesen werden.",
+    "visualize_not_on_node": "Das Bild des Speichergraphen wird vom Agenten gezeichnet, und auf diesem Knoten läuft kein Agent.",
+    "write_not_on_node": "Speicher werden vom Agenten geschrieben, und auf diesem Knoten läuft kein Agent.",
+    "unknown_scope": "Unbekannter Speicherbereich (verwende local, identity, environment oder community)."
   }
 }

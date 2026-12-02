@@ -18,9 +18,17 @@
       "pkcs11_required": "Việc trao một nhiệm vụ cần tính năng `pkcs11` — người nắm giữ ký bằng YubiKey của mình cùng với nửa ML-DSA được bọc trong USB, đúng như nghi thức đồng ký chuẩn tắc vẫn làm.",
       "refused": "Nền tảng đã từ chối lần trao nhiệm vụ này. Nó không được thu nhận, và không có thẩm quyền nào được cấp.",
       "sign_failed": "Khóa của người giữ accord không tạo ra được chữ ký. Không có gì bị thay đổi.",
-      "unknown_duty": "Đó không phải là nhiệm vụ mà mạng lưới này công nhận. Cấp nó sẽ hiển thị như một thẩm quyền ở đây nhưng sẽ bị từ chối tại mọi cổng."
+      "unknown_duty": "Đó không phải là nhiệm vụ mà mạng lưới này công nhận. Cấp nó sẽ hiển thị như một thẩm quyền ở đây nhưng sẽ bị từ chối tại mọi cổng.",
+      "assemble": "Nút này không thể tập hợp lần trao nhiệm vụ.",
+      "holder_identity_mismatch": "Khóa đã mở kho lưu ký không phải là người giữ mà lần trao nhiệm vụ này nêu tên.",
+      "no_duty": "Một lần trao nhiệm vụ cần có ít nhất một nhiệm vụ."
     },
-    "genesis_superseded": "việc phát hành lại theo kiểu đề xuất/đồng ký 2-trong-3 đã bị loại bỏ; khởi nguyên là một nghi thức duy nhất được cả ba người giữ ký tại /v1/accord/final-genesis (plan, sign, finish)"
+    "genesis_superseded": "việc phát hành lại theo kiểu đề xuất/đồng ký 2-trong-3 đã bị loại bỏ; khởi nguyên là một nghi thức duy nhất được cả ba người giữ ký tại /v1/accord/final-genesis (plan, sign, finish)",
+    "canonical_supersede_awaits_persist": "Việc thay đổi một ghế chưa khả dụng trên nút này. Một ghế thay đổi thông qua bản sửa đổi của nghi thức khởi nguyên.",
+    "canonical_withdraw_awaits_persist": "Việc rời khỏi một ghế chưa khả dụng trên nút này. Một ghế rời đi thông qua bản sửa đổi của nghi thức khởi nguyên.",
+    "coscrub_awaits_persist": "Việc đồng ký một lần nâng cấp khóa chưa khả dụng trên nút này.",
+    "family_cosign_awaits_persist": "Việc đồng ký cho một hộ gia đình chưa khả dụng trên nút này.",
+    "remint_retired": "Việc phát hành lại theo cách đề xuất và đồng ký đã bị loại bỏ; khởi nguyên đã được ký."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "nút này chưa có bên chịu trách nhiệm (owner-binding) — liên hệ và trò chuyện bị từ chối (CC 3.2 / CC 1.13.5). Hãy xác nhận quyền sở hữu trước qua POST /v1/setup/root.",
       "not_owner": "liên hệ và trò chuyện là các bề mặt dành cho chủ sở hữu (SYSTEM_ADMIN)",
       "store_unavailable": "Nút không thể truy cập kho phiên của nó, nên không thể biết bạn là ai. Không có gì bị thay đổi — hãy thử lại khi nút hoạt động bình thường."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Không thể đọc yêu cầu đăng nhập.",
+      "bad_signature": "Chữ ký đăng nhập không khớp với khóa của chủ sở hữu.",
+      "challenge_unknown": "Thử thách đăng nhập đó đã hết hạn hoặc đã được sử dụng. Hãy thử lại.",
+      "no_key_record": "Nút này chưa giữ khóa của chủ sở hữu.",
+      "no_owner_account": "Tài khoản chủ sở hữu của nút này bị thiếu hoặc không hoạt động.",
+      "node_unresolved": "Nút này hiện không thể tự xác định danh tính.",
+      "not_the_owner": "Khóa đó không phải là chủ sở hữu của nút này.",
+      "owner_unreadable": "Nút này không thể đọc được ai là chủ sở hữu của nó.",
+      "store_unavailable": "Nút này không thể đọc tài khoản chủ sở hữu của nó.",
+      "unowned": "Nút này chưa có chủ sở hữu."
+    },
+    "self_login_awaits_persist": "Việc đăng nhập theo cách này chưa khả dụng trên nút này.",
+    "signed_request_awaits_persist": "Nút này chưa thể kiểm tra các yêu cầu đã ký."
   },
   "common_back": "Quay Lại",
   "common_cancel": "Hủy",
@@ -5851,7 +5873,8 @@
     "weather_service": "Thời tiết",
     "weather_service_desc": "Nhận dự báo thời tiết địa phương",
     "welcome_desc": "CIRIS là trợ lý AI có đạo đức chạy trên thiết bị của bạn. Hội thoại và dữ liệu của bạn được giữ riêng tư.",
-    "welcome_title": "Chào Mừng Đến Với CIRIS"
+    "welcome_title": "Chào Mừng Đến Với CIRIS",
+    "add_device_awaits_edge": "Việc thêm thiết bị bằng mã chưa khả dụng."
   },
   "setup_details_expand": "Mở Rộng Chi Tiết",
   "setup_validation_age_required": "Vui lòng chọn độ tuổi của bạn",
@@ -6079,6 +6102,11 @@
     "no_root": "gốc nào? đường dẫn phải nêu rõ root_key_id cần hủy tin cậy",
     "bundle_unlabelled": "gói này được phát hành trước khi các hàng trust-root mang nhãn công việc của chúng (trust:charter:v1); trên nút này nó sẽ được cài đặt như thể không có điều lệ nào cả. Hãy nhập một gói từ khởi nguyên cuối cùng (FSD/FINAL_GENESIS.md) thay vào đó. Không có gì trên nút này thay đổi.",
     "bundle_not_in_force": "Nút này chưa chạy trên gói mà nó đang mang, nên nó không phục vụ gói nào.",
+    "genesis_unreadable": "Nút này không thể đọc các bản ghi khởi nguyên của nó.",
+    "import_refused": "Nút này không chấp nhận các tuyên bố khởi nguyên đó.",
+    "malformed_body": "Yêu cầu phải liệt kê các tuyên bố khởi nguyên, mỗi tuyên bố ở dạng base64.",
+    "not_a_seat": "Nút này không phải là một ghế được tính trong khởi nguyên hiện tại.",
+    "withdraw_failed": "Nút này không thể rút lại sự chấp nhận của nó đối với gốc tin cậy đó.",
     "not_a_serve_node": "nút này không phải là nút phục vụ của gói mà nó đang mang, nên nó không phục vụ hàng giao vận nào",
     "no_transit_row": "nút này chưa công bố bất kỳ hàng tuyến đã ký nào có cặp KEX giao vận — nó cần một bản phát hành giao vận được niêm phong (edge v43+) đang chạy giao vận của nó",
     "store_unavailable": "nút này không thể đọc các hàng tuyến của chính nó"
@@ -6176,7 +6204,9 @@
     "unknown_fed_id": "Chúng tôi chưa thể tìm thấy họ. Hãy xin họ mã liên hệ của họ và dán mã đó thay vào: mã liên hệ vẫn hoạt động ngay cả trước khi thông tin của họ đến được thiết bị này.",
     "unreachable": "Họ là một liên hệ, nhưng không có thiết bị nào của họ phản hồi. Tin nhắn sẽ được gửi khi một trong các thiết bị của họ trực tuyến trở lại.",
     "unresolvable": "Định danh đó không phân giải được thành một liên hệ.",
-    "not_a_contact": "Họ không phải là liên hệ ở đây: không có quyền đồng ý nào đang có hiệu lực nêu tên họ."
+    "not_a_contact": "Họ không phải là liên hệ ở đây: không có quyền đồng ý nào đang có hiệu lực nêu tên họ.",
+    "code_names_no_node": "Mã đó không nêu tên thiết bị nào để liên hệ với họ. Hãy nhờ họ chia sẻ một mã liên hệ có bao gồm một trong các thiết bị của họ.",
+    "no_contact_record": "Họ không phải là một trong các liên hệ của bạn trên nút này."
   },
   "ceg": {
     "envelope": {
@@ -6283,6 +6313,7 @@
     "image_too_large": "Hình ảnh này quá lớn để nút tạo bản xem trước.",
     "image_undecodable": "Nút không thể đọc hình ảnh này để tạo bản xem trước.",
     "unknown_rendition": "Ứng dụng đã yêu cầu một loại bản xem trước mà nút không tạo.",
+    "delegated_session": "Một phiên đăng nhập được ủy quyền không thể mở ổ đĩa hoặc ghi chú.",
     "store_unavailable": "Nút này không thể truy cập kho tệp của nó.",
     "too_large": "Tệp đó quá lớn để thêm vào đây.",
     "unknown_cohort": "Đó không phải là nơi có thể lưu tệp. Hãy dùng Chỉ tôi, một gia đình hoặc một cộng đồng.",
@@ -6302,6 +6333,8 @@
     "listing_failed": "Nút này không thể đọc ghi chú của bạn.",
     "no_node_key": "Nút này không tìm thấy khóa của chính nó.",
     "not_found": "Đó không phải là một trong các ghi chú của bạn.",
+    "no_self_room": "Ghi chú tồn tại trong một phòng của riêng bạn. Hãy tạo một phòng riêng tư không có ai khác trước đã.",
+    "not_yours": "Chỉ người đã viết một ghi chú mới có thể chỉnh sửa nó.",
     "owner_session_required": "Đăng nhập với tư cách chủ sở hữu của nút này để sử dụng ghi chú của bạn.",
     "delegate_may_not_author": "người được ủy quyền không thể ghi, thay đổi hoặc rút lại một ghi chú: ghi chú được ký vào đồ thị như lời của chính chủ sở hữu, và một ủy quyền dù đã kết thúc cũng không thể gỡ bỏ chữ ký đó"
   },
@@ -6330,7 +6363,12 @@
     "announce_refused": "quyền sở hữu nút đó không thể được công bố từ thiết bị này",
     "sessions_unavailable": "Nút không thể đọc được thiết bị nào trong số các thiết bị của bạn đang trả lời. Hãy thử lại sau ít lâu.",
     "roster_proposal_unknown": "Không có thay đổi nào đang mở đối với thiết bị của bạn với id đó.",
-    "roster_own_proposal": "Thiết bị này đã đề xuất thay đổi đó; một thiết bị khác của bạn sẽ trả lời nó."
+    "roster_own_proposal": "Thiết bị này đã đề xuất thay đổi đó; một thiết bị khác của bạn sẽ trả lời nó.",
+    "portable_occurrence": {
+      "not_the_owner": "Khóa của thiết bị này không phải là chủ sở hữu mà nút này thuộc về, nên nó không thể thêm một khóa di động."
+    },
+    "portable_occurrence_awaits_persist": "Việc thêm một khóa di động vào danh tính của bạn chưa khả dụng.",
+    "portable_occurrence_failed": "Nút này không thể thêm khóa di động đó vào danh tính của bạn."
   },
   "households": {
     "empty": "Bạn chưa ở trong gia đình nào. Hãy thành lập một gia đình ở đây, sau đó thêm người từ danh bạ của bạn.",
@@ -6463,7 +6501,10 @@
     "malformed": "Không thể đọc được yêu cầu.",
     "private_room": "Một phòng riêng tư chỉ có thể tham gia bằng lời mời.",
     "tier_unknown": "Chỉ có thể tạo phòng cộng đồng.",
-    "undecided": "Phòng này chưa có danh sách thành viên."
+    "undecided": "Phòng này chưa có danh sách thành viên.",
+    "already_voiced": "Bạn đã ký thay đổi này rồi.",
+    "not_pending": "Thay đổi đó không chờ ai cả.",
+    "subject_may_not_voice": "Bạn không thể ký một thay đổi về chính mình."
   },
   "partnership_queue": {
     "title": "Hợp tác với tác nhân này",
@@ -6601,7 +6642,39 @@
     "unexpected": "câu trả lời không mong đợi từ thiết bị khác của bạn",
     "unknown_identity": "không thể tìm thấy danh tính đó",
     "unreachable": "không thể kết nối tới thiết bị khác của bạn",
-    "node_proof": "thiết bị này không thể chứng minh nó là nút nào"
+    "node_proof": "thiết bị này không thể chứng minh nó là nút nào",
+    "cancelled": "Bạn đã hủy việc thêm thiết bị này.",
+    "code_names_no_node": "Mã đó không nêu tên thiết bị nào để kết nối. Hãy dùng mã mà thiết bị khác của bạn hiển thị trong mục Thêm thiết bị.",
+    "code_too_old": "Mã đó đã quá cũ để thêm thiết bị. Hãy mở mục Thêm thiết bị trên thiết bị khác của bạn để lấy mã mới.",
+    "contact_dial_refused": "Thiết bị này không thể kết nối bằng mã đó.",
+    "contact_dial_waiting": "Thiết bị này chưa thể kết nối bằng mã đó. Hãy giữ cả hai thiết bị trên cùng một mạng rồi thử lại.",
+    "delegated_session": "Chỉ bạn mới có thể thêm thiết bị vào danh tính của mình; một phiên được ủy quyền thì không thể.",
+    "denied": "Thiết bị khác của bạn đã từ chối: mã không khớp, hoặc bạn đã từ chối.",
+    "device_class_unknown": "Loại thiết bị đó không thể là thiết bị của một người.",
+    "expired": "Không ai xác nhận mã kịp thời. Hãy bắt đầu lại trên cả hai thiết bị.",
+    "join_in_flight": "Thiết bị này đang yêu cầu tham gia. Hãy chờ yêu cầu đó hoàn tất, hoặc hủy nó.",
+    "join_pending": "Thiết bị đó đã có một yêu cầu tham gia đang chờ hoàn tất.",
+    "malformed_body": "Yêu cầu thêm thiết bị bị sai định dạng.",
+    "malformed_code": "Mã đó không được truyền đầy đủ. Hãy hiển thị lại mã trên thiết bị khác của bạn và dùng mã mới.",
+    "node_owned_by_another": "Thiết bị này đã thuộc về người khác, nên nó được thêm vào cho bạn mà không thay đổi quyền sở hữu.",
+    "node_owner_refused": "Thiết bị này đã được thêm, nhưng không thể ghi nhận bạn là chủ sở hữu của nó.",
+    "not_a_person_code": "Đó không phải là mã của một người. Hãy dùng mã mà thiết bị khác của bạn hiển thị trong mục Thêm thiết bị.",
+    "not_awaiting": "Không có yêu cầu tham gia nào từ thiết bị đó đang chờ hoàn tất ở đây.",
+    "not_confirmed_here": "Thiết bị này không xác nhận yêu cầu tham gia đó.",
+    "not_this_person": "Thiết bị đó đã yêu cầu tham gia với một người khác.",
+    "not_waiting": "Yêu cầu tham gia đó đã được quyết định rồi.",
+    "occurrence_refused": "Không thể tạo hồ sơ thiết bị cho thiết bị mới của bạn.",
+    "own_node": "Mã đó là của chính thiết bị này. Hãy dùng mã mà thiết bị khác của bạn hiển thị.",
+    "owner_binding_unavailable": "Thiết bị khác của bạn không thể ký xác nhận quyền sở hữu thiết bị này. Thiết bị đã được thêm; hãy mở cài đặt của nó để nhận quyền sở hữu.",
+    "owner_busy": "Thiết bị khác của bạn đang bận. Hãy thử lại sau một phút.",
+    "owner_pen_unavailable": "Thiết bị này hiện không thể ký thay bạn, nên không thể thêm thiết bị.",
+    "record_malformed": "Không thể đọc hồ sơ khóa của thiết bị mới.",
+    "record_not_a_device_key": "Khóa đó không thể là khóa thiết bị của một người.",
+    "record_not_issued_by_the_person": "Hồ sơ khóa của thiết bị mới không do bạn cấp.",
+    "refused": "Thiết bị khác của bạn đã từ chối yêu cầu.",
+    "seat_failed": "Không thể thêm thiết bị mới.",
+    "voice_malformed": "Không thể đọc phản hồi của thiết bị mới.",
+    "voice_not_the_devices": "Phản hồi của thiết bị mới không phải do chính nó đưa ra."
   },
   "sign_owner_binding": {
     "bad_request": "Không thể đọc yêu cầu liên kết chủ sở hữu đó.",
@@ -6711,7 +6784,50 @@
     "bytes_not_held": "Nội dung của tệp không có trên thiết bị này.",
     "bytes_not_kept": "Không thể giữ lại nội dung của tệp.",
     "empty": "Tệp không thể trống.",
-    "not_found": "Tệp đó không có trong phòng này.",
-    "withdrawn": "Tệp đó đã bị thu hồi."
+    "not_found": "Tệp đó không có trong bất kỳ phòng nào của bạn.",
+    "withdrawn": "Tệp đó đã bị thu hồi.",
+    "custody_awaits_persist": "Nút này chưa thể hiển thị ai đang giữ các bản sao của một tệp.",
+    "custody_of_a_stream": "Một tệp lớn được giữ theo từng phần, nên không có một danh sách duy nhất về ai đang giữ nó.",
+    "custody_read_failed": "Nút này không thể đọc được ai đang giữ các bản sao của tệp này.",
+    "not_yours": "Chỉ người đã chia sẻ một tệp mới có thể rút lại nó.",
+    "revision_awaits_persist": "Việc đổi tên, di chuyển hoặc thay thế một tệp chưa khả dụng."
+  },
+  "config": {
+    "set_awaits_persist": "Nút này chưa thể thay đổi cài đặt của nó.",
+    "write_failed": "Nút này không thể lưu cài đặt đó."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Lời mời hộ gia đình và các thay đổi thành viên chưa khả dụng trên nút này."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Việc chấp nhận một lần nâng cấp khóa đã được đồng ký chưa khả dụng trên nút này.",
+    "people_nodes_not_in_62": "Nút này chưa thể liệt kê các thiết bị của một người.",
+    "people_nodes_unavailable": "Nút này không thể đọc các thiết bị của người đó."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Nút này chưa thể tự ký cho mình trên một thư mục chính bị chia tách."
+  },
+  "self_identity": {
+    "alias_held": "Home này đã có một khóa với tên đó. Hãy chọn một nhãn khác."
+  },
+  "server": {
+    "not_in_0_6": "Tính năng này chưa khả dụng trong phiên bản này."
+  },
+  "mesh_shape_file_too_large": "Các liên kết đã định hình không mang được tệp có kích thước này ({size} byte).",
+  "mesh_wire_shape_never_shaped": "Ở mức độ riêng tư của nút này, các tệp chưa được truyền đi ({size} byte).",
+  "traces": {
+    "delegated_session": "Một phiên đăng nhập được ủy quyền không thể đọc dấu vết của tác nhân thuộc chủ sở hữu.",
+    "not_held": "Nút này không giữ dấu vết đó.",
+    "owner_session_required": "Chỉ chủ sở hữu của nút này, khi đã đăng nhập, mới có thể đọc dấu vết của tác nhân của nút.",
+    "read_failed": "Nút này không thể đọc dấu vết đó."
+  },
+  "memory": {
+    "graph_unreadable": "Không thể đọc đồ thị bộ nhớ.",
+    "no_graph_backend": "Kho lưu trữ của nút này không có đồ thị bộ nhớ để đọc.",
+    "node_not_found": "Không có bộ nhớ nào với id này trên nút này.",
+    "query_malformed": "Không thể đọc truy vấn bộ nhớ.",
+    "unknown_scope": "Phạm vi bộ nhớ không xác định (dùng local, identity, environment hoặc community).",
+    "visualize_not_on_node": "Hình ảnh đồ thị bộ nhớ được vẽ bởi tác nhân, và không có tác nhân nào đang chạy trên nút này.",
+    "write_not_on_node": "Bộ nhớ được ghi bởi tác nhân, và không có tác nhân nào đang chạy trên nút này."
   }
 }

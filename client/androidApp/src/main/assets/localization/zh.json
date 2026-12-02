@@ -18,9 +18,17 @@
       "pkcs11_required": "授予职责需要 `pkcs11` 功能 —— 持有者须使用其 YubiKey 并配合 USB 封装的 ML-DSA 密钥半份进行签名，与规范的 co-scrub 联署仪式完全一致。",
       "refused": "底层 substrate 拒绝了此授权。它未被接纳，也未授予任何权限。",
       "sign_failed": "该协定持有者的密钥未能生成签名。未做任何更改。",
-      "unknown_duty": "这不是本网格所识别的职责。授予它在此处会显示为一种权限，但在每一道闸门都会被拒绝。"
+      "unknown_duty": "这不是本网格所识别的职责。授予它在此处会显示为一种权限，但在每一道闸门都会被拒绝。",
+      "assemble": "此节点无法组装该授权。",
+      "holder_identity_mismatch": "打开该托管的密钥并非此授权所指名的持有者。",
+      "no_duty": "授权需要至少一项职责。"
     },
-    "genesis_superseded": "2-of-3 提议/联署式重铸机制已停用；创世现为由全部三位持有者在 /v1/accord/final-genesis 共同签署的单一仪式（计划、签署、完成）。"
+    "genesis_superseded": "2-of-3 提议/联署式重铸机制已停用；创世现为由全部三位持有者在 /v1/accord/final-genesis 共同签署的单一仪式（计划、签署、完成）。",
+    "canonical_supersede_awaits_persist": "更换席位在本节点尚不可用。席位的更换需通过创世仪式的修订进行。",
+    "canonical_withdraw_awaits_persist": "退出席位在本节点尚不可用。席位的退出需通过创世仪式的修订进行。",
+    "coscrub_awaits_persist": "联署密钥升级在本节点尚不可用。",
+    "family_cosign_awaits_persist": "为家庭联署在本节点尚不可用。",
+    "remint_retired": "通过提议与联署进行的重铸机制已停用；创世已签署完成。"
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "此节点没有责任方（所有者绑定）——联系人和聊天功能已被拒绝（CC 3.2 / CC 1.13.5）。请先通过 POST /v1/setup/root 认领所有权。",
       "not_owner": "联系人和聊天是所有者（SYSTEM_ADMIN）专属界面",
       "store_unavailable": "节点无法访问其会话存储，因此无法识别您的身份。未做任何更改——请在节点恢复正常后重试。"
-    }
+    },
+    "owner_login": {
+      "bad_request": "无法读取登录请求。",
+      "bad_signature": "登录签名与所有者的密钥不匹配。",
+      "challenge_unknown": "该登录质询已过期或已被使用。请重试。",
+      "no_key_record": "此节点尚未持有其所有者的密钥。",
+      "no_owner_account": "此节点的所有者账户缺失或未激活。",
+      "node_unresolved": "此节点当前无法确认自身身份。",
+      "not_the_owner": "该密钥不是此节点的所有者。",
+      "owner_unreadable": "此节点无法读取自己的所有者信息。",
+      "store_unavailable": "此节点无法读取其所有者的账户。",
+      "unowned": "此节点尚无所有者。"
+    },
+    "self_login_awaits_persist": "此种登录方式在本节点尚不可用。",
+    "signed_request_awaits_persist": "此节点尚无法校验已签名的请求。"
   },
   "common_back": "返回",
   "common_cancel": "取消",
@@ -5851,7 +5873,8 @@
     "weather_service": "天气",
     "weather_service_desc": "获取本地天气预报",
     "welcome_desc": "CIRIS 是一个在您设备上运行的伦理 AI 助手。您的对话和数据将保持私密。",
-    "welcome_title": "欢迎使用 CIRIS"
+    "welcome_title": "欢迎使用 CIRIS",
+    "add_device_awaits_edge": "通过代码添加设备的功能尚不可用。"
   },
   "setup_details_expand": "展开详情",
   "setup_validation_age_required": "请选择您的年龄段",
@@ -6079,6 +6102,11 @@
     "no_root": "哪个根？路径中必须指明要取消信任的 root_key_id",
     "bundle_unlabelled": "此捆绑包是在信任根行带有其用途标签（trust:charter:v1）之前铸造的；在此节点上安装它将等同于完全没有章程。请改为从最终创世（FSD/FINAL_GENESIS.md）导入捆绑包。此节点上没有任何内容发生变化。",
     "bundle_not_in_force": "此节点尚未以其携带的信任包运行，因此当前不以任何信任包为依据行事。",
+    "genesis_unreadable": "此节点无法读取其创世记录。",
+    "import_refused": "此节点未接受那些创世声明。",
+    "malformed_body": "请求必须列出创世声明，且每条均需为 base64 编码。",
+    "not_a_seat": "此节点不是当前创世中被计入的席位。",
+    "withdraw_failed": "此节点无法撤回其对该信任根的接受。",
     "not_a_serve_node": "此节点并非其所携带信任包的服务节点，因此不提供任何传输行",
     "no_transit_row": "此节点尚未发布任何带有传输 KEX 密钥对的已签名路由行——它需要运行密封传输版本（edge v43 及以上）的传输层",
     "store_unavailable": "此节点无法读取自己的路由行"
@@ -6176,7 +6204,9 @@
     "unknown_fed_id": "我们目前找不到对方。请向对方索取联系人代码并改为粘贴该代码：即使对方的信息尚未到达此设备，联系人代码也同样有效。",
     "unreachable": "对方是您的联系人，但其所有设备均未响应。待其任一设备重新上线后，消息即可送达。",
     "unresolvable": "该标识符无法解析为联系人。",
-    "not_a_contact": "对方在此并非联系人：没有任何有效的同意授权指名对方。"
+    "not_a_contact": "对方在此并非联系人：没有任何有效的同意授权指名对方。",
+    "code_names_no_node": "该代码未指明可联系到对方的设备。请让对方分享包含其某台设备的联系人代码。",
+    "no_contact_record": "对方不是您在此节点上的联系人。"
   },
   "ceg": {
     "envelope": {
@@ -6294,7 +6324,8 @@
     "no_rendition": "此文件没有节点可生成的预览。",
     "image_too_large": "此图片过大，节点无法生成预览。",
     "image_undecodable": "节点无法读取此图片以生成预览。",
-    "unknown_rendition": "应用请求了一种节点无法生成的预览类型。"
+    "unknown_rendition": "应用请求了一种节点无法生成的预览类型。",
+    "delegated_session": "委派登录无法打开网盘或笔记。"
   },
   "notes": {
     "author_signer_unavailable": "此节点当前无法以您的身份签名，因此笔记未能写入。",
@@ -6303,7 +6334,9 @@
     "no_node_key": "此节点找不到自己的密钥。",
     "owner_session_required": "请以此节点所有者的身份登录以使用您的笔记。",
     "delegate_may_not_author": "被委派人不得写入、更改或撤回笔记：笔记是以所有者本人言辞的名义签入图谱的，而委派一旦结束，并不能撤销这一签名",
-    "not_found": "这不是您的笔记之一。"
+    "not_found": "这不是您的笔记之一。",
+    "no_self_room": "笔记存放在您自己的聊天室中。请先创建一个没有其他人的私密聊天室。",
+    "not_yours": "只有撰写笔记的人才能编辑它。"
   },
   "self": {
     "author_signer_unavailable": "无法打开您的身份以对此更改进行签名。",
@@ -6330,7 +6363,12 @@
     "announce_refused": "无法从此设备宣告该节点的所有权",
     "sessions_unavailable": "节点无法读取您的哪台设备正在回复。请稍后重试。",
     "roster_proposal_unknown": "没有与该 ID 对应的、针对您设备的待处理更改。",
-    "roster_own_proposal": "此设备提出了该更改；需要您的另一台设备对其应答。"
+    "roster_own_proposal": "此设备提出了该更改；需要您的另一台设备对其应答。",
+    "portable_occurrence": {
+      "not_the_owner": "此设备的密钥并非此节点所属所有者的密钥，因此无法添加便携密钥。"
+    },
+    "portable_occurrence_awaits_persist": "为您的身份添加便携密钥的功能尚不可用。",
+    "portable_occurrence_failed": "此节点无法将该便携密钥添加到您的身份中。"
   },
   "households": {
     "empty": "您尚未加入任何家族。请在此处创建一个，然后从您的联系人中添加成员。",
@@ -6463,6 +6501,9 @@
     "private_room": "私密房间仅可通过邀请加入。",
     "tier_unknown": "只能创建社区房间。",
     "undecided": "该房间尚无成员名单。",
+    "already_voiced": "您已为此更改签名。",
+    "not_pending": "该更改并未等待任何人处理。",
+    "subject_may_not_voice": "您不能为关于您自己的更改签名。",
     "pair_room_fixed": "两人之间的聊天无法更改成员。请创建一个聊天室与更多人交谈。"
   },
   "partnership_queue": {
@@ -6601,7 +6642,39 @@
     "unexpected": "您的另一台设备返回了意外的应答",
     "unknown_identity": "找不到该身份",
     "unreachable": "无法连接到您的另一台设备",
-    "node_proof": "此设备无法证明自己是哪个节点"
+    "node_proof": "此设备无法证明自己是哪个节点",
+    "cancelled": "您已取消添加此设备。",
+    "code_names_no_node": "该代码未指明可联系的设备。请使用您另一台设备在“添加设备”下显示的代码。",
+    "code_too_old": "该代码已过期，无法用于添加设备。请在您的另一台设备上打开“添加设备”以获取新代码。",
+    "contact_dial_refused": "此设备无法拨通该代码。",
+    "contact_dial_waiting": "此设备尚无法拨通该代码。请让两台设备保持在同一网络下，然后重试。",
+    "delegated_session": "只有您本人可以为您的身份添加设备；委派会话无法执行此操作。",
+    "denied": "您的另一台设备拒绝了：代码不匹配，或您已拒绝。",
+    "device_class_unknown": "该类型的设备不能成为个人的设备。",
+    "expired": "没有人及时确认该代码。请在两台设备上重新开始。",
+    "join_in_flight": "此设备已在请求加入。请等待该请求完成，或将其取消。",
+    "join_pending": "该设备已有一个加入请求正等待完成。",
+    "malformed_body": "添加设备的请求格式有误。",
+    "malformed_code": "该代码未能完整传输。请在您的另一台设备上重新显示代码，并使用新代码。",
+    "node_owned_by_another": "此设备已属于其他人，因此已添加至您名下，但所有权未发生变更。",
+    "node_owner_refused": "此设备已添加，但未能将您记录为其所有者。",
+    "not_a_person_code": "这不是个人代码。请使用您另一台设备在“添加设备”下显示的代码。",
+    "not_awaiting": "此处没有来自该设备、等待完成的加入请求。",
+    "not_confirmed_here": "此设备未确认该加入请求。",
+    "not_this_person": "该设备请求加入的是另一个人。",
+    "not_waiting": "该加入请求已被处理。",
+    "occurrence_refused": "无法为新设备创建设备记录。",
+    "own_node": "该代码是此设备自身的代码。请使用您另一台设备显示的代码。",
+    "owner_binding_unavailable": "您的另一台设备无法为此设备的所有权签名。该设备已添加；请打开其设置以认领它。",
+    "owner_busy": "您的另一台设备正忙。请稍后重试。",
+    "owner_pen_unavailable": "此设备当前无法代您签名，因此无法添加该设备。",
+    "record_malformed": "无法读取新设备的密钥记录。",
+    "record_not_a_device_key": "该密钥不能作为个人的设备。",
+    "record_not_issued_by_the_person": "新设备的密钥记录并非由您签发。",
+    "refused": "您的另一台设备拒绝了该请求。",
+    "seat_failed": "无法添加新设备。",
+    "voice_malformed": "无法读取新设备的应答。",
+    "voice_not_the_devices": "新设备的应答并非来自其自身。"
   },
   "sign_owner_binding": {
     "bad_request": "该所有者绑定请求无法被读取。",
@@ -6711,7 +6784,50 @@
     "bytes_not_held": "此设备上没有该文件的内容。",
     "bytes_not_kept": "该文件的内容无法保留。",
     "empty": "文件不能为空。",
-    "not_found": "该文件不在此房间中。",
-    "withdrawn": "该文件已被撤回。"
+    "not_found": "该文件不在您的任何房间中。",
+    "withdrawn": "该文件已被撤回。",
+    "custody_awaits_persist": "此节点尚无法显示谁保留着某文件的副本。",
+    "custody_of_a_stream": "大型文件分块保存，因此不存在统一的保管者列表。",
+    "custody_read_failed": "此节点无法读取谁保留着此文件的副本。",
+    "not_yours": "只有分享文件的人才能撤回该文件。",
+    "revision_awaits_persist": "重命名、移动或替换文件的功能尚不可用。"
+  },
+  "config": {
+    "set_awaits_persist": "此节点尚无法更改其设置。",
+    "write_failed": "此节点无法保存该设置。"
+  },
+  "families": {
+    "awaits_persist_family_scope": "家庭邀请和成员变更在本节点尚不可用。"
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "采用经联署的密钥升级在本节点尚不可用。",
+    "people_nodes_not_in_62": "此节点尚无法列出某人的设备。",
+    "people_nodes_unavailable": "此节点无法读取该人的设备。"
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "此节点尚无法在拆分的归属中为自己签名。"
+  },
+  "self_identity": {
+    "alias_held": "此归属已存在使用该名称的密钥。请选择其他标签。"
+  },
+  "server": {
+    "not_in_0_6": "此功能在当前版本中尚不可用。"
+  },
+  "mesh_shape_file_too_large": "成形链路无法承载此大小的文件（{size} 字节）。",
+  "mesh_wire_shape_never_shaped": "在此节点的隐私级别下，文件尚无法被承载（{size} 字节）。",
+  "traces": {
+    "delegated_session": "委派登录无法读取所有者智能体的轨迹。",
+    "not_held": "此节点没有保存该轨迹。",
+    "owner_session_required": "只有已登录的此节点所有者才能读取其智能体的轨迹。",
+    "read_failed": "此节点无法读取该轨迹。"
+  },
+  "memory": {
+    "graph_unreadable": "无法读取记忆图谱。",
+    "no_graph_backend": "此节点的存储中没有可读取的记忆图谱。",
+    "node_not_found": "此节点上没有具有该 ID 的记忆。",
+    "query_malformed": "无法读取该记忆查询。",
+    "unknown_scope": "未知的记忆范围（请使用 local、identity、environment 或 community）。",
+    "visualize_not_on_node": "记忆图谱的图像由智能体绘制，而此节点上没有正在运行的智能体。",
+    "write_not_on_node": "记忆由智能体写入，而此节点上没有正在运行的智能体。"
   }
 }

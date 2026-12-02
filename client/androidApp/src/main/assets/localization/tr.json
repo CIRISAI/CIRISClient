@@ -18,9 +18,17 @@
       "pkcs11_required": "Bir görev devretmek için `pkcs11` özelliği gerekir — tıpkı kanonik ortak imza (co-scrub) töreninde olduğu gibi, sahibi YubiKey'i ve USB ile sarmalanmış ML-DSA yarısını kullanarak imzalar.",
       "refused": "Altyapı bu yetki devrini reddetti. Kabul edilmedi ve hiçbir yetki verilmedi.",
       "sign_failed": "Anlaşma sahibinin anahtarı bir imza üretmedi. Hiçbir şey değiştirilmedi.",
-      "unknown_duty": "Bu, ağın tanıdığı bir görev değil. Verilmesi burada yetki olarak görünür ve her kapıda reddedilirdi."
+      "unknown_duty": "Bu, ağın tanıdığı bir görev değil. Verilmesi burada yetki olarak görünür ve her kapıda reddedilirdi.",
+      "assemble": "Bu düğüm, yetki devrini bir araya getiremedi.",
+      "holder_identity_mismatch": "Emaneti açan anahtar, bu yetki devrinin adlandırdığı sahip değil.",
+      "no_duty": "Bir yetki devrinin en az bir görevi olmalıdır."
     },
-    "genesis_superseded": "2'den 3'ü öner/ortak-imzala yeniden ihraç yöntemi kullanımdan kaldırıldı; genesis, /v1/accord/final-genesis adresinde üç sahibin tümü tarafından imzalanan tek bir törendir (plan, sign, finish)"
+    "genesis_superseded": "2'den 3'ü öner/ortak-imzala yeniden ihraç yöntemi kullanımdan kaldırıldı; genesis, /v1/accord/final-genesis adresinde üç sahibin tümü tarafından imzalanan tek bir törendir (plan, sign, finish)",
+    "canonical_supersede_awaits_persist": "Bir koltuğu değiştirmek bu düğümde henüz mümkün değil. Bir koltuk, genesis töreninin tadil sürecinden geçerek değişir.",
+    "canonical_withdraw_awaits_persist": "Bir koltuktan ayrılmak bu düğümde henüz mümkün değil. Bir koltuk, genesis töreninin tadil sürecinden geçerek ayrılır.",
+    "coscrub_awaits_persist": "Bir anahtar yükseltmesini ortak imzalamak bu düğümde henüz kullanılamıyor.",
+    "family_cosign_awaits_persist": "Bir hane için ortak imzalama bu düğümde henüz kullanılamıyor.",
+    "remint_retired": "Öner ve ortak imzala yoluyla yeniden ihraç kullanımdan kaldırıldı; genesis zaten imzalandı."
   },
   "adapters": {
     "navigation": {
@@ -406,7 +414,21 @@
       "node_unowned": "bu düğümün sorumlu bir tarafı (owner-binding) yok — kişiler ve sohbet reddediliyor (CC 3.2 / CC 1.13.5). Önce POST /v1/setup/root ile sahipliği üstlenin.",
       "not_owner": "kişiler ve sohbet, sahibe (SYSTEM_ADMIN) ait yüzeylerdir",
       "store_unavailable": "Düğüm oturum deposuna ulaşamadı; bu yüzden kim olduğunuzu söyleyemiyor. Hiçbir şey değiştirilmedi — düğüm sağlıklı olduğunda tekrar deneyin."
-    }
+    },
+    "owner_login": {
+      "bad_request": "Oturum açma isteği okunamadı.",
+      "bad_signature": "Oturum açma imzası, sahibin anahtarıyla eşleşmiyor.",
+      "challenge_unknown": "Bu oturum açma sınaması süresi doldu ya da zaten kullanıldı. Tekrar deneyin.",
+      "no_key_record": "Bu düğüm, sahibinin anahtarını henüz tutmuyor.",
+      "no_owner_account": "Bu düğümün sahip hesabı eksik ya da etkin değil.",
+      "node_unresolved": "Bu düğüm şu anda kendini tanımlayamıyor.",
+      "not_the_owner": "Bu anahtar, bu düğümün sahibi değil.",
+      "owner_unreadable": "Bu düğüm, kendisine kimin sahip olduğunu okuyamadı.",
+      "store_unavailable": "Bu düğüm, sahibinin hesabını okuyamadı.",
+      "unowned": "Bu düğümün henüz bir sahibi yok."
+    },
+    "self_login_awaits_persist": "Bu şekilde oturum açmak bu düğümde henüz kullanılamıyor.",
+    "signed_request_awaits_persist": "Bu düğüm, imzalanmış istekleri henüz kontrol edemiyor."
   },
   "common_back": "Geri",
   "common_cancel": "İptal",
@@ -5851,7 +5873,8 @@
     "weather_service": "Hava Durumu",
     "weather_service_desc": "Yerel hava durumu tahminlerini alın",
     "welcome_desc": "CIRIS, cihazınızda çalışan etik bir yapay zeka asistanıdır. Konuşmalarınız ve verileriniz gizli kalır.",
-    "welcome_title": "CIRIS'e Hoş Geldiniz"
+    "welcome_title": "CIRIS'e Hoş Geldiniz",
+    "add_device_awaits_edge": "Kodla cihaz eklemek henüz kullanılamıyor."
   },
   "setup_details_expand": "Detayları Göster",
   "setup_validation_age_required": "Lütfen yaş aralığınızı seçin.",
@@ -6079,6 +6102,11 @@
     "no_root": "hangi kök? yol, güveni kaldırılacak root_key_id değerini belirtmelidir",
     "bundle_unlabelled": "bu paket, güven kökü satırları görev etiketlerini taşımadan önce basılmıştı (trust:charter:v1); bu düğümde hiç tüzük yokmuş gibi kurulurdu. Bunun yerine final genesis'ten (FSD/FINAL_GENESIS.md) bir paket içe aktarın. Bu düğümde hiçbir şey değişmedi.",
     "bundle_not_in_force": "Bu düğüm taşıdığı paketle henüz çalışmıyor, bu yüzden hiçbir paket sunmuyor.",
+    "genesis_unreadable": "Bu düğüm, genesis kayıtlarını okuyamadı.",
+    "import_refused": "Bu düğüm, bu genesis beyanlarını kabul etmedi.",
+    "malformed_body": "İstek, her biri base64 biçiminde olan genesis beyanlarını listelemelidir.",
+    "not_a_seat": "Bu düğüm, güncel genesis'te sayılan bir koltuk değil.",
+    "withdraw_failed": "Bu düğüm, o güven köküne verdiği kabulü geri çekemedi.",
     "not_a_serve_node": "bu düğüm taşıdığı paketin bir sunucu düğümü değildir, bu nedenle hiçbir aktarım satırı sunmaz",
     "no_transit_row": "bu düğüm henüz bir aktarım KEX çiftine sahip imzalı bir rota satırı yayınlamadı — taşımasını çalıştıran mühürlü taşıma sürümüne (edge v43+) ihtiyacı var",
     "store_unavailable": "bu düğüm kendi rota satırlarını okuyamadı"
@@ -6176,7 +6204,9 @@
     "unknown_fed_id": "Onları henüz bulamıyoruz. Onlardan iletişim kodunu isteyip bunun yerine onu yapıştırın: bir iletişim kodu, kişinin bilgileri bu cihaza ulaşmadan önce bile çalışır.",
     "unreachable": "Bu kişi kayıtlı, ancak cihazlarından hiçbiri yanıt vermedi. Cihazlarından biri yeniden çevrimiçi olduğunda mesajlar iletilir.",
     "unresolvable": "Bu tanımlayıcı bir kişiye çözümlenmiyor.",
-    "not_a_contact": "Onlar burada bir kişi değil: onları adlandıran geçerli bir onay izni yok."
+    "not_a_contact": "Onlar burada bir kişi değil: onları adlandıran geçerli bir onay izni yok.",
+    "code_names_no_node": "Bu kod, kendilerine ulaşılacak bir cihaz belirtmiyor. Cihazlarından birini içeren bir iletişim kodu paylaşmalarını isteyin.",
+    "no_contact_record": "Bu kişi, bu düğümdeki kişilerinizden biri değil."
   },
   "ceg": {
     "envelope": {
@@ -6276,6 +6306,7 @@
     "image_too_large": "Bu görsel, düğümün önizleme oluşturamayacağı kadar büyük.",
     "image_undecodable": "Düğüm, önizleme oluşturmak için bu görseli okuyamadı.",
     "unknown_rendition": "Uygulama, düğümün oluşturmadığı bir tür önizleme istedi.",
+    "delegated_session": "Yetki devri alınmış bir oturum, sürücüyü veya notları açamaz.",
     "store_unavailable": "Bu düğüm dosya deposuna ulaşamadı.",
     "too_large": "Bu dosya buraya eklenemeyecek kadar büyük.",
     "unknown_cohort": "Bu, dosyaların gidebileceği bir yer değil. Sadece ben, bir aile veya bir topluluk kullanın.",
@@ -6303,7 +6334,9 @@
     "no_node_key": "Bu düğüm kendi anahtarını bulamadı.",
     "owner_session_required": "Notlarınızı kullanmak için bu düğümün sahibi olarak oturum açın.",
     "delegate_may_not_author": "yetki devri alan bir kişi bir notu yazamaz, değiştiremez veya geri çekemez: not, grafiğe sahibinin kendi sözleri olarak imzalanır ve sona eren bir yetki devri bunların imzasını geri alamaz",
-    "not_found": "Bu sizin notlarınızdan biri değil."
+    "not_found": "Bu sizin notlarınızdan biri değil.",
+    "no_self_room": "Notlar kendinize ait bir odada bulunur. Önce içinde başka kimsenin olmadığı özel bir oda oluşturun.",
+    "not_yours": "Bir notu yalnızca onu yazan kişi düzenleyebilir."
   },
   "self": {
     "author_signer_unavailable": "Bu değişikliği imzalamak için kimliğiniz açılamadı.",
@@ -6330,7 +6363,12 @@
     "announce_refused": "o düğümün sahipliği bu cihazdan duyurulamadı",
     "sessions_unavailable": "Düğüm, cihazlarınızdan hangisinin yanıt verdiğini okuyamadı. Kısa süre sonra tekrar deneyin.",
     "roster_proposal_unknown": "O kimlikle cihazlarınızda bekleyen açık bir değişiklik yok.",
-    "roster_own_proposal": "Bu cihaz o değişikliği önerdi; diğer cihazlarınızdan biri buna yanıt verir."
+    "roster_own_proposal": "Bu cihaz o değişikliği önerdi; diğer cihazlarınızdan biri buna yanıt verir.",
+    "portable_occurrence": {
+      "not_the_owner": "Bu cihazın anahtarı, bu düğümün ait olduğu sahip değil, bu yüzden taşınabilir bir anahtar ekleyemez."
+    },
+    "portable_occurrence_awaits_persist": "Kimliğinize taşınabilir bir anahtar eklemek henüz kullanılamıyor.",
+    "portable_occurrence_failed": "Bu düğüm, bu taşınabilir anahtarı kimliğinize ekleyemedi."
   },
   "households": {
     "empty": "Henüz bir ailede değilsiniz. Burada bir aile kurun, ardından kişilerinizden ekleyin.",
@@ -6463,7 +6501,10 @@
     "malformed": "İstek okunamadı.",
     "private_room": "Özel bir odaya yalnızca davetle katılınabilir.",
     "tier_unknown": "Yalnızca topluluk odaları oluşturulabilir.",
-    "undecided": "Odanın henüz bir üye listesi yok."
+    "undecided": "Odanın henüz bir üye listesi yok.",
+    "already_voiced": "Bu değişikliği zaten imzaladınız.",
+    "not_pending": "Bu değişiklik kimseyi beklemiyor.",
+    "subject_may_not_voice": "Kendinizle ilgili bir değişikliği imzalayamazsınız."
   },
   "partnership_queue": {
     "admin_only": "Bu ajanı kimlerin beklediğini yalnızca yöneticileri görebilir.",
@@ -6601,7 +6642,39 @@
     "unexpected": "diğer cihazınızdan beklenmeyen bir yanıt geldi",
     "unknown_identity": "bu kimlik bulunamadı",
     "unreachable": "diğer cihazınıza ulaşılamadı",
-    "node_proof": "bu cihaz hangi düğüm olduğunu kanıtlayamadı"
+    "node_proof": "bu cihaz hangi düğüm olduğunu kanıtlayamadı",
+    "cancelled": "Bu cihazı eklemeyi iptal ettiniz.",
+    "code_names_no_node": "Bu kod, ulaşılacak bir cihaz belirtmiyor. Diğer cihazınızın 'Cihaz ekle' altında gösterdiği kodu kullanın.",
+    "code_too_old": "Bu kod, cihaz eklemek için çok eski. Yeni bir kod almak için diğer cihazınızda 'Cihaz ekle' seçeneğini açın.",
+    "contact_dial_refused": "Bu cihaz bu kodu arayamadı.",
+    "contact_dial_waiting": "Bu cihaz kodu henüz arayamadı. Her iki cihazı da aynı ağda tutup tekrar deneyin.",
+    "delegated_session": "Kimliğinize yalnızca siz bir cihaz ekleyebilirsiniz; yetki devri alınmış bir oturum ekleyemez.",
+    "denied": "Diğer cihazınız hayır dedi: kodlar eşleşmedi ya da reddettiniz.",
+    "device_class_unknown": "Bu tür bir cihaz, bir kişinin cihazı olabilecek türden değil.",
+    "expired": "Kodu zamanında kimse onaylamadı. Her iki cihazda da yeniden başlayın.",
+    "join_in_flight": "Bu cihaz zaten katılmak için istek gönderiyor. Bu isteğin tamamlanmasını bekleyin ya da isteği iptal edin.",
+    "join_pending": "O cihazın tamamlanmayı bekleyen bir katılma isteği zaten var.",
+    "malformed_body": "Cihaz ekleme isteği hatalı biçimlendirilmiş.",
+    "malformed_code": "Bu kod eksiksiz ulaşmadı. Diğer cihazınızda kodu yeniden gösterin ve yeni kodu kullanın.",
+    "node_owned_by_another": "Bu cihaz zaten başka birine ait, bu yüzden sahipliği değiştirilmeden size eklendi.",
+    "node_owner_refused": "Bu cihaz eklendi, ancak sizi sahibi olarak kaydedemedi.",
+    "not_a_person_code": "Bu bir kişinin kodu değil. Diğer cihazınızın 'Cihaz ekle' altında gösterdiği kodu kullanın.",
+    "not_awaiting": "O cihazdan burada tamamlanmayı bekleyen bir katılma isteği yok.",
+    "not_confirmed_here": "Bu cihaz o katılma isteğini onaylamadı.",
+    "not_this_person": "O cihaz başka bir kişiye katılmak için istek gönderdi.",
+    "not_waiting": "O katılma isteği zaten karara bağlandı.",
+    "occurrence_refused": "Yeni cihaz için cihaz kaydınız oluşturulamadı.",
+    "own_node": "Bu kod bu cihazın kendi kodu. Diğer cihazınızın gösterdiği kodu kullanın.",
+    "owner_binding_unavailable": "Diğer cihazınız bu cihazın sahipliğini imzalayamadı. Cihaz eklendi; sahiplenmek için ayarlarını açın.",
+    "owner_busy": "Diğer cihazınız meşgul. Bir dakika sonra tekrar deneyin.",
+    "owner_pen_unavailable": "Bu cihaz şu anda sizin adınıza imza atamıyor, bu nedenle cihazı ekleyemiyor.",
+    "record_malformed": "Yeni cihazın anahtar kaydı okunamadı.",
+    "record_not_a_device_key": "Bu anahtar bir kişinin cihazı olamaz.",
+    "record_not_issued_by_the_person": "Yeni cihazın anahtar kaydı sizin tarafınızdan ihraç edilmemiş.",
+    "refused": "Diğer cihazınız isteği reddetti.",
+    "seat_failed": "Yeni cihaz eklenemedi.",
+    "voice_malformed": "Yeni cihazın yanıtı okunamadı.",
+    "voice_not_the_devices": "Yeni cihazın yanıtı kendisine ait değil."
   },
   "sign_owner_binding": {
     "bad_request": "Bu sahiplik bağlaması isteği okunamadı.",
@@ -6711,7 +6784,50 @@
     "bytes_not_held": "Dosyanın içeriği bu cihazda yok.",
     "bytes_not_kept": "Dosyanın içeriği saklanamadı.",
     "empty": "Bir dosya boş olamaz.",
-    "not_found": "Bu dosya bu odada değil.",
-    "withdrawn": "Bu dosya geri çekildi."
+    "not_found": "Bu dosya odalarınızın hiçbirinde yok.",
+    "withdrawn": "Bu dosya geri çekildi.",
+    "custody_awaits_persist": "Bu düğüm, bir dosyanın kopyalarını kimin tuttuğunu henüz gösteremiyor.",
+    "custody_of_a_stream": "Büyük bir dosya parçalar halinde tutulur, bu yüzden onu kimin tuttuğuna dair tek bir liste yoktur.",
+    "custody_read_failed": "Bu düğüm, bu dosyanın kopyalarını kimin tuttuğunu okuyamadı.",
+    "not_yours": "Bir dosyayı yalnızca onu paylaşan kişi geri çekebilir.",
+    "revision_awaits_persist": "Bir dosyayı yeniden adlandırmak, taşımak ya da değiştirmek henüz kullanılamıyor."
+  },
+  "config": {
+    "set_awaits_persist": "Bu düğüm, ayarlarını henüz değiştiremiyor.",
+    "write_failed": "Bu düğüm bu ayarı kaydedemedi."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Hane davetleri ve üyelik değişiklikleri bu düğümde henüz kullanılamıyor."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Ortak imzalanmış bir anahtar yükseltmesini benimsemek bu düğümde henüz kullanılamıyor.",
+    "people_nodes_not_in_62": "Bu düğüm, bir kişinin cihazlarını henüz listeleyemiyor.",
+    "people_nodes_unavailable": "Bu düğüm, o kişinin cihazlarını okuyamadı."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "Bu düğüm, bölünmüş bir ana düğümde henüz kendi adına imza atamıyor."
+  },
+  "self_identity": {
+    "alias_held": "Bu ana düğümde bu adla bir anahtar zaten var. Başka bir etiket seçin."
+  },
+  "server": {
+    "not_in_0_6": "Bu, bu sürümde henüz kullanılamıyor."
+  },
+  "mesh_shape_file_too_large": "Şekillendirilmiş bağlantılar bu boyuttaki dosyaları taşımaz ({size} bayt).",
+  "mesh_wire_shape_never_shaped": "Bu düğümün gizlilik düzeyinde dosyalar henüz taşınmıyor ({size} bayt).",
+  "traces": {
+    "delegated_session": "Yetki devri alınmış bir oturum, sahibin ajan izlerini okuyamaz.",
+    "not_held": "Bu düğüm bu izi tutmuyor.",
+    "owner_session_required": "Bu düğümün ajan izlerini yalnızca oturum açmış sahibi okuyabilir.",
+    "read_failed": "Bu düğüm bu izi okuyamadı."
+  },
+  "memory": {
+    "graph_unreadable": "Bellek Grafiği okunamadı.",
+    "no_graph_backend": "Bu düğümün deposunda okunacak bir Bellek Grafiği yok.",
+    "node_not_found": "Bu düğümde bu kimliğe sahip bir bellek yok.",
+    "query_malformed": "Bellek sorgusu okunamadı.",
+    "unknown_scope": "Bilinmeyen bellek kapsamı (local, identity, environment ya da community kullanın).",
+    "visualize_not_on_node": "Bellek Grafiği görseli ajan tarafından çizilir, ancak bu düğümde çalışan bir ajan yok.",
+    "write_not_on_node": "Bellekler ajan tarafından yazılır, ancak bu düğümde çalışan bir ajan yok."
   }
 }
