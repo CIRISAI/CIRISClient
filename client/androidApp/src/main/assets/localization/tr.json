@@ -4572,6 +4572,7 @@
     "call_mute": "Sessize al",
     "call_unmute": "Sesi aç",
     "call_leave": "Ayrıl",
+    "call_chat": "Sohbet",
     "call_video_unavailable_here": "Görüntü bu cihaz için henüz kullanılamıyor, bu yüzden bu bir sesli arama olacak. Yine de gösterilebildiği yerlerde diğer kişilerin görüntüsünü göreceksiniz.",
     "call_someones_screen": "{who} adlı kişinin ekranı",
     "call_camera_off": "Kamera kapalı",
@@ -6149,6 +6150,7 @@
     "message_size": "Bu mesaj çok uzun.",
     "room_keys_unavailable": "Bu düğümde şu anda oda anahtarı yok.",
     "write_failed": "Mesaj kaydedilemedi.",
+    "with_self": "Kendinizle sohbet başlatamazsınız.",
     "state": {
       "ready": "Uçtan uca şifrelendi.",
       "awaiting_peer": "Sohbete katılmaları bekleniyor. Cihazları bir sonraki eşitlemesinde davetinizi görecekler ve onlar katıldığında mesajlarınız gönderilecek.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Onları henüz bulamıyoruz. Onlardan iletişim kodunu isteyip bunun yerine onu yapıştırın: bir iletişim kodu, kişinin bilgileri bu cihaza ulaşmadan önce bile çalışır.",
     "unreachable": "Bu kişi kayıtlı, ancak cihazlarından hiçbiri yanıt vermedi. Cihazlarından biri yeniden çevrimiçi olduğunda mesajlar iletilir.",
     "unresolvable": "Bu tanımlayıcı bir kişiye çözümlenmiyor.",
-    "not_a_contact": "Onlar burada bir kişi değil: onları adlandıran geçerli bir onay izni yok."
+    "not_a_contact": "Onlar burada bir kişi değil: onları adlandıran geçerli bir onay izni yok.",
+    "not_reachable_without_code": "Bu kimlik, bir kod olmadan erişilebilir değil."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Bir dosya boş olamaz.",
     "not_found": "Bu dosya bu odada değil.",
     "withdrawn": "Bu dosya geri çekildi."
-  }
+  },
+  "call_room_has_no_key": "Herkese açık odalardaki aramalar moderasyonu bekler.",
+  "files_chunked_not_served": "1 MB'tan büyük dosyalar henüz gönderilemiyor."
 }

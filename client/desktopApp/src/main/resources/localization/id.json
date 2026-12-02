@@ -4587,6 +4587,7 @@
     "call_mute": "Bisukan",
     "call_unmute": "Aktifkan Suara",
     "call_leave": "Keluar",
+    "call_chat": "Obrolan",
     "call_video_unavailable_here": "Video belum tersedia di perangkat ini, sehingga ini adalah panggilan suara. Anda tetap akan melihat video orang lain jika dapat ditampilkan.",
     "call_someones_screen": "Layar {who}",
     "call_camera_off": "Kamera mati",
@@ -6149,6 +6150,7 @@
     "message_size": "Pesan tersebut terlalu panjang.",
     "room_keys_unavailable": "Node ini tidak memiliki kunci ruang saat ini.",
     "write_failed": "Pesan tersebut tidak dapat disimpan.",
+    "with_self": "Anda tidak dapat memulai obrolan dengan diri sendiri.",
     "state": {
       "ready": "Terenkripsi ujung ke ujung.",
       "awaiting_peer": "Menunggu mereka bergabung ke obrolan ini. Mereka akan melihat undangan Anda saat perangkat mereka melakukan sinkronisasi berikutnya, dan pesan Anda akan terkirim setelah mereka melakukannya.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Kami belum dapat menemukan mereka. Minta kode kontak mereka dan tempelkan kode itu sebagai gantinya: kode kontak berfungsi bahkan sebelum detail mereka sampai ke perangkat ini.",
     "unreachable": "Mereka adalah kontak, tetapi tidak ada perangkat mereka yang merespons. Pesan akan terkirim saat salah satu perangkat mereka kembali online.",
     "unresolvable": "Pengenal itu tidak dapat diresolusi menjadi kontak.",
-    "not_a_contact": "Mereka bukan kontak di sini: tidak ada izin persetujuan aktif yang menyebut nama mereka."
+    "not_a_contact": "Mereka bukan kontak di sini: tidak ada izin persetujuan aktif yang menyebut nama mereka.",
+    "not_reachable_without_code": "Identitas ini tidak dapat dijangkau tanpa kode."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Berkas tidak boleh kosong.",
     "not_found": "Berkas tersebut tidak ada di ruang ini.",
     "withdrawn": "Berkas tersebut telah ditarik."
-  }
+  },
+  "call_room_has_no_key": "Panggilan di ruang publik menunggu moderasi.",
+  "files_chunked_not_served": "Berkas yang lebih besar dari 1 MB belum dapat dikirim."
 }

@@ -2843,6 +2843,7 @@
     "call_mute": "Pa Ohùn",
     "call_unmute": "Sí Ohùn",
     "call_leave": "Jáde",
+    "call_chat": "Ìfọ̀rọ̀wérọ̀",
     "call_video_unavailable_here": "Fídíò kò tíì wà fún ẹ̀rọ yìí, nítorí náà èyí jẹ́ ìpè ohùn. O ṣì lè rí fídíò àwọn ẹlòmíràn níbi tí a ti lè fi hàn.",
     "call_someones_screen": "Ìbòjú {who}",
     "call_camera_off": "Kámẹ́rà ti pa",
@@ -6149,6 +6150,7 @@
     "message_size": "Ìfiránṣẹ́ yẹn gùn jù.",
     "room_keys_unavailable": "Nódù yìí kò ní àwọn kọ́kọ́rọ́ yàrá kankan lọ́wọ́lọ́wọ́ báyìí.",
     "write_failed": "A kò lè fi ìfiránṣẹ́ náà pamọ́.",
+    "with_self": "O kò lè bẹ̀rẹ̀ ìfọ̀rọ̀wérọ̀ pẹ̀lú ara rẹ.",
     "state": {
       "join_requested": "A ti fi ìbéèrè láti darapọ̀ mọ́ ìfọ̀rọ̀wérọ̀ ránṣẹ́. Ó ń dúró de wọn láti gbà ọ́ wọlé — èyí máa parí fúnra rẹ̀ nígbà tí ẹ̀rọ wọn bá dáhùn.",
       "ready": "Fífi kóòdù pamọ́ láti òpin dé òpin.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "A kò tíì lè rí wọn. Bèèrè lọ́wọ́ wọn fún kóòdù olùbásọ̀rọ̀ wọn kí o sì tẹ́ ẹ sí ipò yẹn dípò: kóòdù olùbásọ̀rọ̀ ń ṣiṣẹ́ kódà kí àwọn ìsọfúnni wọn tó dé ẹ̀rọ yìí.",
     "unreachable": "Wọ́n jẹ́ olùbásọ̀rọ̀, ṣùgbọ́n kò sí ẹ̀rọ kan nínú àwọn tiwọn tí ó dáhùn. Ìránṣẹ́ á gba ọ̀nà nígbà tí ọ̀kan nínú àwọn ẹ̀rọ wọn bá padà wà lórí ayélujára.",
     "unresolvable": "Àmì-ìdánimọ̀ yẹn kò yanjú sí olùbásọ̀rọ̀ kankan.",
-    "not_a_contact": "Wọn kì í ṣe olùbásọ̀rọ̀ níbí: kò sí ìyọ̀ǹda tí ó ṣì ń ṣiṣẹ́ tí ó dárúkọ wọn."
+    "not_a_contact": "Wọn kì í ṣe olùbásọ̀rọ̀ níbí: kò sí ìyọ̀ǹda tí ó ṣì ń ṣiṣẹ́ tí ó dárúkọ wọn.",
+    "not_reachable_without_code": "Ìdánimọ̀ yìí kò lè dé wá láìsí kóòdù."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Fáìlì kò lè jẹ́ òfo.",
     "not_found": "Fáìlì yẹn kò sí nínú yàrá yìí.",
     "withdrawn": "A ti yọ fáìlì yẹn kúrò."
-  }
+  },
+  "call_room_has_no_key": "Àwọn ìpè nínú àwọn yàrá ìlú gbangba ń dúró de àmójútó.",
+  "files_chunked_not_served": "Àwọn fáìlì tí ó tóbi ju 1 MB lọ kò tíì lè ránṣẹ́ síi."
 }

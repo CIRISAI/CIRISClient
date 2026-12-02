@@ -96,6 +96,19 @@ data class InboxInvite(
     @SerialName("group_name") val groupName: String? = null,
     /** A two-person chat's invitation; answered by opening the chat (CSD-091), not here. */
     @SerialName("is_pair_room") val isPairRoom: Boolean = false,
+    /**
+     * A pair invitation that lost the both-opened race (CIRISServer 0.6 d6314573):
+     * each person founded a room before the other's invitation arrived, and the
+     * nodes settled on the other room. Nothing is left to accept; the person is
+     * already seated, or about to be, in the room that won.
+     */
+    val superseded: Boolean = false,
+    /**
+     * 0.6 (CIRISServer d05e8183): the opener's PERSON key on a pair room's
+     * invitation. `proposer_key_id` is their room key there, so a 0.6 pair
+     * invitation is matched to a contact by this, not by the proposer.
+     */
+    @SerialName("chat_with") val chatWith: String? = null,
     val role: String? = null,
     @SerialName("proposer_key_id") val proposerKeyId: String = "",
     @SerialName("proposed_at") val proposedAt: String? = null,

@@ -101,6 +101,21 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
+    fun a_06_node_that_does_not_serve_requests_draws_nothing() {
+        // CIRISServer 0.6, persist 62: the consent read is not there yet.
+        val body = """{"error":"contacts.awaits_persist: the 0.5 consent-grant read (PersistLens) is not in persist 62","reason_id":"contacts.store_unavailable"}"""
+        val vm = loaded(FakeRequests(readError = NodeRefusal.fromBody(503, body)))
+        assertEquals(ContactRequestsRead.NotOnThisNode, vm.read.value)
+    }
+
+    @Test
+    fun a_store_fault_without_the_token_is_still_a_failure() {
+        val body = """{"error":"The node could not read its contact records.","reason_id":"contacts.store_unavailable"}"""
+        val vm = loaded(FakeRequests(readError = NodeRefusal.fromBody(503, body)))
+        assertIs<ContactRequestsRead.Failed>(vm.read.value)
+    }
+
+    @Test
     fun a_refusal_with_an_id_is_a_failure_not_an_old_node() {
         val vm = loaded(FakeRequests(readError = NodeRefusal("auth.owner_session_required", "owner only", 403)))
         val failed = assertIs<ContactRequestsRead.Failed>(vm.read.value)

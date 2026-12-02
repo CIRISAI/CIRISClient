@@ -179,6 +179,9 @@ fun InteractScreen(
     val inputText by viewModel.inputText.collectAsState()
     val isConnected by viewModel.isConnected.collectAsState()
     val agentStatus by viewModel.agentStatus.collectAsState()
+    val runtimeHold by viewModel.runtimeHold.collectAsState()
+    val runtimeRefusal by viewModel.runtimeRefusal.collectAsState()
+    LaunchedEffect(isConnected) { if (isConnected) viewModel.refreshRuntimeHold() }
     val isSending by viewModel.isSending.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
@@ -437,7 +440,9 @@ fun InteractScreen(
                 trustStatus = trustStatus,
                 walletStatus = walletStatus,
                 onShutdown = { viewModel.shutdown(emergency = false) },
-                onEmergencyStop = { viewModel.shutdown(emergency = true) },
+                runtimeHold = runtimeHold,
+                onPause = viewModel::pauseAgent,
+                onResume = viewModel::resumeAgent,
                 onWalletClick = onOpenWalletPage,
                 onTrustShieldClick = onOpenTrustPage,
                 onCreditsClick = onOpenBilling,
@@ -447,6 +452,29 @@ fun InteractScreen(
                 onSessionsClick = onOpenSessions,
                 theme = theme
             )
+
+            // What the pause is, said with it (CSD-010): the agent holds its
+            // work, messages wait, and a restart of the agent resumes it. The
+            // screen never says it stays paused until the person resumes it,
+            // because today it does not.
+            val runtimeNote = when {
+                runtimeRefusal != null -> localizedString(
+                    if (runtimeRefusal!!.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused",
+                    "reason", runtimeRefusal!!.reason,
+                )
+                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> localizedString("mobile.interact_paused_note")
+                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> localizedString("mobile.interact_runtime_unreadable")
+                else -> null
+            }
+            runtimeNote?.let { note ->
+                Text(
+                    note,
+                    fontSize = 12.sp,
+                    color = theme.textSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testable("state_interact_runtime", note),
+                )
+            }
 
             // THE DOOR, NOT JUST THE SIGN. sessionExpired is TokenManager's own
             // conclusion that only a person can renew the SESSION; the send
@@ -839,7 +867,9 @@ private fun EnhancedStatusBar(
     trustStatus: TrustStatus,
     walletStatus: WalletStatus,
     onShutdown: () -> Unit,
-    onEmergencyStop: () -> Unit,
+    runtimeHold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onWalletClick: () -> Unit,
     onTrustShieldClick: () -> Unit,
     onCreditsClick: () -> Unit,
@@ -917,17 +947,33 @@ private fun EnhancedStatusBar(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
-            Button(
-                onClick = onEmergencyStop,
-                modifier = Modifier
-                    .height(26.dp)
-                    .testableClickable("btn_emergency_stop") { onEmergencyStop() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFEF4444)
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) {
-                Text(localizedString("mobile.interact_stop"), fontSize = 9.sp, color = Color.White)
+            // The stop is a PAUSE (CSD-010): one step, no confirm, and its way
+            // back is this same button while paused. A sign-in that may not read
+            // the runtime is offered neither press. The tag keeps its old name
+            // for the pause so existing flows still find the brake.
+            when (runtimeHold) {
+                ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> Unit
+                ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> Button(
+                    onClick = onResume,
+                    modifier = Modifier
+                        .height(26.dp)
+                        .testableClickable("btn_interact_resume") { onResume() },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(localizedString("mobile.runtime_resume"), fontSize = 9.sp)
+                }
+                else -> Button(
+                    onClick = onPause,
+                    modifier = Modifier
+                        .height(26.dp)
+                        .testableClickable("btn_emergency_stop") { onPause() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(localizedString("mobile.interact_stop"), fontSize = 9.sp, color = Color.White)
+                }
             }
         }
     }

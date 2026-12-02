@@ -2836,6 +2836,7 @@
     "call_mute": "Stummschalten",
     "call_unmute": "Stummschaltung aufheben",
     "call_leave": "Verlassen",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "Video ist auf diesem Gerät noch nicht verfügbar, daher ist dies ein Sprachanruf. Sie sehen weiterhin das Video der anderen, sofern es angezeigt werden kann.",
     "call_someones_screen": "Bildschirm von {who}",
     "call_camera_off": "Kamera aus",
@@ -6149,6 +6150,7 @@
     "message_size": "Diese Nachricht ist zu lang.",
     "room_keys_unavailable": "Dieser Knoten hat derzeit keine Raumschlüssel.",
     "write_failed": "Die Nachricht konnte nicht gespeichert werden.",
+    "with_self": "Sie können keinen Chat mit sich selbst starten.",
     "state": {
       "ready": "Ende-zu-Ende-verschlüsselt.",
       "awaiting_peer": "Warten darauf, dass die andere Person diesem Chat beitritt. Sie sieht Ihre Einladung, sobald ihr Gerät das nächste Mal synchronisiert, und Ihre Nachrichten werden gesendet, sobald sie beigetreten ist.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Wir können die Person noch nicht finden. Bitten Sie sie um ihren Kontaktcode und fügen Sie diesen stattdessen ein: Ein Kontaktcode funktioniert auch, bevor ihre Daten dieses Gerät erreichen.",
     "unreachable": "Die Person ist ein Kontakt, aber keines ihrer Geräte hat geantwortet. Nachrichten werden zugestellt, sobald eines ihrer Geräte wieder online ist.",
     "unresolvable": "Diese Kennung lässt sich keinem Kontakt zuordnen.",
-    "not_a_contact": "Diese Person ist hier kein Kontakt: Keine aktive Einwilligung nennt sie."
+    "not_a_contact": "Diese Person ist hier kein Kontakt: Keine aktive Einwilligung nennt sie.",
+    "not_reachable_without_code": "Diese Identität ist ohne einen Code nicht erreichbar."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Eine Datei darf nicht leer sein.",
     "not_found": "Diese Datei befindet sich nicht in diesem Raum.",
     "withdrawn": "Diese Datei wurde zurückgezogen."
-  }
+  },
+  "call_room_has_no_key": "Anrufe in öffentlichen Räumen warten auf Moderation.",
+  "files_chunked_not_served": "Dateien, die größer als 1 MB sind, können noch nicht gesendet werden."
 }

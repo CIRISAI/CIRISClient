@@ -308,7 +308,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = peer.aliasOverride ?: (peer.keyId.take(12) + "…"),
+                        text = peer.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(peer.keyId),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,

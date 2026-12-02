@@ -1197,6 +1197,7 @@
     "call_mute": "Zima Sauti",
     "call_unmute": "Washa Sauti",
     "call_leave": "Ondoka",
+    "call_chat": "Gumzo",
     "call_video_unavailable_here": "Video haipatikani kwenye kifaa hiki bado, hivyo hii ni simu ya sauti. Bado utaona video za wengine pale inapoweza kuonyeshwa.",
     "call_someones_screen": "Skrini ya {who}",
     "call_camera_off": "Kamera imezimwa",
@@ -6149,6 +6150,7 @@
     "message_size": "Ujumbe huo ni mrefu mno.",
     "room_keys_unavailable": "Nodi hii haina funguo za chumba kwa sasa.",
     "write_failed": "Ujumbe haukuweza kuhifadhiwa.",
+    "with_self": "Huwezi kuanzisha gumzo na wewe mwenyewe.",
     "state": {
       "ready": "Imesimbwa kutoka mwanzo hadi mwisho.",
       "awaiting_peer": "Inasubiri wajiunge na gumzo hili. Watauona mwaliko wako wakati kifaa chao kitakaposawazishwa tena, na jumbe zako zitatumwa mara watakapofanya hivyo.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Bado hatuwezi kumpata. Mwombe msimbo wake wa mawasiliano na ubandike huo badala yake: msimbo wa mawasiliano hufanya kazi hata kabla maelezo yake hayajafika kwenye kifaa hiki.",
     "unreachable": "Yeye ni anwani, lakini hakuna kifaa chake kilichojibu. Jumbe hupita pindi kifaa chake kimoja kitakaporudi mtandaoni.",
     "unresolvable": "Kitambulisho hicho hakipatikani kama anwani.",
-    "not_a_contact": "Sio mwasiliani hapa: hakuna ruhusa ya idhini inayotumika inayowataja."
+    "not_a_contact": "Sio mwasiliani hapa: hakuna ruhusa ya idhini inayotumika inayowataja.",
+    "not_reachable_without_code": "Utambulisho huu hauwezi kufikiwa bila msimbo."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Faili haliwezi kuwa tupu.",
     "not_found": "Faili hilo halipo kwenye chumba hiki.",
     "withdrawn": "Faili hilo limeondolewa."
-  }
+  },
+  "call_room_has_no_key": "Simu katika vyumba vya jamii hungoja usimamizi.",
+  "files_chunked_not_served": "Faili zenye ukubwa zaidi ya 1 MB haziwezi kutumwa bado."
 }

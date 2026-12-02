@@ -4539,6 +4539,7 @@
     "call_mute": "Tắt tiếng",
     "call_unmute": "Bật tiếng",
     "call_leave": "Rời khỏi",
+    "call_chat": "Trò chuyện",
     "call_video_unavailable_here": "Video chưa khả dụng trên thiết bị này, nên đây sẽ là cuộc gọi thoại. Bạn vẫn sẽ thấy video của người khác ở nơi có thể hiển thị được.",
     "call_someones_screen": "Màn hình của {who}",
     "call_camera_off": "Camera tắt",
@@ -6149,6 +6150,7 @@
     "message_size": "Tin nhắn đó quá dài.",
     "room_keys_unavailable": "Nút này hiện không có khóa phòng nào.",
     "write_failed": "Không thể lưu tin nhắn.",
+    "with_self": "Bạn không thể bắt đầu cuộc trò chuyện với chính mình.",
     "state": {
       "ready": "Được mã hóa đầu cuối.",
       "awaiting_peer": "Đang chờ họ tham gia cuộc trò chuyện này. Họ sẽ thấy lời mời của bạn khi thiết bị của họ đồng bộ lần tiếp theo, và tin nhắn của bạn sẽ được gửi ngay khi điều đó xảy ra.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Chúng tôi chưa thể tìm thấy họ. Hãy xin họ mã liên hệ của họ và dán mã đó thay vào: mã liên hệ vẫn hoạt động ngay cả trước khi thông tin của họ đến được thiết bị này.",
     "unreachable": "Họ là một liên hệ, nhưng không có thiết bị nào của họ phản hồi. Tin nhắn sẽ được gửi khi một trong các thiết bị của họ trực tuyến trở lại.",
     "unresolvable": "Định danh đó không phân giải được thành một liên hệ.",
-    "not_a_contact": "Họ không phải là liên hệ ở đây: không có quyền đồng ý nào đang có hiệu lực nêu tên họ."
+    "not_a_contact": "Họ không phải là liên hệ ở đây: không có quyền đồng ý nào đang có hiệu lực nêu tên họ.",
+    "not_reachable_without_code": "Danh tính này không thể tiếp cận nếu không có mã."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Tệp không thể trống.",
     "not_found": "Tệp đó không có trong phòng này.",
     "withdrawn": "Tệp đó đã bị thu hồi."
-  }
+  },
+  "call_room_has_no_key": "Cuộc gọi trong phòng công khai chờ kiểm duyệt.",
+  "files_chunked_not_served": "Tệp lớn hơn 1 MB chưa thể được gửi đi."
 }

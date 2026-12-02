@@ -4539,6 +4539,7 @@
     "call_mute": "静音",
     "call_unmute": "取消静音",
     "call_leave": "离开",
+    "call_chat": "聊天",
     "call_video_unavailable_here": "此设备尚不支持视频，因此此次通话将为语音通话。在可以显示的地方，您仍可看到其他人的视频。",
     "call_someones_screen": "{who}的屏幕",
     "call_camera_off": "摄像头已关闭",
@@ -6149,6 +6150,7 @@
     "message_size": "该消息过长。",
     "room_keys_unavailable": "此节点当前没有任何房间密钥。",
     "write_failed": "该消息无法保存。",
+    "with_self": "您不能与自己开始聊天。",
     "state": {
       "ready": "端到端加密。",
       "awaiting_peer": "正在等待对方加入此聊天。对方设备下次同步时将会看到您的邀请，届时您的消息才会发送。",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "我们目前找不到对方。请向对方索取联系人代码并改为粘贴该代码：即使对方的信息尚未到达此设备，联系人代码也同样有效。",
     "unreachable": "对方是您的联系人，但其所有设备均未响应。待其任一设备重新上线后，消息即可送达。",
     "unresolvable": "该标识符无法解析为联系人。",
-    "not_a_contact": "对方在此并非联系人：没有任何有效的同意授权指名对方。"
+    "not_a_contact": "对方在此并非联系人：没有任何有效的同意授权指名对方。",
+    "not_reachable_without_code": "若没有代码，此身份将无法联系。"
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "文件不能为空。",
     "not_found": "该文件不在此房间中。",
     "withdrawn": "该文件已被撤回。"
-  }
+  },
+  "call_room_has_no_key": "公共房间中的通话需等待审核。",
+  "files_chunked_not_served": "大于 1 MB 的文件尚无法发送。"
 }

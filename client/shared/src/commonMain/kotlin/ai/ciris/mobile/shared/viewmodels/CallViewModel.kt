@@ -188,6 +188,8 @@ class CallViewModel(
     private var camera: ai.ciris.mobile.shared.calls.media.CallVideo? = null
     /** The codec this device's camera is being sent in, or null when it is not sending. */
     private var videoCodec: Int? = null
+    /** The camera's codec token (`av1`, `h264`, …) while it sends, for the call's stats. */
+    private var videoCodecName: String? = null
     /** The last try found no camera or no encoder. It is not tried again until something changes. */
     private var cameraFailed = false
     private val videoLock = Mutex()
@@ -217,6 +219,13 @@ class CallViewModel(
     private val _videoUnavailable = MutableStateFlow(false)
     val videoUnavailable: StateFlow<Boolean> = _videoUnavailable.asStateFlow()
     private var sink: MeasuringSink? = null
+
+    /** What this device measured since the last stats post (CIRISServer 0.6 `…/call/stats`). */
+    private val stats = ai.ciris.mobile.shared.calls.CallStatsWindow { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() }
+    private var statsJob: kotlinx.coroutines.Job? = null
+    /** The node has no stats route: not asked again in this call. */
+    @kotlin.concurrent.Volatile
+    private var statsNotServed = false
 
     /**
      * True when someone's H.264 video arrived and this device has H.264 turned
@@ -255,6 +264,7 @@ class CallViewModel(
                 starting = true
                 startAudio()
                 videoLock.withLock { startReceiving() }
+                startStats()
             }
             if (s is CallState.InCall) {
                 s.departed.keys.forEach { audio?.forget(it) }
@@ -264,6 +274,7 @@ class CallViewModel(
                 videoLock.withLock { syncCamera() }
             }
             if (s is CallState.Left || s is CallState.Refused) {
+                statsJob?.cancel(); statsJob = null
                 stopAudio()
                 videoLock.withLock { stopCamera(); cameraFailed = false }
             }
@@ -301,7 +312,7 @@ class CallViewModel(
         _cameraOff.value = value
         camera?.cameraOff = value // no frame after this one; releasing the camera follows
         if (!value) cameraFailed = false // turning it on is asking again
-        scope.launch { videoLock.withLock { syncCamera() } }
+        scope.launch { videoLock.withLock { syncCamera() }; postStats() }
     }
 
     private fun hex(id: ByteArray) = id.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
@@ -314,6 +325,7 @@ class CallViewModel(
             encoder = null,
             scope = scope,
             render = { publisher, streamId, frame ->
+                stats.decodedFrame(frame.width, frame.height)
                 val image = frame.toImageBitmapSafe() ?: return@CallVideo
                 _pictures.value = _pictures.value + (hex(streamId) to Picture(publisher, image))
             },
@@ -360,10 +372,15 @@ class CallViewModel(
         }
         _videoUnavailable.value = false
         videoCodec = encoder.codecId
+        videoCodecName = encoder.codecName
         camera = ai.ciris.mobile.shared.calls.media.CallVideo(
             session = session, source = source, encoder = encoder, scope = scope,
             render = { _, _, _ -> }, receive = false,
-            preview = { frame -> frame.toImageBitmapSafe()?.let { _selfPicture.value = it } },
+            publish = { f -> session.publish(f).also { sent -> if (sent) stats.sent(f.payload.size) } },
+            preview = { frame ->
+                stats.captured(frame.width, frame.height)
+                frame.toImageBitmapSafe()?.let { _selfPicture.value = it }
+            },
             canSend = ::canSendVideo,
         ).also { it.start() }
     }
@@ -386,6 +403,7 @@ class CallViewModel(
         camera?.stop()
         camera = null
         videoCodec = null
+        videoCodecName = null
         _selfPicture.value = null
     }
 
@@ -432,6 +450,38 @@ class CallViewModel(
     fun setMuted(value: Boolean) {
         _muted.value = value
         audio?.muted = value
+        if (statsJob != null) scope.launch { postStats() }
+    }
+
+    /** Every [CallStatsWindow.PERIOD_MS] while in the call, so the node's log holds what this device saw. */
+    private fun startStats() {
+        if (statsJob != null || statsNotServed) return
+        stats.take(null, false, false, false) // a fresh window from the call's start
+        statsJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.CallStatsWindow.PERIOD_MS)
+                if (!postStats()) break
+            }
+        }
+    }
+
+    /** One stats post; false once the node says it has no such route. */
+    private suspend fun postStats(): Boolean {
+        if (statsNotServed || state.value !is CallState.InCall) return !statsNotServed
+        val sending = camera != null && !_cameraOff.value
+        val reading = stats.take(
+            codec = if (sending) videoCodecName else if (audio != null) "opus" else null,
+            cameraOn = sending,
+            micOn = audio != null && !_muted.value,
+            sending = sending,
+        )
+        val answer = transportRef.postStats(room, reading)
+        if (answer == ai.ciris.mobile.shared.calls.StatsAnswer.NOT_SERVED) {
+            statsNotServed = true
+            PlatformLogger.i(CALL_LOG_TAG, "[stats] this node has no call stats route; not posting in this call")
+            return false
+        }
+        return true
     }
 
     /** What has been heard from [member]: frames and pitch, for the screen's test tags. */
@@ -471,6 +521,7 @@ class CallViewModel(
     /** A new stream after leaving: rejoining is never the old stream resumed. */
     fun rejoin() {
         starting = false
+        statsNotServed = false
         session.join(wantsVideo, wantsAlert) { relayForJoin() }
     }
 

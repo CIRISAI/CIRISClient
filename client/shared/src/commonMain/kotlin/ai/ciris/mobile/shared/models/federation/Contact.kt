@@ -84,6 +84,13 @@ data class Contact(
     val lastHeardAt: String? = null,
     /** Not heard from in 14 days (0.5.245). A label only: nothing is removed for the person. */
     val stale: Boolean? = null,
+    /**
+     * 0.6 (CIRISServer `contacts_chat.rs`): `user` or `node`, the kind of code
+     * the contact was added from. Only a 0.6 row carries it, and a 0.6 row
+     * names no keys (it is a dial-hint record), so its absence of a key is
+     * not [projectionMissing].
+     */
+    val kind: String? = null,
 ) {
     /** [reach] as a state; a word this client does not know reads as [ContactReach.WAITING_TO_REACH] (CSD-005). */
     val reachState: ContactReach? get() = reach?.let { ContactReach.of(it) }
@@ -102,7 +109,7 @@ data class Contact(
      * de-admitted-but-still-consented arm above. Rendered as a warning rather
      * than hidden, because the grant is real and only the human can retract it.
      */
-    val projectionMissing: Boolean get() = pubkeyEd25519Base64.isNullOrBlank()
+    val projectionMissing: Boolean get() = kind == null && pubkeyEd25519Base64.isNullOrBlank()
 }
 
 /** CSD-005 `x_private:contact_reach`. */
@@ -235,6 +242,15 @@ data class AddContactResponse(
     @SerialName("freshly_emitted")
     val freshlyEmitted: Boolean = false,
     /**
+     * 0.6: `user` or `node`. A 0.6 answer says nothing about whether the row
+     * is new, so [freshlyEmitted] is false on every 0.6 add; [readsAsAdded]
+     * does not read that as "already".
+     */
+    val kind: String? = null,
+    /** 0.6 (d05e8183): true when the code named a node not already recorded. */
+    @SerialName("freshly_added")
+    val freshlyAdded: Boolean? = null,
+    /**
      * The narrower grant this add SUPERSEDED, when adding widened one.
      * Omitted when nothing was superseded — absence is the common case, not an
      * error.
@@ -265,6 +281,9 @@ data class AddContactResponse(
      * node as broken. Only an explicitly-returned list that lacks the prefix is
      * a negative answer.
      */
+    /** Say "added" unless the node said this row was already there (0.5 only says so). */
+    val readsAsAdded: Boolean get() = freshlyEmitted || (freshlyAdded ?: (kind != null))
+
     val chatEligible: Boolean
         get() = consentPrefixes.isEmpty() || consentPrefixes.any { it.startsWith(CHAT_PREFIX) }
 

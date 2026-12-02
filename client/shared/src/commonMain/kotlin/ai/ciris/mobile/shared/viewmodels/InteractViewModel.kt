@@ -389,6 +389,56 @@ class InteractViewModel(
     val processingStatus: StateFlow<String> = _processingStatus.asStateFlow()
 
     /**
+     * Whether the agent's runtime is paused (CSD-010). The screen's stop is a
+     * PAUSE, not a shutdown (Eric, 2026-12-02): the agent holds its work at the
+     * next step boundary and resume is on this same surface. Null until the
+     * first read answers; the brake is offered meanwhile.
+     */
+    private val _runtimeHold = MutableStateFlow<RuntimeHold?>(null)
+    val runtimeHold: StateFlow<RuntimeHold?> = _runtimeHold.asStateFlow()
+
+    /** The agent's own words for a pause or resume it declined; null when there is none to show. */
+    private val _runtimeRefusal = MutableStateFlow<RuntimeRefusal?>(null)
+    val runtimeRefusal: StateFlow<RuntimeRefusal?> = _runtimeRefusal.asStateFlow()
+
+    /** `POST /v1/system/runtime/state`. A 403 means this sign-in can neither read nor change it. */
+    fun refreshRuntimeHold() {
+        viewModelScope.launch {
+            try {
+                _runtimeHold.value = RuntimeHold.of(apiClient.getRuntimeState().processorState)
+            } catch (e: Exception) {
+                // Only a refusal of the READ moves the state. A read that merely
+                // failed leaves the last answer standing: a brake must not
+                // vanish because one request timed out.
+                if (RuntimeHold.forbidden(e.message)) _runtimeHold.value = RuntimeHold.UNREADABLE
+                logWarn("refreshRuntimeHold", "runtime state not read: ${e::class.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    /** One step, no confirm: a pause narrows and has a way back (CC 4.5.13). */
+    fun pauseAgent() = runtimeAct(pause = true)
+
+    /** One step. The agent refuses it while an accord halt stands, and says so. */
+    fun resumeAgent() = runtimeAct(pause = false)
+
+    private fun runtimeAct(pause: Boolean) {
+        viewModelScope.launch {
+            _runtimeRefusal.value = null
+            try {
+                val answer = if (pause) apiClient.pauseRuntime() else apiClient.resumeRuntime()
+                _runtimeHold.value = RuntimeHold.of(answer.processorState)
+            } catch (e: Exception) {
+                logWarn("runtimeAct", "pause=$pause declined: ${e::class.simpleName}: ${e.message}")
+                if (RuntimeHold.forbidden(e.message)) _runtimeHold.value = RuntimeHold.UNREADABLE
+                else _runtimeRefusal.value = RuntimeRefusal(pause, e.message.orEmpty())
+            }
+            // The answer's own state is trusted for the button; the read confirms it.
+            refreshRuntimeHold()
+        }
+    }
+
+    /**
      * The agent is shedding new work (503 RESOURCE_SHED, CIRISClient#173):
      * a countdown to the automatic resend, or the resend gave up and the
      * user's text is back in the composer with Retry offered.
@@ -2917,3 +2967,22 @@ class InteractViewModel(
         selectionPollJob?.cancel()
     }
 }
+
+/** What the Interact screen knows of the agent's runtime (CSD-010). */
+enum class RuntimeHold {
+    RUNNING,
+    PAUSED,
+    /** This sign-in may not read or change it (403): neither press is offered. */
+    UNREADABLE;
+
+    companion object {
+        /** `paused` is paused; `active`, `running` and anything else the agent says is not. */
+        fun of(processorState: String?): RuntimeHold =
+            if (processorState?.lowercase() == "paused") PAUSED else RUNNING
+
+        fun forbidden(message: String?): Boolean = message?.contains("403") == true
+    }
+}
+
+/** A pause or resume the agent declined, with its reason as the agent gave it. */
+data class RuntimeRefusal(val ofPause: Boolean, val reason: String)

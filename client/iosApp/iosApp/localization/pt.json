@@ -4517,6 +4517,7 @@
     "call_mute": "Silenciar",
     "call_unmute": "Ativar som",
     "call_leave": "Sair",
+    "call_chat": "Conversa",
     "call_video_unavailable_here": "O vídeo ainda não está disponível neste dispositivo, por isso esta é uma chamada de voz. Você ainda verá o vídeo dos outros onde ele puder ser exibido.",
     "call_someones_screen": "Tela de {who}",
     "call_camera_off": "Câmera desligada",
@@ -6149,6 +6150,7 @@
     "message_size": "Essa mensagem é longa demais.",
     "room_keys_unavailable": "Este nó não tem chaves de sala no momento.",
     "write_failed": "A mensagem não pôde ser salva.",
+    "with_self": "Você não pode iniciar uma conversa consigo mesmo.",
     "state": {
       "ready": "Criptografado de ponta a ponta.",
       "awaiting_peer": "Aguardando a outra pessoa entrar nesta conversa. Ela verá seu convite na próxima sincronização do dispositivo dela, e suas mensagens serão enviadas assim que isso acontecer.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Ainda não conseguimos encontrar essa pessoa. Peça o código de contato dela e cole-o aqui: um código de contato funciona mesmo antes de os dados dela chegarem a este dispositivo.",
     "unreachable": "Essa pessoa é um contato, mas nenhum dos dispositivos dela respondeu. As mensagens chegam quando um dos dispositivos dela estiver online novamente.",
     "unresolvable": "Esse identificador não corresponde a nenhum contacto.",
-    "not_a_contact": "Essa pessoa não é um contato aqui: nenhuma concessão de consentimento ativa a menciona."
+    "not_a_contact": "Essa pessoa não é um contato aqui: nenhuma concessão de consentimento ativa a menciona.",
+    "not_reachable_without_code": "Esta identidade não está acessível sem um código."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Um arquivo não pode estar vazio.",
     "not_found": "Esse arquivo não está nesta sala.",
     "withdrawn": "Esse arquivo foi retirado."
-  }
+  },
+  "call_room_has_no_key": "As chamadas em salas públicas aguardam moderação.",
+  "files_chunked_not_served": "Arquivos maiores que 1 MB ainda não podem ser enviados."
 }

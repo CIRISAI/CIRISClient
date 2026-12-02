@@ -4566,6 +4566,7 @@
     "call_mute": "Silenzia",
     "call_unmute": "Riattiva audio",
     "call_leave": "Esci",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "Il video non è ancora disponibile su questo dispositivo, quindi questa sarà una chiamata vocale. Potrai comunque vedere il video degli altri dove può essere mostrato.",
     "call_someones_screen": "Schermo di {who}",
     "call_camera_off": "Fotocamera spenta",
@@ -6149,6 +6150,7 @@
     "message_size": "Quel messaggio è troppo lungo.",
     "room_keys_unavailable": "Questo nodo non ha chiavi di stanza in questo momento.",
     "write_failed": "Non è stato possibile salvare il messaggio.",
+    "with_self": "Non puoi avviare una chat con te stesso.",
     "state": {
       "ready": "Crittografia end-to-end.",
       "awaiting_peer": "In attesa che si unisca a questa chat. Vedrà il tuo invito quando il suo dispositivo si sincronizzerà la prossima volta, e i tuoi messaggi verranno inviati non appena lo farà.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Non riusciamo ancora a trovarli. Chiedigli il loro codice di contatto e incolla quello al suo posto: un codice di contatto funziona anche prima che i loro dati raggiungano questo dispositivo.",
     "unreachable": "Sono un tuo contatto, ma nessuno dei loro dispositivi ha risposto. I messaggi arrivano quando uno dei loro dispositivi torna online.",
     "unresolvable": "Quell'identificatore non corrisponde a nessun contatto.",
-    "not_a_contact": "Non è un contatto qui: nessun consenso concesso attivo lo nomina."
+    "not_a_contact": "Non è un contatto qui: nessun consenso concesso attivo lo nomina.",
+    "not_reachable_without_code": "Questa identità non è raggiungibile senza un codice."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Un file non può essere vuoto.",
     "not_found": "Quel file non è in questa stanza.",
     "withdrawn": "Quel file è stato ritirato."
-  }
+  },
+  "call_room_has_no_key": "Le chiamate nelle stanze pubbliche attendono la moderazione.",
+  "files_chunked_not_served": "I file più grandi di 1 MB non possono ancora essere inviati."
 }

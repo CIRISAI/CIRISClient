@@ -24,7 +24,18 @@ sealed interface Formatted {
 
 /** `abcd1234…wxyz` — the mono short form of a key id; the full id is always a tap away. */
 fun shortKey(keyId: String, head: Int = 8, tail: Int = 4): String =
-    if (keyId.length <= head + tail + 1) keyId else keyId.take(head) + "…" + keyId.takeLast(tail)
+    keyBody(keyId).let { if (it.length <= head + tail + 1) it else it.take(head) + "…" + it.takeLast(tail) }
+
+/**
+ * A key id without its scheme. On 0.6 every key id is
+ * `urn:ietf:params:oauth:ckt:sha-256:<43 characters>`, so the first characters
+ * of the whole id are the same for everyone: a short form is cut from the part
+ * after the last colon. A 0.5 id has no colon and is returned as it is.
+ */
+fun keyBody(keyId: String): String = if (keyId.startsWith("urn:")) keyId.substringAfterLast(':') else keyId
+
+/** The head of a key id as a stand-in name where the person has given none: `AbCdEf123456…`. */
+fun keyLabel(keyId: String, head: Int = 12): String = keyBody(keyId).let { if (it.length <= head) it else it.take(head) + "…" }
 
 /**
  * The 7→5 fold documented on [CohortScope]: a wire `cohort_scope` to the circle that shows it.

@@ -4475,6 +4475,7 @@
     "call_mute": "Silenciar",
     "call_unmute": "Activar sonido",
     "call_leave": "Salir",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "El video todavía no está disponible en este dispositivo, así que esta es una llamada de voz. Aun así, podrás ver el video de los demás donde se pueda mostrar.",
     "call_someones_screen": "Pantalla de {who}",
     "call_camera_off": "Cámara desactivada",
@@ -6149,6 +6150,7 @@
     "message_size": "Ese mensaje es demasiado largo.",
     "room_keys_unavailable": "Este nodo no tiene claves de sala en este momento.",
     "write_failed": "No se pudo guardar el mensaje.",
+    "with_self": "No puedes iniciar un chat contigo mismo.",
     "state": {
       "ready": "Cifrado de extremo a extremo.",
       "awaiting_peer": "Esperando a que se unan a este chat. Verán tu invitación la próxima vez que su dispositivo se sincronice, y tus mensajes se enviarán en cuanto lo hagan.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Todavía no podemos encontrarlos. Pídeles su código de contacto y pégalo en su lugar: un código de contacto funciona incluso antes de que sus datos lleguen a este dispositivo.",
     "unreachable": "Es un contacto, pero ninguno de sus dispositivos respondió. Los mensajes llegarán cuando uno de sus dispositivos vuelva a estar en línea.",
     "unresolvable": "Ese identificador no corresponde a ningún contacto.",
-    "not_a_contact": "No es un contacto aquí: ningún consentimiento otorgado vigente lo nombra."
+    "not_a_contact": "No es un contacto aquí: ningún consentimiento otorgado vigente lo nombra.",
+    "not_reachable_without_code": "Esta identidad no es alcanzable sin un código."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Un archivo no puede estar vacío.",
     "not_found": "Ese archivo no está en esta sala.",
     "withdrawn": "Ese archivo fue retirado."
-  }
+  },
+  "call_room_has_no_key": "Las llamadas en salas públicas esperan moderación.",
+  "files_chunked_not_served": "Los archivos de más de 1 MB todavía no se pueden enviar."
 }

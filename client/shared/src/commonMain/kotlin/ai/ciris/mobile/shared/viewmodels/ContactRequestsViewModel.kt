@@ -114,6 +114,12 @@ class ContactRequestsViewModel(
             PlatformLogger.w(TAG, "[load] ${(x as? NodeRefusal)?.reasonId ?: x.message}")
             when {
                 isInviteRouteMissing(x) -> ContactRequestsRead.NotOnThisNode
+                // 0.6 does not serve requests yet: a 503 whose words name
+                // `awaits_persist` (CIRISServer 0.6, persist 62 has no consent
+                // read). That is a route not offered, not a node fault.
+                x is NodeRefusal && x.statusCode == 503 &&
+                    ((x.reasonId ?: "") + " " + (x.detail ?: "")).contains("awaits_persist") ->
+                    ContactRequestsRead.NotOnThisNode
                 // A failed poll keeps the rows it has; the error state is for a first read.
                 before is ContactRequestsRead.Loaded -> before
                 x is NodeRefusal -> ContactRequestsRead.Failed(x, x.detail)

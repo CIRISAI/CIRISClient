@@ -1541,6 +1541,7 @@
     "call_mute": "Couper le micro",
     "call_unmute": "Activer le micro",
     "call_leave": "Quitter",
+    "call_chat": "Discussion",
     "call_video_unavailable_here": "La vidéo n'est pas encore disponible sur cet appareil ; il s'agit donc d'un appel vocal. Vous verrez tout de même la vidéo des autres participants là où elle peut être affichée.",
     "call_someones_screen": "Écran de {who}",
     "call_camera_off": "Caméra désactivée",
@@ -6149,6 +6150,7 @@
     "message_size": "Ce message est trop long.",
     "room_keys_unavailable": "Ce nœud n'a pas de clés de salon pour le moment.",
     "write_failed": "Le message n'a pas pu être enregistré.",
+    "with_self": "Vous ne pouvez pas démarrer une discussion avec vous-même.",
     "state": {
       "ready": "Chiffré de bout en bout.",
       "awaiting_peer": "En attente qu'ils rejoignent cette discussion. Ils verront votre invitation lors de la prochaine synchronisation de leur appareil, et vos messages seront envoyés une fois qu'ils l'auront fait.",
@@ -6176,7 +6178,8 @@
     "unknown_fed_id": "Nous ne pouvons pas encore les trouver. Demandez-leur leur code de contact et collez-le à la place : un code de contact fonctionne même avant que leurs informations n'arrivent sur cet appareil.",
     "unreachable": "C'est un contact, mais aucun de ses appareils n'a répondu. Les messages passeront dès qu'un de ses appareils sera de nouveau en ligne.",
     "unresolvable": "Cet identifiant ne correspond à aucun contact.",
-    "not_a_contact": "Cette personne n'est pas un contact ici : aucune autorisation de consentement active ne la nomme."
+    "not_a_contact": "Cette personne n'est pas un contact ici : aucune autorisation de consentement active ne la nomme.",
+    "not_reachable_without_code": "Cette identité n'est pas accessible sans code."
   },
   "ceg": {
     "envelope": {
@@ -6713,5 +6716,7 @@
     "empty": "Un fichier ne peut pas être vide.",
     "not_found": "Ce fichier n'est pas dans ce salon.",
     "withdrawn": "Ce fichier a été retiré."
-  }
+  },
+  "call_room_has_no_key": "Les appels dans les salons publics attendent la modération.",
+  "files_chunked_not_served": "Les fichiers de plus de 1 Mo ne peuvent pas encore être envoyés."
 }

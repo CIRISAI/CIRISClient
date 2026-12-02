@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,6 +67,11 @@ fun CallScreen(
     call: ai.ciris.mobile.shared.viewmodels.CallViewModel? = null,
     /** Names a person key from this device's contacts; null when they are not a contact. */
     nameOf: (String) -> String? = { null },
+    /**
+     * The room's own chat, messages and files, shown with the call (CSD-091 in
+     * CSD-134); `onClose` hides it. Null leaves the call without one.
+     */
+    chat: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 ) {
     val media = rememberCallMediaPlatform()
     var state by remember { mutableStateOf<CallPermissionState?>(null) }
@@ -93,8 +100,20 @@ fun CallScreen(
 
     val inCall = call?.state?.collectAsState()?.value is ai.ciris.mobile.shared.calls.CallState.InCall &&
         state is CallPermissionState.Ready
+    val compact = LocalIsCompactWindow.current
+    // Beside the call on a wide window, from the start; over it on a phone, when asked for.
+    var chatOpen by remember(compact) { mutableStateOf(!compact) }
+    val chatShown = chat != null && inCall && chatOpen
     Scaffold(
-        bottomBar = { if (inCall && call != null) CallControls(call, onBack) },
+        bottomBar = {
+            if (inCall && call != null) {
+                CallControls(
+                    call, onBack,
+                    chatOpen = if (chat != null) chatShown else null,
+                    onChat = { chatOpen = !chatOpen },
+                )
+            }
+        },
         topBar = {
             ScreenTopBar(
                 title = { Text(roomLabel.ifBlank { localizedString("mobile.call_title") }) },
@@ -111,8 +130,12 @@ fun CallScreen(
             )
         },
     ) { padding ->
+      // The call is never taken out of composition to show the chat: its join
+      // runs from a LaunchedEffect, and leaving composition would join again.
+      Row(Modifier.fillMaxSize().padding(padding)) {
+       androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxHeight()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(16.dp)
                 .verticalScroll(rememberScrollState()).testable("call_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -174,6 +197,20 @@ fun CallScreen(
             CallSaveState()
             remember { ai.ciris.mobile.shared.calls.media.h264Download() }?.let { H264Control(it, call) }
         }
+        if (chatShown && compact && chat != null) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize().testable("card_call_chat", "over"),
+                color = MaterialTheme.colorScheme.background,
+            ) { chat { chatOpen = false } }
+        }
+       }
+        if (chatShown && !compact && chat != null) {
+            androidx.compose.material3.VerticalDivider()
+            androidx.compose.foundation.layout.Box(
+                Modifier.width(420.dp).fillMaxHeight().testable("card_call_chat", "beside"),
+            ) { chat { chatOpen = false } }
+        }
+      }
     }
 }
 
@@ -554,7 +591,13 @@ private fun LiveCall(
  * out of reach behind extra tiles).
  */
 @Composable
-private fun CallControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, onBack: () -> Unit) {
+private fun CallControls(
+    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
+    onBack: () -> Unit,
+    /** Whether the room's chat is showing; null where the call has no chat to show. */
+    chatOpen: Boolean? = null,
+    onChat: () -> Unit = {},
+) {
     val muted by call.muted.collectAsState()
     val videoUnavailable by call.videoUnavailable.collectAsState()
     val cameraOff by call.cameraOff.collectAsState()
@@ -573,6 +616,12 @@ private fun CallControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, 
                 onClick = { call.setMuted(!muted) },
                 modifier = Modifier.weight(1f).testableClickable("btn_call_mute") { call.setMuted(!muted) },
             ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
+            if (chatOpen != null) {
+                OutlinedButton(
+                    onClick = onChat,
+                    modifier = Modifier.weight(1f).testableClickable("btn_call_chat") { onChat() },
+                ) { Text(localizedString(if (chatOpen) "mobile.common_close" else "mobile.call_chat")) }
+            }
             Button(
                 onClick = { call.leave(); onBack() },
                 modifier = Modifier.weight(1f).testableClickable("btn_call_leave") { call.leave(); onBack() },

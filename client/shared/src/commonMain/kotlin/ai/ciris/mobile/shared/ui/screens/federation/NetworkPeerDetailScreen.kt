@@ -284,7 +284,7 @@ private fun PeerHeader(peer: LocalPeerState) {
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = peer.aliasOverride ?: (peer.keyId.take(12) + "…"),
+                        text = peer.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(peer.keyId),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
