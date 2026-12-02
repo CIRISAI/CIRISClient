@@ -151,8 +151,9 @@ screen being two; `state_call_alone` while nobody else is there; `btn_call_mute`
 in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
-`txt_call_audio_unavailable`. Leaving the screen, or the app going to the background,
-leaves the call.
+`txt_call_audio_unavailable`. Today, leaving the screen leaves the call; §2.3 replaces
+that with a call bar that stays on screen. The app going to the background leaves the
+call in both.
 
 **Capture and codecs.** Audio is Opus on every platform. Video:
 
@@ -686,6 +687,72 @@ acts:
   and their label is not a tag.
 
 
+### 2.3 The call and the rest of the app: chat beside it, and moving between rooms
+
+**Status:** design, decided in outline by Eric (2026-12-02: "the text/file chat accessible
+in the call screen"; "all your rooms you can jump around to"). The chat with the call is
+written in Kotlin and not yet merged. The call bar and the room list are not built. Each
+is a `csd:code_gaps` entry below. `csd:view`, `csd:acts` and the model (§2.2) describe the
+screen as built and gain these instances in the commit that builds them.
+
+**The one rule everything here follows.** A call is never out of sight. While this device
+is in a call, something on screen says so, on every screen: which room, who is in it,
+whether the microphone and camera are on, and Leave. This keeps the promise "a call never
+runs on unseen" and drops the stricter reading of it, that the call needs the whole screen.
+
+**What a person can count on.**
+
+| | |
+|---|---|
+| One call at a time | A device is in at most one call. A call belongs to one room |
+| Looking is not joining | Opening a room never joins its call. A room with a live call says how many are in it and offers Join. Nothing connects a microphone until the person presses Join, Voice or Video |
+| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window, over it on a phone |
+| You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
+| The bar is the call | The call bar shows the room, the number of people, and three controls with words on them: Mute, Camera, Leave. It is on every screen while in a call and cannot be dismissed without leaving |
+| A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
+| The background still ends it | The app going to the background leaves the call, as in §2. The bar is for moving inside the app, not for a call that runs with the app closed |
+
+**Layout.**
+
+* **Wide window, three parts:** rooms on the left, the open room's chat in the middle, the
+  call on the right. Choosing a room on the left changes the middle only. When the open
+  room is the call's room, the middle is that room's chat (this is the part that is built).
+* **Phone, one part at a time:** the call bar sits above the bottom navigation on every
+  screen. The call screen has Chat in its controls; the chat opens over the call and Close
+  returns to it.
+
+**The room list while in a call.** One list, not a tree. The room this device is in a call
+with is first and marked. Then rooms with a live call, each with its count and Join. Then
+the rest by newest message, each with its unread count. There are no separate "voice"
+rooms: every private room has one chat and may have one call.
+
+**Why not copy the usual group-chat layout.** In the common layout a person is "in voice"
+in a channel that is a different thing from the text channel beside it, the indicator that
+they are connected is small and in a corner, and looking at a channel and being heard in
+it are easy to mix up. Here a room is one thing; being in a call is a bar across the
+screen with the room's name on it; and joining is always a button the person pressed.
+
+**What is built (not merged, branch `feat/v62-day1-files`).** `btn_call_chat` in the call's
+controls, shown while in a call; it reads Chat, and Close while the chat is open.
+`card_call_chat` holds the room's own chat screen (CSD-091), keyed `beside` on a wide
+window, where it is open from the start, and `over` on a phone. The call's tiles stay
+composed underneath, so opening the chat never rejoins. Inside the call, the chat has no
+Call action and no jump to Moderation, since both would leave the call screen, which today
+ends the call. Those come back with the call bar.
+
+**Rows.** None of this writes a row. Moving between rooms, opening the chat and showing the
+bar are local. Leaving one call to join another is an exit followed by a join: the join is
+confirmed or not exactly as §2.2 says for any join.
+
+**Open, with who decides.**
+
+| Question | Who |
+|---|---|
+| Camera while the person is on another screen: keep sending with the bar saying "Camera on" (recommended: the others do not lose the picture, and the bar is the notice), or stop it until they come back | Eric |
+| A small moving picture of the call on other screens (wide windows), or the bar only (recommended for v1: bar only) | Eric |
+| Whether the bar follows the person out of the room's circle (into Just me, Files, Settings) or only across rooms (recommended: everywhere, or the rule above has an exception) | Eric |
+| Whether "N in a call" on a room the person is not in the call for needs anything new from the node, or `GET /v1/chat/{room}/call` per listed room is enough | CIRISServer |
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -831,6 +898,22 @@ Kotlin does another. The first four are laws the Kotlin breaks; the last three a
 contract mismatches.
 
 ```yaml csd:code_gaps
+- id: call-chat-not-shown
+  card: '2.3: in a call the room''s chat (messages and files) opens beside or over the call from btn_call_chat, and the call keeps running'
+  code: 'CallScreen has no chat and no way to it; reading or sending a message means leaving the screen, which ends the call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'btn_call_chat'
+- id: call-ends-on-leaving-screen
+  card: '2.3: the call goes with the person as a call bar on every screen; only Leave, a second call, or the background ends it'
+  code: 'the call view model is closed when Screen.Call leaves composition, so any navigation ends the call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'DisposableEffect\(callVm\) \{ onDispose \{ callVm\?\.close\(\) \}'
+- id: call-rooms-not-listed
+  card: '2.3: while in a call the room list is reachable, with the call''s room first and each live call''s count and Join'
+  code: 'no room list knows about calls; a room shows a live call only as a ring banner'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'call_rooms'
+  owner: 'Eric: the open questions in 2.3'
 - id: call-open-unconfirmed
   card: 'L6: a join that is not an answer lands the opener''s chat:call:v1 row (chat:* attest at the room''s scope, CC cell if_widens/by_scope), so Voice, Video, Rejoin and the stranded Rejoin open a sheet stating the kind and the alert, and its confirm sends the join'
   code: 'CallScreen joins in a LaunchedEffect once the permission is Ready, with no sheet, and both Rejoins call call.rejoin() directly; CallState.Idle is drawn as state_call_connecting before anything is asked'
