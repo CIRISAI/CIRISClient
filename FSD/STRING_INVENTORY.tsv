@@ -446,6 +446,7 @@ call.share_unavailable	server	client,server	literal	-	-	-	-
 call.socket_already_open	server	server	-	-	-	-	-
 call.video_two_people_only	server	client,server	literal	-	-	-	-
 call.visible_to_watcher.visible	server	server	-	-	-	-	-
+call_room_has_no_key	unclaimed	-	-	-	-	-	-
 ceg.consent_kind.gloss	client	client	literal	-	-	-	-
 ceg.consent_kind.label	client	client	literal	-	30	differs:9	-
 ceg.content_class_class.gloss	client	client	literal	-	-	-	-
@@ -516,6 +517,7 @@ chat.unknown_community	server	server	-	-	-	-	-
 chat.unknown_fed_id	server	server	-	-	-	-	-
 chat.unknown_revision_op	server	server	-	-	-	-	-
 chat.unsupported_content_type	server	server	-	-	-	-	-
+chat.with_self	unclaimed	-	-	-	-	-	-
 chat.write_failed	unclaimed	-	-	-	-	-	-
 claim.bad_request	server	server	-	-	-	-	-
 claim.binding_unsigned	server	server	-	-	-	-	-
@@ -740,6 +742,7 @@ contacts.malformed_body	server	server	-	-	37	same	-
 contacts.malformed_code	server	server	-	-	-	-	-
 contacts.no_contact_record	unclaimed	-	-	-	-	-	-
 contacts.not_a_contact	server	server	-	-	-	-	-
+contacts.not_reachable_without_code	unclaimed	-	-	-	-	-	-
 contacts.prior_rung_incomplete	server	server	-	-	-	-	-
 contacts.request_not_found	server	server	-	-	-	-	-
 contacts.request_not_ignored	server	server	-	-	-	-	-
@@ -947,6 +950,7 @@ files.not_found	unclaimed	-	-	-	-	-	-
 files.not_yours	unclaimed	-	-	-	-	-	-
 files.revision_awaits_persist	unclaimed	-	-	-	-	-	-
 files.withdrawn	unclaimed	-	-	-	-	-	-
+files_chunked_not_served	client	client	literal	-	-	-	-
 filter_all	client	client	literal	-	-	-	-
 filter_clear	client	client	literal	-	67	differs:22	-
 filter_error	client	client	literal	-	59	same	-
@@ -1169,7 +1173,7 @@ membership.invite_closed	server	server	-	-	-	-	-
 membership.invite_expired	server	server	-	-	-	-	-
 membership.invite_not_found	server	server	-	-	-	-	-
 membership.invite_not_here_yet	server	server	-	-	-	-	-
-membership.invitee_has_no_binding_key	unclaimed	-	-	-	-	-	-
+membership.invitee_has_no_binding_key	client	client	literal	-	-	-	-
 membership.invitee_malformed	unclaimed	-	-	-	-	-	-
 membership.join_by_vouch_only	unclaimed	-	-	-	-	-	-
 membership.no_mesh	unclaimed	-	-	-	-	-	-
@@ -1810,6 +1814,7 @@ mobile.call_audio_only	client	client	literal	-	-	-	-
 mobile.call_audio_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_camera_off	client	client	literal	-	-	-	-
 mobile.call_camera_on	client	client	literal	-	152	differs:7	-
+mobile.call_chat	client	client	literal	-	-	-	-
 mobile.call_choose	client	client	literal	-	-	-	-
 mobile.call_connecting	client	client	literal	-	-	-	-
 mobile.call_decline	client	client	literal	-	153	differs:26	-
@@ -3242,9 +3247,13 @@ mobile.interact_outcome_error	client	client	literal	-	59	same	-
 mobile.interact_outcome_failure	client	client	literal	-	68	differs:6	-
 mobile.interact_outcome_pending	client	client	literal	-	255	differs:21	-
 mobile.interact_outcome_success	client	client	literal	-	70	differs:3	-
+mobile.interact_pause_refused	client	client	literal	-	-	-	-
+mobile.interact_paused_note	client	client	literal	-	-	-	-
 mobile.interact_pending_deferrals	client	client	literal	-	-	-	-
 mobile.interact_remote	client	client	literal	connect	-	-	-
 mobile.interact_remove	client	client	literal	-	91	differs:13	-
+mobile.interact_resume_refused	client	client	literal	-	-	-	-
+mobile.interact_runtime_unreadable	client	client	literal	-	-	-	-
 mobile.interact_send	client	client	literal	-	164	differs:3	-
 mobile.interact_sender_ciris	client	client	literal	-	256	same	-
 mobile.interact_sender_you	client	client	literal	-	-	-	-
