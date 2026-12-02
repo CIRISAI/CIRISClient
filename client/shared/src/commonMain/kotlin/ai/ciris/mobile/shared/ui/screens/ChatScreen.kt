@@ -323,7 +323,7 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("chat_invite_not_sent"),
+                        .testable("state_chat_invite_not_sent"),
                 ) {
                     Text(
                         localizedString(id),
@@ -832,7 +832,7 @@ private fun CallNoteRow(message: CegChatMessage) {
               else ai.ciris.mobile.shared.ceg.keyLabel(message.author ?: message.attestingKeyId)
     val text = localizedString("mobile.call_notice", "who", who)
     Row(
-        modifier = Modifier.fillMaxWidth().testable("chat_call_note_${message.attestationId}", text),
+        modifier = Modifier.fillMaxWidth().testable("note_chat_call.${message.attestationId}", text),
         horizontalArrangement = Arrangement.Center,
     ) {
         Text(

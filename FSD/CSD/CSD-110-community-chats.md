@@ -235,8 +235,8 @@ Measured on a real 0.6 node (2026-12-02):
 * **A call in a public room is refused** `409 call_room_has_no_key`, en "Calls in
   public rooms wait on moderation." The room this list opens still offers Call,
   because the room's privacy is not plumbed to `ChatScreen`. That gap is CSD-134's
-  (`public-room-call-shown`, with `no-key-refusal-unworded` for the sentence) and
-  is not repeated here.
+  (`public-room-call-shown`) and is not repeated here. The refusal's sentence is
+  in the bundle now, so the call screen says it in words.
 * **A pair room is one room per pair for the opener** (CIRISServer `d05e8183`),
   and after acceptance it has ONE id on both sides, the founder's. If both people
   press before either holds the other's invitation, there are two rooms and no

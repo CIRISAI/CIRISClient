@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 3,
- "distinct_states": 790572,
+ "distinct_states": 1438428,
  "context": [
   "window"
  ],
@@ -53,6 +53,10 @@
   "choosing": {
    "type": "bool",
    "lives_while": "video_ok and shared != live"
+  },
+  "chat_open": {
+   "type": "bool",
+   "lives_while": "in_call"
   }
  },
  "reads": {
@@ -382,6 +386,16 @@
    "present": "on_screen",
    "tags": {
     "root": "card_call_screen"
+   }
+  },
+  {
+   "id": "chat",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "in_call and chat_open",
+   "tags": {
+    "root": "card_call_chat"
    }
   },
   {
