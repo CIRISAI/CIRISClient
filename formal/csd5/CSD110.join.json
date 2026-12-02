@@ -1,0 +1,116 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "format": 1
+ },
+ "card": "CSD-110",
+ "surface": "community_chats",
+ "registry_draft": 3,
+ "distinct_states": 18,
+ "context": [],
+ "locals": {
+  "founding": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "rooms": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    },
+    "pair": {
+     "type": "bool"
+    },
+    "contact": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact)",
+    "rooms.any or (not rooms.pair and not rooms.contact)",
+    "rooms.pair or not rooms.contact"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "rooms = ok and rooms.kind = listed and rooms.any"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "rooms",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_community_chats_rooms",
+    "idle": "state_community_chats_rooms__idle",
+    "loading": "state_community_chats_rooms__loading",
+    "error": "state_community_chats_rooms__error",
+    "refused": "state_community_chats_rooms__refused",
+    "not_on_this_node": "state_community_chats_rooms__not_on_this_node",
+    "empty": "state_community_chats_rooms__empty",
+    "populated": "state_community_chats_rooms__populated"
+   },
+   "states": {
+    "idle": "rooms = idle",
+    "loading": "rooms = pending",
+    "error": "rooms = failed",
+    "refused": "rooms = ok and rooms.kind = refused",
+    "not_on_this_node": "rooms = ok and rooms.kind = not_mounted",
+    "empty": "rooms = ok and rooms.kind = listed and not rooms.any",
+    "populated": "listed"
+   }
+  },
+  {
+   "id": "room",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed",
+   "tags": {
+    "root": "row_community_chats_room.<room>"
+   }
+  },
+  {
+   "id": "not_a_contact",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed and rooms.pair and not rooms.contact",
+   "tags": {
+    "root": "txt_community_chats_not_a_contact.<room>"
+   }
+  },
+  {
+   "id": "founding",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "founding",
+   "tags": {
+    "root": "card_community_chats_founding"
+   }
+  }
+ ]
+}

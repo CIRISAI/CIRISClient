@@ -1,0 +1,59 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "format": 1
+ },
+ "card": "CSD-088",
+ "surface": "first_run",
+ "registry_draft": 3,
+ "distinct_states": 1,
+ "context": [],
+ "locals": {},
+ "reads": {},
+ "previews": {},
+ "defs": {},
+ "writes": {},
+ "drawn": [
+  {
+   "id": "upgraded_title",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_first_run_upgraded_title"
+   }
+  },
+  {
+   "id": "upgraded_body",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_first_run_upgraded_body"
+   }
+  },
+  {
+   "id": "upgraded_readd",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_first_run_upgraded_readd"
+   }
+  },
+  {
+   "id": "upgraded_archive",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_first_run_upgraded_archive"
+   }
+  }
+ ]
+}

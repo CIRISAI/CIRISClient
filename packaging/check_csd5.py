@@ -1168,7 +1168,22 @@ def kotlin_literals(path: Path) -> set[str]:
     return out
 
 
-def check_kotlin(m: Model) -> list[str]:
+DRAFT_FENCE = re.compile(r"^```yaml csd5-draft(?::[a-z_]+)?[ \t]*\n(.*?)^```", re.S | re.M)
+DRAFT_ID = re.compile(r"\bid:\s*([a-z0-9_]+)")
+
+
+def draft_ids(path: Path) -> set[str]:
+    """Instance and act ids a card holds under a `yaml csd5-draft` fence.
+
+    A draft fence is not gated: it holds blocks that cannot pass yet for a reason
+    the card states (a cell CC changes at its next pin, a registry draft not yet
+    pinned). The one thing read from it is which ids it names, so a Kotlin tag
+    whose instance is drafted is reported as drafted and not as unaccounted. A tag
+    is excused only by an id that is really written in such a fence."""
+    return {i for body in DRAFT_FENCE.findall(path.read_text()) for i in DRAFT_ID.findall(body)}
+
+
+def check_kotlin(m: Model, drafted: set[str] | None = None) -> list[str]:
     problems = []
     if not m.kotlin:
         return [f"{m.card}: csd:view names no `kotlin:` file, so no tag is tied to the code"]
@@ -1186,6 +1201,10 @@ def check_kotlin(m: Model) -> list[str]:
     olds = {old for old, _ in m.was_map()}
     derived = set(m.all_tags())
     for t in sorted(mine - olds - derived):
+        # prefix_surface_instance: the instance is what a draft fence names.
+        instance = t.split(f"_{m.surface}_", 1)[-1].split("__", 1)[0].split(".", 1)[0]
+        if drafted and instance in drafted:
+            continue
         problems.append(f"{m.card}: Kotlin has tag `{t}` and the model accounts for it nowhere")
     for t in sorted(olds - literals):
         problems.append(f"{m.card}: the model says the old tag is `{t}` and no named Kotlin file has it")
@@ -1793,6 +1812,7 @@ def gate(args) -> int:
         problems.append("no card carries a csd:inputs block; CSD/5 checks nothing")
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {"unowned_prefixes": {}, "undrawn_reasons": {}}
     debts: dict[str, list[str]] = {}
+    tag_owner: dict[str, str] = {}
     for path in cards:
         if not is_csd5(path):
             # Asked for by name: saying nothing would read as a pass.
@@ -1804,7 +1824,13 @@ def gate(args) -> int:
             problems.append(str(e))
             continue
         problems += probs
-        problems += check_kotlin(m)
+        problems += check_kotlin(m, draft_ids(path))
+        # Cards that draw on one surface each declare only what they draw: a tag
+        # two cards derive is one instance declared twice (CSD5_GUIDE, shared surfaces).
+        for t in m.all_tags():
+            if t in tag_owner and tag_owner[t] != m.card:
+                problems.append(f"{m.card}: tag `{t}` is also derived by {tag_owner[t]}; an instance is declared by one card")
+            tag_owner.setdefault(t, m.card)
         debts[m.card] = m.debts()
         if args.write_tla:
             write_tla(m, ex, n, FORMAL)

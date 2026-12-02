@@ -1,0 +1,308 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "format": 1
+ },
+ "card": "CSD-007",
+ "surface": "files",
+ "registry_draft": 3,
+ "distinct_states": 17547,
+ "context": [
+  "circle"
+ ],
+ "locals": {
+  "add_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "receipt_open": {
+   "type": "bool",
+   "lives_while": "has_rows"
+  }
+ },
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "two": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  },
+  "households": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "picked": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "not households.refused or not households.picked"
+   ]
+  },
+  "drive": {
+   "of": [],
+   "carries": {
+    "mounted": {
+     "type": "bool"
+    },
+    "refused": {
+     "type": "bool"
+    },
+    "rows": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "drive.mounted or (not drive.refused and not drive.rows)",
+    "not drive.refused or not drive.rows"
+   ]
+  },
+  "file": {
+   "of": [],
+   "carries": {
+    "outcome": {
+     "type": "enum",
+     "values": [
+      "opened",
+      "waiting",
+      "refused"
+     ]
+    },
+    "digest": {
+     "type": "enum",
+     "values": [
+      "verified",
+      "not_sent"
+     ]
+    }
+   },
+   "where": [
+    "file.outcome = opened or file.digest = not_sent"
+   ]
+  },
+  "upload": {
+   "of": [],
+   "carries": {
+    "crossed": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {
+  "on_screen": "circle != federation",
+  "has_room": "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)",
+  "listed": "drive = ok and drive.mounted and not drive.refused",
+  "has_rows": "on_screen and has_room and listed and drive.rows",
+  "can_add_household": "circle = family and households = ok and not households.refused and households.picked",
+  "can_add_room": "circle in [community, affiliations] and has_rows",
+  "opened": "file = ok and file.outcome = opened"
+ },
+ "writes": {
+  "add_self": {
+   "family": "file:{version}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_files_add"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "circle = self",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "household",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "households"
+   },
+   "per": null,
+   "present": "circle = family",
+   "tags": {
+    "root": "state_files_household",
+    "idle": "state_files_household__idle",
+    "loading": "state_files_household__loading",
+    "error": "state_files_household__error",
+    "refused": "state_files_household__refused",
+    "empty": "state_files_household__empty",
+    "populated": "state_files_household__populated"
+   },
+   "states": {
+    "idle": "households = idle",
+    "loading": "households = pending",
+    "error": "households = failed",
+    "refused": "households = ok and households.refused",
+    "empty": "households = ok and not households.refused and not households.picked",
+    "populated": "households = ok and not households.refused and households.picked"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": null,
+   "present": "on_screen and has_room",
+   "tags": {
+    "root": "state_files_list",
+    "idle": "state_files_list__idle",
+    "loading": "state_files_list__loading",
+    "error": "state_files_list__error",
+    "refused": "state_files_list__refused",
+    "not_on_this_node": "state_files_list__not_on_this_node",
+    "empty": "state_files_list__empty",
+    "populated": "state_files_list__populated"
+   },
+   "states": {
+    "idle": "drive = idle",
+    "loading": "drive = pending",
+    "error": "drive = failed",
+    "refused": "drive = ok and drive.mounted and drive.refused",
+    "not_on_this_node": "drive = ok and not drive.mounted",
+    "empty": "listed and not drive.rows",
+    "populated": "listed and drive.rows"
+   }
+  },
+  {
+   "id": "file_row",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "file",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_files_file_row.<file>"
+   }
+  },
+  {
+   "id": "bytes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": "file",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_files_bytes.<file>"
+   }
+  },
+  {
+   "id": "receipt",
+   "primitive": "ReceiptSheet",
+   "bound_to": null,
+   "per": "file",
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "receipt_files_receipt.<file>"
+   }
+  },
+  {
+   "id": "file",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "file"
+   },
+   "per": null,
+   "present": "file != idle",
+   "tags": {
+    "root": "state_files_file",
+    "loading": "state_files_file__loading",
+    "error": "state_files_file__error",
+    "refused": "state_files_file__refused",
+    "waiting": "state_files_file__waiting",
+    "populated": "state_files_file__populated"
+   },
+   "states": {
+    "loading": "file = pending",
+    "error": "file = failed",
+    "refused": "file = ok and file.outcome = refused",
+    "waiting": "file = ok and file.outcome = waiting",
+    "populated": "opened"
+   }
+  },
+  {
+   "id": "digest",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "file"
+   },
+   "per": null,
+   "present": "opened",
+   "tags": {
+    "root": "txt_files_digest"
+   }
+  },
+  {
+   "id": "add_status",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen and (add_result != none or upload != idle)",
+   "tags": {
+    "root": "card_files_add_status"
+   }
+  },
+  {
+   "id": "written",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "upload"
+   },
+   "per": null,
+   "present": "on_screen and upload = ok",
+   "tags": {
+    "root": "txt_files_written"
+   }
+  },
+  {
+   "id": "written_nobody",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "upload"
+   },
+   "per": null,
+   "present": "on_screen and upload = ok and not upload.crossed and edition = ok and not edition.two",
+   "tags": {
+    "root": "txt_files_written_nobody"
+   }
+  },
+  {
+   "id": "add_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen and add_result != none",
+   "tags": {
+    "root": "txt_files_add_refusal"
+   }
+  }
+ ]
+}
