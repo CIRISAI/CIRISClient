@@ -32,6 +32,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ── What changed. A PR that touches only cards, models and their checkers ───
+  # does not need the one macOS runner: nothing it changes is compiled there, and
+  # that runner is the scarce one (2026-12-02: "The job was not acquired by Runner
+  # of type hosted even after multiple attempts" cancelled ios-kotlin on a card
+  # PR and held its merge). `client` is true for every push to main, for every
+  # manual run, and for any PR that touches a file outside CARD_ONLY below, so a
+  # path this list does not know is BUILT, never skipped. Remove this job and the
+  # `if` on ios-kotlin if a card-only path ever starts feeding the iOS build.
+  scope:
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      client: ${{ steps.diff.outputs.client }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "client=true" >> "$GITHUB_OUTPUT"; echo "not a pull request: build everything"; exit 0
+          fi
+          CARD_ONLY='^(FSD/|formal/|docs/|evidence/|packaging/csd5/|packaging/csd4/|packaging/model/|packaging/check_csd[a-z0-9_]*\.py$|packaging/gen_csd_roster\.py$|[A-Za-z0-9_-]+\.md$)'
+          files=$(git diff --name-only "$BASE...$HEAD")
+          if [ -z "$files" ]; then
+            echo "client=true" >> "$GITHUB_OUTPUT"; echo "no diff found: build everything"; exit 0
+          fi
+          other=$(printf '%s\n' "$files" | grep -Ev "$CARD_ONLY" || true)
+          if [ -n "$other" ]; then
+            echo "client=true" >> "$GITHUB_OUTPUT"; echo "outside the card-only paths:"; printf '%s\n' "$other" | head -20
+          else
+            echo "client=false" >> "$GITHUB_OUTPUT"; echo "card-only change: ios-kotlin is skipped"
+          fi
+
   # ── Seconds, no toolchain, and they fail for reasons you can act on ─────────
   checks:
     name: localization + vendoring
@@ -520,6 +560,8 @@ jobs:
     # macos-15: GitHub stopped serving macos-14 on 2026-11-05 ("The configuration
     # 'macos-14-arm64-us-default' is not supported"), cancelling this job in two seconds.
     runs-on: macos-15
+    needs: [scope]
+    if: needs.scope.outputs.client == 'true'
     # 70, not 45: the job now also LINKS a debug simulator framework so the
     # Swift can be type-checked against it. Debug linking is minutes, not the
     # ~161 measured for the release XCFramework, but it is not free either.

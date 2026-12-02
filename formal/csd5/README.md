@@ -17,6 +17,7 @@ The standard is `FSD/CSD5.md`. The registry and its twelve laws are
 | `CSD007.tla` | CSD-007 Files | 17,547 | 17,547, no error | 8 |
 | `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
 | `CSD110.tla` | CSD-110 The rooms you talk in | 18 | 18 | 4 |
+| `CSD134.tla` | CSD-134 Calls | 790,572 | not run yet (CI's `csd5 (TLC)`) | 8 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write
 with its row, its confirm, what it sends and shows and who may send it, and each
