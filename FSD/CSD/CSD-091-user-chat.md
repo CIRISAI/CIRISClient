@@ -256,8 +256,10 @@ shows four facts:
 
 Every message after that, in the room that exists, takes one step (§2.3).
 
-**The preview is a dry run. 0.6: pending push (CIRISServer)**: built in the 0.6
-server code, not pushed yet, read from the server session's account and not run.
+**The preview is a dry run**, served by CIRISServer 0.6 at 54d1156e and run
+there on 2026-12-02: `would_found` on two fresh nodes, `would_invite` and
+`would_accept` with an invitation in flight, and no row written by any of them
+(`already_member` was not run).
 `POST /v1/chat {key_id, dry_run: true}` writes no rows and answers
 `{dry_run: true, state, would_found, would_invite, would_accept, already_member,
 community_id}`, where `state` is one of the four below and `community_id` is
@@ -277,7 +279,7 @@ gated block here: the press is People's):
 
 ```yaml
 previews:
-  open_dry_run: {covers: [contact]}       # POST /v1/chat {key_id, dry_run: true}; 0.6: pending push (CIRISServer)
+  open_dry_run: {covers: [contact]}       # POST /v1/chat {key_id, dry_run: true}; served at CIRISServer 54d1156e
 writes:
   open: {sends: [contact], previewed_by: open_dry_run,
          row: {family: "membership:{stage}", verb: attest, scope: community}, confirm: true}
@@ -313,18 +315,28 @@ others, and never that the retraction cannot be undone: today
 in the room's record.") does the second, which is the gap
 `revise-copy-says-permanent`. Only a file row is byte-cut.
 
-**That is true of the pins today, and it changes (CIRISServer relaying
-CIRISPersist, 2026-12-02).** It holds on 0.5 and on the current 0.6 pin (persist
-62.0.2). In persist 62.0.3, which the server re-pins to, a withdrawn message's
-words are dropped by every holder but the signer; the signer's own copy is kept
-and served to nobody; the signed row and the withdrawal row stay. So after that
-re-pin the signer still has a way back (attest again from the kept copy), and
-the others lose the words. CIRISPersist has asked CIRISConstitution whether the
-confirm rule changes because of this. **Until CC answers, the message withdraw's
-step is pending:** this card does not say whether it is one step or confirmed
-after 62.0.3, the two gaps below are blocked on that answer, and no Kotlin
-changes on their account. The sentence the screen shows about what the others
-keep must match the pin the node runs.
+**What changes at persist 62.0.3, and CC's ruling (CIRISConstitution,
+2026-12-02).** The paragraph above holds on 0.5 and on the current 0.6 pin
+(persist 62.0.2). In persist 62.0.3, which the server re-pins to, a withdrawn
+message's words are dropped by every holder but the signer; the signer's own
+copy is kept and served to nobody; the signed row and the withdrawal row stay.
+
+CC ruled that the message withdraw is still **one step**. The test is whether
+the person signing has a way back, and their own kept copy is enough for that
+(CC 4.5.13 will say so at CC's next pin, on branch rc23-confirm-draft4, not yet
+pushed). On a node at 62.0.3 the screen states, with the act and not as a
+question: other people's copies of the words are removed, and a copy someone
+already took elsewhere is not recalled. The way back (send again) is offered
+after it. The sentence must match the pin the node runs, so on 62.0.2 and 0.5
+it says the body is kept. How the client learns which holds is open: owner
+CIRISServer (a member on the transcript or on conformance; never the version
+string).
+
+**A call's opening row.** On 0.6 the transcript carries a row with
+`dimension: chat:call:v1` and no words. The screen shows it as a line,
+"{who} started a call" (`mobile.call_notice`). The screen model has no
+transcript entry kind for it yet, so this is **uncited**; CC adds the kind with
+its join work and the card cites it then.
 
 Declining a pair-room invitation is also a way out, one step; that press is on
 People (CSD-005), and its confirm is the code gap `pair-decline-confirmed`
@@ -548,8 +560,11 @@ open:
 1. **CIRISClient (the gate):** `check_csd5.py` reads `confirm:` as one boolean
    and cannot hold a `by_scope_change` cell; until it grows
    `confirm: {value, when}`, Replace fails the gate even at the next pin.
-2. **CIRISServer:** push the `POST /v1/chat` dry run (§2.3.1); until then it is
-   0.6: pending push (CIRISServer).
+2. **CIRISConstitution:** the pin on branch rc23-confirm-draft4 (not pushed):
+   the confirm cells by the scope of the surface a write is entered on, the
+   `membership:{stage}` arm by stage, and registry draft 4's in-flight writes.
+   The gate then needs, per write, the scope of the surface it is entered on and
+   the stage it writes. The draft fence stays until the re-pin.
 3. **CIRISServer and CIRISEdge:** the two-rooms race above, with the suggested
    rule (the lower community id wins; the other side withdraws its own).
 4. **CIRISConstitution:** the arm by stage on the `membership:{stage}` attest
@@ -599,17 +614,16 @@ formal model (pinned in `packaging/model/`) and held to it by
 
 ```yaml csd:code_gaps
 - id: revise-confirmed
-  card: 'withdraw and recant are exits and take one step (CC 4.5.13): the author''s node keeps the body on 0.5 and 0.6, so no copy is destroyed (CIRISServer, 2026-12-02)'
+  card: 'withdraw and recant are exits and take one step (CC 4.5.13): the signer keeps their own copy on every pin, which is the way back (CIRISConstitution, 2026-12-02)'
   code: 'Withdraw and Recant each open ChatRevisionConfirm (dialog_chat_withdraw, dialog_chat_recant) before sending'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'ChatRevisionConfirm\('
-  blocked_on: 'CIRISConstitution: whether the confirm rule changes when persist 62.0.3 drops a withdrawn message''s words on every holder but the signer (asked by CIRISPersist, 2026-12-02)'
 - id: revise-copy-says-permanent
-  card: 'a withdraw or recant changes how the message is shown and destroys the text nowhere; other members'' nodes keep the original row, so nothing says or implies it is deleted for anyone, or that it cannot be undone (the table offers undo: attest)'
+  card: 'the sentence shown with a withdraw matches the node''s pin: on 0.5 and persist 62.0.2 the body is kept everywhere; on 62.0.3 other people''s copies of the words are removed and a copy already taken elsewhere is not recalled. It never says the act cannot be undone (the signer can send again)'
   code: 'en.json mobile.chat_revise_fact_permanent says This can''t be undone'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: 'This can.t be undone\. The original stays in the room'
-  blocked_on: 'CIRISConstitution and persist 62.0.3: what the others keep after a withdraw decides the sentence'
+  blocked_on: 'CIRISServer: how the client reads which withdraw behaviour the node runs (a served member, not the version string)'
 - id: pair-open-unconfirmed
   card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
   code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'
