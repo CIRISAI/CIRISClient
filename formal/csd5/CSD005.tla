@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 21656 distinct states with this model; TLC
+   The Python explorer reaches 62616 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -22,6 +22,9 @@ Set_add_result_answered(s) == [s EXCEPT !.l_add_result = "answered"]
 Set_add_result_failed(s) == [s EXCEPT !.l_add_result = "failed"]
 Set_add_result_none(s) == [s EXCEPT !.l_add_result = "none"]
 Set_add_result_refused(s) == [s EXCEPT !.l_add_result = "refused"]
+Set_decline_result_failed(s) == [s EXCEPT !.l_decline_result = "failed"]
+Set_decline_result_none(s) == [s EXCEPT !.l_decline_result = "none"]
+Set_decline_result_refused(s) == [s EXCEPT !.l_decline_result = "refused"]
 Set_receipt_open_false(s) == [s EXCEPT !.l_receipt_open = "false"]
 Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
 Set_remove_result_answered(s) == [s EXCEPT !.l_remove_result = "answered"]
@@ -49,6 +52,7 @@ Init == st \in {
          l_add_result |-> "none",
          l_receipt_open |-> "false",
          l_remove_result |-> "none",
+         l_decline_result |-> "none",
          r_edition |-> "idle",
          c_edition_two |-> "-",
          r_contacts |-> "idle",
@@ -146,6 +150,18 @@ Press_chat_accept ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_accept(st)}}
 
+Press_chat_decline ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_contacts = "ok") /\ (st.c_contacts_mounted = "true")) /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Set_decline_result_failed(st)} \cup {Ask_invites(Set_decline_result_none(st))} \cup {Set_decline_result_refused(st)})}
+
+Press_chat_decline_refusal_dismiss ==
+    /\ st.sheet = "none"
+    /\ (st.l_decline_result # "none")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_decline_result_none(st)}}
+
 Press_receipt ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (st.c_contacts_mounted = "true")) /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true"))
@@ -185,6 +201,8 @@ Next ==
     \/ Press_add_dismiss
     \/ Press_chat
     \/ Press_chat_accept
+    \/ Press_chat_decline
+    \/ Press_chat_decline_refusal_dismiss
     \/ Press_receipt
     \/ Press_receipt_close
     \/ Press_remove

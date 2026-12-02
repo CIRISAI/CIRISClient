@@ -5,7 +5,7 @@
 `csd:acts` blocks. Edit the card, not these files: the gate regenerates each
 module in memory on every run and fails if the committed one differs.
 
-The standard is `FSD/CSD5.md`. The registry and its twelve laws are
+The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 `packaging/csd5/ui_primitives.json`.
 
 ## What is here
@@ -13,11 +13,11 @@ The standard is `FSD/CSD5.md`. The registry and its twelve laws are
 | module | card | distinct states, explorer | distinct states, TLC | invariants |
 |---|---|---|---|---|
 | `CSD070.tla` | CSD-070 Commons | 134,928 | 134,928 | 11 |
-| `CSD005.tla` | CSD-005 People | 21,656 | 21,656, no error | 4 |
-| `CSD007.tla` | CSD-007 Files | 17,547 | 17,547, no error | 8 |
+| `CSD005.tla` | CSD-005 People | 62,616 | not run yet (CI's `csd5 (TLC)`) | 4 |
+| `CSD007.tla` | CSD-007 Files | 19,049 | not run yet (CI's `csd5 (TLC)`) | 9 |
 | `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
 | `CSD110.tla` | CSD-110 The rooms you talk in | 18 | 18 | 4 |
-| `CSD134.tla` | CSD-134 Calls | 790,572 | not run yet (CI's `csd5 (TLC)`) | 8 |
+| `CSD134.tla` | CSD-134 Calls | 719,148 | not run yet (CI's `csd5 (TLC)`) | 10 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write
 with its row, its confirm, what it sends and shows and who may send it, and each
@@ -43,10 +43,12 @@ CIRISConstitution `formal/event_lifecycle`, which CC plans and has not built.
   from them. The same number of distinct states from both is the cross-check.
   A different number means the generator and the explorer disagree about the
   card, and that is a defect in `check_csd5.py`, not in the card.
-* **`--self-test`**, which plants 30 defects and requires each to go red,
+* **`--self-test`**, which plants 51 defects and requires each to go red,
   including one that removes the L7 invariant from a generated module and
-  requires the drift check to notice. It also plants one thing that must stay
-  green: a one-step write sent by an Action with no sheet.
+  requires the drift check to notice. Nineteen are registry draft 4's (where a
+  row is entered, a cell read by stage, a write in flight and its Stop). It also
+  plants two things that must stay green: a one-step write sent by an Action
+  with no sheet, and a small draft-4 card as written.
 * **`--self-test --tlc`**, five more. Four modules are generated from the card
   with one defect planted each, and TLC must name an invariant of the broken
   law as violated:
@@ -84,13 +86,16 @@ here.
 ## How the module is laid out
 
 * One variable, `st`, a record of strings. Field prefixes say what a field is:
-  `x_` context, `l_` a local value, `r_` a read's outcome, `c_` what an answer
+  `x_` context, `l_` a local value, `w_` a write in flight (idle, pending,
+  failed, done), `r_` a read's outcome, `c_` what an answer
   carries, `p_` a preview, `q_` an input as it stood when an answer was taken
   over it, and `sheet`.
 * One action per thing that can happen: `Edit_<field>`, `Pick_<choice>`,
-  `Press_<act>`, `Answer_<read>`, `Confirm_<sheet>`, `Cancel_<sheet>`.
+  `Press_<act>`, `Answer_<read>`, `Confirm_<sheet>`, `Cancel_<sheet>`, and
+  `Outcome_<write>` for the node ending a write in flight.
 * One invariant per law instance, named `Inv_<law>_<instance>_<what>`. L2, L3,
-  L4, L7, L11 and L12 have per-state invariants. L1, L5, L6, L8, L9 and L10 are
+  L4, L7, L11, L12 and L13 (a Stop is present only while its write is pending)
+  have per-state invariants. L1, L5, L6, L8, L9 and L10 are
   checked on the card's structure or need the whole reachable set and have
   none; the explorer checks them.
 

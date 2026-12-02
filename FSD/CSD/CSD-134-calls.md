@@ -385,7 +385,7 @@ node that never sends these events changes nothing: an unknown event type is ski
 
 The three blocks below are the call screen: what it holds, what it draws from that,
 and what the person can do (`FSD/CSD5.md`, `FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py`
-derives every tag from them, walks every state they allow, and checks the twelve laws
+derives every tag from them, walks every state they allow, and checks the thirteen laws
 in each; `formal/csd5/CSD134.tla` is the same model. The card has no surface, so its
 tags take the flow id `call`. Every `where:` below is **read from source**
 (CIRISServer-06 `feat/0.6-calls` @ `070ac99e`); none was observed on a node, and no
@@ -395,14 +395,22 @@ flow drives a call yet.
 a new call (`opened` is true unless this node is answering, `src/call_routes.rs:621-637`)
 and writes the opener's `chat:call:v1` row, sealed to the room
 (`src/call_routes.rs:664-680`). That row is `chat:*` attest at the room's scope, and
-CC's cell for it is `confirm: if_widens` with `widens: by_scope`: a row in a room is
-not `self`, so it is confirmed (L6). So Voice, Video and both Rejoins open a sheet that
-states the kind of call and how the room is alerted, and its confirm sends the join.
-**The Kotlin has no such sheet** (`csd:code_gaps`, `call-open-unconfirmed`). The scope
-is written `community`: which circle a private room is has no ruling, and the cell
-gives the same answer at every circle but `self`. Leave, share and stop sharing put
-no row down ("End and leave are not rows", `FSD/SERVER_0_6_REV7_CALLS.md` §2) and take
-one step.
+CC's cell for it is `confirm: if_widens` with `widens: by_scope`. At the pinned commit
+(`packaging/model/PIN.tsv`) `by_scope` is read from where the row is entered: a row
+placed at the scope of the surface it is entered on does not widen (the table's
+`widens_when`, CC 4.5.13; L6). The call screen is opened from the room and names it,
+and the row goes to that room, so the write says `scope: community` and
+`entered_at: community`, it does not widen, and it takes one step. So Voice, Video and
+both Rejoins send the join themselves, with no sheet, as the Kotlin does. What each
+keeps is L12: the kind of call and how the room is alerted are drawn at the press.
+A Rejoin sends both again and the Kotlin draws neither on the button (`csd:code_gaps`,
+`rejoin-alert-undrawn`). The scope is written `community`: which circle a private room
+is has no ruling, and the gate compares circles, so that the row lands in the room the
+screen names is this card's claim. Leave, share and stop sharing put no row down ("End
+and leave are not rows", `FSD/SERVER_0_6_REV7_CALLS.md` §2) and take one step.
+
+**The join is not written as a write in flight** (registry draft 4, `in_flight: true`),
+because draft 4 does not fit it. What does not fit is in §2.3.
 
 ```yaml csd:inputs
 context: [window]
@@ -480,7 +488,8 @@ reads:
 writes:
   # The opener's join: a new call and its `chat:call:v1` row, sealed to the room
   # (src/call_routes.rs:578-680). Rejoin sends the same kind and alert.
-  open_call:   {sends: [kind, alert], row: {family: "chat:*", verb: attest, scope: community}, confirm: true}
+  # Entered on the room's own surface, at the room's scope: it does not widen, so one step (L6).
+  open_call:   {sends: [kind, alert], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
   # DELETE …/call: no row; `{left: not_in_call}` when there is no call (src/call_routes.rs:1394-1415).
   leave:       {sends: [], row: null, confirm: false}
   # POST / DELETE …/call/share: a track, no row; refused while the call carries no video (src/call_routes.rs:1750-1828).
@@ -591,27 +600,6 @@ instances:
   - {id: h264_state, primitive: FieldRow, present: on_screen}
   - {id: h264_attribution, primitive: FieldRow, present: on_screen}
   - {id: h264_licence, primitive: FieldRow, present: "screen = call and licence"}
-
-  - id: start
-    primitive: ConfirmSheet
-    while: "screen = call and access = idle and call = idle"
-    shows: [kind, alert]
-    confirm:
-      - drop: [reach]
-      - ask: access
-      - issue: open_call
-        on_ok:      [{ask: call}]
-        on_refused: [{ask: call}]
-        on_fail:    [{ask: call}]
-  - id: rejoin
-    primitive: ConfirmSheet
-    while: "ready_dev and call = ok and ((call.phase = left and call.left != final) or (call.phase = in_call and call.line = stranded))"
-    shows: [kind, alert]
-    confirm:
-      - issue: open_call
-        on_ok:      [{ask: call}]
-        on_refused: [{ask: call}]
-        on_fail:    [{ask: call}]
 ```
 
 ```yaml csd:acts
@@ -624,11 +612,47 @@ acts:
       - issue: leave
         on_ok:   [{drop: [access, call, reach]}, {set: {screen: room}}]
         on_fail: [{drop: [access, call, reach]}, {set: {screen: room}}]
-  - {id: voice, present: "screen = call and access = idle and call = idle", effect: [{set: {kind: voice}}, {open: start}]}
-  - {id: video, present: "screen = call and access = idle and call = idle", effect: [{set: {kind: video}}, {open: start}]}
+  # Voice and Video say their kind themselves; the alert is the Choice beside them (L12).
+  - id: voice
+    present: "screen = call and access = idle and call = idle"
+    shows: [kind]
+    effect:
+      - set: {kind: voice}
+      - drop: [reach]
+      - ask: access
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
+  - id: video
+    present: "screen = call and access = idle and call = idle"
+    shows: [kind]
+    effect:
+      - set: {kind: video}
+      - drop: [reach]
+      - ask: access
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
   - {id: try_again, present: "screen = call and access = ok and access.step = mic_denied", effect: [{drop: [access, call]}, {ask: reach}]}
-  - {id: rejoin, present: "ready_dev and call = ok and call.phase = left and call.left != final", effect: [{open: rejoin}]}
-  - {id: rejoin_stranded, present: "in_call and call.line = stranded", effect: [{open: rejoin}]}
+  # A Rejoin sends the same kind and alert again, and states both at the press (L12).
+  - id: rejoin
+    present: "ready_dev and call = ok and call.phase = left and call.left != final"
+    shows: [kind, alert]
+    effect:
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
+  - id: rejoin_stranded
+    present: "in_call and call.line = stranded"
+    shows: [kind, alert]
+    effect:
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
@@ -668,8 +692,8 @@ acts:
   is already open cannot be written. Its 0.6 facts are in §3. Answering, which joins
   the caller's call and writes no row (`opened` is false, `src/call_routes.rs:621-628`),
   is therefore not modelled either.
-* **Order inside a confirm.** The sheet's confirm asks for the microphone and sends the
-  join together; the Kotlin sends the join once the microphone is granted. Try again
+* **Order at the press.** Voice or Video asks for the microphone and sends the join
+  together; the Kotlin sends the join once the microphone is granted. Try again
   drops the call, so a join the model sent under a refused microphone is not drawn.
   Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins.
 * **Time and the platform.** "Connecting…" and "hasn't reached anyone" (`txt_call_connecting`,
@@ -773,13 +797,40 @@ confirmed or not exactly as §2.2 says for any join.
 
 **Agreed with CIRISConstitution (2026-12-02).** The bar and the room list are navigation
 and write no rows. Leaving a call is an exit, one step. Joining a room's call from a
-surface that names that room is not a widening (CC's reading of 4.5.13: a row widens
-relative to where the person enters it), so it is one step once the confirm cell is
-corrected at the next pin; until then §2.2's confirm on opening stays as the pinned table
-gives it, and the difference is the table's. What every join keeps is L12: the room, and
-what will be published (microphone, camera), are drawn at the press. A call's
-"connecting" is a write that stays in flight, which CSD/5 cannot say before registry
-draft 4 (`in_flight: true`); this card waits on that draft for it.
+surface that names that room is not a widening (CC 4.5.13: a row widens relative to
+where the person enters it), so it is one step. The pinned table reads it so
+(`packaging/model/PIN.tsv`), and §2.2 sends the join from Voice, Video and Rejoin with
+no sheet. What every join keeps is L12: the room, and what will be published
+(microphone, camera), are drawn at the press.
+
+**What registry draft 4's write in flight does not fit here** (asked for by
+CIRISConstitution; `in_flight: true`, `write_outcomes`, L13). "Connecting" looks like
+a write that is pending, and §2.2 still draws it as the read `call` being asked. Four
+things stop the join from being written as a write in flight:
+
+1. **A write's answer carries nothing.** A write in flight ends `done` or `failed`,
+   and the registry leaves out "what a write's answer says beyond done, refused or
+   unanswered". The join's answer decides everything drawn next: which refusal it is
+   (`call_room_has_no_key` or another, each with its own sentence), and that the
+   person is in the call. Only a read's answer can carry those today.
+2. **The call goes on after the join is done.** After the POST answers, the frames
+   socket keeps saying things for as long as the call lasts (rung, no answer,
+   stranded, left, and the rest of `call`'s `carries`). That is neither a write in
+   flight, which has ended, nor a read a press asked once. A write in flight followed
+   by a read would draw two waits where the screen has one.
+3. **No Stop in L13's sense.** Back and Leave end a call at any time, connecting or
+   connected, and send `DELETE …/call`. L13's Stop is present only while the write is
+   pending. Leaving while connecting is the same exit as leaving later, so the card
+   declares no Stop. What a leave during connecting leaves is the opener's
+   `chat:call:v1` row, which stays ("End and leave are not rows"); L13 would have the
+   card say `remain`, and there is no place to say it without a Stop.
+4. **The press and the send are apart.** The join is sent when the microphone is
+   granted, not at the press (§2.2, order at the press). L12 fixes a write in
+   flight's values at the press that starts it, and here the permission prompt
+   stands between the two.
+
+So the join stays an instantaneous write followed by the read `call`, as before this
+pin. Owner of the four: CIRISConstitution (the registry), with this card as the case.
 
 ## 3. Contracts (who)
 
@@ -922,8 +973,7 @@ so Edge's `is_base_or_audio` must agree. Device coverage is unmeasured.
 | 5 | Measured on CIRISServer's native harness with a warm link: ring 0.1 s, a busy decline 0.16 s, an answer clears the ring in 0.13 s. A cold first ring adds a path seek, not yet measured | Measure cold |
 
 **Code gaps.** Where the card (§2.2 and the 0.6 note in §3) says one thing and the
-Kotlin does another. The first four are laws the Kotlin breaks; the last three are 0.6
-contract mismatches.
+Kotlin does another.
 
 ```yaml csd:code_gaps
 - id: call-chat-not-shown
@@ -942,12 +992,11 @@ contract mismatches.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'call_rooms'
   owner: 'Eric: the open questions in 2.3'
-- id: call-open-unconfirmed
-  card: 'L6: a join that is not an answer lands the opener''s chat:call:v1 row (chat:* attest at the room''s scope, CC cell if_widens/by_scope), so Voice, Video, Rejoin and the stranded Rejoin open a sheet stating the kind and the alert, and its confirm sends the join'
-  code: 'CallScreen joins in a LaunchedEffect once the permission is Ready, with no sheet, and both Rejoins call call.rejoin() directly; CallState.Idle is drawn as state_call_connecting before anything is asked'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
-  open_while: 'LaunchedEffect\(call\) \{ call\.join\('
-  blocked_on: 'CC owner: whether a call row (and a chat message, the same cell) is meant to be confirmed'
+- id: rejoin-alert-undrawn
+  card: 'L12: a Rejoin sends the kind and the alert of the first join again, and states both at the press'
+  code: 'both Rejoin buttons say only Rejoin; the kind is on screen as call_ready, and the alert chosen before the first join is sent again (wantsAlert) and drawn nowhere'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CallViewModel.kt
+  open_while: 'session\.join\(wantsVideo, wantsAlert\)'
 - id: media-no-disclosure
   card: 'L10: each picture (media_call_self, media_call_video_<stream>) is drawn with alt text and an AI-generation disclosure (CC 3.4.14): a camera or a screen, never generated'
   code: 'the pictures carry a contentDescription and no disclosure'

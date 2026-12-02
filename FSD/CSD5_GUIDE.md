@@ -7,7 +7,7 @@ Read its three blocks once before writing your own.
 
 CSD/5 adds one thing to a card: which control is drawn, in which state, with what
 enabled, for each answer the node can give and each thing the person can type. A
-tool then walks every state your declarations allow and checks twelve laws in
+tool then walks every state your declarations allow and checks thirteen laws in
 each one. Adoption is per card. A card with no `csd:inputs` block is not checked.
 
 ## Where the laws come from, and what a card closes
@@ -40,7 +40,7 @@ holds, to the pixels, and back to the signed row. Until it does, the two models
 stand side by side and nothing checks one against the other. Write a card as if
 the join were coming; never write that it holds.
 
-### The twelve laws, by where each comes from
+### The laws, by where each comes from
 
 This sorting was agreed with the CC session at rc19 `7f79649` (its reading, not
 a ruling of Eric's). It corrects `CSD5.md` §4, which says more for L7 and L12
@@ -56,6 +56,7 @@ than CC proves.
 | L12 shown is sent | **carried from data, no theorem** | `answer.shown_digest` in `choice_item.cddl` binds an answer to the item the node served | "every value sent is drawn" is the card's claim on top of the digest. No CC text says who checks the digest |
 | L11 an answer is about its question | **method** | none; `shown_digest` is its natural anchor, since an answer to a stale item carries another digest | all of it. L7 and L12 mean nothing without it |
 | L1, L2, L8, L9 | **method** | none. L8 resembles "the queue is a pure function of view and standing"; that is analogy | all of it |
+| L13 Stop is an exit | **stated in the registry (draft 4), not sorted** | the registry's L13 and `write_outcomes`; CC `formal/screen` property 7 runs it over writes in flight. This table's sorting predates it | what a Stop leaves, read from the server's source |
 
 **Carried** laws are obligations: breaking one breaks something the constitution
 already states. **Method** laws are required by no promise. They exist so a
@@ -101,15 +102,15 @@ change is listed here so a card is not written against something stale.
 
 | thing | owner | state |
 |---|---|---|
-| the registry, `manifests/ui_primitives.json` | CC | draft 3, **pinned** byte for byte in `packaging/csd5/PIN.tsv` (CC rc22 `f4671933`). The gate fails on a local edit: change it in CC, then re-vendor. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
+| the registry, `manifests/ui_primitives.json` | CC | draft 4, **pinned** byte for byte in `packaging/csd5/PIN.tsv` (CC `92ebbf45`, on rc23). The gate fails on a local edit: change it in CC, then re-vendor with `check_csd5.py --vendor <full sha>`. Draft 4 added `write_outcomes`, L13 and a sentence each to L3, L6 and L12 for a write in flight. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
 | the `confirm` cell, `manifests/transitions.json` | CC | **pinned** in `packaging/model/` (`check_csd_model.py --vendor`). The gate holds each write's `confirm:` to its cell (`CSD5.md` §4) |
 | the families a `row:` may name, `manifests/namespace_registry.json` | CC | **pinned at rc22** in `client/ceg/namespace_registry.json` (187 families). rc19 folded families that differed only in their last segment (`capacity:{factor}`, `detection:{detector}`, `accord:lifecycle:{kind}`), so a `row:` names the folded family |
 | the block grammar (`csd:inputs`, `csd:view`, `csd:acts`, guards, effects) | this repo | unchanged |
 | the normative text of the laws | not decided | no Part of the CC states them. **Do not cite a CC section number for CSD/5**: none is assigned, and rc19 re-cuts the decimals. Cite `FSD/CSD5.md` |
 
-Pinned today, all at CC rc22 `f4671933`: `ui_primitives.json` (`packaging/csd5/PIN.tsv`),
-`transitions.json` (`packaging/model/PIN.tsv`) and `namespace_registry.json`
-(`client/ceg/`). Not pinned yet: `choice_item.cddl`, `view.cddl`, and
+Pinned today: `ui_primitives.json` (`packaging/csd5/PIN.tsv`) and
+`transitions.json` (`packaging/model/PIN.tsv`), both at CC `92ebbf45` on rc23, and
+`namespace_registry.json` (`client/ceg/`), still at rc22 `f4671933`. Not pinned yet: `choice_item.cddl`, `view.cddl`, and
 `EventLifecycle.lean` with a check that each theorem a law cites is named in it.
 
 Pin by commit, not by branch. `transitions.json` and `namespace_registry.json`
@@ -178,18 +179,36 @@ A screen is decided by three kinds of input and nothing else (L8).
      values must all be circles, and the write must send it). The door judges a
      row at one scope, and a wider scope can change whether it is confirmed.
      `row: null` only for a write that puts down no row.
+   - `entered_at:` the scope of the surface the write is entered on: one circle,
+     `circle` (the circle the card is opened in, when the card reads it), or an
+     enum local of circles. Leave it out and the write is read by its scope alone,
+     which over-confirms.
+   - `stage:` for a family whose cell answers by stage (`membership:{stage}`:
+     `proposal`, `acceptance`, `decline`, `resignation`, and the rest the table
+     names).
    - `confirm:` **read from CC's `transitions.json` for that family and verb,
-     for the row as signed.** The cell is a boolean and a `when`: the boolean is
-     an upper bound and `when` narrows it (`CSD5.md` §4, L6). Confirm when the
-     row widens at the scope it is signed at, or has no way back:
-       - `confirm.when: always` → `confirm: true`;
-       - `confirm.when: if_widens` on a `by_scope` family → `true` when the
-         write's scope cannot be `self`, `false` when it is always `self`;
+     for the row as signed, at its stage.** The cell is a boolean and a `when`:
+     the boolean is an upper bound and `when` narrows it (`CSD5.md` §4, L6).
+     Confirm when the row widens from where it is entered, or has no way back:
+       - `confirm.when: always` → `confirm: true`, unless the cell's `stages`
+         says false for the write's stage;
+       - `confirm.when: if_widens` on a `by_scope` family → `false` when the row
+         is placed at `self` or at the scope of the surface it is entered on,
+         `true` at any other scope;
        - a supersede (an edit) → confirmed only when it promotes the row's scope.
-     A write whose scope the person picks AND can be `self` needs a confirm that
-     depends on the pick. The gate does not hold that yet: say so in the card
-     and raise it before adopting. The gate compares your `confirm:` with the
-     pinned cell and names the cell when they differ.
+     A write that can be placed both where it widens and where it does not needs
+     a confirm that depends on the pick. The gate does not hold that yet: say so
+     in the card and raise it before adopting. The gate compares your `confirm:`
+     with the pinned cell and names the cell when they differ.
+   - `in_flight: true` for a write that runs past its press (an upload, a join).
+     It is then `pending`, and `done` or `failed`, and a guard may name it. Draw
+     its progress with an instance `of:` the write, present only while it is
+     pending. If it can be stopped, give it `stop: {by: <Action>, leaves: …}`:
+     the Action is present only while the write is pending, lets go of it with
+     `drop:` in its own effect, and `leaves:` is `nothing`, `remain`, or
+     `{withdraw: <write>}`. Read what a Stop leaves from the server's source and
+     cite it. What the answer says beyond done or refused is not modelled; if the
+     screen draws something from it, say so in the card.
 6. **`defs:`** names for guards you repeat.
 
 A refusal is an answer. A non-2xx with a body is an answer. `failed` means
@@ -266,6 +285,8 @@ screen that is wrong.
 | L9: never reached | a dead state or control, or a `where:` that is too tight |
 | L11: held after an input changed | a Field is missing `on_change: [{drop: …}]` |
 | L12: sent but not drawn | a sent value is on no present Field and not under `shows:` |
+| L6: entered on one circle, sent in another | the Action's `present:` does not pin the circle its write names as `entered_at` |
+| L13: present while the write is done | the Stop's `present:` forgot `write = pending` |
 | a Kotlin tag the model does not account for | an instance is missing, or a `was:` is |
 
 ### Step 6. Generate the model and finish
@@ -302,16 +323,18 @@ has seen it.
 ### A block that cannot pass yet: the draft fence
 
 Sometimes a write is right and the gate still refuses it, for a reason outside the
-card: CIRISConstitution has said a confirm cell over-states and changes at its next
-pin, or the registry draft that can say it is not pinned yet. Do not bend the block
+card: CIRISConstitution has said a cell is wrong and changes at its next pin, the
+registry draft that can say it is not pinned yet, or the gate cannot hold the
+`confirm:` the card needs. Do not bend the block
 to pass, and do not leave it out. Put it in a fence the gate does not check:
 
 ````
 ```yaml csd5-draft
 writes:
-  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: false}
+  # confirmed where the node cuts the author's bytes, one step where it keeps them
+  withdraw: {sends: [], row: {family: "file:{version}", verb: withdraw, scope: self}, confirm: true}
 acts:
-  - {id: chat_decline, ...}
+  - {id: withdraw, ...}
 ```
 ````
 
@@ -319,7 +342,7 @@ Beside it, say in words why it is a draft, whose the mismatch is (the table's, t
 registry's), and what moves it into the gated blocks. The gate reads one thing from
 the fence: the `id:`s it names. A Kotlin tag whose instance is named there is
 drafted, not unaccounted. An id written anywhere else excuses nothing. A whole card
-may be a draft this way (CSD-091 until the chat cell is corrected); it then has no
+may be a draft this way (CSD-091, whose §2.3 lists what is left); it then has no
 `csd:inputs` block and is not counted as adopted.
 
 When a count in `baseline.json` falls, the gate says so. Run `--write-baseline`

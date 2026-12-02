@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 790572 distinct states with this model; TLC
+   The Python explorer reaches 719148 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,8 +18,6 @@ Ask_access(s) == [s EXCEPT !.r_access = "pending", !.c_access_step = "-", !.c_ac
 Ask_call(s) == [s EXCEPT !.r_call = "pending", !.c_call_phase = "-", !.c_call_refusal = "-", !.c_call_left = "-", !.c_call_rung = "-", !.c_call_no_answer = "-", !.c_call_tiles = "-", !.c_call_line = "-", !.q_call_kind = s.l_kind, !.q_call_alert = s.l_alert]
 Ask_h264(s) == [s EXCEPT !.r_h264 = "pending", !.c_h264_got = "-"]
 Ask_reach(s) == [s EXCEPT !.r_reach = "pending", !.c_reach_members = "-"]
-Open_rejoin(s) == [s EXCEPT !.sheet = "rejoin"]
-Open_start(s) == [s EXCEPT !.sheet = "start"]
 Set_choosing_false(s) == [s EXCEPT !.l_choosing = "false"]
 Set_choosing_true(s) == [s EXCEPT !.l_choosing = "true"]
 Set_kind_video(s) == [s EXCEPT !.l_kind = "video"]
@@ -52,9 +50,7 @@ Norm(s) ==
         n3 == IF (n2.l_screen = "call") THEN n2 ELSE Drop_licence(n2)
         n4 == IF ((((((n3.l_screen = "call") /\ (n3.r_access = "ok")) /\ (n3.c_access_step = "ready")) /\ (n3.r_call = "ok")) /\ (n3.c_call_phase = "in_call")) /\ (n3.c_call_line # "video_limited")) THEN n3 ELSE Drop_shared(n3)
         n5 == IF (((((((n4.l_screen = "call") /\ (n4.r_access = "ok")) /\ (n4.c_access_step = "ready")) /\ (n4.r_call = "ok")) /\ (n4.c_call_phase = "in_call")) /\ (n4.c_call_line # "video_limited")) /\ (n4.l_shared # "live")) THEN n4 ELSE Drop_choosing(n4)
-        n6 == IF (((n5.l_screen = "call") /\ (n5.r_access = "idle")) /\ (n5.r_call = "idle")) \/ n5.sheet # "start" THEN n5 ELSE Close(n5)
-        n7 == IF (((((n6.l_screen = "call") /\ (n6.r_access = "ok")) /\ (n6.c_access_step = "ready")) /\ (n6.r_call = "ok")) /\ (((n6.c_call_phase = "left") /\ (n6.c_call_left # "final")) \/ ((n6.c_call_phase = "in_call") /\ (n6.c_call_line = "stranded")))) \/ n6.sheet # "rejoin" THEN n6 ELSE Close(n6)
-    IN  n7
+    IN  n5
 
 Init == st \in {
         [x_window |-> window0,
@@ -113,22 +109,6 @@ Answer_h264 ==
     /\ \/ st' = Norm([st EXCEPT !.r_h264 = "failed"])
        \/ \E a \in Answers_h264 : st' = Norm([st EXCEPT !.r_h264 = "ok", !.c_h264_got = a.got])
 
-Confirm_start ==
-    /\ st.sheet = "start"
-    /\ st' \in {Norm(t) : t \in ({Ask_call(Ask_access(Drop_reach(Close(st))))} \cup {Ask_call(Ask_access(Drop_reach(Close(st))))} \cup {Ask_call(Ask_access(Drop_reach(Close(st))))})}
-
-Cancel_start ==
-    /\ st.sheet = "start"
-    /\ st' \in {Norm(t) : t \in {Close(st)}}
-
-Confirm_rejoin ==
-    /\ st.sheet = "rejoin"
-    /\ st' \in {Norm(t) : t \in ({Ask_call(Close(st))} \cup {Ask_call(Close(st))} \cup {Ask_call(Close(st))})}
-
-Cancel_rejoin ==
-    /\ st.sheet = "rejoin"
-    /\ st' \in {Norm(t) : t \in {Close(st)}}
-
 Pick_alert ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle"))
@@ -152,13 +132,13 @@ Press_voice ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_start(Set_kind_voice(st))}}
+    /\ st' \in {Norm(t) : t \in ({Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))})}
 
 Press_video ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_start(Set_kind_video(st))}}
+    /\ st' \in {Norm(t) : t \in ({Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))})}
 
 Press_try_again ==
     /\ st.sheet = "none"
@@ -170,13 +150,13 @@ Press_rejoin ==
     /\ st.sheet = "none"
     /\ ((((((st.l_screen = "call") /\ (st.r_access = "ok")) /\ (st.c_access_step = "ready")) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "left")) /\ (st.c_call_left # "final"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_rejoin(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_call(st)} \cup {Ask_call(st)} \cup {Ask_call(st)})}
 
 Press_rejoin_stranded ==
     /\ st.sheet = "none"
     /\ ((((((st.l_screen = "call") /\ (st.r_access = "ok")) /\ (st.c_access_step = "ready")) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "stranded"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_rejoin(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_call(st)} \cup {Ask_call(st)} \cup {Ask_call(st)})}
 
 Press_camera ==
     /\ st.sheet = "none"
@@ -237,10 +217,6 @@ Next ==
     \/ Answer_access
     \/ Answer_call
     \/ Answer_h264
-    \/ Confirm_start
-    \/ Cancel_start
-    \/ Confirm_rejoin
-    \/ Cancel_rejoin
     \/ Pick_alert
     \/ Press_open
     \/ Press_back
@@ -265,6 +241,12 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_access # "idle" => Match_access(st))
     /\ (st.r_call # "idle" => Match_call(st))
     /\ (st.r_h264 # "idle" => Match_h264(st))
+Inv_L12_open_call_from_voice_shown_is_sent ==
+    (st.sheet = "none" /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle")) /\ TRUE) =>
+    /\ ((((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle")))
+Inv_L12_open_call_from_video_shown_is_sent ==
+    (st.sheet = "none" /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle")) /\ TRUE) =>
+    /\ ((((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle")))
 Inv_L2_access_exactly_one_state ==
     (st.l_screen = "call") =>
     /\ ((st.r_access = "idle") \/ (st.r_access = "pending") \/ (st.r_access = "failed") \/ ((st.r_access = "ok") /\ (st.c_access_step = "mic_denied")) \/ ((st.r_access = "ok") /\ (st.c_access_step = "no_device")) \/ ((st.r_access = "ok") /\ (st.c_access_step = "ready")))

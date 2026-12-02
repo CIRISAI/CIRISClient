@@ -1,13 +1,13 @@
 {
  "_meta": {
   "generated_by": "packaging/check_csd5.py --write-tla",
-  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
   "format": 1
  },
  "card": "CSD-007",
  "surface": "files",
- "registry_draft": 3,
- "distinct_states": 17547,
+ "registry_draft": 4,
+ "distinct_states": 19049,
  "context": [
   "circle"
  ],
@@ -90,15 +90,6 @@
    "where": [
     "file.outcome = opened or file.digest = not_sent"
    ]
-  },
-  "upload": {
-   "of": [],
-   "carries": {
-    "crossed": {
-     "type": "bool"
-    }
-   },
-   "where": []
   }
  },
  "previews": {},
@@ -112,10 +103,19 @@
   "opened": "file = ok and file.outcome = opened"
  },
  "writes": {
-  "add_self": {
+  "add": {
    "family": "file:{version}",
    "verb": "attest",
-   "scope": "self",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
    "confirm": false,
    "sends": [],
    "adds": [],
@@ -133,8 +133,51 @@
      "present": "circle = self",
      "enabled": null,
      "per": null
+    },
+    {
+     "id": "add_household",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_files_add_household"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "can_add_household",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "add_room",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_files_add_room"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "can_add_room",
+     "enabled": null,
+     "per": null
     }
-   ]
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "in_flight": true,
+   "stop": {
+    "id": "add_cancel",
+    "present": "on_screen and add = pending",
+    "tags": {
+     "root": "btn_files_add_cancel"
+    },
+    "leaves": "nothing"
+   }
   }
  },
  "drawn": [
@@ -265,19 +308,29 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "on_screen and (add_result != none or upload != idle)",
+   "present": "on_screen and (add_result != none or add != idle)",
    "tags": {
     "root": "card_files_add_status"
    }
   },
   {
-   "id": "written",
+   "id": "uploading",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "upload"
+    "read": "add"
    },
    "per": null,
-   "present": "on_screen and upload = ok",
+   "present": "on_screen and add = pending",
+   "tags": {
+    "root": "txt_files_uploading"
+   }
+  },
+  {
+   "id": "written",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen and add = done and add_result = none",
    "tags": {
     "root": "txt_files_written"
    }
@@ -285,11 +338,9 @@
   {
    "id": "written_nobody",
    "primitive": "FieldRow",
-   "bound_to": {
-    "read": "upload"
-   },
+   "bound_to": null,
    "per": null,
-   "present": "on_screen and upload = ok and not upload.crossed and edition = ok and not edition.two",
+   "present": "on_screen and add = done and add_result = none and edition = ok and not edition.two",
    "tags": {
     "root": "txt_files_written_nobody"
    }

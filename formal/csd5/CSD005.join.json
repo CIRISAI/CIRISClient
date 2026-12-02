@@ -1,13 +1,13 @@
 {
  "_meta": {
   "generated_by": "packaging/check_csd5.py --write-tla",
-  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
   "format": 1
  },
  "card": "CSD-005",
  "surface": "contacts",
- "registry_draft": 3,
- "distinct_states": 21656,
+ "registry_draft": 4,
+ "distinct_states": 62616,
  "context": [
   "window"
  ],
@@ -39,6 +39,15 @@
    "values": [
     "none",
     "answered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "decline_result": {
+   "type": "enum",
+   "values": [
+    "none",
     "refused",
     "failed"
    ],
@@ -184,7 +193,33 @@
       }
      ]
     }
-   ]
+   ],
+   "stage": "acceptance"
+  },
+  "decline": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "chat_decline",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_chat_decline.<contact>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "invited",
+     "enabled": null,
+     "per": "contact"
+    }
+   ],
+   "stage": "decline"
   }
  },
  "drawn": [
@@ -344,6 +379,16 @@
    "present": "remove_result != none",
    "tags": {
     "root": "txt_contacts_remove_result"
+   }
+  },
+  {
+   "id": "chat_decline_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "decline_result != none",
+   "tags": {
+    "root": "txt_contacts_chat_decline_refusal"
    }
   }
  ]

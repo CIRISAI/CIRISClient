@@ -1,13 +1,13 @@
 {
  "_meta": {
   "generated_by": "packaging/check_csd5.py --write-tla",
-  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
   "format": 1
  },
  "card": "CSD-134",
  "surface": "call",
- "registry_draft": 3,
- "distinct_states": 790572,
+ "registry_draft": 4,
+ "distinct_states": 719148,
  "context": [
   "window"
  ],
@@ -199,7 +199,7 @@
    "family": "chat:*",
    "verb": "attest",
    "scope": "community",
-   "confirm": true,
+   "confirm": false,
    "sends": [
     "kind",
     "alert"
@@ -209,84 +209,65 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "start",
-     "primitive": "ConfirmSheet",
+     "id": "voice",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_call_start",
-      "fact_1": "sheet_call_start__fact_1",
-      "fact_2": "sheet_call_start__fact_2",
-      "fact_3": "sheet_call_start__fact_3",
-      "note": "sheet_call_start__note",
-      "confirm": "sheet_call_start__confirm",
-      "cancel": "sheet_call_start__cancel"
+      "root": "btn_call_voice"
      },
      "shows": [
-      "kind",
-      "alert"
+      "kind"
      ],
-     "sent_from": "confirm",
-     "while": "screen = call and access = idle and call = idle",
-     "opened_by": [
-      {
-       "id": "voice",
-       "present": "screen = call and access = idle and call = idle",
-       "enabled": null,
-       "per": null,
-       "tags": {
-        "root": "btn_call_voice"
-       }
-      },
-      {
-       "id": "video",
-       "present": "screen = call and access = idle and call = idle",
-       "enabled": null,
-       "per": null,
-       "tags": {
-        "root": "btn_call_video"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "screen = call and access = idle and call = idle",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "video",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_video"
+     },
+     "shows": [
+      "kind"
+     ],
+     "sent_from": "action",
+     "present": "screen = call and access = idle and call = idle",
+     "enabled": null,
+     "per": null
     },
     {
      "id": "rejoin",
-     "primitive": "ConfirmSheet",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_call_rejoin",
-      "fact_1": "sheet_call_rejoin__fact_1",
-      "fact_2": "sheet_call_rejoin__fact_2",
-      "fact_3": "sheet_call_rejoin__fact_3",
-      "note": "sheet_call_rejoin__note",
-      "confirm": "sheet_call_rejoin__confirm",
-      "cancel": "sheet_call_rejoin__cancel"
+      "root": "btn_call_rejoin"
      },
      "shows": [
       "kind",
       "alert"
      ],
-     "sent_from": "confirm",
-     "while": "ready_dev and call = ok and ((call.phase = left and call.left != final) or (call.phase = in_call and call.line = stranded))",
-     "opened_by": [
-      {
-       "id": "rejoin",
-       "present": "ready_dev and call = ok and call.phase = left and call.left != final",
-       "enabled": null,
-       "per": null,
-       "tags": {
-        "root": "btn_call_rejoin"
-       }
-      },
-      {
-       "id": "rejoin_stranded",
-       "present": "in_call and call.line = stranded",
-       "enabled": null,
-       "per": null,
-       "tags": {
-        "root": "btn_call_rejoin_stranded"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "ready_dev and call = ok and call.phase = left and call.left != final",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "rejoin_stranded",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_rejoin_stranded"
+     },
+     "shows": [
+      "kind",
+      "alert"
+     ],
+     "sent_from": "action",
+     "present": "in_call and call.line = stranded",
+     "enabled": null,
+     "per": null
     }
-   ]
+   ],
+   "entered_at": "community"
   },
   "leave": {
    "family": null,

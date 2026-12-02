@@ -9,13 +9,14 @@
     python3 packaging/check_csd5.py --self-test        # plant one defect per law; prove each goes red
     python3 packaging/check_csd5.py --tlc tla2tools.jar              # also run TLC on each committed module
     python3 packaging/check_csd5.py --self-test --tlc tla2tools.jar  # and prove TLC goes red on planted twins
+    python3 packaging/check_csd5.py --vendor <sha>     # re-pin the registry from a pushed CIRISConstitution commit
 
 WHAT IT IS. CSD/3 says what a card shows and CSD/4 says what the node holds at one
 instant. CSD/5 (FSD/CSD5.md) adds the part between: which primitives are drawn, in
 which state, with which controls enabled, as a function of three declared inputs
 (context, local values, read outcomes) and nothing else. A card writes that down in
 three typed blocks, `csd:inputs`, `csd:view` and `csd:acts`. This tool derives every
-tag from them, walks every state the card can reach, and checks the twelve laws of
+tag from them, walks every state the card can reach, and checks the thirteen laws of
 packaging/csd5/ui_primitives.json in each one.
 
 WHAT IT IS NOT. It reads the card, not the Kotlin. The only tie to the code is the
@@ -25,7 +26,7 @@ disagrees with its card in some other way passes this check. The five-platform
 flows are what catch that, and they drive the same tags.
 
 The model is explicit-state and small on purpose: a text value is blank or filled,
-a collection is one element, a write is answered or it fails. FSD/CSD5.md section 6
+a collection is one element, a write is answered or it fails (one declared `in_flight` is pending first). FSD/CSD5.md section 6
 lists what that leaves out.
 """
 
@@ -66,13 +67,19 @@ TAG_CALL = re.compile(
 TAG_ARG = re.compile(r"\btag\s*=\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_PREFIX_ARG = re.compile(r"\btagPrefix\s*=\s*\"([a-z0-9_]+)\"")
 OUTCOMES = ("idle", "pending", "failed", "ok")
-LAWS = tuple(f"L{i}" for i in range(1, 13))
+LAWS = tuple(f"L{i}" for i in range(1, 14))
+#: What a write in flight can be, from the registry's `write_outcomes`; `idle` is none in flight.
+WRITE_OUTCOMES = ("pending", "failed", "done")
+#: What a Stop may leave (L13): no row, rows that remain, or rows a named withdraw takes back.
+STOP_LEAVES = ("nothing", "remain")
 #: The families a write's `row:` may name. This is the pin CSD/3 reads, not a copy of it.
 NAMESPACES = ROOT / "client/ceg/namespace_registry.json"
 #: CC's transition table, pinned by check_csd_model.py --vendor. A write's `confirm:` is held to its cell (L6).
 TRANSITIONS = ROOT / "packaging/model/transitions.json"
 #: The registry is CC's `manifests/ui_primitives.json`, pinned here by commit and sha256.
 REGISTRY_PIN = ROOT / "packaging/csd5/PIN.tsv"
+REGISTRY_REPO = "CIRISAI/CIRISConstitution"
+REGISTRY_PATH = "manifests/ui_primitives.json"
 MAX_STATES = 3_000_000
 
 
@@ -85,6 +92,10 @@ class CardError(Exception):
 #: `on_refused` says a refusal leaves the screen as an answer does not: that
 #: branch is then not explored, and it is the card's claim that it cannot differ.
 BRANCHES = ("on_ok", "on_refused", "on_fail")
+#: Everything a write may declare. `row.scope` is the scope the row is placed at; `entered_at`
+#: the scope of the surface it is entered on; `stage` the stage of a family that has them.
+WRITE_KEYS = frozenset({"sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
+                        "in_flight", "stop", "observed_by"})
 
 
 def _kind(e: dict) -> str:
@@ -219,38 +230,96 @@ def check_registry_pin(path: Path = REGISTRY, pin: Path = REGISTRY_PIN) -> list[
     return []
 
 
+def vendor(commit: str, path: Path = REGISTRY, pin: Path = REGISTRY_PIN) -> int:
+    """Re-pin the registry from a pushed CIRISConstitution commit, as check_csd_model.py --vendor
+    re-pins the model. Then run the gate and fix every card it names in the same commit."""
+    import urllib.request
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        print("[FAIL] --vendor takes a full 40-hex commit of a PUSHED CIRISConstitution branch")
+        return 1
+    with urllib.request.urlopen(
+            f"https://raw.githubusercontent.com/{REGISTRY_REPO}/{commit}/{REGISTRY_PATH}", timeout=60) as r:
+        body = r.read()
+    try:
+        draft = json.loads(body)["_meta"]["draft"]
+    except (ValueError, KeyError, TypeError):
+        print(f"[FAIL] {REGISTRY_PATH} at {commit[:9]} is not a registry: no `_meta.draft`")
+        return 1
+    path.write_bytes(body)
+    pin.write_text(
+        "# The CSD/5 registry is CIRISConstitution's manifests/ui_primitives.json at this commit, byte for byte.\n"
+        "# Re-vendor it from CC (check_csd5.py --vendor <commit>); never edit it here. check_csd5.py fails on any difference.\n"
+        f"repo\t{REGISTRY_REPO}\ncommit\t{commit}\n"
+        f"file\t{path.name}\t{hashlib.sha256(body).hexdigest()}\t{REGISTRY_PATH}\n")
+    print(f"vendored {REGISTRY_REPO}@{commit[:9]}: registry draft {draft}; now run the gate and fix every card it names")
+    return 0
+
+
 _TRANSITIONS: dict | None = None
 
 
-def cc_confirm(family: str, verb: str, scope_values: list[str]) -> tuple[bool | None, str]:
-    """What CC's table says about confirming a row of `family` written with `verb`, for a row
-    that may be signed at any scope in `scope_values`. Returns (value, why); value None means
-    the table's `when` cannot be decided from the card as CSD/5 draft 3 writes it."""
+def _cells(family: str, verb: str) -> list[dict]:
     global _TRANSITIONS
     if _TRANSITIONS is None:
         doc = json.loads(TRANSITIONS.read_text())
         _TRANSITIONS = {r["family"]: r.get("transitions", []) for r in doc.get("rows", []) if r.get("family")}
-    cells = [t for t in _TRANSITIONS.get(family, []) if t.get("verb") == verb]
+    return [t for t in _TRANSITIONS.get(family, []) if t.get("verb") == verb]
+
+
+def cc_stages(family: str, verb: str) -> set[str]:
+    """The stages CC's table names for this family and verb: every key of a `stages` member of a cell."""
+    return {st for t in _cells(family, verb) for cell in t.values()
+            if isinstance(cell, dict) and isinstance(cell.get("stages"), dict) for st in cell["stages"]}
+
+
+def cc_confirm(family: str, verb: str, places: list[tuple[str, str | None]] | None,
+               stage: str | None = None) -> tuple[bool | None, str]:
+    """What CC's table says about confirming a row of `family` written with `verb` (L6).
+
+    `places` is every (scope the row is placed at, scope of the surface it is entered on) the
+    write can have; the surface is None for a write that does not say where it is entered, and
+    `places` itself is None for a write that declares no scope. `stage` reads a cell at its
+    stage where the cell answers one. Returns (value, why); value None means the table's `when`
+    cannot be decided from the card as it is written.
+
+    One rule reads every cell (the table's `_meta.widens_when`): the boolean never
+    under-states, and `when` narrows it. Under `by_scope` a row placed at `self`, or at the
+    scope of the surface it is entered on, does not widen, and a row placed at any other scope
+    does. A write that names no surface is read as draft 3 read it, by the scope alone, and a
+    write that names no scope by the boolean: both over-confirm and neither under-states."""
+    cells = _cells(family, verb)
     if not cells:
         return None, f"{TRANSITIONS.name} has no `{verb}` transition for `{family}`"
+
+    def at_stage(cell: dict) -> bool:
+        return bool((cell.get("stages") or {}).get(stage, cell.get("value")))
+
     answers = set()
     for t in cells:
         c, w = t.get("confirm", {}), t.get("widens", {})
         cwhen = c.get("when")
-        if cwhen in (None, "always"):
-            answers.add(bool(c.get("value")))
-            continue
-        if cwhen != "if_widens":
+        if cwhen not in (None, "always", "if_widens"):
             return None, f"confirm.when `{cwhen}` for `{family}` {verb} is not one this gate reads"
+        if not at_stage(c):
+            answers.add(False)
+            continue
+        if cwhen in (None, "always"):
+            answers.add(True)
+            continue
         wwhen = w.get("when")
-        if wwhen in (None, "always"):
-            answers.add(bool(w.get("value")))
+        if not at_stage(w):
+            answers.add(False)
+        elif wwhen in (None, "always"):
+            answers.add(True)
         elif wwhen == "by_scope":
-            widen = {v != "self" for v in scope_values}
+            if places is None:
+                answers.add(True)
+                continue
+            widen = {sc != "self" and (su is None or sc != su) for sc, su in places}
             if len(widen) != 1:
                 return None, (f"`{family}` {verb} is confirmed only when it widens, and this write can be "
-                              "signed at `self` and wider: a `confirm: {value, when}` card, which the gate "
-                              "does not hold yet")
+                              "placed where it widens and where it does not: a `confirm: {value, when}` "
+                              "card, which the gate does not hold yet")
             answers |= widen
         else:
             return None, (f"`{family}` {verb} widens `{wwhen}`; the card cannot yet say the scope of the "
@@ -289,6 +358,8 @@ def check_registry(reg: dict) -> list[str]:
             problems.append(f"registry: law {law} is in the registry and this tool does not check it")
     if not reg.get("write_verbs"):
         problems.append("registry: no `write_verbs`")
+    if set(reg.get("write_outcomes", {})) != set(WRITE_OUTCOMES):
+        problems.append(f"registry: `write_outcomes` is not {', '.join(WRITE_OUTCOMES)}")
     return problems
 
 
@@ -410,6 +481,14 @@ class Model:
                     raise CardError(f"{card}: `{ans}` is taken over `{v}`, which is not a local value")
                 slot(f"{ans}@{v}", "snapshot", [], "-", f"q_{ans}_{v}")
         self.writes: dict[str, dict] = {n: dict(b or {}) for n, b in (inputs.get("writes") or {}).items()}
+        #: writes that run past their press (registry draft 4): each holds one outcome
+        self.flights: list[str] = []
+        for name, w in self.writes.items():
+            if "in_flight" in w and not isinstance(w["in_flight"], bool):
+                raise CardError(f"{card}: write `{name}` `in_flight:` must be true or false")
+            if w.get("in_flight"):
+                self.flights.append(name)
+                slot(name, "write", ("idle",) + WRITE_OUTCOMES, "idle", f"w_{name}")
 
         # ── instances and acts ───────────────────────────────────────────────
         self.instances: list[dict] = []
@@ -626,6 +705,10 @@ class Model:
                     raise CardError(f"{card}: {where} is a Choice over text")
                 if prim == "Field" and var is not None and self.locals[var]["type"] != "text":
                     raise CardError(f"{card}: {where} is a Field over `{var}`, which is not text")
+            if prim == "Metric" and inst.get("of") in self.flights:
+                raise CardError(f"L4 {card}: {where} is bound to the write in flight `{inst['of']}`. A write's "
+                                "progress carries no number in this model: a number in it is drawn only from "
+                                "what the node answered (L3), so it is a read's")
             if prim in ("StateBlock", "Metric"):
                 if inst.get("of") not in self.reads:
                     raise CardError(f"{card}: {where} is bound to `{inst.get('of')}`, which is not a read")
@@ -635,8 +718,10 @@ class Model:
                 for st in inst["_states"]:
                     if st not in self.reg["states"]:
                         raise CardError(f"{card}: {where} declares state `{st}`, which is not in the registry")
-            if inst.get("of") is not None and inst["of"] not in self.reads and inst["of"] not in self.previews:
-                raise CardError(f"{card}: {where} is drawn from `{inst['of']}`, which is neither a read nor a preview")
+            if (inst.get("of") is not None and inst["of"] not in self.reads and inst["of"] not in self.previews
+                    and inst["of"] not in self.flights):
+                raise CardError(f"{card}: {where} is drawn from `{inst['of']}`, which is neither a read, "
+                                "a preview nor a write in flight")
             if prim == "Metric" and inst.get("sent") is not None and self.kind.get(inst["sent"]) != "carry":
                 raise CardError(f"{card}: {where} `sent:` must name a carried value")
             if prim == "Media":
@@ -681,7 +766,8 @@ class Model:
                             raise CardError(f"{card}: {where} opens `{arg}`, which is not a ConfirmSheet")
                     elif kind == "drop":
                         for n in arg:
-                            if n not in self.reads and n not in self.previews and n not in self.locals:
+                            if (n not in self.reads and n not in self.previews and n not in self.locals
+                                    and n not in self.flights):
                                 raise CardError(f"{card}: {where} drops `{n}`, which is not declared")
                     elif kind == "set":
                         for var, val in arg.items():
@@ -697,6 +783,12 @@ class Model:
                                         "set, toggle, ask, call, drop, open, issue, leave")
         #: write -> every instance that sends it (a sheet from its confirm, an Action from its effect)
         self.issued_by: dict[str, list[dict]] = {}
+        #: write -> the one circle it says it is entered on, on a card that reads the circle it is opened in
+        self.entered: dict[str, str] = {}
+        #: write in flight -> the branches its outcome takes; -> its Stop; -> whatever else lets go of it
+        self.branches: dict[str, dict] = {}
+        self.stops: dict[str, dict] = {}
+        self.droppers: dict[str, list[dict]] = {}
         #: local value -> the Fields and Choices that draw it
         self.binders: dict[str, list[dict]] = {}
         for inst in self.instances:
@@ -723,38 +815,84 @@ class Model:
             if "row" not in w:
                 raise CardError(f"L6 {card}: write `{name}` names no `row:` (the family and verb of the row it "
                                 "lands, or `null` for a write that lands none)")
+            extra = set(w) - WRITE_KEYS
+            if extra:
+                raise CardError(f"{card}: write `{name}` has {sorted(extra)}; a write declares "
+                                f"{', '.join(sorted(WRITE_KEYS))} (its scope is the row's: `row: {{family, verb, scope}}`)")
             row = w["row"]
-            if row is not None:
-                if not isinstance(row, dict) or set(row) != {"family", "verb", "scope"}:
-                    raise CardError(f"L6 {card}: write `{name}` `row:` must be {{family, verb, scope}} or null")
-                # The door judges a row at one scope, and a wider scope can change whether it is
-                # confirmed. A row says its scope: one circle, or the local value the person picks it with.
-                circles = self.reg["context"]["circle"]
-                sc = row["scope"]
+            circles = self.reg["context"]["circle"]
+
+            def scope_values(sc, what):
+                """The circles a scope can be: one circle, the circle the card is opened in, or a local the person picks."""
+                if sc == "circle" and "circle" in self.context:
+                    return list(circles)
                 if sc in self.locals:
                     body = self.locals[sc]
                     vals = [str(v) for v in body.get("values") or []]
                     if body["type"] != "enum" or not vals or any(v not in circles for v in vals):
-                        raise CardError(f"L6 {card}: write `{name}` takes its scope from `{sc}`, "
+                        raise CardError(f"L6 {card}: write `{name}` takes its {what} from `{sc}`, "
                                         f"whose values are not all circles of the registry {circles}")
-                    if sc not in (w.get("sends") or []):
+                    return vals
+                if sc not in circles:
+                    raise CardError(f"L6 {card}: write `{name}` has {what} `{sc}`, which is neither a circle "
+                                    f"of the registry {circles}, the card's context `circle`, nor a local value")
+                return [sc]
+
+            if row is None and ("entered_at" in w or "stage" in w):
+                raise CardError(f"L6 {card}: write `{name}` puts down no row and names a stage or a surface for one")
+            if row is not None:
+                if not isinstance(row, dict) or not {"family", "verb"} <= set(row) <= {"family", "verb", "scope"}:
+                    raise CardError(f"L6 {card}: write `{name}` `row:` must be {{family, verb, scope}} or null")
+                # The door judges a row at one scope. A row says the scope it is placed at: one circle,
+                # the circle the card is opened in, or the local value the person picks it with. A write
+                # says the scope of the surface it is entered on with `entered_at:` (L6, registry draft 4).
+                places = None
+                if "scope" in row:
+                    sc = row["scope"]
+                    scopes = scope_values(sc, "scope")
+                    if sc in self.locals and sc not in (w.get("sends") or []):
                         raise CardError(f"L6 {card}: write `{name}` takes its scope from `{sc}` and does not send it")
-                elif sc not in circles:
-                    raise CardError(f"L6 {card}: write `{name}` has scope `{sc}`, which is neither a circle "
-                                    f"of the registry {circles} nor a local value")
+                    if "entered_at" in w:
+                        su = w["entered_at"]
+                        surfaces = scope_values(su, "surface (`entered_at:`)")
+                        # A scope that follows the surface is the surface's, whatever circle that is.
+                        places = ([(v, v) for v in scopes] if su == sc and len(scopes) > 1
+                                  else [(a, b) for a in scopes for b in surfaces])
+                        if len(surfaces) == 1 and "circle" in self.context:
+                            self.entered[name] = surfaces[0]
+                    else:
+                        places = [(v, None) for v in scopes]
+                elif "entered_at" in w:
+                    raise CardError(f"L6 {card}: write `{name}` says where it is entered and not the scope its row is placed at")
                 if row["family"] not in families():
                     raise CardError(f"L6 {card}: write `{name}` lands a row in `{row['family']}`, "
                                     f"which is not a family in {NAMESPACES.name}")
                 if row["verb"] not in self.reg.get("write_verbs", []):
                     raise CardError(f"L6 {card}: write `{name}` has verb `{row['verb']}`, which is not in the registry")
-                scopes = ([str(v) for v in self.locals[sc].get("values") or []] if sc in self.locals else [sc])
-                want, why = cc_confirm(row["family"], row["verb"], scopes)
+                stage = w.get("stage")
+                if stage is not None:
+                    known = cc_stages(row["family"], row["verb"])
+                    if not known:
+                        raise CardError(f"L6 {card}: write `{name}` names stage `{stage}`, and no cell of "
+                                        f"`{row['family']}` {row['verb']} in {TRANSITIONS.name} answers by stage")
+                    if stage not in known:
+                        raise CardError(f"L6 {card}: write `{name}` names stage `{stage}`; {TRANSITIONS.name} has "
+                                        f"{sorted(known)} for `{row['family']}` {row['verb']}")
+                want, why = cc_confirm(row["family"], row["verb"], places, stage)
+                at = ("no scope declared" if places is None else
+                      f"at scope {sorted({a for a, _ in places})}"
+                      + (f", entered on {sorted({b for _, b in places})}" if "entered_at" in w else ""))
+                at += f", stage {stage}" if stage is not None else ""
                 if want is None:
                     self.problems.append(f"L6 {card}: write `{name}`: {why}")
                 elif want != w["confirm"]:
                     self.problems.append(
                         f"L6 {card}: write `{name}` says `confirm: {str(w['confirm']).lower()}` and CC's table says "
-                        f"{str(want).lower()} ({why}, at scope {scopes})")
+                        f"{str(want).lower()} ({why}, {at})")
+            seen = w.get("observed_by")
+            if seen is not None and self.kind.get(str(seen)) not in ("read", "carry"):
+                raise CardError(f"{card}: write `{name}` is `observed_by: {seen}`, which is neither a read nor a value one carries")
+            self._flight(name, w)
             if name not in self.issued_by:
                 self.problems.append(f"L9 {card}: write `{name}` is issued by nothing")
             prev = w.get("previewed_by")
@@ -765,6 +903,69 @@ class Model:
                 if extra:
                     self.problems.append(
                         f"L7 {card}: write `{name}` sends {extra}, which its preview `{prev}` does not cover")
+
+    def _flight(self, name: str, w: dict) -> None:
+        """A write in flight (registry draft 4: `write_outcomes`, L3, L6, L12, L13), on the card's structure."""
+        card = self.card
+        if name not in self.flights:
+            if "stop" in w:
+                raise CardError(f"L13 {card}: write `{name}` has a Stop and is not `in_flight: true`")
+            return
+        # One outcome is kept per write, not who started it: every sender gives it the same branches.
+        found = []
+        for inst in self.instances:
+            for _, effs in self._effects(inst):
+                for e in self._walk(effs):
+                    if e.get("issue") == name:
+                        found.append({b: e[b] for b in BRANCHES if b in e})
+                        for b in BRANCHES:
+                            for inner in self._walk(e.get(b)):
+                                if "issue" in inner:
+                                    self.problems.append(
+                                        f"L12 {card}: `{inner['issue']}` is sent when the write in flight `{name}` "
+                                        "is answered. A write is sent at a press, with what was drawn then")
+        if any(f != found[0] for f in found[1:]):
+            raise CardError(f"{card}: the write in flight `{name}` is started from more than one place with "
+                            "different branches; the model keeps one outcome for it, so they must be the same")
+        br = found[0] if found else {}
+        self.branches[name] = br
+        if "on_refused" in br and (br["on_refused"] or []) == (br.get("on_fail") or []):
+            self.problems.append(
+                f"L3 {card}: the write in flight `{name}` draws no answer (`on_fail`) exactly as it draws a "
+                "refusal (`on_refused`); `failed` is never drawn as a refusal")
+        stop = w.get("stop")
+        stopper = None
+        if stop is not None:
+            if not isinstance(stop, dict) or "by" not in stop or set(stop) - {"by", "leaves"}:
+                raise CardError(f"L13 {card}: write `{name}` `stop:` must be {{by, leaves}}")
+            stopper = next((i for i in self.instances if i["id"] == stop["by"] and i["primitive"] == "Action"), None)
+            if stopper is None:
+                raise CardError(f"L13 {card}: the Stop of `{name}` is `{stop['by']}`, which is not an Action")
+            self.stops[name] = stopper
+            if not any(_kind(e) == "drop" and name in e["drop"] for e in stopper.get("effect") or []):
+                self.problems.append(
+                    f"L13 {card}: Action {stopper['id']} is the Stop of `{name}` and does not end it in its own "
+                    f"step (`drop: [{name}]` in its effect). Stop takes one step, with no confirm in front")
+            leaves = stop.get("leaves")
+            if leaves is None:
+                self.problems.append(
+                    f"L13 {card}: write `{name}` does not say what its Stop leaves (`leaves:` nothing, remain, "
+                    "or the withdraw that follows)")
+            elif isinstance(leaves, dict):
+                back = self.writes.get(leaves.get("withdraw")) if set(leaves) == {"withdraw"} else None
+                if (not back or not back.get("row") or not w.get("row")
+                        or back["row"].get("family") != w["row"]["family"]
+                        or back["row"].get("verb") not in ("withdraw", "recant")):
+                    raise CardError(f"L13 {card}: the Stop of `{name}` leaves {leaves!r}; the withdraw that follows "
+                                    "is a write of this card that withdraws or recants a row of the same family")
+            elif leaves not in STOP_LEAVES:
+                raise CardError(f"L13 {card}: the Stop of `{name}` leaves `{leaves}`; it is one of "
+                                f"{', '.join(STOP_LEAVES)} or {{withdraw: <write>}}")
+            elif leaves == "remain" and not w.get("row"):
+                raise CardError(f"L13 {card}: write `{name}` puts down no row, so its Stop leaves none to remain")
+        self.droppers[name] = [
+            inst for inst in self.instances if inst is not stopper
+            and any(_kind(e) == "drop" and name in e["drop"] for _, effs in self._effects(inst) for e in self._walk(effs))]
 
     def debts(self) -> list[str]:
         """Actions that can be disabled and draw no reason today (L5, counted)."""
@@ -866,6 +1067,8 @@ class Explorer:
         elif name in m.previews:
             s[self.ix[name]] = "none"
             self._unsnap(s, name)
+        elif name in m.flights:
+            s[self.ix[name]] = "idle"
         else:
             self._reset_local(s, name)
 
@@ -915,6 +1118,10 @@ class Explorer:
         elif kind == "issue":
             # A write is answered or it fails; the card says what each leaves.
             self.seen_flags.add(("issue", arg))
+            if arg in self.m.flights:
+                # A write in flight is pending from the press; its branches are taken when it ends.
+                t[self.ix[arg]] = "pending"
+                return [tuple(t)]
             out = self.run(e.get("on_fail") or [], tuple(t)) + self.run(e.get("on_ok") or [], tuple(t))
             if "on_refused" in e:
                 out += self.run(e["on_refused"] or [], tuple(t))
@@ -970,6 +1177,16 @@ class Explorer:
                         t[ix[n]] = v
                     label = ", ".join(f"{n.split('.')[1]}={v}" for n, v in combo.items())
                     out.append((f"{r} answered ({label})", tuple(t)))
+        for w in m.flights:
+            if s[ix[w]] == "pending":
+                br = m.branches[w]
+                t = list(s)
+                t[ix[w]] = "failed"
+                out += [(f"{w} gets no answer", u) for u in self.run(br.get("on_fail") or [], tuple(t))]
+                t[ix[w]] = "done"
+                out += [(f"{w} is done", u) for u in self.run(br.get("on_ok") or [], tuple(t))]
+                if "on_refused" in br:
+                    out += [(f"{w} is refused", u) for u in self.run(br["on_refused"] or [], tuple(t))]
         open_sheet = s[self.sheet_i]
         if open_sheet != "none":
             inst = next(i for i in m.instances if i["primitive"] == "ConfirmSheet" and i["id"] == open_sheet)
@@ -1068,6 +1285,24 @@ class Explorer:
                     if not any(m.fn(f["_present"])(s) for f in m.binders.get(v, [])):
                         self.flag(f"L12 {card}: `{w}` can be sent from {by['primitive']} {by['id']} "
                                   f"while `{v}`, which it sends, is not drawn", s)
+                if w in m.entered and s[ix["circle"]] != m.entered[w]:
+                    self.flag(f"L6 {card}: `{w}` says it is entered on `{m.entered[w]}` and can be sent from "
+                              f"{by['primitive']} {by['id']} while the card is opened in `{s[ix['circle']]}`", s)
+        for w in m.flights:
+            pending = s[ix[w]] == "pending"
+            stop = m.stops.get(w)
+            if stop is not None and not pending and m.fn(stop["_present"])(s):
+                self.flag(f"L13 {card}: Action {stop['id']}, the Stop of `{w}`, is present while that write "
+                          f"is {s[ix[w]]}", s)
+            if pending:
+                for inst in m.droppers[w]:
+                    if inst["primitive"] == "ConfirmSheet":
+                        if s[self.sheet_i] == inst["id"]:
+                            self.flag(f"L13 {card}: ConfirmSheet {inst['id']} stands in front of ending the write "
+                                      f"in flight `{w}`. Stop takes one step", s)
+                    elif (s[self.sheet_i] == "none" and m.fn(inst["_present"])(s) and m.fn(inst["_enabled"])(s)):
+                        self.flag(f"L13 {card}: {inst['primitive']} {inst['id']} ends the write in flight `{w}` "
+                                  "while it is pending and is not its Stop", s)
         for inst in m.instances:
             prim, iid = inst["primitive"], inst["id"]
             present = m.fn(inst["_present"])(s) if prim != "ConfirmSheet" else s[self.sheet_i] == iid
@@ -1092,6 +1327,9 @@ class Explorer:
                     if s[ix[of]] != "ok" or (sent and s[ix[sent]] != "true"):
                         self.flag(f"L4 {card}: Metric {iid} shows a value the read `{of}` did not send", s)
             elif of is not None:
+                if of in m.flights and s[ix[of]] != "pending":
+                    self.flag(f"L3 {card}: {prim} {iid} is drawn from the progress of the write `{of}` "
+                              f"while that write is {s[ix[of]]}", s)
                 if of in m.reads and s[ix[of]] != "ok":
                     self.flag(f"L3 {card}: {prim} {iid} is drawn from `{of}` while that read is {s[ix[of]]}", s)
                 if of in m.previews and s[ix[of]] != "taken":
@@ -1307,6 +1545,8 @@ class Tla:
                     + self._unsnap_pairs(name))
         if name in m.previews:
             return [f'!.{self.f(name)} = "none"'] + self._unsnap_pairs(name)
+        if name in m.flights:
+            return [f'!.{self.f(name)} = "idle"']
         return self._reset_pairs(name)
 
     @staticmethod
@@ -1343,6 +1583,10 @@ class Tla:
         """The set of states a list of effects can end in, starting from `s`."""
         effs = list(effs or [])
         for i, e in enumerate(effs):
+            if e.get("issue") in self.m.flights:
+                self.used.add(("start", e["issue"]))
+                s = f"Start_{e['issue']}({s})"
+                continue
             if "issue" in e or "call" in e:
                 rest = effs[i + 1:]
                 bad, good = s, s
@@ -1389,6 +1633,16 @@ class Tla:
                 f"    /\\ \\/ st' = {nk(f'[st EXCEPT !.{self.f(r)} = \"failed\"]')}\n"
                 f"       \\/ \\E a \\in Answers_{r} : st' = {nk(f'[st EXCEPT {sets}]')}")
             actions.append(f"Answer_{r}")
+        # writes in flight ended by the node
+        for w in m.flights:
+            br = m.branches[w]
+            ends = [self.seq(br.get("on_fail"), f'[st EXCEPT !.{self.f(w)} = "failed"]'),
+                    self.seq(br.get("on_ok"), f'[st EXCEPT !.{self.f(w)} = "done"]')]
+            if "on_refused" in br:
+                ends.append(self.seq(br["on_refused"], f'[st EXCEPT !.{self.f(w)} = "done"]'))
+            body.append(f"Outcome_{w} ==\n    /\\ st.{self.f(w)} = \"pending\"\n    /\\ "
+                        + into("(" + " \\cup ".join(ends) + ")"))
+            actions.append(f"Outcome_{w}")
         # sheets
         for inst in m.instances:
             if inst["primitive"] != "ConfirmSheet":
@@ -1447,6 +1701,8 @@ class Tla:
                                + self._ex("s", [f'!.{self.f(u[1])} = "taken"'] + self._snap_pairs(u[1])))
             elif u[0] == "open":
                 helpers.append(f"Open_{u[1]}(s) == [s EXCEPT !.sheet = {_q(u[1])}]")
+            elif u[0] == "start":
+                helpers.append(f'Start_{u[1]}(s) == [s EXCEPT !.{self.f(u[1])} = "pending"]')
         dropped = {u[1] for u in self.used if u[0] == "drop"}
         for kind, name, _ in ex.rules:
             if kind in ("local", "preview"):
@@ -1537,10 +1793,13 @@ class Tla:
                 invs.append((f"Inv_L4_{iid}_honest_number",
                              f"({present} /\\ {self.g(inst['_shown'], 'st')}) => ({need})"))
             elif of is not None and prim != "ConfirmSheet":
-                want = '"ok"' if of in m.reads else '"taken"'
+                want = '"ok"' if of in m.reads else '"pending"' if of in m.flights else '"taken"'
                 drawn.append(f"({present} => st.{self.f(of)} = {want})")
         if drawn:
             invs.append(("Inv_L3_drawn_only_when_answered", "\n    /\\ ".join(drawn)))
+        for w, stop in m.stops.items():
+            invs.append((f"Inv_L13_{w}_stop_only_while_pending",
+                         f'{self.g(stop["_present"], "st")} => st.{self.f(w)} = "pending"'))
 
         # init
         fields = []
@@ -1562,6 +1821,8 @@ class Tla:
         add("   csd:acts blocks; edit the card, not this file. The state is one record of")
         add("   strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer")
         add("   carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.")
+        if m.flights:
+            add("   w_ is a write in flight: idle, pending, failed or done.")
         add(f"   The Python explorer reaches {states} distinct states with this model; TLC")
         add("   should report the same number. See formal/csd5/README.md. *)")
         add("VARIABLE st")
@@ -1661,12 +1922,19 @@ def join_export(m: "Model", n: int) -> str:
                 sender["per"] = inst.get("per")
             senders.append(sender)
         prev = w.get("previewed_by")
+
+        def scope(sc):
+            """One circle; the local the person picks it with; or the circle the card is opened in."""
+            if sc in m.locals:
+                return {"local": sc, "values": [str(v) for v in m.locals[sc]["values"]]}
+            if sc == "circle" and "circle" in m.context:
+                return {"context": "circle", "values": list(m.reg["context"]["circle"])}
+            return sc
+
         writes[name] = {
             "family": (row or {}).get("family"),
             "verb": (row or {}).get("verb"),
-            # One circle, or the local the person picks it with and the circles that local can hold.
-            "scope": (None if not row else row["scope"] if row["scope"] not in m.locals else
-                      {"local": row["scope"], "values": [str(v) for v in m.locals[row["scope"]]["values"]]}),
+            "scope": scope(row["scope"]) if row and "scope" in row else None,
             "confirm": w.get("confirm"),
             "sends": list(w.get("sends") or []),
             "adds": list(w.get("adds") or []),
@@ -1674,6 +1942,19 @@ def join_export(m: "Model", n: int) -> str:
             "preview_covers": list(m.answers.get(prev) or []) if prev else [],
             "senders": senders,
         }
+        # Optional members, present only where the card declares them (format 1, added at registry draft 4).
+        if "entered_at" in w:
+            writes[name]["entered_at"] = scope(w["entered_at"])
+        if w.get("stage") is not None:
+            writes[name]["stage"] = w["stage"]
+        if w.get("observed_by") is not None:
+            writes[name]["observed_by"] = str(w["observed_by"])
+        if name in m.flights:
+            writes[name]["in_flight"] = True
+            stop = m.stops.get(name)
+            if stop is not None:
+                writes[name]["stop"] = {"id": stop["id"], "present": stop.get("present"), "tags": tags(stop),
+                                        "leaves": w["stop"].get("leaves")}
     drawn = []
     for inst in m.instances:
         prim = inst["primitive"]
@@ -1696,7 +1977,10 @@ def join_export(m: "Model", n: int) -> str:
         "_meta": {
             "generated_by": "packaging/check_csd5.py --write-tla",
             "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. "
-                    "The join is not built. Guards are the card's text; `defs` names what they use.",
+                    "The join is not built. Guards are the card's text; `defs` names what they use. "
+                    "A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, "
+                    "`observed_by` (the read, or the value one carries, in which the written row's state shows "
+                    "afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
             "format": 1,
         },
         "card": m.card,
@@ -1904,17 +2188,18 @@ def self_test(tlc: str | None = None) -> int:
     def strip_drop(effs, name):
         return [dict(e, drop=[n for n in e["drop"] if n != name]) if "drop" in e else e for e in effs]
 
-    def run(mutate, regm=None, law=None):
-        """Problems of the mutated card. With `law`, stop as soon as one under it is found."""
-        blocks = copy.deepcopy(clean)
+    def run(mutate, regm=None, law=None, base=None):
+        """Problems of the mutated card. With `law`, stop as soon as one under it is found.
+        `base` is a card written here and tied to no Kotlin; the default is CSD-070."""
+        blocks = copy.deepcopy(base or clean)
         r = copy.deepcopy(reg)
         if regm:
             regm(r)
         problems = check_registry(r)
         try:
             mutate(blocks)
-            m = Model("CSD-070", blocks, r)
-            problems += m.problems + check_kotlin(m)
+            m = Model("CSD-070" if base is None else "CSD-000", blocks, r)
+            problems += m.problems + (check_kotlin(m) if base is None else [])
             if law and any(p.startswith(law) or (law == "Kotlin" and "Kotlin" in p) for p in problems):
                 return problems
             ex = Explorer(m)
@@ -2025,6 +2310,131 @@ def self_test(tlc: str | None = None) -> int:
         exit_without_a_confirm(b)
         b["inputs"]["writes"]["withdraw"]["sends"].append("ballot")
 
+    # Registry draft 4, on a small card written here: a room's composer, an invitation's
+    # decline, and an upload that runs past its press. It reads the circle it is opened in.
+    mini = {
+        "inputs": {
+            "context": ["circle"],
+            "local": {"body": {"type": "text"},
+                      "said": {"type": "enum", "values": ["none", "refused", "failed"]}},
+            "writes": {
+                "post": {"sends": ["body"], "confirm": False, "entered_at": "circle",
+                         "row": {"family": "chat:*", "verb": "attest", "scope": "circle"}},
+                "decline": {"sends": [], "confirm": False, "stage": "decline",
+                            "row": {"family": "membership:{stage}", "verb": "attest", "scope": "community"}},
+                "upload": {"sends": [], "confirm": False, "entered_at": "circle", "in_flight": True,
+                           "row": {"family": "file:{version}", "verb": "attest", "scope": "circle"},
+                           "stop": {"by": "upload_stop", "leaves": "nothing"}},
+            }},
+        "view": {"flow": "selftest", "instances": [
+            {"id": "body", "primitive": "Field", "var": "body"},
+            {"id": "uploading", "primitive": "FieldRow", "of": "upload", "present": "upload = pending"},
+            {"id": "said", "primitive": "FieldRow", "present": "said != none"},
+        ]},
+        "acts": {"acts": [
+            {"id": "post", "effect": [{"issue": "post", "on_ok": [{"set": {"body": "blank"}}]}]},
+            {"id": "decline", "effect": [{"issue": "decline"}]},
+            {"id": "upload", "effect": [{"set": {"said": "none"}}, {
+                "issue": "upload", "on_ok": [],
+                "on_refused": [{"set": {"said": "refused"}}], "on_fail": [{"set": {"said": "failed"}}]}]},
+            {"id": "upload_stop", "present": "upload = pending", "effect": [{"drop": ["upload"]}]},
+            {"id": "upload_close", "present": "upload in [done, failed]",
+             "effect": [{"drop": ["upload"]}, {"set": {"said": "none"}}]},
+        ]}}
+
+    def behind_a_sheet(b, write):
+        inst(b, write)["effect"] = [{"open": f"{write}_sheet"}]
+        b["view"]["instances"].append({"id": f"{write}_sheet", "primitive": "ConfirmSheet",
+                                       "confirm": [{"issue": write}]})
+
+    def forwarded_in_one_step(b):
+        # Placed in a community room from a household's surface: another scope, so it widens.
+        w = b["inputs"]["writes"]["post"]
+        w["row"]["scope"], w["entered_at"] = "community", "family"
+
+    def own_room_behind_a_confirm(b):
+        b["inputs"]["writes"]["post"]["confirm"] = True
+        behind_a_sheet(b, "post")
+
+    def entered_elsewhere(b):
+        # Says the household's surface, and the button is there in every circle.
+        w = b["inputs"]["writes"]["post"]
+        w["row"]["scope"], w["entered_at"] = "family", "family"
+
+    def surface_is_no_circle(b):
+        b["inputs"]["writes"]["post"]["entered_at"] = "planet"
+
+    def decline_behind_a_confirm(b):
+        b["inputs"]["writes"]["decline"]["confirm"] = True
+        behind_a_sheet(b, "decline")
+
+    def acceptance_in_one_step(b):
+        b["inputs"]["writes"]["decline"]["stage"] = "acceptance"
+
+    def stage_unknown(b):
+        b["inputs"]["writes"]["decline"]["stage"] = "moon"
+
+    def stage_on_a_family_without(b):
+        b["inputs"]["writes"]["post"]["stage"] = "decline"
+
+    def progress_after_end(b):
+        inst(b, "uploading")["present"] = "upload != idle"
+
+    def progress_unanswered(b):
+        b["view"]["instances"].append({"id": "percent", "primitive": "Metric", "of": "upload", "shown": "upload = pending"})
+
+    def failed_as_refused(b):
+        e = inst(b, "upload")["effect"][1]
+        e["on_fail"] = copy.deepcopy(e["on_refused"])
+
+    def stop_after_end(b):
+        inst(b, "upload_stop")["present"] = "upload != idle"
+
+    def stop_unnamed(b):
+        b["inputs"]["writes"]["upload"]["stop"].pop("leaves")
+
+    def stop_confirmed(b):
+        inst(b, "upload_stop")["effect"] = [{"open": "stop_sheet"}]
+        b["view"]["instances"].append({"id": "stop_sheet", "primitive": "ConfirmSheet", "while": "upload = pending",
+                                       "confirm": [{"drop": ["upload"]}]})
+
+    def second_stop(b):
+        inst(b, "upload_close")["present"] = "upload != idle"
+
+    def resend_at_answer(b):
+        inst(b, "upload")["effect"][1]["on_ok"] = [{"issue": "post"}]
+
+    def stop_of_an_instant_write(b):
+        b["inputs"]["writes"]["post"]["stop"] = {"by": "upload_stop", "leaves": "nothing"}
+
+    def no_write_outcomes(r):
+        r.pop("write_outcomes")
+
+    def no_l13(r):
+        r["laws"].pop("L13")
+
+    draft4 = [
+        ("L6", "a row placed in another room than the surface it is entered on is sent in one step", forwarded_in_one_step, None),
+        ("L6", "a message at the scope of its own surface is put behind a confirm", own_room_behind_a_confirm, None),
+        ("L6", "a write says it is entered on one circle and can be sent while the card is opened in another", entered_elsewhere, None),
+        ("L6", "a write is entered on a surface whose scope is no circle", surface_is_no_circle, None),
+        ("L6", "a decline (membership attest, stage decline) is put behind a confirm", decline_behind_a_confirm, None),
+        ("L6", "an acceptance (membership attest, stage acceptance) is sent in one step", acceptance_in_one_step, None),
+        ("L6", "a write names a stage CC's table does not have", stage_unknown, None),
+        ("L6", "a write names a stage on a family whose cells answer none", stage_on_a_family_without, None),
+        ("L3", "progress is still drawn after the write in flight ended (progress_after_end)", progress_after_end, None),
+        ("L4", "a number of progress the node did not answer (progress_unanswered)", progress_unanswered, None),
+        ("L3", "a write in flight that got no answer is drawn as a refusal (failed_as_refused)", failed_as_refused, None),
+        ("L13", "Stop is offered after the write ended (stop_after_end)", stop_after_end, None),
+        ("L13", "a Stop that does not say what it leaves (stop_unnamed)", stop_unnamed, None),
+        ("L13", "a confirm stands in front of Stop (stop_confirmed)", stop_confirmed, None),
+        ("L13", "a second control ends the write while it runs", second_stop, None),
+        ("L13", "a Stop on a write that is not in flight", stop_of_an_instant_write, None),
+        ("L12", "a write is sent when another is answered, not at a press (resend_at_answer)", resend_at_answer, None),
+        ("registry", "the registry has no `write_outcomes`", lambda b: None, no_write_outcomes),
+        ("registry", "the registry has lost L13", lambda b: None, no_l13),
+    ]
+
     planted = [
         ("L11", "editing the dismissal grounds keeps the dry run (what shipped before this card)", edits_keep_preview, None),
         ("L11", "editing the cohort key keeps the standing that was read for the old one", edits_keep_read, None),
@@ -2073,7 +2483,21 @@ def self_test(tlc: str | None = None) -> int:
     print(f"[{'REFUSED' if got_exit else 'accepted'}] L6: a write that takes one step is sent by an Action with no confirm")
     for line in got_exit:
         print(f"        {line.splitlines()[0]}")
-    accepted = 1
+    accepted = 2
+    # Registry draft 4. The small card must be clean as written: a message at the scope of its
+    # surface, a decline at stage decline and a write in flight with its Stop each take one step.
+    got_mini = run(lambda b: None, base=mini)
+    bad += 1 if got_mini else 0
+    print(f"[{'REFUSED' if got_mini else 'accepted'}] L6, L13: a message in its own room, a decline, and a write "
+          "in flight with its Stop, each in one step")
+    for line in got_mini:
+        print(f"        {line.splitlines()[0]}")
+    for law, what, mutate, regm in draft4:
+        got = [] if got_mini else [p for p in run(mutate, regm, law, base=mini) if p.startswith(law)]
+        bad += 0 if got else 1
+        print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
+        if got:
+            print(f"        {got[0].splitlines()[0]}")
     # The three checks that compare against something on disk, each run on a tampered copy.
     probs, m, ex, n = check_card(path, reg)
     extra = []
@@ -2096,7 +2520,8 @@ def self_test(tlc: str | None = None) -> int:
                       [] if fresh or flipped == jtext else tla_drift(m, ex, n, formal)))
     with tempfile.TemporaryDirectory() as tmp:
         edited = Path(tmp) / REGISTRY.name
-        edited.write_bytes(REGISTRY.read_bytes().replace(b'"draft": 3', b'"draft": 4', 1))
+        draft = b'"draft": %d' % reg["_meta"]["draft"]
+        edited.write_bytes(REGISTRY.read_bytes().replace(draft, b'"draft": %d' % (reg["_meta"]["draft"] + 1), 1))
         extra.append(("registry", "the registry is edited here instead of re-vendored from CC",
                       [] if check_registry_pin() else check_registry_pin(edited)))
     unowned = scan_prefixes(reg)
@@ -2144,10 +2569,11 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
-    total = len(planted) + len(extra)
-    red = total - (bad - (1 if got_exit else 0))
+    refused = (1 if got_exit else 0) + (1 if got_mini else 0)
+    total = len(planted) + len(draft4) + len(extra)
+    red = total - (bad - refused)
     print(f"self-test: {red}/{total} planted defects went red; "
-          f"{accepted - (1 if got_exit else 0)}/{accepted} permitted exits were accepted")
+          f"{accepted - refused}/{accepted} permitted one-step writes were accepted")
     return 1 if bad else 0
 
 
@@ -2159,7 +2585,10 @@ def main() -> int:
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--tlc", metavar="JAR", help="tla2tools.jar: also run TLC on each committed module")
+    ap.add_argument("--vendor", metavar="COMMIT", help="re-pin the registry from a pushed CIRISConstitution commit")
     args = ap.parse_args()
+    if args.vendor:
+        return vendor(args.vendor)
     if args.self_test:
         return self_test(args.tlc)
     if args.tags:
