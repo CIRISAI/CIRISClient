@@ -322,10 +322,19 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   for an agent runtime shutdown (it is not a CEG row), so L6 does not decide it;
   the card's `confirm: false` is this ruling's. It is one tap today, and it calls
   the graceful `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
-* **Open question (CIRISClient and CIRISAgent):** a start control on this
-  surface. After the stop the runtime is down and this screen offers no "start
-  again". Nothing in the text requires one; it would be the better screen.
-  Whether to build it, and by which route, is not decided.
+* **The target is a pause, not a shutdown** (Eric, 2026-12-02, as relayed by
+  CIRISConstitution: "ask agent to make it reversible, should be a halt not
+  shutdown, so pause the runtime, that is a feature"). The screen's stop pauses
+  the agent's runtime with its state kept, and resume is on this same surface.
+  The card will then model two Actions, pause and resume, one step each, each
+  drawing what it acts on, with resume present only while paused. A person's
+  resume does nothing while an accord halt is active, and the card gets a state
+  for that. **Blocked on CIRISAgent:** the pause and resume routes, whether a
+  pause writes a row, what happens to work in flight and to messages that arrive
+  while paused, and the release that carries it (asked by CIRISConstitution).
+  Until the Agent names the routes and a tag, the card keeps the stop as the
+  code has it: the graceful shutdown, one step, with the sentence about the
+  launcher.
 
 ```yaml csd:code_gaps
 - id: stop-does-not-say-how-to-start-again
