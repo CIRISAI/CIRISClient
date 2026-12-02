@@ -2,8 +2,8 @@
 
 This is the how-to. The standard is [`CSD5.md`](CSD5.md) and it wins wherever the
 two differ. The worked example is CSD-070 Commons
-([`CSD/CSD-070-commons.md`](CSD/CSD-070-commons.md) §2.3), the only card adopted
-so far. Read its three blocks once before writing your own.
+([`CSD/CSD-070-commons.md`](CSD/CSD-070-commons.md) §2.3), the first card adopted.
+Read its three blocks once before writing your own.
 
 CSD/5 adds one thing to a card: which control is drawn, in which state, with what
 enabled, for each answer the node can give and each thing the person can type. A
@@ -142,8 +142,10 @@ Every tag starts `prefix_surface_`. The surface is the card's `surface:` id with
 
 Six surface ids are shared by more than one card (`health_reputation`,
 `contacts`, `files`, `nodes`, `identity_management`, `layer_family`). If yours is
-one, decide first whether the cards are one screen written twice or two screens
-that need two ids. Do not adopt until that is settled.
+one, the rule is this (Eric, agreed with CIRISConstitution, 2026-12-02): each card
+models its own Kotlin file and declares only the instances it draws. The surface id
+in the tag keeps tags unique, and the check holds it: no instance is declared by two
+cards, and a tag that two cards derive fails the gate.
 
 ### Step 2. List the inputs (`csd:inputs`)
 
@@ -296,6 +298,29 @@ has seen it.
 | an English string used as a `reason:` | keep the key; changed meaning is a new key ([`TEXT_REFERENCES.md`](TEXT_REFERENCES.md)) |
 | a tag's name | list every flow and every repo that drives it (CIRISAgent, CEWPOS), and land the rename with them |
 | the registry (a primitive, prefix, slot, state or law) | propose it to CIRISConstitution, which owns the file and its `draft` number; then re-vendor it and its sha256 into `packaging/csd5/PIN.tsv` and fix every card the gate names |
+
+### A block that cannot pass yet: the draft fence
+
+Sometimes a write is right and the gate still refuses it, for a reason outside the
+card: CIRISConstitution has said a confirm cell over-states and changes at its next
+pin, or the registry draft that can say it is not pinned yet. Do not bend the block
+to pass, and do not leave it out. Put it in a fence the gate does not check:
+
+````
+```yaml csd5-draft
+writes:
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: false}
+acts:
+  - {id: chat_decline, ...}
+```
+````
+
+Beside it, say in words why it is a draft, whose the mismatch is (the table's, the
+registry's), and what moves it into the gated blocks. The gate reads one thing from
+the fence: the `id:`s it names. A Kotlin tag whose instance is named there is
+drafted, not unaccounted. An id written anywhere else excuses nothing. A whole card
+may be a draft this way (CSD-091 until the chat cell is corrected); it then has no
+`csd:inputs` block and is not counted as adopted.
 
 When a count in `baseline.json` falls, the gate says so. Run `--write-baseline`
 and commit it. Never raise it by hand.

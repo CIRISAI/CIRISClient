@@ -13,6 +13,10 @@ The standard is `FSD/CSD5.md`. The registry and its twelve laws are
 | module | card | distinct states, explorer | distinct states, TLC | invariants |
 |---|---|---|---|---|
 | `CSD070.tla` | CSD-070 Commons | 134,928 | 134,928 | 11 |
+| `CSD005.tla` | CSD-005 People | 21,656 | 21,656, no error | 4 |
+| `CSD007.tla` | CSD-007 Files | 17,547 | 17,547, no error | 8 |
+| `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
+| `CSD110.tla` | CSD-110 The rooms you talk in | 18 | 18 | 4 |
 | `CSD134.tla` | CSD-134 Calls | 790,572 | not run yet (CI's `csd5 (TLC)`) | 8 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write

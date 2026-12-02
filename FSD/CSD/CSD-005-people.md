@@ -1,6 +1,6 @@
 # CSD-005 — People (the Contacts surface, rebuilt on the primitives)
 
-**CSD**: CSD-005 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 0
+**CSD**: CSD-005 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 0
 **Flow**: `testing/flows/csd-005-people.yaml` (floor `>=0.5.225`)
 **Reads with**: CSD-006 (the receipt it opens), CSD-091 (the chat a row opens), CSD-092 (the code card in its header), CSD-104 (the key check a row offers; blocked on CIRISServer#683)
 
@@ -172,6 +172,242 @@ error:     {tag: contacts_error, renders: "the list-level error banner; and cont
 tone, the `error` glyph, a hairline box and an uppercase label, and empty the
 `mute` tone with none of those (`PrimitiveRulesTest.errorNeverLooksLikeEmpty`).
 
+### 2.1 The screen as a function of its inputs (CSD/5)
+
+The three blocks below are the People list in browse mode: what it holds, what it
+draws from that, and what the person can do (`FSD/CSD5.md`, how-to in
+`FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py` walks every state they allow and
+checks the twelve laws in each; `formal/csd5/CSD005.tla` is the same model for TLC.
+Where the blocks and `ContactsScreen.kt` disagree, the blocks say what the screen
+must do and §6 lists the difference as a code gap.
+
+**One surface, four cards.** `contacts` is shared with CSD-006 (the receipt),
+CSD-092 (the code card in the header) and CSD-109 (the requests above the list).
+This card takes the reading that they are one screen whose parts are drawn by
+different files: this card models `ContactsScreen.kt`, CSD-092 owns
+`ContactCodeCard.kt` and CSD-109 owns `ContactRequestsSection.kt`, and each adopts
+for its own file. While the share-code card is open it replaces this body, so the
+model is the body with that card closed. That reading is CIRISClient's to confirm
+(§6, open questions). Picker mode (Delegations choosing a peer) reads another route
+and is not modelled.
+
+**What the model leaves out.** The pending rows (CIRISClient#188) are codes the view
+model holds, not rows the node sent, and their retry loop is timing (`CSD5.md` §6
+item 1): they are not modelled. Search filters the held answer and asks nothing, so
+it is an untracked field. "Added", "already a contact" and "waiting for their key"
+are three words for one answered write (§6 item 2). The screen asks all three reads
+when it opens, so `idle` lasts only until then; CSD/5 has no read a screen starts by
+itself, and the model starts the reads from Refresh.
+
+**Every write here is checked against CC's table, read as CC reads L6 (CC 4.5.13).**
+
+* **Adding a contact is one step, and signs no row.** On 0.6, `POST /v1/contacts`
+  writes the dial hints of the nodes the code names into this node's own directory,
+  signs no row and sends nothing to the peer (§3.1). It is a local value, not a
+  write in the table's sense: no family, no verb, no confirm cell. So the model
+  writes it with `row: null`, sent straight from Add (`CSD5.md` §5.1). The confirmed
+  step is the first open of the pair room (CSD-091: a `membership:{stage}` attest,
+  confirm `true`), not the add. On 0.5 the add signed a `consent:replication` grant;
+  this model follows 0.6.
+* **Removing a contact is a way out:** the grant's withdraw, one step with no
+  confirm, the way back (adding again) offered after it. CC's one condition: if the
+  same press also destroyed the person's only copy of something, that part would be
+  confirmed. A removal destroys no copy the person holds (on 0.6 a contact is a local
+  directory entry; CC's ruling), so it is one step. The code
+  puts a sheet in front of it (§6: `remove-confirmed`).
+* **Accepting an invitation to talk** attests a `membership:{stage}` row, confirmed
+  `always`. Provisional: the scope written for it is not read by an `always` cell.
+* **Declining one is a way out, one step** (CC 4.5.13), as is declining any
+  invitation, a community's or a pair room's (CSD-106 draws the community ones). The
+  decline writes a row: a `membership:{stage}` attest at stage `decline`, its
+  `refs.answers` the proposal row, signed by the person the proposal names (CC's
+  ruling; CIRISServer 0.6). It is not a withdraw, which is the inviter's verb. The
+  pinned attest cell reads confirm `true` for every stage, so it over-states the
+  decline: the mismatch is the table's, and CC adds an arm by stage at the next pin.
+  Until then the gate would hold the decline to that cell, so it sits in the draft
+  block after `csd:acts`, outside the gate, as one step. No confirm is faked. The code
+  puts a sheet in front of it (§6: `decline-confirmed`).
+
+```yaml csd:inputs
+context: [window]
+local:
+  add_open:       {type: bool}
+  add_key:        {type: text}
+  add_result:     {type: enum, values: [none, answered, refused, failed]}
+  receipt_open:   {type: bool, lives_while: has_rows}
+  remove_result:  {type: enum, values: [none, answered, refused, failed]}
+reads:
+  # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
+  edition:
+    of: []
+    carries:
+      two: {type: bool}
+  # GET /v1/contacts at the node URL. A bare 404 is a node without the route (`mounted`
+  # false); a non-2xx with a reason id is a refusal. 0.5: src/contacts_chat.rs. 0.6:
+  # rows are {contact, dial_hints, identity, key_id, kind, node, recorded_at} with no
+  # pubkeys (observed on a 0.6 node, 2026-12-02), so every 0.6 row has `keys_missing`.
+  contacts:
+    of: []
+    carries:
+      mounted:      {type: bool}
+      refused:      {type: bool}
+      rows:         {type: bool}
+      keys_missing: {type: bool}
+    where:
+      - "contacts.mounted or (not contacts.refused and not contacts.rows)"
+      - "not contacts.refused or not contacts.rows"
+      - "contacts.rows or not contacts.keys_missing"
+  # GET /v1/self/invites, pair-room rows only (src/membership_invites.rs::inbox, 0.5.218).
+  # 0.6: pending (CIRISServer).
+  invites:
+    of: []
+    carries:
+      waiting: {type: bool}
+writes:
+  # POST /v1/contacts. 0.6: writes dial hints into this node's own directory
+  # (CIRISServer 0.6 src/contacts_chat.rs add_contact_for_owner, persist 62
+  # FederationDirectory::put_dial_hints); signs no row, sends nothing to the peer.
+  add:     {sends: [add_key], row: null, confirm: false}
+  # DELETE /v1/contacts/{key_id}, signed by the person (0.5.218). 0.6: pending (CIRISServer).
+  remove:  {sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false}
+  # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Provisional. 0.6: pending (CIRISServer).
+  accept:  {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: true}
+defs:
+  listed:   "contacts = ok and contacts.mounted and not contacts.refused"
+  has_rows: "listed and contacts.rows"
+  add_card: "not (contacts = ok and not contacts.mounted) and (add_open or (listed and not contacts.rows) or add_result != none)"
+  invited:  "has_rows and invites = ok and invites.waiting"
+```
+
+`keys_missing` is the 0.5 arm in which the node holds a grant for a key it can no
+longer project. On 0.6 no row carries keys, so a row without them says nothing: the
+flag is drawn only on an answered edition that is not 2. An unknown edition draws
+no flag, because the client fails closed.
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+instances:
+  - id: list
+    primitive: StateBlock
+    of: contacts
+    states:
+      idle:             "contacts = idle"
+      loading:          "contacts = pending"
+      error:            "contacts = failed"
+      refused:          "contacts = ok and contacts.mounted and contacts.refused"
+      not_on_this_node: "contacts = ok and not contacts.mounted"
+      empty:            "listed and not contacts.rows"
+      populated:        has_rows
+  - {id: search, primitive: Field, untracked: true}
+  - {id: add, primitive: CardShell, present: add_card}
+  - {id: add_key, primitive: Field, var: add_key, present: add_card}
+  - {id: code, primitive: QrCode, prefix: scan, present: add_card}
+  - {id: add_result, primitive: FieldRow, present: "add_card and add_result != none"}
+  - {id: contact, primitive: ItemRow, per: contact, present: has_rows}
+  - {id: trust, primitive: Chip, of: contacts, per: contact, present: has_rows}
+  - {id: reach, primitive: FieldRow, of: contacts, per: contact, present: has_rows}
+  - {id: projection_missing, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.keys_missing and edition = ok and not edition.two"}
+  - {id: chat_invite, primitive: FieldRow, of: invites, per: contact, present: invited}
+  - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
+  - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
+
+  - id: accept
+    primitive: ConfirmSheet
+    while: invited
+    confirm:
+      # Accepting opens the chat; what the node said is the chat screen's (CSD-091).
+      - issue: accept
+        on_ok: [{leave: true}]
+        on_refused: [{leave: true}]
+        on_fail: [{leave: true}]
+```
+
+```yaml csd:acts
+acts:
+  - {id: back, present: "window = wide", effect: [{leave: true}]}
+  - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: edition}]}
+  - {id: add_open, effect: [{toggle: add_open}]}
+  - id: add_submit
+    present: add_card
+    enabled: "add_key != blank"
+    reason: mobile.contacts_add_hint
+    shows: [add_key]
+    effect:
+      - issue: add
+        on_ok: [{set: {add_result: answered}}, {ask: contacts}]
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  - {id: add_open_chat, present: "add_card and add_result = answered", effect: [{leave: true}]}
+  - {id: add_dismiss, present: "add_card and add_result != none", effect: [{set: {add_result: none, add_key: blank}}]}
+  - {id: chat, per: contact, present: "has_rows and not invited", effect: [{leave: true}]}
+  - {id: chat_accept, per: contact, present: invited, effect: [{open: accept}]}
+  - {id: receipt, per: contact, present: has_rows, effect: [{set: {receipt_open: true}}]}
+  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
+  - id: remove
+    per: contact
+    present: "has_rows and receipt_open"
+    effect:
+      - set: {receipt_open: false}
+      - issue: remove
+        on_ok: [{set: {remove_result: answered}}, {ask: contacts}]
+        on_refused: [{set: {remove_result: refused}}]
+        on_fail: [{set: {remove_result: failed}}]
+  - {id: remove_dismiss, present: "remove_result != none", effect: [{set: {remove_result: none}}]}
+```
+
+**Draft, not gated: the decline.** This fence is not a `csd:` block, so
+`check_csd5.py` checks nothing in it. It moves into `csd:inputs`, `csd:view` and
+`csd:acts` when the model is re-pinned at CC's next pin, with the attest cell armed
+by stage. The gate reads one thing from the fence, the ids it names
+(`CSD5_GUIDE.md`, the draft fence): the refusal's dismiss is a Kotlin literal
+(`btn_contacts_chat_decline_refusal_dismiss`), and it is counted as drafted because
+its instance is named here.
+
+```yaml csd5-draft
+local:
+  decline_result: {type: enum, values: [none, refused, failed]}
+writes:
+  # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
+  # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13).
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: false}
+view:
+  - {id: chat_decline_refusal, primitive: FieldRow, present: "decline_result != none"}
+acts:
+  - id: chat_decline
+    per: contact
+    present: invited
+    effect:
+      - issue: decline
+        on_ok: [{set: {decline_result: none}}, {ask: invites}]
+        on_refused: [{set: {decline_result: refused}}]
+        on_fail: [{set: {decline_result: failed}}]
+  - {id: chat_decline_refusal_dismiss, present: "decline_result != none", effect: [{set: {decline_result: none}}]}
+```
+
+**Old tags.** One tag on this screen is already the derived one
+(`btn_contacts_chat_decline_refusal_dismiss`). The rest are built from `PeopleTags`
+constants in `PeopleSupport.kt`, which the tag scan cannot read (it reads only a
+literal at the call), so they cannot be listed under `was:` and are listed here.
+Nothing is renamed with this card; the flows and CIRISAgent's five-platform gate
+drive these names.
+
+| today | derived |
+|---|---|
+| `contacts_loading` / `contacts_error` / `contacts_unsupported` / `contacts_empty` / `contacts_list` | `state_contacts_list`, value `loading` / `error` / `not_on_this_node` / `empty` / `populated` (a refusal is `refused`; today it is drawn as `contacts_error`) |
+| `input_contacts_search` | `input_contacts_search` |
+| `card_contacts_add`, `input_contacts_add_key`, `btn_scan_contact_code` | `card_contacts_add`, `input_contacts_add_key`, `scan_contacts_code` |
+| `contacts_add_refusal`, `contacts_add_already`, `contacts_add_pending` | `txt_contacts_add_result` |
+| `btn_contacts_add_open`, `btn_contacts_add_submit`, `btn_contacts_add_open_chat`, `btn_contacts_add_dismiss`, `btn_contacts_refresh`, `btn_contacts_back` | the same names |
+| `contacts_row_<key>`, `contacts_row_trust_<key>`, `contacts_reach_<key>` | `row_contacts_contact.<key>`, `chip_contacts_trust.<key>`, `txt_contacts_reach.<key>` |
+| `contacts_chat_invite_<key>`, `btn_contacts_chat_<key>`, `btn_contacts_chat_accept_<key>`, `btn_contacts_chat_decline_<key>` | `txt_contacts_chat_invite.<key>`, `btn_contacts_chat.<key>`, `btn_contacts_chat_accept.<key>`, `btn_contacts_chat_decline.<key>` |
+| `sheet_contacts_chat_accept`, with `btn_…_confirm` / `_cancel` | `sheet_contacts_accept`, with `__confirm` / `__cancel` |
+| `sheet_contacts_chat_decline` | none: the decline is one step (§6) |
+| `btn_receipt_<key>`, `btn_receipt_act_remove_<key>` | `btn_contacts_receipt.<key>`, `btn_contacts_remove.<key>` |
+| `sheet_contacts_remove` | none: the removal is one step (§6) |
+| `contacts_remove_done` / `_remaining` / `_refusal` / `_unsupported`, `btn_contacts_remove_dismiss` | `txt_contacts_remove_result`, `btn_contacts_remove_dismiss` |
+| `contacts_chat_decline_refusal` | `txt_contacts_chat_decline_refusal` |
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -199,6 +435,25 @@ tone, the `error` glyph, a hairline box and an uppercase label, and empty the
 | accept it | `POST /v1/chat {key_id}` (CSD-091) | CIRISServer (`src/contacts_chat.rs::start_chat`, step 1) | **0.5.218, called** — the person's own `POST /v1/chat` for that contact IS their consent to that pair room (`pair_intents.rs`); it accepts only an invitation whose proposer resolves to that contact. Reached only through the accept ConfirmSheet |
 | decline it | `POST /v1/self/invites/{proposal_id}/decline` at the node URL | CIRISServer (`src/membership_invites.rs::answer`) | **0.5.218, called** — signed with the person's own pen; final for that invitation; the server forgets the person's standing request for that room. **Two doors on purpose, one client method (`declineInvite`):** pair-room invitations (one contact asking to talk) are declined here on that contact's row, beside Accept; group invitations (households, communities) are declined on the hubs' inbox (CSD-106). Recorded as a deliberate duplicate in `packaging/csd_routes_baseline.json`. Refusals by id (`membership.invite_expired`, `membership.already_answered`, …) |
 | check a contact's key in person (CSD-104's ceremony from a People row) | `GET /v1/federation/peers/{key_id}/sas` over (my identity key, their identity key) | CIRISServer | **blocked: CIRISServer#683** (open). The node computes the code over its OWN node key and the other side's PERSON key, so two honest people never see the same code. No control is offered on the row while it is open; the row's control, once offered, sets `Screen.NetworkPeerDetail(contact.keyId)` — one line in `CIRISApp.kt`, no copy of that screen (CSD-104 §2) |
+
+### 3.1 On 0.6 (edition 2)
+
+Gate every line below on `"edition": 2` from `GET /v1/federation/conformance`,
+never on the server's version string; a 0.5.x node has no `edition` member and
+keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. In this tree the
+client does not do any of it yet: each difference is a code gap in §6.
+
+| value | 0.6 |
+|---|---|
+| add a contact, `POST /v1/contacts` | writes the dial hint of each node the code names into this node's own directory (`FederationDirectory::put_dial_hints`), signs no row and sends nothing to the peer: a local value, one step, with no confirm cell (CIRISServer 0.6, `src/contacts_chat.rs` `add_contact_for_owner`). Answers `{key_id, identity, kind, nodes, recorded_at, contact, freshly_added}`. There is no `freshly_emitted`. "Added" is `freshly_added`, else `kind` present. Adding by node code works both ways. The confirmed step is the first open of the pair room (CSD-091, `membership:{stage}` attest, confirm true) |
+| add by a bare fed-ID | **open**: waits on persist 62.0.3 and the edge release with it. Owner: CIRISServer and CIRISPersist. Until then the screen offers the contact code and the node code |
+| the list, `GET /v1/contacts` | rows are `{contact, dial_hints, identity, key_id, kind, node, recorded_at}`, with no pubkeys. A 0.6 row without keys is an ordinary row, never "can no longer resolve" |
+| contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error |
+| sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`. `GET /v1/self/node-code` also carries `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74), which are for device and admin flows, not for "add me" |
+| declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell confirms every stage; CC arms it by stage at the next pin |
+| removing a contact | a local directory entry, one step (CC's ruling). The route's 0.6 shape is pending (CIRISServer) |
+| the invitations to talk, accept, and the decline and remove routes | 0.6: pending (CIRISServer) |
+| the grant's receipt (`grant` on a row) | 0.6: pending (CIRISServer). The 0.6 row has no `grant`; the receipt says "This node did not send this" for what it lacks, as it does for a grant-less 0.5 row |
 
 ## 4. Flow (how)
 
@@ -300,6 +555,14 @@ five-platform gate leans on; no tag it drives has changed.
 
 **The pending row is pinned below the flow too**: a 202 needs a v3 code whose key body the leg's node does not hold, and the two-node fixture waits for the peer's key to cross BEFORE it adds (that is the point of the fixture), so the 202 → pending → re-POST → 201 path is pinned on a real socket in `PendingContactWireTest` (the server's exact 202 body shape) and the never-"added" rule, the backoff schedule, the bound, the refusal arm, the drop-on-list-read and the session clear in `PendingContactTest`. The header action with a contact present IS driven on the matrix (`add_contact_is_still_offered_with_a_contact_listed`).
 
+**CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
+clauses on `contacts` and `invites` are read from the 0.5 server source §3 cites.
+The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
+0.6 node on 2026-12-02; nothing else in §2.1 was. `check_csd5.py` walks 21,656
+states of §2.1 and the twelve laws hold in each, and TLC agrees on
+`formal/csd5/CSD005.tla`. The model is the card's ruling: §6 lists the places the
+code does not draw it yet.
+
 **Not tested here.** The long-press gesture (no `/long-press` endpoint); the
 hamburger is the drivable equivalent. The camera half of the scan: it needs the
 QrScanAction test double, and until that exists the paste path is the tested
@@ -307,3 +570,111 @@ path. The removal end to end and the pasted code from another node: both need
 ciris-server >= 0.5.218 on the fixture's nodes. The `input_contact_code` tag is
 deliberately NOT minted: the field already exists as `input_contacts_add_key`,
 and renaming it would break the tag the five-platform gate drives.
+
+## 6. Delta — card vs code, and open questions
+
+The card cites the model; it does not restate it. `packaging/check_csd_model.py`
+holds these lines to the pinned `transitions.json` and `STATE_TABLE.tsv`.
+
+```yaml csd:model
+# 0.5's add signed this grant; 0.6's signs no row (§2.1).
+- act: 'consent:replication:{version} attest'
+  roles: 'owner self'
+  policy: 'selfAct'
+  confirm: 'true'
+- act: 'consent:replication:{version} withdraw'
+  confirm: 'false'
+- act: 'membership:{stage} attest'
+  confirm: 'true'
+- var: contact.state
+  states: 'none requested contacts ignored blocked'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Contact*.kt
+  code.none: 'val contacts: List<Contact> = emptyList\(\)'
+  code.requested: 'data class ContactRequest\('
+  code.contacts: 'data class Contact\('
+  code.ignored: 'val ignored: List<ContactRequest>'
+```
+
+Every place the code does not do what this card says. Each entry is checked
+against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
+commit that closes it.
+
+```yaml csd:code_gaps
+- id: add-freshly-added
+  card: 'on edition 2 an add is new when freshly_added is true, else when kind is present; there is no freshly_emitted'
+  code: 'AddContactResponse reads freshly_emitted only, so every 0.6 add defaults to false and says "Already in your contacts"'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Contact.kt
+  open_until: 'freshly_added'
+- id: row-without-keys
+  card: 'a 0.6 row carries no pubkeys and is an ordinary row; the projection-missing flag is drawn only on an edition-1 node'
+  code: 'projectionMissing is true whenever pubkey_ed25519_base64 is blank, so every 0.6 row says it can no longer be resolved'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Contact.kt
+  open_while: 'projectionMissing: Boolean get\(\) = pubkeyEd25519Base64\.isNullOrBlank\(\)'
+- id: requests-awaits-persist
+  card: 'GET /v1/contacts/requests answering 503 contacts.store_unavailable with contacts.awaits_persist is not on this node'
+  code: 'only a bare 404 is not-on-this-node; the 503 is drawn as a failed read'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_until: 'awaits_persist'
+  owner: 'CSD-109 draws it; listed here because the requests sit on this screen'
+- id: remove-confirmed
+  card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
+  code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'REMOVE_CONFIRM_PREFIX'
+- id: decline-confirmed
+  card: 'declining an invitation to talk is a way out, one step (CC 4.5.13)'
+  code: 'the row''s Decline opens the contacts_chat_decline ConfirmSheet first'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'tagPrefix = PeopleTags\.DECLINE_CONFIRM_PREFIX'
+- id: list-kept-under-error
+  card: 'a re-read in flight draws loading and a failed re-read draws error, never the previous list'
+  code: 'loading is drawn only over an empty list, and a failed re-read keeps the previous rows under the error banner'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'if \(loading && listEmptyNow\)'
+- id: add-card-after-failed-read
+  card: 'the add card opens by itself only over a list the node answered empty'
+  code: 'contactsLoaded is true after a failed read too, so a failed first read forces the add card open with the empty-list copy'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: '\(contactsLoaded && listIsEmpty\)'
+- id: refresh-reason
+  card: 'Refresh, disabled while the list is being read, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled and tinted, with no words'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'testableWithHandler\(PeopleTags\.REFRESH, enabled = !loading\)'
+- id: add-submit-reason
+  card: 'Add, disabled while the field is blank, has its reason drawn on the card (mobile.contacts_add_hint)'
+  code: 'over an empty list the card draws mobile.contacts_empty_body in place of the hint'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'if \(emptyState\) localizedString\("mobile\.contacts_empty_body"\)'
+- id: contact-block
+  card: 'contact.state has blocked: one party''s private block of further requests (CC 5.4.6)'
+  code: 'no client route or state blocks a person''s requests; PeerTrustState.BLOCKED is a stance on a key, not this'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/ContactRequestsApi.kt
+  open_until: 'block'
+  model: contact.state.blocked
+  blocked_on: '0.6: pending (CIRISServer)'
+```
+
+**Open questions.**
+
+1. **What does 0.6's add write? Closed:** a local value, the dial hints in this
+   node's own directory, with no row and no confirm (CIRISServer 0.6,
+   `add_contact_for_owner`; CC's reading).
+2. **Is declining an invitation to talk a way out? Closed:** yes, one step (CC 4.5.13),
+   written as a `membership:{stage}` attest at stage `decline` (CC's ruling). Still
+   open: the attest cell's arm by stage. Owner: CIRISConstitution, at the next pin;
+   until then the decline is in the draft block.
+3. **Four cards on one surface.** This card models `ContactsScreen.kt` alone and
+   leaves `ContactCodeCard.kt` to CSD-092 and `ContactRequestsSection.kt` to CSD-109.
+   Who decides: CIRISClient (Eric), before CSD-092 or CSD-109 adopts.
+4. **Tags the scan cannot see.** `check_csd5.py` reads a tag only where it is a
+   literal at the call, so the `PeopleTags` constants are invisible and cannot be
+   named under `was:`. Who decides: CIRISClient (the checker), or the rename that
+   inlines them.
+5. **Adding by a bare fed-ID on 0.6** lands with the edge roll and the server's
+   re-pin (CC 5.4.6, CIRISServer 2026-12-02). A person with an announced node is
+   reached by an addressed contact request. A person with none is refused with
+   `contacts.not_reachable_without_code` ("This identity is not reachable without a
+   code."), the same answer whether they are unannounced or do not exist, and the
+   screen adds no hint: a code or its QR is then the only way. Owner: CIRISServer,
+   CIRISEdge and CIRISPersist.

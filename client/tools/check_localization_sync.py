@@ -829,9 +829,6 @@ def _server_message_texts_all(root: Path) -> Dict[str, List[str]]:
 # `src/operator_surface.rs`, on a surface that advertises `source_locale` and
 # could not honour it.
 KNOWN_UNLOCALIZED: Tuple[str, ...] = (
-    "accord.duty.assemble",
-    "accord.duty.holder_identity_mismatch",
-    "accord.duty.no_duty",
     "chat.community_shape_conflict",
     # NOT pre-existing debt and NOT prose-to-key: a DELIBERATE SPLIT. The
     # dismissal path used to share `commons_surface.refusal.objection_absent`,
@@ -854,7 +851,6 @@ KNOWN_UNLOCALIZED: Tuple[str, ...] = (
     "trust_root.bad_request",
     "trust_root.bundle_refused",
     "trust_root.install_failed",
-    "trust_root.withdraw_failed",
 )
 
 

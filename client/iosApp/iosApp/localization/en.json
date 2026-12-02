@@ -18,9 +18,17 @@
       "pkcs11_required": "Conferring a duty needs the `pkcs11` feature — the holder signs with their YubiKey plus the USB-wrapped ML-DSA half, exactly as the canonical co-scrub ceremony does.",
       "refused": "The substrate refused this conferral. It is not admitted, and no authority was granted.",
       "sign_failed": "The accord holder's key did not produce a signature. Nothing was changed.",
-      "unknown_duty": "That is not a duty this mesh recognises. Granting it would show as authority here and be refused at every gate."
+      "unknown_duty": "That is not a duty this mesh recognises. Granting it would show as authority here and be refused at every gate.",
+      "assemble": "This node couldn't assemble the conferral.",
+      "holder_identity_mismatch": "The key that opened the custody isn't the holder this conferral names.",
+      "no_duty": "A conferral needs at least one duty."
     },
-    "genesis_superseded": "the 2-of-3 propose/cosign re-mint is retired; the genesis is one ceremony signed by all three holders at /v1/accord/final-genesis (plan, sign, finish)"
+    "genesis_superseded": "the 2-of-3 propose/cosign re-mint is retired; the genesis is one ceremony signed by all three holders at /v1/accord/final-genesis (plan, sign, finish)",
+    "canonical_supersede_awaits_persist": "Changing a seat isn't available on this node yet. A seat changes through the genesis ceremony's amendment.",
+    "canonical_withdraw_awaits_persist": "Leaving a seat isn't available on this node yet. A seat leaves through the genesis ceremony's amendment.",
+    "coscrub_awaits_persist": "Co-signing a key upgrade isn't available on this node yet.",
+    "family_cosign_awaits_persist": "Co-signing for a household isn't available on this node yet.",
+    "remint_retired": "Re-minting by propose and co-sign is retired; the genesis is already signed."
   },
   "adapters": {
     "navigation": {
@@ -162,7 +170,39 @@
     "unexpected": "unexpected answer from your other device",
     "unknown_identity": "could not find that identity",
     "unreachable": "could not reach your other device",
-    "node_proof": "this device could not prove which node it is"
+    "node_proof": "this device could not prove which node it is",
+    "cancelled": "You cancelled adding this device.",
+    "code_names_no_node": "That code names no device to reach. Use the code your other device shows under Add a device.",
+    "code_too_old": "That code is too old for adding a device. Open Add a device on your other device to get a new code.",
+    "contact_dial_refused": "This device couldn't dial that code.",
+    "contact_dial_waiting": "This device couldn't dial the code yet. Keep both devices on the same network and try again.",
+    "delegated_session": "Only you can add a device to your identity; a delegated session can't.",
+    "denied": "Your other device said no: the codes didn't match, or you declined.",
+    "device_class_unknown": "That kind of device isn't one a person's device can be.",
+    "expired": "Nobody confirmed the code in time. Start again on both devices.",
+    "join_in_flight": "This device is already asking to join. Wait for that request to finish, or cancel it.",
+    "join_pending": "That device already has a join waiting to finish.",
+    "malformed_body": "The request to add a device is malformed.",
+    "malformed_code": "That code didn't come through whole. Show the code on your other device again and use the new one.",
+    "node_owned_by_another": "This device already belongs to someone else, so it was added to you without changing who owns it.",
+    "node_owner_refused": "This device was added, but it couldn't record you as its owner.",
+    "not_a_person_code": "That isn't a person's code. Use the code your other device shows under Add a device.",
+    "not_awaiting": "No join from that device is waiting to finish here.",
+    "not_confirmed_here": "This device did not confirm that join.",
+    "not_this_person": "That device asked to join a different person.",
+    "not_waiting": "That join request was already decided.",
+    "occurrence_refused": "Your device record for the new device could not be made.",
+    "own_node": "That code is this device's own. Use the code your other device shows.",
+    "owner_binding_unavailable": "Your other device couldn't sign this device's ownership. The device is added; open its settings to claim it.",
+    "owner_busy": "Your other device is busy. Try again in a minute.",
+    "owner_pen_unavailable": "This device can't sign for you right now, so it can't add the device.",
+    "record_malformed": "The new device's key record couldn't be read.",
+    "record_not_a_device_key": "That key can't be a person's device.",
+    "record_not_issued_by_the_person": "The new device's key record is not issued by you.",
+    "refused": "Your other device refused the request.",
+    "seat_failed": "The new device could not be added.",
+    "voice_malformed": "The new device's answer couldn't be read.",
+    "voice_not_the_devices": "The new device's answer is not its own."
   },
   "admin": {
     "accept_writes": {
@@ -425,7 +465,21 @@
       "invalid_token": "not a session token this node minted — nothing to log out",
       "missing_bearer": "missing or malformed bearer token"
     },
-    "session_expired": "Your session is no longer valid. Sign in again to continue."
+    "session_expired": "Your session is no longer valid. Sign in again to continue.",
+    "owner_login": {
+      "bad_request": "The sign-in request couldn't be read.",
+      "bad_signature": "The sign-in signature doesn't match the owner's key.",
+      "challenge_unknown": "That sign-in challenge expired or was already used. Try again.",
+      "no_key_record": "This node doesn't hold its owner's key yet.",
+      "no_owner_account": "This node's owner account is missing or inactive.",
+      "node_unresolved": "This node can't identify itself right now.",
+      "not_the_owner": "That key isn't this node's owner.",
+      "owner_unreadable": "This node couldn't read who owns it.",
+      "store_unavailable": "This node couldn't read its owner's account.",
+      "unowned": "This node has no owner yet."
+    },
+    "self_login_awaits_persist": "Signing in this way isn't available on this node yet.",
+    "signed_request_awaits_persist": "This node can't check signed requests yet."
   },
   "owner_requests": {
     "bad_request": "The request from your node was not in the expected shape, so nothing was signed.",
@@ -743,7 +797,9 @@
     "unknown_fed_id": "We can't find them yet. Ask them for their contact code and paste that instead: a contact code works even before their details reach this device.",
     "unreachable": "They are a contact, but none of their devices answered. Messages go through when one of their devices is back online.",
     "unresolvable": "That isn't a person's code. Ask them for their contact code: People › Share my contact code.",
-    "not_a_contact": "They are not a contact here: no live consent grant names them."
+    "not_a_contact": "They are not a contact here: no live consent grant names them.",
+    "code_names_no_node": "That code names no device to reach them on. Ask them to share a contact code that includes one of their devices.",
+    "no_contact_record": "They aren't one of your contacts on this node."
   },
   "description": "Description",
   "discord": {
@@ -5956,7 +6012,8 @@
     "weather_service": "Weather",
     "weather_service_desc": "Get local weather forecasts",
     "welcome_desc": "CIRIS is an ethical AI assistant that runs on your device. Your conversations and data stay private.",
-    "welcome_title": "Welcome to CIRIS"
+    "welcome_title": "Welcome to CIRIS",
+    "add_device_awaits_edge": "Adding a device by code isn't available yet."
   },
   "setup_details_expand": "Show Details",
   "setup_validation_age_required": "Please choose your age range.",
@@ -6193,7 +6250,12 @@
     "store_unavailable": "this node could not read its own route rows",
     "no_root": "which root? the path must name the root_key_id to un-trust",
     "bundle_unlabelled": "this bundle was minted before the trust-root rows carried their job labels (trust:charter:v1); on this node it would install as no charter at all. Import a bundle from the final genesis (FSD/FINAL_GENESIS.md) instead. Nothing on this node changed.",
-    "bundle_not_in_force": "This node isn't running on the bundle it carries yet, so it serves none."
+    "bundle_not_in_force": "This node isn't running on the bundle it carries yet, so it serves none.",
+    "genesis_unreadable": "This node couldn't read its genesis records.",
+    "import_refused": "This node didn't accept those genesis statements.",
+    "malformed_body": "The request must list the genesis statements, each in base64.",
+    "not_a_seat": "This node isn't a counted seat in the current genesis.",
+    "withdraw_failed": "This node couldn't withdraw its acceptance of that trust root."
   },
   "upgrade_owner": {
     "already_owned": "This device already has an owner. An owner binding never moves an owned device to someone else.",
@@ -6356,7 +6418,8 @@
     "no_rendition": "This file has no preview the node can make.",
     "image_too_large": "This image is too large for the node to make a preview.",
     "image_undecodable": "The node couldn't read this image to make a preview.",
-    "unknown_rendition": "The app asked for a kind of preview the node doesn't make."
+    "unknown_rendition": "The app asked for a kind of preview the node doesn't make.",
+    "delegated_session": "A delegated sign-in can't open the drive or notes."
   },
   "notes": {
     "author_signer_unavailable": "This node can't sign as you right now, so the note wasn't written.",
@@ -6365,7 +6428,9 @@
     "no_node_key": "This node couldn't find its own key.",
     "owner_session_required": "Sign in as this node's owner to use your notes.",
     "delegate_may_not_author": "a delegate may not write, change or withdraw a note: it is signed into the graph as the owner's own words, and a delegation that ends cannot un-sign them",
-    "not_found": "That isn't one of your notes."
+    "not_found": "That isn't one of your notes.",
+    "no_self_room": "Notes live in a room of your own. Create a private room with no one else in it first.",
+    "not_yours": "Only the person who wrote a note can edit it."
   },
   "self": {
     "author_signer_unavailable": "Your identity could not be opened to sign this change.",
@@ -6392,7 +6457,12 @@
     "announce_refused": "the ownership of that node could not be announced from this device",
     "sessions_unavailable": "The node could not read which of your devices is answering. Try again shortly.",
     "roster_proposal_unknown": "There is no open change to your devices with that id.",
-    "roster_own_proposal": "This device proposed that change; another of your devices answers it."
+    "roster_own_proposal": "This device proposed that change; another of your devices answers it.",
+    "portable_occurrence": {
+      "not_the_owner": "This device's key isn't the owner this node belongs to, so it can't add a portable key."
+    },
+    "portable_occurrence_awaits_persist": "Adding a portable key to your identity isn't available yet.",
+    "portable_occurrence_failed": "This node couldn't add that portable key to your identity."
   },
   "households": {
     "empty": "You're not in a household yet. Form one here, then add people from your contacts.",
@@ -6525,7 +6595,10 @@
     "malformed": "The request couldn't be read.",
     "private_room": "A private room is joined by invitation only.",
     "tier_unknown": "Only community rooms can be created.",
-    "undecided": "The room has no member list yet."
+    "undecided": "The room has no member list yet.",
+    "already_voiced": "You have already signed this change.",
+    "not_pending": "That change is not waiting on anyone.",
+    "subject_may_not_voice": "You can't sign a change about yourself."
   },
   "membership": {
     "consent_required": "Someone has to accept an invitation before they join. Nobody is added to a household or a community without their own yes.",
@@ -6711,7 +6784,50 @@
     "bytes_not_held": "The file's contents aren't on this device.",
     "bytes_not_kept": "The file's contents couldn't be kept.",
     "empty": "A file can't be empty.",
-    "not_found": "That file isn't in this room.",
-    "withdrawn": "That file was withdrawn."
+    "not_found": "That file isn't in any of your rooms.",
+    "withdrawn": "That file was withdrawn.",
+    "custody_awaits_persist": "This node can't show who keeps copies of a file yet.",
+    "custody_of_a_stream": "A large file is kept in parts, so there's no single list of who keeps it.",
+    "custody_read_failed": "This node couldn't read who keeps copies of this file.",
+    "not_yours": "Only the person who shared a file can withdraw it.",
+    "revision_awaits_persist": "Renaming, moving or replacing a file isn't available yet."
+  },
+  "config": {
+    "set_awaits_persist": "This node can't change its settings yet.",
+    "write_failed": "This node couldn't save that setting."
+  },
+  "families": {
+    "awaits_persist_family_scope": "Household invitations and membership changes aren't available on this node yet."
+  },
+  "federation": {
+    "adopt_scrubbed_awaits_persist": "Adopting a co-signed key upgrade isn't available on this node yet.",
+    "people_nodes_not_in_62": "This node can't list a person's devices yet.",
+    "people_nodes_unavailable": "This node couldn't read that person's devices."
+  },
+  "node_key": {
+    "split_engine_awaits_persist": "This node can't sign for itself on a split home yet."
+  },
+  "self_identity": {
+    "alias_held": "This home already has a key with that name. Choose another label."
+  },
+  "server": {
+    "not_in_0_6": "This isn't available in this version yet."
+  },
+  "mesh_shape_file_too_large": "Shaped links don't carry files of this size ({size} bytes).",
+  "mesh_wire_shape_never_shaped": "At this node's privacy level, files aren't carried yet ({size} bytes).",
+  "traces": {
+    "delegated_session": "A delegated sign-in can't read the owner's agent traces.",
+    "not_held": "This node doesn't hold that trace.",
+    "owner_session_required": "Only this node's owner, signed in, can read its agent's traces.",
+    "read_failed": "This node couldn't read that trace."
+  },
+  "memory": {
+    "graph_unreadable": "The memory graph could not be read.",
+    "no_graph_backend": "This node's store has no memory graph to read.",
+    "node_not_found": "No memory with this id is on this node.",
+    "query_malformed": "The memory query could not be read.",
+    "unknown_scope": "Unknown memory scope (use local, identity, environment or community).",
+    "visualize_not_on_node": "The memory graph picture is drawn by the agent, and no agent is running on this node.",
+    "write_not_on_node": "Memories are written by the agent, and no agent is running on this node."
   }
 }
