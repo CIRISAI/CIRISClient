@@ -357,12 +357,12 @@ acts:
 ```
 
 **Draft, not gated: the decline.** This fence is not a `csd:` block, so
-`check_csd5.py` does not read it. It moves into `csd:inputs`, `csd:view` and
+`check_csd5.py` checks nothing in it. It moves into `csd:inputs`, `csd:view` and
 `csd:acts` when the model is re-pinned at CC's next pin, with the attest cell armed
-by stage. One cost: the refusal's dismiss is a Kotlin literal
-(`btn_contacts_chat_decline_refusal_dismiss`), and the tag check reads only the gated
-blocks, so it reports that tag as unaccounted until the decline moves in. Whether
-the check should also read this fence is CIRISClient's (open question 6).
+by stage. The gate reads one thing from the fence, the ids it names
+(`CSD5_GUIDE.md`, the draft fence): the refusal's dismiss is a Kotlin literal
+(`btn_contacts_chat_decline_refusal_dismiss`), and it is counted as drafted because
+its instance is named here.
 
 ```yaml csd5-draft
 local:
@@ -671,10 +671,10 @@ commit that closes it.
    literal at the call, so the `PeopleTags` constants are invisible and cannot be
    named under `was:`. Who decides: CIRISClient (the checker), or the rename that
    inlines them.
-5. **Adding by a bare fed-ID on 0.6** waits on persist 62.0.3 plus edge. Owner:
-   CIRISServer and CIRISPersist.
-6. **A drafted write's tags.** `check_csd5.py` fails this card on
-   `btn_contacts_chat_decline_refusal_dismiss`, a Kotlin literal the draft block
-   accounts for but the check does not read. Either the check reads `was:` and
-   derived tags in a `csd5-draft` fence, or the card fails until CC's next pin. Who
-   decides: CIRISClient (Eric, the checker's owner).
+5. **Adding by a bare fed-ID on 0.6** lands with the edge roll and the server's
+   re-pin (CC 5.4.6, CIRISServer 2026-12-02). A person with an announced node is
+   reached by an addressed contact request. A person with none is refused with
+   `contacts.not_reachable_without_code` ("This identity is not reachable without a
+   code."), the same answer whether they are unannounced or do not exist, and the
+   screen adds no hint: a code or its QR is then the only way. Owner: CIRISServer,
+   CIRISEdge and CIRISPersist.
