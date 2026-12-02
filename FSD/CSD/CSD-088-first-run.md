@@ -74,7 +74,7 @@ meaning, not the final string.
 | PRIVACY | Everything on (rung 1) | Home, phone | A message arrives in under a second | A watcher can see when you are active | Yes |
 | PRIVACY | Hide when I talk (rung 2) | Server | A watcher can't see when or how much you send to people who also chose this | Each message waits about {gap_s}. Uses data whether you send or not. Calls and files can still be seen | Yes |
 | PRIVACY | Always hide when I talk (rung 3) | Listed, disabled: "This needs more of the network to take part first." | No call or file shows a watcher what you are doing | No calls or streams. A 1 MB file takes {file_1mb_s}. People who didn't choose this can't be reached | Yes |
-| PRIVACY | Help others connect | On at every position (CC ruling 2026-11-30: relay is independent of the privacy option). Phone: on only on Wi-Fi while charging, and the person may override, with the cost stated. A serve seat: a fact, not an option. With anonymous mode: no item | Others can reach people through you | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic: no unhidden traffic, no files over 64 KiB, no calls. Off: "You can connect through others, but others can't connect through you." | Yes |
+| PRIVACY | Help others connect | On at every position (CC ruling 2026-11-30: relay is independent of the privacy option). Phone: on only on Wi-Fi while charging, and the person may override, with the cost stated. A serve seat: a fact, not an option. With anonymous mode: no item | Others can reach people through you | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic: no unhidden traffic, no calls, and files only up to the limit the node serves in `shaping.files_max_bytes.shaped_only` (§3.1): 0 in 0.6.0, so no files at this position yet. Off: "You can connect through others, but others can't connect through you." | Yes |
 | PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Selecting that option turns Wi-Fi on and mobile data off; both off returns to "Everything on" | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved | Yes |
 | PRIVACY, phone | "Always hide when I talk", once offered | One setting for the device: both networks on, no network controls | Hidden on every network, so "always" stays true | The option states the mobile data figures | Yes; leaving it for rung 2 keeps both on until changed |
 | AI | Agent template (`btn_setup_advanced`) | Ally | As CSD-082 | Chosen once, at setup | No |
@@ -222,6 +222,19 @@ the owner session after. The body:
   - `positions`: `off`, `offering`, `shaped_only`;
   - `default_position`: a position, or on a phone `{wifi, cellular}`;
   - `link_count`;
+  - `files_max_bytes`: per position, the largest file this position carries
+    over a shaped link. `null` means no shaped-link bound (the node's 1 MiB inline
+    cap still applies). `0` means no files at this position yet. In 0.6.0 it is
+    `{"off": null, "offering": null, "shaped_only": 0}`: the shaped tier carries
+    rows only, and the in-row file member is not decided (CC, persist). It becomes
+    the steward's bound, 16 KiB for a whole file, once that member lands, with no
+    client release. The wizard words the shaped-only file line from this number
+    and never from a literal ("no files at this level yet" for 0, "only very small
+    files, up to N" otherwise). A file over the bound is refused, on upload and on
+    pull, with `mesh_shape_file_too_large` (413). While the bound is 0, a file
+    within the future bound (16 KiB or under) is refused with
+    `mesh_wire_shape_never_shaped` (409) instead. Both carry `{size}`, and the
+    client keys its message on the token;
   - `classes[4]`: edge's row field for field (`class`, `on_by_default`,
     `mean_latency_ms` (null for off), `bytes_per_s`, `monthly_cell_bytes_each_way`,
     `monthly_cover_bytes_each_way`), plus `file_1mb_ms`, computed by the server.
