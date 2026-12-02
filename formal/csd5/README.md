@@ -14,7 +14,7 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 |---|---|---|---|---|
 | `CSD070.tla` | CSD-070 Commons | 134,928 | 134,928 | 11 |
 | `CSD005.tla` | CSD-005 People | 62,616 | not run yet (CI's `csd5 (TLC)`) | 4 |
-| `CSD007.tla` | CSD-007 Files | 19,049 | not run yet (CI's `csd5 (TLC)`) | 9 |
+| `CSD007.tla` | CSD-007 Files | 19,049 | not run yet (CI's `csd5 (TLC)`) | 10 |
 | `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
 | `CSD110.tla` | CSD-110 The rooms you talk in | 18 | 18 | 4 |
 | `CSD134.tla` | CSD-134 Calls | 719,148 | not run yet (CI's `csd5 (TLC)`) | 10 |
@@ -43,9 +43,9 @@ CIRISConstitution `formal/event_lifecycle`, which CC plans and has not built.
   from them. The same number of distinct states from both is the cross-check.
   A different number means the generator and the explorer disagree about the
   card, and that is a defect in `check_csd5.py`, not in the card.
-* **`--self-test`**, which plants 51 defects and requires each to go red,
+* **`--self-test`**, which plants 54 defects and requires each to go red,
   including one that removes the L7 invariant from a generated module and
-  requires the drift check to notice. Nineteen are registry draft 4's (where a
+  requires the drift check to notice. Twenty-two are registry draft 4's (where a
   row is entered, a cell read by stage, a write in flight and its Stop). It also
   plants two things that must stay green: a one-step write sent by an Action
   with no sheet, and a small draft-4 card as written.

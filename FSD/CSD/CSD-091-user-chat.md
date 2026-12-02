@@ -236,9 +236,14 @@ them so (`packaging/model/PIN.tsv`, `packaging/csd5/PIN.tsv`, registry draft 4),
 and the message send passes the gate as written. The card is still not adopted,
 for three reasons that are not the pin's (§5 has the gate's own lines):
 
-1. **Replace.** Its cell widens `by_scope_change`, and a boolean `confirm:` cannot
-   say the scope of the row it replaces. The gate needs `confirm: {value, when}`
-   (`CSD5.md` §4). Owner: CIRISClient.
+1. **Replace.** Its cell widens `by_scope_change`. A decidable arm for that comes
+   after the cut (CIRISConstitution, 2026-12-02). Until then the boolean stands and
+   never under-states, so Replace is confirmed in the model. That over-confirms a
+   replacement at the same scope, which the composer always sends, and is accepted
+   for this cut. The blocks send it in one step, as the screen does, so the gate
+   refuses it and it stays under the fence for exactly that reason. No code gap is
+   declared: the screen's one step is the reading the arm will give. Owner:
+   CIRISConstitution.
 2. **Withdraw and Recant are drawn behind sheets here, and take one step.** The
    blocks follow the Kotlin's two dialogs, which the gate refuses (L6). The
    one-step screen needs a place for the optional reason code that is not inside a
@@ -251,7 +256,7 @@ for three reasons that are not the pin's (§5 has the gate's own lines):
 |---|---|---|---|---|
 | a message (`chat:*` attest, `scope: community`, `entered_at: community`) | **false** | a message typed in a room's composer, at that room's scope, does not widen. It widens when the row is placed at another scope than the surface it was entered on: sharing from Just me into a room, forwarding to another room | `confirm: if_widens`, `widens: by_scope`, and `by_scope` is read from where the row is entered (the table's `widens_when`): false here. The card and the pin agree | one step. Not a code gap |
 | Withdraw, Recant (`chat:*` withdraw / recant) | **false** | a way out takes one step unless the same press destroys the person's only copy (CC 4.5.13). It does not: the author's node KEEPS the body, on 0.5 and 0.6 (CIRISServer, 2026-12-02). The `withdraws` / `recants` composer row targets the original; only file rows are byte-cut | `confirm: false` | each opens `dialog_chat_withdraw` / `dialog_chat_recant` first. **A code gap** (`revise-confirmed`): the dialogs go |
-| Replace (`chat:*` supersede) | **false** | the body is kept (a `supersedes` composer row targets the original), and the same room at the same scope does not widen. The composer cannot change the room's scope, so on this screen a replacement never widens | `widens: by_scope_change`, which the gate cannot decide from a boolean yet (`CSD5.md` §4) | one step. Not a code gap |
+| Replace (`chat:*` supersede) | **true in the model**, until the arm exists | the body is kept (a `supersedes` composer row targets the original), and the same room at the same scope does not widen, so the reading is one step. `by_scope_change` as a decidable arm comes after the cut (CIRISConstitution, 2026-12-02); until then the boolean stands | `confirm: true`, `widens: by_scope_change`, read by the boolean | one step. Known over-confirmation in the model, not a code gap |
 
 ### 2.3.1 The first open is the confirmed step (CC 4.5.13)
 
@@ -302,9 +307,9 @@ writes:
 
 Not gated, and not waiting on the pin: the dry run's `state` decides whether a
 sheet is drawn, and a CSD/5 preview is held or not held and carries no value, so
-the press cannot be written in People's gated blocks without guessing how. The
-client does not ask the dry run yet either. Owners: CIRISClient (the gate, a
-preview that carries a value) and CSD-005.
+the press cannot be written in People's gated blocks. An answer carrying members
+that the screen branches on comes after the cut (CIRISConstitution, 2026-12-02;
+open, owner CIRISConstitution). The client does not ask the dry run yet either.
 
 Today the first two cases open on one tap with no sheet (`openOrAccept` sends
 them straight to `onOpenChat` when no invitation waits, and so does the Open chat
@@ -416,8 +421,9 @@ writes:
   # A message typed in this room's composer, at this room's scope, does not widen, so it takes one
   # step (L6; the pinned table's `widens_when`): placed at the scope of the surface it is entered on.
   send:         {sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
-  # by_scope_change: the composer cannot change the room's scope, so a replacement never widens: one step.
-  save_replace: {sends: [draft], row: {family: "chat:*", verb: supersede, scope: community}, confirm: false}
+  # by_scope_change: the composer cannot change the room's scope, so a replacement never widens. The
+  # arm that says so comes after the cut; until then the boolean stands: confirmed in the model.
+  save_replace: {sends: [draft], row: {family: "chat:*", verb: supersede, scope: community}, entered_at: community, confirm: true}
   # One step: the author's node keeps the body (CIRISServer, 2026-12-02); a composer row targets the original.
   withdraw:     {sends: [reason], row: {family: "chat:*", verb: withdraw, scope: community}, confirm: false}
   recant:       {sends: [reason], row: {family: "chat:*", verb: recant, scope: community}, confirm: false}
@@ -583,15 +589,15 @@ not widen; withdraw and recant take one step where the signer's node keeps the
 signer's own copy; a replacement at the same scope takes one step; declining a
 pair-room invitation is a way out. What stays open:
 
-1. **CIRISClient (the gate):** `check_csd5.py` reads `confirm:` as one boolean
-   and cannot hold a `by_scope_change` cell; until it grows
-   `confirm: {value, when}`, Replace fails the gate.
+1. **CIRISConstitution, after the cut:** `by_scope_change` as a decidable arm.
+   Until then Replace is confirmed in the model (§2.3).
 2. **CIRISClient:** the one-step withdraw and recant (where the reason code is
    picked), and the three `en.json` reasons, before this card is adopted (§2.3).
 3. **CIRISClient:** drive the both-open case through two apps on a node at
    d6314573 or later; until then it is the server's account, not a run.
-4. **CIRISClient (the gate) and CSD-005:** the first open's dry run carries a
-   `state` that decides the sheet, and a CSD/5 preview carries no value (§2.3.1).
+4. **CIRISConstitution, after the cut:** an answer carrying members the screen
+   branches on. The first open's dry run carries a `state` that decides the
+   sheet (§2.3.1).
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's
 formal model (pinned in `packaging/model/`) and held to it by
@@ -833,14 +839,14 @@ message send now passes. It fails on what §2.3 lists:
 ```
 FAIL L6 ConfirmSheet withdraw puts a confirm in front of the write `withdraw`, which takes one step
 FAIL L6 ConfirmSheet recant puts a confirm in front of the write `recant`, which takes one step
-FAIL L6 write `save_replace`: `chat:*` supersede widens `by_scope_change`; the card cannot yet say the scope of the row it replaces
+FAIL L6 Action save_replace sends the write `save_replace`, which is confirmed (it widens or has no way back), outside a ConfirmSheet's confirm
 FAIL L9 Choice reason is never enabled
 FAIL L5 ratchet: adds disabled Actions that draw no reason: refresh, save_replace, send
 ```
 
 The first two are the screen's (`revise-confirmed`): the author's node keeps
-the body, so the dialogs go. The third is the gate's: it needs
-`confirm: {value, when}`. The L9 line is the explorer's limit, not the screen's: an open ConfirmSheet's
+the body, so the dialogs go. The third is the boolean standing until
+`by_scope_change` is a decidable arm, after the cut (§2.3). The L9 line is the explorer's limit, not the screen's: an open ConfirmSheet's
 only moves are confirm and cancel, so a picker inside the sheet (the optional
 reason code) is never explored. CSD-070 avoids it by picking before the sheet
 opens. The three undrawn reasons need `en.json` keys before adoption. No TLA+

@@ -169,6 +169,7 @@
      "federation"
     ]
    },
+   "observed_by": "drive.rows",
    "in_flight": true,
    "stop": {
     "id": "add_cancel",
@@ -324,6 +325,21 @@
    "tags": {
     "root": "txt_files_uploading"
    }
+  },
+  {
+   "id": "sent",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "add"
+   },
+   "per": null,
+   "present": "on_screen and add = pending",
+   "tags": {
+    "root": "stat_files_sent"
+   },
+   "shown": "on_screen and add = pending",
+   "sent": null,
+   "count": "sent"
   },
   {
    "id": "written",

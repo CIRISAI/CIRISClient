@@ -409,8 +409,15 @@ is has no ruling, and the gate compares circles, so that the row lands in the ro
 screen names is this card's claim. Leave, share and stop sharing put no row down ("End
 and leave are not rows", `FSD/SERVER_0_6_REV7_CALLS.md` §2) and take one step.
 
-**The join is not written as a write in flight** (registry draft 4, `in_flight: true`),
-because draft 4 does not fit it. What does not fit is in §2.3.
+**The join is an ordinary one-step write, not a write in flight** (CIRISConstitution,
+2026-12-02; §2.3). It names no `observed_by`: the read asked after it, `call`, says
+what the session is doing, and the opener's row itself shows in the room's transcript,
+which is CSD-091's read.
+
+**The join is sent at the microphone grant, not at the press.** Voice or Video is the
+press that causes it, and what is sent (the kind, the alert) is drawn at that press
+(L12: what is sent is drawn at the press that causes it). The system's permission
+prompt is the system's step in between, and the join goes out when it is granted.
 
 ```yaml csd:inputs
 context: [window]
@@ -692,8 +699,9 @@ acts:
   is already open cannot be written. Its 0.6 facts are in §3. Answering, which joins
   the caller's call and writes no row (`opened` is false, `src/call_routes.rs:621-628`),
   is therefore not modelled either.
-* **Order at the press.** Voice or Video asks for the microphone and sends the join
-  together; the Kotlin sends the join once the microphone is granted. Try again
+* **Order at the press.** In the model Voice or Video asks for the microphone and
+  sends the join together. The screen sends the join once the microphone is granted
+  (stated above; the grant is the system's step in between). Try again
   drops the call, so a join the model sent under a refused microphone is not drawn.
   Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins.
 * **Time and the platform.** "Connecting…" and "hasn't reached anyone" (`txt_call_connecting`,
@@ -803,34 +811,21 @@ where the person enters it), so it is one step. The pinned table reads it so
 no sheet. What every join keeps is L12: the room, and what will be published
 (microphone, camera), are drawn at the press.
 
-**What registry draft 4's write in flight does not fit here** (asked for by
-CIRISConstitution; `in_flight: true`, `write_outcomes`, L13). "Connecting" looks like
-a write that is pending, and §2.2 still draws it as the read `call` being asked. Four
-things stop the join from being written as a write in flight:
+**A call join is not a write in flight, and draft 4 does not mean it to be**
+(CIRISConstitution, 2026-12-02). A write is in flight only until its answer. A session
+that goes on after the answer is not a write. So:
 
-1. **A write's answer carries nothing.** A write in flight ends `done` or `failed`,
-   and the registry leaves out "what a write's answer says beyond done, refused or
-   unanswered". The join's answer decides everything drawn next: which refusal it is
-   (`call_room_has_no_key` or another, each with its own sentence), and that the
-   person is in the call. Only a read's answer can carry those today.
-2. **The call goes on after the join is done.** After the POST answers, the frames
-   socket keeps saying things for as long as the call lasts (rung, no answer,
-   stranded, left, and the rest of `call`'s `carries`). That is neither a write in
-   flight, which has ended, nor a read a press asked once. A write in flight followed
-   by a read would draw two waits where the screen has one.
-3. **No Stop in L13's sense.** Back and Leave end a call at any time, connecting or
-   connected, and send `DELETE …/call`. L13's Stop is present only while the write is
-   pending. Leaving while connecting is the same exit as leaving later, so the card
-   declares no Stop. What a leave during connecting leaves is the opener's
-   `chat:call:v1` row, which stays ("End and leave are not rows"); L13 would have the
-   card say `remain`, and there is no place to say it without a Stop.
-4. **The press and the send are apart.** The join is sent when the microphone is
-   granted, not at the press (§2.2, order at the press). L12 fixes a write in
-   flight's values at the press that starts it, and here the permission prompt
-   stands between the two.
+* The join is an ordinary one-step write (§2.2), followed by the read `call` for what
+  the session says.
+* Leaving is an exit of the card, not a Stop (L13). Back and Leave work at any time,
+  connecting or connected.
+* **What leaving leaves:** the opener's `chat:call:v1` row stays. End and leave are
+  not rows (`FSD/SERVER_0_6_REV7_CALLS.md` §2), so nothing withdraws it.
+* The join is sent at the microphone grant, not at the press (§2.2).
 
-So the join stays an instantaneous write followed by the read `call`, as before this
-pin. Owner of the four: CIRISConstitution (the registry), with this card as the case.
+**Open, for after the cut; owner CIRISConstitution:** a write whose life outlasts its
+answer, and a write's answer carrying members that the screen branches on (which
+refusal a join got is drawn from the read `call` today).
 
 ## 3. Contracts (who)
 

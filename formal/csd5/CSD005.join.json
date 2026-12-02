@@ -154,7 +154,8 @@
      "enabled": null,
      "per": "contact"
     }
-   ]
+   ],
+   "observed_by": "contacts.rows"
   },
   "accept": {
    "family": "membership:{stage}",
@@ -219,7 +220,8 @@
      "per": "contact"
     }
    ],
-   "stage": "decline"
+   "stage": "decline",
+   "observed_by": "invites.waiting"
   }
  },
  "drawn": [

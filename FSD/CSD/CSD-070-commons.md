@@ -316,9 +316,12 @@ previews:
 writes:
   # Each lands one new signed row (`objection:raised:v1`, `objection:upheld:v1` or
   # `objection:overruled:v1`, `objection:dismissed:v1`): an attest, which widens, so it is confirmed.
-  raise:   {sends: [cohort, cohort_key, action, raise_grounds], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
+  # `observed_by`: the standing is read again after each write. A raised objection is one the
+  # standing names, and a dismissed one is one it no longer names. A ballot gives none: the card
+  # does not say which member of the standing shows one ballot row.
+  raise:   {sends: [cohort, cohort_key, action, raise_grounds], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true, observed_by: standing.objections}
   ballot:  {sends: [cohort, cohort_key, action, ballot_grounds, ballot], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
-  dismiss: {sends: [cohort, cohort_key, action, dismiss_grounds], adds: [cosigners], previewed_by: dry_run, row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
+  dismiss: {sends: [cohort, cohort_key, action, dismiss_grounds], adds: [cosigners], previewed_by: dry_run, row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true, observed_by: standing.objections}
 defs:
   answered:        "standing = ok and not standing.refused"
   has_objections:  "standing = ok and not standing.refused and standing.objections"

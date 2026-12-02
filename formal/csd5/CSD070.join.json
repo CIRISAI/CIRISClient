@@ -198,7 +198,8 @@
       }
      ]
     }
-   ]
+   ],
+   "observed_by": "standing.objections"
   },
   "ballot": {
    "family": "objection:{state}",
@@ -325,7 +326,8 @@
       }
      ]
     }
-   ]
+   ],
+   "observed_by": "standing.objections"
   }
  },
  "drawn": [

@@ -261,8 +261,18 @@ it is pending (L3). Stop (`add_cancel`) is its Stop: present only while it is
 pending, one step, no confirm (L13). **What a Stop leaves: nothing.** The node seals
 nothing it did not receive whole (`FilesViewModel.cancelAdd`; read from the client's
 source, not observed on a node), so no row is admitted and there is no withdraw to
-follow. Two things about the upload do not fit draft 4 and are written down in §6
-(open questions 2 and 8): what the answer says, and whose number the progress is.
+follow.
+
+**The number in the progress line is this device's own count** (L3; CIRISConstitution,
+2026-12-02). A number drawn while a write is pending is either what the node
+answered, or a count of what this device itself has sent, drawn as that: "sent",
+never received, stored or delivered. Nothing about what the node holds is drawn
+until the node answers. "Sent of total" (`mobile.files_uploading_progress`) is the
+second kind, so it stands, and the model draws it as a Metric that counts what was
+sent (`count: sent`), shown only while the write is pending. The registry text
+pinned today still has the older sentence ("a number in it is drawn only from what
+the node answered"); CIRISConstitution is rewording it, and the pin carries the new
+words at the next re-pin. What the upload's answer says is open question 2 in §6.
 
 **Every write here is checked against CC's table at the pinned commit**
 (`packaging/model/PIN.tsv`). A file is a `file:{version}` attest, whose cell is
@@ -276,18 +286,18 @@ the surface it is entered on are the same circle (`scope: circle`,
 press and is right. The gate compares circles. That the row lands in the same room,
 and not another room of the same circle, is this card's claim (`CSD5.md` §6).
 
-Withdrawing is still a draft, for a reason the pin did not change. The card holds a
-file withdraw confirmed while the press destroys the author's copy of the bytes: on
-0.6 at persist 62.0.2 a withdraw or recant of a file row cuts the blob's bytes on the
-author's node (persist `cut_if_withdrawn`), and on 0.5 the local copy is evicted
-unless another live row binds the same bytes. The pinned `file:{version}` withdraw
-cell reads `false`, and CC 4.5.13 at this pin says a withdrawal is one step where the
-signer's node keeps the signer's own copy. Which of the two a node does is what
-`withdraw_effect.file` says (CSD-091 §2.3.1): `bytes_cut_at_author` is the confirmed
-case and `bytes_removed_except_signer` the one-step case. A boolean `confirm:` can
-say neither "it depends on the node" nor a value above the cell, so the withdraw
-stays in the draft block below. The sheet must say two things before the press: this
-node's copy of the bytes is destroyed, and the file on the person's own disk, outside
+Withdrawing is confirmed in the model, and stays a draft. On 0.6 at persist 62.0.2 a
+withdraw or recant of a file row cuts the blob's bytes on the author's node (persist
+`cut_if_withdrawn`), and on 0.5 the local copy is evicted unless another live row
+binds the same bytes; at persist 62.0.3 the signer's copy is kept. Which of the two
+a node does is what `withdraw_effect.file` says (CSD-091 §2.3.1). A confirm that
+depends on a served value comes after the cut (CIRISConstitution, 2026-12-02). Until
+then one boolean stands and it never under-states, so the file withdraw is confirmed
+in the model on every node. That is known over-confirmation on a 62.0.3 node,
+accepted for this cut. The pinned `file:{version}` withdraw cell reads `false`, so
+the gate cannot hold a confirmed withdraw, and it sits in the draft block below for
+exactly that reason. The sheet must say two things before the press: this node's
+copy of the bytes is destroyed, and the file on the person's own disk, outside
 CIRIS, is untouched. Today it says only that the others here will no longer see it
 (§6: `withdraw-wording`).
 
@@ -345,6 +355,9 @@ writes:
     confirm: false
     in_flight: true
     stop: {by: add_cancel, leaves: nothing}
+    # The listing is read again after the write (FilesViewModel: refresh after writeFileStreamed),
+    # and the new file is a row of it.
+    observed_by: drive.rows
 defs:
   on_screen: "circle != federation"
   has_room:  "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)"
@@ -404,6 +417,8 @@ instances:
   - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)"}
   # The progress of the write in flight: drawn only while it is pending (L3).
   - {id: uploading, primitive: FieldRow, of: add, present: "on_screen and add = pending"}
+  # "Sent of total": this device's own count of the bytes it has sent, drawn as sent (L3).
+  - {id: sent, primitive: Metric, of: add, count: sent, present: "on_screen and add = pending", shown: "on_screen and add = pending"}
   - {id: written, primitive: FieldRow, present: "on_screen and add = done and add_result = none"}
   # 0.5 only: the answer may say the file reached nobody (`crossed` false, the local tier).
   # Which answer says so is not modelled; that a 0.6 node never draws it is.
@@ -449,21 +464,22 @@ acts:
 ```
 
 **Draft, not gated: the withdraw.** This fence is not a `csd:` block, so
-`check_csd5.py` does not read it. The room adds that sat here are gated above: the
-pin now reads a row placed at the scope of its surface as not widening. The withdraw
-stays because its confirm depends on what the node does with the author's bytes, and
-is above the pinned cell where it is confirmed (see above). Its result line and its
-close go with it. It moves into the gated blocks when CIRISConstitution rules whether
-the cell carries an only-copy arm, and the gate can hold a `confirm:` that is not one
-boolean (`CSD5.md` §4). Owners: CIRISConstitution, then CIRISClient.
+`check_csd5.py` does not read it. The room adds that sat here are gated above. The
+withdraw stays for one reason: a confirm that depends on a served value
+(`withdraw_effect.file`) comes after the cut, and until then the boolean stands and
+never under-states, so the withdraw is confirmed in the model (CIRISConstitution,
+2026-12-02). That is known over-confirmation on a 62.0.3 node, accepted for this cut.
+The pinned cell reads `false`, so the gate cannot hold it. Its result line and its
+close go with it.
 
 ```yaml csd5-draft
 local:
   withdraw_result: {type: enum, values: [none, answered, refused, failed]}
 writes:
   # DELETE /v1/files/{id}?cohort&room_id, author only. Confirmed: it destroys this node's
-  # copy of the bytes (CC 4.5.13's only-copy condition; persist cut_if_withdrawn on 0.6).
-  # The pinned cell reads false. 0.6: pending (CIRISServer).
+  # copy of the bytes where the node cuts them (persist cut_if_withdrawn at 62.0.2). Confirmed on
+  # every node until a confirm can depend on withdraw_effect.file (after the cut): the boolean
+  # stands and never under-states. The pinned cell reads false. 0.6: pending (CIRISServer).
   withdraw:      {sends: [], row: {family: "file:{version}", verb: withdraw, scope: self}, confirm: true}
 acts:
   - {id: withdraw, per: file, present: "has_rows and receipt_open", effect: [{open: withdraw_sheet}]}
@@ -686,6 +702,11 @@ commit that closes it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
   open_while: 'class NoteListing\(\s*val room: String'
   owner: 'CSD-008 draws the notes; listed here because Files leaves them out'
+- id: second-add-loses-first
+  card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
+  code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
+  open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
 - id: withdraw-wording
   card: 'the withdraw confirm says that this node''s copy of the bytes is destroyed and that the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
@@ -698,15 +719,13 @@ commit that closes it.
 1. **Two cards on one surface.** This card models `FilesScreen.kt` and leaves
    `FileCustodySheet.kt` to CSD-107. Who decides: CIRISClient (Eric), before CSD-107
    adopts.
-2. **What an upload's answer says does not fit a write in flight.** Draft 4 gives a
-   write three outcomes and no content: "what a write's answer says beyond done,
-   refused or unanswered" is not modelled (the registry's `not_modelled`). An upload's
-   answer says more, and the screen draws it: on 0.5, `crossed` false is a file that
-   reached nobody, and `excluded` names the people it did not reach. So the model
-   draws one answered line and bounds where "reached nobody" may be drawn (never on
-   a 0.6 node), and cannot say which answer draws it. Before this pin the stream was
-   drawn as a read, which could carry `crossed`. Owner: CIRISConstitution (whether a
-   write in flight's answer may carry values, as a read's does).
+2. **What an upload's answer says.** Draft 4 gives a write three outcomes and no
+   content. An upload's answer says more, and the screen draws it: on 0.5, `crossed`
+   false is a file that reached nobody, and `excluded` names the people it did not
+   reach. A write's answer carrying members that `done` branches on comes after the
+   cut (CIRISConstitution, 2026-12-02). Until then the model draws one answered line
+   and bounds where "reached nobody" may be drawn (never on a 0.6 node). Open; owner:
+   CIRISConstitution.
 3. **Tags the scan cannot see.** `check_csd5.py` reads a tag only where it is a
    literal at the call, so the `FilesTags` constants cannot be named under `was:`.
    Who decides: CIRISClient (the checker), or the rename that inlines them.
@@ -717,23 +736,24 @@ commit that closes it.
    (CIRISServer: on 0.6 persist `cut_if_withdrawn`; on 0.5 the local copy is evicted
    unless another live row binds the same bytes), so the withdraw is confirmed (CC
    4.5.13, confirmed by CC). The sheet's wording is `withdraw-wording` in §6.
-6. **The withdraw cell.** The room adds are closed: at the pinned commit a row placed
-   at the scope of its surface does not widen, and they are gated. The withdraw cell
-   reads `false` with no only-copy arm, and CC 4.5.13 at this pin makes a withdrawal
-   one step where the signer's node keeps the signer's own copy. A node that cuts the
-   author's bytes (`withdraw_effect.file: bytes_cut_at_author`) does not keep it. Owner:
-   CIRISConstitution, to say whether the cell carries that arm; until then the
-   withdraw is in the draft block.
-7. **Rename and move.** Both wait on `confirm: {value, when}` in the gate
-   (`CSD5.md` §4) before this card can model them. Owner: CIRISClient.
-8. **Whose number the progress is.** L3 (draft 4) says a number in the progress of a
-   write in flight is drawn only from what the node answered. The upload line draws
-   bytes sent of the file's length (`mobile.files_uploading_progress`), and both are
-   this client's own count: one streamed request gets no answer until it ends. The
-   model draws the line and no number (a Metric cannot be bound to a write). Whether
-   the sender's own count of bytes handed to the socket may be drawn as progress is
-   CIRISConstitution's to say; this card does not call it a code gap until it does.
-9. **A second Add while one is going up.** The model keeps one outcome for the write.
-   `FilesViewModel.addStream` starts a second upload without stopping the first, and
-   the status card then follows only the second. More than one write in flight at once
-   is outside the model (`CSD5.md` §6). Owner: CIRISClient.
+6. **The withdraw's confirm.** The room adds are closed and gated. A confirm that
+   depends on a served value comes after the cut (CIRISConstitution, 2026-12-02);
+   until then the file withdraw is confirmed in the model on every node, which
+   over-confirms on 62.0.3 and is accepted for this cut. It stays in the draft block
+   because the pinned cell reads `false`. Open; owner: CIRISConstitution.
+7. **Rename and move.** A rename is a supersede (`by_scope_change`). A decidable arm
+   for it comes after the cut (CIRISConstitution, 2026-12-02); until then the gate
+   reads the boolean, so a rename would be confirmed in the model. Move signs at a
+   room the person picks, which can be Just me, and still waits on
+   `confirm: {value, when}` (`CSD5.md` §4). Neither is modelled yet. Owner: CIRISClient.
+8. **Whose number the progress is. Closed** (CIRISConstitution, 2026-12-02): L3
+   admits this device's own count of what it has sent, drawn as sent. "Sent of total"
+   stands (§2.1).
+9. **A second Add while one is going up.** Decided once means no second
+   confirmation; the same write may be started again while one is pending, and each
+   start is its own press with its own outcome (CIRISConstitution, 2026-12-02). The
+   code does not do that: it keeps one status and one job, so the first upload runs
+   on with no line, no Stop and no outcome drawn (§6: `second-add-loses-first`). What
+   the model still cannot see: it keeps one outcome for the write `add`, so once a
+   second start is pressed the first one's progress, Stop and outcome are not
+   followed (`CSD5.md` §6). Owner: CIRISClient.

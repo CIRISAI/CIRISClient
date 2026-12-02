@@ -144,7 +144,7 @@ those tags; a card's `was:` entries are the list of what that rename touches.
 |---|---|---|
 | L1 | **One owner.** Every prefix has one owning primitive; every derived tag names one instance | two primitives claiming `btn`; two rows sharing a tag |
 | L2 | **Exactly one state.** A StateBlock is in exactly one declared state in every reachable state of the card | `empty` and `populated` both true; no state at all |
-| L3 | **An honest zero.** `error` only when the read failed, `loading` only while pending, never `empty` or `populated` unless the node answered. Anything drawn from a read is present only when it was answered. Anything drawn from the progress of a write in flight is present only while that write is `pending`, and a number in it is drawn only from what the node answered | a failed read drawn as "nothing here"; last answer left on screen under an error |
+| L3 | **An honest zero.** `error` only when the read failed, `loading` only while pending, never `empty` or `populated` unless the node answered. Anything drawn from a read is present only when it was answered. Anything drawn from the progress of a write in flight is present only while that write is `pending`. A number in it is what the node answered, or this device's own count of what it has sent, drawn as sent | a failed read drawn as "nothing here"; last answer left on screen under an error |
 | L4 | **An honest number.** A Metric shows a value only when its read was answered and the value was sent | a default `0` drawn as the node's number |
 | L5 | **A reasoned refusal.** A disabled Action names the reason it shows; an act that is not the reader's to know is absent | a grey button with no explanation |
 | L6 | **Confirmed when it widens or has no way back, and only then.** A write is `confirm: true` when CC's `manifests/transitions.json` says so for its family and verb, at its stage where the cell answers one. Where the cell's `when` is `if_widens`, the row widens exactly when the scope it is placed at is neither `self` nor the scope of the surface it is entered on. Such a write is sent only from the confirm of a ConfirmSheet. Every other write takes one step: an Action sends it and no sheet stands in front of it. A write in flight is decided once, at the press that starts it | a button that widens directly; a confirm in front of withdrawing a consent or leaving a room |
@@ -210,10 +210,20 @@ laws.
   gate reads the `widens` and `confirm` cells there. A stage the table does not
   name fails.
 
-  **Not yet held by the gate**: a card's `confirm:` is still one boolean. A write
-  that can be placed both where it widens and where it does not, and a supersede
-  (`by_scope_change`), need `confirm: {value, when}`, and the gate must grow with
-  them.
+  **Not yet held by the gate**: a card's `confirm:` is still one boolean. A
+  confirm that depends on a served value, and `by_scope_change` as a decidable
+  arm, come after the cut (CIRISConstitution, 2026-12-02). Until then the boolean
+  stands and never under-states: a supersede is read by the cell's boolean, so a
+  replacement is confirmed in the model even where it keeps its scope. That is
+  known over-confirmation, accepted for this cut (CSD-091's Replace, and
+  CSD-007's file withdraw on a node that keeps the signer's copy). A write that
+  can be placed both where it widens and where it does not still fails the gate.
+
+  **Agreed with CIRISConstitution (2026-12-02).** A write that names no surface
+  is read by the boolean, as the registry says; CC is correcting its screen
+  model, which read it as not widening. The names here stay: `entered_at` for
+  the surface's scope, and the row's scope inside `row:`. The registry will
+  point at the table's `widens_when` and list the breaks of `formal/screen`.
 
   One caution from CC, which this standard carries: "has a way back" in the
   table means the table offers a withdraw or recant of the ROW. It does not
@@ -267,16 +277,26 @@ has `stages`:
 * `if_widens` gives `widens`: its value when `widens.when` is `always` or none;
   under `by_scope`, true exactly when the row's scope is neither `self` nor the
   write's `entered_at`.
-* A write that can be placed both where it widens and where it does not, and a
-  `supersede` whose widening is `by_scope_change`, cannot be decided from a
-  boolean `confirm:`. The gate fails such a write and says so, until cards grow
-  `confirm: {value, when}`.
+* a `supersede` whose widening is `by_scope_change` gives the cell's boolean,
+  until a card can say the scope of the row it replaces (after the cut).
+* A write that can be placed both where it widens and where it does not cannot
+  be decided from a boolean `confirm:`. The gate fails such a write and says so.
 
 **A write in flight** (draft 4) is checked in five places:
 * L3: an instance drawn `of:` the write is its progress, and is present only
-  while the write is `pending`. A Metric cannot be bound to a write: a write's
-  answer carries no number in this model. `on_fail` must not be the same effects
-  as `on_refused`: no answer is never drawn as a refusal.
+  while the write is `pending`. A number drawn while a write is pending is
+  either what the node answered, or a count of what this device itself has sent,
+  drawn as that: "sent", never received, stored or delivered. Nothing about what
+  the node holds is drawn until the node answers (CIRISConstitution,
+  2026-12-02; the registry text pinned today still has the older sentence, and
+  carries the new one at the next re-pin). A write's answer carries no number in
+  this model, so a Metric bound to a write declares `count: sent` and is shown
+  only while the write is pending. `on_fail` must not be the same effects as
+  `on_refused`: no answer is never drawn as a refusal.
+* L6, decided once: no second confirmation while it runs. The same write may be
+  started again while one is pending; each start is its own press with its own
+  outcome (CIRISConstitution, 2026-12-02). The gate does not refuse a second
+  start (§6 item 11 says what it cannot see of one).
 * L6: it starts from a ConfirmSheet exactly when it is `confirm: true`, as any
   write does. Nothing decides it again while it runs.
 * L12: every value it sends is drawn at the press, as for any write, and no
@@ -292,7 +312,7 @@ has `stages`:
 
 CC's screen model (`formal/screen`) names seven breaks a card must not make. This
 gate refuses them as: `progress_after_end` and `failed_as_refused` (L3),
-`progress_unanswered` (L4, a Metric bound to a write), `stop_after_end`,
+`progress_unanswered` (L4, a Metric bound to a write that is not `count: sent`), `stop_after_end`,
 `stop_unnamed` and `stop_confirmed` (L13), `resend_at_answer` (L12).
 
 L5 has a recorded debt. A card writes `reason: null` for a disabled Action that
@@ -457,7 +477,8 @@ card that passes says nothing about them:
    circle "and its group where the circle has more than one"; that a row lands in
    the same room as the surface, and not another room of the same circle, is the
    card's claim. Forwarding from one room to another in one circle widens, and
-   two circle names cannot say it.
+   two circle names cannot say it. Comparing circles is accepted for this cut
+   (CIRISConstitution, 2026-12-02).
 9. **What a covering sheet hides.** L12 counts a Field as drawn while a sheet is
    open over it. A sheet that states everything it sends under `shows:` does not
    lean on that; CSD-070's three do not state the grounds, and lean on it.
@@ -467,11 +488,17 @@ card that passes says nothing about them:
 11. **What a write in flight was started with, and more than one at once.** The
    registry's model keeps each write in flight's outcome with the values it was
    started with. This gate keeps the outcome only: a write's values are read
-   once, at the issue, and no guard or effect can read them again. It keeps one
-   outcome per write, so a second start while the first runs is not followed.
+   once, at the issue, and no guard or effect can read them again. A write may
+   be started again while one is pending, each start its own press and its own
+   outcome. The gate keeps one outcome per write: after a second start it follows
+   one flight, and the first one's progress, Stop and outcome are not followed.
    What a write's answer says beyond done, refused or unanswered is not modelled
-   (the registry's `not_modelled`), so a number of progress, or a line that
-   depends on the answer's content, is a read's.
+   (the registry's `not_modelled`), so a line that depends on the answer's
+   content is a read's. Open for after the cut, owner CIRISConstitution
+   (2026-12-02): a write's answer carrying members that `done` branches on, and
+   a write whose life outlasts its answer (a call join is not a write in flight:
+   a write is in flight only until its answer, and leaving the session is an
+   exit of the card, not a Stop).
 
 ## 7. The gate
 
@@ -515,20 +542,21 @@ What the gate fails on:
   when one has, the gate says how many can be lowered and `--write-baseline`
   re-records them.
 
-`--self-test` plants 51 defects, one or more per law plus the Kotlin, TLA+ and
+`--self-test` plants 54 defects, one or more per law plus the Kotlin, TLA+ and
 ratchet checks, a `confirm:` that disagrees with CC's table, and a registry
-edited here instead of re-vendored. It fails unless every one goes red. Nineteen
+edited here instead of re-vendored. It fails unless every one goes red. Twenty-two
 of them are draft 4's, planted on a small card written inside the self-test (a
 room's composer, an invitation's decline, an upload in flight): a row forwarded
 in one step, a message in its own room behind a confirm, a surface the card is
 not opened in, a decline behind a confirm, an acceptance in one step, an unknown
-stage, the seven breaks of CC's screen model, a second control that ends a write
-in flight, and a registry without `write_outcomes` or L13. It also plants two
+stage, a replacement in one step, the seven breaks of CC's screen model, a count
+that is not this device's own or is drawn after the end, a second control that
+ends a write in flight, and a registry without `write_outcomes` or L13. It also plants two
 things that must stay green: an exit sent in one step from an Action, with no
 sheet; and that small card as written, where a message at the scope of its
 surface, a decline and a write in flight with its Stop each take one step.
 The first planted defect is the one that shipped: editing the dismissal grounds
-while the dry run stays held. With `--tlc` it plants five more, 56 in all: four
+while the dry run stays held. With `--tlc` it plants five more, 59 in all: four
 modules, each generated from the card with one defect planted (L2, L7, L11,
 L12), where TLC must name an invariant of that law as violated; and the clean
 module held against a state count that is off by one. No TLC twin is planted for

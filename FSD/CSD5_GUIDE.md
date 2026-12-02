@@ -195,7 +195,9 @@ A screen is decided by three kinds of input and nothing else (L8).
        - `confirm.when: if_widens` on a `by_scope` family → `false` when the row
          is placed at `self` or at the scope of the surface it is entered on,
          `true` at any other scope;
-       - a supersede (an edit) → confirmed only when it promotes the row's scope.
+       - a supersede (an edit) → `confirm: true` for now. The table confirms it
+         only when it promotes the row's scope, and a card cannot say that yet,
+         so the boolean stands (known over-confirmation; `CSD5.md` §4).
      A write that can be placed both where it widens and where it does not needs
      a confirm that depends on the pick. The gate does not hold that yet: say so
      in the card and raise it before adopting. The gate compares your `confirm:`
@@ -203,7 +205,8 @@ A screen is decided by three kinds of input and nothing else (L8).
    - `in_flight: true` for a write that runs past its press (an upload, a join).
      It is then `pending`, and `done` or `failed`, and a guard may name it. Draw
      its progress with an instance `of:` the write, present only while it is
-     pending. If it can be stopped, give it `stop: {by: <Action>, leaves: …}`:
+     pending. A number in it is a Metric with `count: sent`: this device's own
+     count of what it has sent, drawn as sent. If it can be stopped, give it `stop: {by: <Action>, leaves: …}`:
      the Action is present only while the write is pending, lets go of it with
      `drop:` in its own effect, and `leaves:` is `nothing`, `remain`, or
      `{withdraw: <write>}`. Read what a Stop leaves from the server's source and

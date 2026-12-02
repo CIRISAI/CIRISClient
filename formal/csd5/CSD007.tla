@@ -260,6 +260,8 @@ Inv_L3_file_honest_zero ==
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "refused")) => st.r_file = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "waiting")) => st.r_file = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")
+Inv_L3_sent_sent_count_only_while_pending ==
+    (((st.x_circle # "federation") /\ (st.w_add = "pending")) /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))) => (st.w_add = "pending")
 Inv_L3_drawn_only_when_answered ==
     (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ (((st.r_drive = "ok") /\ (st.c_drive_mounted = "true")) /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")

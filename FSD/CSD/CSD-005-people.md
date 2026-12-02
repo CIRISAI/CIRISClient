@@ -208,7 +208,10 @@ itself, and the model starts the reads from Refresh.
   writes it with `row: null`, sent straight from Add (`CSD5.md` §5.1). The confirmed
   step is the first open of the pair room (CSD-091: a `membership:{stage}` attest,
   confirm `true`), not the add. On 0.5 the add signed a `consent:replication` grant;
-  this model follows 0.6.
+  this model follows 0.6. That first open is not in these blocks: its sheet is drawn
+  or not by what the dry run's answer says, and an answer carrying members that the
+  screen branches on comes after the cut (CIRISConstitution, 2026-12-02; open, owner
+  CIRISConstitution). It stays written in CSD-091 §2.3.1.
 * **Removing a contact is a way out:** the grant's withdraw, one step with no
   confirm, the way back (adding again) offered after it. CC's one condition: if the
   same press also destroyed the person's only copy of something, that part would be
@@ -217,7 +220,8 @@ itself, and the model starts the reads from Refresh.
   puts a sheet in front of it (§6: `remove-confirmed`).
 * **Accepting an invitation to talk** attests a `membership:{stage}` row at stage
   `acceptance`, confirmed `always`. Provisional: the scope written for it is not read
-  by an `always` cell.
+  by an `always` cell. No `observed_by` is given for it: the press leaves this screen,
+  and the read that shows the acceptance is the chat screen's (CSD-091).
 * **Declining one is a way out, one step** (CC 4.5.13), as is declining any
   invitation, a community's or a pair room's (CSD-106 draws the community ones). The
   decline writes a row: a `membership:{stage}` attest at stage `decline`, its
@@ -270,13 +274,15 @@ writes:
   # FederationDirectory::put_dial_hints); signs no row, sends nothing to the peer.
   add:     {sends: [add_key], row: null, confirm: false}
   # DELETE /v1/contacts/{key_id}, signed by the person (0.5.218). 0.6: pending (CIRISServer).
-  remove:  {sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false}
+  # Shows afterwards as the contact's row gone from the list the press reads again.
+  remove:  {sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false, observed_by: contacts.rows}
   # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Provisional. 0.6: pending (CIRISServer).
   accept:  {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: acceptance, confirm: true}
   # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
   # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13;
   # the cell's `stages.decline`).
-  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: decline, confirm: false}
+  # Shows afterwards as no invitation waiting in the inbox the press reads again.
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: decline, confirm: false, observed_by: invites.waiting}
 defs:
   listed:   "contacts = ok and contacts.mounted and not contacts.refused"
   has_rows: "listed and contacts.rows"

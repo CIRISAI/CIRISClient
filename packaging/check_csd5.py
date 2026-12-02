@@ -286,7 +286,9 @@ def cc_confirm(family: str, verb: str, places: list[tuple[str, str | None]] | No
     under-states, and `when` narrows it. Under `by_scope` a row placed at `self`, or at the
     scope of the surface it is entered on, does not widen, and a row placed at any other scope
     does. A write that names no surface is read as draft 3 read it, by the scope alone, and a
-    write that names no scope by the boolean: both over-confirm and neither under-states."""
+    write that names no scope by the boolean: both over-confirm and neither under-states. A
+    supersede (`by_scope_change`) is read by the boolean too, until a card can say the scope of
+    the row it replaces."""
     cells = _cells(family, verb)
     if not cells:
         return None, f"{TRANSITIONS.name} has no `{verb}` transition for `{family}`"
@@ -322,8 +324,9 @@ def cc_confirm(family: str, verb: str, places: list[tuple[str, str | None]] | No
                               "card, which the gate does not hold yet")
             answers |= widen
         else:
-            return None, (f"`{family}` {verb} widens `{wwhen}`; the card cannot yet say the scope of the "
-                          "row it replaces")
+            # by_scope_change: a card cannot yet say the scope of the row it replaces. Until it can,
+            # the boolean stands, which never under-states (CIRISConstitution, 2026-12-02).
+            answers.add(True)
     if len(answers) != 1:
         return None, f"`{family}` {verb} has transitions that disagree on confirm"
     return answers.pop(), f"{TRANSITIONS.name}: `{family}` {verb}"
@@ -706,10 +709,18 @@ class Model:
                 if prim == "Field" and var is not None and self.locals[var]["type"] != "text":
                     raise CardError(f"{card}: {where} is a Field over `{var}`, which is not text")
             if prim == "Metric" and inst.get("of") in self.flights:
-                raise CardError(f"L4 {card}: {where} is bound to the write in flight `{inst['of']}`. A write's "
-                                "progress carries no number in this model: a number in it is drawn only from "
-                                "what the node answered (L3), so it is a read's")
-            if prim in ("StateBlock", "Metric"):
+                # L3 (CIRISConstitution, 2026-12-02): a number drawn while a write is pending is what the
+                # node answered, or this device's own count of what it has sent, drawn as that. A write's
+                # answer carries no number in this model, so only the second can be bound to a write.
+                if inst.get("count") != "sent" or inst.get("sent") is not None:
+                    raise CardError(
+                        f"L4 {card}: {where} is bound to the write in flight `{inst['of']}` and is not "
+                        "`count: sent`. A number in a write's progress is this device's own count of what it "
+                        "has sent, drawn as sent (never received, stored or delivered); what the node holds "
+                        "is drawn from a read, once the node answers")
+            elif inst.get("count") is not None:
+                raise CardError(f"{card}: {where} has `count:`; only a Metric bound to a write in flight counts what was sent")
+            if prim == "StateBlock" or (prim == "Metric" and inst.get("of") not in self.flights):
                 if inst.get("of") not in self.reads:
                     raise CardError(f"{card}: {where} is bound to `{inst.get('of')}`, which is not a read")
             if prim == "StateBlock":
@@ -1324,7 +1335,11 @@ class Explorer:
                 if m.fn(inst["_shown"])(s):
                     self.seen_flags.add(("shown", iid))
                     sent = inst.get("sent")
-                    if s[ix[of]] != "ok" or (sent and s[ix[sent]] != "true"):
+                    if of in m.flights:
+                        if s[ix[of]] != "pending":
+                            self.flag(f"L3 {card}: Metric {iid} shows this device's count of what the write "
+                                      f"`{of}` has sent while that write is {s[ix[of]]}", s)
+                    elif s[ix[of]] != "ok" or (sent and s[ix[sent]] != "true"):
                         self.flag(f"L4 {card}: Metric {iid} shows a value the read `{of}` did not send", s)
             elif of is not None:
                 if of in m.flights and s[ix[of]] != "pending":
@@ -1790,6 +1805,10 @@ class Tla:
             elif prim == "Metric":
                 sent = inst.get("sent")
                 need = f'st.{self.f(of)} = "ok"' + (f' /\\ st.{self.f(sent)} = "true"' if sent else "")
+                if of in m.flights:
+                    invs.append((f"Inv_L3_{iid}_sent_count_only_while_pending",
+                                 f"({present} /\\ {self.g(inst['_shown'], 'st')}) => (st.{self.f(of)} = \"pending\")"))
+                    continue
                 invs.append((f"Inv_L4_{iid}_honest_number",
                              f"({present} /\\ {self.g(inst['_shown'], 'st')}) => ({need})"))
             elif of is not None and prim != "ConfirmSheet":
@@ -1970,6 +1989,8 @@ def join_export(m: "Model", n: int) -> str:
         if prim == "Metric":
             entry["shown"] = inst.get("shown")
             entry["sent"] = inst.get("sent")
+            if inst.get("count") is not None:
+                entry["count"] = inst["count"]
         if prim == "StateBlock":
             entry["states"] = dict(inst.get("states") or {})
         drawn.append(entry)
@@ -2329,6 +2350,7 @@ def self_test(tlc: str | None = None) -> int:
         "view": {"flow": "selftest", "instances": [
             {"id": "body", "primitive": "Field", "var": "body"},
             {"id": "uploading", "primitive": "FieldRow", "of": "upload", "present": "upload = pending"},
+            {"id": "sent_bytes", "primitive": "Metric", "of": "upload", "count": "sent", "shown": "upload = pending"},
             {"id": "said", "primitive": "FieldRow", "present": "said != none"},
         ]},
         "acts": {"acts": [
@@ -2383,6 +2405,18 @@ def self_test(tlc: str | None = None) -> int:
     def progress_unanswered(b):
         b["view"]["instances"].append({"id": "percent", "primitive": "Metric", "of": "upload", "shown": "upload = pending"})
 
+    def count_of_what_is_stored(b):
+        inst(b, "sent_bytes")["count"] = "stored"
+
+    def sent_count_after_end(b):
+        inst(b, "sent_bytes")["shown"] = "upload != idle"
+
+    def edit_in_one_step(b):
+        # A supersede widens `by_scope_change`; until a card can say the replaced row's scope, the boolean stands.
+        b["inputs"]["writes"]["edit"] = {"sends": ["body"], "confirm": False, "entered_at": "circle",
+                                         "row": {"family": "chat:*", "verb": "supersede", "scope": "circle"}}
+        b["acts"]["acts"].append({"id": "edit", "effect": [{"issue": "edit"}]})
+
     def failed_as_refused(b):
         e = inst(b, "upload")["effect"][1]
         e["on_fail"] = copy.deepcopy(e["on_refused"])
@@ -2424,6 +2458,9 @@ def self_test(tlc: str | None = None) -> int:
         ("L6", "a write names a stage on a family whose cells answer none", stage_on_a_family_without, None),
         ("L3", "progress is still drawn after the write in flight ended (progress_after_end)", progress_after_end, None),
         ("L4", "a number of progress the node did not answer (progress_unanswered)", progress_unanswered, None),
+        ("L4", "a number in a write's progress that is not this device's count of what it sent", count_of_what_is_stored, None),
+        ("L3", "this device's count of what it sent is still drawn after the write ended", sent_count_after_end, None),
+        ("L6", "a replacement (supersede, by_scope_change) is sent in one step while the boolean stands", edit_in_one_step, None),
         ("L3", "a write in flight that got no answer is drawn as a refusal (failed_as_refused)", failed_as_refused, None),
         ("L13", "Stop is offered after the write ended (stop_after_end)", stop_after_end, None),
         ("L13", "a Stop that does not say what it leaves (stop_unnamed)", stop_unnamed, None),
