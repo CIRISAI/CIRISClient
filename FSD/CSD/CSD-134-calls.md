@@ -751,7 +751,35 @@ confirmed or not exactly as §2.2 says for any join.
 | Camera while the person is on another screen: keep sending with the bar saying "Camera on" (recommended: the others do not lose the picture, and the bar is the notice), or stop it until they come back | Eric |
 | A small moving picture of the call on other screens (wide windows), or the bar only (recommended for v1: bar only) | Eric |
 | Whether the bar follows the person out of the room's circle (into Just me, Files, Settings) or only across rooms (recommended: everywhere, or the rule above has an exception) | Eric |
-| Whether "N in a call" on a room the person is not in the call for needs anything new from the node, or `GET /v1/chat/{room}/call` per listed room is enough | CIRISServer |
+
+**Agreed with CIRISServer (2026-12-02), from its 0.6 code.**
+
+* **Live calls per room: 0.6: pending (CIRISServer).** Today the only signal is the opener's
+  `chat:call:v1` row, counted live for 60 s by a node not in the call, with no count; the
+  list is not built on polling it. The shape the server will add, and this card is written
+  against: each `GET /v1/communities` entry gains
+  `"call": null | {live, video, opened_by, since_ms, people, joined_here}`, and
+  `GET /v1/calls/events` gains `call_live {room, video, people}` and `call_over {room}` for
+  every room the owner is in. `people` is null until the nodes in a call keep a presence
+  row; while it is null the room says a call is live and gives no number (L4).
+* **A second call** is leave then join; a moment in no call is fine. Join in B while still
+  joined in A answers 409 `call.already_in_a_call`, so the client leaves A first and shows
+  that refusal in words if it ever arrives. Join in A while in A answers 200 with
+  `already_joined: true`.
+* **Chat in a call** takes the same road as outside one, with the same interim 1 MiB file
+  limit. Chat and media share the device's sending budget, so a file sent in a call can
+  make the video drop for a moment; the screen does not hide that.
+* **Call stats** are posted every 5 s while joined, whatever screen is showing.
+
+**Agreed with CIRISConstitution (2026-12-02).** The bar and the room list are navigation
+and write no rows. Leaving a call is an exit, one step. Joining a room's call from a
+surface that names that room is not a widening (CC's reading of 4.5.13: a row widens
+relative to where the person enters it), so it is one step once the confirm cell is
+corrected at the next pin; until then §2.2's confirm on opening stays as the pinned table
+gives it, and the difference is the table's. What every join keeps is L12: the room, and
+what will be published (microphone, camera), are drawn at the press. A call's
+"connecting" is a write that stays in flight, which CSD/5 cannot say before registry
+draft 4 (`in_flight: true`); this card waits on that draft for it.
 
 ## 3. Contracts (who)
 
