@@ -151,8 +151,9 @@ screen being two; `state_call_alone` while nobody else is there; `btn_call_mute`
 in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
-`txt_call_audio_unavailable`. Leaving the screen, or the app going to the background,
-leaves the call.
+`txt_call_audio_unavailable`. Today, leaving the screen leaves the call; §2.3 replaces
+that with a call bar that stays on screen. The app going to the background leaves the
+call in both.
 
 **Capture and codecs.** Audio is Opus on every platform. Video:
 
@@ -377,10 +378,408 @@ what is said to it, the mid-call network, the late, unread and tapped choice, th
 Android and iOS network watches are compiled in CI and not observed on a device. A
 node that never sends these events changes nothing: an unknown event type is skipped.
 
-**CSD/5:** this card is CSD/3. The panel's tags are already in CSD/5 form (`row_` is the
-ItemRow prefix, keyed by member, `__act` its slot), so adopting the card later renames
-none of them. The rest of the screen's tags predate CSD/5 and are driven by the
-five-platform flows in CIRISAgent; converting them is its own change.
+**CSD/5:** adopted below (§2.2), for the screen as it behaves on a CIRISServer 0.6
+(edition 2) node. The ring banner is not in the model (§2.2, "What the model leaves out").
+
+### 2.2 The screen as a function of its inputs (CSD/5)
+
+The three blocks below are the call screen: what it holds, what it draws from that,
+and what the person can do (`FSD/CSD5.md`, `FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py`
+derives every tag from them, walks every state they allow, and checks the twelve laws
+in each; `formal/csd5/CSD134.tla` is the same model. The card has no surface, so its
+tags take the flow id `call`. Every `where:` below is **read from source**
+(CIRISServer-06 `feat/0.6-calls` @ `070ac99e`); none was observed on a node, and no
+flow drives a call yet.
+
+**One write puts a row down.** On 0.6 every join that does not answer a ring opens
+a new call (`opened` is true unless this node is answering, `src/call_routes.rs:621-637`)
+and writes the opener's `chat:call:v1` row, sealed to the room
+(`src/call_routes.rs:664-680`). That row is `chat:*` attest at the room's scope, and
+CC's cell for it is `confirm: if_widens` with `widens: by_scope`: a row in a room is
+not `self`, so it is confirmed (L6). So Voice, Video and both Rejoins open a sheet that
+states the kind of call and how the room is alerted, and its confirm sends the join.
+**The Kotlin has no such sheet** (`csd:code_gaps`, `call-open-unconfirmed`). The scope
+is written `community`: which circle a private room is has no ruling, and the cell
+gives the same answer at every circle but `self`. Leave, share and stop sharing put
+no row down ("End and leave are not rows", `FSD/SERVER_0_6_REV7_CALLS.md` §2) and take
+one step.
+
+```yaml csd:inputs
+context: [window]
+local:
+  # Where the flow is: the room it starts from (CSD-091) or this screen.
+  screen:   {type: enum, values: [room, call]}
+  kind:     {type: enum, values: [voice, video], lives_while: "screen = call"}
+  # The opener's choice (CIRISServer `alert`, src/call_ring.rs:100-131). The node's
+  # default is ring for a room of at most four, else notify; the model starts at ring.
+  alert:    {type: enum, values: [ring, notify, open], lives_while: "screen = call"}
+  licence:  {type: bool, lives_while: "screen = call"}
+  shared:   {type: enum, values: [none, live, refused], lives_while: video_ok}
+  choosing: {type: bool, lives_while: "video_ok and shared != live"}
+reads:
+  # GET /v1/chat/{room}/call, its `reach`: one row per other voice on the room's
+  # roster, `reach_state` live|unknown, `last_heard_ms_ago` null (src/call_routes.rs:1025-1048).
+  reach:
+    of: []
+    carries:
+      members: {type: bool}
+  # Not the node: this device's answer to the permission prompt and what its
+  # hardware can do (`callPermissionStep`, platform/CallMedia.kt). One limit at a time.
+  access:
+    of: [kind]
+    carries:
+      step:   {type: enum, values: [mic_denied, no_device, ready]}
+      device: {type: enum, values: [full, audio_only, no_share, lacks_audio, lacks_video]}
+    where:
+      - "access.step = ready or access.device = full"
+  # POST /v1/chat/{room}/call, then WS …/call/frames: the join's answer and what the
+  # socket has said since. Events that only add a line are one enum, `line`.
+  call:
+    of: [kind, alert]
+    carries:
+      phase:     {type: enum, values: [refused, in_call, left]}
+      # 409 `call_room_has_no_key` for a public room (src/call_routes.rs:507-514, 313-318);
+      # every other refusal is a `call.*` id with its sentence (src/call_routes.rs:276-340).
+      refusal:   {type: enum, values: [none, no_key, other]}
+      # `call_ended {ended, reason_id}` then the close (src/call_routes.rs:1669-1690);
+      # `no_answer` is the node's own end at 45 s (src/call_routes.rs:114-117, src/call_ring.rs:753-758).
+      left:      {type: enum, values: [none, rejoinable, final, no_answer]}
+      # `ringing` / `notified` members are ringing|unreachable, then declined|busy after a
+      # decline (src/call_ring.rs:640-681, 700-712, 576-597); `refused` and `in_call` are
+      # not member states on 0.6.
+      rung:      {type: enum, values: [none, ringing, notified, declined, unreachable]}
+      # `no_answer {why: declined|timeout}` (src/call_ring.rs:740-758).
+      no_answer: {type: enum, values: [none, declined, timeout]}
+      # Another person in the call: `in_call` (src/call_routes.rs:1657-1666), `attendee_joined` (563).
+      tiles:     {type: bool}
+      # stranded (src/call_routes.rs:908-910); video_limited = `video_allowed {allowed: false}`
+      # (1646-1655); picture = a decoded frame; departed = `attendee_left` (868, 902);
+      # h264_needed = a member's frames are H.264 and this device has no decoder.
+      # path_failed, path_restored, relaying_for and paused are sent only by a 0.5.x node
+      # (no `edition` member): 0.6 has no emitter for media_path_failed, media_path_restored,
+      # relay_status or video_paused (FSD/SERVER_0_6_REV7_CALLS.md §3), and its join answer
+      # says `relaying_for: 0` (src/call_routes.rs:916-940). They stay in the model because
+      # the client still serves 0.5.x nodes.
+      line:      {type: enum, values: [none, stranded, video_limited, picture, departed, h264_needed,
+                                       path_failed, path_restored, relaying_for, paused]}
+    where:
+      - "call.phase = refused or call.refusal = none"
+      - "call.phase != refused or call.refusal != none"
+      - "call.phase = left or call.left = none"
+      - "call.phase != left or call.left != none"
+      - "call.phase = in_call or (call.rung = none and not call.tiles and call.line = none)"
+      - "call.phase != refused or call.no_answer = none"
+      # `no_answer {why: declined}` only once every target declined or was busy (src/call_ring.rs:742-750).
+      - "call.phase != in_call or call.no_answer != declined or call.rung = declined"
+      - "call.line != paused or call.tiles"
+  # Cisco's OpenH264 download on a desktop (calls/media H264Download): not the node.
+  h264:
+    of: []
+    carries:
+      got: {type: enum, values: [loaded, check_failed, load_failed]}
+writes:
+  # The opener's join: a new call and its `chat:call:v1` row, sealed to the room
+  # (src/call_routes.rs:578-680). Rejoin sends the same kind and alert.
+  open_call:   {sends: [kind, alert], row: {family: "chat:*", verb: attest, scope: community}, confirm: true}
+  # DELETE …/call: no row; `{left: not_in_call}` when there is no call (src/call_routes.rs:1394-1415).
+  leave:       {sends: [], row: null, confirm: false}
+  # POST / DELETE …/call/share: a track, no row; refused while the call carries no video (src/call_routes.rs:1750-1828).
+  share_start: {sends: [], row: null, confirm: false}
+  share_stop:  {sends: [], row: null, confirm: false}
+defs:
+  on_screen: "screen = call"
+  ready_dev: "screen = call and access = ok and access.step = ready"
+  in_call:   "ready_dev and call = ok and call.phase = in_call"
+  video_ok:  "in_call and call.line != video_limited"
+```
+
+`access` and `h264` are reads of the device and of Cisco's server, not of the node:
+CSD/5 has no other input that an answer can fill. `access` answering `failed` is in
+the model because every read can fail; the platform's prompt has no such branch, and
+the Kotlin stays at `call_asking`.
+
+```yaml csd:view
+flow: call
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+instances:
+  - {id: screen, primitive: CardShell, present: on_screen, was: call_screen}
+  - id: access
+    primitive: StateBlock
+    of: access
+    present: on_screen
+    states:
+      idle:             "access = idle"
+      loading:          "access = pending"
+      error:            "access = failed"
+      refused:          "access = ok and access.step = mic_denied"
+      not_on_this_node: "access = ok and access.step = no_device"
+      populated:        "access = ok and access.step = ready"
+    was: {loading: call_asking, refused: call_microphone_denied, not_on_this_node: call_unavailable, populated: call_ready}
+  - {id: audio_only, primitive: FieldRow, of: access, present: "ready_dev and access.device = audio_only", was: call_audio_only}
+  - {id: audio_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_audio"}
+  - {id: video_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_video"}
+  - {id: reach, primitive: ItemRow, of: reach, per: person, present: "screen = call and access = idle and reach = ok and reach.members", was: "row_call_reach_${m.person}"}
+  - id: alert
+    primitive: Choice
+    var: alert
+    present: "screen = call and access = idle and call = idle"
+    was: [opt_call_alert, "btn_call_alert_${a.wire}"]
+  - {id: alert_says, primitive: FieldRow, present: "screen = call and access = idle and call = idle"}
+
+  - id: join
+    primitive: StateBlock
+    of: call
+    present: ready_dev
+    states:
+      loading:   "call = pending"
+      error:     "call = failed"
+      refused:   "call = ok and call.phase = refused"
+      ended:     "call = ok and call.phase = left"
+      empty:     "call = ok and call.phase = in_call and not call.tiles"
+      populated: "call = ok and call.phase = in_call and call.tiles"
+    was: {loading: state_call_connecting, error: call_not_connecting, refused: state_call_refused, ended: state_call_left, empty: state_call_alone}
+  - {id: no_answer, primitive: FieldRow, of: call, present: "ready_dev and call = ok and call.no_answer != none and (call.phase = in_call or call.left != no_answer)"}
+  - {id: stranded, primitive: FieldRow, of: call, present: "in_call and call.line = stranded"}
+  - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited"}
+  - {id: h264_needed, primitive: FieldRow, of: call, present: "in_call and call.line = h264_needed"}
+  - {id: tiles, primitive: CardShell, of: call, present: in_call}
+  - {id: tile, primitive: ItemRow, of: call, per: member, present: "in_call and call.tiles", was: row_call_tile_}
+  - {id: tile_paused, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = paused", was: txt_call_tile_paused_}
+  - {id: rung, primitive: ItemRow, of: call, per: person, present: "in_call and call.rung != none", was: row_call_rung_$person}
+  - {id: departed, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = departed", was: row_call_departed_$member}
+  - {id: path, primitive: ItemRow, of: call, per: member, slots: [act], present: "in_call and call.line = path_failed", was: {root: row_call_path.$m, act: row_call_path__act.$m}}
+  - {id: path_restored, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = path_restored", was: row_call_path_restored.$member}
+  - {id: relay, primitive: ItemRow, of: call, per: node, slots: [act], present: in_call, was: {root: row_call_relay.self, act: row_call_relay__act.self}}
+  - id: self
+    primitive: Media
+    per: stream
+    was: media_call_self
+    present: "in_call and kind = video and access.device in [full, no_share, lacks_audio]"
+    alt: mobile.call_you
+    ai_disclosure: "this device's own camera, never generated (CC 3.4.14); the Kotlin draws none (code gap media-no-disclosure)"
+  - id: picture
+    primitive: Media
+    of: call
+    per: stream
+    present: "in_call and call.line = picture"
+    alt: "the publisher's name from contacts, or mobile.call_someones_screen for a share"
+    ai_disclosure: "a member's camera or screen, never generated (CC 3.4.14); the Kotlin draws none (code gap media-no-disclosure)"
+    was: media_call_video_$stream
+  - {id: sharing, primitive: FieldRow, present: "video_ok and shared = live"}
+  - {id: share_refused, primitive: FieldRow, present: "video_ok and shared = refused"}
+  - {id: share_unavailable_here, primitive: FieldRow, present: "video_ok and shared != live and access.device = no_share"}
+  - {id: controls, primitive: CardShell, present: in_call}
+
+  - {id: save_state, primitive: FieldRow, present: on_screen}
+  # Saving waits on CIRISPersist#1067. The Kotlin draws a Save button that is never
+  # enabled (opt_call_save_mine); a control that can never act is L9's dead control,
+  # so the card draws only the line (code gap save-dead-control).
+  - {id: save_unavailable, primitive: FieldRow, present: on_screen, was: [txt_call_save_unavailable, opt_call_save_mine]}
+
+  - id: h264
+    primitive: StateBlock
+    of: h264
+    present: on_screen
+    states:
+      idle:      "h264 = idle"
+      loading:   "h264 = pending"
+      error:     "h264 = failed"
+      populated: "h264 = ok and h264.got = loaded"
+      refused:   "h264 = ok and h264.got in [check_failed, load_failed]"
+    was: card_call_h264
+  - {id: h264_state, primitive: FieldRow, present: on_screen}
+  - {id: h264_attribution, primitive: FieldRow, present: on_screen}
+  - {id: h264_licence, primitive: FieldRow, present: "screen = call and licence"}
+
+  - id: start
+    primitive: ConfirmSheet
+    while: "screen = call and access = idle and call = idle"
+    shows: [kind, alert]
+    confirm:
+      - drop: [reach]
+      - ask: access
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
+  - id: rejoin
+    primitive: ConfirmSheet
+    while: "ready_dev and call = ok and ((call.phase = left and call.left != final) or (call.phase = in_call and call.line = stranded))"
+    shows: [kind, alert]
+    confirm:
+      - issue: open_call
+        on_ok:      [{ask: call}]
+        on_refused: [{ask: call}]
+        on_fail:    [{ask: call}]
+```
+
+```yaml csd:acts
+acts:
+  # The room's Call action, drawn by CSD-091 as `btn_chat_call` (ChatScreen.kt).
+  - {id: open, present: "screen = room", effect: [{set: {screen: call}}, {ask: reach}]}
+  - id: back
+    present: "screen = call and window = wide"
+    effect:
+      - issue: leave
+        on_ok:   [{drop: [access, call, reach]}, {set: {screen: room}}]
+        on_fail: [{drop: [access, call, reach]}, {set: {screen: room}}]
+  - {id: voice, present: "screen = call and access = idle and call = idle", effect: [{set: {kind: voice}}, {open: start}]}
+  - {id: video, present: "screen = call and access = idle and call = idle", effect: [{set: {kind: video}}, {open: start}]}
+  - {id: try_again, present: "screen = call and access = ok and access.step = mic_denied", effect: [{drop: [access, call]}, {ask: reach}]}
+  - {id: rejoin, present: "ready_dev and call = ok and call.phase = left and call.left != final", effect: [{open: rejoin}]}
+  - {id: rejoin_stranded, present: "in_call and call.line = stranded", effect: [{open: rejoin}]}
+  # Local and immediate: nothing goes to the node (§2, the controls table).
+  - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
+  - {id: mute, present: in_call, effect: []}
+  - id: leave
+    present: in_call
+    effect:
+      - issue: leave
+        on_ok:   [{drop: [access, call, reach]}, {set: {screen: room}}]
+        on_fail: [{drop: [access, call, reach]}, {set: {screen: room}}]
+  - {id: share, present: "video_ok and shared != live and access.device != no_share", effect: [{set: {choosing: true}}]}
+  - id: share_pick
+    per: source
+    present: "video_ok and shared != live and choosing"
+    effect:
+      - set: {choosing: false}
+      - issue: share_start
+        on_ok:      [{set: {shared: live}}]
+        on_refused: [{set: {shared: refused}}]
+        on_fail:    [{set: {shared: none}}]
+    was: "btn_call_share_pick_${c.id}"
+  - id: share_stop
+    present: "video_ok and shared = live"
+    effect:
+      - issue: share_stop
+        on_ok:   [{set: {shared: none}}]
+        on_fail: [{set: {shared: none}}]
+  - {id: h264_on, present: "screen = call and h264 != pending and not (h264 = ok and h264.got = loaded)", effect: [{ask: h264}]}
+  - {id: h264_off, present: "screen = call and h264 = ok and h264.got in [loaded, load_failed]", effect: [{drop: [h264]}]}
+  - {id: h264_licence, present: on_screen, effect: [{toggle: licence}]}
+```
+
+**What the model leaves out, and why.**
+
+* **The ring banner** (`IncomingCallBanner.kt`: `card_call_incoming`, Answer, Decline,
+  the notice). It is drawn from `GET /v1/calls/events`, which the app holds from
+  sign-in, and every CSD/5 read starts `idle` until a press asks it, so a stream that
+  is already open cannot be written. Its 0.6 facts are in §3. Answering, which joins
+  the caller's call and writes no row (`opened` is false, `src/call_routes.rs:621-628`),
+  is therefore not modelled either.
+* **Order inside a confirm.** The sheet's confirm asks for the microphone and sends the
+  join together; the Kotlin sends the join once the microphone is granted. Try again
+  drops the call, so a join the model sent under a refused microphone is not drawn.
+  Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins.
+* **Time and the platform.** "Connecting…" and "hasn't reached anyone" (`txt_call_connecting`,
+  `txt_call_not_reached`) turn on a 20 s timer and are chosen at run time from two
+  tags, so the scan sees neither and the model draws neither. The model is the desktop
+  screen: on a phone `card_call_h264` is absent and Share opens the system's picker
+  (no `share_pick`), and on a compact window the system's back does what `back` does.
+  The H.264 library is modelled as absent when the screen opens.
+* **The relay switch's press** (`row_call_relay__act.self`, `POST …/call/relay`, no row).
+  Its tag is the row's `act` slot, and an ItemRow slot is not an Action the model can
+  press. On 0.6 the answer is `relaying` as asked and `relaying_for: 0`
+  (`src/call_routes.rs:1429-1457`), so the count line never shows. The 0.5.x path
+  panel's Try again (`row_call_path__act`) is the same case.
+* **Mute and camera** change only what this device sends, so they hold no state here
+  and their label is not a tag.
+
+
+### 2.3 The call and the rest of the app: chat beside it, and moving between rooms
+
+**Status:** design, decided in outline by Eric (2026-12-02: "the text/file chat accessible
+in the call screen"; "all your rooms you can jump around to"). The chat with the call is
+written in Kotlin and not yet merged. The call bar and the room list are not built. Each
+is a `csd:code_gaps` entry below. `csd:view`, `csd:acts` and the model (§2.2) describe the
+screen as built and gain these instances in the commit that builds them.
+
+**The one rule everything here follows.** A call is never out of sight. While this device
+is in a call, something on screen says so, on every screen: which room, who is in it,
+whether the microphone and camera are on, and Leave. This keeps the promise "a call never
+runs on unseen" and drops the stricter reading of it, that the call needs the whole screen.
+
+**What a person can count on.**
+
+| | |
+|---|---|
+| One call at a time | A device is in at most one call. A call belongs to one room |
+| Looking is not joining | Opening a room never joins its call. A room with a live call says how many are in it and offers Join. Nothing connects a microphone until the person presses Join, Voice or Video |
+| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window, over it on a phone |
+| You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
+| The bar is the call | The call bar shows the room, the number of people, and three controls with words on them: Mute, Camera, Leave. It is on every screen while in a call and cannot be dismissed without leaving |
+| A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
+| The background still ends it | The app going to the background leaves the call, as in §2. The bar is for moving inside the app, not for a call that runs with the app closed |
+
+**Layout.**
+
+* **Wide window, three parts:** rooms on the left, the open room's chat in the middle, the
+  call on the right. Choosing a room on the left changes the middle only. When the open
+  room is the call's room, the middle is that room's chat (this is the part that is built).
+* **Phone, one part at a time:** the call bar sits above the bottom navigation on every
+  screen. The call screen has Chat in its controls; the chat opens over the call and Close
+  returns to it.
+
+**The room list while in a call.** One list, not a tree. The room this device is in a call
+with is first and marked. Then rooms with a live call, each with its count and Join. Then
+the rest by newest message, each with its unread count. There are no separate "voice"
+rooms: every private room has one chat and may have one call.
+
+**Why not copy the usual group-chat layout.** In the common layout a person is "in voice"
+in a channel that is a different thing from the text channel beside it, the indicator that
+they are connected is small and in a corner, and looking at a channel and being heard in
+it are easy to mix up. Here a room is one thing; being in a call is a bar across the
+screen with the room's name on it; and joining is always a button the person pressed.
+
+**What is built (not merged, branch `feat/v62-day1-files`).** `btn_call_chat` in the call's
+controls, shown while in a call; it reads Chat, and Close while the chat is open.
+`card_call_chat` holds the room's own chat screen (CSD-091), keyed `beside` on a wide
+window, where it is open from the start, and `over` on a phone. The call's tiles stay
+composed underneath, so opening the chat never rejoins. Inside the call, the chat has no
+Call action and no jump to Moderation, since both would leave the call screen, which today
+ends the call. Those come back with the call bar.
+
+**Rows.** None of this writes a row. Moving between rooms, opening the chat and showing the
+bar are local. Leaving one call to join another is an exit followed by a join: the join is
+confirmed or not exactly as §2.2 says for any join.
+
+**Open, with who decides.**
+
+| Question | Who |
+|---|---|
+| Camera while the person is on another screen: keep sending with the bar saying "Camera on" (recommended: the others do not lose the picture, and the bar is the notice), or stop it until they come back | Eric |
+| A small moving picture of the call on other screens (wide windows), or the bar only (recommended for v1: bar only) | Eric |
+| Whether the bar follows the person out of the room's circle (into Just me, Files, Settings) or only across rooms (recommended: everywhere, or the rule above has an exception) | Eric |
+
+**Agreed with CIRISServer (2026-12-02), from its 0.6 code.**
+
+* **Live calls per room: 0.6: pending (CIRISServer).** Today the only signal is the opener's
+  `chat:call:v1` row, counted live for 60 s by a node not in the call, with no count; the
+  list is not built on polling it. The shape the server will add, and this card is written
+  against: each `GET /v1/communities` entry gains
+  `"call": null | {live, video, opened_by, since_ms, people, joined_here}`, and
+  `GET /v1/calls/events` gains `call_live {room, video, people}` and `call_over {room}` for
+  every room the owner is in. `people` is null until the nodes in a call keep a presence
+  row; while it is null the room says a call is live and gives no number (L4).
+* **A second call** is leave then join; a moment in no call is fine. Join in B while still
+  joined in A answers 409 `call.already_in_a_call`, so the client leaves A first and shows
+  that refusal in words if it ever arrives. Join in A while in A answers 200 with
+  `already_joined: true`.
+* **Chat in a call** takes the same road as outside one, with the same interim 1 MiB file
+  limit. Chat and media share the device's sending budget, so a file sent in a call can
+  make the video drop for a moment; the screen does not hide that.
+* **Call stats** are posted every 5 s while joined, whatever screen is showing.
+
+**Agreed with CIRISConstitution (2026-12-02).** The bar and the room list are navigation
+and write no rows. Leaving a call is an exit, one step. Joining a room's call from a
+surface that names that room is not a widening (CC's reading of 4.5.13: a row widens
+relative to where the person enters it), so it is one step once the confirm cell is
+corrected at the next pin; until then §2.2's confirm on opening stays as the pinned table
+gives it, and the difference is the table's. What every join keeps is L12: the room, and
+what will be published (microphone, camera), are drawn at the press. A call's
+"connecting" is a write that stays in flight, which CSD/5 cannot say before registry
+draft 4 (`in_flight: true`); this card waits on that draft for it.
 
 ## 3. Contracts (who)
 
@@ -404,6 +803,42 @@ five-platform flows in CIRISAgent; converting them is its own change.
 | why a member can't be reached directly | frames socket text events: `media_path_failed {member, person, cause, reason_id: call.media_path_failed.<cause>, retryable, retry_after_s, relay, relay_reason_id: call.relay_standing.<relay>, diag: {detail, tried: [{kind, outcome, attempts, elapsed_ms, knocks_sent, sockets}], local_nat: NatReport, peer_nat: {report: NatReport, source: self_reported} \| null}}` (45.1.11's top-level diagnostics are still read); `media_path_restored {member, person, via: <path_kind>, direct, through: <node key id> \| null, through_person}`. `cause` ∈ both_nats_random, punch_no_answer, punch_one_way, nat_undetermined, no_facilitator, refused_by_peer_policy, peer_unsupported, budget_refused, not_trusted, no_member_could_relay, anonymous_no_direct, other. `relay` ∈ none_available, refused_by_policy, peer_relay_in_use (reserved). NatReport: RFC 4787 axes plus `legacy_class` ∈ open, full_cone, restricted, port_restricted, symmetric, unknown | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **frozen for 45.x by edge** (`docs/calls_relay_tokens.md`, release/45.2.0 @60218cf), **not released**; the wire shapes are the server session's (2026-11-23), its vectors in `tests/vectors/call_frames_v1.json` not yet landed |
 | relaying for others | `POST …/call {video?, relay?}` (omitted: the node decides) → the join answer's `relay {relaying, relaying_for, relaying_for_nodes, serve_seat}`; `POST /v1/chat/{room}/call/relay {relay}` → 200 `{room, relaying, relaying_for, relaying_for_nodes, serve_seat}`, 409 `call.not_joined`; event `relay_status {relaying, relaying_for, relaying_for_nodes}` on change, at most every ~250 ms | CIRISEdge 45.2.0 (`Call::set_relay`) · CIRISServer 0.5.254 | **not released**; built to the server's shapes (§2.1) |
 | why the call ended | event `call_ended {ended: hung_up \| revoked \| expired \| shaped_only_no_media \| onion_anonymous_no_media, reason_id: call.end.<token> \| call.shaped_only \| call.anonymous_mode}`, then the socket closes with the bare token; join refusal 403 `call.shaped_only` / `call.anonymous_mode` with edge's `token` | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **not released**; built to the server's shapes |
+
+**0.6 (CIRISServer 0.6, edition 2; read from source, CIRISServer-06 `feat/0.6-calls` @
+`070ac99e`, `FSD/SERVER_0_6_REV7_CALLS.md`; not observed on a node).**
+
+* **Routes are 0.5.255's** (`src/call_routes.rs:1978-1986`): `POST`/`GET`/`DELETE
+  /v1/chat/{room}/call`, `WS …/call/frames`, `POST …/call/decline {reason: declined|busy}`
+  answering `{room, declined: true, call_id, reason, caller_told}`, or `{room, declined:
+  "not_ringing"}` when nothing rings (`src/call_ring.rs:803`, `src/call_routes.rs:1910-1933`),
+  `GET /v1/calls/ringing`, and the SSE `GET /v1/calls/events` (`src/call_routes.rs:1946-1975`).
+* **The ring stream** carries `ringing_now`, `call_ringing`, `call_notice`,
+  `call_ring_ended {why: answered|answered_elsewhere|declined|cancelled|timeout}` and
+  `resync`. A ring times out at 45 s (`src/call_ring.rs:62-85`).
+* **On the caller's socket**, `ringing` and `notified` list members as `ringing` or
+  `unreachable`, and a decline turns one `declined` or `busy` (`src/call_ring.rs:576-597,
+  640-712`); `declined {member, node, person, reason}`, `no_answer {why}` and `call_ended`
+  follow. `in_call` is its own event (`src/call_routes.rs:1657-1666`), not a member state,
+  and `refused` is not sent.
+* **Not sent on 0.6**: `media_path_failed`, `media_path_restored`, `relay_status`,
+  `tier_changed`, `keep_refused`, `video_unavailable`, `stream_replaced`. The join answer's
+  `epoch` and `service_tier` are null and its `relay` is `{relaying: null, relaying_for: 0,
+  relaying_for_nodes: 0, serve_seat: false}` (`src/call_routes.rs:916-940`). So the
+  "can't connect" panel (§2.1) and the relay count never show on a 0.6 node; the switch
+  does. New events the client skips as unknown: `call_waiting`, `call_started`,
+  `target_bitrate`, `not_alerted`.
+* **A public room has no call**: the join is refused 409 `call_room_has_no_key`, pending
+  moderation (CIRISConstitution#245; `src/call_routes.rs:507-514`). The Call action is to
+  be hidden in a public room; the Kotlin still shows it, and the refusal id has no
+  sentence in `en.json` (`csd:code_gaps`).
+* **Every join that does not answer a ring opens a new call** and writes the opener's
+  `chat:call:v1` row with the opener's `alert`, `ring`, `notify` or `open`; with none
+  given, a room of at most four rings and a bigger one is told (`src/call_routes.rs:578-680`,
+  `src/call_ring.rs:100-131`). Answering a ring joins the caller's call and writes no row.
+  This is why opening is confirmed (§2.2).
+* **An audio-only join's `ready` has `frame_budget_bytes: null`** (`src/call_routes.rs:1253-1259,
+  1693-1700`). The client drops a `ready` without a number, so a voice call on 0.6 never
+  reaches `ready` and sends nothing (`csd:code_gaps`, `ready-without-budget`).
 
 **Where frames run (recommended).** Capture and encode in the client, then encoded frames
 over a local server socket to the node, which hands them to Edge.
@@ -485,6 +920,66 @@ so Edge's `is_base_or_audio` must agree. Device coverage is unmeasured.
 | 3 | Screen sharing is the same wire (CC 5.3.3.2) | Built in the client; refused by CIRISServer 0.5.246 until Edge 45.1 |
 | 4 | No ad-hoc call outside a room: `Edge::ring` is documented but not in the code. Ringing inside a room is built (§2, CIRISServer 0.5.255) | Later |
 | 5 | Measured on CIRISServer's native harness with a warm link: ring 0.1 s, a busy decline 0.16 s, an answer clears the ring in 0.13 s. A cold first ring adds a path seek, not yet measured | Measure cold |
+
+**Code gaps.** Where the card (§2.2 and the 0.6 note in §3) says one thing and the
+Kotlin does another. The first four are laws the Kotlin breaks; the last three are 0.6
+contract mismatches.
+
+```yaml csd:code_gaps
+- id: call-chat-not-shown
+  card: '2.3: in a call the room''s chat (messages and files) opens beside or over the call from btn_call_chat, and the call keeps running'
+  code: 'CallScreen has no chat and no way to it; reading or sending a message means leaving the screen, which ends the call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'btn_call_chat'
+- id: call-ends-on-leaving-screen
+  card: '2.3: the call goes with the person as a call bar on every screen; only Leave, a second call, or the background ends it'
+  code: 'the call view model is closed when Screen.Call leaves composition, so any navigation ends the call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'DisposableEffect\(callVm\) \{ onDispose \{ callVm\?\.close\(\) \}'
+- id: call-rooms-not-listed
+  card: '2.3: while in a call the room list is reachable, with the call''s room first and each live call''s count and Join'
+  code: 'no room list knows about calls; a room shows a live call only as a ring banner'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'call_rooms'
+  owner: 'Eric: the open questions in 2.3'
+- id: call-open-unconfirmed
+  card: 'L6: a join that is not an answer lands the opener''s chat:call:v1 row (chat:* attest at the room''s scope, CC cell if_widens/by_scope), so Voice, Video, Rejoin and the stranded Rejoin open a sheet stating the kind and the alert, and its confirm sends the join'
+  code: 'CallScreen joins in a LaunchedEffect once the permission is Ready, with no sheet, and both Rejoins call call.rejoin() directly; CallState.Idle is drawn as state_call_connecting before anything is asked'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: 'LaunchedEffect\(call\) \{ call\.join\('
+  blocked_on: 'CC owner: whether a call row (and a chat message, the same cell) is meant to be confirmed'
+- id: media-no-disclosure
+  card: 'L10: each picture (media_call_self, media_call_video_<stream>) is drawn with alt text and an AI-generation disclosure (CC 3.4.14): a camera or a screen, never generated'
+  code: 'the pictures carry a contentDescription and no disclosure'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'ai_?[dD]isclosure'
+- id: save-dead-control
+  card: 'L9: until CIRISPersist#1067 there is no save control, only the line saying saving is not ready'
+  code: 'opt_call_save_mine is a Save button drawn with enabled = false that nothing can enable'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: 'enabled = false, modifier = Modifier\.testable\("opt_call_save_mine"\)'
+  blocked_on: 'CIRISPersist#1067'
+- id: call-error-drawn-as-refusal
+  card: 'L3: a join with no readable answer is the join block''s error state'
+  code: 'a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
+  open_while: 'CallState\.Refused\(PLUMBING\)'
+- id: ready-without-budget
+  card: '0.6: an audio-only join''s ready carries frame_budget_bytes: null, and the call is ready'
+  code: 'CallEvent.parse drops a ready whose frame_budget_bytes is not a number, so a voice call never reaches ready and publishes nothing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
+  open_while: '"ready" -> \(o\["frame_budget_bytes"\]'
+- id: public-room-call-shown
+  card: '0.6: a public room has no call (409 call_room_has_no_key, pending CIRISConstitution#245), so the room offers no Call action'
+  code: 'ChatScreen shows btn_chat_call for every room on a node that declares chat:call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'if \(onCall != null && community != null\)'
+- id: no-key-refusal-unworded
+  card: '0.6: the public-room refusal is said in words'
+  code: 'call_room_has_no_key has no entry in en.json, so state_call_refused has no sentence for it'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_until: 'call_room_has_no_key'
+```
 
 **Measured (CIRISServer native harness, 2026-11-10, edge v44.1.1, three standalone nodes, no retries).** Per publisher, delay p50 7–14 ms, p95 18–24 ms; every phase-2 frame received bar about three, 0 forged, 0 unbound; a late joiner's first frame in 2.1 s. The frames socket adds a loopback hop, which the route's own test measures with audio.
 

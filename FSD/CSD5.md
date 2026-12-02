@@ -11,7 +11,7 @@ reading of the standard, and CC's registry wins where they differ. L6 is keyed o
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8); CSD-005 People (§2.1), CSD-007 Files (§2.1), CSD-088 First run (§2.4, the upgrade notice only) and CSD-110 The rooms you talk in (§2.1). CSD-091 and CSD-010 carry drafts under a `yaml csd5-draft` fence, which the gate does not check; each card says why (`CSD5_GUIDE.md`, the draft fence). The list in `formal/csd5/README.md` is the one the gate holds.
+**Adopted by**: CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8); CSD-005 People (§2.1), CSD-007 Files (§2.1), CSD-088 First run (§2.4, the upgrade notice only), CSD-110 The rooms you talk in (§2.1) and CSD-134 Calls (§2.2), on a 0.6 node. CSD-091 and CSD-010 carry drafts under a `yaml csd5-draft` fence, which the gate does not check; each card says why (`CSD5_GUIDE.md`, the draft fence). The list in `formal/csd5/README.md` is the one the gate holds.
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not

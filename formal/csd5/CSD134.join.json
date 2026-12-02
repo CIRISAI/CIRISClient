@@ -1,0 +1,792 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "format": 1
+ },
+ "card": "CSD-134",
+ "surface": "call",
+ "registry_draft": 3,
+ "distinct_states": 790572,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "screen": {
+   "type": "enum",
+   "values": [
+    "room",
+    "call"
+   ],
+   "lives_while": null
+  },
+  "kind": {
+   "type": "enum",
+   "values": [
+    "voice",
+    "video"
+   ],
+   "lives_while": "screen = call"
+  },
+  "alert": {
+   "type": "enum",
+   "values": [
+    "ring",
+    "notify",
+    "open"
+   ],
+   "lives_while": "screen = call"
+  },
+  "licence": {
+   "type": "bool",
+   "lives_while": "screen = call"
+  },
+  "shared": {
+   "type": "enum",
+   "values": [
+    "none",
+    "live",
+    "refused"
+   ],
+   "lives_while": "video_ok"
+  },
+  "choosing": {
+   "type": "bool",
+   "lives_while": "video_ok and shared != live"
+  }
+ },
+ "reads": {
+  "reach": {
+   "of": [],
+   "carries": {
+    "members": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  },
+  "access": {
+   "of": [
+    "kind"
+   ],
+   "carries": {
+    "step": {
+     "type": "enum",
+     "values": [
+      "mic_denied",
+      "no_device",
+      "ready"
+     ]
+    },
+    "device": {
+     "type": "enum",
+     "values": [
+      "full",
+      "audio_only",
+      "no_share",
+      "lacks_audio",
+      "lacks_video"
+     ]
+    }
+   },
+   "where": [
+    "access.step = ready or access.device = full"
+   ]
+  },
+  "call": {
+   "of": [
+    "kind",
+    "alert"
+   ],
+   "carries": {
+    "phase": {
+     "type": "enum",
+     "values": [
+      "refused",
+      "in_call",
+      "left"
+     ]
+    },
+    "refusal": {
+     "type": "enum",
+     "values": [
+      "none",
+      "no_key",
+      "other"
+     ]
+    },
+    "left": {
+     "type": "enum",
+     "values": [
+      "none",
+      "rejoinable",
+      "final",
+      "no_answer"
+     ]
+    },
+    "rung": {
+     "type": "enum",
+     "values": [
+      "none",
+      "ringing",
+      "notified",
+      "declined",
+      "unreachable"
+     ]
+    },
+    "no_answer": {
+     "type": "enum",
+     "values": [
+      "none",
+      "declined",
+      "timeout"
+     ]
+    },
+    "tiles": {
+     "type": "bool"
+    },
+    "line": {
+     "type": "enum",
+     "values": [
+      "none",
+      "stranded",
+      "video_limited",
+      "picture",
+      "departed",
+      "h264_needed",
+      "path_failed",
+      "path_restored",
+      "relaying_for",
+      "paused"
+     ]
+    }
+   },
+   "where": [
+    "call.phase = refused or call.refusal = none",
+    "call.phase != refused or call.refusal != none",
+    "call.phase = left or call.left = none",
+    "call.phase != left or call.left != none",
+    "call.phase = in_call or (call.rung = none and not call.tiles and call.line = none)",
+    "call.phase != refused or call.no_answer = none",
+    "call.phase != in_call or call.no_answer != declined or call.rung = declined",
+    "call.line != paused or call.tiles"
+   ]
+  },
+  "h264": {
+   "of": [],
+   "carries": {
+    "got": {
+     "type": "enum",
+     "values": [
+      "loaded",
+      "check_failed",
+      "load_failed"
+     ]
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {
+  "on_screen": "screen = call",
+  "ready_dev": "screen = call and access = ok and access.step = ready",
+  "in_call": "ready_dev and call = ok and call.phase = in_call",
+  "video_ok": "in_call and call.line != video_limited"
+ },
+ "writes": {
+  "open_call": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "sends": [
+    "kind",
+    "alert"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "start",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_call_start",
+      "fact_1": "sheet_call_start__fact_1",
+      "fact_2": "sheet_call_start__fact_2",
+      "fact_3": "sheet_call_start__fact_3",
+      "note": "sheet_call_start__note",
+      "confirm": "sheet_call_start__confirm",
+      "cancel": "sheet_call_start__cancel"
+     },
+     "shows": [
+      "kind",
+      "alert"
+     ],
+     "sent_from": "confirm",
+     "while": "screen = call and access = idle and call = idle",
+     "opened_by": [
+      {
+       "id": "voice",
+       "present": "screen = call and access = idle and call = idle",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_call_voice"
+       }
+      },
+      {
+       "id": "video",
+       "present": "screen = call and access = idle and call = idle",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_call_video"
+       }
+      }
+     ]
+    },
+    {
+     "id": "rejoin",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_call_rejoin",
+      "fact_1": "sheet_call_rejoin__fact_1",
+      "fact_2": "sheet_call_rejoin__fact_2",
+      "fact_3": "sheet_call_rejoin__fact_3",
+      "note": "sheet_call_rejoin__note",
+      "confirm": "sheet_call_rejoin__confirm",
+      "cancel": "sheet_call_rejoin__cancel"
+     },
+     "shows": [
+      "kind",
+      "alert"
+     ],
+     "sent_from": "confirm",
+     "while": "ready_dev and call = ok and ((call.phase = left and call.left != final) or (call.phase = in_call and call.line = stranded))",
+     "opened_by": [
+      {
+       "id": "rejoin",
+       "present": "ready_dev and call = ok and call.phase = left and call.left != final",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_call_rejoin"
+       }
+      },
+      {
+       "id": "rejoin_stranded",
+       "present": "in_call and call.line = stranded",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_call_rejoin_stranded"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "leave": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "back",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_back"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "screen = call and window = wide",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "leave",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_leave"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_call",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  },
+  "share_start": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "share_pick",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_share_pick.<source>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "video_ok and shared != live and choosing",
+     "enabled": null,
+     "per": "source"
+    }
+   ]
+  },
+  "share_stop": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "share_stop",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_share_stop"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "video_ok and shared = live",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "card_call_screen"
+   }
+  },
+  {
+   "id": "access",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "access"
+   },
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "state_call_access",
+    "idle": "state_call_access__idle",
+    "loading": "state_call_access__loading",
+    "error": "state_call_access__error",
+    "refused": "state_call_access__refused",
+    "not_on_this_node": "state_call_access__not_on_this_node",
+    "populated": "state_call_access__populated"
+   },
+   "states": {
+    "idle": "access = idle",
+    "loading": "access = pending",
+    "error": "access = failed",
+    "refused": "access = ok and access.step = mic_denied",
+    "not_on_this_node": "access = ok and access.step = no_device",
+    "populated": "access = ok and access.step = ready"
+   }
+  },
+  {
+   "id": "audio_only",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "access"
+   },
+   "per": null,
+   "present": "ready_dev and access.device = audio_only",
+   "tags": {
+    "root": "txt_call_audio_only"
+   }
+  },
+  {
+   "id": "audio_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "access"
+   },
+   "per": null,
+   "present": "in_call and access.device = lacks_audio",
+   "tags": {
+    "root": "txt_call_audio_unavailable"
+   }
+  },
+  {
+   "id": "video_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "access"
+   },
+   "per": null,
+   "present": "in_call and access.device = lacks_video",
+   "tags": {
+    "root": "txt_call_video_unavailable"
+   }
+  },
+  {
+   "id": "reach",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "reach"
+   },
+   "per": "person",
+   "present": "screen = call and access = idle and reach = ok and reach.members",
+   "tags": {
+    "root": "row_call_reach.<person>"
+   }
+  },
+  {
+   "id": "alert",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "alert"
+   },
+   "per": null,
+   "present": "screen = call and access = idle and call = idle",
+   "tags": {
+    "root": "opt_call_alert.open"
+   }
+  },
+  {
+   "id": "alert_says",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "screen = call and access = idle and call = idle",
+   "tags": {
+    "root": "txt_call_alert_says"
+   }
+  },
+  {
+   "id": "join",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "ready_dev",
+   "tags": {
+    "root": "state_call_join",
+    "loading": "state_call_join__loading",
+    "error": "state_call_join__error",
+    "refused": "state_call_join__refused",
+    "ended": "state_call_join__ended",
+    "empty": "state_call_join__empty",
+    "populated": "state_call_join__populated"
+   },
+   "states": {
+    "loading": "call = pending",
+    "error": "call = failed",
+    "refused": "call = ok and call.phase = refused",
+    "ended": "call = ok and call.phase = left",
+    "empty": "call = ok and call.phase = in_call and not call.tiles",
+    "populated": "call = ok and call.phase = in_call and call.tiles"
+   }
+  },
+  {
+   "id": "no_answer",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "ready_dev and call = ok and call.no_answer != none and (call.phase = in_call or call.left != no_answer)",
+   "tags": {
+    "root": "txt_call_no_answer"
+   }
+  },
+  {
+   "id": "stranded",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = stranded",
+   "tags": {
+    "root": "txt_call_stranded"
+   }
+  },
+  {
+   "id": "video_limited",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = video_limited",
+   "tags": {
+    "root": "txt_call_video_limited"
+   }
+  },
+  {
+   "id": "h264_needed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = h264_needed",
+   "tags": {
+    "root": "txt_call_h264_needed"
+   }
+  },
+  {
+   "id": "tiles",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call",
+   "tags": {
+    "root": "card_call_tiles"
+   }
+  },
+  {
+   "id": "tile",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.tiles",
+   "tags": {
+    "root": "row_call_tile.<member>"
+   }
+  },
+  {
+   "id": "tile_paused",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = paused",
+   "tags": {
+    "root": "txt_call_tile_paused.<member>"
+   }
+  },
+  {
+   "id": "rung",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "person",
+   "present": "in_call and call.rung != none",
+   "tags": {
+    "root": "row_call_rung.<person>"
+   }
+  },
+  {
+   "id": "departed",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = departed",
+   "tags": {
+    "root": "row_call_departed.<member>"
+   }
+  },
+  {
+   "id": "path",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = path_failed",
+   "tags": {
+    "root": "row_call_path.<member>",
+    "act": "row_call_path__act.<member>"
+   }
+  },
+  {
+   "id": "path_restored",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = path_restored",
+   "tags": {
+    "root": "row_call_path_restored.<member>"
+   }
+  },
+  {
+   "id": "relay",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "node",
+   "present": "in_call",
+   "tags": {
+    "root": "row_call_relay.<node>",
+    "act": "row_call_relay__act.<node>"
+   }
+  },
+  {
+   "id": "self",
+   "primitive": "Media",
+   "bound_to": null,
+   "per": "stream",
+   "present": "in_call and kind = video and access.device in [full, no_share, lacks_audio]",
+   "tags": {
+    "root": "media_call_self.<stream>"
+   }
+  },
+  {
+   "id": "picture",
+   "primitive": "Media",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "stream",
+   "present": "in_call and call.line = picture",
+   "tags": {
+    "root": "media_call_picture.<stream>"
+   }
+  },
+  {
+   "id": "sharing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared = live",
+   "tags": {
+    "root": "txt_call_sharing"
+   }
+  },
+  {
+   "id": "share_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared = refused",
+   "tags": {
+    "root": "txt_call_share_refused"
+   }
+  },
+  {
+   "id": "share_unavailable_here",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared != live and access.device = no_share",
+   "tags": {
+    "root": "txt_call_share_unavailable_here"
+   }
+  },
+  {
+   "id": "controls",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "in_call",
+   "tags": {
+    "root": "card_call_controls"
+   }
+  },
+  {
+   "id": "save_state",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "txt_call_save_state"
+   }
+  },
+  {
+   "id": "save_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "txt_call_save_unavailable"
+   }
+  },
+  {
+   "id": "h264",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "h264"
+   },
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "state_call_h264",
+    "idle": "state_call_h264__idle",
+    "loading": "state_call_h264__loading",
+    "error": "state_call_h264__error",
+    "populated": "state_call_h264__populated",
+    "refused": "state_call_h264__refused"
+   },
+   "states": {
+    "idle": "h264 = idle",
+    "loading": "h264 = pending",
+    "error": "h264 = failed",
+    "populated": "h264 = ok and h264.got = loaded",
+    "refused": "h264 = ok and h264.got in [check_failed, load_failed]"
+   }
+  },
+  {
+   "id": "h264_state",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "txt_call_h264_state"
+   }
+  },
+  {
+   "id": "h264_attribution",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen",
+   "tags": {
+    "root": "txt_call_h264_attribution"
+   }
+  },
+  {
+   "id": "h264_licence",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "screen = call and licence",
+   "tags": {
+    "root": "txt_call_h264_licence"
+   }
+  }
+ ]
+}
