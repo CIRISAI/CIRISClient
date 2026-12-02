@@ -534,11 +534,15 @@ tree each one is a code gap below.
   can receive an invitation yet." (the string is in `en.json`). The screen must
   show that refusal. Today the client sends no introduction and, because the
   refusal rides `invitation_refused` on a 2xx, shows nothing.
-* **The race (confirmed in server code):** if neither node holds the other's
-  invitation when each person presses, both found a room, and there are two
-  rooms with no tie-break yet. **Open, owners CIRISServer and CIRISEdge**, with
-  the server's suggested rule: the lower community id wins, and the other side
-  withdraws its own.
+* **Both people open first (settled on the server, CIRISServer 0.6 d6314573;
+  pushed, not run here).** If neither node holds the other's invitation when
+  each person presses, both found a room. On every mail read, a node holding a
+  pair invitation beside its own unseated pair room accepts the invitation if
+  and only if that room's id is the lower one; the other side keeps its room and
+  is seated by that acceptance. Both end in one room and nothing is declined.
+  `GET /v1/self/invites` marks the invitation that lost `superseded: true`; the
+  screen offers nothing to accept on it. The client's two-app run has not driven
+  this case.
 * **After acceptance a pair room has ONE id on both sides**: the founder's.
 * **Relay-only chat is open (CIRISServer#926).** A pair of nodes that reach
   each other only through a relay cannot chat yet.
@@ -565,8 +569,8 @@ open:
    `membership:{stage}` arm by stage, and registry draft 4's in-flight writes.
    The gate then needs, per write, the scope of the surface it is entered on and
    the stage it writes. The draft fence stays until the re-pin.
-3. **CIRISServer and CIRISEdge:** the two-rooms race above, with the suggested
-   rule (the lower community id wins; the other side withdraws its own).
+3. **CIRISClient:** drive the both-open case through two apps on a node at
+   d6314573 or later; until then it is the server's account, not a run.
 4. **CIRISConstitution:** the arm by stage on the `membership:{stage}` attest
    cell (decline and resignation take one step), at the next pin.
 

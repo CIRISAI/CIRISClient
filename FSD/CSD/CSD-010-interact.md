@@ -314,17 +314,25 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   relayed by CIRISConstitution: "no, don't wait for confirmation, stop is always
   easy since it is reversible"). It is CC 4.5.13's general form: a stop narrows
   and has a way back, so it is never confirmed. What is stopped is drawn at the
-  press (L12), and the way back is offered after it. This does not reach the
+  press (L12). CC 4.5.13 asks that the way back exists, not that this surface
+  offers it (CIRISConstitution, 2026-12-02): the agent is started again from the
+  launcher, and the screen owes the person that sentence with the stop, so
+  nobody presses a brake they do not know how to release. This does not reach the
   accord's halt, which is another row and keeps its cell. CC's table has no row
   for an agent runtime shutdown (it is not a CEG row), so L6 does not decide it;
   the card's `confirm: false` is this ruling's. It is one tap today, and it calls
   the graceful `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
-* **Open question (CIRISClient and CIRISAgent):** the way back. After the stop
-  the runtime is down, and this screen offers no "start again"; under the
-  launcher the person starts the agent from outside the app. Whether the screen
-  must offer it, and by which route, is not decided.
+* **Open question (CIRISClient and CIRISAgent):** a start control on this
+  surface. After the stop the runtime is down and this screen offers no "start
+  again". Nothing in the text requires one; it would be the better screen.
+  Whether to build it, and by which route, is not decided.
 
 ```yaml csd:code_gaps
+- id: stop-does-not-say-how-to-start-again
+  card: 'the emergency stop is one step and says, with the stop, that the agent is started again from the launcher'
+  code: 'btn_emergency_stop sends the stop with no sentence about starting the agent again; there is no string for it'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_until: 'emergency_stop_start_again'
 - id: history-failure-drawn-as-empty
   card: 'a history read that failed is error, never the first-run panel (CSD/5 L3)'
   code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
