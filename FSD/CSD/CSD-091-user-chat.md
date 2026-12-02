@@ -313,6 +313,19 @@ others, and never that the retraction cannot be undone: today
 in the room's record.") does the second, which is the gap
 `revise-copy-says-permanent`. Only a file row is byte-cut.
 
+**That is true of the pins today, and it changes (CIRISServer relaying
+CIRISPersist, 2026-12-02).** It holds on 0.5 and on the current 0.6 pin (persist
+62.0.2). In persist 62.0.3, which the server re-pins to, a withdrawn message's
+words are dropped by every holder but the signer; the signer's own copy is kept
+and served to nobody; the signed row and the withdrawal row stay. So after that
+re-pin the signer still has a way back (attest again from the kept copy), and
+the others lose the words. CIRISPersist has asked CIRISConstitution whether the
+confirm rule changes because of this. **Until CC answers, the message withdraw's
+step is pending:** this card does not say whether it is one step or confirmed
+after 62.0.3, the two gaps below are blocked on that answer, and no Kotlin
+changes on their account. The sentence the screen shows about what the others
+keep must match the pin the node runs.
+
 Declining a pair-room invitation is also a way out, one step; that press is on
 People (CSD-005), and its confirm is the code gap `pair-decline-confirmed`
 below. The model was explored on a copy with the fences renamed: see §5 for its
@@ -590,11 +603,13 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'Withdraw and Recant each open ChatRevisionConfirm (dialog_chat_withdraw, dialog_chat_recant) before sending'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'ChatRevisionConfirm\('
+  blocked_on: 'CIRISConstitution: whether the confirm rule changes when persist 62.0.3 drops a withdrawn message''s words on every holder but the signer (asked by CIRISPersist, 2026-12-02)'
 - id: revise-copy-says-permanent
   card: 'a withdraw or recant changes how the message is shown and destroys the text nowhere; other members'' nodes keep the original row, so nothing says or implies it is deleted for anyone, or that it cannot be undone (the table offers undo: attest)'
   code: 'en.json mobile.chat_revise_fact_permanent says This can''t be undone'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: 'This can.t be undone\. The original stays in the room'
+  blocked_on: 'CIRISConstitution and persist 62.0.3: what the others keep after a withdraw decides the sentence'
 - id: pair-open-unconfirmed
   card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
   code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'
