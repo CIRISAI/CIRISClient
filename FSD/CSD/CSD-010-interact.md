@@ -352,13 +352,20 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
 
   **The accord halt is a second read** (CIRISAgent, 2026-12-02):
   `GET /v1/agent/status` (OBSERVER) carries `accord_halt {halted, reading,
-  invocation_id, lapses_at, ...}`. The screen keys on `halted`. The three states:
+  invocation_id, lapses_at, ...}`. The screen keys on `halted`. The four states:
 
   | State | Reads | Drawn |
   |---|---|---|
   | running | `halted: false`, `processor_state: active` | pause |
   | paused by the owner | `halted: false`, `processor_state: paused` | resume, and the step it is held at |
   | held by an accord halt | `halted: true`, whatever `processor_state` says | no resume; the `invocation_id` and `lapses_at` where present |
+  | cannot be read | `halted: false`, and `/runtime/state` answers 403 or fails | neither press; a sentence that this sign-in cannot see or change whether the agent is paused |
+
+  The owner a default install's setup creates is SYSTEM_ADMIN, which passes
+  ADMIN; any other sign-in may be OBSERVER, and for it the three runtime routes
+  answer 403 (CIRISAgent, 2026-12-02; an owner arriving by Google or Apple on a
+  fresh phone was not traced). The halt read is OBSERVER, so the held state
+  stays readable for everyone.
 
   `reading: in_effect` is a halt the node reports. `not_halted` and `lapsed` are
   not halted. Any other `reading` means the agent could not read the latch; it
