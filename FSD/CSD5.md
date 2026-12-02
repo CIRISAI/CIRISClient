@@ -11,7 +11,7 @@ reading of the standard, and CC's registry wins where they differ. L6 is keyed o
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: one card, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8).
+**Adopted by**: two cards, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8), and CSD-110 The rooms you talk in (§2.1). CSD-091 and CSD-010 carry drafts under a `yaml csd5-draft:*` fence, which the gate does not read; each card says why.
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not

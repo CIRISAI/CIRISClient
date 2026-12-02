@@ -13,6 +13,7 @@ The standard is `FSD/CSD5.md`. The registry and its twelve laws are
 | module | card | distinct states, explorer | distinct states, TLC | invariants |
 |---|---|---|---|---|
 | `CSD070.tla` | CSD-070 Commons | 134,928 | 134,928 | 11 |
+| `CSD110.tla` | CSD-110 The rooms you talk in | 18 | 18 | 4 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write
 with its row, its confirm, what it sends and shows and who may send it, and each
