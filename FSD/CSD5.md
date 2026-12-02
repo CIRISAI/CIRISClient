@@ -479,7 +479,10 @@ the card draws no "cannot be taken back".
 objections, ballots and dismissals, and is rebuilding them for 0.6.0 as
 CIRISServer#919 (Eric, 2026-12-02: moderation, including room governance, is in
 0.6.0). The card's `where:` clauses and branches cite 0.5 server source. They are
-re-read against the rebuilt routes before the card counts for 0.6. Writing its three
+re-read against the rebuilt routes before the card counts for 0.6. CC rc23 also
+changes the rule: an objection lifts a duty holder's act by a strict majority in
+the `moderation_overturn` window, with no dismissal, so the dismissal branch and
+its dry run (the L7 rows below) are 0.5 only (CSD-070, note under its stage). Writing its three
 blocks, and reading the server source the `where:` clauses cite, found:
 
 | law | what the screen did | status |
