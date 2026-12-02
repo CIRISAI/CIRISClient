@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6220 keys in 29 languages.**
+**6316 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
 | client | 4943 |
-| server | 607 |
+| server | 611 |
 | agent | 216 |
-| unclaimed | 454 |
+| unclaimed | 546 |
 
 ## Held in the app
 
@@ -58,27 +58,45 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 |---|---|
 | `adapters` | 88 |
 | `prompts` | 65 |
-| `setup` | 57 |
+| `setup` | 58 |
 | `network` | 34 |
+| `add_device` | 32 |
 | `commons` | 28 |
 | `nav` | 28 |
 | `commons_surface` | 22 |
 | `duty` | 21 |
 | `errors` | 20 |
 | `call` | 18 |
+| `auth` | 12 |
 | `agent` | 11 |
+| `files` | 11 |
 | `membership` | 9 |
+| `community` | 7 |
 | `conscience` | 7 |
+| `memory` | 7 |
 | `mesh` | 7 |
-| `files` | 6 |
 | `startup` | 6 |
+| `accord` | 5 |
 | `chat` | 5 |
 | `wa` | 5 |
-| `community` | 4 |
 | `mesh_config` | 4 |
+| `traces` | 4 |
+| `trust_root` | 4 |
+| `federation` | 3 |
+| `self` | 3 |
 | `system` | 3 |
 | `binding` | 2 |
+| `config` | 2 |
+| `contacts` | 2 |
+| `notes` | 2 |
 | `custody` | 1 |
+| `drive` | 1 |
+| `families` | 1 |
 | `family` | 1 |
+| `mesh_shape_file_too_large` | 1 |
+| `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
+| `node_key` | 1 |
+| `self_identity` | 1 |
+| `server` | 1 |
 | `setup_validation_trace_consent_required` | 1 |
