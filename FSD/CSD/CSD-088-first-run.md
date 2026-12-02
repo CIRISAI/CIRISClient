@@ -231,7 +231,10 @@ the owner session after. The body:
     client release. The wizard words the shaped-only file line from this number
     and never from a literal ("no files at this level yet" for 0, "only very small
     files, up to N" otherwise). A file over the bound is refused, on upload and on
-    pull, with `mesh_shape_file_too_large`;
+    pull, with `mesh_shape_file_too_large` (413). While the bound is 0, a file
+    within the future bound (16 KiB or under) is refused with
+    `mesh_wire_shape_never_shaped` (409) instead. Both carry `{size}`, and the
+    client keys its message on the token;
   - `classes[4]`: edge's row field for field (`class`, `on_by_default`,
     `mean_latency_ms` (null for off), `bytes_per_s`, `monthly_cell_bytes_each_way`,
     `monthly_cover_bytes_each_way`), plus `file_1mb_ms`, computed by the server.
