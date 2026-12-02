@@ -1,6 +1,6 @@
 # CSD-010 — Interact (the agent conversation, in Just me › Chats)
 
-**CSD**: CSD-010 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**CSD**: CSD-010 · **Standard**: CSD/3 (`CSD.md`), CSD/5 draft (`CSD5.md`, §2.2, not adopted) · **Origin**: the Locked Spec, wave 1
 **Flow**: unwritten — the tags below are the contract the flow will drive
 
 ```yaml csd:stage
@@ -166,6 +166,174 @@ gave_up:  {tag: chat_shed_notice, renders: "'The agent is still busy, so your me
 proves the wait honours `Retry-After` in both forms and that a non-SHED 503 is
 not resent.
 
+### 2.2 The screen as a function of its inputs (CSD/5, DRAFT)
+
+**These blocks are a draft, fenced `yaml csd5-draft:*` so the CSD/5 gate does
+not adopt them.** Three things stand in the way, none of them in the blocks'
+laws:
+
+1. **The gate invents seven tags here.** `check_csd5.py` reads every
+   `tagPrefix = "…"` as a ConfirmSheet and expands it to `sheet_<p>`,
+   `<p>_fact_1..3`, `<p>_note`, `btn_<p>_confirm` and `btn_<p>_cancel`.
+   `InteractScreen.kt` passes `tagPrefix = "interact_attachment"` to
+   `AttachmentRefusalNotice`, which is a notice, not a sheet, and draws
+   `interact_attachment_too_large`, `_unsupported_type` and `_too_many`
+   (`PickTooLargeNotice.kt`). Adopting the card would mean accounting for seven
+   tags that do not exist. The gate's tagPrefix rule should be limited to
+   `ConfirmSheet(…, tagPrefix = …)` calls.
+2. **The gate does not read `testableWithHandler(…)`**, so `input_message` and
+   `btn_interact_debug_toggle` are invisible to it and cannot be named under
+   `was:` (the composer's Field is recorded here in prose: its old tag is
+   `input_message`).
+3. **There is no 0.6 agent to check it against**: Interact on 0.6 is
+   **0.6: pending (CIRISAgent)** (§2.3).
+
+The model below was explored on a copy with the fences renamed; §5 has the count.
+Sending to the agent puts no row on a node: `POST /v1/agent/interact` is the
+agent's own channel, so the write is `row: null` and takes one step. The
+emergency stop is `row: null` as well; whether it should be confirmed is an open
+question (§2.3). The status bar's instruments (credits, wallet, trust shield, node
+switcher, the cell visualisation) are other cards' reads (§3, second table) and
+are not followed, except the billing sign-in banner, whose tag carries this
+screen's surface id.
+
+```yaml csd5-draft:inputs
+local:
+  input:         {type: text}
+  attached:      {type: bool}
+  timeline_open: {type: bool}
+  debug:         {type: bool}
+  # The SHED notice after the bounded retries (AgentShed.sendWithShedRetry): the text and files are back in the composer.
+  shed:          {type: enum, values: [none, gave_up]}
+  # A send that never arrived, drawn as an ERROR row in the transcript (MessageType.ERROR, msg_error_<n>).
+  send_failed:   {type: bool}
+reads:
+  history:
+    of: []
+    carries:
+      # GET /v1/agent/history (routes/agent.py:981) names at least one message.
+      any: {type: bool}
+  credits:
+    of: []
+    carries:
+      # GET /v1/api/billing/credits says the billing credential needs a fresh sign-in (BillingCredentialBanner).
+      signin: {type: bool}
+writes:
+  # The agent's own channel, not a CEG row: no row, one step.
+  send:           {sends: [input, attached], row: null, confirm: false}
+  # POST /v1/system/shutdown (the GRACEFUL route; §3). No row. Open question: confirmed or not.
+  emergency_stop: {sends: [], row: null, confirm: false}
+defs:
+  populated: "history = ok and history.any"
+```
+
+```yaml csd5-draft:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AgentShedNotice.kt
+instances:
+  - id: history
+    primitive: StateBlock
+    of: history
+    states:
+      idle:      "history = idle"
+      loading:   "history = pending"
+      error:     "history = failed"
+      empty:     "history = ok and not history.any"
+      populated: populated
+    was: {populated: interact_transcript}
+  - {id: row, primitive: Transcript, of: history, per: message, present: populated}
+  - {id: error_row, primitive: Transcript, per: message, present: send_failed}
+  - {id: input, primitive: Field, var: input}
+  - {id: attached, primitive: FieldRow, present: attached}
+  - {id: attachment_policy, primitive: FieldRow, was: interact_attachment_policy}
+  - {id: shed, primitive: FieldRow, present: "shed = gave_up", was: chat_shed_notice}
+  - {id: timeline, primitive: CardShell, present: timeline_open}
+```
+
+```yaml csd5-draft:acts
+acts:
+  # The view model's poll (3 s; POLL_INTERVAL_MS). Not a press: it draws no control.
+  - {id: poll, effect: [{ask: history}, {ask: credits}]}
+  - id: send
+    enabled: "input != blank or attached"
+    reason: null
+    shows: [attached]
+    effect:
+      - issue: send
+        on_ok: [{set: {input: blank, attached: false, shed: none, send_failed: false}}, {ask: history}]
+        on_refused: [{set: {shed: gave_up}}]
+        on_fail: [{set: {send_failed: true}}]
+    was: btn_send
+  - id: shed_retry
+    present: "shed = gave_up"
+    shows: [attached]
+    effect:
+      - issue: send
+        on_ok: [{set: {input: blank, attached: false, shed: none, send_failed: false}}, {ask: history}]
+        on_refused: [{set: {shed: gave_up}}]
+        on_fail: [{set: {send_failed: true}}]
+    was: chat_shed_retry
+  - {id: shed_dismiss, present: "shed = gave_up", effect: [{set: {shed: none}}], was: chat_shed_dismiss}
+  - {id: attach, effect: [{set: {attached: true}}], was: btn_attach}
+  - {id: remove_attachment, present: attached, effect: [{set: {attached: false}}]}
+  - {id: toggle_timeline, effect: [{toggle: timeline_open}], was: btn_toggle_timeline}
+  - {id: clear_timeline, present: timeline_open, effect: [{set: {timeline_open: false}}], was: btn_clear_timeline}
+  - {id: debug_toggle, effect: [{toggle: debug}]}
+  - {id: agent_state, effect: [{leave: true}], was: btn_agent_state}
+  - {id: refresh_billing_signin, present: "credits = ok and credits.signin", effect: [{ask: credits}]}
+  - id: emergency_stop
+    effect:
+      # The runtime goes down; nothing on this screen survives it. A failure draws nothing today.
+      - issue: emergency_stop
+        on_ok: [{leave: true}]
+    was: btn_emergency_stop
+```
+
+### 2.3 On a 0.6 node (edition 2), and Notes
+
+A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
+(`NodeEdition`). Measured 2026-12-02:
+
+* **Agent 2.24 does not boot on a 0.6 node**: an import fails, and then its
+  database does not initialise. So no agent route on this card has a 0.6 shape.
+  Every row of §3 that is the agent's is **0.6: pending (CIRISAgent)**, and no
+  0.6 agent route is written here.
+* **Open question (Eric decides):** shim agent 2.24 to boot on a 0.6 node, or
+  wait for agent 3.0 and leave Just me › Chats without the agent on 0.6 until
+  then. Until it is decided, a 0.6 node with no agent shows this circle's Chats
+  as a node install does: `nav.empty.chats`, not a broken conversation.
+* **Notes ("Just me") on 0.6.** Notes is CSD-008's surface; it is listed here
+  because it shares Just me › Chats with this card. `GET /v1/notes` answers
+  `{self_rooms, notes}`, each note in the chat message shape, and the first
+  `POST /v1/notes` founds the self room. The client reads 0.5's
+  `{room, notes: [{attestation_id, asserted_at, author_key_id, body?, state}]}`
+  (`NoteListing`, `Drive.kt`), so on 0.6 it reads no room and a note without
+  `state` does not decode. A code gap below, until CSD-008 takes it.
+* **Open question (Eric decides):** whether the emergency stop is confirmed.
+  CC's table has no row for an agent runtime shutdown (it is not a CEG row), so
+  L6 does not decide it. It is one tap today, and it calls the graceful
+  `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
+
+```yaml csd:code_gaps
+- id: history-failure-drawn-as-empty
+  card: 'a history read that failed is error, never the first-run panel (CSD/5 L3)'
+  code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
+  open_while: 'if \(messages\.isEmpty\(\) && !isLoading\)'
+- id: empty-panel-untagged
+  card: 'the first-run panel is an observable state (interact_empty today; state_interact_history = empty under CSD/5)'
+  code: 'EmptyStateView registers no tag'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
+  open_until: 'interact_empty'
+- id: notes-v62-shape
+  card: '0.6: GET /v1/notes answers {self_rooms, notes in the message shape}; the first POST /v1/notes founds the self room'
+  code: 'NoteListing reads room and notes with a required state, the 0.5 shape'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
+  open_while: 'val room: String = ""'
+  blocked_on: 'CSD-008 (the Notes card)'
+```
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -251,6 +419,17 @@ expect:
 ```
 
 ## 5. QA plan
+
+**The CSD/5 draft (§2.2), explored on a copy with its fences renamed
+(2026-12-02).** `check_csd5.py` reaches **1,344 states** and finds no law broken
+in any of them. It fails only on what keeps the draft a draft: the seven tags
+the gate invents from `tagPrefix = "interact_attachment"`
+(`sheet_interact_attachment`, `interact_attachment_fact_1..3`,
+`interact_attachment_note`, `btn_interact_attachment_confirm`, `_cancel`), and
+the ratchet, because `send` can be disabled and draws no reason (no key exists
+yet). No TLA+ module is committed for a draft. Read from source, not observed on
+a node: the whole model; nothing of it can be observed on 0.6 until an agent
+boots there (§2.3).
 
 **Platforms.** All five. Interact is what CIRISAgent's five-platform gate leans
 on, and `msg_agent_0` is the assertion it was missing.

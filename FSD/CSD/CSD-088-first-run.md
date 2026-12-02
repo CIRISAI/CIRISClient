@@ -1,6 +1,6 @@
 # CSD-088 — First run (the wizard's order, and what every choice gives and costs)
 
-**CSD**: CSD-088 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: steward 2026-11-04, "make sure the first run wizard choices are clear - with benefit and downside"
+**CSD**: CSD-088 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.4) · **Origin**: steward 2026-11-04, "make sure the first run wizard choices are clear - with benefit and downside"
 **Spec**: CIRISEdge `FSD/PRIVACY_MODES.md` (locked at 0f3a33da; not yet on its main)
 **Pairs with**: CSD-082 and CSD-083 (the with-AI and without-AI passes, which keep their own exits), CSD-093 (add this device), CSD-032 (changing a choice later), CSD-095 (held changes)
 **Flow**: unwritten; nothing on the PRIVACY step can be driven until server S2 and client C1 exist
@@ -183,6 +183,45 @@ did the reset, so the node's word decides. Back stays on the screen, as on Login
 Setup. Under the HA addon the client does not run the node, so its loopback read fails
 and nothing is shown. That is an accepted gap with no HA installs on 0.6.
 
+### 2.4 The screen as a function of its inputs (CSD/5)
+
+This card has no surface of its own: its choices are drawn on the wizard that
+CSD-082 and CSD-083 draw, and they adopt CSD/5 with those cards. The one screen this
+card draws alone is §2.3's upgrade notice, and the blocks below are that screen
+(`FSD/CSD5.md`, how-to in `FSD/CSD5_GUIDE.md`). Its flow id is `first_run`.
+`packaging/check_csd5.py` walks it and checks the twelve laws; `formal/csd5/CSD088.tla`
+is the same model for TLC.
+
+The notice is a function of nothing. CIRISApp reads `prior_mesh` from
+`GET /v1/setup/status` at the node URL before it routes, and draws this screen only
+when the member is there; a failed read draws nothing extra and goes on to the
+first-run route. The screen asks nothing and writes nothing, so it has no read, no
+local value and no write, and the model has one state.
+
+```yaml csd:inputs
+context: []
+```
+
+```yaml csd:view
+flow: first_run
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshUpgradedScreen.kt
+instances:
+  - {id: upgraded_title, primitive: FieldRow, was: txt_mesh_upgraded_title}
+  - {id: upgraded_body, primitive: FieldRow, was: txt_mesh_upgraded_body}
+  - {id: upgraded_readd, primitive: FieldRow, was: txt_mesh_upgraded_readd}
+  - {id: upgraded_archive, primitive: FieldRow, was: txt_mesh_upgraded_archive}
+```
+
+```yaml csd:acts
+acts:
+  - {id: upgraded_continue, effect: [{leave: true}], was: btn_mesh_upgraded_continue}
+```
+
+The screen root keeps `screen_mesh_upgraded`, a shell tag (`screen` is the shell's
+prefix, not a primitive's). The five tags under `was:` are the rename this card
+would take when its flow is written; nothing is renamed now.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -288,6 +327,22 @@ position. The node serves numbers and tokens, never prose, except CC's one fixed
 **The client computes nothing.** Numbers are raw values from the node, formatted
 for locale. A word it does not know renders as the option's disabled state.
 
+### 3.2 On 0.6 (edition 2): what was observed
+
+Gate on `"edition": 2` from `GET /v1/federation/conformance`, never on the server's
+version string; a 0.5.x node has no `edition` member and keeps the rows of §3.
+Observed on a real 0.6 node, 2026-12-02:
+
+| value | 0.6 |
+|---|---|
+| the first run, end to end | works through the desktop app: setup, the claim and sign-in |
+| the node's codes, `GET /v1/self/node-code` | keeps the V1 `code`, which is what the claim uses, and adds `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74). `contact_code` is for device and admin flows; the person's "add me" code is `/v1/self/contact-code` (CSD-092) |
+| my contact code, `GET /v1/self/contact-code` | answers 200 after a claim, format `fedcode-e2` |
+| the choices, `/v1/setup/options` (§3.1) | built on the server; no client UI calls it |
+
+In this tree the client reads none of the V4 members and does not call
+`/v1/setup/options`: each is a code gap in §6.
+
 ## 4. Flow (how)
 
 0. **An upgraded home:** on a first run, the client reads `prior_mesh` from the
@@ -314,7 +369,7 @@ the steward's go, and nothing may claim that it shapes.
 
 ## 5. QA plan
 
-The upgrade notice (§2.3) is drivable once a 0.6 node exists. On a 0.5.x home
+The upgrade notice (§2.3) is drivable once a 0.6 node exists. Its CSD/5 model (§2.4) has one state: the notice reads and writes nothing, and its lines and its button are always drawn. TLC agrees on `formal/csd5/CSD088.tla`. The 0.6 lines of §3.2 were observed on a real 0.6 node on 2026-12-02; the rest of §3 is read from server source. On a 0.5.x home
 upgraded to 0.6, the first run shows `screen_mesh_upgraded`, and
 `btn_mesh_upgraded_continue` reaches Login. On a new 0.6 home, the first run goes
 straight to Login. `PriorMeshTest` covers the parse.
@@ -342,3 +397,52 @@ Nothing is drivable yet. When S2 and C1 exist:
 **Open and not blocking:** rooms over the onion (CIRISConstitution#202), whether
 scoped links count within the eight, and stable homing. No screen mentions any of
 them.
+
+### 6.1 Cited from the model, and where the code lags
+
+The card cites the model; it does not restate it. `packaging/check_csd_model.py`
+holds these lines to the pinned `transitions.json` and `STATE_TABLE.tsv`. The claim
+that ends a first run is the owner-signed `self:delegates_to` (owner binding).
+
+```yaml csd:model
+- var: node.claim
+  states: 'unclaimed claimed'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/NodeOwnership.kt
+  code.unclaimed: '^\s*FRESH,'
+  code.claimed: '^\s*CLAIMED;'
+- act: 'self:delegates_to authorize'
+  roles: 'self'
+  policy: 'cosigned'
+  confirm: 'true'
+```
+
+Every place the code does not do what this card says. Each entry is checked
+against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
+commit that closes it.
+
+```yaml csd:code_gaps
+- id: setup-options-not-called
+  card: 'on edition 2 the PRIVACY and JOIN choices are read from GET /v1/setup/options and written with POST /v1/setup/options (§3.1)'
+  code: 'the client calls neither; the wizard has no PRIVACY step'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'v1/setup/options'
+- id: anonymous-not-drawn
+  card: 'the anonymous identity is a selectable option, refused by name (onion_tier_unavailable_floor, onion_tier_unavailable_liveness) with the per-layer counts (§2.2.1)'
+  code: 'the wizard draws no anonymous option, and the bundle has neither refusal'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
+  open_until: 'onion_tier_unavailable'
+- id: self-node-code
+  card: 'on edition 2 the node''s codes are read from GET /v1/self/node-code: the V1 code for the claim, and contact_code (V4) for device and admin flows'
+  code: 'the claim reads GET /v1/federation/node-code, and no V4 member is read; setup on 0.6 still worked through the desktop app'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'v1/self/node-code'
+```
+
+**Open questions from the 0.6 run.**
+
+1. **Does the claim need `/v1/self/node-code` at all on 0.6?** Setup worked through
+   the desktop app while the client read `/v1/federation/node-code`. Who answers:
+   CIRISServer, whether that route stays on 0.6 or the desktop path never needed it.
+2. **Which code does a just-claimed person share? Closed:** their own code,
+   `/v1/self/contact-code` (`fedcode-e2`). The node-code's `contact_code` is for device
+   and admin flows (CIRISServer).
