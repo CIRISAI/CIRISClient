@@ -1,15 +1,17 @@
 # CSD/5 — the screen as a function of its inputs
 
-**Status**: draft 1, proposed. Authored in CIRISClient. The proposed owner of the
-registry is CIRISConstitution (`manifests/ui_primitives.json`, beside
-`namespace_registry.json` and `topology_vocabulary.json`); until CC publishes it,
-`packaging/csd5/ui_primitives.json` is the only copy and that is a row in
-`evidence/blocked_upstream.tsv`. Draft 1 keys L6 on the `confirm` cell of CC's
-`manifests/transitions.json` (rc19 `63b2f06`) and adds L12.
+**Status**: registry draft 3, owned by CIRISConstitution. CC publishes the registry as
+`manifests/ui_primitives.json`, beside `namespace_registry.json` and
+`topology_vocabulary.json` (since CC `5ccba18a`, 2026-11-11; draft 3 at `181c48a0`).
+This repo vendors it byte for byte at the commit `packaging/csd5/PIN.tsv` names, the
+same CC commit as the model in `packaging/model/`. The gate fails on any local
+edit, so a change goes to CC first and is re-vendored. This text is the client's
+reading of the standard, and CC's registry wins where they differ. L6 is keyed on the
+`confirm` cell of CC's `manifests/transitions.json`, pinned in `packaging/model/`.
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: one card, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3).
+**Adopted by**: one card, CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6 deleted (§8).
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not
@@ -61,7 +63,7 @@ Two more things are derived from those three:
 
 ## 2. The registry
 
-`packaging/csd5/ui_primitives.json` holds everything a card may refer to:
+`packaging/csd5/ui_primitives.json` (CC's, pinned) holds everything a card may refer to:
 
 * **24 primitives.** B01–B22 are the basis of the CEWPOS UX alignment review.
   B23 `Document` and B24 `Media` are proposed here, raised by the NodeCore
@@ -72,15 +74,29 @@ Two more things are derived from those three:
   Four more belong to the shell: `circle tab nav screen`.
 * **Slots** per primitive: the fixed parts it has (a ConfirmSheet has `fact_1`,
   `fact_2`, `fact_3`, `note`, `confirm`, `cancel`).
-* **13 states** a StateBlock may be in, each tied to the read outcome it is
+* **17 states** a StateBlock may be in, each tied to the read outcome it is
   allowed under: `idle` · `loading`, `loading_known` · `error` · and, under an
-  answer, `populated`, `empty`, `refused`, `gone`, `hidden_by_rules`,
-  `unreviewed`, `waiting`, `unknown`, `not_on_this_node`.
+  answer, `populated`, `empty`, `refused`, `gone`, `withheld`, `lapsed`, `ended`,
+  `locked`, `hidden_by_rules`, `unreviewed`, `waiting`, `unknown`,
+  `not_on_this_node`. Draft 3 added four:
+  * `withheld`: held and drawn under a cover that says on what ground and who
+    acted, when any window closes, and, where the act allows it, how the viewer
+    lifts it for themselves alone. It is one state for a moderator's flag and for
+    a takedown; `hidden_by_rules` stays the reader's own rules.
+  * `lapsed`: a grant, seat, session or claim passed its end and nobody took it
+    back.
+  * `ended`: the question is no longer open. The rules' verdict word is `closed`.
+  * `locked`: a group is locked while it seats someone it needs.
+
+  `closed` and `locked` are also wire values that a `populated` view may carry,
+  and the state names are kept apart from them.
 * **12 laws** (§4), and the five **write verbs** a row may be written with
   (`attest`, `authorize`, `recant`, `supersede`, `withdraw`), which are CC's.
 
 A new primitive, prefix, slot, state or law, or a changed meaning, bumps the
-registry's `draft` number. A new note does not.
+registry's `draft` number in CC. A new note does not. To take a new draft, re-vendor
+the file and its sha256 into `PIN.tsv`, then fix every card the gate names in the
+same commit.
 
 ## 3. The tag grammar
 
@@ -214,9 +230,15 @@ has not started it. Until it exists nothing checks one model against the other.
 
 The gate checks that a write's `row:` names a family in the namespace registry
 pinned at `client/ceg/namespace_registry.json` and one of the five verbs. It
-does **not** check the card's `confirm:` against CC's manifest: this repo pins
-no copy of `transitions.json`. Until it does, `confirm:` is the card author's
-reading of that cell, and a wrong one passes (§6).
+then holds the card's `confirm:` to CC's cell in the pinned
+`packaging/model/transitions.json`:
+* `confirm.when` `always`, or none, gives the cell's value.
+* `if_widens` gives `widens`: its value when `widens.when` is `always` or none;
+  under `by_scope`, true exactly when the row's scope is not `self`.
+* A write that can be signed at both `self` and a wider scope, and a `supersede`
+  whose widening is `by_scope_change`, cannot be decided from a boolean
+  `confirm:`. The gate fails such a write and says so, until cards grow
+  `confirm: {value, when}`.
 
 L5 has a recorded debt. A card writes `reason: null` for a disabled Action that
 draws no reason today. Each is counted in `packaging/csd5/baseline.json` and the
@@ -356,8 +378,8 @@ card that passes says nothing about them:
    on the view model and by the five-platform flows, which drive the same tags.
 7. **The node.** `where:` and the three branches are the card's reading of the
    server's source. A card says which of them were observed on a node.
-8. **Whether `confirm:` is CC's.** The cell is copied by hand from
-   `manifests/transitions.json` and nothing here compares the two (§4).
+8. **Whether the scope is right.** `confirm:` is compared with CC's cell (§4),
+   and the comparison trusts the card's `scope:` for the row.
 9. **What a covering sheet hides.** L12 counts a Field as drawn while a sheet is
    open over it. A sheet that states everything it sends under `shows:` does not
    lean on that; CSD-070's three do not state the grounds, and lean on it.
@@ -380,9 +402,11 @@ python3 packaging/check_csd5.py --self-test --tlc tla2tools.jar  # and plant def
 
 What the gate fails on:
 
+* the registry is not byte for byte the pinned copy of CC's file;
 * the registry breaks its own rules (a prefix with two owners or of more than
   one word, a primitive that owns no prefix, a state tied to no read outcome,
   a missing law, no `write_verbs`);
+* a write whose `confirm:` is not what CC's transition table says for its row;
 * a write that does not say `confirm:` and `row:`, or whose row names a family
   the pinned namespace registry does not have, a verb outside the five, or a
   scope that is neither a circle nor a local whose values are circles;
@@ -402,11 +426,12 @@ What the gate fails on:
   when one has, the gate says how many can be lowered and `--write-baseline`
   re-records them.
 
-`--self-test` plants 30 defects, one or more per law plus the Kotlin, TLA+ and
-ratchet checks, and fails unless every one goes red. It also plants one thing
+`--self-test` plants 32 defects, one or more per law plus the Kotlin, TLA+ and
+ratchet checks, a `confirm:` that disagrees with CC's table, and a registry
+edited here instead of re-vendored. It fails unless every one goes red. It also plants one thing
 that must stay green: an exit sent in one step from an Action, with no sheet.
 The first planted defect is the one that shipped: editing the dismissal grounds
-while the dry run stays held. With `--tlc` it plants five more, 35 in all: four
+while the dry run stays held. With `--tlc` it plants five more, 37 in all: four
 modules, each generated from the card with one defect planted (L2, L7, L11,
 L12), where TLC must name an invariant of that law as violated; and the clean
 module held against a state count that is off by one.
@@ -446,7 +471,14 @@ both on every push. See `formal/csd5/README.md` for the output.
 
 CSD-070 Commons is where one cohort member raises a brake on a pending commons
 act and the cohort's m-of-n lifts it. Every write on it is signed on the owner's
-behalf, replicates to every peer and cannot be taken back. Writing its three
+behalf and replicates to every peer. Each widens beyond `self`, so each is
+confirmed. CC's table does give the objection row a withdraw by its author, so
+the card draws no "cannot be taken back".
+
+**0.6 deleted this surface.** CIRISServer 0.6 removed 0.5's commons objections,
+ballots and dismissals, and is rebuilding them as CIRISServer#919. CSD-070 is
+kept as the worked example and as the record of what adoption found. It is not
+a 0.6 screen, and the next card to adopt CSD/5 should be one. Writing its three
 blocks, and reading the server source the `where:` clauses cite, found:
 
 | law | what the screen did | status |
@@ -463,14 +495,12 @@ The card's §5 lists what is still not asserted.
 
 ## 9. Ownership, and what is asked of other repos
 
-* **CIRISConstitution** is asked to own the registry as
-  `manifests/ui_primitives.json` and this standard's normative text, as it owns
-  the namespace registry and the topology vocabulary. This repo then pins a
-  copy by sha256, the way `packaging/csd4/` pins the catalogue, and
-  `packaging/csd5/ui_primitives.json` stops being a source. With it comes a pin
-  of `manifests/transitions.json`, so that a card's `confirm:` is compared with
-  the cell instead of copied from it. Two things in that manifest a screen must
-  not turn into copy: 31 of its `undo` cells are marked `gap`, which means
+* **CIRISConstitution owns the registry** as `manifests/ui_primitives.json`
+  (since 2026-11-11), as it owns the namespace registry and the topology
+  vocabulary. This repo pins it by sha256 (`packaging/csd5/PIN.tsv`), and pins
+  `manifests/transitions.json` in `packaging/model/`, so a card's `confirm:` is
+  compared with the cell. The standard's prose is still only here. Two things in
+  that manifest a screen must not turn into copy: 31 of its `undo` cells are marked `gap`, which means
   nobody has written the way back down, not that there is none, so a screen
   draws no "cannot be undone" from one; and the halt
   (`accord:invoke:constitutional:{halt_id}`, attest) is `confirm: true` there,

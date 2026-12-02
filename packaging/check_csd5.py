@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import copy
 import itertools
+import hashlib
 import json
 import re
 import shutil
@@ -68,6 +69,10 @@ OUTCOMES = ("idle", "pending", "failed", "ok")
 LAWS = tuple(f"L{i}" for i in range(1, 13))
 #: The families a write's `row:` may name. This is the pin CSD/3 reads, not a copy of it.
 NAMESPACES = ROOT / "client/ceg/namespace_registry.json"
+#: CC's transition table, pinned by check_csd_model.py --vendor. A write's `confirm:` is held to its cell (L6).
+TRANSITIONS = ROOT / "packaging/model/transitions.json"
+#: The registry is CC's `manifests/ui_primitives.json`, pinned here by commit and sha256.
+REGISTRY_PIN = ROOT / "packaging/csd5/PIN.tsv"
 MAX_STATES = 3_000_000
 
 
@@ -196,6 +201,63 @@ def guard_names(tree) -> set[str]:
 
 def load_registry(path: Path = REGISTRY) -> dict:
     return json.loads(path.read_text())
+
+
+def check_registry_pin(path: Path = REGISTRY, pin: Path = REGISTRY_PIN) -> list[str]:
+    """The registry is CC's file at a pinned commit, byte for byte. A local edit is drift."""
+    if not pin.exists():
+        return [f"registry: {pin.name} is missing; the registry is CC's and must be pinned"]
+    rows = [l.split("\t") for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+    files = [r for r in rows if r[0] == "file" and len(r) >= 4 and r[1] == path.name]
+    if len(files) != 1:
+        return [f"registry: {pin.name} pins no `{path.name}`"]
+    want = files[0][2]
+    got = hashlib.sha256(path.read_bytes()).hexdigest()
+    if got != want:
+        return [f"registry: {path.name} is not the pinned copy of CC's {files[0][3]} "
+                f"(sha256 {got[:12]}, pinned {want[:12]}); re-vendor it, never edit it here"]
+    return []
+
+
+_TRANSITIONS: dict | None = None
+
+
+def cc_confirm(family: str, verb: str, scope_values: list[str]) -> tuple[bool | None, str]:
+    """What CC's table says about confirming a row of `family` written with `verb`, for a row
+    that may be signed at any scope in `scope_values`. Returns (value, why); value None means
+    the table's `when` cannot be decided from the card as CSD/5 draft 3 writes it."""
+    global _TRANSITIONS
+    if _TRANSITIONS is None:
+        doc = json.loads(TRANSITIONS.read_text())
+        _TRANSITIONS = {r["family"]: r.get("transitions", []) for r in doc.get("rows", []) if r.get("family")}
+    cells = [t for t in _TRANSITIONS.get(family, []) if t.get("verb") == verb]
+    if not cells:
+        return None, f"{TRANSITIONS.name} has no `{verb}` transition for `{family}`"
+    answers = set()
+    for t in cells:
+        c, w = t.get("confirm", {}), t.get("widens", {})
+        cwhen = c.get("when")
+        if cwhen in (None, "always"):
+            answers.add(bool(c.get("value")))
+            continue
+        if cwhen != "if_widens":
+            return None, f"confirm.when `{cwhen}` for `{family}` {verb} is not one this gate reads"
+        wwhen = w.get("when")
+        if wwhen in (None, "always"):
+            answers.add(bool(w.get("value")))
+        elif wwhen == "by_scope":
+            widen = {v != "self" for v in scope_values}
+            if len(widen) != 1:
+                return None, (f"`{family}` {verb} is confirmed only when it widens, and this write can be "
+                              "signed at `self` and wider: a `confirm: {value, when}` card, which the gate "
+                              "does not hold yet")
+            answers |= widen
+        else:
+            return None, (f"`{family}` {verb} widens `{wwhen}`; the card cannot yet say the scope of the "
+                          "row it replaces")
+    if len(answers) != 1:
+        return None, f"`{family}` {verb} has transitions that disagree on confirm"
+    return answers.pop(), f"{TRANSITIONS.name}: `{family}` {verb}"
 
 
 def check_registry(reg: dict) -> list[str]:
@@ -685,6 +747,14 @@ class Model:
                                     f"which is not a family in {NAMESPACES.name}")
                 if row["verb"] not in self.reg.get("write_verbs", []):
                     raise CardError(f"L6 {card}: write `{name}` has verb `{row['verb']}`, which is not in the registry")
+                scopes = ([str(v) for v in self.locals[sc].get("values") or []] if sc in self.locals else [sc])
+                want, why = cc_confirm(row["family"], row["verb"], scopes)
+                if want is None:
+                    self.problems.append(f"L6 {card}: write `{name}`: {why}")
+                elif want != w["confirm"]:
+                    self.problems.append(
+                        f"L6 {card}: write `{name}` says `confirm: {str(w['confirm']).lower()}` and CC's table says "
+                        f"{str(want).lower()} ({why}, at scope {scopes})")
             if name not in self.issued_by:
                 self.problems.append(f"L9 {card}: write `{name}` is issued by nothing")
             prev = w.get("previewed_by")
@@ -1717,7 +1787,7 @@ def csd5_cards() -> list[Path]:
 
 def gate(args) -> int:
     reg = load_registry()
-    problems = check_registry(reg)
+    problems = check_registry_pin() + check_registry(reg)
     cards = [Path(args.card)] if args.card else csd5_cards()
     if not cards:
         problems.append("no card carries a csd:inputs block; CSD/5 checks nothing")
@@ -1919,6 +1989,12 @@ def self_test(tlc: str | None = None) -> int:
         b["view"]["instances"].append({"id": "withdraw", "primitive": "ConfirmSheet", "while": "has_objections",
                                        "confirm": [{"issue": "withdraw"}]})
 
+    def exit_called_confirmed(b):
+        # Structurally consistent (a sheet in front, `confirm: true`), and wrong: CC's table
+        # gives a withdrawal of this family no confirm. Only the comparison with the table sees it.
+        exit_behind_a_confirm(b)
+        b["inputs"]["writes"]["withdraw"]["confirm"] = True
+
     def exit_sends_what_is_not_drawn(b):
         exit_without_a_confirm(b)
         b["inputs"]["writes"]["withdraw"]["sends"].append("ballot")
@@ -1936,6 +2012,7 @@ def self_test(tlc: str | None = None) -> int:
         ("L6", "the raise button sends a write that must be confirmed without a ConfirmSheet", write_without_sheet, None),
         ("L6", "an exit is put behind a confirm", exit_behind_a_confirm, None),
         ("L6", "a write that does not say whether it is confirmed", confirm_unsaid, None),
+        ("L6", "a write's `confirm:` disagrees with CC's transition table", exit_called_confirmed, None),
         ("L6", "a write whose row is in no family of the pinned registry", row_in_no_family, None),
         ("L6", "a write whose row is at a scope that is no circle", scope_is_no_circle, None),
         ("L12", "the ballot confirm no longer says which way the ballot goes", ballot_way_not_shown, None),
@@ -1991,6 +2068,11 @@ def self_test(tlc: str | None = None) -> int:
         jf.write_text(flipped)
         extra.append(("Join", "the committed join export says a confirmed write is not confirmed",
                       [] if fresh or flipped == jtext else tla_drift(m, ex, n, formal)))
+    with tempfile.TemporaryDirectory() as tmp:
+        edited = Path(tmp) / REGISTRY.name
+        edited.write_bytes(REGISTRY.read_bytes().replace(b'"draft": 3', b'"draft": 4', 1))
+        extra.append(("registry", "the registry is edited here instead of re-vendored from CC",
+                      [] if check_registry_pin() else check_registry_pin(edited)))
     unowned = scan_prefixes(reg)
     held = {"unowned_prefixes": dict(unowned), "undrawn_reasons": {m.card: m.debts()}}
     if ratchet(unowned, {m.card: m.debts()}, held):
