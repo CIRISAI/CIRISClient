@@ -191,8 +191,8 @@ laws:
 The model below was explored on a copy with the fences renamed; §5 has the count.
 Sending to the agent puts no row on a node: `POST /v1/agent/interact` is the
 agent's own channel, so the write is `row: null` and takes one step. The
-emergency stop is `row: null` as well; whether it should be confirmed is an open
-question (§2.3). The status bar's instruments (credits, wallet, trust shield, node
+emergency stop is `row: null` as well, and takes one step by Eric's ruling
+(§2.3). The status bar's instruments (credits, wallet, trust shield, node
 switcher, the cell visualisation) are other cards' reads (§3, second table) and
 are not followed, except the billing sign-in banner, whose tag carries this
 screen's surface id.
@@ -310,12 +310,85 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   `{room, notes: [{attestation_id, asserted_at, author_key_id, body?, state}]}`
   (`NoteListing`, `Drive.kt`), so on 0.6 it reads no room and a note without
   `state` does not decode. A code gap below, until CSD-008 takes it.
-* **Open question (Eric decides):** whether the emergency stop is confirmed.
-  CC's table has no row for an agent runtime shutdown (it is not a CEG row), so
-  L6 does not decide it. It is one tap today, and it calls the graceful
-  `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
+* **The emergency stop is one step, with no ConfirmSheet** (Eric, 2026-12-02, as
+  relayed by CIRISConstitution: "no, don't wait for confirmation, stop is always
+  easy since it is reversible"). It is CC 4.5.13's general form: a stop narrows
+  and has a way back, so it is never confirmed. What is stopped is drawn at the
+  press (L12). CC 4.5.13 asks that the way back exists, not that this surface
+  offers it (CIRISConstitution, 2026-12-02): the agent is started again from the
+  launcher, and the screen owes the person that sentence with the stop, so
+  nobody presses a brake they do not know how to release. This does not reach the
+  accord's halt, which is another row and keeps its cell. CC's table has no row
+  for an agent runtime shutdown (it is not a CEG row), so L6 does not decide it;
+  the card's `confirm: false` is this ruling's. It is one tap today, and it calls
+  the graceful `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
+* **The target is a pause, not a shutdown** (Eric, 2026-12-02, as relayed by
+  CIRISConstitution: "ask agent to make it reversible, should be a halt not
+  shutdown, so pause the runtime, that is a feature"). The routes exist in
+  CIRISAgent v2.24.3-stable (the Agent's account, relayed by CC; not run here),
+  owner or ADMIN only:
+
+  | Press | Route | Answers |
+  |---|---|---|
+  | pause | `POST /v1/system/runtime/pause` `{reason?}` | `processor_state: paused`, `queue_depth`, and what was stopped: `current_step`, `current_step_schema`, `pipeline_state`. Paused already: `success: false`, "Already paused" |
+  | resume | `POST /v1/system/runtime/resume` `{reason?}` | `processor_state: active`. Not paused: `success: false`, "Not paused". **Refused with `success: false` while an accord halt stands** |
+  | read | `POST /v1/system/runtime/state` | `processor_state: paused \| active \| unknown`, `cognitive_state`. The screen draws from this read: the `cognitive_state` in the pause and resume answers is often "UNKNOWN" |
+
+  Neither press writes a row (an in-memory event and a log line), so both are
+  `row: null` and take one step, each drawing what it acts on (L12): pause shows
+  the step the agent is held at, and resume is present only while paused.
+  What a pause does: the processor stops at the next pipeline step boundary and
+  holds each thought there; a model call already sent completes and its result
+  is held; nothing new is dispatched. A message sent while paused is accepted
+  and queued (`POST /v1/agent/interact` answers outcome "paused"), and is
+  processed after resume. The API stays up.
+
+  **What the screen must not claim (the Agent's two gaps, as they are today):**
+  a pause is in memory, so a restart or a crash of the agent comes back
+  UNPAUSED and working. The screen says the agent is paused and that restarting
+  it resumes it; it never says the agent stays paused until the person resumes
+  it. And there is no durable record of who paused and when, so the screen shows
+  none. Making the pause survive a restart is with Eric and CIRISAgent.
+
+  **The accord halt is a second read** (CIRISAgent, 2026-12-02):
+  `GET /v1/agent/status` (OBSERVER) carries `accord_halt {halted, reading,
+  invocation_id, lapses_at, ...}`. The screen keys on `halted`. The four states:
+
+  | State | Reads | Drawn |
+  |---|---|---|
+  | running | `halted: false`, `processor_state: active` | pause |
+  | paused by the owner | `halted: false`, `processor_state: paused` | resume, and the step it is held at |
+  | held by an accord halt | `halted: true`, whatever `processor_state` says | no resume; the `invocation_id` and `lapses_at` where present |
+  | cannot be read | `halted: false`, and `/runtime/state` answers 403 or fails | neither press; a sentence that this sign-in cannot see or change whether the agent is paused |
+
+  The owner a default install's setup creates is SYSTEM_ADMIN, which passes
+  ADMIN; any other sign-in may be OBSERVER, and for it the three runtime routes
+  answer 403 (CIRISAgent, 2026-12-02; an owner arriving by Google or Apple on a
+  fresh phone was not traced). The halt read is OBSERVER, so the held state
+  stays readable for everyone.
+
+  `reading: in_effect` is a halt the node reports. `not_halted` and `lapsed` are
+  not halted. Any other `reading` means the agent could not read the latch; it
+  then reads as halted (fail closed), and the screen says the agent cannot read
+  the halt state, not that a halt was invoked. A halt can arrive over a pause:
+  it is drawn as held, and the owner's pause still stands when the halt ends.
+  Under a halt `POST /v1/agent/interact` answers 423
+  `accord_halt_in_effect:<id>`. A single combined read does not exist; the Agent
+  offered one, and whether to ask for it is Eric's.
+
+  The graceful shutdown leaves this screen and stays in the launcher. **The
+  code has not moved:** `btn_emergency_stop` still calls the shutdown (the gap
+  `stop-shuts-down-not-pauses`). The client already has `pauseRuntime` /
+  `resumeRuntime` (`RuntimeViewModel`) and the strings `mobile.runtime_pause`,
+  `mobile.runtime_paused`, `mobile.runtime_resume`. On a 0.6 node none of this
+  can be run yet: agent 2.24 does not boot there.
 
 ```yaml csd:code_gaps
+- id: stop-shuts-down-not-pauses
+  card: 'the stop on this screen pauses the agent''s runtime (POST /v1/system/runtime/pause), one step, and resume is offered on the same surface while paused'
+  code: 'btn_emergency_stop calls viewModel.shutdown(emergency = true), the graceful shutdown; nothing on this screen resumes'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
+  open_while: 'onEmergencyStop = \{ viewModel\.shutdown\(emergency = true\) \}'
 - id: history-failure-drawn-as-empty
   card: 'a history read that failed is error, never the first-run panel (CSD/5 L3)'
   code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
