@@ -246,8 +246,12 @@ fun ChatScreen(
                                 "count",
                                 // A pair's roster from POST /v1/chat; a room's
                                 // count from the row that listed it. Two is the
-                                // pair's floor, never a room's guess.
-                                (community?.memberKeyIds?.size?.takeIf { it > 0 } ?: roomMembers ?: 2).toString(),
+                                // pair's floor, never a room's guess: a 0.6 node
+                                // answers an open pair with this side's key alone,
+                                // and an open pair is the two of you.
+                                (community?.memberKeyIds?.distinct()?.size ?: 0).let { roster ->
+                                    if (isRoom) roster.takeIf { it > 0 } ?: roomMembers ?: 2 else maxOf(roster, 2)
+                                }.toString(),
                             ),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -797,7 +801,7 @@ private fun FileAddedRow(
     val added = if (row.mine) {
         localizedString("mobile.chat_file_added_you", "name", name)
     } else {
-        localizedString("mobile.chat_file_added", mapOf("who" to row.entry.authorKeyId, "name" to name))
+        localizedString("mobile.chat_file_added", mapOf("who" to ai.ciris.mobile.shared.ceg.keyLabel(row.entry.authorKeyId), "name" to name))
     }
     // Withheld by a moderator: said on the row, as the files panel says it.
     val withheld = row.entry.moderation?.let { it.withheld && !it.revealed } == true
@@ -953,7 +957,7 @@ private fun MessageRow(
                                     localizedString("mobile.chat_resolving_author")
                                 else ->
                                     if (message.author?.isNotBlank() == true) {
-                                        message.speakerKeyId.take(16) + "\u2026"
+                                        ai.ciris.mobile.shared.ceg.keyLabel(message.speakerKeyId)
                                     } else {
                                         localizedString("mobile.chat_them")
                                     }
