@@ -437,15 +437,18 @@ drive these names.
 
 Gate every line below on `"edition": 2` from `GET /v1/federation/conformance`,
 never on the server's version string; a 0.5.x node has no `edition` member and
-keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. In this tree the
-client does not do any of it yet: each difference is a code gap in §6.
+keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. The client reads
+the first three of these as of 2026-12-02 (the add's answer, the list row with no
+keys, the requests' 503): the row says how. It does that from the answer's own
+members (`kind`, `freshly_added`, the 503's words), not from a read of `edition`.
+Anything else the client does not do is a code gap in §6.
 
 | value | 0.6 |
 |---|---|
-| add a contact, `POST /v1/contacts` | writes the dial hint of each node the code names into this node's own directory (`FederationDirectory::put_dial_hints`), signs no row and sends nothing to the peer: a local value, one step, with no confirm cell (CIRISServer 0.6, `src/contacts_chat.rs` `add_contact_for_owner`). Answers `{key_id, identity, kind, nodes, recorded_at, contact, freshly_added}`. There is no `freshly_emitted`. "Added" is `freshly_added`, else `kind` present. Adding by node code works both ways. The confirmed step is the first open of the pair room (CSD-091, `membership:{stage}` attest, confirm true) |
+| add a contact, `POST /v1/contacts` | writes the dial hint of each node the code names into this node's own directory (`FederationDirectory::put_dial_hints`), signs no row and sends nothing to the peer: a local value, one step, with no confirm cell (CIRISServer 0.6, `src/contacts_chat.rs` `add_contact_for_owner`). Answers `{key_id, identity, kind, nodes, recorded_at, contact, freshly_added}`. There is no `freshly_emitted`. "Added" is `freshly_added`, else `kind` present. The client reads it so: `AddContactResponse.readsAsAdded` is `freshly_emitted`, or `freshly_added` when the answer has it, or else whether `kind` is present (`Contact.kt`). Adding by node code works both ways. The confirmed step is the first open of the pair room (CSD-091, `membership:{stage}` attest, confirm true) |
 | add by a bare fed-ID | **open**: waits on persist 62.0.3 and the edge release with it. Owner: CIRISServer and CIRISPersist. Until then the screen offers the contact code and the node code |
-| the list, `GET /v1/contacts` | rows are `{contact, dial_hints, identity, key_id, kind, node, recorded_at}`, with no pubkeys. A 0.6 row without keys is an ordinary row, never "can no longer resolve" |
-| contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error |
+| the list, `GET /v1/contacts` | rows are `{contact, dial_hints, identity, key_id, kind, node, recorded_at}`, with no pubkeys. A 0.6 row without keys is an ordinary row, never "can no longer resolve". The client reads it so: `Contact.projectionMissing` is true only for a row with no `kind` and no Ed25519 key, and every 0.6 row carries `kind` (`Contact.kt`) |
+| contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error. The client reads it so: a 503 whose reason or detail contains `awaits_persist` is `ContactRequestsRead.NotOnThisNode` (`ContactRequestsViewModel.load`) |
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`. `GET /v1/self/node-code` also carries `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74), which are for device and admin flows, not for "add me" |
 | declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell answers by stage, and at stage `decline` it is one step |
 | removing a contact | a local directory entry, one step (CC's ruling). The route's 0.6 shape is pending (CIRISServer) |
@@ -597,22 +600,6 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
-- id: add-freshly-added
-  card: 'on edition 2 an add is new when freshly_added is true, else when kind is present; there is no freshly_emitted'
-  code: 'AddContactResponse reads freshly_emitted only, so every 0.6 add defaults to false and says "Already in your contacts"'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Contact.kt
-  open_until: 'freshly_added'
-- id: row-without-keys
-  card: 'a 0.6 row carries no pubkeys and is an ordinary row; the projection-missing flag is drawn only on an edition-1 node'
-  code: 'projectionMissing is true whenever pubkey_ed25519_base64 is blank, so every 0.6 row says it can no longer be resolved'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Contact.kt
-  open_while: 'projectionMissing: Boolean get\(\) = pubkeyEd25519Base64\.isNullOrBlank\(\)'
-- id: requests-awaits-persist
-  card: 'GET /v1/contacts/requests answering 503 contacts.store_unavailable with contacts.awaits_persist is not on this node'
-  code: 'only a bare 404 is not-on-this-node; the 503 is drawn as a failed read'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
-  open_until: 'awaits_persist'
-  owner: 'CSD-109 draws it; listed here because the requests sit on this screen'
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
   code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'

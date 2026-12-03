@@ -1,6 +1,9 @@
 package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.drive.DriveListing
+import io.ktor.utils.io.readAvailable
+import ai.ciris.mobile.shared.models.drive.DriveRoom
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.drive.FileCustody
 import ai.ciris.mobile.shared.models.drive.FileWrite
 import ai.ciris.mobile.shared.models.drive.FileWritten
@@ -84,20 +87,99 @@ interface DriveApi {
  */
 class ClientDrive(
     private val client: CIRISApiClient,
+    /**
+     * Which mesh the node is on, read at call time. On [NodeEdition.EDITION_2]
+     * (CIRISServer 0.6) the drive is the person's self rooms and a file is a
+     * `file:v1` row in a room: the reads and writes below go to the 0.6
+     * routes and are mapped onto the same models, so the view models do not
+     * branch. Anything else keeps the 0.5 routes.
+     */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
 ) : DriveApi {
-    override suspend fun readDrive(cohort: String?, roomId: String?, limit: Int, after: String?): DriveListing =
-        client.readDrive(cohort, roomId, limit, nodeUrl = nodeUrl(), after = after)
+    constructor(client: CIRISApiClient, nodeUrl: () -> String) : this(client, { NodeEdition.UNKNOWN }, nodeUrl)
+
+    private val v62: Boolean get() = edition() == NodeEdition.EDITION_2
+
+    override suspend fun readDrive(cohort: String?, roomId: String?, limit: Int, after: String?): DriveListing {
+        if (!v62) return client.readDrive(cohort, roomId, limit, nodeUrl = nodeUrl(), after = after)
+        // 0.6 pages nothing: one answer, and `after` has no next page to ask for.
+        if (after != null) return DriveListing()
+        if (roomId != null) {
+            val room = client.listRoomFilesV62(roomId, nodeUrl())
+            val c = cohort ?: "community"
+            return DriveListing(
+                rooms = listOf(DriveRoom(c, room.communityId.ifBlank { roomId })),
+                entries = room.files.filter { it.status == "live" }.map { it.toEntry(c) },
+            )
+        }
+        val drive = client.readDriveV62(nodeUrl())
+        return DriveListing(
+            rooms = drive.selfRooms.map { DriveRoom("self", it) },
+            entries = drive.files.map { it.toEntry("self") },
+        )
+    }
+
     override suspend fun readFile(attestationId: String, cohort: String, roomId: String?): OpenedFile =
-        client.readFile(attestationId, cohort, roomId, nodeUrl = nodeUrl())
-    override suspend fun writeFile(write: FileWrite): FileWritten = client.writeFile(write, nodeUrl = nodeUrl())
+        if (v62) client.readFileV62(attestationId, nodeUrl()).toOpened()
+        else client.readFile(attestationId, cohort, roomId, nodeUrl = nodeUrl())
+
+    override suspend fun writeFile(write: FileWrite): FileWritten {
+        if (!v62) return client.writeFile(write, nodeUrl = nodeUrl())
+        // A self file names no room: the node puts it in the person's self
+        // room and founds that room on the first write (CIRISServer ec8ba2e1).
+        val room = write.roomId?.takeIf { it.isNotBlank() && write.cohort != "self" }
+        return client.writeRoomFileV62(
+            roomId = room,
+            name = write.filename ?: "file",
+            format = write.mediaType,
+            dataBase64 = write.bytesBase64,
+            nodeUrl = nodeUrl(),
+        ).toWritten(write.cohort)
+    }
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     override suspend fun writeFileStreamed(
         cohort: String,
         roomId: String?,
         mediaType: String,
         file: ai.ciris.mobile.shared.platform.PickedFileStream,
         onProgress: (Long, Long) -> Unit,
-    ): FileWritten = client.writeFileStreamed(cohort, roomId, mediaType, file, onProgress, nodeUrl = nodeUrl())
+    ): FileWritten {
+        if (v62) {
+            // 0.6 takes a file whole, up to 1 MiB, and refuses a larger one as
+            // `files_chunked_not_served` (REV9 §2.3). The Files screen picks
+            // every file as a stream, so read it whole here and send it as one
+            // write; past the cap, say the node's refusal before sending.
+            if (file.sizeBytes > FileWrite.MAX_INLINE_BYTES) throw NodeRefusal(
+                statusCode = 413,
+                reasonId = "files_chunked_not_served",
+                detail = "This node takes files up to 1 MiB for now.",
+            )
+            val bytes = readWhole(file)
+            onProgress(bytes.size.toLong(), file.sizeBytes)
+            return writeFile(FileWrite(
+                cohort = cohort,
+                roomId = roomId,
+                mediaType = mediaType,
+                filename = file.name,
+                bytesBase64 = kotlin.io.encoding.Base64.encode(bytes),
+            ))
+        }
+        return client.writeFileStreamed(cohort, roomId, mediaType, file, onProgress, nodeUrl = nodeUrl())
+    }
+    private suspend fun readWhole(file: ai.ciris.mobile.shared.platform.PickedFileStream): ByteArray {
+        val ch = file.open()
+        val out = ByteArray(file.sizeBytes.toInt())
+        var at = 0
+        while (at < out.size) {
+            val n = ch.readAvailable(out, at, out.size - at)
+            if (n < 0) break
+            at += n
+        }
+        return if (at == out.size) out else out.copyOf(at)
+    }
+
     override suspend fun readNotes(): NoteListing = client.readNotes(nodeUrl = nodeUrl())
     override suspend fun writeNote(body: String) = client.writeNote(body, nodeUrl = nodeUrl())
     override suspend fun readMediaPolicy(): MediaPolicy = client.readMediaPolicy(nodeUrl = nodeUrl())

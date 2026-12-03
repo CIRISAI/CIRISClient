@@ -431,6 +431,8 @@ local:
   licence:  {type: bool, lives_while: "screen = call"}
   shared:   {type: enum, values: [none, live, refused], lives_while: video_ok}
   choosing: {type: bool, lives_while: "video_ok and shared != live"}
+  # The room's chat shown with the call (§2.3). The model starts it closed; a wide window starts it open.
+  chat_open: {type: bool, lives_while: in_call}
 reads:
   # GET /v1/chat/{room}/call, its `reach`: one row per other voice on the room's
   # roster, `reach_state` live|unknown, `last_heard_ms_ago` null (src/call_routes.rs:1025-1048).
@@ -520,6 +522,9 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
 instances:
   - {id: screen, primitive: CardShell, present: on_screen, was: call_screen}
+  # The room's own chat screen (CSD-091) for the call's room: beside the call on a wide window,
+  # over it on a compact one (the tag's value says which). Its contents are CSD-091's.
+  - {id: chat, primitive: CardShell, present: "in_call and chat_open"}
   - id: access
     primitive: StateBlock
     of: access
@@ -663,6 +668,8 @@ acts:
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
+  # Chat, or Close while the pane is open (mobile.call_chat / mobile.common_close). Local: nothing goes to the node.
+  - {id: chat, present: in_call, effect: [{toggle: chat_open}]}
   - id: leave
     present: in_call
     effect:
@@ -717,15 +724,21 @@ acts:
   panel's Try again (`row_call_path__act`) is the same case.
 * **Mute and camera** change only what this device sends, so they hold no state here
   and their label is not a tag.
+* **Inside the chat pane.** `card_call_chat` is modelled as one card that Chat opens and
+  closes. What is in it is CSD-091's screen and CSD-091's model, not this one. The model
+  starts the pane closed; a wide window starts it open, which only reaches the same states
+  one press sooner. Whether it is beside or over the call is the tag's value, a matter of
+  layout (`CSD5.md` §6).
 
 
 ### 2.3 The call and the rest of the app: chat beside it, and moving between rooms
 
 **Status:** design, decided in outline by Eric (2026-12-02: "the text/file chat accessible
 in the call screen"; "all your rooms you can jump around to"). The chat with the call is
-written in Kotlin and not yet merged. The call bar and the room list are not built. Each
-is a `csd:code_gaps` entry below. `csd:view`, `csd:acts` and the model (§2.2) describe the
-screen as built and gain these instances in the commit that builds them.
+built (2026-12-02): `csd:view` has `chat`, `csd:acts` has `chat`, and the model (§2.2)
+walks them. The call bar and the room list are not built. Each of those is a
+`csd:code_gaps` entry below, and `csd:view`, `csd:acts` and the model gain their instances
+in the commit that builds them.
 
 **The one rule everything here follows.** A call is never out of sight. While this device
 is in a call, something on screen says so, on every screen: which room, who is in it,
@@ -748,7 +761,9 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 
 * **Wide window, three parts:** rooms on the left, the open room's chat in the middle, the
   call on the right. Choosing a room on the left changes the middle only. When the open
-  room is the call's room, the middle is that room's chat (this is the part that is built).
+  room is the call's room, the middle is that room's chat. What is built today is two of
+  the three parts: the call, and its room's chat beside it, 420 dp wide. The list of rooms
+  on the left is not built.
 * **Phone, one part at a time:** the call bar sits above the bottom navigation on every
   screen. The call screen has Chat in its controls; the chat opens over the call and Close
   returns to it.
@@ -764,13 +779,27 @@ they are connected is small and in a corner, and looking at a channel and being 
 it are easy to mix up. Here a room is one thing; being in a call is a bar across the
 screen with the room's name on it; and joining is always a button the person pressed.
 
-**What is built (not merged, branch `feat/v62-day1-files`).** `btn_call_chat` in the call's
-controls, shown while in a call; it reads Chat, and Close while the chat is open.
-`card_call_chat` holds the room's own chat screen (CSD-091), keyed `beside` on a wide
-window, where it is open from the start, and `over` on a phone. The call's tiles stay
-composed underneath, so opening the chat never rejoins. Inside the call, the chat has no
-Call action and no jump to Moderation, since both would leave the call screen, which today
-ends the call. Those come back with the call bar.
+**What is built.** `CallScreen.kt` takes the room's chat as a slot, and `CIRISApp.kt`
+fills it with `ChatScreen` (CSD-091) for the call's room.
+
+* **`btn_call_chat`** is in the call's controls, between Mute and Leave, while this device
+  is in the call. It reads Chat (`mobile.call_chat`), and Close (`mobile.common_close`)
+  while the pane is shown. Each press opens or closes the pane.
+* **`card_call_chat`** is the pane. On a wide window it is beside the call and open from
+  the start; the tag's value is `beside`. On a compact window it is closed until Chat is
+  pressed and then covers the call; the tag's value is `over`. The chat's own back closes
+  the pane and does not leave the call.
+* **The call keeps running.** The call's tiles stay composed under or beside the pane, so
+  opening the chat never rejoins.
+* **Inside the pane** the chat is the whole of CSD-091's screen, messages and files, with
+  two things taken out: it has no Call button (`btn_chat_call`), and no jump to
+  Moderation. Both would leave the call screen, which today ends the call
+  (`call-ends-on-leaving-screen`). They come back with the call bar.
+* **Before the call is joined** (asking for the microphone, connecting, refused, left)
+  there is no pane and no Chat button.
+
+The routes the pane calls are CSD-091's, CSD-007's and CSD-005's; §3 lists them. Read
+from source; no flow drives the pane yet, and it was not observed on a node.
 
 **Rows.** None of this writes a row. Moving between rooms, opening the chat and showing the
 bar are local. Leaving one call to join another is an exit followed by a join: the join is
@@ -850,6 +879,26 @@ refusal a join got is drawn from the read `call` today).
 | relaying for others | `POST …/call {video?, relay?}` (omitted: the node decides) → the join answer's `relay {relaying, relaying_for, relaying_for_nodes, serve_seat}`; `POST /v1/chat/{room}/call/relay {relay}` → 200 `{room, relaying, relaying_for, relaying_for_nodes, serve_seat}`, 409 `call.not_joined`; event `relay_status {relaying, relaying_for, relaying_for_nodes}` on change, at most every ~250 ms | CIRISEdge 45.2.0 (`Call::set_relay`) · CIRISServer 0.5.254 | **not released**; built to the server's shapes (§2.1) |
 | why the call ended | event `call_ended {ended: hung_up \| revoked \| expired \| shaped_only_no_media \| onion_anonymous_no_media, reason_id: call.end.<token> \| call.shaped_only \| call.anonymous_mode}`, then the socket closes with the bare token; join refusal 403 `call.shaped_only` / `call.anonymous_mode` with edge's `token` | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **not released**; built to the server's shapes |
 
+**Routes the embedded chat pane calls.** `card_call_chat` (§2.3) is the room's own chat
+screen, `ChatScreen`, for the call's room. So `Screen.Call` reaches every route that
+screen reaches. Each is one action with two doors: the same press, on the same screen,
+reached from the room or from the call. The contract for each is the owning card's §3 and
+is not repeated here. `packaging/csd_routes_baseline.json` records each mutating one as a
+pair or a triple that includes `Call`.
+
+| value | endpoint | owner | state |
+|---|---|---|---|
+| open the pair room | `POST /v1/chat` | CIRISServer; the card is CSD-091 | called by the embedded chat screen, as CSD-091 §3 states it |
+| the transcript, and a send | `GET /v1/chat/{room}/messages`, `POST /v1/chat/{room}/messages` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
+| a message's history | `GET /v1/chat/{room}/messages/{attestation_id}/history` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
+| replace, withdraw, recant one's own message | `POST /v1/chat/{room}/messages/{attestation_id}/{op}` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
+| flag, clear, appeal, rule on, and reveal a message or a file | `POST /v1/chat/{room}/items/{attestation_id}/flag`, `POST /v1/chat/{room}/items/{attestation_id}/clear`, `POST /v1/chat/{room}/items/{attestation_id}/reconsider`, `POST /v1/chat/{room}/items/{attestation_id}/rule`, `POST /v1/chat/{room}/items/{attestation_id}/reveal` | CIRISServer; CSD-091 (the rules are CSD-065's) | called by the embedded chat screen, as CSD-091 §3. The pane has no jump to the Moderation screen (§2.3); the presses on a message stay |
+| the room's files panel: list, add, open, render policy | `GET /v1/drive`, `POST /v1/files`, `GET /v1/files/{id}`, `GET /v1/media/policy` | CIRISServer; the card is CSD-007, reached through CSD-091's panel | called by the embedded chat screen, as CSD-007 §3. On edition 2 the list and the add go to the room's own routes (CSD-007 §3.1) |
+| rename, move, withdraw a file one sent | `POST /v1/files/{id}/{op}`, `DELETE /v1/files/{id}` | CIRISServer; CSD-007 | called by the embedded chat screen, as CSD-007 §3 |
+| where a file is | `GET /v1/files/{id}/custody` | CIRISServer; CSD-007 (the sheet is CSD-107's) | called by the embedded chat screen, as CSD-091 §3 |
+| contacts, for names | `GET /v1/contacts` | CIRISServer; the card is CSD-005 | called by the embedded chat screen, as CSD-005 §3 |
+| (closure only) households and owned nodes | `GET /v1/families`, `GET /v1/setup/owned-nodes` | CIRISServer | **not called in a room**: the Files card reads them only for a family tab; the route checker's closure follows the shared composable (CSD-091 §3 says the same) |
+
 **0.6 (CIRISServer 0.6, edition 2; read from source, CIRISServer-06 `feat/0.6-calls` @
 `070ac99e`, `FSD/SERVER_0_6_REV7_CALLS.md`; not observed on a node).**
 
@@ -875,16 +924,20 @@ refusal a join got is drawn from the read `call` today).
   `target_bitrate`, `not_alerted`.
 * **A public room has no call**: the join is refused 409 `call_room_has_no_key`, pending
   moderation (CIRISConstitution#245; `src/call_routes.rs:507-514`). The Call action is to
-  be hidden in a public room; the Kotlin still shows it, and the refusal id has no
-  sentence in `en.json` (`csd:code_gaps`).
+  be hidden in a public room; the Kotlin still shows it (`csd:code_gaps`,
+  `public-room-call-shown`). The refusal has its sentence: `en.json` has
+  `call_room_has_no_key`, "Calls in public rooms wait on moderation.", which
+  `state_call_refused` draws for that id.
 * **Every join that does not answer a ring opens a new call** and writes the opener's
   `chat:call:v1` row with the opener's `alert`, `ring`, `notify` or `open`; with none
   given, a room of at most four rings and a bigger one is told (`src/call_routes.rs:578-680`,
   `src/call_ring.rs:100-131`). Answering a ring joins the caller's call and writes no row.
   This is why opening is confirmed (§2.2).
 * **An audio-only join's `ready` has `frame_budget_bytes: null`** (`src/call_routes.rs:1253-1259,
-  1693-1700`). The client drops a `ready` without a number, so a voice call on 0.6 never
-  reaches `ready` and sends nothing (`csd:code_gaps`, `ready-without-budget`).
+  1693-1700`). The client reads it as ready with no cap on a frame: `CallEvent.parse`
+  takes any `ready` that has a `frame_budget_bytes` member, and `frameBudget` reads a JSON null as
+  `NO_FRAME_BUDGET` (`calls/CallSession.kt`). A `ready` with no `frame_budget_bytes`
+  member at all is still dropped. Read from source; not run on a 0.6 node.
 
 **Where frames run (recommended).** Capture and encode in the client, then encoded frames
 over a local server socket to the node, which hands them to Edge.
@@ -971,11 +1024,6 @@ so Edge's `is_base_or_audio` must agree. Device coverage is unmeasured.
 Kotlin does another.
 
 ```yaml csd:code_gaps
-- id: call-chat-not-shown
-  card: '2.3: in a call the room''s chat (messages and files) opens beside or over the call from btn_call_chat, and the call keeps running'
-  code: 'CallScreen has no chat and no way to it; reading or sending a message means leaving the screen, which ends the call'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
-  open_until: 'btn_call_chat'
 - id: call-ends-on-leaving-screen
   card: '2.3: the call goes with the person as a call bar on every screen; only Leave, a second call, or the background ends it'
   code: 'the call view model is closed when Screen.Call leaves composition, so any navigation ends the call'
@@ -1008,21 +1056,11 @@ Kotlin does another.
   code: 'a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
   open_while: 'CallState\.Refused\(PLUMBING\)'
-- id: ready-without-budget
-  card: '0.6: an audio-only join''s ready carries frame_budget_bytes: null, and the call is ready'
-  code: 'CallEvent.parse drops a ready whose frame_budget_bytes is not a number, so a voice call never reaches ready and publishes nothing'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
-  open_while: '"ready" -> \(o\["frame_budget_bytes"\]'
 - id: public-room-call-shown
   card: '0.6: a public room has no call (409 call_room_has_no_key, pending CIRISConstitution#245), so the room offers no Call action'
   code: 'ChatScreen shows btn_chat_call for every room on a node that declares chat:call'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(onCall != null && community != null\)'
-- id: no-key-refusal-unworded
-  card: '0.6: the public-room refusal is said in words'
-  code: 'call_room_has_no_key has no entry in en.json, so state_call_refused has no sentence for it'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_until: 'call_room_has_no_key'
 ```
 
 **Measured (CIRISServer native harness, 2026-11-10, edge v44.1.1, three standalone nodes, no retries).** Per publisher, delay p50 7–14 ms, p95 18–24 ms; every phase-2 frame received bar about three, 0 forged, 0 unbound; a late joiner's first frame in 2.1 s. The frames socket adds a loopback hop, which the route's own test measures with audio.

@@ -20,16 +20,16 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **18 cards, 68 gaps** today.
+ahead of, or behind, its code: **18 cards, 56 gaps** today.
 
 | CSD | Card | Stage | Code gaps | Flow |
 |---|---|---|---|---|
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | — | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | **1** | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | **10** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | **7** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | `testing/flows/csd-006-receipt.yaml` |
-| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | **8** | `testing/flows/drafts/csd-007-files.yaml` |
+| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | **2** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | — | `testing/flows/csd-008-notes-to-self.yaml` |
 | [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | **4** | none yet |
 | [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the agent's own state, under This node) | `building` | — | none yet |
@@ -117,7 +117,7 @@ ahead of, or behind, its code: **18 cards, 68 gaps** today.
 | [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | — | none yet |
 | [CSD-132](CSD-132-owned-agents.md) | Agents you own (My things › Devices & keys) | `building` | — | none yet |
 | [CSD-133](CSD-133-my-devices.md) | My devices (My things › Devices & keys) | `building` | — | none yet |
-| [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | **10** | none yet |
+| [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | **7** | none yet |
 | [CSD-135](CSD-135-feeds.md) | Feeds (what this node holds, by circle: mine, my communities', everyone's) | `sketched` | — | none yet |
 | [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | — | none yet |
 | [CSD-137](CSD-137-news.md) | News (headline, publisher, byline, how long it holds, and the publisher's standing) | `sketched` | — | none yet |

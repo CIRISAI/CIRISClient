@@ -525,7 +525,8 @@
     "file_too_large_inline": "That file is too large to send in a room.",
     "message_size": "That message is too long.",
     "room_keys_unavailable": "This node has no room keys right now.",
-    "write_failed": "The message couldn't be saved."
+    "write_failed": "The message couldn't be saved.",
+    "with_self": "You can't start a chat with yourself."
   },
   "claim": {
     "bad_request": "That claim request couldn't be read.",
@@ -798,6 +799,7 @@
     "unreachable": "They are a contact, but none of their devices answered. Messages go through when one of their devices is back online.",
     "unresolvable": "That isn't a person's code. Ask them for their contact code: People › Share my contact code.",
     "not_a_contact": "They are not a contact here: no live consent grant names them.",
+    "not_reachable_without_code": "This identity is not reachable without a code.",
     "code_names_no_node": "That code names no device to reach them on. Ask them to share a contact code that includes one of their devices.",
     "no_contact_record": "They aren't one of your contacts on this node."
   },
@@ -4694,6 +4696,7 @@
     "call_mute": "Mute",
     "call_unmute": "Unmute",
     "call_leave": "Leave",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "Video isn't available on this device yet, so this is a voice call. You'll still see others' video where it can be shown.",
     "call_someones_screen": "{who}'s screen",
     "call_camera_off": "Camera off",
@@ -4849,7 +4852,11 @@
     "install_upgrade_started": "Upgrading. CIRIS will close and start again.",
     "install_upgrade_failed": "The upgrade couldn't be started from here. Run the command below instead.",
     "install_paste_command": "To upgrade this install, run:",
-    "install_python_location": "Python location"
+    "install_python_location": "Python location",
+    "interact_paused_note": "The agent is paused. Messages you send wait until you resume it. Restarting the agent also resumes it.",
+    "interact_pause_refused": "The agent didn't pause: {reason}",
+    "interact_resume_refused": "The agent didn't resume: {reason}",
+    "interact_runtime_unreadable": "This sign-in can't see or change whether the agent is paused."
   },
   "moderation": {
     "ladder": {
@@ -6792,6 +6799,8 @@
     "not_yours": "Only the person who shared a file can withdraw it.",
     "revision_awaits_persist": "Renaming, moving or replacing a file isn't available yet."
   },
+  "call_room_has_no_key": "Calls in public rooms wait on moderation.",
+  "files_chunked_not_served": "Files larger than 1 MB can't be sent yet.",
   "config": {
     "set_awaits_persist": "This node can't change its settings yet.",
     "write_failed": "This node couldn't save that setting."

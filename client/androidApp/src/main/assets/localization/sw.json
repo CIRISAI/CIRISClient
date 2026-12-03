@@ -6,9 +6,6 @@
   },
   "access_token": "Tokeni ya Ufikiaji",
   "accord": {
-    "coscrub_awaits_persist": "Kutia saini pamoja kwa uboreshaji wa ufunguo haipatikani kwenye nodi hii bado.",
-    "family_cosign_awaits_persist": "Kutia saini pamoja kwa kaya haipatikani kwenye nodi hii bado.",
-    "remint_retired": "Kutoa-tena kwa kupendekeza na kusaini-pamoja kumestaafishwa; mwanzo tayari umesainiwa.",
     "duty": {
       "already_signed": "Mwenye makubaliano huyo tayari ametia saini utoaji huu. Akidi huhesabu wenye makubaliano TOFAUTI — kiti kimoja kikitia saini mara mbili bado ni kiti kimoja.",
       "bad_request": "Ombi halikuweza kusomwa. Hakuna kilichotiwa saini na hakuna kilichobadilishwa.",
@@ -27,6 +24,9 @@
       "no_duty": "Utoaji unahitaji angalau jukumu moja."
     },
     "genesis_superseded": "utaratibu wa 2-kati-ya-3 wa kupendekeza/kusaini-pamoja wa kutoa-tena umestaafishwa; mwanzo wa mwisho ni sherehe moja inayotiwa saini na washikilizi wote watatu wa accord katika /v1/accord/final-genesis (panga, tia saini, maliza)",
+    "coscrub_awaits_persist": "Kutia saini pamoja kwa uboreshaji wa ufunguo haipatikani kwenye nodi hii bado.",
+    "family_cosign_awaits_persist": "Kutia saini pamoja kwa kaya haipatikani kwenye nodi hii bado.",
+    "remint_retired": "Kutoa-tena kwa kupendekeza na kusaini-pamoja kumestaafishwa; mwanzo tayari umesainiwa.",
     "canonical_supersede_awaits_persist": "Kubadilisha kiti hakupatikani bado kwenye nodi hii. Kiti hubadilishwa kupitia marekebisho ya sherehe ya mwanzo.",
     "canonical_withdraw_awaits_persist": "Kuacha kiti hakupatikani bado kwenye nodi hii. Kiti huachwa kupitia marekebisho ya sherehe ya mwanzo."
   },
@@ -1219,6 +1219,7 @@
     "call_mute": "Zima Sauti",
     "call_unmute": "Washa Sauti",
     "call_leave": "Ondoka",
+    "call_chat": "Gumzo",
     "call_video_unavailable_here": "Video haipatikani kwenye kifaa hiki bado, hivyo hii ni simu ya sauti. Bado utaona video za wengine pale inapoweza kuonyeshwa.",
     "call_someones_screen": "Skrini ya {who}",
     "call_camera_off": "Kamera imezimwa",
@@ -1375,6 +1376,10 @@
     "install_upgrade_failed": "Usasishaji haukuweza kuanzishwa kutoka hapa. Endesha amri iliyo hapa chini badala yake.",
     "install_paste_command": "Ili kusasisha usakinishaji huu, endesha:",
     "install_python_location": "Mahali pa Python",
+    "interact_paused_note": "Wakala amesitishwa. Jumbe unazotuma zinasubiri hadi utakapomwendesha tena. Kuanzisha upya wakala pia humwendesha tena.",
+    "interact_pause_refused": "Wakala hakusitisha: {reason}",
+    "interact_resume_refused": "Wakala hakuendelea tena: {reason}",
+    "interact_runtime_unreadable": "Kuingia huku hakuwezi kuona wala kubadilisha kama wakala amesitishwa.",
     "final_genesis_amend_needed_only": "Idhini {needed} za washikilizi zinahitajika",
     "final_genesis_amend_status_label": "Idhini zilizotolewa hadi sasa",
     "final_genesis_amend_complete": "Washikilizi wa kutosha wameidhinisha. Maliza huandika kifurushi cha toleo la 4.",
@@ -6102,14 +6107,14 @@
     "no_root": "mzizi upi? njia lazima itaje root_key_id ili kuondoa imani",
     "bundle_unlabelled": "kifurushi hiki kilitolewa kabla safu za trust-root kubeba lebo zao za kazi (trust:charter:v1); kwenye nodi hii kingesakinishwa kama bila katiba kabisa. Badala yake, leta kifurushi kutoka mwanzo wa mwisho (FSD/FINAL_GENESIS.md). Hakuna kilichobadilika kwenye nodi hii.",
     "bundle_not_in_force": "Nodi hii bado haifanyi kazi kwenye kifurushi inachokibeba, hivyo haitoi chochote.",
+    "not_a_serve_node": "nodi hii si nodi rasmi ya kifurushi inachokibeba, hivyo haitoi mstari wowote wa usafirishaji",
+    "no_transit_row": "nodi hii bado haijachapisha mstari wa njia uliotiwa saini wenye jozi ya KEX ya usafirishaji — inahitaji toleo la usafirishaji uliofungwa (edge v43+) linaloendesha usafirishaji wake",
+    "store_unavailable": "nodi hii haikuweza kusoma mistari yake yenyewe ya njia",
     "genesis_unreadable": "Nodi hii haikuweza kusoma rekodi zake za mwanzo.",
     "import_refused": "Nodi hii haikukubali kauli hizo za mwanzo.",
     "malformed_body": "Ombi lazima liorodheshe kauli za mwanzo, kila moja katika base64.",
     "not_a_seat": "Nodi hii si kiti kinachohesabiwa katika mwanzo wa sasa.",
-    "withdraw_failed": "Nodi hii haikuweza kujitoa kukubali kwake kwa mzizi huo wa uaminifu.",
-    "not_a_serve_node": "nodi hii si nodi rasmi ya kifurushi inachokibeba, hivyo haitoi mstari wowote wa usafirishaji",
-    "no_transit_row": "nodi hii bado haijachapisha mstari wa njia uliotiwa saini wenye jozi ya KEX ya usafirishaji — inahitaji toleo la usafirishaji uliofungwa (edge v43+) linaloendesha usafirishaji wake",
-    "store_unavailable": "nodi hii haikuweza kusoma mistari yake yenyewe ya njia"
+    "withdraw_failed": "Nodi hii haikuweza kujitoa kukubali kwake kwa mzizi huo wa uaminifu."
   },
   "users_active": "Hai",
   "users_api_role": "Jukumu la API",
@@ -6177,6 +6182,7 @@
     "message_size": "Ujumbe huo ni mrefu mno.",
     "room_keys_unavailable": "Nodi hii haina funguo za chumba kwa sasa.",
     "write_failed": "Ujumbe haukuweza kuhifadhiwa.",
+    "with_self": "Huwezi kuanzisha gumzo na wewe mwenyewe.",
     "state": {
       "ready": "Imesimbwa kutoka mwanzo hadi mwisho.",
       "awaiting_peer": "Inasubiri wajiunge na gumzo hili. Watauona mwaliko wako wakati kifaa chao kitakaposawazishwa tena, na jumbe zako zitatumwa mara watakapofanya hivyo.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Yeye ni anwani, lakini hakuna kifaa chake kilichojibu. Jumbe hupita pindi kifaa chake kimoja kitakaporudi mtandaoni.",
     "unresolvable": "Kitambulisho hicho hakipatikani kama anwani.",
     "not_a_contact": "Sio mwasiliani hapa: hakuna ruhusa ya idhini inayotumika inayowataja.",
+    "not_reachable_without_code": "Utambulisho huu hauwezi kufikiwa bila msimbo.",
     "code_names_no_node": "Msimbo huo hautaji kifaa cha kuwafikia. Waombe washiriki msimbo wa mawasiliano unaojumuisha kimoja cha vifaa vyao.",
     "no_contact_record": "Si mmoja wa watu wako wa mawasiliano kwenye nodi hii."
   },
@@ -6303,7 +6310,6 @@
     "image_too_large": "Picha hii ni kubwa mno kwa nodi hii kutengeneza hakikisho.",
     "image_undecodable": "Nodi hii haikuweza kusoma picha hii ili kutengeneza hakikisho.",
     "unknown_rendition": "Programu iliomba aina ya hakikisho ambayo nodi hii haitengenezi.",
-    "delegated_session": "Kuingia kulikokabidhiwa hakuwezi kufungua hifadhi au kumbukumbu.",
     "family_id_required": "Faili la familia linahitaji kutaja familia yake. Hakuna familia chaguo-msingi.",
     "listing_failed": "Nodi hii haikuweza kuorodhesha faili katika chumba hicho.",
     "no_node_key": "Nodi hii haikuweza kupata ufunguo wake yenyewe.",
@@ -6325,7 +6331,8 @@
     "bad_media_type": "Hiyo si aina sahihi ya faili (type/subtype).",
     "bad_move_target": "Hilo si mahali ambapo faili hii inaweza kuhamishiwa.",
     "declared_length_mismatch": "Ukubwa wa faili haukufanana na ukubwa ulioelezwa. Hakuna kilichoandikwa; tuma tena.",
-    "delegate_may_not_author": "mkabidhiwa hawezi kuandika, kubadilisha au kuondoa faili: safu hiyo hutiwa saini kwenye grafu kama tendo la mmiliki mwenyewe, na ukabidhi unaoisha hauwezi kubatilisha saini hiyo"
+    "delegate_may_not_author": "mkabidhiwa hawezi kuandika, kubadilisha au kuondoa faili: safu hiyo hutiwa saini kwenye grafu kama tendo la mmiliki mwenyewe, na ukabidhi unaoisha hauwezi kubatilisha saini hiyo",
+    "delegated_session": "Kuingia kulikokabidhiwa hakuwezi kufungua hifadhi au kumbukumbu."
   },
   "notes": {
     "author_signer_unavailable": "Nodi hii haiwezi kutia saini kama wewe kwa sasa, kwa hivyo kumbukumbu haikuandikwa.",
@@ -6333,10 +6340,10 @@
     "listing_failed": "Nodi hii haikuweza kusoma kumbukumbu zako.",
     "no_node_key": "Nodi hii haikuweza kupata ufunguo wake yenyewe.",
     "not_found": "Hiyo si mojawapo ya kumbukumbu zako.",
-    "no_self_room": "Kumbukumbu huishi katika chumba chako binafsi. Tengeneza kwanza chumba cha faragha kisicho na mtu mwingine yeyote.",
-    "not_yours": "Ni mtu aliyeandika kumbukumbu pekee anayeweza kuihariri.",
     "owner_session_required": "Ingia kama mmiliki wa nodi hii ili kutumia kumbukumbu zako.",
-    "delegate_may_not_author": "mkabidhiwa hawezi kuandika, kubadilisha au kuondoa kumbukumbu: hutiwa saini kwenye grafu kama maneno ya mmiliki mwenyewe, na ukabidhi unaoisha hauwezi kubatilisha saini hiyo"
+    "delegate_may_not_author": "mkabidhiwa hawezi kuandika, kubadilisha au kuondoa kumbukumbu: hutiwa saini kwenye grafu kama maneno ya mmiliki mwenyewe, na ukabidhi unaoisha hauwezi kubatilisha saini hiyo",
+    "no_self_room": "Kumbukumbu huishi katika chumba chako binafsi. Tengeneza kwanza chumba cha faragha kisicho na mtu mwingine yeyote.",
+    "not_yours": "Ni mtu aliyeandika kumbukumbu pekee anayeweza kuihariri."
   },
   "self": {
     "author_signer_unavailable": "Utambulisho wako haukuweza kufunguliwa ili kutia saini mabadiliko haya.",
@@ -6792,6 +6799,8 @@
     "not_yours": "Ni mtu aliyeshiriki faili pekee anayeweza kuliondoa.",
     "revision_awaits_persist": "Kubadilisha jina, kuhamisha au kubadilisha faili haipatikani bado."
   },
+  "call_room_has_no_key": "Simu katika vyumba vya jamii hungoja usimamizi.",
+  "files_chunked_not_served": "Faili zenye ukubwa zaidi ya 1 MB haziwezi kutumwa bado.",
   "config": {
     "set_awaits_persist": "Nodi hii haiwezi kubadilisha mipangilio yake bado.",
     "write_failed": "Nodi hii haikuweza kuhifadhi mpangilio huo."

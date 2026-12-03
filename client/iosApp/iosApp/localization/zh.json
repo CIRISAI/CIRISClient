@@ -4561,6 +4561,7 @@
     "call_mute": "静音",
     "call_unmute": "取消静音",
     "call_leave": "离开",
+    "call_chat": "聊天",
     "call_video_unavailable_here": "此设备尚不支持视频，因此此次通话将为语音通话。在可以显示的地方，您仍可看到其他人的视频。",
     "call_someones_screen": "{who}的屏幕",
     "call_camera_off": "摄像头已关闭",
@@ -4716,7 +4717,11 @@
     "install_upgrade_started": "正在升级。CIRIS 将关闭并重新启动。",
     "install_upgrade_failed": "无法从此处启动升级。请改为运行下方的命令。",
     "install_paste_command": "要升级此安装，请运行：",
-    "install_python_location": "Python 位置"
+    "install_python_location": "Python 位置",
+    "interact_paused_note": "智能体已暂停。您发送的消息将等待，直到您恢复它。重启智能体也会使其恢复。",
+    "interact_pause_refused": "智能体未暂停：{reason}",
+    "interact_resume_refused": "智能体未恢复：{reason}",
+    "interact_runtime_unreadable": "此登录无法查看或更改智能体是否处于暂停状态。"
   },
   "moderation": {
     "ladder": {
@@ -6102,14 +6107,14 @@
     "no_root": "哪个根？路径中必须指明要取消信任的 root_key_id",
     "bundle_unlabelled": "此捆绑包是在信任根行带有其用途标签（trust:charter:v1）之前铸造的；在此节点上安装它将等同于完全没有章程。请改为从最终创世（FSD/FINAL_GENESIS.md）导入捆绑包。此节点上没有任何内容发生变化。",
     "bundle_not_in_force": "此节点尚未以其携带的信任包运行，因此当前不以任何信任包为依据行事。",
+    "not_a_serve_node": "此节点并非其所携带信任包的服务节点，因此不提供任何传输行",
+    "no_transit_row": "此节点尚未发布任何带有传输 KEX 密钥对的已签名路由行——它需要运行密封传输版本（edge v43 及以上）的传输层",
+    "store_unavailable": "此节点无法读取自己的路由行",
     "genesis_unreadable": "此节点无法读取其创世记录。",
     "import_refused": "此节点未接受那些创世声明。",
     "malformed_body": "请求必须列出创世声明，且每条均需为 base64 编码。",
     "not_a_seat": "此节点不是当前创世中被计入的席位。",
-    "withdraw_failed": "此节点无法撤回其对该信任根的接受。",
-    "not_a_serve_node": "此节点并非其所携带信任包的服务节点，因此不提供任何传输行",
-    "no_transit_row": "此节点尚未发布任何带有传输 KEX 密钥对的已签名路由行——它需要运行密封传输版本（edge v43 及以上）的传输层",
-    "store_unavailable": "此节点无法读取自己的路由行"
+    "withdraw_failed": "此节点无法撤回其对该信任根的接受。"
   },
   "users_active": "活跃",
   "users_api_role": "API角色",
@@ -6177,6 +6182,7 @@
     "message_size": "该消息过长。",
     "room_keys_unavailable": "此节点当前没有任何房间密钥。",
     "write_failed": "该消息无法保存。",
+    "with_self": "您不能与自己开始聊天。",
     "state": {
       "ready": "端到端加密。",
       "awaiting_peer": "正在等待对方加入此聊天。对方设备下次同步时将会看到您的邀请，届时您的消息才会发送。",
@@ -6205,6 +6211,7 @@
     "unreachable": "对方是您的联系人，但其所有设备均未响应。待其任一设备重新上线后，消息即可送达。",
     "unresolvable": "该标识符无法解析为联系人。",
     "not_a_contact": "对方在此并非联系人：没有任何有效的同意授权指名对方。",
+    "not_reachable_without_code": "若没有代码，此身份将无法联系。",
     "code_names_no_node": "该代码未指明可联系到对方的设备。请让对方分享包含其某台设备的联系人代码。",
     "no_contact_record": "对方不是您在此节点上的联系人。"
   },
@@ -6501,10 +6508,10 @@
     "private_room": "私密房间仅可通过邀请加入。",
     "tier_unknown": "只能创建社区房间。",
     "undecided": "该房间尚无成员名单。",
+    "pair_room_fixed": "两人之间的聊天无法更改成员。请创建一个聊天室与更多人交谈。",
     "already_voiced": "您已为此更改签名。",
     "not_pending": "该更改并未等待任何人处理。",
-    "subject_may_not_voice": "您不能为关于您自己的更改签名。",
-    "pair_room_fixed": "两人之间的聊天无法更改成员。请创建一个聊天室与更多人交谈。"
+    "subject_may_not_voice": "您不能为关于您自己的更改签名。"
   },
   "partnership_queue": {
     "title": "与此智能体建立合作关系",
@@ -6792,6 +6799,8 @@
     "not_yours": "只有分享文件的人才能撤回该文件。",
     "revision_awaits_persist": "重命名、移动或替换文件的功能尚不可用。"
   },
+  "call_room_has_no_key": "公共房间中的通话需等待审核。",
+  "files_chunked_not_served": "大于 1 MB 的文件尚无法发送。",
   "config": {
     "set_awaits_persist": "此节点尚无法更改其设置。",
     "write_failed": "此节点无法保存该设置。"

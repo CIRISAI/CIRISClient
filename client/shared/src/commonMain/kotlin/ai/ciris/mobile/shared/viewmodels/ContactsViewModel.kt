@@ -377,8 +377,10 @@ class ContactsViewModel(
     private suspend fun refreshPairInvites(epoch: Long, url: String) {
         val byRoom = _allContacts.value.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
         val found = try {
+            val byKey = _allContacts.value.associateBy { it.keyId }
             api.pairRoomInvites(url).pairRooms.mapNotNull { invite ->
-                byRoom[invite.groupId]?.let { contact -> contact.keyId to invite }
+                // 0.5: the derived room id. 0.6: `chat_with`, the opener's person key.
+                (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
             }.toMap()
         } catch (e: NodeRefusal) {
             if (!(e.statusCode == 404 && e.reasonId == null)) {
@@ -614,7 +616,7 @@ class ContactsViewModel(
             chatCommunityId = added.chatCommunityId,
             occurrenceKeyIds = added.occurrenceKeyIds,
         )
-        _addOutcome.value = if (added.freshlyEmitted) AddContactOutcome.ADDED else AddContactOutcome.ALREADY
+        _addOutcome.value = if (added.readsAsAdded) AddContactOutcome.ADDED else AddContactOutcome.ALREADY
     }
 
     // ── Pending contacts: keep the code, ask again (CIRISClient#188) ─────────

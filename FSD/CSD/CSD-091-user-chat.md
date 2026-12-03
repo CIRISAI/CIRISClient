@@ -364,7 +364,9 @@ the value is `bytes_cut_at_author` and is one step at
 `dimension: chat:call:v1` and no words. The screen shows it as a line,
 "{who} started a call" (`mobile.call_notice`). The screen model has no
 transcript entry kind for it yet, so this is **uncited**; CC adds the kind with
-its join work and the card cites it then.
+its join work and the card cites it then. The line's tag is
+`note_chat_call.<attestation id>` (`CallNoteRow`, `ChatScreen.kt`); the draft
+view in §2.3 names it `call_note`.
 
 Declining a pair-room invitation is also a way out, one step; that press is on
 People (CSD-005), and its confirm is the code gap `pair-decline-confirmed`
@@ -402,7 +404,8 @@ reads:
       # pairPhase (models/chat/UserChat.kt) from POST /v1/chat's `state`; always open for a room of more than two.
       phase:          {type: enum, values: [open, invited, joining, awaiting]}
       # 0.6 (CIRISServer d05e8183): `invitation_refused: {reason_id, error}` on the opener's answer,
-      # null when the invitation left. Measured on a 0.6 node; the client does not read it yet.
+      # null when the invitation left. Measured on a 0.6 node. The client reads it
+      # (ChatCommunity.invitationRefused) and holds its reason id for the room (UserChatViewModel.inviteNotSent).
       invite_refused: {type: bool}
       # the transcript names at least one message
       any:            {type: bool}
@@ -454,6 +457,10 @@ instances:
   - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_${message.attestationId}"}
   - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: populated, was: "chat_note_${message.attestationId}"}
   - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: populated, was: "note_chat_file_added.${row.entry.attestationId}"}
+  # A `chat:call:v1` row: no words, drawn as the line "{who} started a call" (mobile.call_notice).
+  - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: populated, was: "note_chat_call.${message.attestationId}"}
+  # 0.6: the opener's invitation did not leave. The node's reason, by id, above the room's block.
+  - {id: invite_not_sent, primitive: StateBlock, of: room, present: "room = ok and room.invite_refused", was: state_chat_invite_not_sent}
   - {id: duty_badge, primitive: Chip, of: room, per: message, present: populated, was: "chat_msg_duty_badge_${message.attestationId}"}
   - {id: unopened, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_msg_unopened_${message.attestationId}"}
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_moderation_note_${message.attestationId}"}
@@ -538,14 +545,25 @@ The real screen fills it, which only makes `save_replace` enabled sooner.
 
 A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
 (`NodeEdition`). Measured on a real 0.6 node, server `d05e8183` + `de978631`
-(2026-12-02). The client fixes are on a branch not in this tree, so in this
-tree each one is a code gap below.
+(2026-12-02). The client reads the refused invitation as of 2026-12-02 (the
+first bullet says how). Everything else the client does not do is a code gap
+below.
 
 * **`POST /v1/chat` answers more.** `invitation_refused: {reason_id, error}`,
   null when the invitation left, and `already_member`. There is one room per
   pair for the opener. The opener's screen must show a refused invitation as
   `refused` with the node's reason, not as "Waiting for them to accept" for
-  ever. Today `ChatCommunity` reads neither member.
+  ever. The client reads `invitation_refused` (`ChatCommunity.invitationRefused`,
+  `UserChat.kt`): the view model holds its `reason_id` for the room
+  (`UserChatViewModel.inviteNotSent`; an answer with no `reason_id` is read as
+  `membership.invitee_has_no_binding_key`), and the screen draws the bundle's
+  sentence for that id in a notice above the room (`state_chat_invite_not_sent`). A
+  send does not clear the notice. While it stands the screen asks `POST /v1/chat`
+  again every 15 seconds, because the open is what sends the invitation, and the
+  notice goes when an answer comes back without the member. Two things are not
+  done: the "Waiting for them" block is still drawn under the notice (the gap
+  `invite-refused-still-waiting`), and `already_member` is not read (the gap
+  `already-member-unread`).
 * **An invitation names its person.** A pair invite carries
   `is_pair_room: true` and `chat_with: <the opener's PERSON key>`; its
   `proposer_key_id` is the opener's ROOM key. So an invitation is matched to a
@@ -561,8 +579,10 @@ tree each one is a code gap below.
   `GET /v1/self/device-rows`. Without it the node answers
   `membership.invitee_has_no_binding_key`, en "That person has no device that
   can receive an invitation yet." (the string is in `en.json`). The screen must
-  show that refusal. Today the client sends no introduction and, because the
-  refusal rides `invitation_refused` on a 2xx, shows nothing.
+  show that refusal, and now does: it rides `invitation_refused` on a 2xx and
+  is drawn in the notice above. The client still sends no introduction (the gap
+  `invite-needs-introduction`), so a node that needs one answers with that
+  refusal and the notice is what the opener sees.
 * **Both people open first (settled on the server, CIRISServer 0.6 d6314573;
   pushed, not run here).** If neither node holds the other's invitation when
   each person presses, both found a room. On every mail read, a node holding a
@@ -662,11 +682,11 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'People puts a ConfirmSheet (contacts_chat_decline) in front of declinePairInvite'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'onConfirm = \{ confirmDecline = null; viewModel\.declinePairInvite'
-- id: invitation-refused-unread
-  card: '0.6: POST /v1/chat answers invitation_refused {reason_id, error} (null when the invitation left); the opener sees the refusal with its reason, as refused, not as waiting'
-  code: 'ChatCommunity has no invitation_refused member, so a refused invitation draws chat_pair_waiting for ever'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
-  open_until: 'invitation_refused'
+- id: invite-refused-still-waiting
+  card: '0.6: under a refused invitation the room is drawn as refused with the node''s reason, not as waiting'
+  code: 'the reason is drawn in a notice above the room (state_chat_invite_not_sent), and the pair-waiting block (chat_pair_waiting) is still drawn under it, because the block is chosen without reading inviteNotSent'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'joining && refusalReasonId == null && refusalDetail == null ->'
 - id: already-member-unread
   card: '0.6: POST /v1/chat answers already_member'
   code: 'ChatCommunity does not read already_member'

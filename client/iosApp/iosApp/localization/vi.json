@@ -4561,6 +4561,7 @@
     "call_mute": "Tắt tiếng",
     "call_unmute": "Bật tiếng",
     "call_leave": "Rời khỏi",
+    "call_chat": "Trò chuyện",
     "call_video_unavailable_here": "Video chưa khả dụng trên thiết bị này, nên đây sẽ là cuộc gọi thoại. Bạn vẫn sẽ thấy video của người khác ở nơi có thể hiển thị được.",
     "call_someones_screen": "Màn hình của {who}",
     "call_camera_off": "Camera tắt",
@@ -4716,7 +4717,11 @@
     "install_upgrade_started": "Đang nâng cấp. CIRIS sẽ đóng và khởi động lại.",
     "install_upgrade_failed": "Không thể bắt đầu nâng cấp từ đây. Hãy chạy lệnh bên dưới thay vào đó.",
     "install_paste_command": "Để nâng cấp bản cài đặt này, hãy chạy:",
-    "install_python_location": "Vị trí Python"
+    "install_python_location": "Vị trí Python",
+    "interact_paused_note": "Tác nhân đang tạm dừng. Tin nhắn bạn gửi sẽ chờ cho đến khi bạn tiếp tục tác nhân. Khởi động lại tác nhân cũng sẽ tiếp tục tác nhân đó.",
+    "interact_pause_refused": "Tác nhân không tạm dừng: {reason}",
+    "interact_resume_refused": "Tác nhân không tiếp tục: {reason}",
+    "interact_runtime_unreadable": "Phiên đăng nhập này không thể xem hoặc thay đổi việc tác nhân có đang tạm dừng hay không."
   },
   "moderation": {
     "ladder": {
@@ -6102,14 +6107,14 @@
     "no_root": "gốc nào? đường dẫn phải nêu rõ root_key_id cần hủy tin cậy",
     "bundle_unlabelled": "gói này được phát hành trước khi các hàng trust-root mang nhãn công việc của chúng (trust:charter:v1); trên nút này nó sẽ được cài đặt như thể không có điều lệ nào cả. Hãy nhập một gói từ khởi nguyên cuối cùng (FSD/FINAL_GENESIS.md) thay vào đó. Không có gì trên nút này thay đổi.",
     "bundle_not_in_force": "Nút này chưa chạy trên gói mà nó đang mang, nên nó không phục vụ gói nào.",
+    "not_a_serve_node": "nút này không phải là nút phục vụ của gói mà nó đang mang, nên nó không phục vụ hàng giao vận nào",
+    "no_transit_row": "nút này chưa công bố bất kỳ hàng tuyến đã ký nào có cặp KEX giao vận — nó cần một bản phát hành giao vận được niêm phong (edge v43+) đang chạy giao vận của nó",
+    "store_unavailable": "nút này không thể đọc các hàng tuyến của chính nó",
     "genesis_unreadable": "Nút này không thể đọc các bản ghi khởi nguyên của nó.",
     "import_refused": "Nút này không chấp nhận các tuyên bố khởi nguyên đó.",
     "malformed_body": "Yêu cầu phải liệt kê các tuyên bố khởi nguyên, mỗi tuyên bố ở dạng base64.",
     "not_a_seat": "Nút này không phải là một ghế được tính trong khởi nguyên hiện tại.",
-    "withdraw_failed": "Nút này không thể rút lại sự chấp nhận của nó đối với gốc tin cậy đó.",
-    "not_a_serve_node": "nút này không phải là nút phục vụ của gói mà nó đang mang, nên nó không phục vụ hàng giao vận nào",
-    "no_transit_row": "nút này chưa công bố bất kỳ hàng tuyến đã ký nào có cặp KEX giao vận — nó cần một bản phát hành giao vận được niêm phong (edge v43+) đang chạy giao vận của nó",
-    "store_unavailable": "nút này không thể đọc các hàng tuyến của chính nó"
+    "withdraw_failed": "Nút này không thể rút lại sự chấp nhận của nó đối với gốc tin cậy đó."
   },
   "users_active": "Hoạt Động",
   "users_api_role": "Role API",
@@ -6177,6 +6182,7 @@
     "message_size": "Tin nhắn đó quá dài.",
     "room_keys_unavailable": "Nút này hiện không có khóa phòng nào.",
     "write_failed": "Không thể lưu tin nhắn.",
+    "with_self": "Bạn không thể bắt đầu cuộc trò chuyện với chính mình.",
     "state": {
       "ready": "Được mã hóa đầu cuối.",
       "awaiting_peer": "Đang chờ họ tham gia cuộc trò chuyện này. Họ sẽ thấy lời mời của bạn khi thiết bị của họ đồng bộ lần tiếp theo, và tin nhắn của bạn sẽ được gửi ngay khi điều đó xảy ra.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Họ là một liên hệ, nhưng không có thiết bị nào của họ phản hồi. Tin nhắn sẽ được gửi khi một trong các thiết bị của họ trực tuyến trở lại.",
     "unresolvable": "Định danh đó không phân giải được thành một liên hệ.",
     "not_a_contact": "Họ không phải là liên hệ ở đây: không có quyền đồng ý nào đang có hiệu lực nêu tên họ.",
+    "not_reachable_without_code": "Danh tính này không thể tiếp cận nếu không có mã.",
     "code_names_no_node": "Mã đó không nêu tên thiết bị nào để liên hệ với họ. Hãy nhờ họ chia sẻ một mã liên hệ có bao gồm một trong các thiết bị của họ.",
     "no_contact_record": "Họ không phải là một trong các liên hệ của bạn trên nút này."
   },
@@ -6313,7 +6320,6 @@
     "image_too_large": "Hình ảnh này quá lớn để nút tạo bản xem trước.",
     "image_undecodable": "Nút không thể đọc hình ảnh này để tạo bản xem trước.",
     "unknown_rendition": "Ứng dụng đã yêu cầu một loại bản xem trước mà nút không tạo.",
-    "delegated_session": "Một phiên đăng nhập được ủy quyền không thể mở ổ đĩa hoặc ghi chú.",
     "store_unavailable": "Nút này không thể truy cập kho tệp của nó.",
     "too_large": "Tệp đó quá lớn để thêm vào đây.",
     "unknown_cohort": "Đó không phải là nơi có thể lưu tệp. Hãy dùng Chỉ tôi, một gia đình hoặc một cộng đồng.",
@@ -6325,7 +6331,8 @@
     "bad_media_type": "Đó không phải là một loại tệp hợp lệ (type/subtype).",
     "bad_move_target": "Đó không phải là nơi tệp này có thể được di chuyển đến.",
     "declared_length_mismatch": "Kích thước tệp không khớp với kích thước đã khai báo. Không có gì được ghi; hãy gửi lại.",
-    "delegate_may_not_author": "người được ủy quyền không thể ghi, thay đổi hoặc rút lại một tệp: hàng dữ liệu được ký vào đồ thị như hành động của chính chủ sở hữu, và một ủy quyền dù đã kết thúc cũng không thể gỡ bỏ chữ ký đó"
+    "delegate_may_not_author": "người được ủy quyền không thể ghi, thay đổi hoặc rút lại một tệp: hàng dữ liệu được ký vào đồ thị như hành động của chính chủ sở hữu, và một ủy quyền dù đã kết thúc cũng không thể gỡ bỏ chữ ký đó",
+    "delegated_session": "Một phiên đăng nhập được ủy quyền không thể mở ổ đĩa hoặc ghi chú."
   },
   "notes": {
     "author_signer_unavailable": "Nút này hiện không thể ký với tư cách bạn, nên ghi chú đã không được ghi lại.",
@@ -6333,10 +6340,10 @@
     "listing_failed": "Nút này không thể đọc ghi chú của bạn.",
     "no_node_key": "Nút này không tìm thấy khóa của chính nó.",
     "not_found": "Đó không phải là một trong các ghi chú của bạn.",
-    "no_self_room": "Ghi chú tồn tại trong một phòng của riêng bạn. Hãy tạo một phòng riêng tư không có ai khác trước đã.",
-    "not_yours": "Chỉ người đã viết một ghi chú mới có thể chỉnh sửa nó.",
     "owner_session_required": "Đăng nhập với tư cách chủ sở hữu của nút này để sử dụng ghi chú của bạn.",
-    "delegate_may_not_author": "người được ủy quyền không thể ghi, thay đổi hoặc rút lại một ghi chú: ghi chú được ký vào đồ thị như lời của chính chủ sở hữu, và một ủy quyền dù đã kết thúc cũng không thể gỡ bỏ chữ ký đó"
+    "delegate_may_not_author": "người được ủy quyền không thể ghi, thay đổi hoặc rút lại một ghi chú: ghi chú được ký vào đồ thị như lời của chính chủ sở hữu, và một ủy quyền dù đã kết thúc cũng không thể gỡ bỏ chữ ký đó",
+    "no_self_room": "Ghi chú tồn tại trong một phòng của riêng bạn. Hãy tạo một phòng riêng tư không có ai khác trước đã.",
+    "not_yours": "Chỉ người đã viết một ghi chú mới có thể chỉnh sửa nó."
   },
   "self": {
     "author_signer_unavailable": "Không thể mở danh tính của bạn để ký thay đổi này.",
@@ -6792,6 +6799,8 @@
     "not_yours": "Chỉ người đã chia sẻ một tệp mới có thể rút lại nó.",
     "revision_awaits_persist": "Việc đổi tên, di chuyển hoặc thay thế một tệp chưa khả dụng."
   },
+  "call_room_has_no_key": "Cuộc gọi trong phòng công khai chờ kiểm duyệt.",
+  "files_chunked_not_served": "Tệp lớn hơn 1 MB chưa thể được gửi đi.",
   "config": {
     "set_awaits_persist": "Nút này chưa thể thay đổi cài đặt của nó.",
     "write_failed": "Nút này không thể lưu cài đặt đó."

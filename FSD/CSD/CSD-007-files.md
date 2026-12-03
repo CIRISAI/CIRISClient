@@ -558,18 +558,22 @@ reads the id from `error` when it is dotted. The `drive.*` ids are localized.
 
 Gate every line below on `"edition": 2` from `GET /v1/federation/conformance`,
 never on the server's version string; a 0.5.x node has no `edition` member and
-keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. In this tree the
-client does not do any of it yet: each difference is a code gap in §6.
+keeps every row of §3. Observed on a real 0.6 node, 2026-12-02. As of 2026-12-02
+the client does the first seven rows: `ClientDrive` (`api/DriveApi.kt`) reads the
+node's edition at each call and, on edition 2, calls the 0.6 routes and maps their
+answers onto the models the screen already reads (`models/drive/DriveV62.kt`), so
+the view models do not branch. Each row says how. Anything else the client does not
+do is a code gap in §6.
 
 | value | 0.6 |
 |---|---|
-| the listing, `GET /v1/drive` | there is no drive object. The answer is `{self_rooms, files, total}`, and a file is a `file:v1` row in a room |
-| one file, `GET /v1/files/{id}` | `name`, `format`, `size`, `sha256` and `data_base64`. The digest to check is `sha256` |
-| add to Just me, `POST /v1/files` with no `community_id` | founds the self room on the first write |
-| add to a room | `POST /v1/chat/{room}/files` |
-| a file over 1 MiB | 413 `files_chunked_not_served`, in English "Files larger than 1 MB can't be sent yet." Interim: CIRISServer#896 removes it |
-| where a write lands | there is no local tier, so a write is never "only on this device" |
-| notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008) |
+| the listing, `GET /v1/drive` | there is no drive object. The answer is `{self_rooms, files, total}`, and a file is a `file:v1` row in a room. The client reads it so (`readDriveV62`). A room's files are read with `GET /v1/chat/{room}/files` (`listRoomFilesV62`), and only its live rows are listed. 0.6 pages nothing, so asking for a next page answers an empty one without a request |
+| one file, `GET /v1/files/{id}` | `name`, `format`, `size`, `sha256` and `data_base64`. The digest to check is `sha256`. The client reads it so (`readFileV62`, `V62FileBytes.toOpened`) |
+| add to Just me, `POST /v1/files` with no `community_id` | founds the self room on the first write. The client sends it so: a Just me add names no room (`writeRoomFileV62` with no room), body `{name, format, data_base64}` |
+| add to a room | `POST /v1/chat/{room}/files`, same body. The client sends it so (`writeRoomFileV62`) |
+| a file over 1 MiB | 413 `files_chunked_not_served`, in English "Files larger than 1 MB can't be sent yet." Interim: CIRISServer#896 removes it. The bundle has the string under that id. The Files screen picks every file as a stream, so on edition 2 the client reads the file whole and sends one write; a file over the cap is refused on the device with the same id before anything is sent (`ClientDrive.writeFileStreamed`) |
+| where a write lands | there is no local tier, so a write is never "only on this device". The client maps a 201 to a write that crossed (`V62FileWritten.toWritten`), so the add line says "Added" and claims no reach |
+| notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008). The client reads it so: an answer that has `self_rooms` is decoded as `V62Notes` (`readNotes`) |
 | a body and a file in one message | server bug CIRISServer#922: the body is lost. Open, owner CIRISServer |
 | custody, media policy, rename, move, withdraw, the moderation acts | 0.6: pending (CIRISServer) |
 
@@ -664,44 +668,15 @@ holds these lines to the pinned `transitions.json` and `STATE_TABLE.tsv`.
 ```
 
 `chunked` is the model's state for a file above the inline cap. 0.6 does not
-serve it yet (413 `files_chunked_not_served`, §3.1); the client can still send one.
+serve it yet (413 `files_chunked_not_served`, §3.1). On edition 2 the client does
+not send one: `writeFileStreamed` refuses a file over the cap on the device with
+that id. On a 0.5.x node it still sends in chunks.
 
 Every place the code does not do what this card says. Each entry is checked
 against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
-- id: drive-listing-v2
-  card: 'on edition 2 GET /v1/drive answers {self_rooms, files, total}; there is no drive object'
-  code: 'DriveListing reads rooms and entries, which a 0.6 answer does not carry, so every 0.6 listing decodes as no files and is drawn as empty'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
-  open_until: 'self_rooms'
-- id: file-open-v2
-  card: 'on edition 2 GET /v1/files/{id} answers name, format, size, sha256 and data_base64'
-  code: 'OpenedFile requires bytes_base64 and reads content_digest, so a 0.6 file does not decode and the sheet says it could not be opened'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
-  open_until: 'data_base64'
-- id: room-write-route
-  card: 'on edition 2 a file is added to a room with POST /v1/chat/{room}/files; POST /v1/files with no community_id is Just me and founds the self room'
-  code: 'every add is POST /v1/files with cohort and room_id'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: 'v1/chat/[^"]*/files'
-- id: chunked-not-served
-  card: 'on edition 2 a file over 1 MiB is refused 413 files_chunked_not_served, drawn as "Files larger than 1 MB can''t be sent yet." (interim; CIRISServer#896 removes it)'
-  code: 'the bundle has no files_chunked_not_served, so the refusal is drawn as the node''s own English'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_until: 'files_chunked_not_served'
-- id: no-local-tier
-  card: 'on edition 2 there is no local tier, so a write is never said to be only on this device'
-  code: 'the add line says "only on this device" whenever crossed is false, on any edition, and FileWritten requires crossed'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
-  open_while: '!add\.result\.crossed -> localizedString\("mobile\.files_written_nobody"'
-- id: notes-listing-v2
-  card: 'on edition 2 GET /v1/notes answers {self_rooms, notes}, each note in the message shape'
-  code: 'NoteListing reads one room and notes with body and state'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
-  open_while: 'class NoteListing\(\s*val room: String'
-  owner: 'CSD-008 draws the notes; listed here because Files leaves them out'
 - id: second-add-loses-first
   card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
   code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
