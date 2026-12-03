@@ -1223,6 +1223,10 @@
     "install_upgrade_failed": "Pemutakhiran tidak dapat dimulai dari sini. Jalankan perintah di bawah ini.",
     "install_paste_command": "Untuk memutakhirkan instalasi ini, jalankan:",
     "install_python_location": "Lokasi Python",
+    "interact_paused_note": "Agen sedang berhenti sejenak. Pesan yang Anda kirim akan menunggu hingga Anda melanjutkannya. Memulai ulang agen juga akan melanjutkannya.",
+    "interact_pause_refused": "Agen tidak berhenti sejenak: {reason}",
+    "interact_resume_refused": "Agen tidak melanjutkan: {reason}",
+    "interact_runtime_unreadable": "Proses masuk ini tidak dapat melihat atau mengubah apakah agen sedang berhenti sejenak.",
     "claim_node_cohort_biosphere": "Semua makhluk hidup (biosfer)",
     "claim_node_cohort_federation": "Seluruh federasi (federasi)",
     "claim_node_cohort_more": "Lebih banyak opsi",
@@ -4609,6 +4613,7 @@
     "call_mute": "Bisukan",
     "call_unmute": "Aktifkan Suara",
     "call_leave": "Keluar",
+    "call_chat": "Obrolan",
     "call_video_unavailable_here": "Video belum tersedia di perangkat ini, sehingga ini adalah panggilan suara. Anda tetap akan melihat video orang lain jika dapat ditampilkan.",
     "call_someones_screen": "Layar {who}",
     "call_camera_off": "Kamera mati",
@@ -6102,14 +6107,14 @@
     "no_root": "root yang mana? path harus menyebutkan root_key_id yang ingin dicabut kepercayaannya",
     "bundle_unlabelled": "bundel ini diterbitkan sebelum baris trust-root membawa label tugasnya (trust:charter:v1); pada node ini, bundel tersebut akan terpasang sebagai tanpa charter sama sekali. Impor bundel dari final genesis (FSD/FINAL_GENESIS.md) sebagai gantinya. Tidak ada yang berubah pada node ini.",
     "bundle_not_in_force": "Node ini belum berjalan pada bundle yang dibawanya, sehingga tidak melayani satu pun di dalamnya.",
+    "not_a_serve_node": "node ini bukan serve node dari bundle yang dibawanya, sehingga tidak melayani baris transit apa pun",
+    "no_transit_row": "node ini belum menerbitkan baris rute bertanda tangan dengan pasangan transit KEX — node ini memerlukan rilis sealed-transport (edge v43+) yang menjalankan transportnya",
+    "store_unavailable": "node ini tidak dapat membaca baris rutenya sendiri",
     "genesis_unreadable": "Node ini tidak dapat membaca catatan genesisnya.",
     "import_refused": "Node ini tidak menerima pernyataan genesis tersebut.",
     "malformed_body": "Permintaan harus mencantumkan pernyataan genesis, masing-masing dalam base64.",
     "not_a_seat": "Node ini bukan kursi yang terhitung dalam genesis saat ini.",
-    "withdraw_failed": "Node ini tidak dapat mencabut penerimaannya atas akar kepercayaan tersebut.",
-    "not_a_serve_node": "node ini bukan serve node dari bundle yang dibawanya, sehingga tidak melayani baris transit apa pun",
-    "no_transit_row": "node ini belum menerbitkan baris rute bertanda tangan dengan pasangan transit KEX — node ini memerlukan rilis sealed-transport (edge v43+) yang menjalankan transportnya",
-    "store_unavailable": "node ini tidak dapat membaca baris rutenya sendiri"
+    "withdraw_failed": "Node ini tidak dapat mencabut penerimaannya atas akar kepercayaan tersebut."
   },
   "users_active": "Aktif",
   "users_api_role": "Peran API",
@@ -6177,6 +6182,7 @@
     "message_size": "Pesan tersebut terlalu panjang.",
     "room_keys_unavailable": "Node ini tidak memiliki kunci ruang saat ini.",
     "write_failed": "Pesan tersebut tidak dapat disimpan.",
+    "with_self": "Anda tidak dapat memulai obrolan dengan diri sendiri.",
     "state": {
       "ready": "Terenkripsi ujung ke ujung.",
       "awaiting_peer": "Menunggu mereka bergabung ke obrolan ini. Mereka akan melihat undangan Anda saat perangkat mereka melakukan sinkronisasi berikutnya, dan pesan Anda akan terkirim setelah mereka melakukannya.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Mereka adalah kontak, tetapi tidak ada perangkat mereka yang merespons. Pesan akan terkirim saat salah satu perangkat mereka kembali online.",
     "unresolvable": "Pengenal itu tidak dapat diresolusi menjadi kontak.",
     "not_a_contact": "Mereka bukan kontak di sini: tidak ada izin persetujuan aktif yang menyebut nama mereka.",
+    "not_reachable_without_code": "Identitas ini tidak dapat dijangkau tanpa kode.",
     "code_names_no_node": "Kode itu tidak menyebutkan perangkat yang dapat digunakan untuk menghubungi mereka. Minta mereka membagikan kode kontak yang menyertakan salah satu perangkat mereka.",
     "no_contact_record": "Mereka bukan salah satu kontak Anda di node ini."
   },
@@ -6792,6 +6799,8 @@
     "not_yours": "Hanya orang yang membagikan berkas yang dapat menariknya kembali.",
     "revision_awaits_persist": "Mengganti nama, memindahkan, atau mengganti berkas belum tersedia."
   },
+  "call_room_has_no_key": "Panggilan di ruang publik menunggu moderasi.",
+  "files_chunked_not_served": "Berkas yang lebih besar dari 1 MB belum dapat dikirim.",
   "config": {
     "set_awaits_persist": "Node ini belum dapat mengubah pengaturannya.",
     "write_failed": "Node ini tidak dapat menyimpan pengaturan tersebut."

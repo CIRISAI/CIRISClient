@@ -151,8 +151,12 @@ fun ChatScreen(
     roomFiles: ((roomId: String) -> ai.ciris.mobile.shared.viewmodels.FilesViewModel)? = null,
     /** Open the Moderation forms for an item's author in this room (CSD-065). Null leaves the items out. */
     onModerateItem: ((communityId: String, authorKeyId: String) -> Unit)? = null,
-    /** Start or join this room's call (CSD-134). Null on a node that does not declare calls. */
-    onCall: (() -> Unit)? = null,
+    /**
+     * Start or join this room's call (CSD-134), with the room's id as the node
+     * resolved it: a pair opened from a contact has only a derived id until then,
+     * and on 0.6 none at all. Null on a node that does not declare calls.
+     */
+    onCall: ((communityId: String) -> Unit)? = null,
 ) {
     val community by viewModel.community.collectAsState()
     val viewerDuties by viewModel.viewerDuties.collectAsState()
@@ -170,6 +174,7 @@ fun ChatScreen(
     val loading by viewModel.loading.collectAsState()
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
+    val inviteNotSent by viewModel.inviteNotSent.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
@@ -179,8 +184,9 @@ fun ChatScreen(
     // Every phase but OPEN clears when the OTHER side's row replicates, so
     // there is no retry button; the screen asks again on its own, and the
     // top bar's refresh asks now.
-    LaunchedEffect(joining, communityId) {
-        while (joining) {
+    val reinviting = !isRoom && inviteNotSent != null
+    LaunchedEffect(joining, reinviting, communityId) {
+        while (joining || reinviting) {
             delay(PAIR_RECHECK_MS)
             viewModel.recheck()
         }
@@ -264,10 +270,11 @@ fun ChatScreen(
                     }
                 },
                 actions = {
+                    val callRoom = community?.communityId.orEmpty()
                     if (onCall != null && community != null) {
                         TextButton(
-                            onClick = onCall,
-                            modifier = Modifier.testableClickable("btn_chat_call") { onCall() },
+                            onClick = { onCall(callRoom) },
+                            modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
                         ) { Text(localizedString("mobile.chat_call")) }
                     }
                     if (roomFiles != null && community != null) {
@@ -308,6 +315,25 @@ fun ChatScreen(
                 .consumeWindowInsets(paddingValues)
                 .composerImePadding(),
         ) {
+            // ── 0.6: the room exists but the other person was not invited ─────
+            inviteNotSent?.let { id ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testable("state_chat_invite_not_sent"),
+                ) {
+                    Text(
+                        localizedString(id),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+
             // ── The typed refusal ─────────────────────────────────────────────
             if (refusalReasonId != null || refusalDetail != null) {
                 Surface(
@@ -403,6 +429,13 @@ fun ChatScreen(
                                 SystemNoteRow(msg)
                                 return@items
                             }
+                            // A call's opening row has no words: it is a line in the
+                            // story, saying who started a call and when.
+                            if (msg.isCallRow) {
+                                CallNoteRow(msg)
+                                return@items
+                            }
+                            if (msg.isWordless) return@items
                             MessageRow(
                                 message = msg,
                                 detailsOpen = detailsFor == msg.attestationId,
@@ -794,6 +827,25 @@ private fun FileAddedRow(
 }
 
 @Composable
+private fun CallNoteRow(message: CegChatMessage) {
+    val who = if (message.mine) localizedString("mobile.chat_you")
+              else ai.ciris.mobile.shared.ceg.keyLabel(message.author ?: message.attestingKeyId)
+    val text = localizedString("mobile.call_notice", "who", who)
+    Row(
+        modifier = Modifier.fillMaxWidth().testable("note_chat_call.${message.attestationId}", text),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(0.86f).padding(vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
 private fun SystemNoteRow(message: CegChatMessage) {
     // localizedString is @Composable, so the lookup happens HERE and the pure
     // helper receives the result. Keeping chatEntryText free of Compose is what
@@ -1001,7 +1053,7 @@ private fun MessageRow(
                             localizedString(
                                 "mobile.chat_details_subjects",
                                 "ids",
-                                message.subjectKeyIds.joinToString(", ") { it.take(12) + "…" },
+                                message.subjectKeyIds.joinToString(", ") { ai.ciris.mobile.shared.ceg.keyLabel(it) },
                             ),
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,

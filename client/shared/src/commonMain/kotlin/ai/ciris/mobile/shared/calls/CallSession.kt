@@ -635,6 +635,19 @@ data class RelayAnswer(val relaying: Boolean, val relayingFor: Int, val serveSea
 enum class RelayAsk { ANSWERED, REFUSED, FAILED }
 
 /** The socket's text events (CSD-134 §3): one JSON object each, members as key ids only. */
+/** A frame budget the node sent as null (0.6: an audio-only call has no per-frame cap). */
+const val NO_FRAME_BUDGET: Int = Int.MAX_VALUE
+
+/**
+ * `frame_budget_bytes` as a number of bytes. JSON `null` is the node saying
+ * there is no per-frame cap ([NO_FRAME_BUDGET]); an absent or unreadable value
+ * is 0, the old reading, which holds frames until a `ready` names a budget.
+ */
+internal fun frameBudget(e: kotlinx.serialization.json.JsonElement?): Int = when {
+    e is kotlinx.serialization.json.JsonNull -> NO_FRAME_BUDGET
+    else -> (e as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+}
+
 sealed interface CallEvent {
     /** The node is ready for this device's frames, at this budget; sent again when the budget changes. */
     data class Ready(val frameBudgetBytes: Int, val fragmenting: Boolean = false) : CallEvent
@@ -744,9 +757,13 @@ sealed interface CallEvent {
             fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
             fun int(k: String) = str(k)?.toIntOrNull()
             return when (str("type")) {
-                "ready" -> (o["frame_budget_bytes"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.let {
-                    Ready(it, (o["fragmenting"] as? JsonPrimitive)?.contentOrNull == "true")
-                }
+                // 0.6 sends `frame_budget_bytes: null` on an audio-only join
+                // (`call_routes.rs` `frame_budget`): no per-frame cap, not "no
+                // ready". Dropping that frame left a voice call never ready.
+                "ready" -> if (o.containsKey("frame_budget_bytes")) Ready(
+                    frameBudget(o["frame_budget_bytes"]),
+                    (o["fragmenting"] as? JsonPrimitive)?.contentOrNull == "true",
+                ) else null
                 "attendee_joined" -> str("member")?.let { AttendeeJoined(it, str("stream_id"), str("person")) }
                 "attendee_left" -> str("member")?.let { AttendeeLeft(it, str("stream_id"), LeaveReason.of(str("left")), str("person")) }
                 "epoch_rolled" -> (o["epoch"] as? JsonPrimitive)?.longOrNull?.let { EpochRolled(it) }
@@ -843,7 +860,7 @@ data class CallJoinAnswer(
                 callId = str("call_id") ?: "",
                 streamId = str("stream_id") ?: "",
                 epoch = (o["epoch"] as? JsonPrimitive)?.longOrNull ?: 0,
-                frameBudgetBytes = (o["frame_budget_bytes"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+                frameBudgetBytes = frameBudget(o["frame_budget_bytes"]),
                 serviceTier = str("service_tier"),
                 attendees = attendees,
                 videoAllowed = (o["video_allowed"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull() ?: true,
@@ -881,6 +898,9 @@ interface CallTransport {
 
     /** POST …/call/relay `{relay}`: switch relaying live. A node without the route refuses by name. */
     suspend fun setRelay(room: String, relay: Boolean): RelayAnswer = throw CallRefusal(RELAY_UNAVAILABLE)
+
+    /** POST …/call/stats (CIRISServer 0.6): what this device measured. A transport without it says so. */
+    suspend fun postStats(room: String, stats: CallStats): StatsAnswer = StatsAnswer.NOT_SERVED
 
     /** Leave, saying why: the node passes `backgrounded` on to the others (CSD-134). */
     suspend fun leave(room: String, reason: LeaveReason) = leave(room)

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 790572 distinct states with this model; TLC
+   The Python explorer reaches 1438428 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -29,10 +29,12 @@ Set_screen_room(s) == [s EXCEPT !.l_screen = "room"]
 Set_shared_live(s) == [s EXCEPT !.l_shared = "live"]
 Set_shared_none(s) == [s EXCEPT !.l_shared = "none"]
 Set_shared_refused(s) == [s EXCEPT !.l_shared = "refused"]
+Toggle_chat_open(s) == [s EXCEPT !.l_chat_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_licence(s) == [s EXCEPT !.l_licence = IF @ = "true" THEN "false" ELSE "true"]
 Drop_access(s) == [s EXCEPT !.r_access = "idle", !.c_access_step = "-", !.c_access_device = "-", !.q_access_kind = "-"]
 Drop_alert(s) == [s EXCEPT !.l_alert = "ring"]
 Drop_call(s) == [s EXCEPT !.r_call = "idle", !.c_call_phase = "-", !.c_call_refusal = "-", !.c_call_left = "-", !.c_call_rung = "-", !.c_call_no_answer = "-", !.c_call_tiles = "-", !.c_call_line = "-", !.q_call_kind = "-", !.q_call_alert = "-"]
+Drop_chat_open(s) == [s EXCEPT !.l_chat_open = "false"]
 Drop_choosing(s) == [s EXCEPT !.l_choosing = "false"]
 Drop_h264(s) == [s EXCEPT !.r_h264 = "idle", !.c_h264_got = "-"]
 Drop_kind(s) == [s EXCEPT !.l_kind = "voice"]
@@ -52,9 +54,10 @@ Norm(s) ==
         n3 == IF (n2.l_screen = "call") THEN n2 ELSE Drop_licence(n2)
         n4 == IF ((((((n3.l_screen = "call") /\ (n3.r_access = "ok")) /\ (n3.c_access_step = "ready")) /\ (n3.r_call = "ok")) /\ (n3.c_call_phase = "in_call")) /\ (n3.c_call_line # "video_limited")) THEN n3 ELSE Drop_shared(n3)
         n5 == IF (((((((n4.l_screen = "call") /\ (n4.r_access = "ok")) /\ (n4.c_access_step = "ready")) /\ (n4.r_call = "ok")) /\ (n4.c_call_phase = "in_call")) /\ (n4.c_call_line # "video_limited")) /\ (n4.l_shared # "live")) THEN n4 ELSE Drop_choosing(n4)
-        n6 == IF (((n5.l_screen = "call") /\ (n5.r_access = "idle")) /\ (n5.r_call = "idle")) \/ n5.sheet # "start" THEN n5 ELSE Close(n5)
-        n7 == IF (((((n6.l_screen = "call") /\ (n6.r_access = "ok")) /\ (n6.c_access_step = "ready")) /\ (n6.r_call = "ok")) /\ (((n6.c_call_phase = "left") /\ (n6.c_call_left # "final")) \/ ((n6.c_call_phase = "in_call") /\ (n6.c_call_line = "stranded")))) \/ n6.sheet # "rejoin" THEN n6 ELSE Close(n6)
-    IN  n7
+        n6 == IF (((((n5.l_screen = "call") /\ (n5.r_access = "ok")) /\ (n5.c_access_step = "ready")) /\ (n5.r_call = "ok")) /\ (n5.c_call_phase = "in_call")) THEN n5 ELSE Drop_chat_open(n5)
+        n7 == IF (((n6.l_screen = "call") /\ (n6.r_access = "idle")) /\ (n6.r_call = "idle")) \/ n6.sheet # "start" THEN n6 ELSE Close(n6)
+        n8 == IF (((((n7.l_screen = "call") /\ (n7.r_access = "ok")) /\ (n7.c_access_step = "ready")) /\ (n7.r_call = "ok")) /\ (((n7.c_call_phase = "left") /\ (n7.c_call_left # "final")) \/ ((n7.c_call_phase = "in_call") /\ (n7.c_call_line = "stranded")))) \/ n7.sheet # "rejoin" THEN n7 ELSE Close(n7)
+    IN  n8
 
 Init == st \in {
         [x_window |-> window0,
@@ -64,6 +67,7 @@ Init == st \in {
          l_licence |-> "false",
          l_shared |-> "none",
          l_choosing |-> "false",
+         l_chat_open |-> "false",
          r_reach |-> "idle",
          c_reach_members |-> "-",
          r_access |-> "idle",
@@ -190,6 +194,12 @@ Press_mute ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_chat ==
+    /\ st.sheet = "none"
+    /\ (((((st.l_screen = "call") /\ (st.r_access = "ok")) /\ (st.c_access_step = "ready")) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Toggle_chat_open(st)}}
+
 Press_leave ==
     /\ st.sheet = "none"
     /\ (((((st.l_screen = "call") /\ (st.r_access = "ok")) /\ (st.c_access_step = "ready")) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call"))
@@ -251,6 +261,7 @@ Next ==
     \/ Press_rejoin_stranded
     \/ Press_camera
     \/ Press_mute
+    \/ Press_chat
     \/ Press_leave
     \/ Press_share
     \/ Press_share_pick

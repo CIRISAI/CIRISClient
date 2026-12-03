@@ -26,7 +26,22 @@ data class NodeCodeShareResponse(
     val keyId: String,
     @SerialName("alias_hint")
     val aliasHint: String? = null,
-)
+    /**
+     * 0.6 (CIRISServer 844c0a74): [code] stays the V1 CLAIM handle, which a
+     * 0.6 node refuses for adding a contact; this is the node's CIRIS-V4
+     * contact code. Null when the node's mesh is not up, with
+     * [contactCodeUnavailable] saying why. Absent on 0.5.
+     */
+    @SerialName("contact_code")
+    val contactCode: String? = null,
+    @SerialName("contact_qr_payload")
+    val contactQrPayload: String? = null,
+    @SerialName("contact_code_unavailable")
+    val contactCodeUnavailable: String? = null,
+) {
+    /** The code to hand someone who wants to add this node as a contact. */
+    val shareCode: String get() = contactCode?.takeIf { it.isNotBlank() } ?: code
+}
 
 /**
  * Request body for ``POST /v1/system/peers/add-from-code``.

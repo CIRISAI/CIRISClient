@@ -1269,6 +1269,10 @@
     "install_upgrade_failed": "Die Aktualisierung konnte von hier aus nicht gestartet werden. Führen Sie stattdessen den untenstehenden Befehl aus.",
     "install_paste_command": "Um diese Installation zu aktualisieren, führen Sie aus:",
     "install_python_location": "Python-Standort",
+    "interact_paused_note": "Der Agent ist pausiert. Nachrichten, die Sie senden, warten, bis Sie ihn fortsetzen. Ein Neustart des Agenten setzt ihn ebenfalls fort.",
+    "interact_pause_refused": "Der Agent hat nicht pausiert: {reason}",
+    "interact_resume_refused": "Der Agent hat nicht fortgesetzt: {reason}",
+    "interact_runtime_unreadable": "Diese Anmeldung kann nicht sehen oder ändern, ob der Agent pausiert ist.",
     "contact_requests_accepted": "Sie sind jetzt Kontakte.",
     "contact_requests_accept_pending": "Angenommen, aber dieser Knoten wartet noch auf den Schlüssel dieser Person. Sie erscheint als Kontakt, sobald er eintrifft.",
     "contact_requests_ignored_notice": "Ignoriert. Diese Person wird nicht informiert.",
@@ -2858,6 +2862,7 @@
     "call_mute": "Stummschalten",
     "call_unmute": "Stummschaltung aufheben",
     "call_leave": "Verlassen",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "Video ist auf diesem Gerät noch nicht verfügbar, daher ist dies ein Sprachanruf. Sie sehen weiterhin das Video der anderen, sofern es angezeigt werden kann.",
     "call_someones_screen": "Bildschirm von {who}",
     "call_camera_off": "Kamera aus",
@@ -6102,14 +6107,14 @@
     "no_root": "Welcher Root? Der Pfad muss die root_key_id angeben, deren Vertrauen entzogen werden soll",
     "bundle_unlabelled": "Dieses Bundle wurde ausgestellt, bevor die Vertrauenswurzel-Zeilen ihre Aufgabenkennzeichnungen trugen (trust:charter:v1); auf diesem Knoten würde es als gar keine Charta installiert werden. Importieren Sie stattdessen ein Bundle aus der finalen Genesis (FSD/FINAL_GENESIS.md). Auf diesem Knoten wurde nichts geändert.",
     "bundle_not_in_force": "Dieser Knoten läuft noch nicht auf dem Bundle, das er trägt, daher stellt er keines bereit.",
+    "not_a_serve_node": "Dieser Knoten ist kein Serve-Knoten des Bundles, das er trägt, daher stellt er keine Transit-Zeile bereit",
+    "no_transit_row": "Dieser Knoten hat noch keine signierte Routen-Zeile mit einem Transit-KEX-Paar veröffentlicht — er benötigt ein Sealed-Transport-Release (Edge v43+), das seinen Transport ausführt",
+    "store_unavailable": "Dieser Knoten konnte seine eigenen Routen-Zeilen nicht lesen",
     "genesis_unreadable": "Dieser Knoten konnte seine Genesis-Aufzeichnungen nicht lesen.",
     "import_refused": "Dieser Knoten hat diese Genesis-Erklärungen nicht akzeptiert.",
     "malformed_body": "Die Anfrage muss die Genesis-Erklärungen auflisten, jede in Base64.",
     "not_a_seat": "Dieser Knoten ist kein gezählter Sitz in der aktuellen Genesis.",
-    "withdraw_failed": "Dieser Knoten konnte seine Annahme dieser Vertrauenswurzel nicht zurückziehen.",
-    "not_a_serve_node": "Dieser Knoten ist kein Serve-Knoten des Bundles, das er trägt, daher stellt er keine Transit-Zeile bereit",
-    "no_transit_row": "Dieser Knoten hat noch keine signierte Routen-Zeile mit einem Transit-KEX-Paar veröffentlicht — er benötigt ein Sealed-Transport-Release (Edge v43+), das seinen Transport ausführt",
-    "store_unavailable": "Dieser Knoten konnte seine eigenen Routen-Zeilen nicht lesen"
+    "withdraw_failed": "Dieser Knoten konnte seine Annahme dieser Vertrauenswurzel nicht zurückziehen."
   },
   "users_active": "Aktiv",
   "users_api_role": "API-Rolle",
@@ -6177,6 +6182,7 @@
     "message_size": "Diese Nachricht ist zu lang.",
     "room_keys_unavailable": "Dieser Knoten hat derzeit keine Raumschlüssel.",
     "write_failed": "Die Nachricht konnte nicht gespeichert werden.",
+    "with_self": "Sie können keinen Chat mit sich selbst starten.",
     "state": {
       "ready": "Ende-zu-Ende-verschlüsselt.",
       "awaiting_peer": "Warten darauf, dass die andere Person diesem Chat beitritt. Sie sieht Ihre Einladung, sobald ihr Gerät das nächste Mal synchronisiert, und Ihre Nachrichten werden gesendet, sobald sie beigetreten ist.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Die Person ist ein Kontakt, aber keines ihrer Geräte hat geantwortet. Nachrichten werden zugestellt, sobald eines ihrer Geräte wieder online ist.",
     "unresolvable": "Diese Kennung lässt sich keinem Kontakt zuordnen.",
     "not_a_contact": "Diese Person ist hier kein Kontakt: Keine aktive Einwilligung nennt sie.",
+    "not_reachable_without_code": "Diese Identität ist ohne einen Code nicht erreichbar.",
     "code_names_no_node": "Dieser Code benennt kein Gerät, über das diese Person erreichbar ist. Bitten Sie sie, einen Kontaktcode zu teilen, der eines ihrer Geräte enthält.",
     "no_contact_record": "Diese Person gehört auf diesem Knoten nicht zu Ihren Kontakten."
   },
@@ -6306,7 +6313,6 @@
     "image_too_large": "Dieses Bild ist zu groß, als dass der Knoten eine Vorschau erstellen könnte.",
     "image_undecodable": "Der Knoten konnte dieses Bild nicht lesen, um eine Vorschau zu erstellen.",
     "unknown_rendition": "Die App hat eine Art von Vorschau angefordert, die der Knoten nicht erstellt.",
-    "delegated_session": "Eine delegierte Anmeldung kann das Laufwerk oder die Notizen nicht öffnen.",
     "store_unavailable": "Dieser Knoten konnte seinen Dateispeicher nicht erreichen.",
     "too_large": "Diese Datei ist zu groß, um hier hinzugefügt zu werden.",
     "unknown_cohort": "Das ist kein Ort, an dem Dateien abgelegt werden können. Verwenden Sie Nur ich, eine Familie oder eine Community.",
@@ -6325,7 +6331,8 @@
     "format_mismatch": "Die Datei entspricht nicht dem angegebenen Dateityp, daher wurde sie nicht hinzugefügt.",
     "not_author": "Nur der Autor kann eine Datei ändern oder zurückziehen. Eine Datei, die Sie auf einem anderen Ihrer Geräte geschrieben haben, wird von jenem Gerät aus geändert.",
     "range_not_satisfiable": "Der angeforderte Bereich liegt außerhalb dieser Datei.",
-    "same_room": "die Datei ist bereits in jenem Raum — zum Verschieben braucht es einen anderen Raum"
+    "same_room": "die Datei ist bereits in jenem Raum — zum Verschieben braucht es einen anderen Raum",
+    "delegated_session": "Eine delegierte Anmeldung kann das Laufwerk oder die Notizen nicht öffnen."
   },
   "notes": {
     "author_signer_unavailable": "Dieser Knoten kann derzeit nicht als Sie signieren, daher wurde die Notiz nicht geschrieben.",
@@ -6792,6 +6799,8 @@
     "not_yours": "Nur die Person, die eine Datei geteilt hat, kann sie zurückziehen.",
     "revision_awaits_persist": "Das Umbenennen, Verschieben oder Ersetzen einer Datei ist noch nicht verfügbar."
   },
+  "call_room_has_no_key": "Anrufe in öffentlichen Räumen warten auf Moderation.",
+  "files_chunked_not_served": "Dateien, die größer als 1 MB sind, können noch nicht gesendet werden.",
   "config": {
     "set_awaits_persist": "Dieser Knoten kann seine Einstellungen noch nicht ändern.",
     "write_failed": "Dieser Knoten konnte diese Einstellung nicht speichern."

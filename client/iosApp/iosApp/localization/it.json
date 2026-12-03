@@ -1202,6 +1202,10 @@
     "install_upgrade_failed": "Non è stato possibile avviare l'aggiornamento da qui. Esegui invece il comando seguente.",
     "install_paste_command": "Per aggiornare questa installazione, esegui:",
     "install_python_location": "Posizione di Python",
+    "interact_paused_note": "L'agente è in pausa. I messaggi che invii restano in attesa finché non lo riprendi. Anche riavviare l'agente lo riprende.",
+    "interact_pause_refused": "L'agente non si è messo in pausa: {reason}",
+    "interact_resume_refused": "L'agente non ha ripreso: {reason}",
+    "interact_runtime_unreadable": "Questo accesso non può vedere né modificare se l'agente è in pausa.",
     "contact_requests_heading": "Vuole connettersi",
     "contact_requests_title_named": "{label} (nome scelto da sé) vuole connettersi",
     "contact_requests_title_someone": "Qualcuno vuole connettersi",
@@ -4588,6 +4592,7 @@
     "call_mute": "Silenzia",
     "call_unmute": "Riattiva audio",
     "call_leave": "Esci",
+    "call_chat": "Chat",
     "call_video_unavailable_here": "Il video non è ancora disponibile su questo dispositivo, quindi questa sarà una chiamata vocale. Potrai comunque vedere il video degli altri dove può essere mostrato.",
     "call_someones_screen": "Schermo di {who}",
     "call_camera_off": "Fotocamera spenta",
@@ -6102,14 +6107,14 @@
     "no_root": "quale root? il percorso deve specificare il root_key_id di cui revocare la fiducia",
     "bundle_unlabelled": "questo bundle è stato emesso prima che le righe trust-root portassero le loro etichette funzionali (trust:charter:v1); su questo nodo si installerebbe come se non ci fosse alcuno statuto. Importa invece un bundle dalla genesi finale (FSD/FINAL_GENESIS.md). Nulla è cambiato su questo nodo.",
     "bundle_not_in_force": "Questo nodo non è ancora in esecuzione sul bundle che contiene, quindi non ne serve alcuno.",
+    "not_a_serve_node": "questo nodo non è un nodo serve del bundle che contiene, quindi non serve alcuna riga di transito",
+    "no_transit_row": "questo nodo non ha ancora pubblicato alcuna riga di instradamento firmata con una coppia KEX di transito — necessita di una release di trasporto sigillato (edge v43+) in esecuzione sul proprio trasporto",
+    "store_unavailable": "questo nodo non è riuscito a leggere le proprie righe di instradamento",
     "genesis_unreadable": "Questo nodo non è riuscito a leggere i suoi record di genesi.",
     "import_refused": "Questo nodo non ha accettato quelle dichiarazioni di genesi.",
     "malformed_body": "La richiesta deve elencare le dichiarazioni di genesi, ciascuna in base64.",
     "not_a_seat": "Questo nodo non è un seggio conteggiato nella genesi attuale.",
-    "withdraw_failed": "Questo nodo non è riuscito a ritirare la propria accettazione di quella radice di fiducia.",
-    "not_a_serve_node": "questo nodo non è un nodo serve del bundle che contiene, quindi non serve alcuna riga di transito",
-    "no_transit_row": "questo nodo non ha ancora pubblicato alcuna riga di instradamento firmata con una coppia KEX di transito — necessita di una release di trasporto sigillato (edge v43+) in esecuzione sul proprio trasporto",
-    "store_unavailable": "questo nodo non è riuscito a leggere le proprie righe di instradamento"
+    "withdraw_failed": "Questo nodo non è riuscito a ritirare la propria accettazione di quella radice di fiducia."
   },
   "users_active": "Attivi",
   "users_api_role": "Ruolo API",
@@ -6177,6 +6182,7 @@
     "message_size": "Quel messaggio è troppo lungo.",
     "room_keys_unavailable": "Questo nodo non ha chiavi di stanza in questo momento.",
     "write_failed": "Non è stato possibile salvare il messaggio.",
+    "with_self": "Non puoi avviare una chat con te stesso.",
     "state": {
       "ready": "Crittografia end-to-end.",
       "awaiting_peer": "In attesa che si unisca a questa chat. Vedrà il tuo invito quando il suo dispositivo si sincronizzerà la prossima volta, e i tuoi messaggi verranno inviati non appena lo farà.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Sono un tuo contatto, ma nessuno dei loro dispositivi ha risposto. I messaggi arrivano quando uno dei loro dispositivi torna online.",
     "unresolvable": "Quell'identificatore non corrisponde a nessun contatto.",
     "not_a_contact": "Non è un contatto qui: nessun consenso concesso attivo lo nomina.",
+    "not_reachable_without_code": "Questa identità non è raggiungibile senza un codice.",
     "code_names_no_node": "Quel codice non indica alcun dispositivo su cui raggiungerli. Chiedi loro di condividere un codice di contatto che includa uno dei loro dispositivi.",
     "no_contact_record": "Non sono tra i tuoi contatti su questo nodo."
   },
@@ -6792,6 +6799,8 @@
     "not_yours": "Solo la persona che ha condiviso un file può ritirarlo.",
     "revision_awaits_persist": "Rinominare, spostare o sostituire un file non è ancora disponibile."
   },
+  "call_room_has_no_key": "Le chiamate nelle stanze pubbliche attendono la moderazione.",
+  "files_chunked_not_served": "I file più grandi di 1 MB non possono ancora essere inviati.",
   "config": {
     "set_awaits_persist": "Questo nodo non può ancora modificare le sue impostazioni.",
     "write_failed": "Questo nodo non è riuscito a salvare quell'impostazione."

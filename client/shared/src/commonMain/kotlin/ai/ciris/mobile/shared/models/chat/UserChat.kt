@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.models.chat
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 
 /**
  * **User-to-user chat — the CEG object model, not a message model.**
@@ -65,7 +67,14 @@ data class CegChatMessage(
      */
     @SerialName("viewer_ops")
     val viewerOps: List<String>? = null,
+    /**
+     * Empty for a row that has no words. 0.6 sends `"body": null` for one (a
+     * call's `chat:call:v1` row), and one such row must not cost the transcript.
+     */
+    @Serializable(with = NullAsEmptyString::class)
     val body: String = "",
+    /** The row's dimension where the node sends it (0.6): `chat:call:v1` is a call opening, not a message. */
+    val dimension: String? = null,
     @SerialName("content_type")
     val contentType: String = "text/plain",
     /** RFC3339. The transcript is ordered by this, ascending (OLDEST FIRST). */
@@ -179,6 +188,19 @@ data class CegChatMessage(
     /** A system note or an error — rendered in the transcript, never as a bubble. */
     val isSystemEntry: Boolean get() = kind == KIND_SYSTEM || kind == KIND_ERROR
 
+    /** The row a call's opener writes (CSD-134): shown as a line saying who started a call. */
+    val isCallRow: Boolean get() = dimension == DIMENSION_CALL
+
+    /**
+     * A live row this build has nothing to show for: no words, and it is not a
+     * call, a file, or a row that did not open. 0.6 sends these for a reaction
+     * and for any inner kind the node does not render yet (CIRISServer,
+     * 2026-12-02). It is left out of the transcript, never drawn as an empty bubble.
+     */
+    val isWordless: Boolean get() = !isSystemEntry && !isCallRow && body.isEmpty() &&
+        status == STATUS_LIVE && unopenedReason == null && attachment == null &&
+        dimension != null && dimension != DIMENSION_FILE
+
     /**
      * Show a moderator indicator?
      *
@@ -207,6 +229,8 @@ data class CegChatMessage(
     companion object {
         const val KIND_MESSAGE = "message"
         const val KIND_SYSTEM = "system"
+        const val DIMENSION_CALL = "chat:call:v1"
+        const val DIMENSION_FILE = "file:v1"
         const val KIND_ERROR = "error"
         const val AUTHOR_KIND_PERSON = "person"
         const val AUTHOR_KIND_AGENT = "agent"
@@ -296,6 +320,13 @@ data class ChatCommunity(
     /** The invitation's id (`membership:proposal:v1`), when there is one. */
     @SerialName("proposal_id")
     val proposalId: String? = null,
+    /**
+     * 0.6 (CIRISServer d05e8183): why the invitation did not leave, or null
+     * when it did. The room exists either way, but until this clears the
+     * other person has not been invited and will not see a message.
+     */
+    @SerialName("invitation_refused")
+    val invitationRefused: InvitationRefused? = null,
 ) {
     companion object {
         const val STATE_OPEN = "open"
@@ -367,7 +398,7 @@ const val PAIR_ROOM_PREFIX = "chat:pair:v1:"
  * by the proposer.
  */
 val ai.ciris.mobile.shared.models.federation.InviteInbox.pairRooms: List<ai.ciris.mobile.shared.models.federation.InboxInvite>
-    get() = invites.filter { it.isPairRoom && it.groupId.startsWith(PAIR_ROOM_PREFIX) }
+    get() = invites.filter { !it.superseded && it.isPairRoom && (it.groupId.startsWith(PAIR_ROOM_PREFIX) || !it.chatWith.isNullOrBlank()) }
 
 /** ``GET /v1/chat/{community_id}/messages`` → the transcript, OLDEST FIRST. */
 @Serializable
@@ -440,3 +471,18 @@ data class SendChatMessageResult(
     val cohortScope: String = CegChatMessage.COHORT_SCOPE_COMMUNITY,
     val message: CegChatMessage? = null,
 )
+
+/** `invitation_refused` on a 0.6 `POST /v1/chat` answer. */
+@Serializable
+data class InvitationRefused(
+    @SerialName("reason_id") val reasonId: String? = null,
+    val error: String? = null,
+)
+
+/** A JSON `null` read as the empty string, for a text member a node may send as null. */
+object NullAsEmptyString : kotlinx.serialization.KSerializer<String> {
+    private val inner: kotlinx.serialization.KSerializer<String?> = String.serializer().nullable
+    override val descriptor = inner.descriptor
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): String = inner.deserialize(decoder).orEmpty()
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: String) = inner.serialize(encoder, value)
+}

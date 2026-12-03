@@ -2014,6 +2014,81 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    // ── Files on an edition-2 node (CIRISServer 0.6, rev 17 / REV9 §2.3) ──────
+    //
+    // 0.6 has no drive object: a file is a `file:v1` row in a room, its bytes
+    // one blob at the row's digest, at most 1 MiB (`files_chunked_not_served`
+    // past that). `ClientDrive` maps these onto the 0.5 models when the node
+    // reports `edition: 2`; nothing else calls them. None of these bodies is
+    // wrapped in `data`.
+
+    /** `GET /v1/drive` on 0.6: the person's self rooms and their live file rows. */
+    suspend fun readDriveV62(nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62Drive =
+        getV62("readDriveV62", "$nodeUrl/v1/drive", ai.ciris.mobile.shared.models.drive.V62Drive.serializer())
+
+    /** `GET /v1/chat/{room}/files`: the room's file rows, live or not. */
+    suspend fun listRoomFilesV62(roomId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62RoomFiles =
+        getV62("listRoomFilesV62", "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files",
+            ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
+
+    /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
+    suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
+        getV62("readFileV62", "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}",
+            ai.ciris.mobile.shared.models.drive.V62FileBytes.serializer())
+
+    /**
+     * `POST /v1/chat/{room}/files {name, format, data_base64}` → 201, or, with
+     * [roomId] null, `POST /v1/files` with no `community_id`: the person's self
+     * room, which the node founds on the first write (CIRISServer ec8ba2e1).
+     */
+    suspend fun writeRoomFileV62(
+        roomId: String?,
+        name: String,
+        format: String,
+        dataBase64: String,
+        nodeUrl: String,
+    ): ai.ciris.mobile.shared.models.drive.V62FileWritten {
+        val method = "writeRoomFileV62"
+        val url = if (roomId == null) "$nodeUrl/v1/files" else "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files"
+        logInfo(method, "POST $url name=${name.take(40)} format=$format b64=${dataBase64.length}")
+        val client = federationHttpClient()
+        return try {
+            val response = client.post(url) {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject {
+                    put("name", JsonPrimitive(name))
+                    put("format", JsonPrimitive(format))
+                    put("data_base64", JsonPrimitive(dataBase64))
+                }.toString())
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.drive.V62FileWritten.serializer(), raw)
+        } catch (e: Exception) {
+            logException(method, e, "room=$roomId")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    private suspend fun <T> getV62(method: String, url: String, serializer: kotlinx.serialization.KSerializer<T>): T {
+        logInfo(method, "GET $url")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get(url) { authHeader()?.let { header("Authorization", it) } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            jsonConfig.decodeFromString(serializer, raw)
+        } catch (e: Exception) {
+            logException(method, e, "url=$url")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
     /**
      * `GET /v1/files/{id}/custody?cohort=…&room_id=…` (CSD-107): which of the
      * person's devices the file is on. The per-file query every drive route
@@ -2359,6 +2434,29 @@ class CIRISApiClient internal constructor(
             }
         }
 
+        // Never throws: a measurement that does not reach the node costs nothing but its log line.
+        override suspend fun postStats(
+            room: String,
+            stats: ai.ciris.mobile.shared.calls.CallStats,
+        ): ai.ciris.mobile.shared.calls.StatsAnswer {
+            val client = federationHttpClient()
+            return try {
+                val response = client.post("$nodeUrl${callPath(room)}/stats") {
+                    authHeader()?.let { header("Authorization", it) }
+                    contentType(ContentType.Application.Json)
+                    setBody(stats.toJson().toString())
+                }
+                ai.ciris.mobile.shared.calls.StatsAnswer.of(response.status.value)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logInfo("callStats", "not sent: ${e::class.simpleName}")
+                ai.ciris.mobile.shared.calls.StatsAnswer.FAILED
+            } finally {
+                client.close()
+            }
+        }
+
         override suspend fun setRelay(room: String, relay: Boolean): ai.ciris.mobile.shared.calls.RelayAnswer {
             val method = "setCallRelay"
             logInfo(method, "POST $nodeUrl${callPath(room)}/relay relay=$relay")
@@ -2432,7 +2530,7 @@ class CIRISApiClient internal constructor(
                 shareTicket = (o["frames_ticket"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
                 return ai.ciris.mobile.shared.calls.CallShareAnswer(
                     streamId = (o["stream_id"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: "",
-                    frameBudgetBytes = (o["frame_budget_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+                    frameBudgetBytes = ai.ciris.mobile.shared.calls.frameBudget(o["frame_budget_bytes"]),
                 )
             } finally {
                 client.close()
@@ -2517,7 +2615,13 @@ class CIRISApiClient internal constructor(
             val response = client.get("$nodeUrl/v1/notes") { authHeader()?.let { header("Authorization", it) } }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
-            jsonConfig.decodeFromString(NoteListing.serializer(), raw)
+            // 0.6 answers `{self_rooms, notes, total}` with each note in the
+            // chat message shape (CIRISServer `communities.rs` `read_notes`).
+            if (raw.contains("\"self_rooms\"")) {
+                jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.drive.V62Notes.serializer(), raw).toListing()
+            } else {
+                jsonConfig.decodeFromString(NoteListing.serializer(), raw)
+            }
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e

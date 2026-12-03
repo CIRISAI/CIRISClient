@@ -187,12 +187,20 @@ laws:
    `input_message`).
 3. **There is no 0.6 agent to check it against**: Interact on 0.6 is
    **0.6: pending (CIRISAgent)** (§2.3).
+4. **The runtime note is not a StateBlock yet.** The model draws the runtime
+   read as a block that is always present and is `error` when the read fails
+   (L3). The code draws `state_interact_runtime` only while there is a sentence
+   to say (paused, cannot be read, or a refusal), and after a read that fails
+   for any reason but a 403 it keeps the last state it had, on purpose (§2.3:
+   a brake must not vanish because one request timed out). Whether CSD/5 gets
+   a way to say "the last answer stands" or the screen draws the failed read
+   is open. Who decides: CIRISClient (Eric), before this card adopts.
 
 The model below was explored on a copy with the fences renamed; §5 has the count.
 Sending to the agent puts no row on a node: `POST /v1/agent/interact` is the
 agent's own channel, so the write is `row: null` and takes one step. The
-emergency stop is `row: null` as well, and takes one step by Eric's ruling
-(§2.3). The status bar's instruments (credits, wallet, trust shield, node
+stop is a pause; it and the resume are `row: null` as well, and each takes one
+step by Eric's ruling (§2.3). The status bar's instruments (credits, wallet, trust shield, node
 switcher, the cell visualisation) are other cards' reads (§3, second table) and
 are not followed, except the billing sign-in banner, whose tag carries this
 screen's surface id.
@@ -207,6 +215,8 @@ local:
   shed:          {type: enum, values: [none, gave_up]}
   # A send that never arrived, drawn as an ERROR row in the transcript (MessageType.ERROR, msg_error_<n>).
   send_failed:   {type: bool}
+  # A pause or resume the agent declined, drawn with the agent's own reason (RuntimeRefusal).
+  runtime_refused: {type: enum, values: [none, pause, resume]}
 reads:
   history:
     of: []
@@ -218,13 +228,25 @@ reads:
     carries:
       # GET /v1/api/billing/credits says the billing credential needs a fresh sign-in (BillingCredentialBanner).
       signin: {type: bool}
+  runtime:
+    of: []
+    carries:
+      # POST /v1/system/runtime/state says `processor_state: paused`. Anything else reads as running (RuntimeHold.of).
+      paused:    {type: bool}
+      # The read answered 403: this sign-in may not read or change the runtime (RuntimeHold.UNREADABLE).
+      forbidden: {type: bool}
+    where:
+      - "not runtime.forbidden or not runtime.paused"
 writes:
   # The agent's own channel, not a CEG row: no row, one step.
   send:           {sends: [input, attached], row: null, confirm: false}
-  # POST /v1/system/shutdown (the GRACEFUL route; §3). No row. Open question: confirmed or not.
-  emergency_stop: {sends: [], row: null, confirm: false}
+  # POST /v1/system/runtime/pause and /resume (§2.3). Neither writes a row. One step each (Eric, 2026-12-02).
+  pause:          {sends: [], row: null, confirm: false}
+  resume:         {sends: [], row: null, confirm: false}
 defs:
   populated: "history = ok and history.any"
+  runtime_paused: "runtime = ok and runtime.paused"
+  runtime_closed: "runtime = ok and runtime.forbidden"
 ```
 
 ```yaml csd5-draft:view
@@ -249,6 +271,18 @@ instances:
   - {id: attachment_policy, primitive: FieldRow, was: interact_attachment_policy}
   - {id: shed, primitive: FieldRow, present: "shed = gave_up", was: chat_shed_notice}
   - {id: timeline, primitive: CardShell, present: timeline_open}
+  # The agent's runtime (§2.3). `refused` is the cannot-read state: a 403.
+  - id: runtime
+    primitive: StateBlock
+    of: runtime
+    states:
+      idle:      "runtime = idle"
+      loading:   "runtime = pending"
+      error:     "runtime = failed"
+      refused:   runtime_closed
+      populated: "runtime = ok and not runtime.forbidden"
+  # The agent's reason for a pause or resume it declined. The code draws it in the runtime note's own tag.
+  - {id: runtime_refusal, primitive: FieldRow, present: "runtime_refused != none", was: state_interact_runtime}
 ```
 
 ```yaml csd5-draft:acts
@@ -282,12 +316,26 @@ acts:
   - {id: debug_toggle, effect: [{toggle: debug}]}
   - {id: agent_state, effect: [{leave: true}], was: btn_agent_state}
   - {id: refresh_billing_signin, present: "credits = ok and credits.signin", effect: [{ask: credits}]}
-  - id: emergency_stop
+  # The runtime read is asked when the screen connects and after each press. Not a press: it draws no control.
+  - {id: runtime_read, effect: [{ask: runtime}]}
+  # The stop. It pauses; the tag keeps its old name so existing flows still find the brake.
+  - id: pause
+    present: "not runtime_paused and not runtime_closed"
     effect:
-      # The runtime goes down; nothing on this screen survives it. A failure draws nothing today.
-      - issue: emergency_stop
-        on_ok: [{leave: true}]
+      - {set: {runtime_refused: none}}
+      - issue: pause
+        on_ok: [{ask: runtime}]
+        on_refused: [{set: {runtime_refused: pause}}, {ask: runtime}]
+        on_fail: [{set: {runtime_refused: pause}}, {ask: runtime}]
     was: btn_emergency_stop
+  - id: resume
+    present: runtime_paused
+    effect:
+      - {set: {runtime_refused: none}}
+      - issue: resume
+        on_ok: [{ask: runtime}]
+        on_refused: [{set: {runtime_refused: resume}}, {ask: runtime}]
+        on_fail: [{set: {runtime_refused: resume}}, {ask: runtime}]
 ```
 
 ### 2.3 On a 0.6 node (edition 2), and Notes
@@ -308,11 +356,13 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   `{self_rooms, notes}`, each note in the chat message shape, and the first
   `POST /v1/notes` founds the self room. The client reads 0.5's
   `{room, notes: [{attestation_id, asserted_at, author_key_id, body?, state}]}`
-  (`NoteListing`, `Drive.kt`), so on 0.6 it reads no room and a note without
-  `state` does not decode. A code gap below, until CSD-008 takes it.
-* **The emergency stop is one step, with no ConfirmSheet** (Eric, 2026-12-02, as
+  (`NoteListing`, `Drive.kt`) and, as of 2026-12-02, 0.6's shape too: an answer
+  that has `self_rooms` is decoded as `V62Notes` and mapped onto the same
+  listing, the first self room as the room (`CIRISApiClient.readNotes`,
+  `DriveV62.kt`). Read from source; drawing it is CSD-008's.
+* **The stop is one step, with no ConfirmSheet** (Eric, 2026-12-02, first
   relayed by CIRISConstitution: "no, don't wait for confirmation, stop is always
-  easy since it is reversible"). It is CC 4.5.13's general form: a stop narrows
+  easy since it is reversible"; Eric confirmed it directly the same day). It is CC 4.5.13's general form: a stop narrows
   and has a way back, so it is never confirmed. What is stopped is drawn at the
   press (L12). CC 4.5.13 asks that the way back exists, not that this surface
   offers it (CIRISConstitution, 2026-12-02): the agent is started again from the
@@ -320,11 +370,12 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   nobody presses a brake they do not know how to release. This does not reach the
   accord's halt, which is another row and keeps its cell. CC's table has no row
   for an agent runtime shutdown (it is not a CEG row), so L6 does not decide it;
-  the card's `confirm: false` is this ruling's. It is one tap today, and it calls
-  the graceful `POST /v1/system/shutdown`, not `POST /emergency/shutdown` (§3).
-* **The target is a pause, not a shutdown** (Eric, 2026-12-02, as relayed by
+  the card's `confirm: false` is this ruling's. It is one tap, and since
+  2026-12-02 it calls `POST /v1/system/runtime/pause` (below).
+* **The stop is a pause, not a shutdown** (Eric, 2026-12-02, first relayed by
   CIRISConstitution: "ask agent to make it reversible, should be a halt not
-  shutdown, so pause the runtime, that is a feature"). The routes exist in
+  shutdown, so pause the runtime, that is a feature"; Eric confirmed it
+  directly the same day, and the code moved then). The routes exist in
   CIRISAgent v2.24.3-stable (the Agent's account, relayed by CC; not run here),
   owner or ADMIN only:
 
@@ -336,7 +387,8 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
 
   Neither press writes a row (an in-memory event and a log line), so both are
   `row: null` and take one step, each drawing what it acts on (L12): pause shows
-  the step the agent is held at, and resume is present only while paused.
+  the step the agent is held at (not drawn yet: the gap `pause-step-not-drawn`),
+  and resume is present only while paused.
   What a pause does: the processor stops at the next pipeline step boundary and
   holds each thought there; a model call already sent completes and its result
   is held; nothing new is dispatched. A message sent while paused is accepted
@@ -359,7 +411,7 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   | running | `halted: false`, `processor_state: active` | pause |
   | paused by the owner | `halted: false`, `processor_state: paused` | resume, and the step it is held at |
   | held by an accord halt | `halted: true`, whatever `processor_state` says | no resume; the `invocation_id` and `lapses_at` where present |
-  | cannot be read | `halted: false`, and `/runtime/state` answers 403 or fails | neither press; a sentence that this sign-in cannot see or change whether the agent is paused |
+  | cannot be read | `halted: false`, and `/runtime/state` answers 403 | neither press; a sentence that this sign-in cannot see or change whether the agent is paused. Only a 403 gives this state. A read that fails any other way leaves the last state standing, because a brake must not vanish because one request timed out |
 
   The owner a default install's setup creates is SYSTEM_ADMIN, which passes
   ADMIN; any other sign-in may be OBSERVER, and for it the three runtime routes
@@ -376,19 +428,51 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   `accord_halt_in_effect:<id>`. A single combined read does not exist; the Agent
   offered one, and whether to ask for it is Eric's.
 
-  The graceful shutdown leaves this screen and stays in the launcher. **The
-  code has not moved:** `btn_emergency_stop` still calls the shutdown (the gap
-  `stop-shuts-down-not-pauses`). The client already has `pauseRuntime` /
-  `resumeRuntime` (`RuntimeViewModel`) and the strings `mobile.runtime_pause`,
-  `mobile.runtime_paused`, `mobile.runtime_resume`. On a 0.6 node none of this
-  can be run yet: agent 2.24 does not boot there.
+  **What the code does (2026-12-02; Eric confirmed both rulings directly).**
+  The stop on this screen pauses. `InteractViewModel` reads
+  `POST /v1/system/runtime/state` when the screen connects and after each
+  press (`refreshRuntimeHold`), and holds one of three values
+  (`RuntimeHold`): `RUNNING`, `PAUSED` (`processor_state` is `paused`; any
+  other word reads as running) and `UNREADABLE` (the read or a press answered
+  403).
+
+  | Held | Drawn |
+  |---|---|
+  | no answer yet, or `RUNNING` | `btn_emergency_stop`, text `mobile.interact_stop`: the pause (`pauseAgent`). The tag keeps its old name so existing flows still find the brake |
+  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime` with `mobile.interact_paused_note`: the agent is paused, messages wait until it is resumed, and restarting the agent also resumes it |
+  | `UNREADABLE` | neither button; the note with `mobile.interact_runtime_unreadable` |
+
+  A pause or resume the agent declines is drawn in the same note, with the
+  agent's own reason: `mobile.interact_pause_refused` or
+  `mobile.interact_resume_refused`. It stands until the next press. A read
+  that fails without a 403 changes nothing on screen, as the fourth-state row
+  above says. The button follows the press's own answer, and the read that
+  follows confirms it. Nothing on this screen calls the shutdown any more
+  (§3).
+
+  **What the code does not do yet,** each a gap below: it does not read the
+  accord halt, so the "held by an accord halt" state is not drawn and a
+  resume refused under a halt shows only the agent's refusal text
+  (`accord-halt-unread`); and a pause does not draw the step the agent is held
+  at (`pause-step-not-drawn`).
+
+  **Not run against an agent.** Agent 2.24 does not boot on a 0.6 node, and
+  this was not run against an agent on a 0.5 node either. Only a unit test
+  covers it: `RuntimeHoldTest` (only `paused` reads as paused; only a 403
+  hides the brake). The routes and their answers above are the Agent's
+  account, read from source.
 
 ```yaml csd:code_gaps
-- id: stop-shuts-down-not-pauses
-  card: 'the stop on this screen pauses the agent''s runtime (POST /v1/system/runtime/pause), one step, and resume is offered on the same surface while paused'
-  code: 'btn_emergency_stop calls viewModel.shutdown(emergency = true), the graceful shutdown; nothing on this screen resumes'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
-  open_while: 'onEmergencyStop = \{ viewModel\.shutdown\(emergency = true\) \}'
+- id: accord-halt-unread
+  card: 'the screen reads accord_halt on GET /v1/agent/status and keys on halted: a halt is drawn as held by an accord halt, with no resume, and with the invocation_id and lapses_at where present'
+  code: 'InteractViewModel reads only POST /v1/system/runtime/state, so a halt is not drawn; a resume the agent refuses under a halt shows the agent''s refusal text and the Resume button stays'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_until: 'accord_halt'
+- id: pause-step-not-drawn
+  card: 'a pause draws what it acts on: the step the agent is held at (current_step in the pause answer)'
+  code: 'runtimeAct keeps only processor_state from the answer; the paused note says nothing of the step'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_until: 'currentStep|current_step'
 - id: history-failure-drawn-as-empty
   card: 'a history read that failed is error, never the first-run panel (CSD/5 L3)'
   code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
@@ -399,12 +483,6 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
   code: 'EmptyStateView registers no tag'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_until: 'interact_empty'
-- id: notes-v62-shape
-  card: '0.6: GET /v1/notes answers {self_rooms, notes in the message shape}; the first POST /v1/notes founds the self room'
-  code: 'NoteListing reads room and notes with a required state, the 0.5 shape'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/Drive.kt
-  open_while: 'val room: String = ""'
-  blocked_on: 'CSD-008 (the Notes card)'
 ```
 
 ## 3. Contracts (who)
@@ -417,9 +495,22 @@ A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`
 | the transcript | `GET /v1/agent/history` | CIRISAgent (`routes/agent.py:981`) | live — `AgentApi.kt:113`; `nodeSkip`-guarded at `CIRISApiClient.kt:798`, so a bare node returns an empty list rather than 404ing |
 | the reasoning timeline | `GET /v1/system/runtime/reasoning-stream` (SSE) | CIRISAgent (`routes/system_extensions.py:922`) | live, but **not** a `trace:complete:v1` envelope — see §2 |
 | the cognitive state | `GET /v1/system/health` | CIRISAgent, merged by the node (`CIRISServer src/health.rs:589`) | live — the one route both hosts answer |
-| stop everything | `POST /v1/system/shutdown` | CIRISAgent (`routes/system/shutdown.py:41`) | live — and note `btn_emergency_stop` calls the GRACEFUL route (`CIRISApiClient.kt:6351`), not `POST /emergency/shutdown` (`routes/emergency.py:174`, mounted outside the `/v1` prefix at `app.py:386`). A control labelled emergency that takes the graceful path is a naming mismatch worth settling before someone needs it. |
+| the stop: pause the agent's runtime | `POST /v1/system/runtime/pause` | CIRISAgent (CSD-024 §3 has the route's row) | called: `InteractViewModel.pauseAgent`, from `btn_emergency_stop`. One step (§2.3). Not run against an agent |
+| resume it | `POST /v1/system/runtime/resume` | CIRISAgent (CSD-024 §3) | called: `InteractViewModel.resumeAgent`, from `btn_interact_resume`, drawn only while paused. Not run against an agent |
+| is it paused | `POST /v1/system/runtime/state` | CIRISAgent (CSD-024 §3: contracted as a read) | called: `InteractViewModel.refreshRuntimeHold`, when the screen connects and after each press |
+| is an accord halt in effect | `GET /v1/agent/status`, member `accord_halt` | CIRISAgent | not called for this: the gap `accord-halt-unread` (§2.3) |
+| shut the agent down | `POST /v1/system/shutdown` | CIRISAgent (`routes/system/shutdown.py:41`) | live. No control on this screen calls it since 2026-12-02: `InteractViewModel.shutdown` is still handed to the status bar (`onShutdown`), which draws no button for it. It is the GRACEFUL route, not `POST /emergency/shutdown` (`routes/emergency.py:174`, mounted outside the `/v1` prefix at `app.py:386`) |
+
 | which occurrence holds this exchange | **no route** — `session:claim:v1` is CC 3.1.3.1, owned by CIRISPersist | CIRISPersist | **missing**; blocks `building` for `proposed:interact_session_holder` |
 | a signed trace for a turn | **no route** — `/v1/system/runtime/reasoning-stream` carries symbols, not envelopes | CIRISAgent | **missing**; blocks `building` for the three `trace`/`dma`/`conscience` rows |
+
+**Pause and resume are one action with two doors.** The Runtime screen
+(CSD-024, `RuntimeViewModel`) calls the same `POST /v1/system/runtime/{action}`
+for its own pause and resume. This screen's stop is a second door onto that
+action, not a second card for it: the route's contract is CSD-024 §3's, and
+this card states only what Interact draws around it (§2.3).
+`packaging/csd_routes_baseline.json` records the pair as
+`POST /v1/system/runtime/{} :: Interact, Runtime`.
 
 **Reads this screen makes for the instruments it hosts.** Interact is the
 shell's landing screen, so its `when` arm reaches the status bar, the cell
@@ -494,7 +585,8 @@ expect:
 ## 5. QA plan
 
 **The CSD/5 draft (§2.2), explored on a copy with its fences renamed
-(2026-12-02).** `check_csd5.py` reaches **1,344 states** and finds no law broken
+(2026-12-02, with the pause, the resume and the runtime read in it).**
+`check_csd5.py` reaches **21,504 states** and finds no law broken
 in any of them. It fails only on what keeps the draft a draft: the seven tags
 the gate invents from `tagPrefix = "interact_attachment"`
 (`sheet_interact_attachment`, `interact_attachment_fact_1..3`,
@@ -509,8 +601,9 @@ on, and `msg_agent_0` is the assertion it was missing.
 
 **Not tested here.** The reasoning stream's ordering under reconnect (SSE resume
 is not specified); the cell visualization's rendering (a canvas, not a tag
-tree); the emergency-stop path, which takes the runtime down and cannot run in
-a suite that has later steps.
+tree); the stop, its resume and the runtime note, which no flow drives and
+which were not run against an agent (§2.3). `RuntimeHoldTest` is the only
+test.
 
 **On a phone the composer owns the bottom edge.** Below
 the 900 dp rail the shell hides its circle bar (`shell_bottom_bar`) on this

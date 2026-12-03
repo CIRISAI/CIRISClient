@@ -2200,6 +2200,10 @@
     "install_upgrade_failed": "An kasa fara sabuntawa daga nan. Maimakon haka, ku gudanar da umarnin da ke ƙasa.",
     "install_paste_command": "Don sabunta wannan shigarwar, ku gudanar da:",
     "install_python_location": "Wurin Python",
+    "interact_paused_note": "Wakilin yana dakatacce. Saƙonnin da kuka aika za su jira har sai kun ci gaba da shi. Sake kunna wakilin shi ma yana dawo da shi daga dakatawa.",
+    "interact_pause_refused": "Wakilin bai dakatar ba: {reason}",
+    "interact_resume_refused": "Wakilin bai ci gaba ba: {reason}",
+    "interact_runtime_unreadable": "Wannan shigar ba za ta iya ganowa ko canza ko wakilin yana dakatacce ba.",
     "wa_update_not_allowed": "Mai gudanarwa ko Hukumar Hikima kaɗai ne zai iya yanke hukunci kan shawarar da ke jira. Wannan asusun ba zai iya ba.",
     "wa_update_changed": "Wani ya riga ya yanke hukunci kan wannan shawarar kafin ku, don haka babu abin da ya canza. Jerin yanzu yana nuna matsayinta.",
     "wa_update_failed": "Wakili bai karɓi wannan canjin ba. Sake gwadawa.",
@@ -2244,6 +2248,7 @@
     "call_mute": "Kashe murya",
     "call_unmute": "Kunna murya",
     "call_leave": "Fita",
+    "call_chat": "Hira",
     "call_video_unavailable_here": "Bidiyo ba ya samuwa a wannan na'ura tukuna, don haka wannan kiran murya ne. Za ku ci gaba da ganin bidiyon wasu inda za a iya nuna shi.",
     "call_someones_screen": "Allon {who}",
     "call_camera_off": "An kashe kamara",
@@ -6102,14 +6107,14 @@
     "no_root": "wane tushe ne? dole ne hanyar ta ƙayyade root_key_id ɗin da za a janye amincewa da shi",
     "bundle_unlabelled": "Wannan bundle an fitar da shi kafin layukan trust-root su ɗauke da lakabin aikinsu (trust:charter:v1); a kan wannan kumburi zai shigar a matsayin babu charter kwata-kwata. Maimakon haka, shigo da bundle daga genesis na ƙarshe (FSD/FINAL_GENESIS.md). Babu wani abu da ya canza a kan wannan kumburi.",
     "bundle_not_in_force": "Wannan kumburi har yanzu ba ya gudana a kan fakitin da yake ɗauke da shi ba, don haka ba ya bayar da ko ɗaya.",
+    "not_a_serve_node": "Wannan kumburi ba kumburin bayarwa ba ne na fakitin da yake ɗauke da shi, don haka ba ya bayar da wani layin transit.",
+    "no_transit_row": "wannan node bai wallafa layin hanya (route row) da aka sanya wa hannu mai haɗin KEX na transit ba tukuna — dole ne transport ɗinsa ya kasance yana gudana a kan fitarwar sealed-transport (edge v43+)",
+    "store_unavailable": "Wannan kumburi ya kasa karanta layukan hanyoyinsa na kansa.",
     "genesis_unreadable": "Wannan kumburi ba ya iya karanta rikodin genesis ɗinsa ba.",
     "import_refused": "Wannan kumburi bai karɓi waɗannan maganganun genesis ba.",
     "malformed_body": "Buƙatar dole ta lissafa maganganun genesis, kowanne a base64.",
     "not_a_seat": "Wannan kumburi ba kujera da aka ƙidaya ba ne a cikin genesis na yanzu.",
-    "withdraw_failed": "Wannan kumburi bai iya janye karɓar wannan tushen amincewa ba.",
-    "not_a_serve_node": "Wannan kumburi ba kumburin bayarwa ba ne na fakitin da yake ɗauke da shi, don haka ba ya bayar da wani layin transit.",
-    "no_transit_row": "wannan node bai wallafa layin hanya (route row) da aka sanya wa hannu mai haɗin KEX na transit ba tukuna — dole ne transport ɗinsa ya kasance yana gudana a kan fitarwar sealed-transport (edge v43+)",
-    "store_unavailable": "Wannan kumburi ya kasa karanta layukan hanyoyinsa na kansa."
+    "withdraw_failed": "Wannan kumburi bai iya janye karɓar wannan tushen amincewa ba."
   },
   "users_active": "Mai Aiki",
   "users_api_role": "Matsayin API",
@@ -6177,6 +6182,7 @@
     "message_size": "Wannan saƙo ya yi tsayi sosai.",
     "room_keys_unavailable": "Wannan kumburi ba shi da maɓallan ɗaki a yanzu.",
     "write_failed": "Ba a iya ajiye saƙon ba.",
+    "with_self": "Ba za ku iya fara hira da kanku ba.",
     "state": {
       "ready": "An ɓoye shi daga ƙarshe zuwa ƙarshe.",
       "awaiting_peer": "Ana jiran su shiga wannan hirar. Za su ga gayyatarku lokacin da na'urarsu ta sake yin sync na gaba, sannan za a aika saƙonninku da zarar hakan ya faru.",
@@ -6205,6 +6211,7 @@
     "unreachable": "Su lambar sadarwa ne, amma babu wata na'urarsu da ta amsa. Saƙonni za su wuce lokacin da ɗaya daga cikin na'urorinsu ta sake kan layi.",
     "unresolvable": "Wannan mai ganewa ba ya komawa ga wani abokin hulɗa ba.",
     "not_a_contact": "Ba lambar sadarwa ba ne a nan: babu izinin yarda mai aiki da ya ambace su.",
+    "not_reachable_without_code": "Wannan shaidar ba za a iya isa gare ta ba tare da lamba ba.",
     "code_names_no_node": "Wannan lambar ba ta ambaci wata na'ura da za a kai su ba. Ku tambaye su su raba lambar sadarwa wadda ta ƙunshi ɗaya daga cikin na'urorinsu.",
     "no_contact_record": "Ba su cikin lambobin sadarwarku a wannan kumburi ba."
   },
@@ -6792,6 +6799,8 @@
     "not_yours": "Mutumin da ya raba fayil ne kaɗai zai iya janye shi.",
     "revision_awaits_persist": "Sake suna, matsarwa, ko maye gurbin fayil ba ya samuwa tukuna."
   },
+  "call_room_has_no_key": "Kiraye-kiraye a ɗakunan jama'a suna jiran tantancewa.",
+  "files_chunked_not_served": "Fayilolin da suka fi 1 MB girma ba za a iya aika su ba tukuna.",
   "config": {
     "set_awaits_persist": "Wannan kumburi ba zai iya canza saitunansa tukuna ba.",
     "write_failed": "Wannan kumburi ba ya iya ajiye wannan saitin ba."

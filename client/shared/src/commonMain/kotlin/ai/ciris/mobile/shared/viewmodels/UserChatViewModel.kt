@@ -55,8 +55,11 @@ class UserChatViewModel(
     apiClient: CIRISApiClient,
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
     private val chat: ChatApi = ClientChatApi(apiClient),
+    /** Which mesh the node is on, read at call time (0.6 is `EDITION_2`). */
+    private val edition: () -> ai.ciris.mobile.shared.models.capability.NodeEdition =
+        { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN },
     /** The drive at a given node: the room's files are read from the node the room was opened on, never the active one. */
-    private val driveAt: (String) -> DriveApi = { node -> ClientDrive(apiClient) { node } },
+    private val driveAt: (String) -> DriveApi = { node -> ClientDrive(apiClient, edition) { node } },
 ) : BaseFederationViewModel(apiClient) {
 
     override val tag: String = "UserChatVM"
@@ -134,6 +137,14 @@ class UserChatViewModel(
      * `chat.empty_message` all arrive as red text otherwise, and each names a
      * different next move.
      */
+    /**
+     * 0.6: the opener's `POST /v1/chat` answered `invitation_refused`: the room
+     * exists but the other person was not invited, so nothing sent here reaches
+     * them. Held for the room, not cleared by a send (CIRISServer d05e8183).
+     */
+    private val _inviteNotSent = MutableStateFlow<String?>(null)
+    val inviteNotSent: StateFlow<String?> = _inviteNotSent.asStateFlow()
+
     private val _refusalReasonId = MutableStateFlow<String?>(null)
     val refusalReasonId: StateFlow<String?> = _refusalReasonId.asStateFlow()
 
@@ -242,7 +253,9 @@ class UserChatViewModel(
      * two: there is nothing to re-check.
      */
     fun recheck() {
-        if (_pairPhase.value == PairPhase.OPEN) return
+        // An open room whose invitation did not leave is asked again too: the
+        // open is what sends it, and the notice clears when it has gone.
+        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null) return
         val contact = roomContactKeyId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
@@ -265,6 +278,7 @@ class UserChatViewModel(
         if (opened.state == ChatCommunity.STATE_ACCEPTED) acceptedHere += opened.communityId
         val phase = opened.pairPhase(acceptedHere = opened.communityId in acceptedHere)
         _community.value = opened
+        _inviteNotSent.value = opened.invitationRefused?.let { it.reasonId ?: "membership.invitee_has_no_binding_key" }
         _pairPhase.value = phase
         PlatformLogger.i(
             tag,
@@ -325,6 +339,7 @@ class UserChatViewModel(
             _transcriptLoaded.value = false
             // The draft belongs to the room it was written in, not to the screen.
             _draft.value = ""
+            _inviteNotSent.value = null
         }
     }
 
@@ -444,6 +459,22 @@ class UserChatViewModel(
                         _editing.value = null
                     }
                     loadMessages(node, id, epochAtSend)
+                    return@launch
+                }
+                // On 0.6 the file is already a `file:v1` row in this room (it
+                // was written there to be attached) and a message cannot cite
+                // it until the rc23 re-pin (`refs.also.cites`); the node would
+                // drop `attachment_attestation_id` (CIRISServer#922). So the
+                // file stands as its own row, listed beside the messages, and
+                // only the words, if any, are sent.
+                if (attached != null && edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+                    if (text.isNotBlank()) chat.send(node, id, text)
+                    if (epochAtSend == entryEpoch) {
+                        _draft.value = ""
+                        _attached.value = null
+                    }
+                    loadMessages(node, id, epochAtSend)
+                    loadRoomFiles(node, id, epochAtSend)
                     return@launch
                 }
                 val result = if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)

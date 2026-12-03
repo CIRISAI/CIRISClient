@@ -1207,7 +1207,7 @@ fun CIRISApp(
     // show the last circle's files in the next. Every drive route is the
     // NODE's (src/drive.rs), read at the active node like contacts, never
     // the api base (CIRISAgent#1213).
-    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient) { contactsNodeUrl.value } }
+    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient, { nodeCapabilities.edition }) { contactsNodeUrl.value } }
     val selfFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-self") {
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.SELF)
     }
@@ -1324,7 +1324,7 @@ fun CIRISApp(
     val userChatViewModel: ai.ciris.mobile.shared.viewmodels.UserChatViewModel = viewModel {
         // The chat routes are the NODE's (CSD-091), so the model follows the
         // same active-node provider as People (CIRISAgent#1213).
-        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value })
+        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { nodeCapabilities.edition })
     }
     // Delegate moderation duty — the co-scrubbed conferral of slash/moderate/review
     // onto another self, with the sub-delegation depth stated up front.
@@ -4590,7 +4590,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.aliasOverride ?: (contact.keyId.take(12) + "…"),
+                            contactLabel = contact.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(contact.keyId),
                             from = Screen.Contacts,
                         )
                     },
@@ -4634,7 +4634,7 @@ fun CIRISApp(
                     },
                     // Calls (CSD-134): only on a node that declares them.
                     onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                        { currentScreen = Screen.Call(route) }
+                        { room -> currentScreen = Screen.Call(route.copy(communityId = room)) }
                     } else null,
                 )
             }
@@ -4668,6 +4668,27 @@ fun CIRISApp(
                     onBack = { currentScreen = call.room },
                     call = callVm,
                     nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
+                    // The room's chat, messages and files, beside the call. Nothing here
+                    // leaves the call screen: leaving it would end the call.
+                    chat = { onClose ->
+                        ChatScreen(
+                            viewModel = userChatViewModel,
+                            contactKeyId = call.room.contactKeyId,
+                            communityId = call.room.communityId,
+                            contactLabel = call.room.contactLabel,
+                            memberCount = call.room.memberCount,
+                            onBack = onClose,
+                            custody = fileCustodyViewModel,
+                            nodeVersion = nodeVersion,
+                            roomFiles = { room ->
+                                ai.ciris.mobile.shared.viewmodels.FilesViewModel(
+                                    drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
+                                )
+                            },
+                            onModerateItem = null,
+                            onCall = null,
+                        )
+                    },
                 )
             }
 
@@ -5540,7 +5561,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.aliasOverride ?: (contact.keyId.take(12) + "…"),
+                            contactLabel = contact.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(contact.keyId),
                             from = chatsTab,
                         )
                     },

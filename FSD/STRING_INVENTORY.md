@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6316 keys in 29 languages.**
+**6325 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 4943 |
+| client | 4950 |
 | server | 611 |
 | agent | 216 |
-| unclaimed | 546 |
+| unclaimed | 548 |
 
 ## Held in the app
 
@@ -70,25 +70,26 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `auth` | 12 |
 | `agent` | 11 |
 | `files` | 11 |
-| `membership` | 9 |
+| `membership` | 8 |
 | `community` | 7 |
 | `conscience` | 7 |
 | `memory` | 7 |
 | `mesh` | 7 |
+| `chat` | 6 |
 | `startup` | 6 |
 | `accord` | 5 |
-| `chat` | 5 |
 | `wa` | 5 |
 | `mesh_config` | 4 |
 | `traces` | 4 |
 | `trust_root` | 4 |
+| `contacts` | 3 |
 | `federation` | 3 |
 | `self` | 3 |
 | `system` | 3 |
 | `binding` | 2 |
 | `config` | 2 |
-| `contacts` | 2 |
 | `notes` | 2 |
+| `call_room_has_no_key` | 1 |
 | `custody` | 1 |
 | `drive` | 1 |
 | `families` | 1 |

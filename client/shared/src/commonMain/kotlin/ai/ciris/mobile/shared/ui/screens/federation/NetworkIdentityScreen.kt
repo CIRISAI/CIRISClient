@@ -523,7 +523,8 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
             )
             Spacer(Modifier.height(8.dp))
 
-            val code = nodeCode?.code
+            // The contact code on 0.6; the claim handle is not for sharing there.
+            val code = nodeCode?.shareCode
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
