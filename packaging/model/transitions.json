@@ -1,7 +1,7 @@
 {
  "_meta": {
   "source": "manifests/family_model.json",
-  "source_sha256": "82327420ab6dccc046698d5c7cad2227ee085469293cfc970cfc361f4ed6449b",
+  "source_sha256": "cc147cd284d08cf82dc933ad2f4e8b2f6f972ca610a0db3b6d4aada5bc7db94f",
   "cc_section": "4.5.13",
   "model": "formal/event_lifecycle",
   "rule": "queue(view, standing) = transitions of the view's family whose from = view.state and whose roles meet standing; one item per transition; the door admits by the same predicate",
@@ -83,15 +83,15 @@
    }
   },
   "count": "a policy cell with `count` is derived from the family model's count cell: `cases` lists the arms that turn on something a stage does not key (the kind of identity, of group, the number of seats), each with its policy and rows",
-  "stages": "a roles cell with `stages` gives each stage's or leaf's signers and `value` is their union; a policy cell with `stages` gives the policy of the stages that differ from `value`; a view that knows its stage is served from the stage",
+  "stages": "a roles cell with `stages` gives each stage's or leaf's signers and `value` is their union; a policy, widens or confirm cell with `stages` gives the value of the stages that differ from `value`; a view that knows its stage is served from the stage",
   "undo": "an undo cell says whether this table offers a way back for the row the transition signs, the verb of that way back (`via`) and the policy it runs under (`policy`): selfAct is the signer alone, any other policy takes the others it names; false with source derived is a family whose lifecycle closes retraction, false with source gap is a family whose retraction this table does not list; source cc-table is a way back the text states (cc_ref) for a family whose verbs list none, `stated` marking that its `via` is the structural verb of CC 2.4.1.1 and not a transition of this table",
-  "widens_when": "one rule reads every widens and confirm cell: the boolean never under-states, and `when` narrows it. widens.when is always, by_scope (a row signed at self scope does not widen, a row at any wider scope does) or by_scope_change (a replacing row widens when its scope is wider than the row it replaces, CC 4.4.3.14). confirm.when is always (the row widens at every scope, or this table offers no way back) or if_widens (a way back is offered, and the item is confirmed only when widens.when holds for the row as signed). A way back means this table offers a withdraw or recant of the row; a copy a peer took is not recalled",
+  "widens_when": "one rule reads every widens and confirm cell: the boolean never under-states, and `when` narrows it. widens.when is always, by_scope (widening is read from where a row is entered: a row placed at `self`, or at the scope of the surface it is entered on, does not widen, and a row placed at any other scope does; a person's own space is the surface at `self`, CC 4.5.13) or by_scope_change (a replacing row widens when its scope is wider than the row it replaces, CC 4.4.3.14). confirm.when is always (the row widens at every scope, or this table offers no way back) or if_widens (a way back is offered, and the item is confirmed only when widens.when holds for the row as signed, so a consumer reads it from the scope the row is placed at and the scope of the surface it is entered on). A way back means this table offers a withdraw or recant of the row; a copy a peer took is not recalled",
   "confirm": "a confirm cell is true when the transition widens or has no way back: the item is confirmed before it is signed; false is one step",
   "conditions": "a roles cell with `conditions` carries the signer rule's conditions; not_subject closes the transition to a signer who is the row's subject",
-  "families": 187,
-  "transitions": 465,
+  "families": 193,
+  "transitions": 474,
   "gap_cells": 1,
-  "confirmed": 256,
+  "confirmed": 262,
   "undo_gap_cells": 2,
   "note": "draft 0: states are the five retraction states of CC 2.4.1.1; a family with its own lifecycle (membership stages, the moderator election, the halt) refines these in its chapter model; gap cells mean the queue generator treats the transition as closed until the manifest says otherwise"
  },
@@ -2377,6 +2377,102 @@
       "value": true,
       "via": "attest",
       "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
+   "family": "ballot:moderation_action",
+   "kind": "Structure",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "member"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "mirror",
+       "rows": [
+        "moderation_action"
+       ]
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 3.1.3"
+      ],
+      "count": "moderation_action@subject_group"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.3",
+      "value": true
+     },
+     "undo": {
+      "value": true,
+      "via": "withdraw",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "always"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "withdraw",
+     "from": "admitted",
+     "to": "withdrawn",
+     "roles": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.3",
+      "value": [
+       "author"
+      ]
+     },
+     "policy": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.3",
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      }
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "attest",
+      "policy": "mirror",
       "source": "derived"
      },
      "confirm": {
@@ -6953,7 +7049,7 @@
   },
   {
    "family": "consent:scope:{kind}",
-   "kind": "Rules",
+   "kind": "Facts",
    "transitions": [
     {
      "verb": "attest",
@@ -14236,19 +14332,17 @@
      "from": "admitted",
      "to": "withdrawn",
      "roles": {
-      "source": "cc-table",
-      "cc_ref": "CC 3.1.3",
       "value": [
        "author"
-      ]
+      ],
+      "source": "code-v61"
      },
      "policy": {
-      "source": "cc-table",
-      "cc_ref": "CC 3.1.3",
       "value": {
        "policy": "selfAct",
        "rows": []
-      }
+      },
+      "source": "code-v61"
      },
      "widens": {
       "value": false,
@@ -14489,7 +14583,12 @@
      "widens": {
       "value": true,
       "source": "derived",
-      "when": "always"
+      "when": "always",
+      "cc_ref": "CC 4.5.13",
+      "stages": {
+       "decline": false,
+       "resignation": false
+      }
      },
      "undo": {
       "value": true,
@@ -14500,7 +14599,11 @@
      "confirm": {
       "value": true,
       "source": "derived",
-      "when": "always"
+      "when": "always",
+      "stages": {
+       "decline": false,
+       "resignation": false
+      }
      },
      "guard": {
       "value": [
@@ -15003,6 +15106,108 @@
    ]
   },
   {
+   "family": "mls:commit",
+   "kind": "Process",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "self"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 5.1"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 5.1",
+      "value": true,
+      "when": "by_scope"
+     },
+     "undo": {
+      "value": false,
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "always"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
+   "family": "mls:key_package",
+   "kind": "Identity",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "self"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 5.1"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 5.1",
+      "value": true,
+      "when": "by_scope"
+     },
+     "undo": {
+      "value": false,
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "always"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
    "family": "mls:leaf_vouch",
    "kind": "Identity",
    "transitions": [
@@ -15085,6 +15290,56 @@
      "confirm": {
       "value": false,
       "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
+   "family": "mls:welcome",
+   "kind": "Process",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "self"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 5.1"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 5.1",
+      "value": false
+     },
+     "undo": {
+      "value": false,
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "always"
      },
      "guard": {
       "value": [],
@@ -18627,6 +18882,101 @@
    ]
   },
   {
+   "family": "regard:{subject_kind}",
+   "kind": "Priorities",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "registered"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 3.1.9.3"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.3",
+      "value": true,
+      "when": "by_scope"
+     },
+     "undo": {
+      "value": true,
+      "via": "withdraw",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "if_widens"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "withdraw",
+     "from": "admitted",
+     "to": "withdrawn",
+     "roles": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.3",
+      "value": [
+       "author"
+      ]
+     },
+     "policy": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.3",
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      }
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "attest",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
    "family": "regime:{artifact}:{version}",
    "kind": "Rules",
    "transitions": [
@@ -21092,6 +21442,101 @@
       "value": true,
       "source": "derived",
       "when": "if_widens"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
+   "family": "view_consent:{class}",
+   "kind": "Facts",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "self"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 4.5.13"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.2",
+      "value": true,
+      "when": "by_scope"
+     },
+     "undo": {
+      "value": true,
+      "via": "withdraw",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "if_widens"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "withdraw",
+     "from": "admitted",
+     "to": "withdrawn",
+     "roles": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.2",
+      "value": [
+       "author"
+      ]
+     },
+     "policy": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.9.2",
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      }
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "attest",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
      },
      "guard": {
       "value": [],

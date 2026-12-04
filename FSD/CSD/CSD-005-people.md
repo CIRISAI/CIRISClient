@@ -177,7 +177,7 @@ tone, the `error` glyph, a hairline box and an uppercase label, and empty the
 The three blocks below are the People list in browse mode: what it holds, what it
 draws from that, and what the person can do (`FSD/CSD5.md`, how-to in
 `FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py` walks every state they allow and
-checks the twelve laws in each; `formal/csd5/CSD005.tla` is the same model for TLC.
+checks the thirteen laws in each; `formal/csd5/CSD005.tla` is the same model for TLC.
 Where the blocks and `ContactsScreen.kt` disagree, the blocks say what the screen
 must do and §6 lists the difference as a code gap.
 
@@ -208,25 +208,29 @@ itself, and the model starts the reads from Refresh.
   writes it with `row: null`, sent straight from Add (`CSD5.md` §5.1). The confirmed
   step is the first open of the pair room (CSD-091: a `membership:{stage}` attest,
   confirm `true`), not the add. On 0.5 the add signed a `consent:replication` grant;
-  this model follows 0.6.
+  this model follows 0.6. That first open is not in these blocks: its sheet is drawn
+  or not by what the dry run's answer says, and an answer carrying members that the
+  screen branches on comes after the cut (CIRISConstitution, 2026-12-02; open, owner
+  CIRISConstitution). It stays written in CSD-091 §2.3.1.
 * **Removing a contact is a way out:** the grant's withdraw, one step with no
   confirm, the way back (adding again) offered after it. CC's one condition: if the
   same press also destroyed the person's only copy of something, that part would be
   confirmed. A removal destroys no copy the person holds (on 0.6 a contact is a local
   directory entry; CC's ruling), so it is one step. The code
   puts a sheet in front of it (§6: `remove-confirmed`).
-* **Accepting an invitation to talk** attests a `membership:{stage}` row, confirmed
-  `always`. Provisional: the scope written for it is not read by an `always` cell.
+* **Accepting an invitation to talk** attests a `membership:{stage}` row at stage
+  `acceptance`, confirmed `always`. Provisional: the scope written for it is not read
+  by an `always` cell. No `observed_by` is given for it: the press leaves this screen,
+  and the read that shows the acceptance is the chat screen's (CSD-091).
 * **Declining one is a way out, one step** (CC 4.5.13), as is declining any
   invitation, a community's or a pair room's (CSD-106 draws the community ones). The
   decline writes a row: a `membership:{stage}` attest at stage `decline`, its
   `refs.answers` the proposal row, signed by the person the proposal names (CC's
   ruling; CIRISServer 0.6). It is not a withdraw, which is the inviter's verb. The
-  pinned attest cell reads confirm `true` for every stage, so it over-states the
-  decline: the mismatch is the table's, and CC adds an arm by stage at the next pin.
-  Until then the gate would hold the decline to that cell, so it sits in the draft
-  block after `csd:acts`, outside the gate, as one step. No confirm is faked. The code
-  puts a sheet in front of it (§6: `decline-confirmed`).
+  pinned attest cell answers by stage (`packaging/model/PIN.tsv`): confirm is `true`,
+  and `false` at stage `decline`. The write names its stage, the gate reads the cell
+  there, and the decline is sent in one step from its Action. The code puts a sheet in
+  front of it (§6: `decline-confirmed`).
 
 ```yaml csd:inputs
 context: [window]
@@ -236,6 +240,7 @@ local:
   add_result:     {type: enum, values: [none, answered, refused, failed]}
   receipt_open:   {type: bool, lives_while: has_rows}
   remove_result:  {type: enum, values: [none, answered, refused, failed]}
+  decline_result: {type: enum, values: [none, refused, failed]}
 reads:
   # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
   edition:
@@ -269,9 +274,15 @@ writes:
   # FederationDirectory::put_dial_hints); signs no row, sends nothing to the peer.
   add:     {sends: [add_key], row: null, confirm: false}
   # DELETE /v1/contacts/{key_id}, signed by the person (0.5.218). 0.6: pending (CIRISServer).
-  remove:  {sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false}
+  # Shows afterwards as the contact's row gone from the list the press reads again.
+  remove:  {sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false, observed_by: contacts.rows}
   # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Provisional. 0.6: pending (CIRISServer).
-  accept:  {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: true}
+  accept:  {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: acceptance, confirm: true}
+  # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
+  # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13;
+  # the cell's `stages.decline`).
+  # Shows afterwards as no invitation waiting in the inbox the press reads again.
+  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: decline, confirm: false, observed_by: invites.waiting}
 defs:
   listed:   "contacts = ok and contacts.mounted and not contacts.refused"
   has_rows: "listed and contacts.rows"
@@ -311,6 +322,7 @@ instances:
   - {id: chat_invite, primitive: FieldRow, of: invites, per: contact, present: invited}
   - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
   - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
+  - {id: chat_decline_refusal, primitive: FieldRow, present: "decline_result != none"}
 
   - id: accept
     primitive: ConfirmSheet
@@ -342,6 +354,15 @@ acts:
   - {id: add_dismiss, present: "add_card and add_result != none", effect: [{set: {add_result: none, add_key: blank}}]}
   - {id: chat, per: contact, present: "has_rows and not invited", effect: [{leave: true}]}
   - {id: chat_accept, per: contact, present: invited, effect: [{open: accept}]}
+  - id: chat_decline
+    per: contact
+    present: invited
+    effect:
+      - issue: decline
+        on_ok: [{set: {decline_result: none}}, {ask: invites}]
+        on_refused: [{set: {decline_result: refused}}]
+        on_fail: [{set: {decline_result: failed}}]
+  - {id: chat_decline_refusal_dismiss, present: "decline_result != none", effect: [{set: {decline_result: none}}]}
   - {id: receipt, per: contact, present: has_rows, effect: [{set: {receipt_open: true}}]}
   - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
   - id: remove
@@ -356,34 +377,10 @@ acts:
   - {id: remove_dismiss, present: "remove_result != none", effect: [{set: {remove_result: none}}]}
 ```
 
-**Draft, not gated: the decline.** This fence is not a `csd:` block, so
-`check_csd5.py` checks nothing in it. It moves into `csd:inputs`, `csd:view` and
-`csd:acts` when the model is re-pinned at CC's next pin, with the attest cell armed
-by stage. The gate reads one thing from the fence, the ids it names
-(`CSD5_GUIDE.md`, the draft fence): the refusal's dismiss is a Kotlin literal
-(`btn_contacts_chat_decline_refusal_dismiss`), and it is counted as drafted because
-its instance is named here.
-
-```yaml csd5-draft
-local:
-  decline_result: {type: enum, values: [none, refused, failed]}
-writes:
-  # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
-  # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13).
-  decline: {sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, confirm: false}
-view:
-  - {id: chat_decline_refusal, primitive: FieldRow, present: "decline_result != none"}
-acts:
-  - id: chat_decline
-    per: contact
-    present: invited
-    effect:
-      - issue: decline
-        on_ok: [{set: {decline_result: none}}, {ask: invites}]
-        on_refused: [{set: {decline_result: refused}}]
-        on_fail: [{set: {decline_result: failed}}]
-  - {id: chat_decline_refusal_dismiss, present: "decline_result != none", effect: [{set: {decline_result: none}}]}
-```
+**The decline was a draft until the pin answered by stage.** It sat under a
+`yaml csd5-draft` fence while the pinned attest cell confirmed every stage. The model
+is now pinned at a commit whose cell has `stages` (`packaging/model/PIN.tsv`), so the
+write, its refusal line and its two Actions are in the gated blocks above.
 
 **Old tags.** One tag on this screen is already the derived one
 (`btn_contacts_chat_decline_refusal_dismiss`). The rest are built from `PeopleTags`
@@ -453,7 +450,7 @@ Anything else the client does not do is a code gap in §6.
 | the list, `GET /v1/contacts` | rows are `{contact, dial_hints, identity, key_id, kind, node, recorded_at}`, with no pubkeys. A 0.6 row without keys is an ordinary row, never "can no longer resolve". The client reads it so: `Contact.projectionMissing` is true only for a row with no `kind` and no Ed25519 key, and every 0.6 row carries `kind` (`Contact.kt`) |
 | contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error. The client reads it so: a 503 whose reason or detail contains `awaits_persist` is `ContactRequestsRead.NotOnThisNode` (`ContactRequestsViewModel.load`) |
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`. `GET /v1/self/node-code` also carries `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74), which are for device and admin flows, not for "add me" |
-| declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell confirms every stage; CC arms it by stage at the next pin |
+| declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell answers by stage, and at stage `decline` it is one step |
 | removing a contact | a local directory entry, one step (CC's ruling). The route's 0.6 shape is pending (CIRISServer) |
 | the invitations to talk, accept, and the decline and remove routes | 0.6: pending (CIRISServer) |
 | the grant's receipt (`grant` on a row) | 0.6: pending (CIRISServer). The 0.6 row has no `grant`; the receipt says "This node did not send this" for what it lacks, as it does for a grant-less 0.5 row |
@@ -561,9 +558,9 @@ five-platform gate leans on; no tag it drives has changed.
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses on `contacts` and `invites` are read from the 0.5 server source §3 cites.
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
-0.6 node on 2026-12-02; nothing else in §2.1 was. `check_csd5.py` walks 21,656
-states of §2.1 and the twelve laws hold in each, and TLC agrees on
-`formal/csd5/CSD005.tla`. The model is the card's ruling: §6 lists the places the
+0.6 node on 2026-12-02; nothing else in §2.1 was. `check_csd5.py` walks 62,616
+states of §2.1 and the thirteen laws hold in each. TLC has not run on the regenerated
+`formal/csd5/CSD005.tla` yet: that is CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 
 **Not tested here.** The long-press gesture (no `/long-press` endpoint); the
@@ -648,9 +645,8 @@ commit that closes it.
    node's own directory, with no row and no confirm (CIRISServer 0.6,
    `add_contact_for_owner`; CC's reading).
 2. **Is declining an invitation to talk a way out? Closed:** yes, one step (CC 4.5.13),
-   written as a `membership:{stage}` attest at stage `decline` (CC's ruling). Still
-   open: the attest cell's arm by stage. Owner: CIRISConstitution, at the next pin;
-   until then the decline is in the draft block.
+   written as a `membership:{stage}` attest at stage `decline` (CC's ruling). The
+   pinned attest cell answers by stage, and the decline is gated in §2.1.
 3. **Four cards on one surface.** This card models `ContactsScreen.kt` alone and
    leaves `ContactCodeCard.kt` to CSD-092 and `ContactRequestsSection.kt` to CSD-109.
    Who decides: CIRISClient (Eric), before CSD-092 or CSD-109 adopts.

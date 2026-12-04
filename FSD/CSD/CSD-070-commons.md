@@ -264,7 +264,7 @@ What ends a held dry run, and only this:
 
 The three blocks below are the whole screen: what it holds, what it draws from
 that, and what the person can do. `packaging/check_csd5.py` derives every tag
-from them, walks every state they allow, and checks the twelve laws of
+from them, walks every state they allow, and checks the thirteen laws of
 `packaging/csd5/ui_primitives.json` in each one (`FSD/CSD5.md`). The same model
 is `formal/csd5/CSD070.tla`, and TLC reaches the same 134,928 states on it and
 finds no invariant violated. Each write says the row it puts on the node and
@@ -316,9 +316,12 @@ previews:
 writes:
   # Each lands one new signed row (`objection:raised:v1`, `objection:upheld:v1` or
   # `objection:overruled:v1`, `objection:dismissed:v1`): an attest, which widens, so it is confirmed.
-  raise:   {sends: [cohort, cohort_key, action, raise_grounds], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
+  # `observed_by`: the standing is read again after each write. A raised objection is one the
+  # standing names, and a dismissed one is one it no longer names. A ballot gives none: the card
+  # does not say which member of the standing shows one ballot row.
+  raise:   {sends: [cohort, cohort_key, action, raise_grounds], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true, observed_by: standing.objections}
   ballot:  {sends: [cohort, cohort_key, action, ballot_grounds, ballot], row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
-  dismiss: {sends: [cohort, cohort_key, action, dismiss_grounds], adds: [cosigners], previewed_by: dry_run, row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true}
+  dismiss: {sends: [cohort, cohort_key, action, dismiss_grounds], adds: [cosigners], previewed_by: dry_run, row: {family: "objection:{state}", verb: attest, scope: cohort}, confirm: true, observed_by: standing.objections}
 defs:
   answered:        "standing = ok and not standing.refused"
   has_objections:  "standing = ok and not standing.refused and standing.objections"
@@ -526,7 +529,7 @@ submit sends.
 live at the node URL, the non-2xx-with-body contract honoured, and
 irreversible writes behind a three-fact ConfirmSheet (§2.0.1). §2.3 is the
 screen as a model: `packaging/check_csd5.py` walks 134,928 states of it and the
-twelve laws hold in each, and TLC agrees on the generated module; `CommonsViewModelTest` (16) and
+thirteen laws hold in each, and TLC agrees on the generated module; `CommonsViewModelTest` (16) and
 `CommonsStandingStateTest` (7) hold the Kotlin to the same rules. Open: the six
 `x_private:` prices have no registry family (the ask in §2,
 CIRISConstitution#110); the raise/lift visual asymmetry has no test; six

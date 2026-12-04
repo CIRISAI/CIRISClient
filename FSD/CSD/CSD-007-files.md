@@ -224,7 +224,7 @@ listing's `viewer_duties` settles the moderator's acts on the panel.
 The three blocks below are the Files tab in its three circles: what it holds, what
 it draws from that, and what the person can do (`FSD/CSD5.md`, how-to in
 `FSD/CSD5_GUIDE.md`). `packaging/check_csd5.py` walks every state they allow and
-checks the twelve laws in each; `formal/csd5/CSD007.tla` is the same model for TLC.
+checks the thirteen laws in each; `formal/csd5/CSD007.tla` is the same model for TLC.
 Where the blocks and `FilesScreen.kt` disagree, the blocks say what the screen must
 do and §6 lists the difference as a code gap.
 
@@ -253,34 +253,51 @@ not be read" (`CSD5.md` §1). Bytes that do not hash to the digest sent with the
 an answer that could not be read, so the sheet draws `error`, in the words
 "Unreadable", and nothing from the bytes.
 
-**The upload is drawn as a read.** A file goes up as one streamed request, and
-Stop is drawn only while its bytes are going. CSD/5 answers a write the moment it
-is sent and has no write in flight (`CSD5.md` §6 item 1), so the stream is
-modelled as the read `upload`: the write's `on_ok` is the node taking the request,
-and `upload` is the body going up, whose answer is the line the card draws. It is a
-modelling device, not a second request (§6, open questions).
+**The upload is a write in flight** (registry draft 4, `write_outcomes`). A file
+goes up as one streamed request, so the write `add` declares `in_flight: true`: it is
+`pending` from the press, and then `done` (the node answered, a refusal included) or
+`failed` (no answer). The line "Uploading…" is drawn from its progress, only while
+it is pending (L3). Stop (`add_cancel`) is its Stop: present only while it is
+pending, one step, no confirm (L13). **What a Stop leaves: nothing.** The node seals
+nothing it did not receive whole (`FilesViewModel.cancelAdd`; read from the client's
+source, not observed on a node), so no row is admitted and there is no withdraw to
+follow.
 
-**Every write here is checked against CC's table, with one exception the table
-owes.** A file is a `file:{version}` attest. A file added to Just me is one step.
-A file added into a room from that room's own surface does not widen: that is CC's
-reading of L6 (CC 4.5.13), so it is one step too, and the code, which adds with one
-press, is right. The pinned cell (`if_widens`, `by_scope`) over-states it: at
-`family` and `community` it says the row widens and asks for a confirm. The mismatch
-is the table's, not the screen's, and CC resolves it at the next pin. Until then the
-gate would hold these two writes to the pinned cell, so they sit in the draft block
-below, outside the gate, as one step. No confirm is faked to pass it.
+**The number in the progress line is this device's own count** (L3; CIRISConstitution,
+2026-12-02). A number drawn while a write is pending is either what the node
+answered, or a count of what this device itself has sent, drawn as that: "sent",
+never received, stored or delivered. Nothing about what the node holds is drawn
+until the node answers. "Sent of total" (`mobile.files_uploading_progress`) is the
+second kind, so it stands, and the model draws it as a Metric that counts what was
+sent (`count: sent`), shown only while the write is pending. The registry text
+pinned today still has the older sentence ("a number in it is drawn only from what
+the node answered"); CIRISConstitution is rewording it, and the pin carries the new
+words at the next re-pin. What the upload's answer says is open question 2 in §6.
 
-Withdrawing is confirmed. A withdraw is a way out, and a way out is one step,
-except for CC's one condition: if the same press destroys the person's only copy (the
-file's bytes), that part is confirmed (CC 4.5.13). A file withdraw does destroy this
-node's copy on both lines. On 0.6 a withdraw or recant of a file row cuts the blob's
-bytes on the author's node (persist `cut_if_withdrawn`). On 0.5 the local copy is
-evicted unless another live row binds the same bytes. So the confirm the code puts in
-front of every withdraw (`dialog_file_withdraw`) is right, and CC confirms it. The
-pinned `file:{version}` withdraw cell reads `false`; the card holds the write above the
-cell under CC's condition, so the gate refuses it today and the withdraw sits in the
-draft block below with the room adds. The sheet must say two things before the press: this
-node's copy of the bytes is destroyed, and the file on the person's own disk, outside
+**Every write here is checked against CC's table at the pinned commit**
+(`packaging/model/PIN.tsv`). A file is a `file:{version}` attest, whose cell is
+`confirm: if_widens` with `widens: by_scope`. Under `by_scope` a row placed at
+`self`, or at the scope of the surface it is entered on, does not widen (the table's
+`widens_when`, CC 4.5.13; L6). Every add on this tab places the row in the room whose
+tab the person is on: Just me on Just me, the household's room on Family, a
+community's room on its own group of the Communities tab. So the write's scope and
+the surface it is entered on are the same circle (`scope: circle`,
+`entered_at: circle`), it does not widen, and it is one step. The code adds with one
+press and is right. The gate compares circles. That the row lands in the same room,
+and not another room of the same circle, is this card's claim (`CSD5.md` §6).
+
+Withdrawing is confirmed in the model, and stays a draft. On 0.6 at persist 62.0.2 a
+withdraw or recant of a file row cuts the blob's bytes on the author's node (persist
+`cut_if_withdrawn`), and on 0.5 the local copy is evicted unless another live row
+binds the same bytes; at persist 62.0.3 the signer's copy is kept. Which of the two
+a node does is what `withdraw_effect.file` says (CSD-091 §2.3.1). A confirm that
+depends on a served value comes after the cut (CIRISConstitution, 2026-12-02). Until
+then one boolean stands and it never under-states, so the file withdraw is confirmed
+in the model on every node. That is known over-confirmation on a 62.0.3 node,
+accepted for this cut. The pinned `file:{version}` withdraw cell reads `false`, so
+the gate cannot hold a confirmed withdraw, and it sits in the draft block below for
+exactly that reason. The sheet must say two things before the press: this node's
+copy of the bytes is destroyed, and the file on the person's own disk, outside
 CIRIS, is untouched. Today it says only that the others here will no longer see it
 (§6: `withdraw-wording`).
 
@@ -325,15 +342,22 @@ reads:
       digest:  {type: enum, values: [verified, not_sent]}
     where:
       - "file.outcome = opened or file.digest = not_sent"
-  # The body of a streamed POST going up (see above). 0.5: `crossed` false is a file that
-  # reached nobody (local tier). 0.6 has no local tier, so a write always crosses.
-  upload:
-    of: []
-    carries:
-      crossed: {type: bool}
 writes:
-  # POST /v1/files, no room: Just me. 0.6 founds the self room on the first write.
-  add_self:      {sends: [], row: {family: "file:{version}", verb: attest, scope: self}, confirm: false}
+  # One streamed request, in the room of the tab it is pressed on. Just me: POST /v1/files with
+  # no room (0.6 founds the self room on the first write). A household's or a community's room:
+  # POST /v1/files with that room; 0.6: POST /v1/chat/{room}/files. The row is placed at the
+  # surface's own scope, so it does not widen (L6). Stop leaves nothing: the node seals nothing
+  # it did not receive whole (FilesViewModel.cancelAdd).
+  add:
+    sends: []
+    row: {family: "file:{version}", verb: attest, scope: circle}
+    entered_at: circle
+    confirm: false
+    in_flight: true
+    stop: {by: add_cancel, leaves: nothing}
+    # The listing is read again after the write (FilesViewModel: refresh after writeFileStreamed),
+    # and the new file is a row of it.
+    observed_by: drive.rows
 defs:
   on_screen: "circle != federation"
   has_room:  "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)"
@@ -390,9 +414,15 @@ instances:
       populated: opened
     was: {loading: file_opening, error: file_not_opened, refused: file_too_large}
   - {id: digest, primitive: FieldRow, of: file, present: opened}
-  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or upload != idle)"}
-  - {id: written, primitive: FieldRow, of: upload, present: "on_screen and upload = ok"}
-  - {id: written_nobody, primitive: FieldRow, of: upload, present: "on_screen and upload = ok and not upload.crossed and edition = ok and not edition.two"}
+  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)"}
+  # The progress of the write in flight: drawn only while it is pending (L3).
+  - {id: uploading, primitive: FieldRow, of: add, present: "on_screen and add = pending"}
+  # "Sent of total": this device's own count of the bytes it has sent, drawn as sent (L3).
+  - {id: sent, primitive: Metric, of: add, count: sent, present: "on_screen and add = pending", shown: "on_screen and add = pending"}
+  - {id: written, primitive: FieldRow, present: "on_screen and add = done and add_result = none"}
+  # 0.5 only: the answer may say the file reached nobody (`crossed` false, the local tier).
+  # Which answer says so is not modelled; that a 0.6 node never draws it is.
+  - {id: written_nobody, primitive: FieldRow, present: "on_screen and add = done and add_result = none and edition = ok and not edition.two"}
   - {id: add_refusal, primitive: FieldRow, present: "on_screen and add_result != none"}
 ```
 
@@ -402,12 +432,30 @@ acts:
   - id: add
     present: "circle = self"
     effect:
-      - issue: add_self
-        on_ok: [{set: {add_result: none}}, {ask: upload}]
+      - set: {add_result: none}
+      - issue: add
+        on_ok: []
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}]
-  - {id: add_cancel, present: "on_screen and upload = pending", effect: [{drop: [upload]}]}
-  - {id: add_status_close, present: "on_screen and (add_result != none or upload in [ok, failed])", effect: [{drop: [upload]}, {set: {add_result: none}}]}
+  - id: add_household
+    present: can_add_household
+    effect:
+      - set: {add_result: none}
+      - issue: add
+        on_ok: []
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  - id: add_room
+    present: can_add_room
+    effect:
+      - set: {add_result: none}
+      - issue: add
+        on_ok: []
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}]
+  # The Stop of the write in flight: present only while it is pending, one step (L13).
+  - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}]}
+  - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed])", effect: [{drop: [add]}, {set: {add_result: none}}]}
   - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}]}
   - {id: close, present: "file != idle", effect: [{drop: [file]}]}
@@ -415,39 +463,25 @@ acts:
   - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
 ```
 
-**Draft, not gated: the room adds and the withdraw.** This fence is not a `csd:`
-block, so `check_csd5.py` does not read it. Both are the pinned table's mismatches:
-the room-add cell over-states, and the withdraw cell (`false`) does not carry CC's
-only-copy condition, so the gate refuses the confirm the card and CC require. The withdraw's result line and its close go with it. It moves into `csd:inputs` and `csd:acts` when
-the model is re-pinned at CC's next pin with the cell corrected.
+**Draft, not gated: the withdraw.** This fence is not a `csd:` block, so
+`check_csd5.py` does not read it. The room adds that sat here are gated above. The
+withdraw stays for one reason: a confirm that depends on a served value
+(`withdraw_effect.file`) comes after the cut, and until then the boolean stands and
+never under-states, so the withdraw is confirmed in the model (CIRISConstitution,
+2026-12-02). That is known over-confirmation on a 62.0.3 node, accepted for this cut.
+The pinned cell reads `false`, so the gate cannot hold it. Its result line and its
+close go with it.
 
 ```yaml csd5-draft
 local:
   withdraw_result: {type: enum, values: [none, answered, refused, failed]}
 writes:
   # DELETE /v1/files/{id}?cohort&room_id, author only. Confirmed: it destroys this node's
-  # copy of the bytes (CC 4.5.13's only-copy condition; persist cut_if_withdrawn on 0.6).
-  # The pinned cell reads false. 0.6: pending (CIRISServer).
+  # copy of the bytes where the node cuts them (persist cut_if_withdrawn at 62.0.2). Confirmed on
+  # every node until a confirm can depend on withdraw_effect.file (after the cut): the boolean
+  # stands and never under-states. The pinned cell reads false. 0.6: pending (CIRISServer).
   withdraw:      {sends: [], row: {family: "file:{version}", verb: withdraw, scope: self}, confirm: true}
-  # 0.5: POST /v1/files with the household's room. 0.6: POST /v1/chat/{room}/files. The client sends each.
-  add_family:    {sends: [], row: {family: "file:{version}", verb: attest, scope: family}, confirm: false}
-  # 0.5: POST /v1/files with the community room. 0.6: POST /v1/chat/{room}/files. The client sends each.
-  add_community: {sends: [], row: {family: "file:{version}", verb: attest, scope: community}, confirm: false}
 acts:
-  - id: add_household
-    present: can_add_household
-    effect:
-      - issue: add_family
-        on_ok: [{set: {add_result: none}}, {ask: upload}]
-        on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}]
-  - id: add_room
-    present: can_add_room
-    effect:
-      - issue: add_community
-        on_ok: [{set: {add_result: none}}, {ask: upload}]
-        on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}]
   - {id: withdraw, per: file, present: "has_rows and receipt_open", effect: [{open: withdraw_sheet}]}
   - {id: act_result_close, present: "withdraw_result != none", effect: [{set: {withdraw_result: none}}], was: btn_file_act_result_close}
 view:
@@ -475,8 +509,8 @@ Nothing is renamed with this card.
 | `files_loading` / `files_error` / `files_node_too_old` / `files_empty` / `files_list` | `state_files_list`, value `loading` / `error` (or `refused`) / `not_on_this_node` / `empty` / `populated` |
 | `files_no_household`, `files_households_*`, `files_household` | `state_files_household`, value `empty` / `error` / `refused` / `populated` |
 | `files_row_<id>` | `row_files_file_row.<id>`, with `txt_files_bytes.<id>` for its third line |
-| `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room` (the draft block above), one step |
-| `files_add_status` | `card_files_add_status`, with `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` |
+| `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room`, one step |
+| `files_add_status` | `card_files_add_status`, with `txt_files_uploading` (today the card's own text while the bytes go), `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` |
 | `sheet_file`, `file_opening` / `file_not_opened` / `file_unreadable` / `file_too_large` / `file_awaiting_key` | `state_files_file`, value `loading` / `error` / `error` / `refused` / `waiting` |
 | `file_digest_verified` / `file_digest_not_sent`, `btn_file_check_again`, `btn_file_close` | `txt_files_digest`, `btn_files_check_again`, `btn_files_close` |
 | `btn_receipt_<id>`, `btn_receipt_act_withdraw…` | `btn_files_receipt.<id>`, `btn_files_withdraw.<id>`, which opens the confirm (`dialog_file_withdraw`, under `was:`) |
@@ -601,9 +635,9 @@ agent at the api base sees none of it (`DriveWireTest`, two real sockets).
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses are read from the 0.5 server source §3 cites. The 0.6 shapes in §3.1 were
 observed on a real 0.6 node on 2026-12-02; nothing else in §2.1 was. `check_csd5.py`
-walks the states of §2.1 and the twelve laws hold in each, and TLC agrees on
-`formal/csd5/CSD007.tla` (the count is in the module's header and
-`formal/csd5/README.md`). The model is the card's ruling: §6 lists the places the
+walks the states of §2.1 and the thirteen laws hold in each (the count is in the
+header of `formal/csd5/CSD007.tla` and in `formal/csd5/README.md`). TLC has not run on
+the regenerated module yet: that is CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 
 **Not tested here.** The native file picker (a platform dialog, not drivable
@@ -643,6 +677,11 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
+- id: second-add-loses-first
+  card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
+  code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
+  open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
 - id: withdraw-wording
   card: 'the withdraw confirm says that this node''s copy of the bytes is destroyed and that the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
@@ -655,10 +694,13 @@ commit that closes it.
 1. **Two cards on one surface.** This card models `FilesScreen.kt` and leaves
    `FileCustodySheet.kt` to CSD-107. Who decides: CIRISClient (Eric), before CSD-107
    adopts.
-2. **A write in flight.** CSD/5 has no write in flight, so Stop on a streamed
-   upload is reached only by drawing the stream as a read (§2.1). Whether the
-   standard grows a write that is pending, or keeps this device, is CIRISClient's
-   (the owner of `CSD5.md`).
+2. **What an upload's answer says.** Draft 4 gives a write three outcomes and no
+   content. An upload's answer says more, and the screen draws it: on 0.5, `crossed`
+   false is a file that reached nobody, and `excluded` names the people it did not
+   reach. A write's answer carrying members that `done` branches on comes after the
+   cut (CIRISConstitution, 2026-12-02). Until then the model draws one answered line
+   and bounds where "reached nobody" may be drawn (never on a 0.6 node). Open; owner:
+   CIRISConstitution.
 3. **Tags the scan cannot see.** `check_csd5.py` reads a tag only where it is a
    literal at the call, so the `FilesTags` constants cannot be named under `was:`.
    Who decides: CIRISClient (the checker), or the rename that inlines them.
@@ -669,10 +711,24 @@ commit that closes it.
    (CIRISServer: on 0.6 persist `cut_if_withdrawn`; on 0.5 the local copy is evicted
    unless another live row binds the same bytes), so the withdraw is confirmed (CC
    4.5.13, confirmed by CC). The sheet's wording is `withdraw-wording` in §6.
-6. **The room-add cell, and the withdraw cell.** The pinned `file:{version}` attest
-   cell says a room add widens; CC's reading (CC 4.5.13) says it does not. The
-   withdraw cell reads `false` with no only-copy arm, and CC rules the file withdraw
-   confirmed. Owner: CIRISConstitution, at the next pin; then the draft block moves
-   into the gated blocks.
-7. **Rename and move.** Both wait on `confirm: {value, when}` in the gate
-   (`CSD5.md` §4) before this card can model them. Owner: CIRISClient.
+6. **The withdraw's confirm.** The room adds are closed and gated. A confirm that
+   depends on a served value comes after the cut (CIRISConstitution, 2026-12-02);
+   until then the file withdraw is confirmed in the model on every node, which
+   over-confirms on 62.0.3 and is accepted for this cut. It stays in the draft block
+   because the pinned cell reads `false`. Open; owner: CIRISConstitution.
+7. **Rename and move.** A rename is a supersede (`by_scope_change`). A decidable arm
+   for it comes after the cut (CIRISConstitution, 2026-12-02); until then the gate
+   reads the boolean, so a rename would be confirmed in the model. Move signs at a
+   room the person picks, which can be Just me, and still waits on
+   `confirm: {value, when}` (`CSD5.md` §4). Neither is modelled yet. Owner: CIRISClient.
+8. **Whose number the progress is. Closed** (CIRISConstitution, 2026-12-02): L3
+   admits this device's own count of what it has sent, drawn as sent. "Sent of total"
+   stands (§2.1).
+9. **A second Add while one is going up.** Decided once means no second
+   confirmation; the same write may be started again while one is pending, and each
+   start is its own press with its own outcome (CIRISConstitution, 2026-12-02). The
+   code does not do that: it keeps one status and one job, so the first upload runs
+   on with no line, no Stop and no outcome drawn (§6: `second-add-loses-first`). What
+   the model still cannot see: it keeps one outcome for the write `add`, so once a
+   second start is pressed the first one's progress, Stop and outcome are not
+   followed (`CSD5.md` §6). Owner: CIRISClient.

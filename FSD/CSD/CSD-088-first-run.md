@@ -189,7 +189,7 @@ This card has no surface of its own: its choices are drawn on the wizard that
 CSD-082 and CSD-083 draw, and they adopt CSD/5 with those cards. The one screen this
 card draws alone is §2.3's upgrade notice, and the blocks below are that screen
 (`FSD/CSD5.md`, how-to in `FSD/CSD5_GUIDE.md`). Its flow id is `first_run`.
-`packaging/check_csd5.py` walks it and checks the twelve laws; `formal/csd5/CSD088.tla`
+`packaging/check_csd5.py` walks it and checks the thirteen laws; `formal/csd5/CSD088.tla`
 is the same model for TLC.
 
 The notice is a function of nothing. CIRISApp reads `prior_mesh` from

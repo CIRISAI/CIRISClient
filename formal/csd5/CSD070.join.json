@@ -1,12 +1,12 @@
 {
  "_meta": {
   "generated_by": "packaging/check_csd5.py --write-tla",
-  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use.",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
   "format": 1
  },
  "card": "CSD-070",
  "surface": "commons",
- "registry_draft": 3,
+ "registry_draft": 4,
  "distinct_states": 134928,
  "context": [
   "window"
@@ -198,7 +198,8 @@
       }
      ]
     }
-   ]
+   ],
+   "observed_by": "standing.objections"
   },
   "ballot": {
    "family": "objection:{state}",
@@ -325,7 +326,8 @@
       }
      ]
     }
-   ]
+   ],
+   "observed_by": "standing.objections"
   }
  },
  "drawn": [

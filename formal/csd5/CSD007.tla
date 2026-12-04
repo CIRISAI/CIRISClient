@@ -4,7 +4,8 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 17547 distinct states with this model; TLC
+   w_ is a write in flight: idle, pending, failed or done.
+   The Python explorer reaches 19049 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,20 +19,19 @@ Ask_drive(s) == [s EXCEPT !.r_drive = "pending", !.c_drive_mounted = "-", !.c_dr
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_two = "-"]
 Ask_file(s) == [s EXCEPT !.r_file = "pending", !.c_file_outcome = "-", !.c_file_digest = "-"]
 Ask_households(s) == [s EXCEPT !.r_households = "pending", !.c_households_refused = "-", !.c_households_picked = "-"]
-Ask_upload(s) == [s EXCEPT !.r_upload = "pending", !.c_upload_crossed = "-"]
 Set_add_result_failed(s) == [s EXCEPT !.l_add_result = "failed"]
 Set_add_result_none(s) == [s EXCEPT !.l_add_result = "none"]
 Set_add_result_refused(s) == [s EXCEPT !.l_add_result = "refused"]
 Set_receipt_open_false(s) == [s EXCEPT !.l_receipt_open = "false"]
 Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
+Start_add(s) == [s EXCEPT !.w_add = "pending"]
+Drop_add(s) == [s EXCEPT !.w_add = "idle"]
 Drop_file(s) == [s EXCEPT !.r_file = "idle", !.c_file_outcome = "-", !.c_file_digest = "-"]
 Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
-Drop_upload(s) == [s EXCEPT !.r_upload = "idle", !.c_upload_crossed = "-"]
 Match_edition(s) == TRUE
 Match_households(s) == TRUE
 Match_drive(s) == TRUE
 Match_file(s) == TRUE
-Match_upload(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -55,8 +55,7 @@ Init == st \in {
          r_file |-> "idle",
          c_file_outcome |-> "-",
          c_file_digest |-> "-",
-         r_upload |-> "idle",
-         c_upload_crossed |-> "-",
+         w_add |-> "idle",
          sheet |-> "none"] :
         circle0 \in {"self", "family", "community", "affiliations", "federation"}}
 
@@ -88,12 +87,9 @@ Answer_file ==
     /\ \/ st' = Norm([st EXCEPT !.r_file = "failed"])
        \/ \E a \in Answers_file : st' = Norm([st EXCEPT !.r_file = "ok", !.c_file_outcome = a.outcome, !.c_file_digest = a.digest])
 
-Answers_upload == {a \in [crossed : {"false", "true"}] : TRUE}
-
-Answer_upload ==
-    /\ st.r_upload = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_upload = "failed"])
-       \/ \E a \in Answers_upload : st' = Norm([st EXCEPT !.r_upload = "ok", !.c_upload_crossed = a.crossed])
+Outcome_add ==
+    /\ st.w_add = "pending"
+    /\ st' \in {Norm(t) : t \in ({Set_add_result_failed([st EXCEPT !.w_add = "failed"])} \cup {[st EXCEPT !.w_add = "done"]} \cup {Set_add_result_refused([st EXCEPT !.w_add = "done"])})}
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -105,19 +101,31 @@ Press_add ==
     /\ st.sheet = "none"
     /\ (st.x_circle = "self")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Set_add_result_failed(st)} \cup {Ask_upload(Set_add_result_none(st))} \cup {Set_add_result_refused(st)})}
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
+
+Press_add_household ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_circle = "family") /\ (st.r_households = "ok")) /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
+
+Press_add_room ==
+    /\ st.sheet = "none"
+    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ (((st.r_drive = "ok") /\ (st.c_drive_mounted = "true")) /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
 
 Press_add_cancel ==
     /\ st.sheet = "none"
-    /\ ((st.x_circle # "federation") /\ (st.r_upload = "pending"))
+    /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_upload(st)}}
+    /\ st' \in {Norm(t) : t \in {Drop_add(st)}}
 
 Press_add_status_close ==
     /\ st.sheet = "none"
-    /\ ((st.x_circle # "federation") /\ ((st.l_add_result # "none") \/ (st.r_upload \in {"ok", "failed"})))
+    /\ ((st.x_circle # "federation") /\ ((st.l_add_result # "none") \/ (st.w_add \in {"done", "failed"})))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_add_result_none(Drop_upload(st))}}
+    /\ st' \in {Norm(t) : t \in {Set_add_result_none(Drop_add(st))}}
 
 Press_open ==
     /\ st.sheet = "none"
@@ -154,9 +162,11 @@ Next ==
     \/ Answer_households
     \/ Answer_drive
     \/ Answer_file
-    \/ Answer_upload
+    \/ Outcome_add
     \/ Press_refresh
     \/ Press_add
+    \/ Press_add_household
+    \/ Press_add_room
     \/ Press_add_cancel
     \/ Press_add_status_close
     \/ Press_open
@@ -171,7 +181,6 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_households # "idle" => Match_households(st))
     /\ (st.r_drive # "idle" => Match_drive(st))
     /\ (st.r_file # "idle" => Match_file(st))
-    /\ (st.r_upload # "idle" => Match_upload(st))
 Inv_L2_household_exactly_one_state ==
     (st.x_circle = "family") =>
     /\ ((st.r_households = "idle") \/ (st.r_households = "pending") \/ (st.r_households = "failed") \/ ((st.r_households = "ok") /\ (st.c_households_refused = "true")) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (~(st.c_households_picked = "true"))) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))
@@ -251,9 +260,12 @@ Inv_L3_file_honest_zero ==
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "refused")) => st.r_file = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "waiting")) => st.r_file = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")
+Inv_L3_sent_sent_count_only_while_pending ==
+    (((st.x_circle # "federation") /\ (st.w_add = "pending")) /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))) => (st.w_add = "pending")
 Inv_L3_drawn_only_when_answered ==
     (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ (((st.r_drive = "ok") /\ (st.c_drive_mounted = "true")) /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")
-    /\ (((st.x_circle # "federation") /\ (st.r_upload = "ok")) => st.r_upload = "ok")
-    /\ ((((((st.x_circle # "federation") /\ (st.r_upload = "ok")) /\ (~(st.c_upload_crossed = "true"))) /\ (st.r_edition = "ok")) /\ (~(st.c_edition_two = "true"))) => st.r_upload = "ok")
+    /\ (((st.x_circle # "federation") /\ (st.w_add = "pending")) => st.w_add = "pending")
+Inv_L13_add_stop_only_while_pending ==
+    ((st.x_circle # "federation") /\ (st.w_add = "pending")) => st.w_add = "pending"
 ================================================================

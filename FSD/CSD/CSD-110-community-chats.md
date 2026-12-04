@@ -99,7 +99,7 @@ and, on someone else's message, the moderation items (CSD-065).
 
 The three blocks below are the list of rooms as a function of one read and one
 thing the person opens. `packaging/check_csd5.py` walks every state they allow
-and checks the twelve laws in each (`FSD/CSD5.md`); the same model is
+and checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
 `formal/csd5/CSD110.tla`. This screen puts no row on the node itself. Founding a
 room opens CSD-102's founding card here, and that card's write (a
 `membership:{stage}` founding record) is CSD-102's to model; it is drawn here as
@@ -196,9 +196,9 @@ confirms always), and the inbox's Decline (CSD-106), which today stands behind
 invitation, a community's as well as a pair room's, is a way out and takes one
 step. The row is an attest on `membership:{stage}` at stage decline (the
 server's `membership:decline`, `refs.answers` the proposal, signed by the
-invitee). The pinned cell says `confirm: true` for every stage and over-states
-it for decline and resignation; the mismatch is the table's, and CC adds an arm
-by stage at the next pin. The inbox drawn on this list asks for a confirm before a decline, so that
+invitee). The pinned cell answers by stage (`packaging/model/PIN.tsv`): confirm
+is `true`, and `false` at stages `decline` and `resignation`. The inbox drawn on
+this list asks for a confirm before a decline, so that
 is a code gap here (`invite-decline-confirmed`); an accept stays confirmed
 (`membership:{stage}` attest, `confirm: true`).
 
