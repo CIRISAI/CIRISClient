@@ -170,9 +170,9 @@ family rows) gives standing here. What that changes on this card:
   reports it: 0.5.x halt-status does not, and the v62 halt-status shape is
   0.6: pending (CIRISServer, O1, O13). It is never derived from "not halted"
   (the `armed-source` code gap above).
-* **Both thresholds.** "3 holders seated by the bundle in force. Any one can
-  fire. Confirming or resuming a halt takes a strict majority (2 of 3 today; m
-  read from the roster)" — fire = 1, lifecycle = a strict majority (CC 4.2.6).
+* **Both thresholds.** "{N} holders seated by the bundle in force. Any one can
+  fire. Confirming or resuming a halt takes a strict majority of them" (N and m
+  read from the roster, never written here) — fire = 1, lifecycle = a strict majority (CC 4.2.6).
 * **Reach.** A node with no live acceptance edge is not in a halt's reach, and
   un-trust stops the next halt, not one already latched (CC 4.2.1; CC 4.2.6
   second residual).
