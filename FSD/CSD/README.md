@@ -13,7 +13,7 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**104 cards** — 9 envisioned · 17 sketched · 70 building · 8 testable. **14 reserved**, **2 retired**.
+**105 cards** — 9 envisioned · 18 sketched · 70 building · 8 testable. **14 reserved**, **2 retired**.
 
 ## Cards
 
@@ -128,6 +128,7 @@ ahead of, or behind, its code: **18 cards, 56 gaps** today.
 | [CSD-142](CSD-142-observations.md) | Observations (a notice others can support, rebut or ask to clarify) | `sketched` | — | none yet |
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | none yet |
+| [CSD-146](CSD-146-standing-conditions.md) | What holds now (the notice on every screen) | `sketched` | — | none yet |
 
 ## Reserved
 
@@ -164,4 +165,4 @@ this directory yet.
 
 ## Unassigned
 
-Below CSD-145, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-145 are free too, up to the test range.
+Below CSD-146, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-146 are free too, up to the test range.
