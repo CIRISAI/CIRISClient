@@ -836,6 +836,7 @@ jobs:
       - name: The card export
         run: |
           set -euo pipefail
+          python3 -m pip install --quiet pyyaml
           python3 packaging/check_csd5.py --export mobile/csd5-export.json
           test -s mobile/csd5-export.json
       - name: Upload
