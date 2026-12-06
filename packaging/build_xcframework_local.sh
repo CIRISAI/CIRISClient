@@ -71,11 +71,32 @@ if [ -n "$dirty" ] && [ "$upload" -eq 1 ]; then
   exit 1
 fi
 
+# THE LINK GETS ITS OWN JVM HERE TOO. This script used to run a bare `./gradlew`
+# on the reasoning that a desktop has the memory CI lacks, so it could keep
+# gradle.properties' `-Xmx8g`. That stopped being true at 0.6.0: on a 16 GiB
+# Apple-silicon desktop, `linkReleaseFrameworkIosArm64` died after ~10 minutes
+# with `OutOfMemoryError: Java heap space`. KGP 2.0.21 runs the release link
+# INSIDE the Gradle JVM by default, so the 8 GB was shared between Gradle, AGP,
+# Compose and the whole-program link, and the tree had outgrown it.
+#
+# The flags are the ones publish.yml's ios-xcframework leg passes, minus
+# `--max-workers=1`, for the reasons its matrix comment gives. They are command
+# line arguments on purpose: gradle.properties is an input to the key, so the
+# bound must not live there (testing/test_publish_ios_leg.py pins both halves).
+#
+# XCF_GRADLE_ARGS replaces them wholesale, for a machine with a different
+# amount of memory. Space-separated single tokens, like the leg's `gradle_args`.
+DEFAULT_GRADLE_ARGS="-Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.native.disableCompilerDaemon=true -Pkotlin.native.jvmArgs=-Xmx8g"
+gradle_args="${XCF_GRADLE_ARGS-$DEFAULT_GRADLE_ARGS}"
+
 echo
 echo "==> $TASK"
+echo "    gradle args: ${gradle_args:-<none>}"
 # `--no-daemon` matches CI. The build is long and single-shot; a resident daemon
-# holding 8 GB afterwards is not worth the configuration time it saves.
-( cd client && ./gradlew --no-daemon "$TASK" --console=plain )
+# holding memory afterwards is not worth the configuration time it saves.
+# `$gradle_args` is unquoted on purpose: it is a list of single tokens.
+# shellcheck disable=SC2086
+( cd client && ./gradlew --no-daemon $gradle_args "$TASK" --console=plain )
 
 xcf="$(find client/shared/build/XCFrameworks/release -maxdepth 1 -name '*.xcframework' | head -1)"
 test -n "$xcf" || { echo "::error:: no XCFramework produced" >&2; exit 1; }
