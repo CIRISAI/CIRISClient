@@ -6,10 +6,11 @@ description: >-
   it on the first surface that carries it (Contacts, CSD-005). The claim is that
   the sheet renders FIVE rows every time — never four, never blank — because a
   fact the node did not send is itself a fact about the node and renders as
-  "This node did not send this." rather than nothing. The two-node fixture
+  "This was not provided." rather than nothing. The two-node fixture
   (testing/gate/two_node.py) seeds the contact whose receipt this opens: the
-  peer's owner, added by the leg's owner, so the grant is a real
-  consent:replication:v1 row authored on this node.
+  peer's person, added by their contact code. On 0.6 that is an entry this
+  node keeps and no signed row (CSD-005 §3.1), so this is the receipt at its
+  barest: one fact stated, three said to be unsent, and still five rows.
 # Floor: sheet_receipt and the five receipt_* tags are `testable*` literals in
 # ui/primitives/ReceiptSheet.kt at 0.5.225, and the hamburger is derived by
 # ItemRow from the receipt id (PeopleTags.receipt, PeopleSupport.kt). The rule
@@ -17,7 +18,7 @@ description: >-
 # grant-less receipt no longer guesses the scope.
 client: ">=0.5.225"
 # ${PEER_KEY_ID} is the key the leg's node holds the contact under — the peer's
-# owner when their key crossed, else the peer node (the fixture says which).
+# person (`kind: user`), which is what a contact code resolves to on 0.6.
 fixture: two_node
 
 steps:
@@ -26,7 +27,7 @@ steps:
     description: >-
       The row and its hamburger by the contact's own key id, not by class: a
       `count: btn_receipt_* min 1` would pass on any row, and this flow is about
-      THE grant the fixture authored.
+      THE contact the fixture added.
       The list People read at sign-in predates the fixture's contact, so the
       step refreshes first — what a person does after someone adds them.
     requires:
@@ -58,48 +59,30 @@ steps:
         - receipt_dimension
         - receipt_rule
 
-  - step_id: the_dimension_is_the_bound_wire_string
-    title: The dimension row carries the wire dimension, not a friendly label
+  - step_id: what_it_is_names_no_consent
+    title: What it is says a contact kept on this device, and claims no signed row
     description: >-
-      `consent:replication:v1` for a contact. The plain label sits ABOVE the mono
-      string; the row asserted here is the protocol value, which is what makes the
-      receipt auditable rather than decorative.
+      CSD-005 §3.1, "the receipt on a row": 0.6 has no grant, and on any
+      edition other than 1 the receipt does not name a consent. The sentence is
+      `receipt_contact_local`. A `consent:replication` string here would be the
+      0.5 dimension shown for a row nobody signed.
     requires:
       visible: [sheet_receipt]
     expect:
-      matches: {receipt_dimension: "consent:replication"}
+      text: {receipt_dimension: "A contact kept on this device only. Nothing was signed."}
 
-  - step_id: the_rule_row_is_off_the_wire
-    title: The rule row carries the grant's consent prefixes, read off the wire
+  - step_id: what_was_not_sent_says_so_never_a_guess
+    title: Who sent it, who can see it and the rule each say they were not provided
     description: >-
-      CIRISServer#616 closed and 0.5.217 sends all five facts on GET /v1/contacts
-      (`grant`, built by peer.rs::grant_receipt); Contact.kt decodes it and
-      PeopleSupport.contactReceipt renders every fact from it, so the rule row
-      is the grant's consent_prefixes — "chat:" for any contact who can be
-      messaged. The fixture's node is 0.5.217 or later, so this is not optional.
+      The same §3.1 row: with no grant there is no attester, no audience and no
+      rule on the wire, and the sheet says "This was not provided." for
+      each instead of "this node" or "Everyone". Required on 0.6, where every
+      contact row is like this; the decision is pinned at unit level in
+      PeopleSupportTest.
     requires:
       visible: [sheet_receipt]
     expect:
-      matches: {receipt_rule: "chat:"}
-
-  - step_id: a_grant_less_row_says_not_sent_never_a_guess
-    title: On a node that sends no grant, the attester, scope and rule say the node did not send them
-    description: >-
-      A node older than 0.5.217, or a `grant: null` row. The dimension stays
-      by rule (a contact IS a consent:replication:v1 grant, CC 3.3.7); the
-      attester (consent is by the person since 0.5.211) and the scope (the
-      consent audience the person chose, peer.rs::add_contact) are facts the
-      node did not send, and the sheet says so instead of "this node" or
-      "Everyone". Pinned at unit level (PeopleSupportTest) and asserted here
-      only against an old node — the fixture's node sends the grant, so on the
-      matrix this step skips, and says so.
-    optional_step: true
-    requires:
-      visible: [sheet_receipt]
-      text: {receipt_rule: "did not send"}
-    expect:
-      text: {receipt_attester: "did not send", receipt_scope: "did not send"}
-      matches: {receipt_dimension: "consent:replication"}
+      text: {receipt_attester: "was not provided", receipt_scope: "was not provided", receipt_rule: "was not provided"}
 
   - step_id: the_sheet_closes
     title: The sheet closes and People is back

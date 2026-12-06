@@ -1,0 +1,134 @@
+package ai.ciris.mobile.shared.viewmodels
+
+import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.models.AdminLadderCommitRequest
+import ai.ciris.mobile.shared.models.AdminMessage
+import ai.ciris.mobile.shared.models.AdminOpOutcome
+import ai.ciris.mobile.shared.models.AdminOpResponse
+import ai.ciris.mobile.shared.models.AdminPreviewOutcome
+import ai.ciris.mobile.shared.models.AdminPreviewResponse
+import ai.ciris.mobile.shared.models.AdminRefusal
+import ai.ciris.mobile.shared.models.AdminSelectionDto
+import ai.ciris.mobile.shared.models.LadderRung
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private class FakeLadder(
+    var commit: (LadderRung) -> AdminOpOutcome,
+    var preview: () -> AdminPreviewOutcome,
+) : AdminLadderApi {
+    var previews = 0
+    var commits = 0
+    override suspend fun preview(selection: AdminSelectionDto): AdminPreviewOutcome {
+        previews += 1
+        return preview()
+    }
+    override suspend fun commit(op: LadderRung, request: AdminLadderCommitRequest): AdminOpOutcome {
+        commits += 1
+        return commit(op)
+    }
+}
+
+/** A ladder commit that gets no answer is not known to have failed, and the node is asked again (CSD-065). */
+class AdminLadderNoAnswerTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val made = mutableListOf<ViewModel>()
+    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
+    @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
+
+    private fun previewOf(hash: String) = AdminPreviewOutcome.Ok(AdminPreviewResponse(selectionHash = hash))
+
+    private fun ready(fake: FakeLadder, op: LadderRung? = null): AdminLadderViewModel {
+        val vm = AdminLadderViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), fake).also { made += it }
+        op?.let { vm.selectOp(it) }
+        vm.setAttestingKeyId("key-a")
+        vm.runPreview()
+        vm.setDelegationId("deleg-1")
+        vm.setReason("because")
+        fake.previews = 0
+        return vm
+    }
+
+    @Test
+    fun aDroppedConnectionOnEveryRungAsksThePreviewAgainAndKeepsTheNoAnswerLine() {
+        for (op in LadderRung.fallback()) {
+            var n = 0
+            val fake = FakeLadder(
+                commit = { throw RuntimeException("connection reset") },
+                preview = { n += 1; previewOf(if (n == 1) "h-before" else "h-after") },
+            )
+            val vm = ready(fake, op)
+            assertEquals("h-before", vm.state.value.preview?.selectionHash, op.op)
+            vm.commit()
+            val s = vm.state.value
+            assertEquals(1, fake.commits, op.op)
+            assertEquals(1, fake.previews, "${op.op}: the selection is read again")
+            assertNotNull(s.commitError, "${op.op}: the no-answer line stays")
+            assertNull(s.result)
+            assertNull(s.commitRefusal)
+            assertEquals(false, s.committing)
+            assertEquals("h-after", s.preview?.selectionHash, "${op.op}: what the node holds now is what shows")
+        }
+    }
+
+    @Test
+    fun anUnreadableFiveHundredIsNoAnswerToo() {
+        val fake = FakeLadder(
+            commit = { AdminOpOutcome.Refused(502, AdminRefusal(refusal = "unparsable_response", message = AdminMessage("x", "y"))) },
+            preview = { previewOf("h") },
+        )
+        val vm = ready(fake)
+        vm.commit()
+        assertNotNull(vm.state.value.commitError)
+        assertNull(vm.state.value.commitRefusal)
+        assertEquals(1, fake.previews)
+    }
+
+    @Test
+    fun aRefusalWithAnIdStaysARefusalAndReadsNothing() {
+        val fake = FakeLadder(
+            commit = { AdminOpOutcome.Refused(403, AdminRefusal(refusal = "quorum_insufficient")) },
+            preview = { previewOf("h") },
+        )
+        val vm = ready(fake)
+        vm.commit()
+        assertEquals("quorum_insufficient", vm.state.value.commitRefusal?.refusal)
+        assertNull(vm.state.value.commitError)
+        assertEquals(0, fake.previews)
+    }
+
+    @Test
+    fun aCommitThatAnswersReadsNothingAgain() {
+        val fake = FakeLadder(
+            commit = { AdminOpOutcome.Ok(AdminOpResponse(op = "x")) },
+            preview = { previewOf("h") },
+        )
+        val vm = ready(fake)
+        vm.commit()
+        assertNotNull(vm.state.value.result)
+        assertEquals(0, fake.previews)
+    }
+
+    @Test
+    fun aReReadThatAlsoGetsNoAnswerKeepsTheLineAndTheOldPreview() {
+        var n = 0
+        val fake = FakeLadder(
+            commit = { throw RuntimeException("timeout") },
+            preview = { n += 1; if (n == 1) previewOf("h-before") else throw RuntimeException("timeout") },
+        )
+        val vm = ready(fake)
+        vm.commit()
+        assertTrue(vm.state.value.commitError != null)
+        assertEquals("h-before", vm.state.value.preview?.selectionHash)
+    }
+}

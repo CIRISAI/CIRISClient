@@ -806,7 +806,14 @@ fun CIRISApp(
     // configure — and null still means nobody has asked.
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
-        viewModel(key = "setup-$setupHasAgent") { SetupViewModel(apiClient, setupHasAgent) }
+        viewModel(key = "setup-$setupHasAgent") {
+            SetupViewModel(
+                apiClient,
+                setupHasAgent,
+                // "Local communities near you": the answer is kept on this device only and sent nowhere.
+                localCommunityIntentStore = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage),
+            )
+        }
     // Set HA addon mode if running in Home Assistant addon context
     if (isHAAddonMode) {
         setupViewModel.setHAAddonMode(true)
@@ -976,6 +983,8 @@ fun CIRISApp(
     // currentAccessToken deliberately stays null, so keying on the token alone
     // meant HA operators never got the badge or a single approval notification
     // unless they happened to open the Wise Authority screen.
+    // Proposal tickets are the agent's: on a node with no agent the watch does not ask for them.
+    LaunchedEffect(clientMode) { wiseAuthorityViewModel.setAgentPresent(clientMode?.isAgent) }
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         if (currentAccessToken != null || isHAAddonMode) {
             wiseAuthorityViewModel.startApprovalWatch()
@@ -1063,6 +1072,10 @@ fun CIRISApp(
     var nodeCapabilities by remember(effectiveNodeUrl) {
         mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE)
     }
+    // What a view model reads the node through. `nodeCapabilities` above is a NEW state each time the
+    // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
+    // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
+    val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
     LaunchedEffect(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch) {
         // Asked again until the node answers (CIRISClient#254): UNREACHABLE on a
         // cold launch usually means "not bound yet", and nobody should have to
@@ -1133,7 +1146,7 @@ fun CIRISApp(
         ConsentObjectsViewModel(apiClient)
     }
     val delegationsViewModel: ai.ciris.mobile.shared.viewmodels.DelegationsViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.DelegationsViewModel(apiClient)
+        ai.ciris.mobile.shared.viewmodels.DelegationsViewModel(apiClient, edition = { capsNow.value.edition })
     }
     // Reverse-quorum moderation (CC 0.5.1 §4.5.13) — drives the per-content
     // "raise with the community" affordance + 48h-window proposal flow.
@@ -1171,13 +1184,13 @@ fun CIRISApp(
     val selfRosterViewModel: ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel(
             ai.ciris.mobile.shared.api.ClientSelfRoster(apiClient) { contactsNodeUrl.value },
+            // On edition 2 the roster routes answer 503 until persist re-sources them (CSD-095).
+            edition = { capsNow.value.edition },
         )
     }
     val approveDeviceViewModel: ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel(
-            ai.ciris.mobile.shared.api.ClientDeviceRequests(apiClient) { contactsNodeUrl.value },
-            // A held approval (202, CIRISServer#794) is THIS device's proposal.
-            onProposed = { id, label, target -> selfRosterViewModel.markProposedHere(id, label, target) },
+            ai.ciris.mobile.shared.api.ClientAddDeviceOwner(apiClient) { contactsNodeUrl.value },
         )
     }
     // A revoke held by the roster (occurrences_held) is THIS device's evict proposal.
@@ -1191,7 +1204,7 @@ fun CIRISApp(
     val contactsViewModel: ContactsViewModel = viewModel {
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
-        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value })
+        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
     }
     // Contact requests (CSD-109): who added this owner and has not been added
     // back. Node-owned like contacts; an accept is a new contact, so the list re-reads.
@@ -1207,7 +1220,7 @@ fun CIRISApp(
     // show the last circle's files in the next. Every drive route is the
     // NODE's (src/drive.rs), read at the active node like contacts, never
     // the api base (CIRISAgent#1213).
-    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient, { nodeCapabilities.edition }) { contactsNodeUrl.value } }
+    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient, { capsNow.value.edition }) { contactsNodeUrl.value } }
     val selfFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-self") {
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.SELF)
     }
@@ -1242,6 +1255,8 @@ fun CIRISApp(
     val householdsViewModel: ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel(
             ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, nodeBaseUrl),
+            edition = { capsNow.value.edition },
+            unreachable = { capsNow.value.unreachable },
         )
     }
     LaunchedEffect(currentAccessToken) {
@@ -1251,14 +1266,10 @@ fun CIRISApp(
     // shared by that circle's Rules hub, People and Chats — a change its rule
     // holds for signatures is started in one card and finished in another, and
     // the node keeps nothing in between. Node-owned routes: the node's URL.
-    // Local rooms are `community` rooms, so the two lists share what marks them.
-    val localRoomMarks = remember { ai.ciris.mobile.shared.viewmodels.LocalRoomMarks.stored(secureStorage) }
-    LaunchedEffect(localRoomMarks) { localRoomMarks.load() }
+    // Local community has no rooms of its own: it is not available yet (CSD-102 section 1), and
+    // every room, whoever founded it, is under Communities.
     val communityViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-community") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community", localMarks = localRoomMarks) { nodeBaseUrl }
-    }
-    val localViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-local") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community", local = true, localMarks = localRoomMarks) { nodeBaseUrl }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeBaseUrl }
     }
     val affiliationsViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-affiliations") {
         ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeBaseUrl }
@@ -1274,7 +1285,6 @@ fun CIRISApp(
     LaunchedEffect(currentAccessToken) {
         if (currentAccessToken == null) {
             communityViewModel.clearSessionState()
-            localViewModel.clearSessionState()
             affiliationsViewModel.clearSessionState()
             invitationsViewModel.clearSessionState()
         }
@@ -1300,39 +1310,21 @@ fun CIRISApp(
         contactsViewModel.nodeChanged()
         contactRequestsViewModel.nodeChanged()
     }
-    // The node predates /v1/contacts (the embedded APK node lags one release).
-    // Contacts is the node-mode HOME, so landing there would put the user on a
-    // surface that cannot answer. Fall back to the PREVIOUS default (Nodes) once,
-    // and only from the automatic landing — if the user navigates to Contacts
-    // themselves they get the explanatory state and stay there, which is the
-    // honest answer to a question they asked on purpose.
-    val contactsUnsupported by contactsViewModel.routeUnsupported.collectAsState()
-    var contactsHomeFallbackApplied by remember { mutableStateOf(false) }
-    LaunchedEffect(contactsUnsupported, currentScreen) {
-        if (contactsUnsupported && !contactsHomeFallbackApplied &&
-            currentScreen is Screen.Contacts && contactsPickerSourceScreen == null
-        ) {
-            contactsHomeFallbackApplied = true
-            platformLog(TAG, "[INFO] node predates /v1/contacts — home falls back to Nodes")
-            currentScreen = Screen.ManageNodes
-        }
-    }
-
     // User-to-user chat — a two-member community whose messages ARE CEG
     // attestations (rendered through the same AttestationCard as every other
     // CEG object).
     val userChatViewModel: ai.ciris.mobile.shared.viewmodels.UserChatViewModel = viewModel {
         // The chat routes are the NODE's (CSD-091), so the model follows the
         // same active-node provider as People (CIRISAgent#1213).
-        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { nodeCapabilities.edition })
+        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
     }
     // Delegate moderation duty — the co-scrubbed conferral of slash/moderate/review
     // onto another self, with the sub-delegation depth stated up front.
     val dutyConferralViewModel: ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel(apiClient)
+        ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel(apiClient) { capsNow.value.edition }
     }
     val accordViewModel: ai.ciris.mobile.shared.viewmodels.AccordViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.AccordViewModel(apiClient)
+        ai.ciris.mobile.shared.viewmodels.AccordViewModel(apiClient, edition = { capsNow.value.edition })
     }
     // The final genesis (CIRISServer 0.5.220): the Accord card's re-mint sheet.
     val finalGenesisViewModel: ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel = viewModel {
@@ -1422,6 +1414,9 @@ fun CIRISApp(
             apiClient, secureStorage, envFileUpdater,
             // CIRISClient#87: a successful wipe forgets the wiped node here too.
             forgetNodeProfiles = nodeSwitcherViewModel::forgetWipedNode,
+            // The capture switch is the node's own row on edition 2 (CSD-039 section 2.2).
+            edition = { capsNow.value.edition },
+            nodeUrl = { contactsNodeUrl.value },
         )
     }
     val networkViewModel: NetworkViewModel = viewModel {
@@ -4555,19 +4550,18 @@ fun CIRISApp(
             is Screen.Files -> when ((currentScreen as Screen.Files).cohort) {
                 // Family › Files lists the household picked in the Family hub's switcher (CSD-100): same view model.
                 "family" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = familyFilesViewModel, nodeVersion = nodeVersion, households = householdsViewModel,
+                    viewModel = familyFilesViewModel, households = householdsViewModel,
                     custody = fileCustodyViewModel,
                 )
                 "community" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = communityFilesViewModel, nodeVersion = nodeVersion, custody = fileCustodyViewModel,
+                    viewModel = communityFilesViewModel, custody = fileCustodyViewModel,
                 )
                 else -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = selfFilesViewModel, nodeVersion = nodeVersion, custody = fileCustodyViewModel,
+                    viewModel = selfFilesViewModel, custody = fileCustodyViewModel,
                 )
             }
             Screen.Notes -> ai.ciris.mobile.shared.ui.screens.files.NotesScreen(
                 viewModel = notesViewModel,
-                nodeVersion = nodeVersion,
                 custody = fileCustodyViewModel,
             )
             Screen.Contacts -> {
@@ -4579,7 +4573,6 @@ fun CIRISApp(
                 PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
                 ContactsScreen(
                     viewModel = contactsViewModel,
-                    nodeVersion = nodeVersion,
                     requests = contactRequestsViewModel,
                     onBack = {
                         val src = contactsPickerSourceScreen
@@ -4619,7 +4612,6 @@ fun CIRISApp(
                     onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // "Where is this file" on a row that is a file (CSD-107).
                     custody = fileCustodyViewModel,
-                    nodeVersion = nodeVersion,
                     // The room's files panel (CSD-091, CSD-110): this room's drive only.
                     roomFiles = { room ->
                         ai.ciris.mobile.shared.viewmodels.FilesViewModel(
@@ -4679,7 +4671,6 @@ fun CIRISApp(
                             memberCount = call.room.memberCount,
                             onBack = onClose,
                             custody = fileCustodyViewModel,
-                            nodeVersion = nodeVersion,
                             roomFiles = { room ->
                                 ai.ciris.mobile.shared.viewmodels.FilesViewModel(
                                     drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
@@ -4723,10 +4714,6 @@ fun CIRISApp(
                     viewModel = identityManagementViewModel,
                     onAddDevice = { currentScreen = Screen.IdentityManagement },
                     onClaim = { currentScreen = Screen.ClaimNode },
-                    // The relay's reads arrive in server 0.5.245; an older node has none.
-                    onViewNode = if (ai.ciris.mobile.shared.models.compareVersions(nodeVersion ?: "0", "0.5.245") >= 0) {
-                        { keyId, label -> currentScreen = Screen.RemoteNode(keyId, label) }
-                    } else null,
                 )
             }
             is Screen.RemoteNode -> {
@@ -5156,6 +5143,7 @@ fun CIRISApp(
                 DataManagementScreen(
                     viewModel = dataManagementViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
+                    edition = nodeCapabilities.edition,
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact
@@ -5392,6 +5380,8 @@ fun CIRISApp(
                     holderThreshold = accordThreshold,
                     haltStatus = accordHaltStatus,
                     isLoading = isAccordLoading,
+                    familyRead = accordViewModel.familyRead.collectAsState().value,
+                    rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
                     onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
                     onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
@@ -5520,8 +5510,6 @@ fun CIRISApp(
                 hasAgent = clientMode?.isAgent ?: false,
                 onOpenEnvironment = { currentScreen = Screen.EnvironmentInfo },
                 onIssueClick = { url -> uriHandler.openUri(url) },
-                communities = localViewModel,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
             )
             Screen.LayerGlobalCommunities -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
                 scope = ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES,
@@ -5542,16 +5530,13 @@ fun CIRISApp(
             // ── Communities and affiliations (CSD-103): People and Chats ──
             Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel)
             Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel)
-            Screen.LocalRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(localViewModel)
-            Screen.CommunityChats, Screen.AffiliationsChats, Screen.LocalChats -> {
+            Screen.CommunityChats, Screen.AffiliationsChats -> {
                 // Captured OUTSIDE the lambdas: back must return to the tab the
                 // room was opened from, read at open time, not at back time.
                 val chatsTab = currentScreen
                 ai.ciris.mobile.shared.ui.screens.CommunityChatsScreen(
                     viewModel = if (currentScreen == Screen.CommunityChats) {
                         communityViewModel
-                    } else if (currentScreen == Screen.LocalChats) {
-                        localViewModel
                     } else {
                         affiliationsViewModel
                     },
@@ -5622,10 +5607,11 @@ fun CIRISApp(
             // shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
             val defaultCircle = if (hasAgentNow) ai.ciris.mobile.shared.ui.nav.CohortScope.AGENT
-                else ai.ciris.mobile.shared.ui.nav.CohortScope.LOCAL_COMMUNITY
+                else ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES
             var currentCircle by remember { mutableStateOf<ai.ciris.mobile.shared.ui.nav.CohortScope?>(null) }
             var showMyThings by remember { mutableStateOf(false) }
             var showStop by remember { mutableStateOf(false) }
+            val stopOutcome by interactViewModel.stopOutcome.collectAsState()
             val circleNow = currentCircle ?: defaultCircle
             // A placed surface pulls the circle to one it is in (a deep route,
             // a back target); the current circle wins when it is there.
@@ -5719,7 +5705,7 @@ fun CIRISApp(
                     },
                     onTab = { t -> openTab(circleNow, t) },
                     onMyThings = { showMyThings = true },
-                    onStop = { showStop = true },
+                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
                     // The card's name, shown once, by the shell. A tab shows
                     // its own list and needs no title; a card that IS its tab's
                     // only content (Contacts in People) is titled all the same,
@@ -5781,8 +5767,9 @@ fun CIRISApp(
             if (showStop) {
                 ai.ciris.mobile.shared.ui.shell.StopSheet(
                     hasAgent = hasAgentNow,
-                    onConfirm = { showStop = false; interactViewModel.shutdown(emergency = true) },
-                    onDismiss = { showStop = false },
+                    outcome = stopOutcome,
+                    onConfirm = { interactViewModel.shutdown(emergency = true) },
+                    onDismiss = { showStop = false; interactViewModel.clearStopOutcome() },
                 )
             }
         } // close MaterialTheme
@@ -6723,8 +6710,6 @@ internal sealed class Screen {
     object AffiliationsRoster : Screen()
     object CommunityChats : Screen()
     object AffiliationsChats : Screen()
-    object LocalRoster : Screen()
-    object LocalChats : Screen()
     object LayerGlobalCommons : Screen()
     // CIRISServer #367 — the reverse-quorum plane the cohorts above are the
     // quorum OF. A Commons-group surface, not a settings one: nothing on it is
@@ -6879,8 +6864,6 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
     Screen.CommunityChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats
     Screen.AffiliationsChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats
-    Screen.LocalRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.LocalRoster
-    Screen.LocalChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.LocalChats
     Screen.Help -> ai.ciris.mobile.shared.ui.nav.NavSurface.Help
     // Three kinds of screen with no nav row of their own, three answers — they
     // were one branch once and it sent five of them to Help (CSD-085 §2).
@@ -6960,8 +6943,6 @@ private fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Screen
     ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster
     ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats -> Screen.CommunityChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats -> Screen.AffiliationsChats
-    ai.ciris.mobile.shared.ui.nav.NavSurface.LocalRoster -> Screen.LocalRoster
-    ai.ciris.mobile.shared.ui.nav.NavSurface.LocalChats -> Screen.LocalChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons -> Screen.LayerGlobalCommons
     ai.ciris.mobile.shared.ui.nav.NavSurface.Commons -> Screen.Commons
     // Households (CSD-101)

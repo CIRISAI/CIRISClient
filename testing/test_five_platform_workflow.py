@@ -126,8 +126,11 @@ def test_the_node_is_probed_where_a_NODE_answers_and_not_where_an_AGENT_would():
     probe = [ln for ln in action.splitlines() if "url=" in ln and "http" in ln]
     assert probe, "the action no longer contains a health URL to check"
     joined = "\n".join(probe)
-    assert "4243" in joined and "/health" in joined, (
-        f"the node is not probed on :4243/health — found {joined!r}"
+    # The port is the node's read port, one above its transport port, whose DEFAULT is the
+    # node's own 4242 (input `edge_port`): so :4243/health unless a leg moves it on purpose.
+    assert "${read_port}/health" in joined and "read_port=$(( edge + 1 ))" in action \
+        and 'edge="${CIRIS_NODE_EDGE_PORT:-4242}"' in action, (
+        f"the node is not probed on its read port (:4243 by default) at /health — found {joined!r}"
     )
     assert "8080" not in joined, (
         f"the node is probed on the AGENT's port; a bare ciris-server never binds 8080 — {joined!r}"
@@ -458,6 +461,22 @@ def test_the_android_install_resolves_the_run_s_server_version(wf):
     gradle = [ln for job, ln in _commands(wf) if job == "linux-android" and "assembleDebug" in ln]
     assert gradle, "the Android leg builds no APK"
     assert any("-PcirisServerVersion=${{ needs.server.outputs.pypi }}" in ln for ln in gradle), gradle
+
+
+def test_a_candidate_server_s_android_wheels_come_from_its_prerelease(wf):
+    """A `test-X.Y.Z-<8 hex>` server is on no index, so the exact pin above can
+    only resolve from wheels staged out of the prerelease's assets — before the
+    build, only for a candidate, and failing when the prerelease has none."""
+    job = wf["jobs"]["linux-android"]
+    assert wf["jobs"][SERVER_JOB]["outputs"]["candidate"] == "${{ steps.pick.outputs.candidate }}"
+    names = [s.get("name", "") for s in job["steps"]]
+    [i] = [n for n, s in enumerate(job["steps"]) if "candidate server's Android wheels" in s.get("name", "")]
+    step = job["steps"][i]
+    assert step["if"] == "${{ needs.server.outputs.candidate == 'true' }}", step["if"]
+    run = step["run"]
+    assert 'gh release download "${{ needs.server.outputs.version }}"' in run and "android_24" in run, run
+    assert "client/androidApp/wheels" in run and "exit 1" in run, run
+    assert i < names.index("Build the candidate"), "the wheels are staged after the build that needs them"
 
 
 def test_the_ios_leg_records_the_embedded_node_it_did_not_choose(wf):

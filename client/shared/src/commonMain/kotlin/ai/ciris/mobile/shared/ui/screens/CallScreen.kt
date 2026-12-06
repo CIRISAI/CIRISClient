@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.calls.personKeyOf
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.CallKind
 import ai.ciris.mobile.shared.platform.CallPermissionState
@@ -141,7 +142,7 @@ fun CallScreen(
         ) {
             when (val s = state) {
                 null -> {
-                    call?.let { ReachLines(it, nameOf) }
+                    call?.let { ReachLines(it) { k -> ai.ciris.mobile.shared.calls.callName(k, emptyMap(), nameOf) } }
                     CallChoice(onChoose = { advance(it, emptySet()) })
                     if (alertOffered) AlertChoice(alert, onChoose = { alert = it })
                 }
@@ -410,6 +411,15 @@ private fun LiveCall(
                 if (s.reason == ai.ciris.mobile.shared.calls.LeaveReason.FULL) fullText(s.maxPeople) else localizedString(youLeftKey(s.reason)),
                 modifier = Modifier.testable("state_call_left", s.reason.wire),
             )
+            // This device is out of the call (its socket is closed); only the node's record may lag.
+            val unconfirmed by call.leaveUnconfirmed.collectAsState()
+            if (unconfirmed) {
+                Text(
+                    localizedString("mobile.call_left_unconfirmed"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_call_left_unconfirmed"),
+                )
+            }
             // Removed from the room, a setting that refuses calls, or an expired room: not
             // something a tap undoes.
             if (s.reason !in NO_REJOIN) {
@@ -420,6 +430,12 @@ private fun LiveCall(
             }
         }
         is ai.ciris.mobile.shared.calls.CallState.InCall -> {
+            // F7: everything in the call is keyed by the room key on 0.6; a name comes
+            // from the fed-ID the node sent for it, never from the room key itself.
+            val nameByKey = nameOf
+            @Suppress("NAME_SHADOWING")
+            // The contact's name, else the short key, as the chat names a sender.
+            val nameOf: (String) -> String? = { k -> ai.ciris.mobile.shared.calls.callName(k, s.names, nameByKey) }
             if (s.stranded) {
                 Text(
                     localizedString("mobile.call_stranded"),
@@ -493,7 +509,7 @@ private fun LiveCall(
             val pictures by call.pictures.collectAsState()
             pictures.forEach { (stream, picture) ->
                 val isShare = stream in s.shares
-                val owner = (s.shares[stream]?.person ?: s.attendees[picture.publisher]?.person)
+                val owner = (s.shares[stream]?.person ?: s.attendees[picture.publisher]?.person ?: s.personKeyOf(picture.publisher))
                     ?.let { nameOf(it) } ?: localizedString("mobile.call_someone")
                 Column(modifier = Modifier.testable("media_call_video_$stream", picture.publisher)) {
                     androidx.compose.foundation.Image(
@@ -519,7 +535,7 @@ private fun LiveCall(
             Column(modifier = Modifier.testable("card_call_tiles", tiles.size.toString())) {
                 tiles.forEach { a ->
                     val heard = call.heard(a.member).also { tick }
-                    val who = a.person?.let { nameOf(it) ?: localizedString("mobile.call_someone") }
+                    val who = (a.person ?: s.personKeyOf(a.member))?.let { nameOf(it) ?: localizedString("mobile.call_someone") }
                         ?: localizedString("mobile.call_someone")
                     val tag = "row_call_tile_" + a.member
                     Text(
@@ -758,6 +774,21 @@ private fun ShareControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel)
         }
         is ai.ciris.mobile.shared.calls.CallShare.State.Starting -> Text(localizedString("mobile.call_share_starting"))
         else -> {
+            val stopUnconfirmed by call.shareStopUnconfirmed.collectAsState()
+            if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped && stopUnconfirmed) {
+                Text(
+                    localizedString("mobile.call_share_stop_unconfirmed"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_call_share_stop_unconfirmed"),
+                )
+            }
+            if (st is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown) {
+                Text(
+                    localizedString("mobile.call_share_not_known"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_call_share_not_known"),
+                )
+            }
             if (st is ai.ciris.mobile.shared.calls.CallShare.State.Refused) {
                 Text(
                     localizedString(st.reasonId),

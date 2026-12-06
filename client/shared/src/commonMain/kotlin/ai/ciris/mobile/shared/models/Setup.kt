@@ -318,7 +318,6 @@ data class CompleteSetupRequest(
     val location_latitude: Double? = null,     // Latitude in decimal degrees (ISO 6709)
     val location_longitude: Double? = null,    // Longitude in decimal degrees (ISO 6709)
     val timezone: String? = null,              // IANA timezone (from selected location)
-    val share_location_in_traces: Boolean = false,  // Consent to include location in telemetry
 
     /**
      * CC#46 "be scored" — whether shipped traces may be ANALYZED to build this

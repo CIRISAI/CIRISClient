@@ -1,6 +1,6 @@
 # CSD-039 — Data (My things › Everything I shared › Data)
 
-**CSD**: CSD-039 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**CSD**: CSD-039 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 1
 **Flow**: the erasure half is staged at `testing/flows/drafts/csd-039-data-erasure.yaml`
 (`client: unreleased`); the sharing half is unwritten — its tags are the contract the flow will drive
 **Not to be confused with**: CSD-108 (Steward purge). Erasure here is the
@@ -16,11 +16,61 @@ owner: CIRISClient
 **Code gaps.** Where this card and the client code disagree today, each proven against the tree by `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: not-asked-drawn-as-loading
+  card: 'before the first refresh is asked the page is idle; loading is only while a read is in flight (CSD/5 L3)'
+  code: 'isLoading starts true, so the page before any read is drawn as data_loading'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_while: 'private val _isLoading = MutableStateFlow\(true\)'
+- id: sharing-switch-writes-agent
+  card: 'on edition 2 the sharing switch grants and revokes the analysis of this agent''s traces on the node: POST and DELETE /v1/self/consent/capacity-analysis on the owner session (§2.2)'
+  code: 'on edition 2 switch_consent writes traces.capture on the node, never the stance'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: 'grantCapacityAnalysis'
+- id: sharing-stance-not-read
+  card: 'on edition 2 the sharing line shows the stance the node answered (granted, revoked, expired or unspecified) from GET /v1/self/consent/capacity-analysis'
+  code: 'the Data card draws no stance: on edition 2 its community line says the stance is not known; the client can read it (readCapacityAnalysis), and setup reads it only to settle a grant that got no answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
+  open_until: 'txt_data_sharing_stance'
+- id: capture-switch-missing
+  card: 'on edition 2 a separate sharing switch, switch_sharing, beside the capture switch, switch_consent, grants and revokes the stance (§2.2)'
+  code: 'on edition 2 switch_consent is the node''s capture switch (traces.capture); there is no separate sharing control'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
+  open_until: 'switch_sharing'
+- id: community-peer-rows-on-edition-2
+  card: 'on edition 2 the Community & Trust block names no canonical peer and shows the stance only (§6 O2)'
+  code: 'refresh reads GET /v1/federation/peers and draws the first canonical peer''s trust, on every edition'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: 'readsCommunityPeer\('
+- id: enable-authors-the-grant
+  card: 'on edition 2 Enable loads the accord adapter and does no more; the grant is the sharing switch''s'
+  code: 'enableAccordMetrics goes on to authorFederationConsent, which reads canonical/servers (empty on a fresh 0.6 node) and posts /v1/federation/consent'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: 'enableAuthorsGrant\('
+- id: peers-failure-drawn-as-pending
+  card: 'a canonical-peer read that failed is not drawn as the pending line; pending is the node''s answer that it names none (CSD/5 L3)'
+  code: 'refresh turns a failed peers read into a null peer, and a null peer draws community_pending'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_while: '_communityPeer\.value = null'
+- id: act-failure-one-line
+  card: 'a refusal by the node and an act nobody answered are two lines (one says the node said no, the other that no answer arrived)'
+  code: 'every failure writes the one errorMessage and draws data_error, the line a failed page read draws too, the same for both'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: '_actFailed'
+- id: receipt-check-outlives-its-text
+  card: 'a receipt verdict is held only while the pasted text it was taken over is there; a refresh drops it (CSD/5 L11)'
+  code: 'receiptCheck lives in the controller and survives a refresh, while the pasted text is remembered in the section and starts blank again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt
+  open_until: 'onDispose \{ controller\.clearReceiptCheck\(\) \}'
+- id: erase-501-unworded
+  card: 'a 501 erasure_not_in_62 reads in words: Erasing this isn''t available on this node yet.'
+  code: 'the bundle has no string under that id, so only The node refused (HTTP 501) is drawn'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_until: 'erasure_not_in_62'
 - id: canonical-servers
-  card: 'the canonical set is the seats of the bundle in force'
-  code: 'setup reads GET /v1/accord/canonical/servers, retired on v62'
+  card: 'the canonical set is the seats of the bundle in force; a fresh 0.6 node holds none, and the read answers an empty list'
+  code: 'setup reads GET /v1/accord/canonical/servers and throws when it names no server'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'v1/accord/canonical/servers'
+  open_while: 'client\.get\("\$localNodeUrl/v1/accord/canonical/servers"\)'
   blocked_on: 'O1'
 ```
 
@@ -81,7 +131,7 @@ fields:
     use: display-only
     type: "enum[granted,revoked]"
     example: "granted"
-    renders: "the accord-sharing switch — on is `consent:state:granted` to the canonical servers (on v62, the seats of the genesis bundle in force, CC 4.2.1); off is the withdraw"
+    renders: "the trace switch. 0.5.x: the agent's `consent_given`, on is `consent:state:granted` to the canonical servers. Edition 2: the CAPTURE setting, the node's `traces.capture` (404 is off), and never the sharing stance, which is the owner's `consent:state:granted:v1` (scope `analyze:capacity`) for the key that signs this node's traces and has no switch yet (§2.2)"
     tag: switch_consent
   - ceg: "consent:{kind}"
     bind: {kind: replication}
@@ -243,28 +293,613 @@ loading:   {tag: data_loading, renders: "mobile.data_loading beside a progress a
 error:     {tag: data_error, renders: "the read or the act failed — a StateBlock at the top of the card that stays until the next refresh. It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place"}
 ```
 
+### 2.1 The screen as a function of its inputs (CSD/5)
+
+The three blocks below are the Data screen as built today, written the way
+`FSD/CSD5.md` asks, so `packaging/check_csd5.py` can walk every state they allow
+and check the thirteen laws in each. The model is `formal/csd5/CSD039.tla`. It
+names two Kotlin files: `DataManagementScreen.kt` (the sharing card, reset and
+wipe) and `DataErasureSections.kt` (the node erasure and the receipt check).
+
+**One model for both editions, and why.** The screen does not read the node's
+edition (§2.2), so no guard here names it. A 0.6 node differs by what its routes
+answer, which the reads below already allow (`refused`, `not_here`), and by the
+three things §2.2 lists, each declared in `csd:code_gaps` (§2.3) because the
+code does not yet do them. The blocks describe the code as built. Where the code
+breaks a law or its row cannot be stated, the gated blocks say less, and the
+`csd5-draft` fence after `csd:acts` says what the code does. Three places hold the card's
+rule instead of the code, and are the only three: the idle page (a state no Kotlin
+draws, because the code draws it as loading), the refresh and the lens-deletion
+confirm dropping the receipt check (the code drops it only when the pasted text changes).
+Each is a gap in §2.3.
+
+**What the model leaves out** (`FSD/CSD5.md` §6), so a pass says nothing about it:
+
+* *Which* of the node's answers to an erasure is drawn. `erase_nothing` and
+  `erase_partial` depend on the counts the node sent, which a write's answer
+  does not carry in this model (§6 item 2); the model draws both under any
+  answered erasure and the Kotlin draws one, or neither. The same holds for the
+  verdict row of a checked receipt: valid, does not check, or cannot be checked
+  here is one row whose words change.
+* The spinner and the disabled state of the delete, enable, reset and wipe
+  buttons while their request runs (`mobile.data_processing`,
+  `mobile.data_enabling`, `mobile.data_resetting`, `mobile.data_wiping`). Only the
+  erasure is modelled as a write in flight; the other four are one-step writes
+  here, which is the state space's price (the model already reaches hundreds of
+  thousands of states) and not a claim that they are instant.
+* Rows that carry no tag: the detail level, the endpoint, "events captured", the
+  two descriptions that change with the count, the privacy summary and the page
+  header. (The three `data_row_*` rows handed to a helper as a positional argument are now seen by the scan and mapped.)
+* The words and the position of the switch and of the consent line. They are one tag each and no
+  other instance depends on the value, so the model does not carry it and does not check them.
+* Whether a canonical peer was read. The code draws the peer's trust line when one was read and the pending line when not
+  (a failed read is drawn as pending, gap `peers-failure-drawn-as-pending`); the model draws both under the loaded settings
+  and carries no peer. Edition 2 draws neither (gap `community-peer-rows-on-edition-2`).
+* **The capture block is modelled as the edition 2 build draws it.** On edition 1 and when the edition is not
+  read, the same tags are drawn from the agent's `consent_given`, `txt_data_capture_on_node` is not drawn, the
+  switch writes `PUT /v1/my-data/accord-settings` (the fence), and `data_lens_deletion_local` is drawn; on
+  edition 2 and unknown it is not (`local_consent_revoked` is read on edition 1 only). The model has no
+  edition key: adding one would multiply every state by its values.
+* The capture setting's two known values (on, off) are one: both draw the same tags and the switch. The four
+  endings of a capture write (done, refused, not served, no answer) and the change of its refused words by
+  reason id are one `act_error` value, `capture`; the Kotlin keeps that line apart from the error line.
+  The disabled switch and button while a capture write is in flight are not modelled.
+* The delete reason's text. It is sent and nothing drawn or enabled depends on it, so the field is
+  `untracked` and the delete write sends nothing in the model; it halves the state space.
+* The refused erasure answer is one value, `erase_result: refused`; which failure line the Kotlin draws under
+  a failed erasure (no answer, or "not on this host") is not told apart, as above.
+* **No answer on a wipe, a reset or a lens deletion.** The screen says "No answer: it isn't known whether this was done.",
+  reads what the act would have left (the node's key id for the wipe, the setup status for the reset, the page for the
+  deletion), draws that read's result, and keeps both destructive acts locked until a read shows nothing happened; "Read it
+  again" only reads and never sends again. The model has one value, `no_answer`, for all three (it draws the deletion's
+  line with the others), re-reads the page, locks the two acts, and unlocks them on a refresh; the real unlock is the
+  read's own answer (happened, not happened, unreadable), which is three outcomes of a read the model does not carry.
+* The pre-fill of the agent id into the erase field.
+* The receipt key's ask. The code asks it when the receipt section appears, and only an agent
+  draws that section. The gate has no ask guarded by the mode, so `refresh` (agent) and
+  `refresh_node` (no agent) are two acts for the one `btn_refresh`. The key is not asked again
+  when the section reappears after a page load in the same press; refresh stands in for that.
+* The two erase failures that are not a refusal (no answer, and "not on this host") are
+  one outcome here, so `erase_failed` and `erase_not_here` are drawn together; the Kotlin draws one.
+* `window`: the back arrow is drawn on wide windows only.
+
+**The failure blocks' tags.** This screen passes `tagPrefix` to its failure blocks (`data_accord`, `data_erase`, `data_receipts_key`, `data_receipt_check`). The gate once read each as a ConfirmSheet's and invented seven tags per prefix; it now reads the helper's own template, so the real tags (`data_accord_error`, `data_erase_refused|error|not_on_this_host`, `data_receipts_key_…`, `data_receipt_check_…`) are mapped under `was:`. The ConfirmSheet slots of `delete_traces`, `reset`, `wipe_key` and `erase_traces` follow the same rule.
+
+**The tie to the Kotlin is partial, and it says so.** Only tags containing
+`data_` are scanned for this card (the surface id is `data`). `switch_consent`,
+`btn_delete_traces`, `btn_enable_accord`, `btn_erase_traces`, `btn_check_receipt`,
+`btn_reset_account`, `btn_wipe_signing_key`, `btn_refresh`, the `input_*` fields
+and the three `community_*` tags are listed under `was:` so the rename list is
+complete, but a tag added to them would not fail the scan.
+
+```yaml csd:inputs
+context: [mode]
+local:
+  # What the person typed. The delete reason lives on the screen above the content, so it
+  # outlives a refresh; the erase fields and the pasted receipt live in their sections, which
+  # are not drawn while the page loads, so they go with them.
+  erase_id:      {type: text, lives_while: drawn}
+  erase_reason:  {type: text, lives_while: drawn}
+  pasted:        {type: text, lives_while: "drawn and mode = agent"}
+  # `capture`: how the last change of the capture switch ended (txt_data_capture_write): the node took it, refused
+  # it (reason id or http.N), does not serve the route (a bare 404 on the PUT), or nothing came back. One line, one
+  # tag, so one value stands for the four (§2.1 leaves out). The code keeps it apart from the error line below.
+  # `no_answer`: a wipe, a reset or a lens deletion nobody answered (the model cannot tell which, so the deletion's own line is drawn with the others when the agent section is). Not an error line: "No answer: it isn't known whether this was done.", the
+  # read of what it left (txt_data_act_reread_result), and the two acts locked until a read shows nothing happened (the model unlocks
+  # on a refresh; §2.1 leaves out).
+  # The one error line the screen keeps (the view model's errorMessage, drawn as data_error): the
+  # last act failed, whether the node said no or nothing arrived. The Kotlin has no second line
+  # (§2.3 gap act-failure-one-line).
+  act_error:     {type: enum, values: [none, error, capture, no_answer]}
+  # Whether the node's answer to the last trace erasure was a refusal (a refusal is an answer, so the write is
+  # `done`); otherwise it carried counts.
+  erase_result:  {type: enum, values: [none, refused]}
+  # The agent's answer to the last lens-deletion request: it filed one, or it said no.
+  delete_result: {type: enum, values: [none, requested, refused]}
+reads:
+  # One refresh: GET /v1/my-data/lens-identifier, then (agent) GET /v1/my-data/accord-settings,
+  # then GET /v1/federation/peers. `failed` is the first one failing. The Kotlin reads them in
+  # one coroutine behind one isLoading flag (DataManagementViewModel.refresh), so they are one read.
+  #   accord: settings = 2xx; not_loaded = 404 (the adapter is not loaded, or the host has no
+  #   route); failed = any other failure, and also the lens read failing before it was asked.
+  page:
+    of: []
+    carries:
+      accord:  {type: enum, values: [settings, not_loaded, failed]}
+      # The capture setting on edition 2: known (on or off: the node's row, 404 being off, else the agent's capture
+      # member) or not known. On and off are one tag each way, so the model keeps one. Drawn with the settings only (no accord answer, no capture block).
+      capture: {type: enum, values: [known, unknown]}
+    where:
+      # The peer is drawn only when the settings loaded (agent_loaded), so with any other accord answer
+      # its value shows nowhere. The code reads it whatever the accord answered (§2.1 leaves out).
+      - "page.accord = settings or page.capture = unknown"
+  # GET /v1/verification/keys/current, then GET /v1/verification/keys/{key_id}.pub (the agent's;
+  # drawn only with an agent). refused: a non-2xx with a reason or a status other than a bare 404.
+  # not_here: a bare 404 (the host has no such route). The .pub failing is a loaded key with no
+  # public key drawn, not a state of the read.
+  rkey:
+    of: []
+    carries:
+      kind: {type: enum, values: [loaded, refused, not_here], served_by: agent}
+  # POST /v1/verification/deletion over the pasted text. unreadable: the text did not parse
+  # (parseDeletionProof), so nothing was asked; the screen draws it at once, as an answer.
+  # not_current: the proof names a key other than the agent's current one (proofKeyIsNotCurrent).
+  check:
+    of: [pasted]
+    carries:
+      kind:        {type: enum, values: [checked, refused, not_here], served_by: agent}
+      unreadable:  {type: bool}
+      not_current: {type: bool}
+    where:
+      # Only a checked proof has a key to compare.
+      - "check.kind = checked or not check.not_current"
+      # An unreadable text never reached the node: it names no key either.
+      - "not check.unreadable or (check.kind = checked and not check.not_current)"
+writes:
+  # The capture switch (switch_consent) on edition 2: PUT /v1/config/traces.capture {value} on the node,
+  # owner session (§2.2). The node writes one config:{key} row at self_collective (the registry's `self`),
+  # signed by the node on the owner's session; CC's cell is config:{scope}, attest, confirm if it widens
+  # (it does not at the owner's own collective). Nothing is sent to the agent on edition 2. §6 asks CC which
+  # parameter the family has. The 0.5.x write of this switch, and Enable, are in the csd5-draft fence below.
+  capture:
+    sends: []
+    row: {family: "config:{scope}", verb: attest, scope: self}
+    confirm: false
+  # Neither this write nor `enable` is in this block: the code's rows do not pass the laws or are
+  # not known (the csd5-draft fence after csd:acts, and §6).
+  # DELETE /v1/my-data/lens-traces {confirm: true, reason?} to the agent. It files a deletion request
+  # with CIRISLens and revokes local consent; the client signs nothing and the answer carries no
+  # row (CIRISAgent#1212). No way back from a request already made, so it is behind a sheet.
+  delete:
+    sends: []
+    row: null
+    confirm: true
+  # POST /v1/system/data/reset-account, then wipe-signing-key: the node clears its own home on the
+  # owner session. No row, and no way back.
+  reset:
+    sends: []
+    row: null
+    confirm: true
+  wipe:
+    sends: []
+    row: null
+    confirm: true
+  # POST /v1/federation/erase-agent-traces {agent_id_hash, reason} on the node. The node's persist
+  # emits the hard_case:trace_erasure row; the client does not author it and is not told its id.
+  erase:
+    sends: [erase_id, erase_reason]
+    row: null
+    confirm: true
+    in_flight: true
+defs:
+  drawn:        "page = ok or page = failed"
+  agent_loaded: "mode = agent and page = ok and page.accord = settings"
+  can_enable:   "mode = agent and page = ok and page.accord = not_loaded"
+  accord_error: "mode = agent and (page = failed or (page = ok and page.accord = failed))"
+  key_loaded:   "mode = agent and rkey = ok and rkey.kind = loaded"
+  checked:      "mode = agent and check = ok and check.kind = checked and not check.unreadable"
+  unreadable:   "mode = agent and check = ok and check.unreadable"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt
+instances:
+  - id: page
+    primitive: StateBlock
+    of: page
+    states:
+      # The code draws a page nobody has asked yet as loading (isLoading starts true). L3 forbids that and
+      # L2 wants a state for it, so the gated model gives an idle page its own state, which no Kotlin draws
+      # (§2.1 leaves out, §2.3 gap not-asked-drawn-as-loading).
+      idle:      "page = idle"
+      loading:   "page = pending"
+      error:     "page = failed"
+      populated: "page = ok"
+    was: {loading: data_loading, populated: data_loaded, error: data_error}
+  # One line for every failed act: errorMessage, drawn as data_error (the page's error line, same tag).
+  - {id: act_error, primitive: FieldRow, present: "act_error = error"}
+  # A wipe or reset nobody answered: title and line, then the read of what it left, with Read it again.
+  - {id: act_no_answer_title, primitive: FieldRow, present: "act_error = no_answer"}
+  - {id: act_no_answer, primitive: FieldRow, present: "act_error = no_answer"}
+  - {id: act_reread_result, primitive: FieldRow, present: "act_error = no_answer"}
+  # The sharing card.
+  - {id: sharing, primitive: CardShell, present: drawn}
+  - {id: accord_absent, primitive: FieldRow, present: "drawn and mode = node", was: data_accord_not_on_this_node}
+  # The failure block's real tags (data_accord_error, data_erase_refused, data_erase_error,
+  # data_erase_not_on_this_host, data_receipts_key_*, data_receipt_check_*) are built from a tagPrefix the
+  # scan does not read as theirs (§2.1 gate limit), so no `was:` can name them yet.
+  - {id: accord_error, primitive: FieldRow, present: accord_error, was: data_accord_error}
+  - {id: lens_identifier, primitive: FieldRow, of: page, present: agent_loaded, was: data_row_lens_identifier}
+  - {id: events_sent, primitive: FieldRow, of: page, present: agent_loaded, was: data_row_events_sent}
+  - {id: events_queued, primitive: FieldRow, of: page, present: agent_loaded, was: data_row_events_queued}
+  # The capture block (edition 2 build; on edition 1 and unknown the same tags are drawn from consent_given, §2.1 leaves out).
+  # NOT KNOWN draws its own words and no switch, only the re-read button.
+  - {id: capture_state, primitive: FieldRow, of: page, present: agent_loaded}
+  - {id: capture_on_node, primitive: FieldRow, present: agent_loaded}
+  - {id: capture_write, primitive: FieldRow, present: "act_error = capture"}
+  - {id: community_trust, primitive: CardShell, present: agent_loaded, was: community_trust_section}
+  - {id: community_peer, primitive: FieldRow, of: page, present: agent_loaded, was: community_peer_state}
+  - {id: community_pending, primitive: FieldRow, of: page, present: agent_loaded, was: community_pending}
+  - {id: community_consent, primitive: FieldRow, of: page, present: agent_loaded, was: community_consent_state}
+  - {id: delete_reason, primitive: Field, untracked: true, present: agent_loaded, was: input_delete_traces_reason}
+  # The agent's answer to the deletion request: REQUESTED, never done (CIRISAgent#1212).
+  - {id: delete_requested, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_lens_deletion_requested}
+  - {id: delete_status, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_lens_deletion_status}
+  - {id: delete_lens, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_lens_deletion_lens}
+  - {id: delete_local, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_lens_deletion_local}
+  - {id: delete_sla, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_row_deletion_sla}
+  - {id: delete_no_answer, primitive: FieldRow, present: "agent_loaded and act_error = no_answer"}
+  - {id: delete_refused, primitive: FieldRow, present: "agent_loaded and delete_result = refused", was: data_lens_deletion_refused}
+  - id: delete_sheet
+    primitive: ConfirmSheet
+    while: "agent_loaded"
+    shows: []
+    confirm:
+      - issue: delete
+        on_ok:      [{set: {delete_result: requested, act_error: none}}, {ask: page}, {drop: [check]}]
+        on_refused: [{set: {delete_result: refused, act_error: error}}]
+        # No answer is not a refusal: it says so (txt_data_delete_no_answer), and the page is read again.
+        on_fail:    [{set: {delete_result: none, act_error: no_answer}}, {ask: page}, {drop: [check]}]
+    was: sheet_delete_traces
+  # The erasure section, on every build.
+  - {id: erase_section, primitive: CardShell, present: drawn, was: data_erase_traces_section}
+  - {id: erase_reaches, primitive: FieldRow, present: drawn, was: data_erase_reaches}
+  - {id: erase_does_not_reach, primitive: FieldRow, present: drawn, was: data_erase_does_not_reach}
+  - {id: erase_self_blocked, primitive: FieldRow, present: drawn, was: data_erase_self_blocked}
+  - {id: erase_id, primitive: Field, var: erase_id, present: drawn, was: input_erase_agent_id_hash}
+  - {id: erase_reason, primitive: Field, var: erase_reason, present: drawn, was: input_erase_reason}
+  - {id: erase_working, primitive: FieldRow, of: erase, present: "drawn and erase = pending", was: data_erase_working}
+  # Counts and words from the node's own answer. Which of nothing / partial / neither is drawn depends
+  # on the answer's counts, which the model does not carry (CSD5.md §6 item 2): both are under `answered`.
+  - {id: erase_nothing, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_nothing}
+  - {id: erase_partial, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_partial}
+  - {id: erase_outcome, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_outcome}
+  - {id: erase_trace_events, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_trace_events}
+  - {id: erase_llm_calls, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_llm_calls}
+  - {id: erase_detections, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_detections}
+  - {id: erase_erased_at, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_erased_at}
+  - {id: erase_scope_note, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_scope_note}
+  - {id: erase_receipt, primitive: FieldRow, present: "drawn and erase = done and erase_result = none", was: data_erase_result_receipt}
+  - {id: erase_refused, primitive: FieldRow, present: "drawn and erase = done and erase_result = refused", was: data_erase_refused}
+  - {id: erase_failed, primitive: FieldRow, present: "drawn and erase = failed", was: data_erase_error}
+  # The node's host has no such route (TraceErasureState.Failed(NotOnThisHost)): one of the two lines under `failed`.
+  # The model cannot tell the two failures apart and draws both under `failed` (§2.1 leaves out).
+  - {id: erase_not_here, primitive: FieldRow, present: "drawn and erase = failed", was: data_erase_not_on_this_host}
+  - id: erase_sheet
+    primitive: ConfirmSheet
+    while: "drawn"
+    shows: [erase_id]
+    confirm:
+      - issue: erase
+        on_ok:      [{set: {erase_result: none}}]
+        on_refused: [{set: {erase_result: refused}}]
+        # No answer re-reads the page (the counters).
+        on_fail:    [{set: {erase_result: none}}, {ask: page}, {drop: [check]}]
+    was: sheet_erase_traces
+  # The receipt section, with an agent only.
+  - {id: receipts_section, primitive: CardShell, present: "drawn and mode = agent", was: data_receipts_section}
+  - {id: receipts_none_issued, primitive: FieldRow, present: "drawn and mode = agent", was: data_receipts_none_issued}
+  - id: receipt_key
+    primitive: StateBlock
+    of: rkey
+    present: "drawn and mode = agent"
+    states:
+      loading:          "rkey = pending"
+      error:            "rkey = failed"
+      refused:          "rkey = ok and rkey.kind = refused"
+      not_on_this_node: "rkey = ok and rkey.kind = not_here"
+      populated:        "rkey = ok and rkey.kind = loaded"
+    was:
+      loading: data_receipts_key_loading
+      error: data_receipts_key_error
+      refused: data_receipts_key_refused
+      not_on_this_node: data_receipts_key_not_on_this_host
+  - {id: receipt_key_id, primitive: FieldRow, of: rkey, present: "drawn and key_loaded", was: data_receipts_key_id}
+  - {id: receipt_key_algorithm, primitive: FieldRow, of: rkey, present: "drawn and key_loaded", was: data_receipts_key_algorithm}
+  - {id: receipt_public_key, primitive: FieldRow, of: rkey, present: "drawn and key_loaded", was: data_receipts_public_key}
+  - {id: receipt_proof, primitive: Field, var: pasted, present: "drawn and mode = agent", on_change: [{drop: [check]}], was: input_deletion_proof}
+  - id: receipt_check
+    primitive: StateBlock
+    of: check
+    present: "drawn and mode = agent and check != idle and not unreadable"
+    states:
+      loading:          "check = pending"
+      error:            "check = failed"
+      refused:          "check = ok and check.kind = refused"
+      not_on_this_node: "check = ok and check.kind = not_here"
+      populated:        "check = ok and check.kind = checked"
+    was:
+      loading: data_receipt_checking
+      error: data_receipt_check_error
+      refused: data_receipt_check_refused
+      not_on_this_node: data_receipt_check_not_on_this_host
+  - {id: receipt_unreadable, primitive: FieldRow, present: "drawn and unreadable", was: data_receipt_unreadable}
+  - {id: receipt_verdict, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_verdict}
+  - {id: receipt_key_not_current, primitive: FieldRow, of: check, present: "drawn and checked and check.not_current", was: data_receipt_key_not_current}
+  - {id: receipt_deletion_id, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_deletion_id}
+  - {id: receipt_subject, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_subject}
+  - {id: receipt_deleted_at, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_deleted_at}
+  - {id: receipt_records, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_records}
+  - {id: receipt_signed_by, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_signed_by}
+  - {id: receipt_checked_at, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_checked_at}
+  # Reset and wipe.
+  - id: reset_sheet
+    primitive: ConfirmSheet
+    shows: []
+    confirm:
+      - issue: reset
+        on_ok:      [{leave: true}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: no_answer}}, {ask: page}, {drop: [check]}]
+    was: sheet_reset
+  - id: wipe_sheet
+    primitive: ConfirmSheet
+    shows: []
+    confirm:
+      - issue: wipe
+        on_ok:      [{leave: true}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: no_answer}}, {ask: page}, {drop: [check]}]
+    was: sheet_wipe_key
+```
+
+```yaml csd:acts
+acts:
+  # Always pressable (btn_refresh has no `enabled`). The key is asked from the receipt section's own
+  # appearance, which the gate cannot write; the refresh stands in for it (§2.1 leaves out).
+  # The gated refresh drops the receipt check, which the code does not (§2.1 leaves out, §2.3 gap
+  # receipt-check-outlives-its-text); without the drop L11 fails, and the fence below holds the code's refresh.
+  - {id: refresh, present: "mode = agent", effect: [{ask: page}, {ask: rkey}, {drop: [check]}, {set: {act_error: none}}], was: btn_refresh}
+  # The same button without an agent: the receipt section is not drawn, so no key is asked. Two acts stand
+  # for one button because the gate has no ask guarded by the mode.
+  - {id: refresh_node, present: "mode = node", effect: [{ask: page}, {set: {act_error: none}}]}
+  # The switch is drawn when the setting is known; the re-read button instead when it is not.
+  - id: toggle_capture
+    present: "agent_loaded and page.capture != unknown"
+    effect:
+      - issue: capture
+        # Any end of the write re-reads the page. The gated model drops the receipt check on every ask of the
+        # page (L11); the code does not (§2.1 leaves out).
+        on_ok:      [{set: {act_error: capture}}, {ask: page}, {drop: [check]}]
+        on_refused: [{set: {act_error: capture}}, {ask: page}, {drop: [check]}]
+        on_fail:    [{set: {act_error: capture}}, {ask: page}, {drop: [check]}]
+    was: switch_consent
+  - {id: capture_reread, present: "agent_loaded and page.capture = unknown", effect: [{ask: page}, {drop: [check]}], was: btn_capture_reread}
+  - {id: reread_act, present: "act_error = no_answer", effect: [{ask: page}, {drop: [check]}], was: btn_data_act_reread}
+  - id: delete_open
+    present: agent_loaded
+    effect: [{open: delete_sheet}]
+    was: btn_delete_traces
+  - id: erase_open
+    present: drawn
+    enabled: "erase_id != blank and erase_reason != blank and erase != pending"
+    reason: mobile.data_erase_reason_placeholder
+    effect: [{open: erase_sheet}]
+    was: btn_erase_traces
+  - id: check_receipt
+    present: "drawn and mode = agent"
+    enabled: "pasted != blank and check != pending"
+    reason: mobile.data_receipts_paste_placeholder
+    effect: [{ask: check}]
+    was: btn_check_receipt
+  - id: reset_open
+    present: drawn
+    enabled: "act_error != no_answer"
+    reason: mobile.data_act_no_answer
+    effect: [{open: reset_sheet}]
+    was: btn_reset_account
+  - id: wipe_open
+    present: drawn
+    enabled: "act_error != no_answer"
+    reason: mobile.data_act_no_answer
+    effect: [{open: wipe_sheet}]
+    was: btn_wipe_signing_key
+```
+
+**Draft, not gated: the sharing switch and Enable.** This fence is not a `csd:` block,
+so `check_csd5.py` does not read it. The two writes are here as the code does them
+today. The first has no scope that can be stated, the second breaks a law, and the
+gated blocks must not carry a row the code does not put or a guard weakened to pass.
+
+```yaml csd5-draft
+writes:
+  # PUT /v1/my-data/accord-settings {consent_given} to the AGENT (edition 1: the same switch_consent;
+  # edition 2 sends nothing to the agent). The view model's own comment says the call re-emits or withdraws
+  # consent:community_trust:v1; the cell is attest, owner, widens by_scope, confirm if_widens.
+  # The scope the agent places it at is not stated by anything this card could read (CIRISAgent):
+  # §6 O7. The edition-2 row (consent:state:{stance} at self, POST / DELETE
+  # /v1/self/consent/capacity-analysis) is not called by any code (§2.2).
+  share:  {sends: [], row: {family: "consent:community_trust", verb: attest, scope: "?"}, confirm: false}
+  # POST /v1/system/adapters/{} (ciris_accord_metrics) to the agent, then, on 0.5.x, authorFederationConsent:
+  # POST /v1/federation/consent, whose audience defaults to the federation: a consent:replication:v1
+  # grant at the federation in one step. The cell (attest, widens by_scope, confirm if_widens) puts a
+  # confirm in front of it, and the button has none: L6 FAILS. Left as built (§6 0.5.x).
+  enable: {sends: [], row: {family: "consent:replication:{version}", verb: attest, scope: federation}, confirm: false}
+acts:
+  # The code's refresh: always pressable, it does not drop the receipt check (L11 FAILS: the verdict
+  # outlives the pasted text the section forgets while the page loads).
+  # The code's delete does not drop the check either (on_ok: set the result, ask the page).
+  - {id: refresh_as_coded, effect: [{ask: page}, {ask: rkey}, {set: {act_error: none}}], was: btn_refresh}
+  - id: toggle_share
+    present: agent_loaded
+    effect:
+      - issue: share
+        on_ok:      [{ask: page}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: error}}]
+    was: switch_consent
+  - id: enable_adapter
+    present: can_enable
+    effect:
+      - issue: enable
+        on_ok:      [{ask: page}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: error}}]
+    was: btn_enable_accord
+```
+
+### 2.2 On a 0.6 node (edition 2)
+
+A 0.6 node says `"edition": 2` on `GET /v1/federation/conformance`; the client
+reads it in `NodeEdition` (`nodeCapabilities.edition` in `CIRISApp`) and gates
+v62 paths on it, never on a version string. The Data screen is not given the
+edition today, so every difference below is a code gap (§2.3). What is written
+here is **read from source** (CIRISServer `eb88049b`, `src/capacity_consent.rs`,
+`src/traces/share.rs`, `src/federation_admin.rs`, `src/system_data.rs`,
+`src/auth/erasure.rs`) and from the agent owner's word for the agent's 0.6
+branch (unreleased, 2026-12-04; the agent's source was not read for this
+card). Nothing was observed on a running 0.6 node.
+
+**Capture and sharing are two settings.** On edition 2 the owner grants and revokes the
+analysis of this agent's traces on the NODE (*sharing*, a signed row), and turns trace
+capture on or off on the node too (*capture*, `traces.capture`). The agent no longer does
+either. The code makes `switch_consent` the CAPTURE switch on edition 2 and offers no
+sharing switch (the model's `toggle_capture` is that switch; gaps `capture-switch-missing`,
+`sharing-switch-writes-agent`). Capture is never worded as sharing: on edition 2 the community
+line says the stance is not known until it is read (gap `sharing-stance-not-read`). Manage Consent
+(CSD-053) and Add Federation ID (CSD-086) link to `switch_consent` by that name; what it
+switches on edition 2 is capture. **The agent's side is committed, provisional (CIRISAgent), not yet run on a node:** capture moved to the node. `PUT /v1/my-data/accord-settings` answers 409 whenever the request carries `consent_given` and changes nothing else in it; the body is `CaptureSwitchRefusalBody`, `{detail: {error: "capture_switch_is_node_config", message, config_key: "traces.capture", route: "/v1/config/traces.capture", requested: true|false, switch: "on"|"off"|"unset"|"unreadable"}}`. `trace_level` alone is sent as before. `DELETE /v1/my-data/lens-traces` still answers 200 and still requests deletion, but no longer turns capture off, and its `local_consent_revoked` is always false. `federation_consents.capture` is true, false or null (the switch could not be read). The node's route is in the candidate wheel and is written below. Setup complete answers 200 with `trace_capture_not_applied` (the same object) when the wizard asked for traces and the switch is not on (CSD-082). None of this is modelled in the gated blocks (§2.3 gaps `capture-sent-to-agent`, `capture-refusal-unread`, `local-revoked-read-as-meaning`, `capture-read-as-boolean`). Which of the two
+is shown under which words is §6 O2.
+
+The capture block as built: the setting is read (the node's row first, 404 being off; else the agent's `federation_consents.capture`; else *not known*). A known setting draws the switch, with the line "on" or "off" beside it. *Not known* draws its own words and a "Read it again" button and **no switch**, because a switch would read as off. After any change the screen asks again and shows what the node says, not what was asked. The write ends in one of four ways, drawn as one line with its reason id (or HTTP status) when refused: done, refused, the node does not serve the route (a bare 404 on the PUT), or no answer. The node's sentence is never shown. New tags: `txt_data_capture_state`, `txt_data_capture_on_node` (edition 2 only), `txt_data_capture_write`, `btn_capture_reread`; new keys `mobile.data_traces_not_known`, `data_community_consent_not_known`, `data_capture_on_node`, `data_capture_reread`, `data_capture_write_done|refused|not_served|no_answer`.
+
+| | |
+|---|---|
+| route | `GET`, `POST`, `DELETE /v1/self/consent/capacity-analysis`, on the node (`src/capacity_consent.rs`, merged in `src/contacts_chat.rs`). Owner session. No request body is read |
+| answer, 200 | `{scope: "analyze:capacity", for_key: <the identity reference of the key that signs this node's traces>, stance: "granted" \| "revoked" \| "expired" \| "unspecified", row: <the written row's id> \| null}`. `row` is null on `GET`, and on a `POST` or `DELETE` that wrote nothing because the stance already stood (a repeat is not an error) |
+| the row | `POST` writes the owner's `consent:state:granted:v1` (scope `analyze:capacity`) for that key; `DELETE` writes `consent:state:revoked:v1`; both signed by the owner's own key, placed at the owner's own collective (`self`) |
+| what it does | While the stance is `granted`, every captured trace is also shared (`src/traces/share.rs`, `share_if_consented`). The row names this node's own trace key as the one whose traces are shared, and the node is the one that reads it |
+| refusals (all `{error, reason_id}`) | 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.invalid_session`, 403 `auth.owner_gate.not_owner`, 403 `auth.owner_gate.node_unowned`, 503 `auth.owner_gate.store_unavailable`, 503 `auth.owner_gate.no_self_identity` · **409 `consent.single_key_node`** (this node and its agent are one key: no separate agent whose traces could be shared; also on `GET`) · **403 `community.author_signer_unavailable`** (`POST` and `DELETE`: the node holds no key it can sign the owner's row with) · 403 `consent.consent_signer_not_owner` (the key holds no owner binding over the agent) · 409 `consent.consent_row_invalid`, 409 `consent.consent_put_refused` · 503 `consent.<kind>` for `consent_unreadable`, `consent_sign_failed`, `trace_signer_unreadable`, `node_unreadable`, and `federation_invalid_argument` (the node has no composite signer to share with; the id is persist's own error kind passed through, so `consent.<kind>` may carry other persist kinds and the screen draws what arrives) |
+| who may call | a bearer session whose role is SYSTEM_ADMIN with full access (`src/contacts_chat.rs`); not loopback-only. `POST` and `DELETE` open the owner's pen before the single-key check, so a node that cannot wield the owner key answers 403 `community.author_signer_unavailable` even on a single-key node |
+| how each refusal is drawn (W2) | 409 `consent.single_key_node`: the single-key sentence and no switch. 403 `community.author_signer_unavailable`: the act-refused line (English exists: "This node cannot sign as you right now…"). A stance read that fails or is refused draws no switch and says the stance is unknown; it is never drawn as "off", because a grant may stand |
+| edition gate | Call it only on edition 2. A 0.5.x node has no such route; there the switch stays the agent's `PUT /v1/my-data/accord-settings` |
+
+**What the agent says on its 0.6 branch** (agent owner's word):
+
+| member of `federation_consents` | 0.6-branch agent | 0.5-era agent |
+|---|---|---|
+| `capture` | present | not stated |
+| `stance` | `"granted"`, `"revoked"`, `"expired"`, `"unspecified"`, or null when unreadable | **absent** |
+| `analyze` | true only when `stance` is `"granted"` | not stated |
+| `aligned` | present; what it says is not stated | not stated |
+| `replication`, `canonical` | **gone** | present |
+
+Tell the two shapes apart by members: the key `stance` present (a word or null)
+is the 0.6 branch; `replication` or `canonical` present and no `stance` is a
+0.5-era agent. The whole object may be null on either. `GET
+/v1/system/runtime/delivery-receipt` is removed on the 0.6 branch, and
+`SetupCompleteRequest.trace_analyze` is accepted and ignored.
+
+**Checked against the agent's provisional 0.6 OpenAPI** (`openapi-agent-0.6-branch-9c6d0b407.json`; unverified (CIRISAgent, provisional), not run on a released wheel): there is no `delivery-receipt` path under `/v1/system/runtime`. `GET /v1/my-data/lens-identifier` is declared with the untyped `StandardResponse`, so `federation_consents` and its members are NOT in the document and rest on the agent owner's word. The capture toggle is, in this document, still `PUT /v1/my-data/accord-settings` with body `AccordSettingsUpdate {consent_given: bool|null, trace_level: generic|detailed|full_traces|null}` (its answer is untyped). `GET /v1/my-data/accord-settings`, `DELETE /v1/my-data/lens-traces {confirm, reason<=500}` and the `/v1/verification/*` routes are still declared. So O5 narrows to the answer shapes, which the document does not give.
+
+**The node's capture switch** (server owner's word; routes in candidate wheel 25e82372; edition 2; read from the owner's answer, not from source):
+
+| | |
+|---|---|
+| routes | `PUT /v1/config/traces.capture {value, reason?}`; `GET /v1/config/traces.capture`; `POST /v1/config {key, value, scope?}`; also `GET /v1/config[?prefix=]` and `DELETE /v1/config/{key}`. Any leaf key, no allow-list; for `traces.capture` the value is `true` or `false` |
+| answer, 200 | the entry `{key, value, version, updated_by, scope, previous_version}`; `version` starts at 1. `GET /v1/config` answers an object keyed by config key, each value an entry |
+| unset | `GET` answers **404, and that is off** (also after a `DELETE`): not an error to draw |
+| who may call | the owner's session, from the network or loopback alike; the node must have an owner; reads need the same session. A delegated session writes config only when the owner's grant allows `config_write`, otherwise 403. **Next wheel, `traces.capture` only:** the owner's own session only; a delegate answers 403 `config.delegated_session` (server owner's word, next wheel) |
+| refusals today | `{error: "<sentence>"}` only, no `reason_id`. Observed on the candidate with no owner and no session: `GET` answered 403 `{error}` ("no responsible party…") |
+| refusals, next wheel (server owner's word, next wheel; statuses unchanged) | 401 `config.missing_bearer`, 401 `config.invalid_session`, 403 `config.not_owner`, 403 `config.node_unowned`, 403 `config.delegated_session` (`traces.capture`) / `config.delegation_denied` (other keys), 400 `config.bad_request`, 404 `config.not_set`, 409 `config.owner_row_in_force`, 409 `config.key_undecided`, 500 `config.write_failed`, 503 `config.store_unavailable` |
+| the row | one `config:{key}` row per write, at `self_collective` (not federation, not commons), signed by the node's own key, replacing the node's previous row for that key; the owner's session authorises it and the owner's key does not sign. On an agent install the signer is the node's key (the engine's key today; fixed next wheel) |
+| the triple | route `PUT /v1/config/{key}` · cell `config:{scope}` attest, roles owner or self, widens by scope, confirm if it widens (so none at the owner's own collective) · server row `config:{key}` at `self_collective` |
+
+Two things for CIRISConstitution (not this card's to settle): the cell's family is `config:{scope}` and the server writes `config:{key}`, so which parameter the family has is open; and the server's row *replaces* the node's previous row for the key, which the pinned cells read as a `supersede` by the author, while the cell offered for a config row names `attest` and `withdraw` (a `DELETE` that makes the key unset is a `withdraw` or a row that says off, which the server owner did not say).
+
+**What this screen reads of those.** `federation_consents.capture` (true, false or null) is read
+from the lens-identifier answer, as the fallback when the node's own row cannot be read; the
+other members are not read. The lens identifier is also used for `agentIdHash` (the erase field's
+pre-fill); the delivery receipt is not called anywhere in the client (CSD-030 lists it as
+"live, not called", which stops being true of the agent and needs its row
+changed there). The correct behaviour on edition 2: the capture switch and the
+"not sharing" line are drawn from the capture setting itself, `federation_consents.capture`
+on the agent and the node's `GET /v1/config/traces.capture` (404 is off), and a value that is
+null or unreadable is drawn as not known, never as off. The sharing line shows the stance the
+node answered to `GET /v1/self/consent/capacity-analysis`, because the node is where that row
+is written; the agent's `stance` is a second-hand copy that may be null. Whether the screen also
+shows `aligned` is §6 O3.
+
+**Where else the words `replication` and `canonical` are read, none of them
+this card's.** The setup wizard reads the *node's* consent disclosure
+(`GET /v1/setup/consent-disclosure`, grants `replication` and `analyze`,
+`SetupScreen.kt`, CSD-082); Manage Consent's "replication" row is node-to-node
+peering (`consent:replication`, CSD-053) and stays; the node switcher and
+`ConsentObjectsViewModel` use `FederationConsentScopes`. The agent's change does
+not reach them.
+
+**The rest of the screen on edition 2** (read from source):
+
+* *Erasure.* `POST /v1/federation/erase-agent-traces` is mounted, and its
+  handler keeps a **501 `erasure_not_in_62`** arm for when the store answers
+  `Unsupported` (`src/federation_admin.rs`, the arm after the persist call;
+  the server's own text: persist 62.0 does not erase, "erasure returns after the
+  tag"). Its REV12 note says persist `14132457` restored
+  `delete_traces_for_agent_id_hash`, and the persist the server builds against (v62.0.4, and 62.0.5 in its patch) implements it on both backends with no `Unsupported` arm (read from source, not run). Whether 0.6.0 answers 501 is §6 O4. The handler also answers 400 `{error}` (blank fields, bad body) and 500 `{error: "erasure failed: …"}`. The screen already draws a refusal:
+  `data_erase_refused`, "The node refused (HTTP 501)". The sentence the server
+  proposes for the id, "Erasing this isn't available on this node yet.", is
+  in no bundle (§2.3 gap), so the card says nothing more than the status.
+  `POST /v1/auth/erasure` has the same arm and answers 501
+  `auth.signed_request_awaits_persist` before it, for a signed request.
+* *Reset and wipe.* `POST /v1/system/data/reset-account` and
+  `/wipe-signing-key` are mounted (`src/system_data.rs`), same owner gate, same
+  answers.
+* *The lens identifier.* On the node, `GET /v1/my-data/lens-identifier` answers a
+  fixed record: `agent_id_hash` (the first 16 hex digits of the SHA-256 of the
+  node's key id), `agent_id`, `consent_given: false`, and nulls and zeros for the
+  rest ("a node sends no CIRISLens traces"). The agent's answer, on a build with
+  one, is the one the front door gives.
+* *Agent-only routes.* `accord-settings`, `lens-traces`, the adapters route and
+  the verification routes are the agent's; the agent owner said nothing about
+  their 0.6 shapes, so the card keeps their 0.5 shapes and asks (§6 O5).
+* *Canonical servers.* `GET /v1/accord/canonical/servers` is served on 0.6
+  (loopback, `src/accord_provision.rs`) and answers `{servers: []}` on a fresh
+  node, because persist 62 holds a server canonical only by a verified
+  conferral. `authorFederationConsent` therefore finds no peer and throws, which
+  `enableAccordMetrics` swallows. (This card's earlier row called the route
+  retired; the source serves it, empty.)
+
+### 2.3 Where the card and the code differ
+
+Every difference is a `csd:code_gaps` entry at the top of the card; closing one means deleting its entry in the commit that closes it. The gaps that need new strings, and what they say (English; the pipeline translates the rest):
+
+* The capture setting could not be read (`mobile.data_traces_not_known`: "Whether traces are being captured could not be read."), the community line while the sharing stance is unread (`mobile.data_community_consent_not_known`: "Whether your traces are being shared is not known right now."), "Read it again" (`mobile.data_capture_reread`), the note "Whether traces are captured is a setting on this node. Changing it here changes it there." (`mobile.data_capture_on_node`), and the write endings `mobile.data_capture_write_done` ("The node accepted the change."), `_refused` ("The node refused the change."), `_not_served` ("This node does not take that change yet."), `_no_answer` ("The node did not answer, so the change may not have been made."). The refused ending adds the reason id, worded when the bundle has it (the eleven `config.*` ids). The stance read failing on edition 2 will need its own line when the stance is read.
+* `mobile.erase_not_in_62`: "Erasing this isn't available on this node yet."
+* A disabled `btn_erase_traces` and `btn_check_receipt` say why only while they are disabled; today they say nothing (`reason: null`, an L5 debt in the baseline).
+* The six `auth.owner_gate.*` ids already have English, but it is the server's ("contacts and chat are owner (SYSTEM_ADMIN) surfaces"). On this screen it is the wrong subject; the shared strings are reworded to say who can do the act, not which surface it is.
+
+After the peer gap closes, these strings lose their reader on edition 2: `mobile.data_community_label`, `data_community_canonical`, `data_community_peer_label`, `data_community_trusted`, `data_community_untrusted`, `data_community_pending` and `data_community_trust_title`. They are read only in `DataManagementScreen.kt`. `data_community_consent_active` and `_paused` are read on edition 1 and unknown only, and `data_traces_active`, `data_traces_disabled` and `data_trace_collection` are the capture line's words on every edition.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the pseudonymous trace id | `GET /v1/my-data/lens-identifier` | **CIRISAgent** (`routes/my_data.py:379`) and CIRISServer (`src/system_data.rs:387`) | live on both |
-| accord sharing settings + counters | `GET /v1/my-data/accord-settings` | **CIRISAgent only** (`routes/my_data.py:610`) | agent-only — no `accord-settings` route in CIRISServer `src/*.rs` on 0.5.217. Without an agent the card says so (`data_accord_not_on_this_node`) instead of drawing "Enable" over a read nobody got |
-| the sharing switch — **this card OWNS the write** | `PUT /v1/my-data/accord-settings` (`switch_consent` → `updateAccordConsent`) | **CIRISAgent only** (`routes/my_data.py:753`) | live. This card is the one door: it is the card that reads the setting back, and Manage Consent's traces switch (CSD-053) and Add Federation ID's step 4 (CSD-086) link here (`btn_open_data_sharing`, `txt_fedid_traces_elsewhere`). One act, one door |
-| load the accord adapter | `POST /v1/system/adapters/{}` (`btn_enable_accord` → `enableAccordMetrics`, `ciris_accord_metrics` with `consent_given`), then `authorFederationConsent` | CIRISAgent | live; drawn only with an agent attached and the adapter unloaded. Also called by Adapters (CSD-020) — the same adapter load under its general form; two doors by design, recorded in the baseline |
-| delete the traces already sent | `DELETE /v1/my-data/lens-traces` | **CIRISAgent only** (`routes/my_data.py:489`) | **wrong-host** — no such route in CIRISServer |
-| **erase one agent's traces on this node** | `POST /v1/federation/erase-agent-traces` `{agent_id_hash, reason}` (both mandatory) → `{erased, agent_id_hash, trace_events, trace_llm_calls, detection_events_tombstoned, erased_at, scope_note}` | CIRISServer (`src/federation_admin.rs` handler ~:477, body ~:533-548, mounted ~:907; 0.5.217) | **live; called** — `CIRISApiClient.eraseAgentTraces` to the NODE URL. Owner-binding + owner session + `CapabilityVerb::Peer`; 403/401 `{error}`. One persist transaction, idempotent. TRACES ONLY |
-| erase the person (right to be forgotten) | `POST /v1/auth/erasure` `{attesting_key_id}` → `{blobs_evicted, withdraws_emitted, withdraws_failed, incomplete}` | CIRISServer (`src/auth/erasure.rs:118`, response `:53-60`) | **unreachable from the product** — authorizes by `verify::verify_request`, a SUBJECT-SIGNED request; the client does no crypto. `blocked_by: CIRISServer#677` (owner-session path + a receipt) |
-| the agent's receipt key | `GET /v1/verification/keys/current` → `data{public_key_id, download_url, algorithm}`; `GET /v1/verification/keys/{key_id}.pub` → base64 text | CIRISAgent (`routes/verification.py:432`, `:349`) | live; public; **called**. `.pub` 404s for any key but the current one |
+| the pseudonymous trace id | `GET /v1/my-data/lens-identifier` | **CIRISAgent** (`routes/my_data.py:379`) and CIRISServer (`src/system_data.rs:387`) | live on both. The node's own answer is a fixed record (`agent_id_hash`, `agent_id`, `consent_given: false`, nulls and zeros); on a build with an agent the front door gives the agent's. **0.6-branch agent:** its answer carries `federation_consents` `{capture, stance, analyze, aligned}` (§2.2); this card reads `agent_id_hash` only |
+| accord sharing settings + counters | `GET /v1/my-data/accord-settings` | **CIRISAgent only** (`routes/my_data.py:610`) | agent-only — no `accord-settings` route in CIRISServer `src/*.rs` on 0.5.217 or on 0.6 (`eb88049b`). Without an agent the card says so (`data_accord_not_on_this_node`) instead of drawing "Enable" over a read nobody got. 0.6-branch agent: shape not stated (§6 O5) |
+| the sharing switch — **this card OWNS the write** | **0.5.x:** `PUT /v1/my-data/accord-settings` `{consent_given}` (`switch_consent` → `updateAccordConsent`). **Edition 2:** `POST` (grant) / `DELETE` (revoke) `/v1/self/consent/capacity-analysis` on the node, owner session (§2.2) | **CIRISAgent only** (`routes/my_data.py:753`) on 0.5.x; **CIRISServer** (`src/capacity_consent.rs`) on edition 2 | 0.5.x: live. Edition 2: the stance **is not called yet** (`sharing-switch-writes-agent`, `capture-switch-missing`, §2.3); `switch_consent` writes capture (`PUT /v1/config/traces.capture`, §2.2). On the committed 0.6 agent that `PUT` answers 409 `capture_switch_is_node_config` when it carries `consent_given`; capture is the node's `traces.capture` (§2.2: `PUT /v1/config/traces.capture`; the agent side provisional (CIRISAgent), not yet run on a node). This card is the one door: it is the card that reads the setting back, and Manage Consent's traces switch (CSD-053) and Add Federation ID's step 4 (CSD-086) link here (`btn_open_data_sharing`, `txt_fedid_traces_elsewhere`). One act, one door |
+| `getTraceCapture` — whether traces are captured, edition 2 | `GET /v1/config/traces.capture` → entry `{key, value, version, updated_by, scope, previous_version}`; 404 is off | CIRISServer | called — `viewmodels/DataManagementViewModel.kt` (owner session; no answer or another status is *not known*, §2.2) |
+| `putTraceCapture` — the capture switch, edition 2 | `PUT /v1/config/traces.capture` `{value}` | CIRISServer | called — `viewmodels/DataManagementViewModel.kt`; the same call the setup wizard makes (CSD-082); a bare 404 is "not served", other refusals carry a reason id next wheel (§2.2) |
+| whether the node still asks for setup, read again after a reset nobody answered | `GET /v1/setup/status` | CIRISAgent (front door) | called — `viewmodels/DataManagementViewModel.kt` (`getSetupStatus`); `setup_required` true means the reset went through, false that it did not, unreadable that it is not known. The model's re-read after a reset with no answer is the page; the real read is this one (§2.1 leaves out) |
+| the sharing stance, edition 2 | `GET /v1/self/consent/capacity-analysis` → `{scope, for_key, stance, row}` | CIRISServer (`src/capacity_consent.rs`) | served on 0.6; **not read by this screen yet** (`sharing-stance-not-read`; the client has `readCapacityAnalysis`, called only by the setup wizard). Owner session. 409 `consent.single_key_node` on a node with no separate agent: the screen says in words that nothing is shared from here and draws no sharing switch. All refusals and what each says: §2.2 |
+| the agent's own view of the consent | the `federation_consents` member of the lens-identifier response | CIRISAgent | 0.6 branch: `{capture, stance, analyze, aligned}`; a 0.5-era agent has `replication` and `canonical` and no `stance` (§2.2). **Not read by this card**, and no code in the client reads it |
+| the agent's delivery receipt | `GET /v1/system/runtime/delivery-receipt` | CIRISAgent (`routes/system/runtime.py:98`) | **removed on the agent's 0.6 branch** (agent owner's word). Not called here or anywhere in the client. CSD-030's row for it says "live, not called" and needs the same word |
+| load the accord adapter | `POST /v1/system/adapters/{}` (`btn_enable_accord` → `enableAccordMetrics`, `ciris_accord_metrics` with `consent_given`), then on 0.5.x `authorFederationConsent` | CIRISAgent | live; drawn only with an agent attached and the adapter unloaded. Also called by Adapters (CSD-020) — the same adapter load under its general form; two doors by design, recorded in the baseline. Whether the adapter exists on the 0.6 branch is not stated (§6 O5); on edition 2 the follow-on grant is not made (`enable-authors-the-grant`) |
+| delete the traces already sent | `DELETE /v1/my-data/lens-traces` | **CIRISAgent only** (`routes/my_data.py:489`) | **wrong-host** — no such route in CIRISServer. 0.6-branch agent: still 200 and still requests deletion, no longer turns capture off, `local_consent_revoked` always false (provisional (CIRISAgent), not yet run on a node) |
+| **erase one agent's traces on this node** | `POST /v1/federation/erase-agent-traces` `{agent_id_hash, reason}` (both mandatory) → `{erased, agent_id_hash, trace_events, trace_llm_calls, detection_events_tombstoned, erased_at, scope_note}` | CIRISServer (`src/federation_admin.rs` handler ~:477, body ~:533-548, mounted ~:907; 0.5.217) | **live; called** — `CIRISApiClient.eraseAgentTraces` to the NODE URL. Owner-binding + owner session + `CapabilityVerb::Peer`; 403/401 `{error}`. One persist transaction, idempotent. TRACES ONLY. **0.6: same route and same 200 shape, and a 501 `{error, reason_id: "erasure_not_in_62"}` when the store answers `Unsupported`; the pinned persist implements erasure, so whether 0.6.0 answers it is §6 O4**; also 400 `{error}` (blank fields, bad body) and 500 `{error: "erasure failed: …"}`; the screen draws a refusal as `data_erase_refused`, any other failure as `data_erase_error`, a host with no route as `data_erase_not_on_this_host` (§2.2) |
+| erase the person (right to be forgotten) | `POST /v1/auth/erasure` `{attesting_key_id}` → `{blobs_evicted, withdraws_emitted, withdraws_failed, incomplete}` | CIRISServer (`src/auth/erasure.rs:118`, response `:53-60`) | **unreachable from the product** — authorizes by `verify::verify_request`, a SUBJECT-SIGNED request; the client does no crypto. `blocked_by: CIRISServer#677` (owner-session path + a receipt). 0.6: a signed request answers 501 `auth.signed_request_awaits_persist` (REV17 §3), and the `evict_actor` arm answers 501 `erasure_not_in_62` |
+| the agent's receipt key | `GET /v1/verification/keys/current` → `data{public_key_id, download_url, algorithm}`; `GET /v1/verification/keys/{key_id}.pub` → base64 text | CIRISAgent (`routes/verification.py:432`, `:349`) | live; public; **called**. `.pub` 404s for any key but the current one. 0.6-branch agent: not stated (§6 O5) |
 | check a receipt | `POST /v1/verification/deletion` `{deletion_proof}` → `data{valid, …, total_records, message, verified_at}` (HTTP 200 either way) | CIRISAgent (`verification.py:184`) | live; public; **called**. Verifies against the CURRENT key only (`:144`) — the proof's own `public_key_id` is never consulted |
 | same check, flat fields | `POST /v1/verification/verify-signature` | CIRISAgent (`verification.py:390`) | live; **deliberately not called** — the same `_verify_proof` as `/deletion` with the fields unwrapped; a second door to one check |
 | a human-readable receipt page | `GET /v1/verification/public/{deletion_id}` | CIRISAgent (`verification.py:218`) | live; **not called** — static HTML that echoes the id and looks nothing up, so linking it would imply a verification that page does not do |
 | **a receipt to check** | — (`sign_deletion_proof`, `verification.py:106`, has no caller on main) | CIRISAgent | **missing** — `blocked_by: CIRISAgent#1207`. The card verifies a pasted receipt; nothing mints one |
 | an erasable payload | — (the disclosure store is unbuilt) | CIRISPersist | **missing** — `blocked_by: CIRISPersist#914`: nothing minted today is erasable |
-| peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs` |
-| grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs:3711`), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` ~5270 | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **Retired on v62; 0.6: pending (CIRISServer).** On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to (each seat's identity reference) follows the bundle (O1) |
-| erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable |
-| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate. Both of these go to `baseUrl`, the front door: the node's route on a node-only install, the agent's on an agent build (the route checker attributes them to the agent for that reason) |
-| which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
+| peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
+| grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
+| erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
+| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, the front door: the node's route on a node-only install, the agent's on an agent build (the route checker attributes them to the agent for that reason) |
+| which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
 | after a reset or a wipe: forget that node on this device | — (client-local: `auth/WipedNode.kt` `forgetWipedNode`) | CIRISClient | live. The server clears the node's home, never the app's secure storage; on success the VM deletes the stored + live session token and drops the switcher profile(s) pinned to the wiped key_id (a reset keeps them, token cleared — the key survived). By identity, not URL: another node at the same address stays. Touches no user-chosen file (a USB node-list or fed-ID backup) |
 | after a reset or a wipe: stop the runtime | `POST /v1/system/local-shutdown`, then `GET /v1/system/health` | CIRISAgent | live; **not this card's act** — reached through `onResetSetup` (CIRISApp's `Screen.DataManagement` arm): on desktop the app asks the runtime to shut down and polls its health before Startup relaunches it. Cited here because the route checker's closure follows the arm; the card itself never calls either |
 | **see what was shared** | — | — | **missing everywhere** — see §6 |
@@ -281,12 +916,19 @@ expect:
   number: {"proposed:data_row_events_sent": {min: 0}}
 ```
 
-Turn sharing off: click `switch_consent`.
+Turn trace capture off: click `switch_consent` (edition 2: it writes `traces.capture` on the node).
 
 ```yaml
 expect:
   text: {community_consent_state: "revoked"}
 ```
+
+On edition 2 (not driven yet; the tags below do not exist until the code gaps
+close) the same click calls `DELETE /v1/self/consent/capacity-analysis`, and the
+consent line then reads the stance the node answered, `revoked`. A second click
+calls `POST`, and the line reads `granted`. A node with no separate agent
+answers 409 `consent.single_key_node`; the screen says nothing is shared from
+there and draws no sharing switch.
 
 Ask for the traces already sent to be deleted: type a reason into
 `input_delete_traces_reason`, click `btn_delete_traces`. Three facts, and the
@@ -373,6 +1015,14 @@ verdict (`data_receipt_verdict`) is **disclaimed**: no route mints a receipt
 (CIRISAgent#1207), so a flow can only paste one it forged, and the honest
 assertion for a forgery is `data_receipt_unreadable` or "does not check" — the
 classifier's three verdicts are pinned by `DataErasureControllerTest` instead.
+
+**What was observed and what was read.** The CSD/5 model (§2.1) reaches its
+states and finds no law broken; the blocks are read from the Kotlin and the
+unit tests, not driven on a node. Nothing in §2.2 was observed on a running 0.6
+node: the route shapes, refusals and the 501 are **read from source**
+(CIRISServer `eb88049b`), and the agent's changes are **the agent owner's word**
+(the agent's source was not read). The `where:` clauses of the page read are the
+card's reading of `DataManagementViewModel.refresh`.
 
 **Not tested here.** `btn_wipe_signing_key`'s actual effect (it destroys the
 key the rest of the matrix signs with); the deletion SLA, which has no route;
@@ -463,3 +1113,34 @@ from this client.
   Everything I shared is exactly where CC 3.3.1's subject-side authority belongs.
   The node erasure shows on every build; the receipt section only with an agent
   attached, because the routes are the agent's.
+* **Open questions on edition 2** (each with who decides). **O1 (CIRISServer,
+  CIRISConstitution):** which servers the canonical set names on a 0.6 node, so what
+  `authorFederationConsent` consents to there; today the route answers an empty list on a
+  fresh node and the call throws (gap `canonical-servers`). **O2 (Eric):** the
+  two controls and their words. On edition 2 `switch_consent` is capture (as built) and
+  sharing has no switch yet; the card names the missing one `switch_sharing`. And the Community & Trust block: its rows name "the CIRIS
+  community" and a canonical peer's trust, and nothing the 0.6 server serves
+  names such a peer (the consent row names this node's own trace key). The card
+  drops the peer rows on edition 2 and keeps one consent line, which is a
+  proposal. **O3 (CIRISAgent):** what `federation_consents.aligned` says, whether
+  `capture` is the accord settings' `consent_given`, and the move of capture to the node (§2.2: committed on the agent, provisional; the node's route is in the candidate wheel), and whether the screen
+  should show either. **O4 (CIRISServer):** whether the pinned store serves
+  trace erasure on the 0.6.0 wheel (the source says it does; the handler keeps a 501
+  `erasure_not_in_62` arm, which the card keeps, said in words). **O5
+  (CIRISAgent):** the 0.6 shapes of `accord-settings`, `lens-traces`, the adapter
+  load and the `/v1/verification` routes; this card keeps their 0.5 shapes
+  because nothing says they changed. **O6 (CIRISConstitution):** the node writes
+  the owner's grant at the owner's own collective, so L6 reads it as one step
+  and the model says `confirm: false`; traces then leave the owner's own space
+  to be analysed. Whether that row belongs at a wider scope, and so behind a
+  confirm, is CC's, and the cell is provisional until then. **O7 (CIRISAgent):** at which
+  scope `PUT /v1/my-data/accord-settings` places the `consent:community_trust` row it
+  re-emits or withdraws; the card's draft fence cannot state it, and the cell widens by
+  scope. **O8 (CIRISConstitution):** whether a confirm in front of deleting the person's own local data (`delete`, `reset`, `wipe`, `erase`: the node clears its own home or asks the node to erase traces, and no row is signed) is a confirm the model has a name for; the pinned cells name a rowless confirm only for stopping the assistant on this device (CSD-145 `stop`). The confirms stay on the card and in the code; the four writes are recorded in `packaging/csd5/rowless_confirm_baseline.json` until CC rules. **For CIRISConstitution, two things the pinned cells do not say:** a revocation
+  is a new `attest` of the `revoked` stance, not the cell's `withdraw` verb on the grant;
+  and the grant row sits at `self` while the traces it releases replicate at the
+  federation tier. **On 0.5.x
+  (Eric):** `btn_enable_accord` authors a `consent:replication` grant at the
+  federation in one step, which L6 would put behind a confirm; 0.5.x is frozen,
+  so this is left as built.
+

@@ -1,7 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
-import ai.ciris.mobile.shared.ui.primitives.CirisTextField
+import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.viewmodels.FileActState
+import ai.ciris.mobile.shared.viewmodels.FileDetailsState
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.ceg.shortKey
@@ -9,7 +10,9 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.drive.ByteState
 import ai.ciris.mobile.shared.models.drive.DigestCheck
 import ai.ciris.mobile.shared.models.drive.DriveEntry
+import ai.ciris.mobile.shared.models.drive.MediaPolicy
 import ai.ciris.mobile.shared.models.drive.PolicySource
+import ai.ciris.mobile.shared.models.drive.mayNotOpenOnOtherDevices
 import ai.ciris.mobile.shared.models.drive.RenderTier
 import ai.ciris.mobile.shared.models.federation.FamilyDto
 import ai.ciris.mobile.shared.platform.FilePickerDialog
@@ -31,6 +34,7 @@ import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.ui.screens.RevealConfirm
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
+import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.AddState
 import ai.ciris.mobile.shared.viewmodels.CustodyTarget
@@ -75,7 +79,8 @@ object FilesTags {
     const val EMPTY = "files_empty"
     const val LOADING = "files_loading"
     const val ERROR = "files_error"
-    const val TOO_OLD = "files_node_too_old"
+    /** Ask the listing again, drawn in the error state of a read that failed. */
+    const val RETRY = "btn_files_list_retry"
     const val ADD = "btn_files_add"
     const val REFRESH = "btn_files_refresh"
     const val ADD_STATUS = "files_add_status"
@@ -96,6 +101,19 @@ object FilesTags {
     const val AWAITING_KEY = "file_awaiting_key"
     const val CHECK_AGAIN = "btn_file_check_again"
     fun row(attestationId: String) = "files_row_$attestationId"
+
+    // The open receipt's details (CSD-007 `details`): one state at a time, from `GET /v1/files/{id}/meta`.
+    const val DETAILS_LOADING = "state_files_details__loading"
+    const val DETAILS_ERROR = "state_files_details__error"
+    const val DETAILS_REFUSED = "state_files_details__refused"
+    const val DETAILS_POPULATED = "state_files_details__populated"
+    const val DETAILS_RETRY = "btn_files_details_retry"
+    /** The one line that says renaming, moving and replacing are not available, in each file's receipt. */
+    /** "This file may not open on other devices yet.", under a file's row. */
+    fun otherDevices(attestationId: String) = "txt_files_other_devices.$attestationId"
+    /** The same line, under the add's result. */
+    const val ADD_OTHER_DEVICES = "txt_files_add_other_devices"
+    fun revisionUnavailable(attestationId: String) = "txt_files_revision_unavailable.$attestationId"
     fun withheld(attestationId: String) = "files_withheld_$attestationId"
     fun room(roomId: String) = "files_room_$roomId"
     fun pickRoom(roomId: String) = "btn_files_room_$roomId"
@@ -122,10 +140,20 @@ internal fun byteStateText(state: ByteState): String = when (state) {
     ByteState.UNOPENED -> localizedString("mobile.files_bytes_unopened")
 }
 
+/** Chat ids the Files routes can answer, and the file-specific sentence each one takes here. */
+private val FILE_REFUSAL_WORDS = mapOf(
+    "chat.message_not_found" to "files.row_not_found",
+    "chat.not_the_author" to "files.not_the_author",
+    "chat.store_unavailable" to "files.store_unavailable",
+    "chat.write_failed" to "files.write_failed",
+)
+
 /** A refusal in the reader's language: the node's id when the bundle has it, else the node's own English. */
 @Composable
 internal fun refusalText(refusal: NodeRefusal): String {
-    refusal.reasonId?.let { id ->
+    refusal.reasonId?.let { rawId ->
+        // The chat ids' English talks about a message; on this screen they are about a file.
+        val id = FILE_REFUSAL_WORDS[rawId] ?: rawId
         val text = localizedString(id)
         if (text != id) return text
     }
@@ -165,7 +193,6 @@ internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>): Receipt = R
 @Composable
 fun FilesScreen(
     viewModel: FilesViewModel,
-    nodeVersion: String? = null,
     households: HouseholdsViewModel? = null,
     /** The one "Where is this file" card (CSD-107); null leaves the item out of the menu. */
     custody: FileCustodyViewModel? = null,
@@ -193,9 +220,14 @@ fun FilesScreen(
     var choosingRoomFor by remember { mutableStateOf<ai.ciris.mobile.shared.platform.PickedFileStream?>(null) }
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
     val actState by viewModel.act.collectAsState()
-    var renaming by remember { mutableStateOf<DriveEntry?>(null) }
-    var moving by remember { mutableStateOf<DriveEntry?>(null) }
+    val details by viewModel.details.collectAsState()
     var withdrawing by remember { mutableStateOf<DriveEntry?>(null) }
+    // A receipt opening asks for that file's details; closing it (its Close, or an act
+    // that takes over) lets them go. Keyed on the file, so one read per opening.
+    val receiptId = receiptFor?.id
+    LaunchedEffect(receiptId) {
+        if (receiptId == null) viewModel.closeDetails() else viewModel.openDetails(receiptId)
+    }
     var revealing by remember { mutableStateOf<DriveEntry?>(null) }
     // A flag awaiting its confirm: (file, class); an appeal: (file, grounds); a ruling: (file, outcome).
     var flagging by remember { mutableStateOf<Pair<DriveEntry, String>?>(null) }
@@ -210,7 +242,7 @@ fun FilesScreen(
         fs.firstOrNull { it.familyId == selectedHouseholdId } ?: fs.firstOrNull()
     }
     if (family) {
-        LaunchedEffect(Unit) { if (households?.load?.value is HouseholdsLoad.Loading) households.load() }
+        LaunchedEffect(households?.edition()) { if (households?.load?.value is HouseholdsLoad.Loading) households.load() }
         LaunchedEffect(household?.familyId) { viewModel.refresh(household?.familyId) }
     } else {
         LaunchedEffect(Unit) { viewModel.refresh() }
@@ -271,7 +303,7 @@ fun FilesScreen(
         containerColor = t.ground,
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            AddStatus(add, onDismiss = { viewModel.dismissAdd() }, onCancel = { viewModel.cancelAdd() })
+            AddStatus(add, policy.policy, onDismiss = { viewModel.dismissAdd() }, onCancel = { viewModel.cancelAdd() })
             if (onPick != null) {
                 Text(
                     localizedString("mobile.files_pick_hint"),
@@ -323,22 +355,22 @@ fun FilesScreen(
                         ),
                         tag = FilesTags.EMPTY,
                     )
-                    FilesState.NodeTooOld -> StateBlock(
-                        ListState.Error(
-                            title = localizedString("mobile.files_node_too_old_title"),
-                            body = if (nodeVersion != null)
-                                localizedString("mobile.files_node_too_old_body_versioned", "version", nodeVersion)
-                            else localizedString("mobile.files_node_too_old_body"),
-                        ),
-                        tag = FilesTags.TOO_OLD,
-                    )
                     is FilesState.Refused -> StateBlock(
                         ListState.Error(localizedString("mobile.files_error_title"), body = refusalText(s.refusal)),
                         tag = FilesTags.ERROR,
                     )
+                    // No answer, or a 404 with no reason: the node did not answer for
+                    // the files. Said as that, with the retry, and never as "no files".
                     is FilesState.Failed -> StateBlock(
-                        ListState.Error(localizedString("mobile.files_error_title"), detail = s.message),
+                        ListState.Error(
+                            localizedString("mobile.files_read_failed_title"),
+                            body = localizedString("mobile.files_read_failed_body"),
+                            detail = s.message,
+                        ),
                         tag = FilesTags.ERROR,
+                        action = {
+                            CirisTextButton(label = localizedString("mobile.common_retry"), tag = FilesTags.RETRY, onClick = { viewModel.refresh(household?.familyId) })
+                        },
                     )
                     is FilesState.Listed -> LazyColumn(
                         modifier = Modifier.fillMaxSize().testable(FilesTags.LIST),
@@ -361,13 +393,17 @@ fun FilesScreen(
                                 val whereLabel = localizedString("mobile.files_custody_where")
                                 ItemRow(
                                     glyph = fileGlyph(entry.mediaType),
-                                    title = entry.filename ?: localizedString("mobile.files_untitled"),
+                                    title = driveEntryTitle(entry),
                                     tag = FilesTags.row(entry.attestationId),
                                     meta = "${entry.assertedAt.take(10)} · ${shortKey(entry.authorKeyId)}",
                                     secondary = byteStateText(entry.byteState),
                                     flags = entry.moderation?.takeIf { it.withheld }
                                         ?.let { listOf(RowFlag(localizedString("mobile.files_withheld"), tag = FilesTags.withheld(entry.attestationId))) }
-                                        .orEmpty(),
+                                        .orEmpty() +
+                                        // The node said the bytes do not travel with the row, and its policy still names a limit.
+                                        if (mayNotOpenOnOtherDevices(entry.bytesInRow, policy.policy)) {
+                                            listOf(RowFlag(localizedString("mobile.files_other_devices"), tag = FilesTags.otherDevices(entry.attestationId), tone = Tone.DIM))
+                                        } else emptyList(),
                                     receipt = fileReceipt(
                                         entry,
                                         acts = listOfNotNull(
@@ -384,8 +420,6 @@ fun FilesScreen(
                                         ) + fileActs(
                                             entry = entry,
                                             moderation = moderation,
-                                            onRename = { receiptFor = null; renaming = entry },
-                                            onMove = { receiptFor = null; moving = entry },
                                             onWithdraw = { receiptFor = null; withdrawing = entry },
                                             onModerate = { receiptFor = null; moderation?.onModerateAuthor?.invoke(entry) },
                                             onFlag = { c -> receiptFor = null; flagging = entry to c },
@@ -449,15 +483,89 @@ fun FilesScreen(
     }
 
     if (!fileViewInline && open !is OpenState.Closed) FileSheet(open, policy, onClose = { viewModel.closeFile() }, onCheckAgain = { viewModel.openFile(it) })
-    receiptFor?.let { r -> ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }) }
-    custody?.let { FileCustodyHost(it, nodeVersion) }
+    receiptFor?.let { r ->
+        ReceiptSheet(
+            receipt = r,
+            onDismiss = { receiptFor = null },
+            extra = {
+                FileDetailsBlock(details, onRetry = { viewModel.retryDetails() })
+                // Rename, move and replace: every node answers 501 to all three, so they are
+                // not acts here. One line says so, in the node's own sentence for that id.
+                val unavailable = localizedString(REVISION_AWAITS_PERSIST)
+                Text(
+                    unavailable, style = CirisTheme.type.label, color = CirisTheme.tokens.mute,
+                    modifier = Modifier.padding(top = 8.dp).testable(FilesTags.revisionUnavailable(r.id), unavailable),
+                )
+            },
+        )
+    }
+    custody?.let { FileCustodyHost(it) }
     FileActDialogs(
         viewModel = viewModel,
         state = actState,
-        renaming = renaming, onRenameDone = { renaming = null },
-        moving = moving, onMoveDone = { moving = null },
         withdrawing = withdrawing, onWithdrawDone = { withdrawing = null },
     )
+}
+
+/** The reason id every node answers to rename, move and replace (501), and the bundle key of its sentence. */
+internal const val REVISION_AWAITS_PERSIST = "files.revision_awaits_persist"
+
+/**
+ * The open receipt's details: what the node holds of that one file now. One state
+ * at a time. A member the node did not send is said as not sent, never guessed.
+ */
+@Composable
+private fun FileDetailsBlock(state: FileDetailsState, onRetry: () -> Unit) {
+    when (state) {
+        FileDetailsState.Closed -> Unit
+        is FileDetailsState.Loading -> StateBlock(ListState.Loading, tag = FilesTags.DETAILS_LOADING, inline = true)
+        is FileDetailsState.Failed -> StateBlock(
+            ListState.Error(localizedString("mobile.files_details_read_failed")),
+            tag = FilesTags.DETAILS_ERROR,
+            inline = true,
+            action = {
+                CirisTextButton(label = localizedString("mobile.common_retry"), tag = FilesTags.DETAILS_RETRY, onClick = onRetry)
+            },
+        )
+        is FileDetailsState.Refused -> StateBlock(
+            ListState.Error(localizedString("mobile.files_details_refused_title"), body = refusalText(state.refusal)),
+            tag = FilesTags.DETAILS_REFUSED,
+            inline = true,
+        )
+        is FileDetailsState.Shown -> {
+            val d = state.details
+            val notSent = localizedString("ceg.envelope.not_sent")
+            Column(modifier = Modifier.fillMaxWidth().testable(FilesTags.DETAILS_POPULATED, d.status)) {
+                FieldRow(
+                    label = localizedString("mobile.files_details_status"),
+                    value = localizedString(if (d.live) "mobile.files_details_status_live" else "mobile.files_details_status_not_live"),
+                    tone = if (d.live) Tone.INK else Tone.DANGER,
+                )
+                FieldRow(
+                    label = localizedString("mobile.files_details_size"),
+                    value = d.size?.let { ai.ciris.mobile.shared.ui.screens.formatBytes(it) } ?: notSent,
+                    tone = if (d.size == null) Tone.DIM else Tone.INK,
+                )
+                FieldRow(
+                    label = localizedString("mobile.files_details_type"),
+                    value = d.format ?: notSent,
+                    tone = if (d.format == null) Tone.DIM else Tone.INK,
+                    mono = d.format != null,
+                )
+                FieldRow(
+                    label = localizedString("mobile.files_details_fingerprint"),
+                    value = d.sha256 ?: notSent,
+                    tone = if (d.sha256 == null) Tone.DIM else Tone.INK,
+                    mono = d.sha256 != null,
+                )
+                FieldRow(
+                    label = localizedString("mobile.files_details_added"),
+                    value = d.assertedAt.take(16).replace('T', ' '),
+                    divider = false,
+                )
+            }
+        }
+    }
 }
 
 /** A drive row as the custody route's per-file query: its cohort, and its room unless it is a self file. */
@@ -466,7 +574,7 @@ internal fun custodyTargetOf(entry: DriveEntry): CustodyTarget =
 
 /** What happened to the last add, in words. The three facts the server keeps apart stay apart here. */
 @Composable
-private fun AddStatus(add: AddState, onDismiss: () -> Unit, onCancel: () -> Unit) {
+private fun AddStatus(add: AddState, policy: MediaPolicy, onDismiss: () -> Unit, onCancel: () -> Unit) {
     val t = CirisTheme.tokens
     val text: String? = when (add) {
         AddState.Idle -> null
@@ -492,13 +600,21 @@ private fun AddStatus(add: AddState, onDismiss: () -> Unit, onCancel: () -> Unit
         is AddState.Failed -> localizedString(
             "mobile.files_add_failed", mapOf("name" to add.name, "reason" to add.message),
         )
+        is AddState.Unknown -> localizedString("mobile.files_add_unknown", "name", add.name)
+        is AddState.RecordedNoBytes -> localizedString("mobile.files_add_recorded_no_bytes", "name", add.name)
+        is AddState.StoppedRemains -> localizedString("mobile.files_add_stopped_remains", "name", add.name)
     }
     if (text == null) return
     val warn = add is AddState.TooLarge || add is AddState.Refused || add is AddState.Failed ||
+        add is AddState.Unknown || add is AddState.RecordedNoBytes || add is AddState.StoppedRemains ||
         (add is AddState.Written && (!add.result.crossed || add.result.excluded.isNotEmpty()))
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         CardShell(tag = FilesTags.ADD_STATUS) {
             Text(text, style = CirisTheme.type.body, color = if (warn) t.danger else t.ink)
+            if (add is AddState.Written && mayNotOpenOnOtherDevices(add.result.bytesInRow, policy)) {
+                val line = localizedString("mobile.files_other_devices")
+                Text(line, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(FilesTags.ADD_OTHER_DEVICES, line))
+            }
             if (add is AddState.Uploading) {
                 CirisTextButton(label = localizedString("mobile.files_add_cancel"), tag = "btn_files_add_cancel", onClick = onCancel)
             }
@@ -573,11 +689,11 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
             when (open) {
                 OpenState.Closed -> Unit
                 is OpenState.Opening -> {
-                    Text(open.entry.filename ?: localizedString("mobile.files_untitled"), style = CirisTheme.type.title, color = t.ink)
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     StateBlock(ListState.Loading, tag = "file_opening", inline = true)
                 }
                 is OpenState.NotOpened -> {
-                    Text(open.entry.filename ?: localizedString("mobile.files_untitled"), style = CirisTheme.type.title, color = t.ink)
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     Text(byteStateText(open.entry.byteState), style = CirisTheme.type.body, color = t.dim)
                     Text(
                         open.refusal?.let { refusalText(it) } ?: open.message,
@@ -589,7 +705,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                     // Above the whole-read cap: a named state, not an error.
                     // The bytes are there; this device cannot hold them in one
                     // read yet (no streaming read).
-                    Text(open.entry.filename ?: localizedString("mobile.files_untitled"), style = CirisTheme.type.title, color = t.ink)
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     StateBlock(
                         ListState.Empty(
                             message = localizedString("mobile.files_too_large_to_open"),
@@ -602,7 +718,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                     // The bytes are here; this device's key for them is not yet
                     // (0.5.220, `409 drive.awaiting_key`). A named wait, not an
                     // error — the key follows on its own, so the one act is to ask again.
-                    Text(open.entry.filename ?: localizedString("mobile.files_untitled"), style = CirisTheme.type.title, color = t.ink)
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     StateBlock(
                         ListState.Empty(
                             message = localizedString("mobile.files_bytes_awaiting_key"),
@@ -623,7 +739,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                     // The bytes are not what the node said it sent. Not empty,
                     // not "could not open": unreadable, in the error tone, and
                     // neither shown nor saved.
-                    Text(open.entry.filename ?: localizedString("mobile.files_untitled"), style = CirisTheme.type.title, color = t.ink)
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     StateBlock(
                         ListState.Error(
                             title = localizedString("mobile.files_unreadable_title"),
@@ -634,7 +750,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                     )
                 }
                 is OpenState.Opened -> {
-                    val name = open.file.filename ?: open.entry.filename ?: localizedString("mobile.files_untitled")
+                    val name = open.file.filename ?: driveEntryTitle(open.entry)
                     val declared = open.file.mediaType ?: open.entry.mediaType ?: "application/octet-stream"
                     // What the bytes ARE, said to everything downstream; the label is only ever compared against it.
                     val sniffed = remember(open) { RenderTier.typeToDeclare(open.bytes) }
@@ -718,8 +834,8 @@ data class FileModeration(
 )
 
 /**
- * The file's own acts beyond open and custody: the author's rename, move and
- * withdraw (the node refuses anyone else, by name), a room moderator's acts on
+ * The file's own acts beyond open and custody: the author's withdraw
+ * (the node refuses anyone else, by name), a room moderator's acts on
  * the author, and the two acts that exist in the model but on no node yet,
  * drawn unavailable with their blockers.
  */
@@ -727,8 +843,6 @@ data class FileModeration(
 internal fun fileActs(
     entry: DriveEntry,
     moderation: FileModeration?,
-    onRename: () -> Unit,
-    onMove: () -> Unit,
     onWithdraw: () -> Unit,
     onModerate: () -> Unit,
     onFlag: (String) -> Unit,
@@ -741,8 +855,8 @@ internal fun fileActs(
     if (entry.moderation?.withheld == true) {
         add(ReceiptAct(localizedString("mobile.moderation_reveal"), "btn_file_act_reveal_$id", onAct = onReveal))
     }
-    add(ReceiptAct(localizedString("mobile.files_act_rename"), "btn_file_act_rename_$id", onAct = onRename))
-    add(ReceiptAct(localizedString("mobile.files_act_move"), "btn_file_act_move_$id", onAct = onMove))
+    // No Rename, Move or Replace: the node answers 501 `files.revision_awaits_persist` to all
+    // three, so the receipt says so in one line instead ([FilesTags.revisionUnavailable]).
     add(ReceiptAct(localizedString("mobile.files_act_withdraw"), "btn_file_act_withdraw_$id", onAct = onWithdraw))
     if (moderation != null) {
         val notModerator = if (moderation.isModerator) null else localizedString("mobile.files_act_only_moderator")
@@ -758,7 +872,7 @@ internal fun fileActs(
         }
         // Appeals (0.5.246). This screen does not know whose file it is, so an appeal
         // is offered on any flagged file and the node names who has standing, as it
-        // does for rename and withdraw. A ruling is a reviewer's and drawn for no one else.
+        // does for withdraw. A ruling is a reviewer's and drawn for no one else.
         val flagged = entry.moderation?.flag != null
         val filed = entry.moderation?.reconsideration == "filed"
         if (flagged && !filed) {
@@ -780,52 +894,14 @@ internal fun fileActs(
     }
 }
 
-/** Rename, move and withdraw: one dialog each, and the outcome by name. */
+/** The withdraw's confirm, and the outcome of the last act by name. */
 @Composable
 private fun FileActDialogs(
     viewModel: FilesViewModel,
     state: FileActState,
-    renaming: DriveEntry?,
-    onRenameDone: () -> Unit,
-    moving: DriveEntry?,
-    onMoveDone: () -> Unit,
     withdrawing: DriveEntry?,
     onWithdrawDone: () -> Unit,
 ) {
-    renaming?.let { entry ->
-        var name by remember(entry.attestationId) { mutableStateOf(entry.filename ?: "") }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = onRenameDone,
-            modifier = Modifier.testable("dialog_file_rename"),
-            title = { Text(localizedString("mobile.files_act_rename")) },
-            text = { CirisTextField(tag = "input_file_rename", value = name, onValueChange = { name = it }) },
-            confirmButton = {
-                CirisTextButton(label = localizedString("mobile.files_act_save"), tag = "btn_file_rename_save",
-                    onClick = { if (name.isNotBlank()) { viewModel.renameFile(entry, name.trim()); onRenameDone() } })
-            },
-            dismissButton = { CirisTextButton(label = localizedString("mobile.confirm_cancel"), tag = "btn_file_rename_cancel", onClick = onRenameDone) },
-        )
-    }
-    moving?.let { entry ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = onMoveDone,
-            modifier = Modifier.testable("dialog_file_move"),
-            title = { Text(localizedString("mobile.files_act_move")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(localizedString("mobile.files_move_explain"))
-                    CirisButton(label = localizedString("mobile.files_move_to_self"), tag = "btn_file_move_self",
-                        onClick = { viewModel.moveFile(entry, FilesCohort.SELF.wire, null); onMoveDone() })
-                    for (room in viewModel.rooms.filter { it != entry.roomId }) {
-                        CirisButton(label = localizedString("mobile.files_room", "room", shortKey(room)), tag = "btn_file_move_${room}",
-                            onClick = { viewModel.moveFile(entry, entry.cohort, room); onMoveDone() })
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { CirisTextButton(label = localizedString("mobile.confirm_cancel"), tag = "btn_file_move_cancel", onClick = onMoveDone) },
-        )
-    }
     withdrawing?.let { entry ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onWithdrawDone,
@@ -842,9 +918,7 @@ private fun FileActDialogs(
     val line = when (state) {
         is FileActState.Working -> localizedString("mobile.files_act_working")
         is FileActState.Done -> localizedString(when (state.kind) {
-            FileActState.Kind.RENAME -> "mobile.files_act_renamed"
-            FileActState.Kind.MOVE -> "mobile.files_act_moved"
-            FileActState.Kind.WITHDRAW -> "mobile.files_act_withdrawn"
+            FileActState.Kind.WITHDRAW -> ai.ciris.mobile.shared.models.chat.WithdrawEffect.fileSentenceKey(viewModel.withdrawEffect)
             FileActState.Kind.REVEAL -> "mobile.files_act_revealed"
             FileActState.Kind.FLAG -> "mobile.files_act_flagged"
             FileActState.Kind.CLEAR_FLAG -> "mobile.files_act_flag_cleared"
@@ -852,6 +926,13 @@ private fun FileActDialogs(
             FileActState.Kind.RULE -> "mobile.files_act_ruled"
         })
         is FileActState.Refused -> refusalText(state.refusal)
+        is FileActState.Unknown -> localizedString(
+            when (state.kind) {
+                FileActState.Kind.WITHDRAW -> "mobile.files_act_unknown_withdraw"
+                else -> "mobile.files_act_unknown_other"
+            },
+            "name", state.entry.filename ?: shortKey(state.entry.attestationId),
+        )
         FileActState.Idle -> null
     }
     line?.let {
@@ -863,3 +944,13 @@ private fun FileActDialogs(
         )
     }
 }
+
+/**
+ * A file's title. A 0.6 row the node could not open has an UNREAD name, not
+ * a missing one, so it says so (files_name_unread) instead of "Untitled",
+ * which would claim the file has no name.
+ */
+@Composable
+internal fun driveEntryTitle(entry: ai.ciris.mobile.shared.models.drive.DriveEntry): String =
+    entry.filename?.takeIf { it.isNotBlank() }
+        ?: if (entry.nameUnread) localizedString("mobile.files_name_unread") else localizedString("mobile.files_untitled")

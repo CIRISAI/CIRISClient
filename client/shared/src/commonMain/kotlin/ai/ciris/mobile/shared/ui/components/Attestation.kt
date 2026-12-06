@@ -179,6 +179,8 @@ data class Attestation(
      * supersede on v62, `AccordEditionGate`). Checked before anything else.
      */
     val withheldOps: Set<AttOp> = emptySet(),
+    /** Ops the menu does not draw at all: the route behind them is retired on this node's edition (chat history on 0.6). */
+    val hiddenOps: Set<AttOp> = emptySet(),
 )
 
 /** Resolved per-kind colors (the generalization of the old `invocationStyle`). */
@@ -324,7 +326,7 @@ fun AttestationHamburger(
     extraOps: List<ExtraOp> = emptyList(),
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        AttOp.values().forEach { op ->
+        AttOp.values().filter { it !in att.hiddenOps }.forEach { op ->
             val enabled = op.enabledFor(att, viewer)
             val tint = if (op.destructive()) MaterialTheme.colorScheme.error else Color.Unspecified
             val whyDisabled = if (enabled) null else op.disabledReasonKey(att)

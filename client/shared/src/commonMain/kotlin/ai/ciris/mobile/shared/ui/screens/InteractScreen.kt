@@ -458,6 +458,7 @@ fun InteractScreen(
             // screen never says it stays paused until the person resumes it,
             // because today it does not.
             val runtimeNote = when {
+                runtimeRefusal?.unconfirmed == true -> localizedString("mobile.interact_runtime_unconfirmed")
                 runtimeRefusal != null -> localizedString(
                     if (runtimeRefusal!!.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused",
                     "reason", runtimeRefusal!!.reason,
@@ -935,7 +936,8 @@ private fun EnhancedStatusBar(
 
             // Pinned right: cognitive state + STOP. Shutdown removed (redundant
             // with emergency-stop per Samsung field test).
-            Surface(
+            // A blank state is no state: nothing is drawn in its place.
+            if (status.isNotBlank()) Surface(
                 onClick = onSessionsClick,
                 shape = RoundedCornerShape(4.dp),
                 color = Color.Transparent
@@ -1057,7 +1059,7 @@ private fun NodeSwitcherBadge(
                         text = {
                             Column {
                                 Text(
-                                    text = profile.name + if (profile.id == activeId) "  (active)" else "",
+                                    text = profile.shownName() + if (profile.id == activeId) "  (active)" else "",
                                     fontSize = 13.sp,
                                     fontWeight = if (profile.id == activeId) FontWeight.Bold else FontWeight.Normal,
                                 )
@@ -1153,8 +1155,8 @@ private fun ConsentObjectsCard(
             )
 
             // Node A / Node B
-            NodeRow("A", state.nodeA?.name, state.nodeA?.baseUrl, theme)
-            NodeRow("B", state.nodeB?.name, state.nodeB?.baseUrl, theme)
+            NodeRow("A", state.nodeA?.shownName(), state.nodeA?.baseUrl, theme)
+            NodeRow("B", state.nodeB?.shownName(), state.nodeB?.baseUrl, theme)
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -2031,6 +2033,15 @@ private fun UserChatBubble(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (message.unconfirmed) {
+                    val mark = localizedString("mobile.interact_send_unconfirmed_mark")
+                    Text(
+                        text = mark,
+                        fontSize = 10.sp,
+                        color = Color(0xFFBFDBFE),
+                        modifier = Modifier.testable("${rowTag}_unconfirmed", mark),
+                    )
+                }
                 Text(
                     text = formatTimestamp(message.timestamp),
                     fontSize = 10.sp,

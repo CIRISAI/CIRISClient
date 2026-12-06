@@ -1,0 +1,153 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-145",
+ "surface": "stop",
+ "registry_draft": 4,
+ "distinct_states": 34,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "opened": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "refused": {
+   "type": "bool",
+   "lives_while": "opened"
+  }
+ },
+ "reads": {
+  "health": {
+   "of": [],
+   "carries": {
+    "shut_down": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/health"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {},
+ "writes": {
+  "stop": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_stop_confirm",
+      "fact_1": "sheet_stop_confirm__fact_1",
+      "fact_2": "sheet_stop_confirm__fact_2",
+      "fact_3": "sheet_stop_confirm__fact_3",
+      "note": "sheet_stop_confirm__note",
+      "confirm": "sheet_stop_confirm__confirm",
+      "cancel": "sheet_stop_confirm__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "opened and mode = agent",
+     "opened_by": [
+      {
+       "id": "show",
+       "present": "not opened",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_stop_show"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "health",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/shutdown"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "sending",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "opened and mode = agent and stop = pending",
+   "tags": {
+    "root": "txt_stop_sending"
+   }
+  },
+  {
+   "id": "sent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "opened and mode = agent and stop = done and not refused",
+   "tags": {
+    "root": "txt_stop_sent"
+   }
+  },
+  {
+   "id": "not_confirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "opened and mode = agent and (stop = failed or (stop = done and refused))",
+   "tags": {
+    "root": "txt_stop_not_confirmed"
+   }
+  },
+  {
+   "id": "shut_down",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "opened and mode = agent and stop = done and not refused and (health = failed or (health = ok and health.shut_down))",
+   "tags": {
+    "root": "txt_stop_shut_down"
+   }
+  },
+  {
+   "id": "still_running",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down",
+   "tags": {
+    "root": "txt_stop_still_running"
+   }
+  },
+  {
+   "id": "nothing_running",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "opened and mode = node",
+   "tags": {
+    "root": "txt_stop_nothing_running"
+   }
+  }
+ ]
+}

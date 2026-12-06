@@ -4,8 +4,10 @@
     python3 packaging/check_csd5.py                    # gate: registry, every CSD/5 card, Kotlin tags, baseline, TLA+
     python3 packaging/check_csd5.py FSD/CSD/CSD-070-commons.md   # one card, with its state count
     python3 packaging/check_csd5.py --tags CSD-070     # old tag -> derived tag, for that card
+    python3 packaging/check_csd5.py --unclaimed CSD-070  # the tags in its Kotlin files no card accounts for, file:line
+    python3 packaging/check_csd5.py --parts CSD-065    # the independent parts of a card, and the `csd:parts` block to declare
     python3 packaging/check_csd5.py --write-tla        # regenerate formal/csd5/<card>.tla and .cfg
-    python3 packaging/check_csd5.py --write-baseline   # re-record packaging/csd5/baseline.json
+    python3 packaging/check_csd5.py --write-baseline   # re-record packaging/csd5/baseline.json (refuses if a card is in error)
     python3 packaging/check_csd5.py --self-test        # plant one defect per law; prove each goes red
     python3 packaging/check_csd5.py --tlc tla2tools.jar              # also run TLC on each committed module
     python3 packaging/check_csd5.py --self-test --tlc tla2tools.jar  # and prove TLC goes red on planted twins
@@ -33,6 +35,7 @@ lists what that leaves out.
 from __future__ import annotations
 
 import argparse
+import bisect
 import copy
 import itertools
 import hashlib
@@ -44,6 +47,7 @@ import sys
 import tempfile
 from collections import deque
 from pathlib import Path
+from typing import NamedTuple
 
 try:
     import yaml
@@ -63,13 +67,17 @@ IDENT = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 WORD = re.compile(r"^[a-z]+$")
 #: A tag literal handed to one of the functions that register a tag.
 TAG_CALL = re.compile(
-    r"(?:testable|testableClickable|testTag|rememberTextInputDriver)\(\s*\"([A-Za-z0-9_$.{}]+)\"")
+    r"(?:testable|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_ARG = re.compile(r"\btag\s*=\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_PREFIX_ARG = re.compile(r"\btagPrefix\s*=\s*\"([a-z0-9_]+)\"")
 OUTCOMES = ("idle", "pending", "failed", "ok")
 LAWS = tuple(f"L{i}" for i in range(1, 14))
 #: What a write in flight can be, from the registry's `write_outcomes`; `idle` is none in flight.
 WRITE_OUTCOMES = ("pending", "failed", "done")
+#: Primitives that show something and are not a control, so a `btn_` tag is not theirs. (A sheet, a code, a step flow
+#: and a choice each hold buttons of their own, so they are left out.)
+NOT_BUTTONS = frozenset({"FieldRow", "ItemRow", "Chip", "Metric", "StateBlock", "CardShell", "ScopePill", "Document",
+                         "Transcript", "ReceiptSheet", "Media", "LineageChain", "GraphView", "PolicyLens"})
 #: What a Stop may leave (L13): no row, rows that remain, or rows a named withdraw takes back.
 STOP_LEAVES = ("nothing", "remain")
 #: The families a write's `row:` may name. This is the pin CSD/3 reads, not a copy of it.
@@ -91,16 +99,83 @@ class CardError(Exception):
 #: node answered and declined, or no answer arrived. A card that declares no
 #: `on_refused` says a refusal leaves the screen as an answer does not: that
 #: branch is then not explored, and it is the card's claim that it cannot differ.
+#: What the registry's `rowless_confirm_allowed` says in the proposed copy that goes to CC (packaging/csd5/ui_primitives.proposed.json).
+ROWLESS_ALLOW_PINNED = [{"card": "CSD-145", "write": "stop"}]
 BRANCHES = ("on_ok", "on_refused", "on_fail")
+#: keys of an effect that are not what it does (`_ok_kinds`: the per-kind branches of an `on_ok` mapping)
+NOT_THE_THING = BRANCHES + ("_ok_kinds",)
 #: Everything a write may declare. `row.scope` is the scope the row is placed at; `entered_at`
 #: the scope of the surface it is entered on; `stage` the stage of a family that has them.
-WRITE_KEYS = frozenset({"sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
-                        "in_flight", "stop", "observed_by"})
+WRITE_KEYS = frozenset({"answers", "sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
+                        "in_flight", "stop", "observed_by", "via", "confirmed_at"})
+#: A write's `confirm:` is a bool (a sheet confirms, or nothing does) or one of these: confirmed by a STEP the person
+#: takes (the Action that issues it is the signing act) or by an answer HELD from an earlier step and signed later.
+CONFIRM_MODES = ("step", "held")
+UNANSWERED = ("unanswered", "none", "unset", "blank")
+HTTP_VERBS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+_ROUTE_KEYS: set[str] | None = None
+
+
+def route_keys() -> set[str]:
+    """`VERB /v1/route/{}` for every route the client calls: the map packaging/check_csd_routes.py builds, not a second one."""
+    global _ROUTE_KEYS
+    if _ROUTE_KEYS is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_csd_routes as routes
+        built = routes.build(routes.REPO)
+        fatal = [e for e in built["errors"] if e.startswith("parsed ZERO API") or e.startswith("parsed ZERO arms")]
+        if fatal or not built["routes"]:
+            raise CardError("via: the route map could not be built from the client: " + "; ".join(built["errors"][:3]))
+        _ROUTE_KEYS = set(built["routes"])
+    return _ROUTE_KEYS
+
+
+VIA_PATH = re.compile(r"/v1(?:/(?:[A-Za-z0-9_.-]+|\{[a-z_][a-z0-9_]*\}))+")
+
+
+def via_problem(card: str, what: str, via) -> str | None:
+    """`via: {verb, path}` names the server's route a read or a write calls; `via: local` says it is no route (a
+    keystore or a setting read on this device). The path is the server's template, written as `/v1/a/{name}/b`:
+    no trailing slash, no query, no `$name`. Both must be there, and the pair must be one the client's route map
+    has (any `{name}` matches)."""
+    if via == "local":
+        return None
+    if not isinstance(via, dict) or set(via) != {"verb", "path"}:
+        return f"L1 {card}: {what} `via:` is `{{verb, path}}` (or `local`) and nothing else"
+    verb, path = str(via["verb"]).upper(), str(via["path"])
+    if verb not in HTTP_VERBS:
+        return f"L1 {card}: {what} `via.verb` is `{via['verb']}`; it is one of {', '.join(HTTP_VERBS)}"
+    if not VIA_PATH.fullmatch(path):
+        return (f"L1 {card}: {what} `via.path` is `{path}`; write the route template `/v1/a/{{name}}/b`, with no "
+                "trailing slash, no query and no `$name`")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import check_csd_routes as routes
+    if f"{verb} {routes.norm(path)}" not in route_keys():
+        return (f"L1 {card}: {what} `via` is {verb} {path}, which no call in the client's route map "
+                "(packaging/check_csd_routes.py) makes")
+    return None
+
+
+def via_export(via) -> dict | str:
+    """The `via` as the join export carries it: the route template normalised as the route map writes it."""
+    if via == "local":
+        return "local"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import check_csd_routes as routes
+    return {"verb": str(via["verb"]).upper(), "path": routes.norm(str(via["path"]))}
+
+
+def _has_leave(effs) -> bool:
+    for e in effs or []:
+        if isinstance(e, dict):
+            if "leave" in e or any(_has_leave(e.get(b)) for b in BRANCHES):
+                return True
+    return False
 
 
 def _kind(e: dict) -> str:
     """The one thing an effect does: its only key that is not a branch."""
-    return next(k for k in e if k not in BRANCHES)
+    return next(k for k in e if k not in NOT_THE_THING)
 
 
 # ─── guards ──────────────────────────────────────────────────────────────────
@@ -392,8 +467,288 @@ def read_blocks(path: Path) -> dict:
     return out
 
 
+#: A designed outcome whose description treats a route the node does not mount as a normal state.
+#: On a 0.6 node two day-one setup steps (trace consent, age) failed that way and nothing caught
+#: them: CSD-082 modelled `age_result: refused` as "includes a node that does not mount the route",
+#: so a bare 404 was a designed outcome, not a defect. A route the server lacks is a CODE GAP
+#: (csd:code_gaps, with an owner and a date), never a state of the model.
+#: Structural, from the block's own parse, not a word list (CSD5.md §5.1, "A bare 404"):
+#:  1. `refused` is an answer with a reason id. Its description (the comment lines above the member) may not
+#:     say it INCLUDES a bare 404 / an unmounted route / no reason: that is a hole in the model, not an outcome.
+#:  2. A bare 404 is its own value, `not_served` / `not_here` / `NOT_SERVED`. That value must be backed by a
+#:     csd:code_gaps entry naming the member (the route is expected and missing), or say who does serve the
+#:     route: `served_by: <host>[@<edition>]` on the member (the route belongs to another host).
+BARE_404_VALUE = re.compile(r"^(?:not_served|not_here|NOT_SERVED)$")
+REFUSED_ADMITS_404 = re.compile(
+    r"\brefused\b[^.\n]*?\b(?:includes?|covers?|also (?:means|is))\b[^.\n]*?(?:404|not mount|does not mount|no reason|no such route)", re.I)
+ENUM_MEMBER = re.compile(r"^(\s*)([A-Za-z_]\w*):\s*\{[^}\n]*type:\s*enum[^}\n]*values:\s*\[([^\]\n]*)\]([^}\n]*)\}")
+SERVED_BY = re.compile(r"served_by:\s*['\"]?([a-z]+(?:@[12])?)['\"]?")
+UNMOUNTED_BASELINE = ROOT / "packaging/csd5/unmounted_outcomes_baseline.json"
+DEAD_ENDS_BASELINE = ROOT / "packaging/csd5/dead_ends_baseline.json"
+ROWLESS_BASELINE = ROOT / "packaging/csd5/rowless_confirm_baseline.json"
+
+
+def rowless_baseline() -> dict[str, dict[str, str]]:
+    """{card: {write: reason}}: a confirmed write with no row that is recorded, not allowed. May only shrink."""
+    return json.loads(ROWLESS_BASELINE.read_text()) if ROWLESS_BASELINE.exists() else {}
+
+
+def rowless_stale(models: list) -> list[str]:
+    """A recorded entry whose card no longer has that write rowless-and-confirmed must be deleted from the baseline."""
+    by = {m.card: m for m in models}
+    out = []
+    for card, ws in sorted(rowless_baseline().items()):
+        if card not in by:
+            continue
+        for name in sorted(ws):
+            if name not in by[card].rowless_hits:
+                out.append(f"L6 ratchet: {ROWLESS_BASELINE.name} records {card} `{name}` as a confirmed write with no row, "
+                           "and it no longer is; delete the entry")
+    return out
+
+
+def dead_end_problems(counts: dict[str, int], examples: dict[str, str], write: bool, only: str | None = None) -> list[str]:
+    """Dead ends (a reachable state with no act that changes anything, no present Action that leaves, and no match for
+    the card's `terminal:` guard) may only fall, per card, in both directions. CHECK_DEADLOCK is FALSE in every
+    generated cfg, so TLC cannot see them; this is the explorer's own count."""
+    rec = json.loads(DEAD_ENDS_BASELINE.read_text()) if DEAD_ENDS_BASELINE.exists() else None
+    if write:
+        new = dict(rec or {})
+        new.update({c: n for c, n in counts.items() if n})
+        for c, n in counts.items():
+            if not n:
+                new.pop(c, None)
+        DEAD_ENDS_BASELINE.write_text(json.dumps(dict(sorted(new.items())), indent=1) + "\n")
+        return []
+    if rec is None:
+        return [f"L14 ratchet: {DEAD_ENDS_BASELINE.relative_to(ROOT)} is missing; record it with --write-baseline"]
+    out = []
+    for card, n in sorted(counts.items()):
+        was = rec.get(card, 0)
+        if n > was:
+            out.append(f"L14 {card}: {n} dead end(s) (a reachable state with no act that changes anything, no leaving Action, "
+                       f"and no `terminal:` match), baseline {was}; e.g. {examples.get(card, '')}")
+        elif n < was:
+            out.append(f"L14 ratchet: {card} has {n} dead end(s), the baseline records {was}; re-record with --write-baseline")
+    return out
+
+
+def _gap_text(text: str) -> str:
+    return "\n".join(body for name, body in BLOCK.findall(text) if name == "code_gaps")
+
+
+KEYED_ON = re.compile(r"keyed_on:\s*['\"]?[A-Za-z_]\w*['\"]?\s*[,}]")
+REFUSED_BASELINE = ROOT / "packaging/csd5/refused_reason_baseline.json"
+
+
+def enum_members(text: str):
+    """Every enum member of every csd:* block but code_gaps: (line, name, parent, flow_text, comment_lines).
+    A flow mapping may span lines: joined until its braces balance. A `type: enum` this cannot read
+    (a block-style mapping, an unclosed brace) is yielded as name None so the caller FAILS LOUDLY."""
+    for m in BLOCK.finditer(text):
+        if m.group(1) == "code_gaps":
+            continue
+        first = text.count("\n", 0, m.start(2)) + 1
+        lines = m.group(2).splitlines()
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            if re.match(r"^\s*type:\s*enum\b", line):
+                yield first + i, None, "", line.strip(), []
+            head = re.match(r"^(\s*)([A-Za-z_]\w*):\s*\{", line)
+            if not head:
+                i += 1
+                continue
+            j, flow = i, line
+            while flow.count("{") > flow.count("}") and j + 1 < len(lines) and j - i < 25:
+                j += 1
+                flow += " " + re.sub(r"\s+#.*$", "", lines[j].strip())
+            if flow.count("{") != flow.count("}"):
+                if "enum" in flow:
+                    yield first + i, None, "", line.strip(), []
+                i = j + 1
+                continue
+            if re.search(r"type:\s*enum", flow):
+                indent = head.group(1)
+                comment, k = [], i - 1
+                while k >= 0 and lines[k].lstrip().startswith("#"):
+                    comment.insert(0, lines[k].strip())
+                    k -= 1
+                parent = next((re.match(r"\s*(\w+):", lines[k]).group(1) for k in range(i - 1, -1, -1)
+                               if re.match(r"\s*\w+:", lines[k]) and len(lines[k]) - len(lines[k].lstrip()) < len(indent)), "")
+                yield first + i, head.group(2), parent, re.sub(r"\s+", " ", flow), comment
+            i = j + 1
+
+
+def outcome_hits(text: str) -> list[tuple[int, str, str]]:
+    """(line, kind, text). kinds: `admits` (a refused described as including a bare 404), `unbacked` (a bare-404
+    value with neither a code gap naming its member nor `served_by:`), `unkeyed` (a refused member that does not say
+    it is keyed on a reason id; text is `parent.name`), `unparsed` (an enum mapping this parse cannot read)."""
+    hits = []
+    gaps = _gap_text(text)
+    for ln, name, parent, flow, comment in enum_members(text):
+        if name is None:
+            hits.append((ln, "unparsed", flow))
+            continue
+        vm = re.search(r"values:\s*\[([^\]]*)\]", flow)
+        vals = [v.strip().strip("'\"") for v in (vm.group(1).split(",") if vm else []) if v.strip()]
+        key = f"{parent}.{name}" if parent else name
+        if "refused" in vals:
+            for c in comment:
+                if REFUSED_ADMITS_404.search(c):
+                    hits.append((ln, "admits", c))
+                    break
+            if not KEYED_ON.search(flow):
+                hits.append((ln, "unkeyed", key))
+        if any(BARE_404_VALUE.match(v) for v in vals):
+            backed = any(w and re.search(rf"\b{re.escape(w)}\b", gaps) for w in (name, parent) if w not in ("kind", ""))
+            backed = backed or (name == "kind" and parent and re.search(rf"\b{re.escape(parent)}\b", gaps))
+            if not backed and not SERVED_BY.search(flow):
+                hits.append((ln, "unbacked", f"{key}: {vm.group(0) if vm else ''}"))
+    return hits
+
+
+def _strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _strings(v)
+
+
+def bool_gate_hits(path: Path) -> list[tuple[int, str, str]]:
+    """A carried BOOL of a read that gates what is drawn under `R = ok` is a second answer hiding in the first
+    (CSD-005's `contacts.mounted`: "a bare 404 is a node without the route", drawn as the screen's "needs ciris-server
+    0.5.185"). The read's outcome enum cannot see it, so the bare-404 rule cannot either. SOUND, not clever: the
+    checker cannot tell `any` (a property of the list) from `mounted` (a statement about the route), so every such
+    bool must be CLASSIFIED once, in its own mapping, by the author:
+      `facet: data`        a property of what the node sent; and it may not gate the read's `refused` (a refusal is
+                           the node's answer to a route that exists, so `R = ok and R.b and R.refused` is a mask);
+      `absent_route: true` the answer means the route is absent: it owes `served_by:` or a csd:code_gaps entry
+                           naming the member, exactly as a `not_served` value does.
+    Unclassified is `unclassified`; a `facet: data` that masks refused is `masks_refused`; an `absent_route` with no
+    backing is `unbacked`. `refused` itself (the read's own carried refusal bool) is exempt."""
+    text = path.read_text()
+    try:
+        blocks = read_blocks(path)
+    except CardError:
+        return []          # a card that does not parse is that card's load failure, reported by the gate itself
+    inputs = blocks.get("inputs")
+    reads = (inputs.get("reads") if isinstance(inputs, dict) else None) or {}
+    guards = [g for name in ("inputs", "view", "acts", "parts") for g in _strings(blocks.get(name))]
+    gaps = _gap_text(text)
+    hits = []
+    for r, body in reads.items():
+        for carry, cb in ((body or {}).get("carries") or {}).items():
+            if not isinstance(cb, dict) or cb.get("type") != "bool" or carry == "refused":
+                continue
+            full = f"{r}.{carry}"
+            uses = [g for g in guards if re.search(rf"\b{re.escape(r)}\s*=\s*ok\b", g)
+                    and re.search(rf"\b{re.escape(full)}\b", g)]
+            if not uses:
+                continue
+            m = re.search(rf"^\s*{re.escape(carry)}:.*type:\s*bool", text, re.M)
+            ln = text.count("\n", 0, m.start()) + 1 if m else 0
+            if cb.get("absent_route") is True:
+                backed = cb.get("served_by") or re.search(rf"\b{re.escape(carry)}\b|\b{re.escape(r)}\b", gaps)
+                if not backed:
+                    hits.append((ln, "unbacked", f"bool:{full}: absent_route"))
+            elif cb.get("facet") == "data":
+                # a guard that SAYS `not r.refused` states the refusal is told apart; only a bare mention can be masked by it
+                def bare_refused(g, r=r):
+                    return re.search(rf"\b{re.escape(r)}\.refused\b", re.sub(rf"\bnot\s+{re.escape(r)}\.refused\b", "", g))
+                masked = any(re.search(rf"(?<!not ){re.escape(full)}\b", g) and bare_refused(g)
+                             and not re.search(rf"not\s+{re.escape(full)}\b", g) for g in uses)
+                if masked:
+                    hits.append((ln, "masks_refused", f"bool:{full}"))
+            else:
+                hits.append((ln, "unclassified", f"bool:{full}"))
+    return hits
+
+
+def unmounted_outcome_problems(path: Path, strict: bool = False) -> list[str]:
+    card = path.name[:7]
+    rd = lambda f: {} if strict or not f.exists() else json.loads(f.read_text())
+    base = rd(UNMOUNTED_BASELINE).get(card, [])
+    kbase = rd(REFUSED_BASELINE).get(card, [])
+    hits = outcome_hits(path.read_text()) + bool_gate_hits(path)
+    out = []
+    for ln, kind, txt in hits:
+        if kind == "unkeyed":
+            if txt not in kbase:
+                out.append(f"{card}:{ln}: `refused` on `{txt}` does not say it is keyed on a reason id. Add `keyed_on: <the member that carries the id>` (`reason_id`, `error`) "
+                           f"to the member (a comment saying so does not count): a refusal is the node's answer WITH its id.")
+        elif txt in base:
+            continue
+        elif kind == "unclassified":
+            if True:
+                out.append(f"{card}:{ln}: the carried bool `{txt[5:]}` gates what is drawn under its read's `ok`, and is not classified. "
+                           f"If it says the ROUTE IS ABSENT (a bare 404, `mounted`, `served`), declare `absent_route: true` and "
+                           f"back it with `served_by:` or a csd:code_gaps entry: it is the `not_served` outcome in a bool. "
+                           f"If it is a property of what the node sent (`any`, `empty`), declare `facet: data`.")
+        elif kind == "masks_refused":
+            if True:
+                out.append(f"{card}:{ln}: `{txt[5:]}` is declared `facet: data` but is a precondition of the read's `refused` "
+                           f"(`R = ok and {txt[5:]} and R.refused`): a refusal is the answer of a route that exists, so a bool that "
+                           f"switches it off is a route-absent flag. Declare `absent_route: true` instead.")
+        elif kind == "unparsed":
+            out.append(f"{card}:{ln}: an enum mapping the outcome rules cannot read ({txt[:90]!r}): write it as one flow "
+                       f"mapping `name: {{type: enum, values: [...]}}` (it may span lines); never skipped silently.")
+        elif txt in base:
+            continue
+        elif kind == "admits":
+            out.append(f"{card}:{ln}: `refused` is described as including a bare 404 / an unmounted route ({txt[:110]!r}). "
+                       f"`refused` is an answer keyed on a reason id; a route the server does not serve is a defect: "
+                       f"declare a csd:code_gaps entry (with `decides:` and `asked:`), and give a bare 404 its own value.")
+        else:
+            out.append(f"{card}:{ln}: a bare-404 outcome ({txt[:90]!r}) is neither backed by a csd:code_gaps entry naming "
+                       f"its member nor says who serves the route (`served_by: agent@2` on the member).")
+    out += [f"{card}: baselined outcome defect is gone from the card ({b[:80]!r}); remove it from "
+            f"{UNMOUNTED_BASELINE.relative_to(ROOT)}" for b in base if b not in {t for _, _, t in hits}]
+    out += [f"{card}: `{b}` is now keyed on a reason id (or gone); remove it from {REFUSED_BASELINE.relative_to(ROOT)}"
+            for b in kbase if not any(k == "unkeyed" and t == b for _, k, t in hits)]
+    return out
+
+
 def is_csd5(path: Path) -> bool:
     return "```yaml csd:inputs" in path.read_text()
+
+
+#: Reads nothing observes are not given a status (see `Model.collapsed`). Switched off only to compare.
+COLLAPSE = True
+#: A read forced into the collapsed set, to plant a defect: the soundness check below must refuse it.
+FORCE_COLLAPSE: set[str] = set()
+_EFFECT_KEYS = ("effect", "on_change", "confirm", "cancel", "on_ok", "on_refused", "on_fail")
+
+
+def read_mentioned(blocks: dict, r: str) -> bool:
+    """Anything in the card but its `ask:` and `drop:` of `r` and its own declaration says the word `r`: a guard, a
+    def, a `when`, an `of:`, a `where`, an `observed_by`, a preview, prose. Over-reads on purpose."""
+    def strip(o, key=None):
+        if isinstance(o, dict):
+            # `observed_by:` is exported for the join and checks nothing (§5.1), so it is no observation
+            return {k: strip(v, k) for k, v in o.items() if k != "observed_by"}
+        if isinstance(o, list):
+            out = []
+            for x in o:
+                if key in _EFFECT_KEYS and isinstance(x, dict) and x.get("ask") == r:
+                    continue
+                if key in _EFFECT_KEYS and isinstance(x, dict) and "drop" in x:
+                    d = [n for n in (x["drop"] if isinstance(x["drop"], list) else [x["drop"]]) if n != r]
+                    if not d:
+                        continue
+                    x = {**x, "drop": d}
+                out.append(strip(x, key))
+            return out
+        return o
+    b = copy.deepcopy({k: v for k, v in blocks.items() if k != "parts"})
+    reads = (b.get("inputs") or {}).get("reads") or {}
+    reads.pop(r, None)
+    text = json.dumps(strip(b), sort_keys=True, default=str)
+    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(r) + r"(?![A-Za-z0-9_])", text) is not None
 
 
 class Model:
@@ -402,6 +757,10 @@ class Model:
     def __init__(self, card: str, blocks: dict, reg: dict):
         self.card = card
         self.reg = reg
+        self.blocks = blocks
+        self.parts_decl = blocks.get("parts")  # `csd:parts`: independent parts, checked by `check_parts`
+        self.parts_run: list | None = None     # (name, part Model, its Explorer, states) once explored
+        self.tla_name: str | None = None
         self.problems: list[str] = []          # static law failures
         inputs = blocks.get("inputs") or {}
         view = blocks.get("view") or {}
@@ -456,6 +815,12 @@ class Model:
             self.locals[name] = body
             slot(name, "local", vals, init, f"l_{name}")
 
+        #: locals a wizard hands over (`takes:`): final when the card opens, so the card is explored for every valuation
+        self.takes: list[str] = list(inputs.get("takes") or [])
+        for t in self.takes:
+            if t not in self.locals:
+                raise CardError(f"{card}: `takes` names `{t}`, which is not one of its locals")
+
         self.reads: dict[str, dict] = {}
         self.answers: dict[str, list[str]] = {}   # read or preview -> the locals it was taken over
         for name, body in (inputs.get("reads") or {}).items():
@@ -484,6 +849,44 @@ class Model:
                     raise CardError(f"{card}: `{ans}` is taken over `{v}`, which is not a local value")
                 slot(f"{ans}@{v}", "snapshot", [], "-", f"q_{ans}_{v}")
         self.writes: dict[str, dict] = {n: dict(b or {}) for n, b in (inputs.get("writes") or {}).items()}
+        #: reads and writes that name no `via:` (counted by a ratchet that may only fall)
+        self.via_missing: list[str] = []
+        for kind, group in (("read", self.reads), ("write", self.writes)):
+            for name, body in group.items():
+                gap_ids = {g.get("id") for g in (blocks.get("code_gaps") or []) if isinstance(g, dict)}
+                if "via" not in body:
+                    self.via_missing.append(f"{kind} {name}")
+                    if "gap" in body:
+                        self.problems.append(f"L1 {card}: {kind} `{name}` names `gap:` and no `via:`; a `gap:` goes with `via: none`")
+                elif body["via"] == "none":
+                    # a read the client never makes: tied to the open gap that says it should (the gap closing forces the edit)
+                    if kind != "read":
+                        self.problems.append(f"L1 {card}: write `{name}` says `via: none`; a write is a call, give its route")
+                    elif not body.get("gap"):
+                        self.problems.append(f"L1 {card}: read `{name}` says `via: none` and names no `gap:` (the csd:code_gaps id that says the client should call it)")
+                    elif body["gap"] not in gap_ids:
+                        self.problems.append(f"L1 {card}: read `{name}` says `via: none` for gap `{body['gap']}`, which is not in this card's csd:code_gaps: "
+                                             "the gap closed, so the read has a route now and `via:` must name it")
+                else:
+                    if "gap" in body:
+                        self.problems.append(f"L1 {card}: {kind} `{name}` has a `via:` route and still names `gap: {body['gap']}`; the route is called, so the gap is closed (delete it)")
+                    bad = via_problem(card, f"{kind} `{name}`", body["via"])
+                    if bad:
+                        self.problems.append(bad)
+        # L6 (CC, Eric's ruling): one write that signs no row is confirmed, the shutdown of the assistant on this device.
+        # The allowance is a named entry in the registry (`rowless_confirm_allowed`); the registry pinned today predates it,
+        # so until the CC re-pin carries the key the same entry is read from ROWLESS_ALLOW_PINNED.
+        allowed = {(a["card"], a["write"]) for a in reg.get("rowless_confirm_allowed", ROWLESS_ALLOW_PINNED)}
+        self.rowless_hits: set[str] = set()
+        for name, w in self.writes.items():
+            if w.get("row") is None and w.get("confirm") not in (False, None) and (card, name) not in allowed:
+                self.rowless_hits.add(name)
+                if name in rowless_baseline().get(card, {}):
+                    continue                  # recorded: a ratchet that may only fall, with the reason on the entry
+                self.problems.append(
+                    f"L6 {card}: write `{name}` signs no row (`row: null`) and is confirmed (`confirm: {w.get('confirm')}`); "
+                    "rowless_confirm_unruled: the only write without a row that is confirmed is the shutdown of the assistant on this "
+                    "device (CSD-145 `stop`)")
         #: writes that run past their press (registry draft 4): each holds one outcome
         self.flights: list[str] = []
         for name, w in self.writes.items():
@@ -520,6 +923,13 @@ class Model:
             body["_lives"] = self.guard(body.get("lives_while"), f"preview {name} lives_while")
         for name, body in self.reads.items():
             body["_where"] = [self.guard(w, f"read {name} where") for w in (body.get("where") or [])]
+        #: dead ends (the ratchet): a card may say which states END the card with no act left (`terminal:` guard)
+        self.terminal = self.guard(inputs["terminal"], "terminal") if inputs.get("terminal") else None
+        if self.terminal is not None and not str(inputs.get("terminal_why") or "").strip():
+            self.problems.append(f"L14 {card}: `terminal:` ends the card in a state with nothing to press and says not why; "
+                                 "`terminal_why:` names the card line that says it is meant (a bare `terminal:` is refused)")
+        if inputs.get("terminal_why") and not inputs.get("terminal"):
+            self.problems.append(f"L14 {card}: `terminal_why:` without a `terminal:` guard")
 
         seen_ids = set()
         for inst in self.instances:
@@ -572,6 +982,57 @@ class Model:
         if kind == "name":
             return ("eq", name, "true")
         return tree
+
+    def _confirm_mode_static(self, name: str, w: dict) -> None:
+        """`confirm: step` / `confirm: held` (L6, CC 4.5.13 held-answer rule): what the card must say, read from its
+        own blocks. The reachable-state half runs in Explorer.check (`_confirm_mode_state`)."""
+        mode, card = w.get("confirm"), self.card
+        if mode not in CONFIRM_MODES:
+            if "confirmed_at" in w:
+                raise CardError(f"L6 {card}: write `{name}` has `confirmed_at:` but `confirm: {mode}`; it is for `step` and `held`")
+            return
+        ca = w.get("confirmed_at")
+        need = {"instance", "cost", "ruling"} | ({"local", "after"} if mode == "held" else set())
+        if not isinstance(ca, dict) or need - set(ca):
+            raise CardError(f"L6 {card}: write `{name}` is `confirm: {mode}` and needs `confirmed_at: "
+                            f"{{{', '.join(sorted(need))}}}` (missing {sorted(need - set(ca or {}))}); the ruling is the "
+                            "citation of the ruling or CC section that lets this step be the confirmation")
+        if not str(ca["ruling"]).strip():
+            raise CardError(f"L6 {card}: write `{name}`: `confirmed_at.ruling` is blank; cite the ruling or CC section")
+        by_id = {i["id"]: i for i in self.instances}
+        external = bool(ca.get("card")) and mode == "held"      # the question is asked on another card (checked in composition_problems)
+        for key in ("instance", "cost") + (("off_text",) if (ca.get("preselected") or {}).get("off_text") else ()):
+            ref = ca[key] if key != "off_text" else ca["preselected"]["off_text"]
+            if ref not in by_id and not external:
+                self.problems.append(f"L6 {card}: write `{name}`: `confirmed_at.{key}` names `{ref}`, which is no instance of the card")
+        asker = by_id.get(ca["instance"])
+        issuers = [i for i in self.instances if name in {e.get("issue") for e in self._walk(i.get("effect") or i.get("confirm") or [])}]
+        if mode == "step":
+            if not issuers or any(i["id"] != ca["instance"] or i["primitive"] != "Action" for i in issuers):
+                self.problems.append(f"L6 {card}: write `{name}` is `confirm: step`: the Action `{ca['instance']}` must be "
+                                     "the only instance that issues it (that Action IS the signing act)")
+        else:
+            loc = ca["local"]
+            if loc not in self.locals:
+                raise CardError(f"L6 {card}: write `{name}`: `confirmed_at.local` `{loc}` is not a local value")
+            if asker is not None and not external and asker.get("var") != loc:
+                self.problems.append(f"L6 {card}: write `{name}`: the asking instance `{ca['instance']}` binds "
+                                     f"`{asker.get('var')}`, not the held local `{loc}`")
+            aft = ca["after"]
+            if not isinstance(aft, dict) or aft.get("local") not in self.locals or str(aft.get("value")) not in self.domain.get(aft.get("local"), []):
+                raise CardError(f"L6 {card}: write `{name}`: `confirmed_at.after` must be {{local: <a local>, value: <one of its values>}} "
+                                "(the outcome that must stand before the held answer is signed, e.g. the claim's done)")
+            if any(i["primitive"] != "Action" for i in issuers) or not issuers:
+                self.problems.append(f"L6 {card}: write `{name}` is `confirm: held`: it is signed by an Action's effect, and nothing issues it")
+            b = self.locals[loc]
+            start = self.init[loc]
+            preselected = start == "true" if b["type"] == "bool" else (b["type"] != "text" and start not in UNANSWERED)
+            pre = ca.get("preselected")
+            if preselected and not external and not (isinstance(pre, dict) and str(pre.get("ruling", "")).strip() and pre.get("off_text")):
+                self.problems.append(f"L6 {card}: write `{name}`: the held local `{loc}` starts answered (`{start}`) and "
+                                     "`confirmed_at.preselected` gives no `{ruling, off_text}`: a preselected answer needs a ruling "
+                                     "citation and the instance that draws what the other answer costs; otherwise the control "
+                                     "must start unanswered")
 
     def guard(self, src, where):
         return self._resolve(parse_guard(src), where)
@@ -664,8 +1125,87 @@ class Model:
                 if new is None:
                     self.problems.append(f"L1 {self.card}: `was:` of {inst['id']} names slot `{slot}`, which it does not have")
                     continue
-                for old in ([olds] if isinstance(olds, str) else olds):
+                olist = [olds] if isinstance(olds, str) else list(olds)
+                if len(olist) > 1 and inst["primitive"] != "Choice" and not inst.get("per") \
+                        and not (isinstance(inst.get("was_why"), str) and inst["was_why"].strip()):
+                    msg = (f"L1 {self.card}: `was:` of {inst['id']} names {len(olist)} old tags for one derived tag "
+                           f"(`{new}`); say why they became one in a `was_why:` sentence, or the list is a way to "
+                           "claim tags the instance does not model")
+                    if msg not in self.problems:
+                        self.problems.append(msg)
+                for old in olist:
                     out.append((old, new))
+                    why = self._old_tag_problem(inst, slot, old)
+                    if why and why not in self.problems:
+                        self.problems.append(why)
+        return out
+
+    def _old_tag_problem(self, inst, slot: str, old: str) -> str | None:
+        """An old tag the card claims must be one a prefix of the instance's primitive owns, and `__` is only ever
+        the separator before a slot: three writers invented `btn_x__reason` for a control that has no such slot."""
+        prim = self.reg["primitives"][inst["primitive"]]
+        if not slot and old.startswith("btn_") and inst["primitive"] in NOT_BUTTONS:
+            return (f"L1 {self.card}: {inst['primitive']} {inst['id']} claims `{old}` as its own tag; `btn_` is the "
+                    "prefix of an Action, and a row or a field is not drawn with it (a button inside a sheet or a "
+                    "code is a slot of it: `was: {slot: ...}`)")
+        if "__" in old and (not slot or old.split("__")[-1].split(".")[0].split("$")[0] != slot):
+            return (f"L1 {self.card}: {inst['primitive']} {inst['id']} claims `{old}`; `__` only separates a root "
+                    "from a slot of the same instance, and this instance's "
+                    + (f"slot is `{slot}`" if slot else "root is not a slot"))
+        return None
+
+    def _says_not_known(self, issue: dict) -> bool:
+        """The unknown branch sets a local that a line of the view draws from (a present or shown guard names it)."""
+        sets = {str(k) for x in self._walk(issue.get("on_fail")) if _kind(x) == "set" for k in x["set"]}
+        shown: set[str] = set()
+        for inst in self.instances:
+            if inst["primitive"] == "Action":
+                continue
+            trees = [inst.get("_present"), inst.get("_shown"), inst.get("_while")] + list((inst.get("_states") or {}).values())
+            for t in trees:
+                if t is not None:
+                    shown |= {n.split(".")[0] for n in guard_names(t)}
+        return bool(sets & shown & set(self.locals))
+
+    def outcome_check(self) -> dict[str, str]:
+        """Every write that is not a GET (or local) says what happens when it is applied, refused and unknown: three
+        branches of every `issue:`, and the unknown one (`on_fail`, no answer, 5xx, timeout) asks the read again.
+        {write: what is missing}. A write with no `via:` is held to it too: it is a write."""
+        sent: dict[str, list] = {}
+        for inst in self.instances:
+            for _, effs in self._effects(inst):
+                for e in self._walk(effs):
+                    if _kind(e) == "issue":
+                        sent.setdefault(str(e["issue"]), []).append((inst["id"], e))
+        out: dict[str, str] = {}
+        for name, w in self.writes.items():
+            via = w.get("via")
+            if via == "local" or (isinstance(via, dict) and str(via.get("verb", "")).upper() == "GET"):
+                continue
+            if name not in sent:
+                out[name] = "no act issues it, so its outcomes are not drawn anywhere"
+                continue
+            seen = str(w.get("observed_by") or "").split(".")[0]
+            for iid, e in sent[name]:
+                gone = [b for b in BRANCHES if b not in e]
+                if gone:
+                    out[name] = (f"{iid} issues it without {', '.join(gone)}: `on_ok` is applied, `on_refused` is the "
+                                 "node saying no, `on_fail` is no answer, 5xx or a timeout")
+                    break
+                asked = {str(x["ask"]) for x in self._walk(e.get("on_fail")) if _kind(x) == "ask"}
+                dead = self.collapsed_reads()
+                if not asked & set(self.reads):
+                    out[name] = (f"{iid}: its `on_fail` (unknown) does not `ask:` a read again; an answer that never "
+                                 "came is not a refusal, and the screen must re-read what it wrote")
+                    break
+                if not asked & (set(self.reads) - dead) and not self._says_not_known(e):
+                    out[name] = (f"{iid}: its `on_fail` re-reads only {', '.join('`' + r + '`' for r in sorted(asked))}, "
+                                 "which nothing on the screen draws, so the person is told nothing; the same `on_fail` "
+                                 "must also `set:` a local a drawn line shows as \"not known\" or \"not confirmed\"")
+                    break
+                if seen in self.reads and seen not in asked:
+                    out[name] = f"{iid}: its `on_fail` does not `ask: {seen}`, the read that shows what it wrote (`observed_by`)"
+                    break
         return out
 
     # ── static laws ──────────────────────────────────────────────────────────
@@ -679,7 +1219,7 @@ class Model:
 
     def _walk(self, effs):
         for e in effs or []:
-            if not isinstance(e, dict) or len([k for k in e if k not in BRANCHES]) != 1:
+            if not isinstance(e, dict) or len([k for k in e if k not in NOT_THE_THING]) != 1:
                 raise CardError(f"{self.card}: effect {e!r} must name exactly one thing to do")
             if any(k in e for k in BRANCHES) and _kind(e) not in ("issue", "call"):
                 raise CardError(f"{self.card}: effect {e!r} has a branch; only `issue` and `call` reach the node")
@@ -687,8 +1227,35 @@ class Model:
             for branch in BRANCHES:
                 yield from self._walk(e.get(branch))
 
+    def _kinds_of_ok(self, effs):
+        """`on_ok: {kind: [effects]}` for a write that declares `answers:`. The flat list (every kind's effects) is what
+        the static checks read; the explorer and the TLA take each kind as its own branch (`_ok_kinds`)."""
+        for e in effs or []:
+            if not isinstance(e, dict):
+                continue
+            if "issue" in e and e["issue"] in self.writes and "_ok_kinds" not in e:
+                w = self.writes[e["issue"]]
+                declared = w.get("answers")
+                ok = e.get("on_ok")
+                if declared is not None:
+                    if not isinstance(declared, list) or not declared or not all(isinstance(k, str) and IDENT.match(k) for k in declared):
+                        raise CardError(f"{self.card}: write `{e['issue']}` `answers:` must be a list of ids")
+                    if not isinstance(ok, dict) or set(ok) != set(declared):
+                        raise CardError(f"{self.card}: write `{e['issue']}` declares answers {declared}, so its `on_ok` is a "
+                                        f"mapping with exactly one entry per kind (found {sorted(ok) if isinstance(ok, dict) else 'a list'})")
+                    e["_ok_kinds"] = {k: list(v or []) for k, v in ok.items()}
+                    e["on_ok"] = [x for k in declared for x in (ok[k] or [])]
+                elif isinstance(ok, dict):
+                    raise CardError(f"{self.card}: `on_ok` of `{e['issue']}` is a mapping and the write declares no `answers:`")
+            for b in BRANCHES:
+                if isinstance(e.get(b), list):
+                    self._kinds_of_ok(e[b])
+
     def _static(self):
         card = self.card
+        for inst in self.instances:
+            for _, effs in self._effects(inst):
+                self._kinds_of_ok(effs)
         self.all_tags()
         self.was_map()
         for inst in self.instances:
@@ -758,7 +1325,11 @@ class Model:
                             self.problems.append(
                                 f"L12 {card}: {where} sends the write `{arg}` from its `{key}:`; a write is sent "
                                 "only from a ConfirmSheet's confirm or an Action")
-                        elif not confirmed and self.writes[arg].get("confirm") is not False:
+                        elif confirmed and self.writes[arg].get("confirm") in CONFIRM_MODES:
+                            self.problems.append(
+                                f"L6 {card}: {where} puts a confirm sheet in front of the write `{arg}`, which is "
+                                f"confirmed by `{self.writes[arg]['confirm']}` (one confirmation, the one it names)")
+                        elif not confirmed and self.writes[arg].get("confirm") is not False and self.writes[arg].get("confirm") not in CONFIRM_MODES:
                             self.problems.append(
                                 f"L6 {card}: {where} sends the write `{arg}`, which is confirmed (it widens or has "
                                 "no way back), outside a ConfirmSheet's confirm")
@@ -804,7 +1375,7 @@ class Model:
         self.binders: dict[str, list[dict]] = {}
         for inst in self.instances:
             prim = inst["primitive"]
-            if prim in ("Field", "Choice") and inst.get("var"):
+            if prim in ("Field", "Choice") and inst.get("var") and not inst.get("_free"):
                 self.binders.setdefault(inst["var"], []).append(inst)
             shows = inst.get("shows")
             if shows is not None:
@@ -821,8 +1392,10 @@ class Model:
             for v in list(w.get("sends") or []) + list(w.get("adds") or []):
                 if v not in self.locals:
                     raise CardError(f"{card}: write `{name}` sends `{v}`, which is not a local value")
-            if not isinstance(w.get("confirm"), bool):
-                raise CardError(f"L6 {card}: write `{name}` does not say `confirm: true` or `confirm: false`")
+            if not isinstance(w.get("confirm"), bool) and w.get("confirm") not in CONFIRM_MODES:
+                raise CardError(f"L6 {card}: write `{name}` does not say `confirm: true`, `confirm: false`, "
+                                "`confirm: step` or `confirm: held`")
+            self._confirm_mode_static(name, w)
             if "row" not in w:
                 raise CardError(f"L6 {card}: write `{name}` names no `row:` (the family and verb of the row it "
                                 "lands, or `null` for a write that lands none)")
@@ -896,7 +1469,7 @@ class Model:
                 at += f", stage {stage}" if stage is not None else ""
                 if want is None:
                     self.problems.append(f"L6 {card}: write `{name}`: {why}")
-                elif want != w["confirm"]:
+                elif want != (w["confirm"] is True or w["confirm"] in CONFIRM_MODES):
                     self.problems.append(
                         f"L6 {card}: write `{name}` says `confirm: {str(w['confirm']).lower()}` and CC's table says "
                         f"{str(want).lower()} ({why}, {at})")
@@ -915,6 +1488,53 @@ class Model:
                     self.problems.append(
                         f"L7 {card}: write `{name}` sends {extra}, which its preview `{prev}` does not cover")
 
+    def collapsed_reads(self) -> set[str]:
+        """Reads whose status nothing observes: they carry no values, are taken over no input (L11), have no `where`,
+        and no view, guard, def, preview, write or prose names them. Their status (idle, pending, failed, ok) cannot
+        change what any guard, law or other read does, so the explorer and the TLA keep none: `ask:` and `drop:`
+        stay in the card (L3 asks for the `ask:`) and change nothing. A bisimulation: forgetting a variable no
+        transition guard, no effect and no law reads maps every run onto a run of the reduced model and back."""
+        if not COLLAPSE:
+            return set()
+        key = (frozenset(FORCE_COLLAPSE), COLLAPSE)
+        if getattr(self, "_collapsed_key", None) != key:
+            out = {r for r, b in self.reads.items()
+                   if not (b.get("carries") or b.get("of") or b.get("where")) and not read_mentioned(self.blocks, r)}
+            self._collapsed, self._collapsed_key = out | (FORCE_COLLAPSE & set(self.reads)), key
+        return self._collapsed
+
+    def collapse_problems(self) -> list[str]:
+        """The reduction's own check: a collapsed read must really be unobserved, or the explorer sees less."""
+        seen = self._observed_names()
+        return [f"L9 {self.card}: the read `{r}` is not tracked (nothing may observe it) and something does: "
+                f"{'it carries or is taken over values' if (self.reads[r].get('carries') or self.reads[r].get('of') or self.reads[r].get('where')) else 'a parsed guard, a view instance or a write names it'}"
+                for r in sorted(self.collapsed_reads())
+                if (self.reads[r].get("carries") or self.reads[r].get("of") or self.reads[r].get("where")
+                    or r in seen or read_mentioned(self.blocks, r))]
+
+    def _observed_names(self) -> set[str]:
+        """Every name the PARSED model reads: the names of each compiled guard (defs inlined), what an instance is
+        `of`, `var` or `shows`, and what a write sends or is previewed by. Walked from the model, not from the text,
+        so it does not share a blind spot with `read_mentioned`."""
+        trees = [b.get("_lives") for b in list(self.locals.values()) + list(self.previews.values())]
+        trees += [w for b in self.reads.values() for w in b.get("_where") or []]
+        for inst in self.instances:
+            trees += [inst.get("_present"), inst.get("_enabled"), inst.get("_while"), inst.get("_shown")]
+            trees += list((inst.get("_states") or {}).values())
+        names = {n.split(".")[0] for t in trees if t is not None for n in guard_names(t)}
+        for inst in self.instances:
+            for key in ("of", "var"):
+                if inst.get(key):
+                    names.add(str(inst[key]))
+            names |= {str(x) for x in inst.get("shows") or []}
+        for w in self.writes.values():
+            names |= {str(x) for x in list(w.get("sends") or []) + list(w.get("adds") or [])}
+            if w.get("previewed_by"):
+                names.add(str(w["previewed_by"]))
+        for b in self.previews.values():
+            names |= {str(x) for x in b.get("covers") or []}
+        return names
+
     def _flight(self, name: str, w: dict) -> None:
         """A write in flight (registry draft 4: `write_outcomes`, L3, L6, L12, L13), on the card's structure."""
         card = self.card
@@ -928,7 +1548,7 @@ class Model:
             for _, effs in self._effects(inst):
                 for e in self._walk(effs):
                     if e.get("issue") == name:
-                        found.append({b: e[b] for b in BRANCHES if b in e})
+                        found.append({**{b: e[b] for b in BRANCHES if b in e}, **({"_ok_kinds": e["_ok_kinds"]} if "_ok_kinds" in e else {})})
                         for b in BRANCHES:
                             for inner in self._walk(e.get(b)):
                                 if "issue" in inner:
@@ -1000,6 +1620,511 @@ def _text_exists(key: str) -> bool:
     return isinstance(node, str)
 
 
+# ─── independent parts ───────────────────────────────────────────────────────
+
+#: Budget for the states of ONE part (a card with no `csd:parts` is only reported when it is over).
+PART_BUDGET = 300_000
+#: Keys whose text is a name or a sentence, not a reference to an input, instance or act.
+PARTS_SKIP = frozenset({"id", "primitive", "was", "was_why", "prefix", "alt", "ai_disclosure", "via", "reason",
+                        "per", "stage", "slots"})
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+GUARD_KEYS = frozenset({"present", "enabled", "while", "shown", "lives_while", "where"})
+
+
+def _guard_words(src) -> set[str]:
+    """The names a guard text asks about (not the values it compares them with)."""
+    if src is None or isinstance(src, bool):
+        return set()
+    try:
+        return {n.split(".")[0] for n in guard_names(parse_guard(src))}
+    except (CardError, ValueError, KeyError, IndexError, TypeError):
+        return set(_WORD.findall(str(src)))
+
+
+def _sheet_values(src) -> set[str]:
+    """The sheets a guard compares the one `sheet` slot with."""
+    def walk(t):
+        if t[0] in ("and", "or"):
+            return walk(t[1]) | walk(t[2])
+        if t[0] == "not":
+            return walk(t[1])
+        if t[0] in ("eq", "ne") and t[1] == "sheet":
+            return {t[2]}
+        if t[0] == "in" and t[1] == "sheet":
+            return set(t[2])
+        return set()
+    try:
+        return walk(parse_guard(src)) - {"none"}
+    except (CardError, ValueError, KeyError, IndexError, TypeError):
+        return set()
+
+
+def _words(obj, under=None):
+    """References in a block fragment, as (namespace, name): `i` an input, `v` a view instance or act. A guard's
+    names and the words of an effect or a list are inputs; `open:` and a stop's `by:` name an instance and `of:`
+    either. Not the values a guard compares with, the values a `set:` gives, the keys of `states:`, or prose."""
+    if isinstance(obj, str):
+        yield from (("i", w) for w in _WORD.findall(obj))
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in PARTS_SKIP:
+                continue
+            if k in GUARD_KEYS:
+                for g in (v if isinstance(v, (list, tuple)) else [v]):
+                    yield from (("i", w) for w in _guard_words(g))
+                    yield from (("v", w) for w in _sheet_values(g))
+            elif k == "states" and isinstance(v, dict):
+                for g in v.values():
+                    yield from (("i", w) for w in _guard_words(g))
+            elif k == "set" and isinstance(v, dict):
+                yield from (("i", str(x)) for x in v)
+            elif k == "open" or (k == "by" and under == "stop"):
+                yield from (("v", w) for w in _WORD.findall(str(v)))
+                if k == "open":
+                    yield ("i", "sheet")
+            elif k == "of":
+                for w in _WORD.findall(" ".join(str(x) for x in (v if isinstance(v, (list, tuple)) else [v]))):
+                    yield ("i", w)
+                    yield ("v", w)
+            else:
+                yield from _words(v, k)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from _words(v, under)
+
+
+def _changes(obj) -> set[str]:
+    """The inputs a block fragment sets, toggles, asks, calls or drops: what it changes when it runs."""
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "set" and isinstance(v, dict):
+                out |= {str(x) for x in v}
+            elif k in ("toggle", "ask", "call") and isinstance(v, str):
+                out.add(v)
+            elif k == "drop":
+                out |= {str(x) for x in (v if isinstance(v, (list, tuple)) else [v])}
+            if k not in PARTS_SKIP:
+                out |= _changes(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            out |= _changes(v)
+    return out
+
+
+def _asks(obj) -> set[str]:
+    """The reads a block fragment asks."""
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "ask" and isinstance(v, str):
+                out.add(v)
+            if k not in PARTS_SKIP:
+                out |= _asks(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            out |= _asks(v)
+    return out
+
+
+def part_elements(m: "Model") -> dict:
+    """Every declared thing of the card as an element `(ns, name)` with the elements it refers to. `ns` is `i`
+    for an input (context, local, read, preview, write) and `v` for a view instance or act: a name may be both.
+    A reference is any word of the element's guards and effects that names an element; a def is expanded.
+    Over-reads on purpose: a word that only looks like a name makes two parts share, which fails loudly."""
+    b = m.blocks
+    inp = b.get("inputs") or {}
+    defs = {str(k): str(v) for k, v in (inp.get("defs") or {}).items()}
+    els: dict[tuple, dict] = {}
+
+    def add(ns, name, kind, *frags):
+        e = els.setdefault((ns, str(name)), {"kind": set(), "words": set()})
+        e["kind"].add(kind)
+        for f in frags:
+            e["words"].update(_words(f))
+
+    for c in inp.get("context") or []:
+        add("i", c, "context")
+    for n, body in (inp.get("local") or {}).items():
+        add("i", n, "local", {"lives_while": (body or {}).get("lives_while")})
+    for n, body in (inp.get("reads") or {}).items():
+        add("i", n, "read", {"where": (body or {}).get("where"), "covers": (body or {}).get("of")})
+    for n, body in (inp.get("previews") or {}).items():
+        add("i", n, "preview", {"covers": (body or {}).get("covers"), "lives_while": (body or {}).get("lives_while")})
+    for n, body in (inp.get("writes") or {}).items():
+        add("i", n, "write", body or {})
+    for raw in (b.get("view") or {}).get("instances") or []:
+        add("v", raw.get("id"), raw.get("primitive", "?"), raw)
+    for raw in (b.get("acts") or {}).get("acts") or []:
+        add("v", raw.get("id"), "Action", raw)
+    def expand(words, seen=()):
+        out = set()
+        for ns, w in words:
+            if ns == "i" and w in defs and w not in seen:
+                out |= expand({("i", x) for x in _guard_words(defs[w])}, seen + (w,))
+            out.add((ns, w))
+        return out
+    for n, body in (inp.get("writes") or {}).items():             # a write is sent with what its binders draw (L12)
+        sent = {str(x) for x in ((body or {}).get("sends") or []) + ((body or {}).get("adds") or [])}
+        for raw in (b.get("view") or {}).get("instances") or []:
+            if raw.get("primitive") in ("Field", "Choice") and str(raw.get("var")) in sent:
+                els[("i", n)]["words"].add(("v", str(raw["id"])))
+        if (body or {}).get("entered_at") and "circle" in (inp.get("context") or []):
+            els[("i", n)]["words"].add(("i", "circle"))               # L6 reads the circle by its name
+    if any(("i", "sheet") in e["words"] for e in els.values()):
+        els[("i", "sheet")] = {"kind": {"sheet"}, "words": set()}   # the one open-sheet slot is a variable too
+    for k, e in els.items():
+        e["refs"] = {t for t in expand(e["words"]) if t in els} - {k}
+    raws = {("v", str(r.get("id"))): r for r in list((b.get("view") or {}).get("instances") or [])
+            + list((b.get("acts") or {}).get("acts") or [])}
+    for k, e in els.items():
+        r = raws.get(k)
+        e["changes"] = (_changes(r) | ({str(r["var"])} if r.get("primitive") in ("Field", "Choice") and r.get("var")
+                                       else set())) if r else set()
+        e["asks"] = _asks(r) if r else set()
+    return els
+
+
+def parse_parts(m: "Model") -> tuple[dict, set, list[str]]:
+    """(parts {name: {(ns, name)}}, crossings {input name}, problems of shape) from the card's `csd:parts`."""
+    d, probs, card = m.parts_decl, [], m.card
+    if not isinstance(d, dict) or not isinstance(d.get("parts"), dict) or not d["parts"]:
+        return {}, set(), [f"Parts {card}: `csd:parts` needs `parts:`, a map of part id to `inputs:` and `instances:` lists"]
+    crossings = set()
+    for c in d.get("crossings") or []:
+        crossings.add(str(c))
+    parts: dict[str, set] = {}
+    for pid, body in d["parts"].items():
+        if not IDENT.match(str(pid)):
+            probs.append(f"Parts {card}: part id `{pid}` is not a lower-case id")
+            continue
+        if not isinstance(body, dict):
+            probs.append(f"Parts {card}: part `{pid}` must be a map with `inputs:` and `instances:`")
+            continue
+        bad = sorted(set(body) - {"inputs", "instances"})
+        if bad:
+            probs.append(f"Parts {card}: part `{pid}` has `{bad[0]}`; a part has `inputs:` and `instances:` only")
+        parts[str(pid)] = ({("i", str(x)) for x in body.get("inputs") or []} |
+                           {("v", str(x)) for x in body.get("instances") or []})
+    return parts, crossings, probs
+
+
+def check_parts(m: "Model") -> list[str]:
+    """The soundness check. Parts are explored on their own, which is only the whole card if nothing a part
+    holds is read or changed by another except through a declared crossing. Fails when: an element is in no
+    part, or in two and is not a crossing; an element refers to one that is in another part; a crossing is
+    not listed in a part that reads it; a crossing is not a local, a context key or a read. A crossing's own
+    guards (`lives_while`, `where`) are references like any other, so every name they use must be in each part
+    that lists it, which makes the rule that resets it the same in each. The one open-sheet slot is an input too:
+    `sheet` is in exactly one part, with everything that opens a sheet or guards on it. A write refers to the Fields
+    and Choices that draw what it sends, and to `circle` when it says where it is entered. An answer taken over a
+    local crossing is held in the part of every element that changes that local. Every part sees a crossing take every value in every order: a local is edited freely, a
+    read is asked, answered and dropped freely (two Actions added to the part)."""
+    card = m.card
+    parts, crossings, probs = parse_parts(m)
+    els = part_elements(m)
+    for pid, mem in parts.items():
+        for k in sorted(mem):
+            if k not in els:
+                probs.append(f"Parts {card}: part `{pid}` lists {'input' if k[0] == 'i' else 'instance'} `{k[1]}`, "
+                             "which the card does not declare")
+    owner: dict[tuple, list[str]] = {}
+    for pid, mem in parts.items():
+        for k in mem:
+            owner.setdefault(k, []).append(pid)
+    for c in sorted(crossings):
+        k = ("i", c)
+        if k not in els or not els[k]["kind"] <= {"local", "context", "read"}:
+            probs.append(f"Parts {card}: crossing `{c}` is not a local, a context key or a read of the card")
+            continue
+    for k in sorted(els):
+        label = f"{'input' if k[0] == 'i' else 'instance'} `{k[1]}`"
+        got = owner.get(k, [])
+        is_cross = k[0] == "i" and k[1] in crossings
+        if not got:
+            probs.append(f"Parts {card}: {label} is in no part")
+        elif len(got) > 1 and not is_cross:
+            probs.append(f"Parts {card}: {label} is listed in parts `{got[0]}` and `{got[1]}` and is not a declared "
+                         "crossing; keep it in one part")
+    inp = m.blocks.get("inputs") or {}
+    over = {a: set((body or {}).get("of") or []) for a, body in (inp.get("reads") or {}).items()}
+    over.update({a: set((body or {}).get("covers") or []) for a, body in (inp.get("previews") or {}).items()})
+    for c in sorted(crossings & set(inp.get("local") or {})):
+        for a in sorted(a for a, cov in over.items() if c in cov):
+            for k in sorted(els):
+                if c in els[k].get("changes", ()) and k != ("i", a):
+                    for pid in owner.get(k, []):
+                        if ("i", a) not in parts[pid]:
+                            probs.append(f"Parts {card}: crossing `{c}` is changed by {'input' if k[0] == 'i' else 'instance'} "
+                                         f"`{k[1]}` in part `{pid}`, which does not hold `{a}`, the answer taken over it: "
+                                         "the answer would be held after the input changed (L11); list it there")
+    seen_pair: set = set()
+    for pid, mem in parts.items():
+        for k in sorted(mem):
+            for r in sorted(els.get(k, {}).get("refs", ())):
+                if r in mem or (pid, r) in seen_pair:
+                    continue
+                seen_pair.add((pid, r))
+                rl = f"{'input' if r[0] == 'i' else 'instance'} `{r[1]}`"
+                kl = f"{'input' if k[0] == 'i' else 'instance'} `{k[1]}`"
+                if r[0] == "i" and r[1] in crossings:
+                    probs.append(f"Parts {card}: crossing `{r[1]}` is omitted from part `{pid}`, whose {kl} reads it")
+                elif owner.get(r):
+                    probs.append(f"Parts {card}: part `{pid}`'s {kl} refers to {rl}, which is in part `{owner[r][0]}`: "
+                                 "the parts share it; declare it a crossing or move one of them")
+                else:
+                    probs.append(f"Parts {card}: part `{pid}`'s {kl} refers to {rl}, which is in no part")
+    return probs
+
+
+def slice_blocks(m: "Model", pid: str, mem: set, crossings: set, free: bool = True) -> dict:
+    """The card's blocks cut down to one part. A crossing something outside the part changes gets a free step (a
+    free editor for a local, a free ask and drop for a read), so the part sees it change at any time. The free
+    steps are marked `_free`: they are no binder of the value (L12), and L9 never counts a state only they reach."""
+    b = copy.deepcopy(m.blocks)
+    inp = b.get("inputs") or {}
+    names = {k[1] for k in mem if k[0] == "i"}
+    insts = {k[1] for k in mem if k[0] == "v"}
+    inp["context"] = [c for c in inp.get("context") or [] if c in names]
+    for key in ("local", "reads", "previews", "writes"):
+        if key in inp:
+            inp[key] = {n: v for n, v in (inp[key] or {}).items() if n in names}
+    if inp.get("defs"):
+        every = {k[1] for k in part_elements(m) if k[0] == "i"}
+        dsrc = {str(k): str(v) for k, v in inp["defs"].items()}
+
+        def reach(word, seen=()):
+            out = set()
+            for w in _guard_words(dsrc[word]):
+                out |= reach(w, seen + (word,)) if w in dsrc and w not in seen else ({w} & every)
+            return out
+        inp["defs"] = {dn: src for dn, src in inp["defs"].items() if reach(str(dn)) <= names}
+    if "view" in b:
+        b["view"]["instances"] = [i for i in b["view"].get("instances") or [] if i.get("id") in insts]
+    if "acts" in b:
+        b["acts"]["acts"] = [i for i in b["acts"].get("acts") or [] if i.get("id") in insts]
+    els = part_elements(m)
+    for c in sorted(crossings & names):
+        outside = any(c in e.get("changes", ()) and k not in mem for k, e in els.items())
+        if not outside:
+            continue
+        if c in (inp.get("reads") or {}):
+            acts = b.setdefault("acts", {}).setdefault("acts", [])
+            # Another part really asks it: the node's answer is not another part's input, so the ask is no free
+            # step for L9 and stays when the free steps are taken away.
+            really = any(c in e.get("asks", ()) and k not in mem for k, e in els.items())
+            if really or free:
+                acts.append({"id": f"free_ask_{c}", "effect": [{"ask": c}], **({} if really and not free else {"_free": True})})
+            if free:
+                acts.append({"id": f"free_drop_{c}", "effect": [{"drop": [c]}], "_free": True})
+        if free and c in (inp.get("local") or {}):
+            typ = inp["local"][c].get("type")
+            b.setdefault("view", {}).setdefault("instances", []).append(
+                {"id": f"free_{c}", "primitive": "Field" if typ == "text" else "Choice", "var": c, "_free": True})
+    return b
+
+
+def explore_parts(m: "Model") -> tuple[list[str], list]:
+    """(problems, runs): every part explored alone, every law checked in it. `m.parts_run` keeps the runs."""
+    parts, crossings, _ = parse_parts(m)
+    problems, runs = [], []
+    for pid in sorted(parts):
+        pm = Model(m.card, slice_blocks(m, pid, parts[pid], crossings), m.reg)
+        pm.tla_name = f"{m.card.replace('-', '')}_{pid}"
+        ex = Explorer(pm)
+        n = ex.explore()
+        runs.append((pid, pm, ex, n))
+        problems += [p for p in pm.problems if p not in m.problems]
+        for msg, st in ex.violations.items():
+            steps = ex.trace(st)
+            first, _, rest = msg.partition("\n")
+            problems.append(f"{first} (part `{pid}`)" + (("\n" + rest) if rest else "") +
+                            "\n      reached by: " + (" -> ".join(steps) if steps else "(the first state)"))
+        problems += [f"{x} (part `{pid}`)" for x in pm.collapse_problems()]
+        dead = ex.unreachable()
+        problems += [f"{p} (part `{pid}`)" for p in dead]
+        if any(i.get("_free") for i in pm.instances):
+            try:                                  # L9 is "somewhere reached": a free step may not be the only way there
+                bare = Model(m.card, slice_blocks(m, pid, parts[pid], crossings, free=False), m.reg)
+                bex = Explorer(bare)
+                bex.explore()
+                for u in bex.unreachable():
+                    if u not in dead:
+                        problems.append(f"{u} without a free step, in part `{pid}`: it is reached there only through the "
+                                        "free change standing for another part's; list the elements that change that "
+                                        "crossing in this part, or drop the split")
+            except CardError:
+                pass
+        if n > PART_BUDGET:
+            problems.append(f"Parts {m.card}: part `{pid}` has {n} states, over the budget of {PART_BUDGET} for one "
+                            "part; split it further")
+    m.parts_run = runs
+    return problems, runs
+
+
+def parts_summary(runs: list) -> tuple[int, int, int]:
+    """(sum of the parts' states, their product, the largest)."""
+    ns = [n for *_, n in runs]
+    prod = 1
+    for n in ns:
+        prod *= n
+    return sum(ns), prod, max(ns)
+
+
+def derive_parts(m: "Model") -> tuple[dict, list[str], list[str]]:
+    """The finest partition that is sound: cut every local, context key and read, take the components of what is left, and
+    name as crossings the cut inputs that more than one component reads. ({part: members}, crossings)."""
+    els = part_elements(m)
+    # Only an input nothing changes is cut (a context key, a local no editor or effect sets): a part that sees it
+    # change through a free step could reach states the whole cannot (L9), and a read asked elsewhere is the same.
+    cut = {k for k, e in els.items()
+           if k[0] == "i" and e["kind"] <= {"local", "context"}
+           and not any(k[1] in o.get("changes", ()) for o in els.values())}
+    inp = m.blocks.get("inputs") or {}
+    for body in list((inp.get("reads") or {}).values()):      # what an answer is taken over is changed where it is held
+        cut -= {("i", str(x)) for x in (body or {}).get("of") or []}
+    for body in list((inp.get("previews") or {}).values()):
+        cut -= {("i", str(x)) for x in (body or {}).get("covers") or []}
+    while True:                                   # a cut input listed in two parts takes what it refers to along
+        bad = {k for k in cut if any(r not in cut for r in els[k]["refs"])}
+        if not bad:
+            break
+        cut -= bad
+    parent = {k: k for k in els if k not in cut}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for k, e in els.items():
+        if k in cut:
+            continue
+        for r in e["refs"]:
+            if r not in cut:
+                parent[find(k)] = find(r)
+    comps: dict[tuple, set] = {}
+    for k in parent:
+        comps.setdefault(find(k), set()).add(k)
+    notes: list[str] = []
+    # components that hold no input of their own (lines of text) go together when they read the same crossings:
+    # that adds no state to the part
+    bare: dict[frozenset, tuple] = {}
+    for r, mem in sorted(comps.items()):
+        if not any(k[0] == "i" for k in mem):
+            key = frozenset(x for k in mem for x in els[k]["refs"] if x in cut)
+            if key in bare:
+                comps[bare[key]] |= comps.pop(r)
+            else:
+                bare[key] = r
+    static = bare.get(frozenset())
+    readers: dict[tuple, set] = {}
+    for ci, (root, mem) in enumerate(sorted(comps.items(), key=lambda kv: -len(kv[1]))):
+        for k in mem:
+            for r in els[k]["refs"]:
+                if r in cut:
+                    readers.setdefault(r, set()).add(root)
+    out: dict[str, set] = {}
+    for i, (root, mem) in enumerate(sorted(comps.items(), key=lambda kv: (-len(kv[1]), sorted(kv[1])))):
+        mem = set(mem)
+        todo = [r for k in mem for r in els[k]["refs"] if r in cut]
+        while todo:                               # a cut input brings the cut inputs it is taken over
+            r = todo.pop()
+            if r not in mem:
+                mem.add(r)
+                todo.extend(x for x in els[r]["refs"] if x in cut)
+        pick = [k[1] for k in sorted(mem) if k[0] == "i" and els[k]["kind"] & {"write", "read"}] or \
+               [k[1] for k in sorted(mem) if k[0] == "v"]
+        name = ("static" if root == static else (pick[0] if pick else None)) or f"part_{i + 1}"
+        name = name if IDENT.match(name) else f"part_{i + 1}"
+        out[name if name not in out else f"{name}_{i + 1}"] = mem
+    # a cut input nobody reads goes with the largest part
+    stray = {k for k in cut if not readers.get(k) and not any(k in mm for mm in out.values())}
+    if stray and out:
+        out[next(iter(out))] |= stray
+    crossings = sorted(k[1] for k in cut if sum(k in mm for mm in out.values()) > 1)
+    return out, crossings, notes
+
+
+def _count(m: "Model", pid: str, mem: set, crossings: set, cap: int = 400_000):
+    """States of one part explored alone, or None when it is over `cap` or does not explore."""
+    kept = globals()["MAX_STATES"]
+    globals()["MAX_STATES"] = cap
+    try:
+        pm = Model(m.card, slice_blocks(m, pid, mem, crossings), m.reg)
+        return Explorer(pm).explore()
+    except CardError:
+        return None
+    finally:
+        globals()["MAX_STATES"] = kept
+
+
+MERGE_LIMIT = 20_000
+
+
+def show_parts(card_id: str) -> int:
+    """Derive the independent parts of one card, merge the small ones back (two parts whose states multiply to no
+    more than MERGE_LIMIT cost nothing together), and print the `csd:parts` block."""
+    reg = load_registry()
+    path = Path(card_id) if card_id.endswith(".md") else next((p for p in csd5_cards() if p.name.startswith(card_id)), None)
+    if path is None or not path.exists():
+        print(f"no CSD/5 card matches {card_id}")
+        return 1
+    m, why = load_model(path, reg)
+    if m is None:
+        print(f"FAIL {why}")
+        return 1
+    parts, crossings, notes = derive_parts(m)
+    for note in notes:
+        print(f"note: {note}")
+    if len(parts) < 2:
+        print(f"{m.card}: the card has no independent parts (one component after cutting locals, context keys and reads)")
+        return 0
+    els = part_elements(m)
+    cut = {("i", c) for c in crossings} | {k for mem in parts.values() for k in mem if k[0] == "i" and k not in
+                                            {kk for kk, e in els.items() if e["kind"] - {"local", "context", "read"}}}
+    counts = {pid: _count(m, pid, mem, {k[1] for k in cut}) for pid, mem in parts.items()}
+    while True:                                   # merge the cheapest pair while it stays small
+        best = None
+        for a, b in itertools.combinations(sorted(parts), 2):
+            if counts[a] and counts[b] and counts[a] * counts[b] <= MERGE_LIMIT and (best is None or counts[a] * counts[b] < best[0]):
+                best = (counts[a] * counts[b], a, b)
+        if best is None:
+            break
+        _, a, b = best
+        parts[a] = parts[a] | parts.pop(b)
+        counts[a] = _count(m, a, parts[a], {k[1] for k in cut})
+        counts.pop(b)
+        if counts[a] is None or counts[a] > best[0]:
+            counts[a] = counts[a] or 10 ** 9
+    readers = {}
+    for pid, mem in parts.items():
+        for k in mem:
+            if k in cut:
+                readers.setdefault(k, set()).add(pid)
+    crossings = sorted(k[1] for k, rs in readers.items() if len(rs) > 1)
+    print(f"{m.card}: {len(parts)} independent parts, crossings: {crossings or 'none'}")
+    decl = {"crossings": crossings, "parts": {}}
+    for pid, mem in sorted(parts.items(), key=lambda kv: -(counts[kv[0]] or 10 ** 9)):
+        decl["parts"][pid] = {"inputs": sorted(k[1] for k in mem if k[0] == "i"),
+                              "instances": sorted(k[1] for k in mem if k[0] == "v")}
+        n = counts[pid]
+        print(f"  part `{pid}`: {len(decl['parts'][pid]['inputs'])} inputs, {len(decl['parts'][pid]['instances'])} "
+              f"instances, {n if n is not None and n < 10 ** 9 else 'over 400000 or does not explore alone'} states")
+    ns = [n for n in counts.values() if n and n < 10 ** 9]
+    if ns and len(ns) == len(counts):
+        prod = 1
+        for n in ns:
+            prod *= n
+        print(f"  sum {sum(ns)}, product {prod}, largest {max(ns)} (budget {PART_BUDGET})")
+    print("\n```yaml csd:parts")
+    print(yaml.safe_dump(decl, sort_keys=False, default_flow_style=None, width=120).rstrip())
+    print("```")
+    return 0
+
+
 # ─── exploring ───────────────────────────────────────────────────────────────
 
 class Explorer:
@@ -1013,6 +2138,7 @@ class Explorer:
         self.violations: dict[str, tuple] = {}     # message -> state it was first seen in
         self.seen_flags: set[tuple] = set()
         self.norm_passes = 1
+        self.collapsed = m.collapsed_reads()
         self.parent: dict[tuple, tuple] = {}
         # combinations of carried values a read may be answered with
         self.combos: dict[str, list[dict]] = {}
@@ -1107,6 +2233,8 @@ class Explorer:
         elif kind == "toggle":
             t[self.ix[arg]] = "false" if t[self.ix[arg]] == "true" else "true"
         elif kind == "ask":
+            if arg in self.collapsed:
+                return [tuple(t)]
             self._drop(t, arg)
             t[self.ix[arg]] = "pending"
             self._snap(t, arg)
@@ -1133,11 +2261,18 @@ class Explorer:
                 # A write in flight is pending from the press; its branches are taken when it ends.
                 t[self.ix[arg]] = "pending"
                 return [tuple(t)]
-            out = self.run(e.get("on_fail") or [], tuple(t)) + self.run(e.get("on_ok") or [], tuple(t))
+            out = self.run(e.get("on_fail") or [], tuple(t)) + self.run_ok(e, tuple(t))
             if "on_refused" in e:
                 out += self.run(e["on_refused"] or [], tuple(t))
             return out
         return [tuple(t)]
+
+    def run_ok(self, e, s) -> list[tuple]:
+        """The states `on_ok` leads to: one branch per answer kind when the write declares them."""
+        kinds = e.get("_ok_kinds")
+        if kinds:
+            return [r for lst in kinds.values() for r in self.run(lst, s)]
+        return self.run(e.get("on_ok") or [], s)
 
     def run(self, effs, s) -> list[tuple]:
         out = [s]
@@ -1195,7 +2330,7 @@ class Explorer:
                 t[ix[w]] = "failed"
                 out += [(f"{w} gets no answer", u) for u in self.run(br.get("on_fail") or [], tuple(t))]
                 t[ix[w]] = "done"
-                out += [(f"{w} is done", u) for u in self.run(br.get("on_ok") or [], tuple(t))]
+                out += [(f"{w} is done", u) for u in self.run_ok(br, tuple(t))]
                 if "on_refused" in br:
                     out += [(f"{w} is refused", u) for u in self.run(br["on_refused"] or [], tuple(t))]
         open_sheet = s[self.sheet_i]
@@ -1274,6 +2409,37 @@ class Explorer:
         return (s[self.sheet_i] == "none" and self.m.fn(inst["_present"])(s)
                 and self.m.fn(inst["_enabled"])(s))
 
+    def _confirm_mode_state(self, s, w: str, by: dict) -> None:
+        """L6 for `confirm: step|held`, on a state where `by` can send `w`: the cost is drawn; a held write is sent only
+        after the outcome it waits for, and its answer was given."""
+        m, ix, card = self.m, self.ix, self.m.card
+        ca = m.writes[w]["confirmed_at"]
+        by_id = {i["id"]: i for i in m.instances}
+        cost = by_id.get(ca.get("cost"))
+        if m.writes[w]["confirm"] == "step" and cost is not None and not m.fn(cost["_present"])(s):
+            self.flag(f"L6 {card}: `{w}` ({m.writes[w]['confirm']}) can be sent from {by['id']} while its cost "
+                      f"`{ca['cost']}` is not drawn", s)
+        if m.writes[w]["confirm"] == "held":
+            aft = ca.get("after") or {}
+            if aft.get("local") in ix and s[ix[aft["local"]]] != str(aft["value"]):
+                self.flag(f"L6 {card}: the held `{w}` can be sent while `{aft['local']}` is `{s[ix[aft['local']]]}`, not "
+                          f"`{aft['value']}`: a held answer is signed only with the outcome it waits for", s)
+            loc = ca.get("local")
+            if loc in ix and m.locals[loc]["type"] == "enum" and s[ix[loc]] in UNANSWERED:
+                self.flag(f"L6 {card}: the held `{w}` can be sent while its question `{loc}` is still `{s[ix[loc]]}`", s)
+
+    def _held_question(self, s, w: str) -> None:
+        """Wherever the question of a held write is drawn, its cost (and, if preselected, what the other answer costs) is too."""
+        m, card = self.m, self.m.card
+        ca = m.writes[w]["confirmed_at"]
+        by_id = {i["id"]: i for i in m.instances}
+        pre = ca.get("preselected")
+        for key, ref in (("cost", ca.get("cost")), ("off_text", (pre or {}).get("off_text"))):
+            inst = by_id.get(ref)
+            if inst is not None and not m.fn(inst["_present"])(s):
+                self.flag(f"L6 {card}: the question `{ca['instance']}` of the held `{w}` is drawn without its "
+                          f"{key.replace('_', ' ')} `{ref}`", s)
+
     def check(self, s):
         m, ix, card = self.m, self.ix, self.m.card
         for ans in m.answers:
@@ -1282,6 +2448,20 @@ class Explorer:
                 self.flag(f"L11 {card}: the {what} `{ans}` is held after an input it was taken over changed", s)
         if s[self.sheet_i] != "none":
             self.seen_flags.add(("open", s[self.sheet_i]))
+        for owner_, w_, ca_ in EXT_HELD.get(card, []):
+            ask_ = {i["id"]: i for i in m.instances}.get(ca_.get("instance"))
+            if ask_ is not None and m.fn(ask_["_present"])(s):
+                for key_, ref_ in (("cost", ca_.get("cost")), ("off text", (ca_.get("preselected") or {}).get("off_text"))):
+                    inst_ = {i["id"]: i for i in m.instances}.get(ref_)
+                    if inst_ is not None and not m.fn(inst_["_present"])(s):
+                        self.flag(f"L6 {card}: the question `{ca_['instance']}` of {owner_}'s held `{w_}` is drawn without "
+                                  f"its {key_} `{ref_}`", s)
+        for w, wd in m.writes.items():
+            if wd.get("confirm") == "held" and not (wd.get("confirmed_at") or {}).get("card"):          # the question is checked wherever it is drawn, not only where the write can be sent
+                ca = wd["confirmed_at"]
+                ask = {i["id"]: i for i in m.instances}.get(ca.get("instance"))
+                if ask is not None and m.fn(ask["_present"])(s):
+                    self._held_question(s, w)
         for w, issuers in m.issued_by.items():
             prev = m.writes[w].get("previewed_by")
             sent = list(m.writes[w].get("sends") or []) + list(m.writes[w].get("adds") or [])
@@ -1291,11 +2471,13 @@ class Explorer:
                 if prev is not None and (s[ix[prev]] != "taken" or not self.matches(s, prev)):
                     self.flag(f"L7 {card}: `{w}` can be sent without a held preview `{prev}` of what it sends", s)
                 for v in sent:
-                    if v in (by.get("shows") or []):
+                    if v in (by.get("shows") or []) or v in m.takes:
                         continue
                     if not any(m.fn(f["_present"])(s) for f in m.binders.get(v, [])):
                         self.flag(f"L12 {card}: `{w}` can be sent from {by['primitive']} {by['id']} "
                                   f"while `{v}`, which it sends, is not drawn", s)
+                if m.writes[w].get("confirm") in CONFIRM_MODES:
+                    self._confirm_mode_state(s, w, by)
                 if w in m.entered and s[ix["circle"]] != m.entered[w]:
                     self.flag(f"L6 {card}: `{w}` says it is entered on `{m.entered[w]}` and can be sent from "
                               f"{by['primitive']} {by['id']} while the card is opened in `{s[ix['circle']]}`", s)
@@ -1356,25 +2538,35 @@ class Explorer:
         m = self.m
         ctx_names = m.context
         inits = []
-        for vals in itertools.product(*[m.domain[c] for c in ctx_names]):
+        free = ctx_names + [t for t in m.takes if t not in ctx_names]
+        for vals in itertools.product(*[m.domain[c] for c in free]):
             s = [m.init[n] for n in m.slots]
-            for c, v in zip(ctx_names, vals):
+            for c, v in zip(free, vals):
                 s[self.ix[c]] = v
             inits.append(self.norm(tuple(s)))
         queue = deque(inits)
         for s in inits:
             self.parent[s] = (None, "start")
+        leavers = [i for i in m.instances if i.get("_present") is not None
+                   and any(_has_leave(effs) for _, effs in m._effects(i))]
+        self.dead_count, self.dead_example = 0, None
         while queue:
             s = queue.popleft()
             self.check(s)
             if until and any(v.startswith(until) for v in self.violations):
                 break
+            moved = False
             for label, t in self.successors(s):
+                moved = moved or t != s
                 if t not in self.parent:
                     self.parent[t] = (s, label)
                     queue.append(t)
                     if len(self.parent) > MAX_STATES:
                         raise CardError(f"{m.card}: more than {MAX_STATES} states; the model is too large to check")
+            if not moved and not any(m.fn(i["_present"])(s) for i in leavers) and not (m.terminal is not None and m.fn(m.terminal)(s)):
+                self.dead_count += 1
+                if self.dead_example is None:
+                    self.dead_example = s
         return len(self.parent)
 
     def unreachable(self) -> list[str]:
@@ -1412,13 +2604,998 @@ class Explorer:
 
 # ─── the tie to the Kotlin: tags ─────────────────────────────────────────────
 
-def kotlin_literals(path: Path) -> set[str]:
-    src = path.read_text()
-    out = set(TAG_CALL.findall(src)) | set(TAG_ARG.findall(src))
-    for p in TAG_PREFIX_ARG.findall(src):
-        out |= {f"sheet_{p}", f"{p}_note", f"btn_{p}_confirm", f"btn_{p}_cancel",
-                f"{p}_fact_1", f"{p}_fact_2", f"{p}_fact_3"}
+#: An object header. `companion object { }` takes the name of the class it sits in.
+OBJECT_HEAD = re.compile(r"\b(companion\s+)?object(?:\s+([A-Za-z_]\w*))?\s*\{")
+CLASS_HEAD = re.compile(r"\b(?:class|interface)\s+([A-Za-z_]\w*)")
+CONST_HEAD = re.compile(r"\bconst\s+val\s+([A-Za-z_]\w*)\s*(?::\s*String\s*)?=\s*")
+#: What a `const val` right-hand side must be, to the end of the line: one string and nothing after it.
+CONST_RHS = re.compile(r"\"([^\"\\\n]*)\"[ \t]*(?://[^\n]*)?(?:\n|$)")
+#: A one-line builder: `fun f(a: T, b: U) = "prefix_$a"` (private or not, optional `: String`). Nothing longer is read.
+BUILDER = re.compile(
+    r"^[ \t]*(?:(?:private|internal|public)\s+)?fun\s+([A-Za-z_]\w*)\s*\(([^()]*)\)\s*(?::\s*String\s*)?=\s*"
+    r"\"([^\"\\\n]*)\"[ \t]*(?://[^\n]*)?$", re.M)
+#: The same builder with a block body that is one `return`: `fun f(a: T): String { return "prefix_$a" }`.
+BUILDER_BLOCK = re.compile(
+    r"^[ \t]*(?:(?:private|internal|public)\s+)?fun\s+([A-Za-z_]\w*)\s*\(([^()]*)\)\s*(?::\s*String\s*)?\{\s*"
+    r"return\s+\"([^\"\\\n]*)\"[ \t]*(?://[^\n]*)?\s*\}", re.M)
+TAGCHARS = re.compile(r"^[A-Za-z0-9_$.{}]+$")
+#: The positions TAG_CALL / TAG_ARG / TAG_PREFIX_ARG read, whatever stands in them.
+TAG_OPEN = re.compile(r"\b(?:testable|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*|\btag\s*=(?!=)\s*")
+PREFIX_OPEN = re.compile(r"\btagPrefix\s*=(?!=)\s*")
+REF_EXPR = re.compile(r"^(?:(\w+(?:\.\w+)*)\.)?(\w+)(?:\((.*)\))?$", re.S)
+STRICT_LIT = re.compile(r"^\"[A-Za-z0-9_$.{}]+\"$")
+PLAIN_PREFIX = re.compile(r"^[a-z0-9_]+$")
+
+#: What a callee draws from a `tagPrefix`, read from its Kotlin (`{p}` is the prefix). A prefix handed to a
+#: callee this table does not know is a problem, because nobody has said which tags it makes.
+_CONFIRM = ["sheet_{p}", "{p}_note", "btn_{p}_confirm", "btn_{p}_cancel",
+            "{p}_fact_1", "{p}_fact_2", "{p}_fact_3"]
+_HOLDER = ["dd_scrub_holder_{p}", "mi_scrub_holder_{p}_$h", "btn_scrub_browse_{p}", "input_scrub_usb_{p}",
+           "btn_scrub_pin_toggle_{p}", "input_scrub_pin_{p}", "input_scrub_key_label_{p}"]
+PREFIX_CALLEES: dict[str, list[str]] = {
+    "ConfirmSheet": _CONFIRM,                       # components/ConfirmSheet.kt
+    "CommonsConfirm": _CONFIRM,                     # CommonsScreen.kt: forwards its prefix to ConfirmSheet
+    "ReadFailureBlock": ["{p}_not_on_this_node", "{p}_error"],                       # ReadFailure.kt
+    "TrustRootFailureBlock": ["{p}_bundle_unlabelled", "{p}_error", "{p}_loopback_only",
+                              "{p}_not_on_this_node"],                                 # TrustRootScreen.kt
+    "ErasureFailureBlock": ["{p}_error", "{p}_not_on_this_host", "{p}_refused"],     # DataErasureSections.kt
+    "AttachmentRefusalNotice": ["{p}_too_large", "{p}_unsupported_type", "{p}_too_many"],  # PickTooLargeNotice.kt
+    "OwnerDelegationPicker": ["row_{p}_owner_delegation", "opt_{p}_owner_delegation_$i",
+                              "text_{p}_no_owner_delegation", "input_{p}_delegation_id",
+                              "text_{p}_delegation_fallback"],                         # SelfReaderOpsSection.kt
+    "ConfirmDestructive": ["destructive_sheet_{p}", "input_destructive_digest_{p}",
+                           "btn_destructive_confirm_{p}", "btn_destructive_cancel_{p}"],  # AttestationSheets.kt
+    "HolderSignInputs": _HOLDER,                                                       # AttestationSheets.kt
+    "HardwareScrubSheet": ["scrub_sheet_{p}", "input_scrub_module_{p}", "btn_scrub_submit_{p}",
+                           "btn_scrub_cancel_{p}"] + _HOLDER,                          # AttestationSheets.kt
+    "TargetPicker": ["dd_target_{p}", "mi_target_{p}_$n", "accord_target_resolved_{p}"],  # AccordScreen.kt
+    "CeremonyBlock": ["ceremony_{p}", "{p}_signed_of", "{p}_signer_$signer", "btn_{p}_sign",
+                      "btn_{p}_refuse"],                                               # primitives/CeremonyBlock.kt
+    "EvictionIncompleteBlock": ["{p}_incomplete", "{p}_part_$index", "btn_{p}_retry", "btn_{p}_dismiss",
+                                "{p}_history_note"],                                   # EvictionReportView.kt
+}
+
+
+class Scan(NamedTuple):
+    tags: set          # every tag the file draws, as far as this scan can read
+    unresolved: list   # a reference the scan cannot resolve: the construct is there, the tag is not found
+    via: set           # the part of `tags` only a constant, a builder or a prefix callee gave
+    uses: list         # one entry per tag-position use of a constant or builder (the ratchet counts these)
+    unreadable: list   # "line N: expr" in a tag position that is none of: a literal, a resolved reference, a local
+    lits: list         # the tag literals written in the file, one per use site, a helper's own filled template left out
+
+
+def _blank_children(src: str, spans: list[tuple[str, int, int]], s: int, e: int) -> str:
+    text = list(src[s:e])
+    for _, s2, e2 in spans:
+        if (s2, e2) != (s, e) and s <= s2 and e2 <= e:
+            for k in range(s2 - s, e2 - s):
+                if text[k] != "\n":
+                    text[k] = " "
+    return "".join(text)
+
+
+def _normalise(tmpl: str, names: set | None) -> str:
+    """One interpolation shape for a builder and a literal: `${f(p)}`, `${p.f(...)}` become `$p`. The slot is
+    what the model checks, not the transform. `names` is the parameters (None: any identifier)."""
+    def sub(m):
+        inner = m.group(1).strip()
+        mm = re.fullmatch(r"(\w+)(?:\?*\.\w+(?:\([^()]*\))?)+", inner) or re.fullmatch(r"\w+\(\s*(\w+)\s*\)", inner)
+        if mm and (names is None or mm.group(1) in names):
+            # `$id` before a word character would read as the slot `id_`: keep the braces there
+            return ("${" + mm.group(1) + "}") if re.match(r"\w", tmpl[m.end():m.end() + 1]) else "$" + mm.group(1)
+        return m.group(0)
+    return re.sub(r"\$\{([^{}]*)\}", sub, tmpl)
+
+
+def _slots(tmpl: str) -> set:
+    return set(re.findall(r"\$\{?([A-Za-z_]\w*)", tmpl))
+
+
+def _parse_objects(src: str) -> dict[str, list[dict]]:
+    """{object name: [declaration, ...]}; a declaration is
+    {"const": {NAME: value}, "badc": {NAME}, "fun": {name: (params, template)}, "bad": {name}}.
+    A nested object is its own entry and is cut out of its parent; a `companion object` is named for its
+    class. `badc` / `bad` are constants and builders that exist and cannot be read as a tag (a `+`, a call,
+    a block body, an interpolation of anything but a parameter): `kotlin_tag_refs` reports a use of one."""
+    spans = []
+    for m in OBJECT_HEAD.finditer(src):
+        name = m.group(2)
+        if not name:
+            if not m.group(1):
+                continue
+            cls = [c for c in CLASS_HEAD.finditer(src, 0, m.start())]
+            if not cls:
+                continue
+            name = cls[-1].group(1)
+        depth, i = 1, m.end()
+        while i < len(src) and depth:
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        spans.append((name, m.end(), i - 1))
+    out: dict[str, list[dict]] = {}
+    top = _blank_children(src, spans, 0, len(src))
+    top_consts: dict[str, str] = {}
+    for cm in CONST_HEAD.finditer(top):
+        rm = CONST_RHS.match(top, cm.end())
+        if rm:
+            top_consts[cm.group(1)] = rm.group(1)
+    if top_consts:
+        out[""] = [{"const": {k: v for k, v in top_consts.items() if "$" not in v}, "badc": set(), "fun": {}, "bad": set()}]
+    for name, s, e in spans:
+        text = _blank_children(src, spans, s, e)
+        consts: dict[str, str] = {}
+        badc: set = set()
+        for cm in CONST_HEAD.finditer(text):
+            rm = CONST_RHS.match(text, cm.end())
+            if rm:
+                consts[cm.group(1)] = rm.group(1)
+            else:
+                badc.add(cm.group(1))
+        for _ in range(len(consts) + 1):          # `"${A}_x"` names a constant of the same object
+            for k, v in list(consts.items()):
+                if "$" not in v:
+                    continue
+                v2 = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda x: consts.get(x.group(1) or x.group(2), x.group(0))
+                            if "$" not in consts.get(x.group(1) or x.group(2), "$") else x.group(0), v)
+                consts[k] = v2
+        for k, v in list(consts.items()):
+            if "$" in v:
+                del consts[k]
+                badc.add(k)
+        funs, bad = {}, set()
+        for fn, params, tmpl in BUILDER.findall(text) + BUILDER_BLOCK.findall(text):
+            names = {x.split(":")[0].strip() for x in params.split(",") if x.strip()}
+            tmpl = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda x: consts[x.group(1) or x.group(2)]
+                          if (x.group(1) or x.group(2)) in consts and (x.group(1) or x.group(2)) not in names
+                          else x.group(0), tmpl)
+            tmpl = _normalise(tmpl, names)
+            if TAGCHARS.match(tmpl) and _slots(tmpl) <= names:
+                funs[fn] = (frozenset(names), tmpl)
+            else:
+                bad.add(fn)
+        for fm in re.finditer(r"\bfun\s+([A-Za-z_]\w*)\s*\(", text):
+            if fm.group(1) not in funs and fm.group(1) not in bad and not text[:fm.start()].rstrip().endswith("."):
+                bad.add(fm.group(1))             # a block body or a longer expression: not a one-line builder
+        out.setdefault(name, []).append({"const": consts, "badc": badc, "fun": funs, "bad": bad})
     return out
+
+
+_FILE_OBJECTS: dict[Path, dict[str, list[dict]]] = {}
+
+
+_TREE_FILES: dict = {}
+
+
+def _tree_files(roots=None) -> list[Path]:
+    key = tuple(str(r) for r in (roots or KOTLIN_ROOTS))
+    if key in _TREE_FILES:
+        return _TREE_FILES[key]
+    out = []
+    for root in (roots or KOTLIN_ROOTS):
+        for f in sorted(root.rglob("*.kt")) if root.exists() else []:
+            if "/build/" in str(f) or "Test/" in str(f):
+                continue
+            out.append(f)
+    if roots is None:                     # only the client's own roots are cached; a test's roots change under it
+        _TREE_FILES[key] = out
+    return out
+
+
+def _all_objects(roots=None) -> dict[str, list[dict]]:
+    """Every object of every Kotlin file under the roots, as a list of declarations per name: two objects of
+    one name are two entries, never merged."""
+    key = ("objects",) + tuple(str(r) for r in (roots or KOTLIN_ROOTS))
+    if roots is not None:
+        _FILE_OBJECTS.pop(key, None)
+    if key not in _FILE_OBJECTS:
+        merged: dict[str, list[dict]] = {}
+        for f in _tree_files(roots):
+            for n, decls in _parse_objects(f.read_text()).items():
+                merged.setdefault(n, []).extend(decls)
+        _FILE_OBJECTS[key] = merged
+    return _FILE_OBJECTS[key]
+
+
+def _lookup(decls: list[dict], kind: str, name: str):
+    """("ok", value) | ("ambiguous", None) | ("bad", None) | ("missing", None) over the declarations of one name."""
+    vals = {v for d in decls for k, v in d[kind].items() if k == name}
+    if len(vals) > 1:
+        return "ambiguous", None
+    if vals:
+        return "ok", next(iter(vals))
+    if any(name in d["badc" if kind == "const" else "bad"] for d in decls):
+        return "bad", None
+    return "missing", None
+
+
+def _skip_string(src: str, i: int) -> int:
+    """`src[i]` is an opening quote; the index after its closing quote (templates may hold quotes in `${}`)."""
+    i += 1
+    while i < len(src):
+        c = src[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            return i + 1
+        if c == "$" and src[i + 1:i + 2] == "{":
+            depth, i = 1, i + 2
+            while i < len(src) and depth:
+                if src[i] == '"':
+                    i = _skip_string(src, i)
+                    continue
+                depth += {"{": 1, "}": -1}.get(src[i], 0)
+                i += 1
+            continue
+        i += 1
+    return i
+
+
+def _arg_expr(src: str, pos: int, to_eol: bool) -> str:
+    """The expression that starts at `pos`: to the first `,` or unmatched `)` at depth 0, or (for `name = expr`)
+    the end of its line."""
+    i, depth = pos, 0
+    while i < len(src):
+        c = src[i]
+        if c == '"':
+            i = _skip_string(src, i)
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif depth == 0 and (c == "," or (to_eol and c == "\n")):
+            break
+        i += 1
+    return src[pos:i].strip()
+
+
+def _enclosing_call(src: str, pos: int) -> str | None:
+    depth, i = 0, pos
+    while i > 0:
+        i -= 1
+        c = src[i]
+        if c == ")":
+            depth += 1
+        elif c == "(":
+            if depth == 0:
+                j = i
+                while j > 0 and (src[j - 1].isalnum() or src[j - 1] == "_"):
+                    j -= 1
+                return src[j:i] or None
+            depth -= 1
+    return None
+
+
+_TESTABLE_FAMILY = {"testable", "testableClickable", "testableWithHandler", "testableCombinedClickable",
+                    "testTag", "rememberTextInputDriver"}
+FUN_HEAD = re.compile(r"\bfun\s+(?:<[^<>]*>\s*)?((?:[\w<>?,. ]*?\.)?)([A-Za-z_]\w*)\s*\(")
+_CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+_TMPL_SLOT = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+
+
+def _arg_end(src: str, pos: int, to_eol: bool) -> int:
+    i, depth = pos, 0
+    while i < len(src):
+        c = src[i]
+        if c == '"':
+            i = _skip_string(src, i)
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif depth == 0 and (c == "," or (to_eol and c == "\n")):
+            break
+        i += 1
+    return i
+
+
+class _Args(list):
+    """The arguments of a call: (name or None, expression, offset). `trailing` is True when a lambda follows the `)`."""
+    trailing = False
+
+
+def _call_args(src: str, open_idx: int) -> "_Args":
+    """The arguments of the call whose `(` is at `open_idx`: (name or None, expression, offset of expression)."""
+    out, pos = _Args(), open_idx + 1
+    while pos < len(src):
+        end = _arg_end(src, pos, False)
+        raw = src[pos:end]
+        lead = len(raw) - len(raw.lstrip())
+        expr = raw.strip()
+        nm = re.match(r"(\w+)\s*=(?!=)\s*", expr)
+        if nm:
+            out.append((nm.group(1), expr[nm.end():], pos + lead + nm.end()))
+        elif expr:
+            out.append((None, expr, pos + lead))
+        if end >= len(src) or src[end] == ")" or src[end] in "]}":
+            out.trailing = end < len(src) and src[end] == ")" and src[end + 1:end + 40].lstrip(" \t").startswith("{")
+            break
+        pos = end + 1
+    return out
+
+
+def _split_params(text: str) -> list[str]:
+    parts, depth, cur, prev = [], 0, "", ""
+    for c in text:
+        if c in "(<[{":
+            depth += 1
+        elif c in ")>]}" and not (c == ">" and prev == "-"):    # `->` closes nothing
+            depth -= 1
+        prev = c
+        if c == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += c
+    if cur.strip():
+        parts.append(cur)
+    return parts
+
+
+def _fun_body(src: str, close: int, fun_start: int) -> tuple[str, int]:
+    """(the text of a function after its parameter list, where it ends): a `{}` body or an `=` expression."""
+    m = re.compile(r"\s*(?::\s*[^={]+?)?\s*([{=])").match(src, close + 1)
+    if not m:
+        return "", close + 1
+    if m.group(1) == "{":
+        depth, i = 1, m.end()
+        while i < len(src) and depth:
+            if src[i] == '"':
+                i = _skip_string(src, i)
+                continue
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        return src[m.end():i - 1], i
+    ls = src.rfind("\n", 0, fun_start) + 1
+    indent = len(src[ls:fun_start]) - len(src[ls:fun_start].lstrip())
+    i, depth = m.end(), 0
+    while i < len(src):
+        c = src[i]
+        if c == '"':
+            i = _skip_string(src, i)
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == "\n" and depth <= 0:
+            e = src.find("\n", i + 1)
+            line = src[i + 1:len(src) if e == -1 else e]
+            if not line.strip() or len(line) - len(line.lstrip()) <= indent and not line.lstrip().startswith((".", "?:", "+", ")")):
+                break
+        i += 1
+    return src[m.end():i], i
+
+
+def _split_if(expr: str) -> tuple[str, str] | None:
+    """`if (c) A else B` -> (A, B); None when `expr` is no such expression."""
+    im = re.match(r"if\s*\(", expr)
+    if not im:
+        return None
+    d, i = 1, im.end()
+    while i < len(expr) and d:
+        if expr[i] == '"':
+            i = _skip_string(expr, i)
+            continue
+        d += {"(": 1, ")": -1}.get(expr[i], 0)
+        i += 1
+    rest, k, d = expr[i:].strip(), 0, 0
+    while k < len(rest):
+        if rest[k] == '"':
+            k = _skip_string(rest, k)
+            continue
+        d += {"(": 1, ")": -1, "{": 1, "}": -1}.get(rest[k], 0)
+        if d == 0 and re.match(r"\belse\b", rest[k:]) and (k == 0 or rest[k - 1].isspace()):
+            a, b = rest[:k].strip(), rest[k + 4:].strip()
+            return (a, b) if a and b else None
+        k += 1
+    return None
+
+
+_COMMENT_OR_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def _blank_comments(src: str) -> str:
+    """`src` with comments turned to spaces (offsets and newlines kept); strings are left alone."""
+    if "//" not in src and "/*" not in src:
+        return src
+    return _COMMENT_OR_STRING.sub(
+        lambda m: m.group(0) if m.group(0)[0] == '"' else re.sub(r"[^\n]", " ", m.group(0)), src)
+
+
+_BLANKED: dict[Path, str] = {}
+
+
+def _blanked(path: Path) -> tuple[str, str]:
+    """(raw text, text with comments blanked), read and blanked once per file."""
+    if path in _BLANKED:
+        return _BLANKED[path]
+    raw = path.read_text()
+    out = (raw, _blank_comments(raw))
+    if path in _TREE_SET():
+        _BLANKED[path] = out
+    return out
+
+
+def _parse_helpers(src: str, file: Path | None = None) -> list[dict]:
+    """Every function of a file: its parameters (String ones, and their defaults), receiver, object, body, span,
+    and the calls its body makes. Flow is worked out by `_flow`."""
+    decls = []
+    objs = [(m.group(2) or "", m.end(), 0) for m in OBJECT_HEAD.finditer(src) if m.group(2)]
+    spans = []
+    for name, s, _ in objs:
+        depth, i = 1, s
+        while i < len(src) and depth:
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        spans.append((name, s, i))
+    for m in FUN_HEAD.finditer(src):
+        name = m.group(2)
+        if name in _TESTABLE_FAMILY:
+            continue
+        depth, i = 1, m.end()
+        while i < len(src) and depth:
+            if src[i] == '"':
+                i = _skip_string(src, i)
+                continue
+            depth += {"(": 1, ")": -1}.get(src[i], 0)
+            i += 1
+        params, strs, defaults, req, fn_last = [], set(), {}, [], False
+        for part in _split_params(src[m.end():i - 1]):
+            pm = re.match(r"\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:vararg\s+|noinline\s+|crossinline\s+)?(\w+)\s*:\s*(\S[^=]*?)\s*(?:=\s*(.*))?$",
+                          part, re.S)
+            if pm:
+                params.append(pm.group(1))
+                if pm.group(3) is None and not re.match(r"\s*(?:@\w+(?:\([^)]*\))?\s+)*vararg\b", part):
+                    req.append(pm.group(1))           # no default: a call must give it
+                fn_last = "->" in pm.group(2)
+                if re.match(r"String\??$", pm.group(2).strip()):
+                    strs.add(pm.group(1))
+                    if pm.group(3) is not None:
+                        defaults[pm.group(1)] = pm.group(3).strip()
+        body, end = _fun_body(src, i - 1, m.start())
+        enc = [n for n, s, e in spans if s <= m.start() < e]
+        decls.append({"name": name, "file": file, "params": params, "strs": strs, "defaults": defaults,
+                      "req": req, "fn_last": fn_last, "ext": bool(m.group(1).strip()), "obj": enc[-1] if enc else None,
+                      "span": (m.start(), end), "body": body, "tag": set(), "slot": set(), "tmpl": [],
+                      "calls": None, "unfilled": set(), "filled": set()})
+    return decls
+
+
+def _index(decls: list[dict]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for d in decls:
+        out.setdefault(d["name"], []).append(d)
+    return out
+
+
+def _bind(d: dict, args: list) -> dict | None:
+    """param -> (expression, offset) for the call's arguments against one declaration; None when they do not fit.
+    A positional argument is bound by its ordinal in the list (Kotlin's rule), a named one by its name. A parameter
+    with no default must be given, except a trailing function-type parameter when a lambda follows the call."""
+    params, out = d["params"], {}
+    for i, (name, expr, at) in enumerate(args):
+        if name is None:
+            if i >= len(params):
+                return None
+            out[params[i]] = (expr, at)
+        else:
+            if name not in params:
+                return None
+            out[name] = (expr, at)
+    for q in d["req"]:
+        if q not in out and not (q == params[-1] and d["fn_last"] and getattr(args, "trailing", False)):
+            return None
+    return out
+
+
+_SLOT_ANY = re.compile(r"\$\{([^{}]*)\}|\$([A-Za-z_]\w*)")
+
+
+def _fill(raw: str, values: dict[str, str]) -> tuple[str, set]:
+    """A tag template (as written) with the slots `values` names filled: (the tag, the slots filled). A slot is
+    filled only when it is bare (`$p`, `${p}`) or `${p.lowercase()}` / `${p.uppercase()}`, which apply the
+    transform; any other transformed slot (`${f(p)}`, `${p.take(3)}`) is not a fill and stays a slot. A value that
+    carries a `$x` of its own goes in as `${x}` when a word character follows, so `community_$which` into
+    `${tagPrefix}_note` is `community_${which}_note`, not the slot `$which_note`."""
+    done: set = set()
+
+    def sub(m):
+        inner, tf = m.group(1), ""
+        if inner is None:
+            name = m.group(2)
+        else:
+            mm = re.fullmatch(r"(\w+)(?:\.(lowercase|uppercase)\(\))?", inner.strip())
+            if not mm:
+                return m.group(0)
+            name, tf = mm.group(1), mm.group(2) or ""
+        if name not in values or (tf and "$" in values[name]):
+            return m.group(0)
+        v = values[name]
+        v = v.lower() if tf == "lowercase" else v.upper() if tf == "uppercase" else v
+        if "$" in v and re.match(r"\w", raw[m.end():m.end() + 1]):
+            v = re.sub(r"\$([A-Za-z_]\w*)", r"${\1}", v)
+        done.add(name)
+        return v
+    return _normalise(_SLOT_ANY.sub(sub, raw), None), done
+
+
+def _fill_value(e: str):
+    """The literal an argument expression gives a slot, or None when it is not a plain string."""
+    return e[1:-1] if STRICT_LIT.match(e) or re.fullmatch(r'"[A-Za-z0-9_]*"', e) else None
+
+
+def _fillstate(index: dict[str, list[dict]], only: list[dict] | None = None) -> None:
+    """For each tag template of a declaration: is it filled by every call (a literal for each slot that the
+    declaration's parameters name, or a default for an omitted one) and by at least one thing? `filled` holds the
+    templates that are; `unfilled` the ones some call cannot fill (a local, an expression, an overload the call
+    does not pick alone). A template in `filled` and not in `unfilled` is the function's construction: its fills
+    are the tags, so the template itself is not counted as one."""
+    mine = None if only is None else {id(d) for d in only}
+    every = only if only is not None else [d for decls in index.values() for d in decls]
+    for d in every:
+        d["filled"], d["unfilled"] = set(), set()
+        for t, slots, raw in d["tmpl"]:
+            if all(_fill_value(d["defaults"].get(q, "")) is not None for q in slots):
+                d["filled"].add(t)                    # the defaults fill it by themselves
+    for c in every:
+        for callee, args in c["calls"] or []:
+            if not callee:
+                continue
+            cand = index.get(callee, [])
+            if mine is not None:
+                cand = [x for x in cand if id(x) in mine] or cand       # a file's own function over the tree's
+            fit = [(x, b) for x in cand if x is not c and (b := _bind(x, args)) is not None]
+            for x, b in fit:
+                if not x["tmpl"] or (mine is not None and id(x) not in mine):
+                    continue
+                for t, slots, raw in x["tmpl"]:
+                    ok = len(fit) == 1
+                    for q in slots:
+                        if q in b:
+                            v = _fill_value(b[q][0])
+                            ok = ok and v is not None and q in _fill(raw, {q: v})[1]
+                        else:
+                            ok = ok and _fill_value(x["defaults"].get(q, "")) is not None
+                    (x["filled"] if ok else x["unfilled"]).add(t)
+
+
+def _flow(index: dict[str, list[dict]], only: list[dict] | None = None) -> None:
+    """Mark, in each declaration, the String parameters that are tags (handed whole to a `testable(...)` call, to a
+    tag parameter of another helper, or as either branch of an `if`) and the ones that are slots of a tag
+    template in the body (`"btn_${op}_x"`). Worked to a fixed point; a `tag =` named argument of a call that is
+    neither of the testable family nor a helper (a log tag) is nothing."""
+    names = set(index)
+    mine = None if only is None else {id(d) for d in only}
+    for decls in index.values():
+        for d in decls:
+            if d["calls"] is not None or (mine is not None and id(d) not in mine):
+                continue
+            body, d["calls"] = d["body"], []
+            for m in TAG_OPEN.finditer(body):
+                if m.group(0).lstrip().startswith("tag") and _enclosing_call(body, m.start()) not in _TESTABLE_FAMILY:
+                    continue
+                d["calls"].append(("", _arg_expr(body, m.end(), m.group(0).lstrip().startswith("tag"))))
+            for m in _CALL_RE.finditer(body):
+                if m.group(1) in names and not _DECL_TAIL.search(body[max(0, m.start() - 48):m.start()]):
+                    d["calls"].append((m.group(1), _call_args(body, m.end() - 1)))
+
+    def take(d, expr, as_tag):
+        """One expression in a tag position of declaration `d`; True when it taught us something."""
+        changed = False
+        if expr in d["strs"]:
+            if expr not in d["tag"]:
+                d["tag"].add(expr)
+                changed = True
+            return changed
+        br = _split_if(expr)
+        if br:
+            return take(d, br[0], as_tag) | take(d, br[1], as_tag)
+        if expr.startswith('"') and _skip_string(expr, 0) == len(expr):
+            t = _normalise(expr[1:-1], None)
+            slots = _slots(t) & d["strs"]
+            if slots and TAGCHARS.match(t) and (t, tuple(sorted(slots))) not in [x[:2] for x in d["tmpl"]]:
+                d["tmpl"].append((t, tuple(sorted(slots)), expr[1:-1]))
+                d["slot"] |= slots
+                changed = True
+        return changed
+
+    for _ in range(10):
+        changed = False
+        for decls in index.values():
+            for d in decls:
+                if mine is not None and id(d) not in mine:
+                    continue
+                for callee, args in d["calls"]:
+                    if callee == "":
+                        changed |= take(d, args, True)
+                        continue
+                    cands = [c for c in index[callee] if c is not d]
+                    fit = [(c, b) for c in cands if (b := _bind(c, args)) is not None]
+                    if not fit:
+                        continue
+                    for i, (name, expr, at) in enumerate(args):
+                        if all((name if name is not None else c["params"][i]) in c["tag"] for c, _ in fit):
+                            changed |= take(d, expr, True)
+        if not changed:
+            break
+    _fillstate(index, only)
+
+
+_FULL: dict = {}
+
+
+def _all_helpers(roots=None) -> dict[str, list[dict]]:
+    """Every function of the roots by name (all overloads, tag or not), flow worked once over the whole tree."""
+    key = tuple(str(r) for r in (roots or KOTLIN_ROOTS))
+    if roots is not None:
+        _FULL.pop(key, None)
+    if key not in _FULL:
+        decls = []
+        for f in _tree_files(roots):
+            decls += _parse_helpers(_blanked(f)[1], f)
+        index = _index(decls)
+        _flow(index)
+        _FULL[key] = index
+    return _FULL[key]
+
+
+class _Lookup:
+    """Declarations a call resolves against: the file's own of that name if it has any, else the tree's."""
+
+    def __init__(self, own: dict[str, list[dict]], glob: dict[str, list[dict]]):
+        self.own, self.glob = own, glob
+
+    def get(self, name: str):
+        return self.own.get(name) or self.glob.get(name)
+
+
+def _own_helpers(path: Path, src: str, glob: dict, indexed: bool) -> tuple[_Lookup, list[dict]]:
+    """(lookup, the file's own declarations). A file outside the roots is flowed alone against the tree's, which
+    is at its fixed point and is not touched."""
+    if indexed:
+        by_file = _FULL.get(("byfile", id(glob)))
+        if by_file is None:
+            by_file = {}
+            for ds in glob.values():
+                for d in ds:
+                    by_file.setdefault(d["file"], []).append(d)
+            _FULL[("byfile", id(glob))] = by_file
+        own = by_file.get(path, [])
+        return _Lookup(_index(own), glob), own
+    own = _parse_helpers(src, path)
+    merged = dict(glob)
+    for d in own:
+        merged[d["name"]] = merged.get(d["name"], []) + [d]
+    _flow(merged, only=own)
+    return _Lookup(_index(own), glob), own
+
+
+def _enclosing(decls: list[dict], pos: int) -> dict | None:
+    best = None
+    for d in decls:
+        if d["span"][0] <= pos < d["span"][1] and (best is None or d["span"][0] > best["span"][0]):
+            best = d
+    return best
+
+
+_SCANS: dict[Path, "Scan"] = {}
+_DECL_TAIL = re.compile(r"\b(?:fun|val|var|class|interface)\s+(?:[\w.<>]+\.)?$")
+
+
+def kotlin_tag_refs(path: Path, objects: dict[str, list[dict]] | None = None, helpers: dict | None = None) -> Scan:
+    """What one Kotlin file draws, as far as a scan with `re` can say.
+
+    The literals the scan has always read (`TAG_CALL`, `TAG_ARG`) are read exactly as before. On top of them,
+    at the same positions: `Obj.NAME` of a `const val`, `Obj.fn(x)` of a one-line builder (a `$` template keeps
+    its `$`, as a written literal does), a `tagPrefix` expanded by what its callee draws, and any other
+    `Obj.NAME` of a known object anywhere in the file whose value is tag-shaped (a named argument such as
+    `loadingTag = Obj.X`). A literal, constant, builder or `if` of them passed for a parameter of a helper that
+    is a tag (by name or by position) is a tag at the call; one passed for a parameter that a tag template
+    names (`"btn_${op}_x"`) fills that template; a String default of such a parameter is a tag of the declaring
+    file. A file's own objects and functions take precedence over the tree's; two objects of one name that
+    disagree on a member are reported, not picked between.
+
+    Failing loudly: a reference no object defines, a constant or builder that is not a plain string, a
+    prefix handed to a callee `PREFIX_CALLEES` does not know, and (`unreadable`) an expression in a tag
+    position that is none of a literal, a resolved reference or a local."""
+    cache = objects is None and helpers is None and path in _TREE_SET()
+    if cache and path in _SCANS:
+        return _SCANS[path]
+    raw, src = _blanked(path)
+    glob = _all_objects() if objects is None else objects
+    hglob = _all_helpers() if helpers is None else helpers
+    indexed = path in _TREE_SET() if helpers is None else any(d["file"] == path for ds in hglob.values() for d in ds)
+    hidx, own_decls = _own_helpers(path, src, hglob, indexed)
+    own = _parse_objects(src)
+    unresolved: list[str] = []
+    unreadable: list[str] = []
+    uses: list[str] = []
+    via: set = set()
+    tags: set = set()
+    seen: set = set()          # start offsets of references already read at a tag position
+    lines = [m.start() for m in re.finditer("\n", src)]
+
+    def line_of(p):
+        return bisect.bisect_left(lines, p) + 1
+
+    def not_code(p):
+        """The opener is in a string or a declaration, not a call."""
+        pre = src[src.rfind("\n", 0, p) + 1:p]
+        if pre.count('"') % 2 == 1:
+            return True
+        w = src[max(0, p - 48):p]
+        return ("fun" in w or "val" in w or "var" in w or "class" in w or "interface" in w) and bool(_DECL_TAIL.search(w))
+
+    def cands(objname):
+        return own.get(objname) or glob.get(objname) or []
+
+    def own_all():
+        return [d for ds in own.values() for d in ds]
+
+    def resolve(expr: str, at: int, what: str):
+        """(value | None, kind) for a reference expression; None with a report when it is unreadable."""
+        m = REF_EXPR.match(expr)
+        if not m:
+            return None, "other"
+        qual, name, args = m.group(1), m.group(2), m.group(3)
+        call = "(" in expr[m.start(2):] and expr.rstrip().endswith(")") and args is not None
+        if qual is None and not call and name[:1].islower():
+            return None, "local"
+        if qual is not None and qual.split(".")[0][:1].islower():
+            return None, "local"                  # `it.tag`, `req.id`: a property of a value
+        if qual is None:
+            ds = own_all() or glob.get("", [])
+            ds = ds if _lookup(ds, "fun" if call else "const", name)[0] != "missing" else ds + glob.get("", [])
+            where = f"`{name}`"
+        else:
+            obj = qual.split(".")[-1]
+            ds = cands(obj)
+            where = f"{qual}.{name}"
+            if not ds:
+                unresolved.append(f"line {line_of(at)}: {where}{'(…)' if call else ''} in a {what} position, and no object "
+                                  f"`{obj}` is declared in the Kotlin roots")
+                return None, "reported"
+        st, val = _lookup(ds, "fun" if call else "const", name)
+        if st == "ok":
+            return (val[1] if call else val), "ok"
+        why = {"ambiguous": "is declared twice with different values",
+               "bad": ("is a function that is not a one-line builder whose template interpolates only its own "
+                       "parameters as `$x`, `${x}` or `${f(x)}`") if call else
+                      "is a `const val` that is not one plain string (a `+`, a call, an unknown `$`)",
+               "missing": "is not declared by any such object"}[st]
+        unresolved.append(f"line {line_of(at)}: {where}{'(…)' if call else ''} in a {what} position {why}")
+        return None, "reported"
+
+    def add(t: str, counted: bool = True) -> None:
+        tags.add(t)
+        via.add(t)
+        if counted:
+            uses.append(t)
+
+    def helper_template(t: str, at: int) -> bool:
+        """A template whose every slot is a String parameter of the enclosing function, and that every call of the
+        function fills (`_fillstate`), is that function's construction: its fills are the tags, not the template."""
+        enc, tn = _enclosing(own_decls, at), _normalise(t, None)
+        return bool(enc and tn in enc["filled"] and tn not in enc["unfilled"] and _slots(tn) <= enc["strs"])
+
+    lit_list = [(mm.group(1), mm.start()) for rx in (TAG_CALL, TAG_ARG) for mm in rx.finditer(raw)]
+    own_tmpl, kept_tmpl = set(), set()
+    for t, at in lit_list:
+        (own_tmpl if "$" in t and helper_template(t, at) else kept_tmpl).add(t)
+    own_tmpl -= kept_tmpl
+    lits = {t for t, _ in lit_list} - own_tmpl
+    lit_uses = [t for t, _ in lit_list if t not in own_tmpl]
+    tags |= lits
+
+    def read_expr(expr: str, at: int, add_strict: bool) -> None:
+        """One expression in a tag position: a literal, a resolved reference, a local, or unreadable."""
+        if STRICT_LIT.match(expr):
+            if add_strict and not ("$" in expr and helper_template(expr[1:-1], at)):
+                add(expr[1:-1])                   # at a tag position TAG_CALL / TAG_ARG have read it already
+            return
+        if expr == "null":
+            return
+        br = _split_if(expr)
+        if br:                                    # `if (c) A else B`: both branches are tags, each read as one
+            read_expr(br[0], at, True)
+            read_expr(br[1], at, True)
+            return
+        if expr.startswith('"') and _skip_string(expr, 0) == len(expr):
+            t = _normalise(expr[1:-1], None)
+            if TAGCHARS.match(t) and "$" in t:
+                if helper_template(t, at):
+                    return
+                add(t, counted=False)
+            else:
+                unreadable.append(f"line {line_of(at)}: {expr.split(chr(10))[0][:60]}")
+            return
+        val, kind = resolve(expr, at, "tag")
+        if kind == "ok":
+            seen.add(at)
+            if TAGCHARS.match(val):
+                add(val)
+            else:
+                unresolved.append(f"line {line_of(at)}: `{expr}` resolves to `{val}`, which is not a tag")
+        elif kind == "other":
+            unreadable.append(f"line {line_of(at)}: {expr.split(chr(10))[0][:60]}")
+
+    for m in TAG_OPEN.finditer(src):
+        if not_code(m.start()):
+            continue
+        expr = _arg_expr(src, m.end(), to_eol=m.group(0).lstrip().startswith("tag"))
+        if not expr or re.match(r"\w+\s*=(?!=)", expr):
+            continue                              # a named first argument: the `tag =` opener reads it
+        read_expr(expr, m.end(), False)
+
+    # A helper whose string parameter is a tag, or that names a parameter in a tag template: what a call passes
+    # for it is a tag here.
+    for m in _CALL_RE.finditer(src):
+        decls = hidx.get(m.group(1))
+        if not decls or not_code(m.start()):
+            continue
+        pre = src[max(0, m.start() - 80):m.start()].rstrip()
+        if pre.endswith("."):
+            recv = re.search(r"(\w+)\s*$", pre[:-1])
+            r = recv.group(1) if recv else ""
+            if r != "this":
+                decls = [d for d in decls if d["ext"] or d["obj"] == r]   # `x.f(`: an extension, or a member of object `x`
+        args = _call_args(src, m.end() - 1)
+        fit = [(d, b) for d in decls if (b := _bind(d, args)) is not None]
+        if not fit:
+            continue
+        for i, (name, expr, at) in enumerate(args):
+            if name in ("tag", "tagPrefix") or not expr:
+                continue
+            if all((name if name is not None else d["params"][i]) in d["tag"] for d, _ in fit):
+                read_expr(expr, at, True)
+        if len(fit) == 1 and fit[0][0]["tmpl"]:
+            d, b = fit[0]
+            lit = {p: v for p, (e, _) in b.items() if (v := _fill_value(e)) is not None}
+            for _, _, rawt in d["tmpl"]:
+                tag, done = _fill(rawt, lit)
+                if done:                              # a `tagPrefix` fill is owned by construction: not counted
+                    add(tag, counted="tagPrefix" not in done)
+    # A String default of a tag parameter is a tag of the file that declares it; of a slot parameter, it fills the template.
+    for d in own_decls:
+        for p in d["tag"]:
+            dv = d["defaults"].get(p)
+            if dv and STRICT_LIT.match(dv):
+                add(dv[1:-1])
+        dl = {p: v[1:-1] for p, v in d["defaults"].items() if p in d["slot"] and STRICT_LIT.match(v)}
+        for _, _, rawt in d["tmpl"]:
+            tag, done = _fill(rawt, dl) if dl else ("", set())
+            if done:
+                add(tag, counted="tagPrefix" not in done)
+
+    for m in PREFIX_OPEN.finditer(src):
+        if not_code(m.start()):
+            continue
+        expr = _arg_expr(src, m.end(), to_eol=True)
+        callee = _enclosing_call(src, m.start())
+
+        def prefixes(e: str, at: int) -> list[str]:
+            """The prefixes an expression gives: a literal, a resolved constant, or each branch of an `if`."""
+            br = _split_if(e)
+            if br:
+                a = max(src.find(br[0], at), at)
+                return prefixes(br[0], a) + prefixes(br[1], max(src.find(br[1], a), a))
+            if STRICT_LIT.match(e):
+                return [e[1:-1]]
+            if REF_EXPR.match(e) and not e.startswith('"'):
+                seen.add(at)
+                v, kind = resolve(e, at, "tagPrefix")
+                return [v] if v else []
+            return []                             # a template or an expression: a dynamic prefix, nothing to expand
+        for p in prefixes(expr, m.end()):
+            if not PLAIN_PREFIX.match(p):
+                continue
+            if callee not in PREFIX_CALLEES:
+                unresolved.append(f"line {line_of(m.start())}: tagPrefix `{p}` is handed to `{callee}`, whose tags this "
+                                  "gate does not know; add it to PREFIX_CALLEES from its Kotlin")
+                continue
+            for t in PREFIX_CALLEES[callee]:
+                add(t.replace("{p}", p), counted=False)
+
+    # Second sweep: a known object's tag-shaped member referenced anywhere in this file.
+    for m in re.finditer(r"\b((?:[A-Z]\w*\.)+)([A-Za-z_]\w*)\b(\()?", src):
+        if m.start() in seen or src[:m.start()].rstrip().endswith(("import", "package")):
+            continue
+        objname = m.group(1).rstrip(".").split(".")[-1]
+        if not objname.endswith("Tags"):          # a tag object; a reason id, a setting key or an env name is not a tag
+            continue
+        ds = cands(objname)
+        if not ds:
+            continue
+        st, val = _lookup(ds, "fun" if m.group(3) else "const", m.group(2))
+        if m.group(3) and st == "ok":
+            val = val[1]
+        if st == "ok" and TAGCHARS.match(val) and "_" in val and val[:1].isalpha():
+            # counted by the ratchet only where the argument says it is a tag (`loadingTag = Obj.X`)
+            add(val, counted=bool(re.search(r"\b\w*[Tt]ag\w*\s*=\s*$", src[max(0, m.start() - 60):m.start()])))
+    out = Scan(tags, sorted(set(unresolved)), via - lits, uses, unreadable, lit_uses)
+    if cache:
+        _SCANS[path] = out
+    return out
+
+
+def _TREE_SET() -> set:
+    if "set" not in _FULL:
+        _FULL["set"] = set(_tree_files())
+    return _FULL["set"]
+
+
+def check_prefix_callees(table: dict[str, list[str]] | None = None) -> list[str]:
+    """Each row of PREFIX_CALLEES against the Kotlin of its callee: the tags the callee builds from `tagPrefix`
+    (string literals in its body that name it, calls of an object's builder with it, and what the callees it hands
+    the prefix on to build). A row with a tag the Kotlin does not draw, or the Kotlin with a tag the row lacks, is
+    a problem. A `${...}` that is not a bare name matches any slot."""
+    table = PREFIX_CALLEES if table is None else table
+    index = _all_helpers()
+    objects = _all_objects()
+
+    def built(name: str, seen: frozenset = frozenset()) -> set[str] | None:
+        decls = [d for d in index.get(name, []) if "tagPrefix" in d["params"] or "prefix" in d["params"]]
+        if not decls or name in seen:
+            return None
+        out: set[str] = set()
+        for d in decls[:1]:
+            p = "tagPrefix" if "tagPrefix" in d["params"] else "prefix"
+            body = d["body"]
+            i = 0
+            while i < len(body):                  # string literals, quotes inside `${}` allowed
+                if body[i] != '"':
+                    i += 1
+                    continue
+                j = _skip_string(body, i)
+                lit = body[i + 1:j - 1]
+                i = j
+                if "${" + p + "}" in lit or "$" + p in lit:
+                    t = lit.replace("${" + p + "}", "{p}").replace("$" + p, "{p}")
+                    t = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "$*", t)    # a slot that is no bare name
+                    out.add(t)
+            for m in re.finditer(r"\b([A-Z]\w*)\.(\w+)\(\s*" + p + r"\b[^()]*\)", body):
+                st, val = _lookup(objects.get(m.group(1), []), "fun", m.group(2))
+                if st == "ok":
+                    tmpl = val[1]
+                    first = re.findall(r"\$\{?(\w+)", tmpl)[:1]      # the builder's first parameter is the prefix
+                    out.add(re.sub(r"\$\{?" + first[0] + r"\}?", "{p}", tmpl, count=1) if first else tmpl)
+            for m in _CALL_RE.finditer(body):
+                if m.group(1)[:1].isupper() and any(n == "tagPrefix" and e == p for n, e, _ in _call_args(body, m.end() - 1)):
+                    sub = built(m.group(1), seen | {name})
+                    if sub:
+                        out |= sub
+        return out
+
+    problems = []
+    for name, row in table.items():
+        want = built(name)
+        if want is None:
+            problems.append(f"PREFIX_CALLEES row `{name}`: no function of that name takes a `tagPrefix` in the Kotlin roots")
+            continue
+        norm = lambda t: re.sub(r"_fact_[123]$", "_fact_$*", t)
+        have = {norm(t) for t in row}
+        want = {norm(t) for t in want}
+
+        def matches(t: str, pats: set[str]) -> bool:
+            return any(re.fullmatch(re.escape(q).replace(re.escape("$*"), r"\$\w+"), t) or t == q for q in pats) or \
+                any(re.fullmatch(re.escape(t).replace(re.escape("$*"), r"\$\w+"), q) for q in pats)
+        extra = sorted(t for t in have if not matches(t, want))
+        lack = sorted(t for t in want if not matches(t, have))
+        if extra or lack:
+            problems.append(f"PREFIX_CALLEES row `{name}` has drifted from its Kotlin: row-only {extra}, Kotlin-only {lack}")
+    return problems
+
+
+def kotlin_literals(path: Path) -> set[str]:
+    return kotlin_tag_refs(path).tags
 
 
 DRAFT_FENCE = re.compile(r"^```yaml csd5-draft(?::[a-z_]+)?[ \t]*\n(.*?)^```", re.S | re.M)
@@ -1436,6 +3613,33 @@ def draft_ids(path: Path) -> set[str]:
     return {i for body in DRAFT_FENCE.findall(path.read_text()) for i in DRAFT_ID.findall(body)}
 
 
+def mine_tags(m: "Model", tags) -> set[str]:
+    """The tags that carry the card's surface word: the ones the card is asked to account for."""
+    return {t for t in tags if f"_{m.surface}_" in f"_{t}_" or t.split("_", 1)[-1].startswith(m.surface + "_")}
+
+
+def unclaimed_by_file(models: list) -> dict[str, list[str]]:
+    """Per Kotlin file some card names, the tags it draws that no card accounts for (not in any card's derived
+    tags or `was:`) and that carry no card's surface word, which the card would be asked for. A card is not
+    demanded these; their count per file may only fall."""
+    claimed: set[str] = set()
+    named: dict[str, list] = {}
+    for m in models:
+        claimed |= set(m.all_tags()) | {o for o, _ in m.was_map()}
+        for rel in m.kotlin:
+            named.setdefault(rel, []).append(m)
+    out = {}
+    for rel, ms in sorted(named.items()):
+        f = ROOT / rel
+        if not f.exists():
+            continue
+        tags = kotlin_tag_refs(f).tags
+        left = sorted(tags - claimed - set().union(*(mine_tags(m, tags) for m in ms)))
+        if left:
+            out[rel] = left
+    return out
+
+
 def check_kotlin(m: Model, drafted: set[str] | None = None) -> list[str]:
     problems = []
     if not m.kotlin:
@@ -1446,11 +3650,14 @@ def check_kotlin(m: Model, drafted: set[str] | None = None) -> list[str]:
         if not f.exists():
             problems.append(f"{m.card}: csd:view names `{rel}`, which does not exist")
             continue
-        found = kotlin_literals(f)
+        scan = kotlin_tag_refs(f)
+        found = scan.tags
+        for u in scan.unresolved:
+            problems.append(f"{m.card}: `{rel}` {u}")
         if not found:
             problems.append(f"{m.card}: no tag literal parsed from `{rel}`; the scan is broken or the file has none")
         literals |= found
-    mine = {t for t in literals if f"_{m.surface}_" in f"_{t}_" or t.split("_", 1)[-1].startswith(m.surface + "_")}
+    mine = mine_tags(m, literals)
     olds = {old for old, _ in m.was_map()}
     derived = set(m.all_tags())
     for t in sorted(mine - olds - derived):
@@ -1464,26 +3671,46 @@ def check_kotlin(m: Model, drafted: set[str] | None = None) -> list[str]:
     return problems
 
 
-def scan_prefixes(reg: dict) -> dict[str, int]:
-    """Tag literals in the client's Kotlin whose first word no primitive owns."""
+def _tree_scans(roots=None) -> dict[Path, "Scan"]:
+    """One scan per Kotlin file of the roots, each computed once (the default roots share the module cache)."""
+    if roots is None:
+        return {f: kotlin_tag_refs(f) for f in _tree_files()}
+    objects, helpers = _all_objects(roots), _all_helpers(roots)
+    return {f: kotlin_tag_refs(f, objects, helpers) for f in _tree_files(roots)}
+
+
+def scan_prefixes(reg: dict, roots=None) -> dict[str, int]:
+    """Tags in the client's Kotlin whose first word no primitive owns, one per use site: a written literal, or a
+    constant or one-line builder at a tag position (the constants were invisible to this count until a card
+    needed them; a tag moved into a `const val` must not fall out of the ratchet). A `tagPrefix` expansion is
+    owned by construction and is not counted."""
     owned = set(reg["shell_prefixes"])
     for prim in reg["primitives"].values():
         owned |= set(prim["prefixes"])
     counts: dict[str, int] = {}
     files = 0
-    for root in KOTLIN_ROOTS:
-        for f in root.rglob("*.kt") if root.exists() else []:
-            if "/build/" in str(f) or "Test/" in str(f):
-                continue
-            files += 1
-            src = f.read_text()
-            for tag in TAG_CALL.findall(src) + TAG_ARG.findall(src):
-                first = re.split(r"[_$.{]", tag, maxsplit=1)[0]
-                if first and first not in owned:
-                    counts[first] = counts.get(first, 0) + 1
+    scans = _tree_scans(roots)
+    for f, scan in scans.items():
+        files += 1
+        for tag in scan.lits + scan.uses:
+            first = re.split(r"[_$.{]", tag, maxsplit=1)[0]
+            if first and first not in owned:
+                counts[first] = counts.get(first, 0) + 1
     if files and not counts:
         raise CardError("prefix scan: Kotlin files were read and no unowned tag was found; the scan is broken")
     return dict(sorted(counts.items()))
+
+
+def scan_unreadable(roots=None) -> dict[str, list[str]]:
+    """Per Kotlin file, the expressions in a tag position that are none of a literal, a resolved reference or a
+    local (`T.A + "_x"`, an `if`, a literal with `${a ?: "b"}`). The gate cannot say what tag they draw; the
+    count of them may only fall."""
+    out = {}
+    for f, scan in _tree_scans(roots).items():
+        bad = scan.unreadable
+        if bad:
+            out[str(f.relative_to(ROOT)) if f.is_relative_to(ROOT) else str(f)] = bad
+    return dict(sorted(out.items()))
 
 
 # ─── TLA+ ────────────────────────────────────────────────────────────────────
@@ -1502,7 +3729,7 @@ class Tla:
 
     def __init__(self, m: Model, ex: Explorer):
         self.m, self.ex = m, ex
-        self.name = m.card.replace("-", "")
+        self.name = m.tla_name or m.card.replace("-", "")
 
     def g(self, tree, s="s", carry_as=None) -> str:
         kind = tree[0]
@@ -1581,6 +3808,8 @@ class Tla:
         if kind == "toggle":
             self.used.add(("toggle", arg))
             return f"Toggle_{arg}({s})"
+        if kind == "ask" and arg in self.m.collapsed_reads():
+            return s                      # a read nothing observes keeps no status
         if kind == "ask":
             self.used.add(("ask", arg))
             return f"Ask_{arg}({s})"
@@ -1609,8 +3838,8 @@ class Tla:
                     self.used.add(("drop", e["call"]))
                     self.used.add(("call", e["call"]))
                     bad, good = f"Drop_{e['call']}({s})", f"Call_{e['call']}({s})"
-                parts = [self.seq(list(e.get("on_fail") or []) + rest, bad),
-                         self.seq(list(e.get("on_ok") or []) + rest, good)]
+                oks = list((e.get("_ok_kinds") or {"": e.get("on_ok") or []}).values())
+                parts = [self.seq(list(e.get("on_fail") or []) + rest, bad)] + [self.seq(list(o) + rest, good) for o in oks]
                 if "on_refused" in e:
                     parts.append(self.seq(list(e["on_refused"] or []) + rest, bad))
                 return "(" + " \\cup ".join(parts) + ")"
@@ -1637,10 +3866,13 @@ class Tla:
         body: list[str] = []
         # reads answered by the node
         for r, rb in m.reads.items():
+            if r in m.collapsed_reads():
+                continue
             carries = list(rb.get("carries") or {})
             fields = ", ".join(f"{c} : {_set(m.domain[f'{r}.{c}'])}" for c in carries)
             where = " /\\ ".join(self.g(w, "s", carry_as="a") for w in rb["_where"]) or "TRUE"
-            body.append(f"Answers_{r} == {{a \\in [{fields}] : {where}}}")
+            # a read that carries nothing is answered one way: `[]` is no record type in TLA+
+            body.append(f"Answers_{r} == {{a \\in [{fields}] : {where}}}" if carries else f"Answers_{r} == {{0}}")
             sets = ", ".join([f'!.{self.f(r)} = "ok"'] + [f"!.{self.f(f'{r}.{c}')} = a.{c}" for c in carries])
             body.append(
                 f"Answer_{r} ==\n"
@@ -1651,8 +3883,9 @@ class Tla:
         # writes in flight ended by the node
         for w in m.flights:
             br = m.branches[w]
-            ends = [self.seq(br.get("on_fail"), f'[st EXCEPT !.{self.f(w)} = "failed"]'),
-                    self.seq(br.get("on_ok"), f'[st EXCEPT !.{self.f(w)} = "done"]')]
+            ends = [self.seq(br.get("on_fail"), f'[st EXCEPT !.{self.f(w)} = "failed"]')]
+            ends += [self.seq(o, f'[st EXCEPT !.{self.f(w)} = "done"]')
+                     for o in (br.get("_ok_kinds") or {"": br.get("on_ok")}).values()]
             if "on_refused" in br:
                 ends.append(self.seq(br["on_refused"], f'[st EXCEPT !.{self.f(w)} = "done"]'))
             body.append(f"Outcome_{w} ==\n    /\\ st.{self.f(w)} = \"pending\"\n    /\\ "
@@ -1824,12 +4057,14 @@ class Tla:
         fields = []
         binders = []
         for n in m.slots:
-            if m.kind[n] == "context":
+            if m.kind[n] == "context" or n in m.takes:
                 fields.append(f"{self.f(n)} |-> {n}0")
                 binders.append(f"{n}0 \\in {_set(m.domain[n])}")
             else:
                 fields.append(f"{self.f(n)} |-> {_q(m.init[n])}")
         rec = "[" + ",\n         ".join(fields) + "]"
+        if m.takes:                         # a handed-over local that lives only in part of the screen starts normalized
+            rec = f"Norm({rec})"
         init = (f"Init == st \\in {{\n        {rec} :\n        " + ", ".join(binders) + "}"
                 if binders else f"Init == st =\n        {rec}")
 
@@ -1880,9 +4115,18 @@ def check_card(path: Path, reg: dict, verbose=False):
     """(problems, model, explorer, state count)."""
     card = path.name[:7]
     m = Model(card, read_blocks(path), reg)
+    if m.parts_decl is not None:
+        m.outcome_missing = m.outcome_check()
+        problems = list(m.problems) + check_parts(m)
+        if any(p.startswith("Parts") for p in problems):
+            return problems, m, None, 0               # the split is not sound, so nothing explored in parts counts
+        more, runs = explore_parts(m)
+        total, _, _ = parts_summary(runs)
+        return problems + more, m, runs[0][2], total
+    m.outcome_missing = m.outcome_check()
     ex = Explorer(m)
     n = ex.explore()
-    problems = list(m.problems)
+    problems = list(m.problems) + m.collapse_problems()
     for msg, s in ex.violations.items():
         steps = ex.trace(s)
         problems.append(msg + "\n      reached by: " + (" -> ".join(steps) if steps else "(the first state)"))
@@ -1906,7 +4150,7 @@ def join_export(m: "Model", n: int) -> str:
         return {slot or "root": tag for slot, tag in m.tags(inst)}
 
     def issues(effs):
-        return sorted({str(next(v for k, v in e.items() if k not in BRANCHES))
+        return sorted({str(next(v for k, v in e.items() if k not in NOT_THE_THING))
                        for e in m._walk(effs) if _kind(e) == "issue"})
 
     def opens(effs):
@@ -1954,7 +4198,8 @@ def join_export(m: "Model", n: int) -> str:
             "family": (row or {}).get("family"),
             "verb": (row or {}).get("verb"),
             "scope": scope(row["scope"]) if row and "scope" in row else None,
-            "confirm": w.get("confirm"),
+            "confirm": w.get("confirm") is True or w.get("confirm") in CONFIRM_MODES,
+            "confirm_mode": w.get("confirm") if w.get("confirm") in CONFIRM_MODES else ("sheet" if w.get("confirm") else "none"),
             "sends": list(w.get("sends") or []),
             "adds": list(w.get("adds") or []),
             "previewed_by": prev,
@@ -1968,6 +4213,8 @@ def join_export(m: "Model", n: int) -> str:
             writes[name]["stage"] = w["stage"]
         if w.get("observed_by") is not None:
             writes[name]["observed_by"] = str(w["observed_by"])
+        if w.get("via") is not None:
+            writes[name]["via"] = via_export(w["via"])
         if name in m.flights:
             writes[name]["in_flight"] = True
             stop = m.stops.get(name)
@@ -2007,13 +4254,18 @@ def join_export(m: "Model", n: int) -> str:
         "card": m.card,
         "surface": m.surface,
         "registry_draft": m.reg.get("_meta", {}).get("draft"),
-        "distinct_states": n,
+        **({"sum_of_part_states": n,
+            "distinct_states": None,           # a split card's reachable states are not computed; only each part's
+            "parts": {pid: pn for pid, _, _, pn in m.parts_run},
+            "crossings": sorted(parse_parts(m)[1])} if m.parts_run else {"distinct_states": n}),
         "context": list(m.context),
         "locals": {k: {"type": v["type"], **({"values": [str(x) for x in v["values"]]} if v.get("values") else {}),
                        "lives_while": v.get("lives_while")} for k, v in m.locals.items()},
         "reads": {k: {"of": list(v.get("of") or []),
                       "carries": {c: dict(cb) for c, cb in (v.get("carries") or {}).items()},
-                      "where": list(v.get("where") or [])} for k, v in m.reads.items()},
+                      "where": list(v.get("where") or []),
+                      **({"tracked": False} if k in m.collapsed_reads() else {}),
+                      **({"via": via_export(v["via"])} if v.get("via") not in (None, "none") else {})} for k, v in m.reads.items()},
         "previews": {k: {"covers": list(v.get("covers") or []), "lives_while": v.get("lives_while")}
                      for k, v in m.previews.items()},
         "defs": dict(m.defs_src),
@@ -2025,6 +4277,13 @@ def join_export(m: "Model", n: int) -> str:
 
 def generated(m: "Model", ex: "Explorer", n: int) -> list[tuple[str, str]]:
     """(file name, contents) of everything a card generates under formal/csd5/."""
+    if m.parts_run:
+        files = []
+        for pid, pm, pex, pn in m.parts_run:
+            t = Tla(pm, pex)
+            tla, cfg = t.module(pn)
+            files += [(f"{t.name}.tla", tla), (f"{t.name}.cfg", cfg)]
+        return files + [(f"{m.card.replace('-', '')}.join.json", join_export(m, n))]
     t = Tla(m, ex)
     tla, cfg = t.module(n)
     return [(f"{t.name}.tla", tla), (f"{t.name}.cfg", cfg), (f"{t.name}.join.json", join_export(m, n))]
@@ -2076,7 +4335,12 @@ def run_tlc(jar: Path, formal: Path, name: str) -> tuple[int | None, list[str], 
 
 def tlc_agrees(jar: Path, m: "Model", n: int, formal: Path) -> list[str]:
     """TLC closes the committed module with no violation and the explorer's state count."""
-    name = m.card.replace("-", "")
+    if m.parts_run:
+        out = []
+        for pid, pm, _, pn in m.parts_run:
+            out += tlc_agrees(jar, pm, pn, formal)
+        return out
+    name = m.tla_name or m.card.replace("-", "")
     distinct, violated, tail = run_tlc(jar, formal, name)
     if violated:
         return [f"TLC {m.card}: {name}.tla violates {', '.join(violated)}"]
@@ -2089,9 +4353,76 @@ def tlc_agrees(jar: Path, m: "Model", n: int, formal: Path) -> list[str]:
     return []
 
 
-def ratchet(unowned: dict[str, int], debts: dict[str, list[str]], baseline: dict) -> list[str]:
-    """Both recorded counts may only fall."""
+BASELINE_META = (
+    "Recorded by packaging/check_csd5.py --write-baseline from a clean checkout of the commit that is measured. "
+    "Nothing in it may grow. `unowned_prefixes` is tags in the client's Kotlin, one per use site, whose first word no "
+    "primitive owns (a `tagPrefix` expansion and a helper's own filled template are not counted). `undrawn_reasons` is "
+    "Actions that can be disabled and draw no reason (L5); --write-baseline keeps it as recorded unless --debts. "
+    "`unreadable_tags` is, per file, the expressions in a tag position the gate cannot read (a count). "
+    "`inputs_without_via` is, per card, the NAMES of the reads and writes with no `via:`. `unclaimed_tags` is, per "
+    "Kotlin file some card names, the NAMES of the tags it draws that no card accounts for and that carry no card's "
+    "surface word. `writes_without_outcomes` is, per card, the NAMES of the writes that do not declare applied, refused "
+    "and unknown outcomes (L3). Names, not counts, so one cannot be swapped for another.")
+
+
+def build_baseline(old: dict, unowned, debts, unreadable, via_missing, unclaimed, with_debts: bool,
+                   outcomes: dict | None = None) -> tuple[dict, list[str]]:
+    """(the new record, one line per entry that rises against the old one). Debts are kept as recorded unless asked."""
+    new = {"_meta": BASELINE_META, "unowned_prefixes": dict(unowned),
+           "undrawn_reasons": dict(debts) if with_debts else dict(old.get("undrawn_reasons", {})),
+           "unreadable_tags": {f: len(v) for f, v in unreadable.items()},
+           "inputs_without_via": {c: sorted(v) for c, v in via_missing.items()},
+           "unclaimed_tags": {f: sorted(v) for f, v in unclaimed.items()},
+           "writes_without_outcomes": {c: sorted(v) for c, v in (outcomes or {}).items() if v}}
+    rises = []
+    for key in ("unowned_prefixes", "unreadable_tags", "inputs_without_via", "unclaimed_tags", "undrawn_reasons",
+                "writes_without_outcomes"):
+        o, n = old.get(key, {}), new[key]
+        for k in sorted(set(o) | set(n)):
+            a, b = o.get(k, []), n.get(k, [])
+            if isinstance(a, list) and isinstance(b, list):
+                added = sorted(set(b) - set(a))
+                if added:
+                    rises.append(f"RISE {key} {k}: {len(a)} -> {len(b)}, new: {', '.join(added[:4])}"
+                                 + (f" (+{len(added) - 4} more)" if len(added) > 4 else ""))
+            else:
+                x, y = (len(a) if isinstance(a, list) else a or 0), (len(b) if isinstance(b, list) else b or 0)
+                if y > x:
+                    rises.append(f"RISE {key} {k}: {x} -> {y}")
+    return new, rises
+
+
+def ratchet(unowned: dict[str, int], debts: dict[str, list[str]], baseline: dict,
+            unreadable: dict[str, list[str]] | None = None,
+            via_missing: dict[str, list[str]] | None = None,
+            unclaimed: dict[str, list[str]] | None = None) -> list[str]:
+    """Nothing recorded may grow. `unclaimed_tags` and `inputs_without_via` record the NAMES, so a swap of one for
+    another is a failure; the others are counts. Something the baseline does not hold at all is a failure, not a pass."""
     out = []
+    for key, got, what, kind in (("inputs_without_via", via_missing, "reads and writes with no `via:`", "has no `via:`"),
+                                 ("unclaimed_tags", unclaimed, "tags no card accounts for", "is unclaimed")):
+        if got is None:
+            continue
+        recorded = baseline.get(key)
+        if recorded is None:
+            out.append(f"L1 ratchet: baseline.json records no `{key}` ({what}); record it from a clean checkout "
+                       "with --write-baseline")
+            continue
+        counts = sorted(k for k, v in recorded.items() if not isinstance(v, list))
+        if counts:
+            out.append(f"L1 ratchet: baseline.json records a count for `{key}` of {counts[0]}; a count lets one name "
+                       "be swapped for another, so record the names with --write-baseline")
+            continue
+        for k, names in got.items():
+            new = sorted(set(names) - set(recorded.get(k, [])))
+            if new:
+                out.append(f"L1 ratchet: {k}: `{new[0]}` {kind} and the baseline does not list it"
+                           + (f" (and {len(new) - 1} more)" if len(new) > 1 else ""))
+    for f, bad in (unreadable or {}).items():
+        was = baseline.get("unreadable_tags", {}).get(f, 0)
+        if len(bad) > was:
+            out.append(f"L1 ratchet: {f} has {len(bad)} expression(s) in a tag position the gate cannot read "
+                       f"(baseline {was}); first: {bad[0]}")
     base = baseline.get("unowned_prefixes", {})
     for p, n in unowned.items():
         if p not in base:
@@ -2105,19 +4436,307 @@ def ratchet(unowned: dict[str, int], debts: dict[str, list[str]], baseline: dict
     return out
 
 
+def outcome_ratchet(missing: dict[str, dict[str, str]], baseline: dict) -> list[str]:
+    """Writes that do not declare applied, refused and unknown outcomes, by card and NAME. A card the baseline does
+    not list may carry none; a name the baseline does not list fails, so one cannot be swapped for another."""
+    key = "writes_without_outcomes"
+    recorded = baseline.get(key)
+    if recorded is None:
+        return [f"L3 ratchet: baseline.json records no `{key}` (writes that do not declare applied, refused and "
+                "unknown outcomes); record it from a clean checkout with --write-baseline"]
+    out = []
+    for card, bad in missing.items():
+        for name, why in sorted(bad.items()):
+            if name not in recorded.get(card, []):
+                out.append(f"L3 {card}: write `{name}` {why}")
+    return out
+
+
 def csd5_cards() -> list[Path]:
     return [p for p in sorted(CARDS.glob("CSD-*.md")) if is_csd5(p)]
 
 
-def gate(args) -> int:
+CASES_FILE = ROOT / "packaging/csd5/cases.json"
+#: A local counts as an outcome of a step when it is named `result` or `*_result`; a carried enum counts when
+#: it holds one of these. Every case is (member, outcome value); `none` is "not asked", never a case.
+CASE_VOCAB = frozenset({"refused", "failed", "not_served", "not_here", "done", "recorded", "applied", "offered"})
+CASE_ORDER = "locals, then reads (ok, failed), then carried enums, then writes (done, refused, failed)"
+
+
+def _drawn_when(m: "Model", member: str, value: str) -> list[str]:
+    """Tags of every instance whose `present:` / `shown:` names `member` equal to (or `in` a list holding) `value`.
+    SYNTACTIC: a guard's text is searched, not evaluated, so it over-approximates a case's drawn set."""
+    rx = re.compile(rf"\b{re.escape(member)}\s*(?:=|in\s*\[[^\]]*?)\s*\b{re.escape(value)}\b|"
+                    rf"\b{re.escape(member)}\s+in\s*\[[^\]]*\b{re.escape(value)}\b")
+    tags = []
+    for inst in m.instances:
+        if any(isinstance(inst.get(k), str) and rx.search(inst[k]) for k in ("present", "shown")):
+            tags += [t for _, t in m.tags(inst)]
+    return sorted(set(tags))
+
+
+def derive_cases(m: "Model") -> list[dict]:
+    """One case per (read or write member, outcome value) the card declares. Deterministic: members in
+    declaration order, in the order CASE_ORDER names. `reasons: [ids]` on a member adds one case per id under its
+    `refused` value (`member=refused:id`); no card lists any today, and the case id says so by its absence."""
+    out: list[dict] = []
+    seen: set[str] = set()
+
+    def add(member, kind, outcome, confirm, reasons=None):
+        for oc in [outcome] + [f"{outcome}:{r}" for r in (reasons or []) if outcome == "refused"]:
+            cid = f"{m.card} {member}={oc}"
+            if cid in seen:
+                raise CardError(f"{m.card}: case id `{cid}` is declared twice")
+            seen.add(cid)
+            out.append({"id": cid, "card": m.card, "member": member, "kind": kind, "outcome": oc,
+                        "confirm_before": confirm, "view_tags": _drawn_when(m, member, outcome)})
+
+    for name, body in m.locals.items():
+        if body.get("type") == "enum" and (name == "result" or name.endswith("_result")):
+            stem = name[: -len("_result")] if name.endswith("_result") else ""
+            w = m.writes.get(stem)
+            for v in [str(x) for x in body.get("values") or []]:
+                if v != "none":
+                    add(name, "write", v, (w or {}).get("confirm") if w else None, body.get("reasons"))
+    for name in m.reads:
+        for v in ("ok", "failed"):
+            add(name, "read", v, False)
+    for name, body in m.reads.items():
+        for carry, cb in (body.get("carries") or {}).items():
+            vals = [str(x) for x in (cb or {}).get("values") or []]
+            if (cb or {}).get("type") == "enum" and CASE_VOCAB & set(vals):
+                for v in vals:
+                    if v != "none":
+                        add(f"{name}.{carry}", "read", v, False, (cb or {}).get("reasons"))
+    taken = set(m.reads) | set(m.locals)
+    for name, w in m.writes.items():
+        # a write that shares its name with a read or a local is `write.<name>`: the member part of an id is unique
+        member = f"write.{name}" if name in taken else name
+        # a write that declares the kinds of its answer has one `done:<kind>` case per kind, in place of `done`
+        for v in [f"done:{k}" for k in w["answers"]] if w.get("answers") else ["done"]:
+            add(member, "write", v, w.get("confirm"), w.get("reasons"))
+        for v in ("refused", "failed"):
+            add(member, "write", v, w.get("confirm"), w.get("reasons"))
+    cb = (m.blocks.get("inputs") or {}).get("cited_by") or {}
+    if cb:
+        # A completion chain several wizards hand off to: every case exists once per citing card, with the context
+        # that card cites it with in the id, so each wizard's day-one coverage counts its own.
+        expanded = []
+        for c in out:
+            for wiz, ctxs in sorted(cb.items()):
+                for ctx in cited_valuations(ctxs):
+                    tag = ",".join(f"{k}={str(v).lower()}" for k, v in sorted(ctx.items()))
+                    expanded.append({**c, "id": f"{c['id']} @{wiz}({tag})", "for_card": wiz, "context": dict(ctx)})
+        out = expanded
+    return out
+
+
+def cases_document() -> dict:
     reg = load_registry()
-    problems = check_registry_pin() + check_registry(reg)
+    cards, problems = {}, []
+    for path in csd5_cards():
+        m, why = load_model(path, reg)
+        if m is None:
+            problems.append(why)
+            continue
+        cards[m.card] = derive_cases(m)
+    if problems:
+        raise CardError("cases: a gated card does not load: " + "; ".join(problems))
+    flat = [c for card in sorted(cards) for c in cards[card]]
+    return {"_note": "Generated by `check_csd5.py --cases packaging/csd5/cases.json`; check with --cases-check. One case per "
+                     "(member, outcome) a CSD/5 card declares (see FSD/CSD5.md). `view_tags` is syntactic (a `present:`/`shown:` "
+                     "guard naming member=value), so it may over-approximate and is empty where no guard names the outcome. "
+                     "`confirm_before` is the write's `confirm:` (null where the member is not tied to one write).",
+            "order": CASE_ORDER, "counts": {c: len(v) for c, v in sorted(cards.items())}, "cases": flat}
+
+
+def write_cases(out: Path) -> int:
+    try:
+        doc = cases_document()
+    except CardError as e:
+        print(f"FAIL cases: {e}")
+        return 1
+    doc = doc
+    out.write_text(json.dumps(doc, indent=1) + "\n")
+    print(f"cases: {len(doc['cases'])} case(s) on {len(doc['counts'])} card(s) -> {out}")
+    return 0
+
+
+def check_cases() -> int:
+    try:
+        doc = cases_document()
+    except CardError as e:
+        print(f"FAIL cases: {e}")
+        return 1
+    want = json.dumps(doc, indent=1) + "\n"
+    if not CASES_FILE.exists() or CASES_FILE.read_text() != want:
+        have = json.loads(CASES_FILE.read_text()) if CASES_FILE.exists() else {"cases": []}
+        a, b = {c["id"] for c in have.get("cases", [])}, {c["id"] for c in doc["cases"]}
+        print(f"FAIL cases: {CASES_FILE.relative_to(ROOT)} is not what the cards generate "
+              f"(+{len(b - a)} new, -{len(a - b)} gone, rest of the drift in tags/confirm). "
+              f"Run: python3 packaging/check_csd5.py --cases packaging/csd5/cases.json")
+        return 1
+    print(f"cases: ok ({len(doc['cases'])} cases on {len(doc['counts'])} cards)")
+    return 0
+
+#: card id -> held writes that live in ANOTHER card but are asked on this one: (owner card, write, confirmed_at).
+EXT_HELD: dict[str, list] = {}
+
+
+def _domain_of(inp: dict, name: str):
+    b = (inp.get("local") or {}).get(name)
+    if b is None:
+        return None
+    return (b.get("type"), tuple(str(v) for v in b.get("values") or []))
+
+
+def cited_valuations(ctx) -> list[dict]:
+    """`cited_by` names a card with one valuation of its context, or a list of them."""
+    if ctx is None:
+        return []
+    return [dict(c or {}) for c in (ctx if isinstance(ctx, list) else [ctx])]
+
+
+def handoff_valuations(ho: dict, own_context: list[str], reg_ctx: dict) -> tuple[list[dict], list[str]]:
+    """The valuations a wizard hands off at: a literal `{mode: agent}`, a list of them, or `{mode: mode}` (its own
+    `mode` passed through, one valuation per value the registry gives it). Returns (valuations, problems)."""
+    ctx = ho.get("context") or {}
+    probs: list[str] = []
+    if isinstance(ctx, dict) and ctx and all(isinstance(v, str) and v == k for k, v in ctx.items()):
+        out = [{}]
+        for k in ctx:
+            if k not in own_context:
+                probs.append(f"`hands_off.context` passes `{k}` through, and the wizard has no context key `{k}`")
+                continue
+            out = [{**o, k: v} for o in out for v in reg_ctx.get(k, [])]
+        return out, probs
+    return cited_valuations(ctx), probs
+
+
+def composition_problems(blocks_by_card: dict[str, dict], reg: dict) -> list[str]:
+    """The hand-off between a wizard card and the shared completion card (CSD-147): the interface is declared on both
+    sides and must agree. A wizard says `hands_off: {card, context, passes: [locals]}`; the chain card says
+    `takes: [locals]` and `cited_by: {<wizard>: {<context key>: value}}`. The chain is explored for every valuation of
+    what it takes, and a hand-off is one such valuation, so what holds in the chain holds for each citing wizard.
+    Fails when: a hand-off names a card that is not gated or does not cite it back with the same context; a context key
+    or value is not the registry's; `passes` and `takes` differ, or a passed local is not a local of the wizard or has
+    another type or values than the chain's; the chain cites a wizard that does not hand off to it; a held write's
+    `confirmed_at.card` is not a card that passes its local, or lacks the asking instance, its cost or its off text.
+    Not checked: that a passed local is final at hand-off (nothing changes it after the hand-off act)."""
+    out: list[str] = []
+    ctxdom = reg.get("context", {})
+
+    def inp(c):
+        return (blocks_by_card.get(c) or {}).get("inputs") or {}
+
+    for card, blocks in sorted(blocks_by_card.items()):
+        i = blocks.get("inputs") or {}
+        ho = i.get("hands_off")
+        if ho is not None:
+            tgt = ho.get("card") if isinstance(ho, dict) else None
+            if tgt not in blocks_by_card:
+                out.append(f"Compose {card}: `hands_off.card` `{tgt}` is not a gated card")
+                continue
+            ti = inp(tgt)
+            cited = (ti.get("cited_by") or {}).get(card)
+            handed, hprobs = handoff_valuations(ho, list(i.get("context") or []), ctxdom)
+            out += [f"Compose {card}: {x}" for x in hprobs]
+            key = lambda ds: sorted(sorted((k, str(v).lower()) for k, v in d.items()) for d in ds)
+            if cited is None:
+                out.append(f"Compose {card}: hands off to {tgt}, whose `cited_by` does not name {card}")
+            elif key(handed) != key(cited_valuations(cited)):
+                out.append(f"Compose {card}: its hand-off context {ho.get('context')} is not the {cited} that {tgt} cites it with")
+            for d in handed:
+                for k, v in d.items():
+                    if k not in ctxdom or str(v).lower() not in [str(x).lower() for x in ctxdom[k]]:
+                        out.append(f"Compose {card}: hand-off context `{k}: {v}` is not a registry context key and value")
+            passes, takes = set(ho.get("passes") or []), set(ti.get("takes") or [])
+            if not passes:
+                out.append(f"Compose {card}: `hands_off.passes` is empty; a hand-off that passes nothing is not a hand-off")
+            if passes != takes:
+                out.append(f"Compose {card} -> {tgt}: passes {sorted(passes - takes)} that {tgt} does not take, and does not pass "
+                           f"{sorted(takes - passes)} that it takes")
+            for n in sorted(passes & takes):
+                a, b = _domain_of(i, n), _domain_of(ti, n)
+                if a is None:
+                    out.append(f"Compose {card}: passes `{n}`, which is not one of its locals")
+                elif b is None:
+                    out.append(f"Compose {tgt}: takes `{n}`, which is not one of its locals")
+                elif a != b:
+                    out.append(f"Compose {card} -> {tgt}: `{n}` is {a} here and {b} there; the domains must be equal")
+        for w, wd in ((i.get("writes") or {}).items()):
+            ca = (wd or {}).get("confirmed_at") or {}
+            if (wd or {}).get("confirm") == "held" and ca.get("card"):
+                oc = ca["card"]
+                oi = inp(oc)
+                ho2 = oi.get("hands_off") or {}
+                if oc not in blocks_by_card or ho2.get("card") != card or ca.get("local") not in (ho2.get("passes") or []):
+                    out.append(f"Compose {card}: held write `{w}` is asked on {oc}, which does not hand off `{ca.get('local')}` to {card}")
+                    continue
+                insts = {x.get("id"): x for x in ((blocks_by_card[oc].get("view") or {}).get("instances") or [])
+                         + ((blocks_by_card[oc].get("acts") or {}).get("acts") or [])}
+                for key, ref in (("instance", ca.get("instance")), ("cost", ca.get("cost")),
+                                 ("off_text", (ca.get("preselected") or {}).get("off_text"))):
+                    if key == "off_text" and ref is None:
+                        continue
+                    if ref not in insts:
+                        out.append(f"Compose {card}: held write `{w}`: `confirmed_at.{key}` `{ref}` is no instance of {oc}")
+                wl = ((blocks_by_card[oc].get("inputs") or {}).get("local") or {}).get(ca.get("local")) or {}
+                wstart = wl.get("init", (wl.get("values") or [None])[0] if wl.get("type") == "enum" else False)
+                answered = (wstart is True) if wl.get("type") == "bool" else (wl.get("type") == "enum" and str(wstart) not in UNANSWERED)
+                pre = ca.get("preselected") or {}
+                if answered and not (str(pre.get("ruling", "")).strip() and pre.get("off_text")):
+                    out.append(f"Compose {card}: held write `{w}`: {oc} starts `{ca.get('local')}` answered (`{wstart}`) and "
+                               "`confirmed_at.preselected` gives no `{ruling, off_text}`")
+                if ca.get("instance") in insts and insts[ca["instance"]].get("var") != ca.get("local"):
+                    out.append(f"Compose {card}: held write `{w}`: {oc}'s `{ca['instance']}` binds `{insts[ca['instance']].get('var')}`, not `{ca.get('local')}`")
+        cb = i.get("cited_by")
+        for wiz, ctx in (cb or {}).items():
+            ho3 = inp(wiz).get("hands_off") or {}
+            if wiz not in blocks_by_card or ho3.get("card") != card:
+                out.append(f"Compose {card}: `cited_by` names {wiz}, which does not hand off to it")
+    return out
+
+
+def external_held(blocks_by_card: dict[str, dict]) -> dict[str, list]:
+    """card (where the question is asked) -> [(card owning the write, write, confirmed_at)]"""
+    out: dict[str, list] = {}
+    for card, blocks in blocks_by_card.items():
+        for w, wd in (((blocks.get("inputs") or {}).get("writes")) or {}).items():
+            ca = (wd or {}).get("confirmed_at") or {}
+            if (wd or {}).get("confirm") == "held" and ca.get("card"):
+                out.setdefault(ca["card"], []).append((card, w, ca))
+    return out
+
+
+def gate(args) -> int:
+    if args.write_baseline and args.card:
+        print("FAIL --write-baseline refused: it records every card, and it was given one")
+        return 1
+    reg = load_registry()
+    problems = check_registry_pin() + check_registry(reg) + check_prefix_callees()
     cards = [Path(args.card)] if args.card else csd5_cards()
     if not cards:
         problems.append("no card carries a csd:inputs block; CSD/5 checks nothing")
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {"unowned_prefixes": {}, "undrawn_reasons": {}}
     debts: dict[str, list[str]] = {}
+    via_missing: dict[str, list[str]] = {}
+    outcomes: dict[str, dict[str, str]] = {}
+    models: list = []
+    refusals: list[str] = []          # why --write-baseline must not run: a card that did not load, or has a law problem
     tag_owner: dict[str, str] = {}
+    dead_counts: dict[str, int] = {}
+    dead_examples: dict[str, str] = {}
+    blocks_all: dict[str, dict] = {}
+    for p_ in csd5_cards():
+        try:
+            blocks_all[p_.name[:7]] = read_blocks(p_)
+        except Exception:
+            pass                                  # an unreadable card is reported by its own load below
+    EXT_HELD.clear()
+    EXT_HELD.update(external_held(blocks_all))
+    if not args.card:
+        problems += composition_problems(blocks_all, reg)
     for path in cards:
         if not is_csd5(path):
             # Asked for by name: saying nothing would read as a pass.
@@ -2125,11 +4744,16 @@ def gate(args) -> int:
             continue
         try:
             probs, m, ex, n = check_card(path, reg)
-        except CardError as e:
-            problems.append(str(e))
+        except Exception as e:                    # a half-written card is that card's problem, never a crash
+            msg = str(e) if isinstance(e, CardError) else f"{path.name}: the card is malformed ({type(e).__name__}: {e})"
+            problems.append(msg)
+            refusals.append(f"{path.name} did not load: {msg.splitlines()[0]}")
             continue
         problems += probs
+        if probs:
+            refusals.append(f"{m.card} has {len(probs)} law problem(s), first: {probs[0].splitlines()[0]}")
         problems += check_kotlin(m, draft_ids(path))
+        problems += unmounted_outcome_problems(path, getattr(args, "strict_outcomes", False))
         # Cards that draw on one surface each declare only what they draw: a tag
         # two cards derive is one instance declared twice (CSD5_GUIDE, shared surfaces).
         for t in m.all_tags():
@@ -2137,7 +4761,18 @@ def gate(args) -> int:
                 problems.append(f"{m.card}: tag `{t}` is also derived by {tag_owner[t]}; an instance is declared by one card")
             tag_owner.setdefault(t, m.card)
         debts[m.card] = m.debts()
-        if args.write_tla:
+        via_missing[m.card] = m.via_missing
+        outcomes[m.card] = getattr(m, "outcome_missing", {})
+        models.append(m)
+        if ex is not None and m.parts_decl is None and hasattr(ex, "dead_count"):
+            dead_counts[m.card] = ex.dead_count
+            if ex.dead_example is not None:
+                dead_examples[m.card] = ", ".join(
+                    f"{k}={ex.dead_example[ex.ix[k]]}" for k in m.slots
+                    if m.kind[k] in ("context", "local", "write") and ex.dead_example[ex.ix[k]] not in ("idle", "-"))[:300]
+        if m.parts_decl is not None and ex is None:
+            pass                                      # the split failed its soundness check; nothing was explored
+        elif args.write_tla:
             write_tla(m, ex, n, FORMAL)
         else:
             drift = tla_drift(m, ex, n, FORMAL)
@@ -2148,30 +4783,117 @@ def gate(args) -> int:
                 except (CardError, subprocess.TimeoutExpired) as e:
                     problems.append(str(e))
         tags = m.all_tags()
-        print(f"[{'OK' if not probs else 'FAIL'}] {m.card} {m.surface}: {n} states, "
+        shape = f"{n} states"
+        if m.parts_run:
+            total, prod, big = parts_summary(m.parts_run)
+            shape = f"{total} states in {len(m.parts_run)} parts (product {prod}, largest {big})"
+        elif n > PART_BUDGET:
+            shape += f" (over the {PART_BUDGET} one part may have; `--parts {m.card}` shows a split)"
+        print(f"[{'OK' if not probs else 'FAIL'}] {m.card} {m.surface}: {shape}, "
               f"{len(m.instances)} instances, {len(tags)} tags, {len(m.debts())} undrawn reasons")
+    if args.write_baseline:
+        if refusals:
+            for r in refusals:
+                print("FAIL --write-baseline refused:", r)
+            print("csd5: baseline not written; a card that is in error would put its tags in the record as unclaimed")
+            return 1
     try:
         unowned = scan_prefixes(reg)
     except CardError as e:
         problems.append(str(e))
         unowned = {}
+    unreadable = scan_unreadable()
+    unclaimed = None if args.card else unclaimed_by_file(models)
     if args.write_baseline:
-        BASELINE.write_text(json.dumps({
-            "_meta": "Recorded by packaging/check_csd5.py --write-baseline. Both counts may only fall. "
-                     "`unowned_prefixes` is tag literals in the client's Kotlin whose first word no primitive "
-                     "owns; `undrawn_reasons` is Actions that can be disabled and draw no reason (L5).",
-            "unowned_prefixes": unowned, "undrawn_reasons": debts}, indent=1) + "\n")
-        print(f"baseline written: {sum(unowned.values())} tags under {len(unowned)} unowned prefixes")
+        new, rises = build_baseline(baseline, unowned, debts, unreadable, via_missing, unclaimed or {}, args.debts, outcomes)
+        for r in rises:
+            print(r)
+        BASELINE.write_text(json.dumps(new, indent=1) + "\n")
+        print(f"baseline written: {sum(unowned.values())} tags under {len(unowned)} unowned prefixes; "
+              f"{sum(len(v) for v in unreadable.values())} unreadable tag expressions in {len(unreadable)} files; "
+              f"{sum(len(v) for v in (unclaimed or {}).values())} unclaimed tags in {len(unclaimed or {})} files; "
+              f"{sum(len(v) for v in via_missing.values())} inputs without via"
+              + ("" if args.debts else "; `undrawn_reasons` kept as recorded (--debts re-records it)"))
     else:
         base = baseline.get("unowned_prefixes", {})
-        problems += ratchet(unowned, debts, baseline)
+        problems += ratchet(unowned, debts, baseline, unreadable, via_missing, unclaimed)
+        problems += outcome_ratchet(outcomes, baseline)
+        def gone(key, got):
+            rec = baseline.get(key, {})
+            return sum(len(set(v) - set(got.get(k, []))) for k, v in rec.items() if isinstance(v, list)) if got is not None else 0
+        print(f"inputs without via: {sum(len(v) for v in via_missing.values())} in {sum(1 for v in via_missing.values() if v)} card(s)"
+              + f" ({gone('inputs_without_via', via_missing)} recorded name(s) can be removed)"
+              + f"; unclaimed tags: {sum(len(v) for v in (unclaimed or {}).values())} in {len(unclaimed or {})} file(s)"
+              + f" ({gone('unclaimed_tags', unclaimed)} recorded name(s) can be removed)")
         lower = sum(1 for p, n in base.items() if unowned.get(p, 0) < n)
         print(f"unowned prefixes: {len(unowned)} prefixes, {sum(unowned.values())} tags "
               f"(baseline {sum(base.values())}{'; ' + str(lower) + ' can be lowered' if lower else ''})")
+    problems += dead_end_problems(dead_counts, dead_examples, bool(args.write_baseline))
+    problems += rowless_stale(models)
+    print(f"dead ends: {sum(dead_counts.values())} state(s) in {sum(1 for v in dead_counts.values() if v)} of {len(dead_counts)} explored card(s)")
     for p in problems:
         print("FAIL", p)
     print("csd5:", "FAIL" if problems else "ok", f"({len(cards)} card(s))")
     return 1 if problems else 0
+
+
+def tag_line(src: str, tag: str) -> int | None:
+    """The first line of `src` that spells `tag` (as a literal, or as the part before its first `$`), else None
+    (a tag a constant, a template or a prefix callee makes has no line of its own)."""
+    for needle in (f'"{tag}"', tag, re.split(r"\$", tag, maxsplit=1)[0]):
+        if needle and needle in src:
+            return src[:src.index(needle)].count("\n") + 1
+    return None
+
+
+def load_model(path: Path, reg: dict):
+    """(Model, None), or (None, the problem line) for a card that does not load: malformed YAML, a block of the
+    wrong shape, a missing key. Whatever the cause, it is that card's problem and not a crash."""
+    try:
+        return Model(path.name[:7], read_blocks(path), reg), None
+    except Exception as e:
+        msg = str(e) if isinstance(e, CardError) else f"{path.name}: the card is malformed ({type(e).__name__}: {e})"
+        return None, msg.splitlines()[0]
+
+
+def show_unclaimed(card_id: str) -> int:
+    """For one card: per Kotlin file it names, each tag no card accounts for, with file:line."""
+    reg = load_registry()
+    models, broken = [], {}
+    for path in sorted(CARDS.glob("CSD-*.md")):
+        try:
+            adopted = is_csd5(path)
+        except Exception as e:
+            adopted, broken[path.name[:7]] = False, f"{path.name}: unreadable ({e})"
+        if not adopted:
+            continue
+        m, why = load_model(path, reg)
+        if m is None:
+            broken[path.name[:7]] = why
+        else:
+            models.append(m)
+    for card, why in sorted(broken.items()):
+        print(f"FAIL {why}   (this card is left out of the claims below)")
+    mine = next((m for m in models if m.card == card_id), None)
+    if mine is None:
+        if card_id in broken:
+            return 1
+        unadopted = next((p for p in CARDS.glob(f"{card_id}*.md")), None)
+        print(f"{card_id}: " + ("has not adopted CSD/5 (no csd:inputs block), so nothing is claimed" if unadopted
+                                else "no card of that id"))
+        return 1
+    out = unclaimed_by_file(models)
+    n = 0
+    for rel in mine.kotlin:
+        tags = out.get(rel, [])
+        src = (ROOT / rel).read_text() if (ROOT / rel).exists() else ""
+        print(f"{rel}: {len(tags)} unclaimed")
+        for t in tags:
+            ln = tag_line(src, t)
+            print(f"  {rel}:{ln if ln else '?'}  {t}" + ("" if ln else "   (made by a constant, a template or a prefix callee)"))
+        n += len(tags)
+    print(f"{card_id}: {n} unclaimed tag(s) in the files it names; claim one with a `was:` row or an instance")
+    return 0
 
 
 def show_tags(card_id: str) -> int:
@@ -2180,15 +4902,268 @@ def show_tags(card_id: str) -> int:
     if path is None:
         print(f"no CSD/5 card matches {card_id}")
         return 1
-    m = Model(path.name[:7], read_blocks(path), reg)
+    m, why = load_model(path, reg)
+    if m is None:
+        print(f"FAIL {why}")
+        return 1
     was = m.was_map()
     width = max(len(o) for o, _ in was) if was else 10
     for old, new in sorted(was):
         print(f"{old:{width}}  {'=' if old == new else '->'}  {new}")
+    merges: dict[str, list[str]] = {}
+    for o, n in was:
+        merges.setdefault(n, []).append(o)
+    for n, os_ in sorted(merges.items()):
+        if len(os_) > 1 and "<option>" not in n:
+            print(f"merge: {len(os_)} old tags -> {n}: {', '.join(sorted(os_))}")
     renamed = {n for o, n in was if o != n}
     print(f"\n{len(was)} old tags; {sum(1 for o, n in was if o == n)} unchanged, {len(renamed)} derived tags replace the rest.")
     new_only = sorted(set(m.all_tags()) - {n for _, n in was})
     print(f"{len(new_only)} derived tags have no old tag: " + ", ".join(new_only))
+    return 0
+
+
+EXPORT_SCHEMA_DOC = """\
+CSD/5 tag export, schema 2. Read this before trusting a value.
+cards.<id>.tags.<tag>: every tag the CARD derives. The BUILD may not draw it yet. `drawn` says whether the tag is
+  in the card's Kotlin files today; `drawn_as` is the tag the build actually draws (the tag itself, else the `was:`
+  entry found in the Kotlin, else null). Drive the app by `drawn_as`; fail a step whose `drawn_as` is null.
+  `keyed`/`key`: a per-key tag (`.<member>`); `option`: a Choice option (the value is the tag's key); `template`
+  and `pattern`: a tag with `$` or `<key>` is matched by `pattern` (a regex, fullmatch), never by equality.
+  `was`: old tags that are plain strings; `was_templates`: old tags with `$`, with a regex each; `was_family`: old
+  tags of a Choice that name the whole family, not one option. `cards`: the cards that claim the tag (more than
+  one only when they list each other under Pairs with; the tag is then exported once, under the first card).
+cards.<id>.state_roots.<root>: `states` are the states the card gives the StateBlock; `value` says how the build
+  carries it. `token`: the code sets the state token as the element's value, so compare the value. `text`: the code
+  sets localized text (or the source was not found), so check PRESENCE only; never compare the value.
+failing: with --allow-failing, each card whose gate has problems, with its lines. `advisory`: formal-module (TLA)
+  drift per card, which does not change a tag. summary: counts.
+Fatal always (even with --allow-failing): a gated card that does not load, a misspelled csd:inputs fence, a registry
+that is not the pinned copy. Fatal unless --allow-failing: a law problem, a Kotlin accounting problem, a tag two
+cards claim without listing each other. Not run: the global ratchets and the TLA drift lines (they change no tag).
+"""
+
+_KEY = re.compile(r"<[a-z_0-9]+>")
+_TPLPART = re.compile(r"(\$\{[^}]*\}|\$[A-Za-z_]\w*|<[a-z_0-9]+>)")
+
+
+def tag_pattern(tag: str) -> str:
+    """A regex (for fullmatch) for a tag with `$` templates and `<key>` slots."""
+    return "".join(".+" if i % 2 else re.escape(p) for i, p in enumerate(_TPLPART.split(tag)))
+
+
+def registry_pin_commit(pin: Path = REGISTRY_PIN) -> str:
+    """The CC commit the registry is pinned to, from the same file `check_registry_pin` reads."""
+    rows = [l.split("\t") for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+    commits = [r[1] for r in rows if r[0] == "commit" and len(r) >= 2]
+    if len(commits) != 1:
+        raise CardError(f"{pin.name}: expected exactly one `commit` row, found {len(commits)}")
+    return commits[0]
+
+
+def _drawn_in(tag: str, literals: set[str], pats: list) -> bool:
+    if tag in literals:
+        return True
+    probe = _KEY.sub("K", tag)
+    if probe != tag:
+        base = tag.split(".<")[0]
+        if base in literals or any(l.startswith(base + ".") for l in literals):
+            return True
+    return any(p.fullmatch(probe) for p in pats)
+
+
+def _option_owns(old: str, opt: str) -> bool:
+    """An old tag that names one Choice option: its last word is the option or the option's first words."""
+    if "$" in old:
+        return False
+    tail = old.rsplit("_", 1)[-1]
+    return opt == tail or opt.startswith(tail + "_") or old.endswith("_" + opt)
+
+
+def _state_value(names: list[str], srcs: dict[str, str]) -> tuple[str, str | None]:
+    """('token'|'text', file:line). `token` only where the call that tags the root passes a `.token`."""
+    for name in names:
+        for rel, src in srcs.items():
+            for mt in re.finditer(re.escape(name) + r'"\s*,\s*([^\n]*)', src):
+                where = f"{rel}:{src[:mt.start()].count(chr(10)) + 1}"
+                if re.match(r"\s*[\w.?]*\btoken\b", mt.group(1)):
+                    return "token", where
+                return "text", where
+    return "text", None
+
+
+def export_card(m: "Model", literals: set[str] | None = None, srcs: dict[str, str] | None = None) -> dict:
+    """One gated card as the QA runner resolves it (see EXPORT_SCHEMA_DOC). `literals` are the tags the card's
+    Kotlin draws, read the way check_kotlin reads them; given only by a test that plants a change."""
+    if literals is None:
+        literals = set()
+        for rel in m.kotlin:
+            if (ROOT / rel).exists():
+                literals |= kotlin_tag_refs(ROOT / rel).tags
+    if srcs is None:
+        srcs = {rel: (ROOT / rel).read_text() for rel in m.kotlin if (ROOT / rel).exists()}
+    pats = [re.compile(tag_pattern(l)) for l in literals if "$" in l]
+    before = len(m.problems)
+    tagmap = m.all_tags()
+    was = m.was_map()
+    if m.problems[before:]:
+        raise CardError(f"{m.card}: tag derivation is ambiguous: {m.problems[before].splitlines()[0]}")
+    tags: dict[str, dict] = {}
+    for inst in m.instances:
+        per = inst.get("per")
+        for slot, tag in m.tags(inst):
+            keyed = tag.endswith(">") and per is not None
+            option = None
+            if inst["primitive"] == "Choice":
+                tail = tag.rsplit(".", 1)[-1]
+                option = None if tail == "<option>" else tail
+            tags[tag] = {"primitive": inst["primitive"], "instance": inst["id"], "slot": slot or None,
+                         "keyed": keyed or (inst["primitive"] == "Choice" and option is None),
+                         "key": per if keyed else ("option" if inst["primitive"] == "Choice" else None),
+                         "option": option, "was": [], "was_family": []}
+    if set(tags) != set(tagmap):
+        raise CardError(f"{m.card}: export and all_tags() disagree on {sorted(set(tags) ^ set(tagmap))[:3]}")
+    for old, new in was:
+        if new in tags:
+            targets, family = [new], False
+        elif new.endswith(".<option>"):
+            base = new[:-len("<option>")]
+            targets = [t for t, v in tags.items() if v["primitive"] == "Choice" and t.startswith(base)]
+            family = True
+        else:
+            targets, family = [], False
+        if not targets:
+            raise CardError(f"{m.card}: `was:` old tag `{old}` maps to `{new}`, which the export has no tag for")
+        owners = [t for t in targets if family and tags[t]["option"] and _option_owns(old, tags[t]["option"])]
+        for t in targets:
+            if not family or t in owners:
+                tags[t]["was"].append(old)
+            elif not owners:
+                tags[t]["was_family"].append(old)
+    out = {}
+    for tag, v in tags.items():
+        plain = sorted({o for o in v["was"] if "$" not in o})
+        tpls = sorted({o for o in v["was"] if "$" in o})
+        drawn = _drawn_in(tag, literals, pats)
+        as_ = tag if drawn else next((o for o in plain + tpls if o in literals
+                                      or ("$" not in o and any(p.fullmatch(o) for p in pats))), None)
+        templ = "$" in tag or bool(_KEY.search(tag))
+        out[tag] = {**v, "was": plain, "was_family": sorted(set(v["was_family"])),
+                    "was_templates": [{"tag": o, "pattern": tag_pattern(o)} for o in tpls],
+                    "template": templ, "pattern": tag_pattern(tag) if templ else None,
+                    "drawn": drawn, "drawn_as": as_, "cards": [m.card]}
+    roots = {}
+    for inst in m.instances:
+        if inst["primitive"] == "StateBlock":
+            root = m.tags(inst)[0][1]
+            val, where = _state_value([root] + out[root]["was"], srcs)
+            roots[root] = {"states": list(inst.get("_states", {})), "value": val, "value_source": where}
+    if not out:
+        raise CardError(f"{m.card}: the card is gated and derives no tag; the export would be an empty card")
+    return {"surface": m.surface, "gated": True, "tags": dict(sorted(out.items())), "state_roots": dict(sorted(roots.items()))}
+
+
+PAIRS_WITH = re.compile(r"^\*\*Pairs with\*\*:([^\n]*)", re.M)
+
+
+def pairs_of(path: Path) -> set[str]:
+    return set(re.findall(r"CSD-\d{3}", " ".join(PAIRS_WITH.findall(path.read_text()))))
+
+
+def cross_card(cards: dict, pairs: dict[str, set[str]]) -> dict[str, list[str]]:
+    """A tag two cards claim is refused unless both list each other under Pairs with; then it is kept once, under
+    the first card, with `cards: [..]`. Returns {card: [problem lines]} and edits `cards` in place."""
+    owners: dict[str, list[str]] = {}
+    for cid in sorted(cards):
+        for t in cards[cid]["tags"]:
+            owners.setdefault(t, []).append(cid)
+    lines: dict[str, list[str]] = {}
+    for t, cs in sorted(owners.items()):
+        if len(cs) < 2:
+            continue
+        if all(b in pairs.get(a, set()) and a in pairs.get(b, set()) for a in cs for b in cs if a != b):
+            cards[cs[0]]["tags"][t]["cards"] = list(cs)
+            for c in cs[1:]:
+                del cards[c]["tags"][t]
+        else:
+            for c in cs:
+                lines.setdefault(c, []).append(
+                    f"{c}: tag `{t}` is also derived by {', '.join(x for x in cs if x != c)}, and they do not list each other under Pairs with")
+    return lines
+
+
+def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, allow_failing: bool = False) -> int:
+    """Write every gated card's derived tags to `out` (JSON). Refused, with `out` removed, when a gated card does not
+    load, a csd:inputs fence is misspelled, the registry is not the pinned copy, or (unless `allow_failing`) a card
+    has gate problems or two cards claim a tag."""
+    import os
+    out.unlink(missing_ok=True)
+    reg = reg or load_registry()
+    cards_dir = cards_dir or CARDS
+    cards, drafts, not_gated, fatal = {}, [], [], list(check_registry_pin())
+    failing: dict[str, list[str]] = {}
+    advisory: dict[str, list[str]] = {}
+    pairs: dict[str, set[str]] = {}
+    for path in sorted(cards_dir.glob("CSD-*.md")):
+        cid = path.name[:7]
+        text = path.read_text()
+        if is_csd5(path):
+            pairs[cid] = pairs_of(path)
+            try:
+                probs, m, ex, n = check_card(path, reg)
+            except Exception as e:
+                msg = str(e) if isinstance(e, CardError) else f"{path.name}: the card is malformed ({type(e).__name__}: {e})"
+                fatal.append(f"{cid}: {msg.splitlines()[0]}")
+                continue
+            lines = list(probs) + check_kotlin(m, draft_ids(path))
+            if ex is not None:
+                try:
+                    advisory[cid] = tla_drift(m, ex, n, FORMAL)
+                except Exception as e:
+                    advisory[cid] = [f"{cid}: TLA drift not checked ({e})"]
+            try:
+                cards[cid] = export_card(m)
+            except CardError as e:
+                fatal.append(str(e).splitlines()[0])
+                continue
+            if lines:
+                failing[cid] = lines
+        else:
+            if "csd:input" in text.lower():
+                fatal.append(f"{cid}: the text names `csd:inputs` but no ```yaml csd:inputs fence parses; "
+                             "a misspelled fence would drop the card from the export")
+            (drafts if DRAFT_FENCE.search(text) else not_gated).append(cid)
+    if not cards and not fatal:
+        fatal.append("no CSD/5 card was found; the card parser finds nothing where cards exist")
+    for c, ls in cross_card(cards, pairs).items():
+        failing.setdefault(c, []).extend(ls)
+    if fatal or (failing and not allow_failing):
+        for f in fatal:
+            print(f"FAIL export: {f}")
+        for c, ls in sorted(failing.items()):
+            for l in ls[:3]:
+                print(f"FAIL export: {c}: {l.splitlines()[0]}")
+            if len(ls) > 3:
+                print(f"FAIL export: {c}: ... and {len(ls) - 3} more")
+        print(f"export refused: {len(fatal)} fatal, {len(failing)} card(s) failing the gate; nothing written"
+              + ("" if fatal else " (--allow-failing records them under `failing`)"))
+        return 1
+    allt = [(c, t, v) for c, d in cards.items() for t, v in d["tags"].items()]
+    summary = {"cards": len(cards), "tags": len(allt), "drawn": sum(v["drawn"] for _, _, v in allt),
+               "drawn_as_differs": sum(1 for _, t, v in allt if v["drawn_as"] not in (None, t)),
+               "drawn_as_null": sum(1 for _, _, v in allt if v["drawn_as"] is None),
+               "keyed": sum(v["keyed"] for _, _, v in allt), "templates": sum(v["template"] for _, _, v in allt),
+               "failing_cards": len(failing)}
+    doc = {"schema": 2, "schema_doc": EXPORT_SCHEMA_DOC, "client_version": (ROOT / "VERSION").read_text().strip(),
+           "registry_pin": registry_pin_commit(), "cards": cards, "drafts": sorted(drafts),
+           "not_gated": sorted(not_gated), "failing": failing,
+           "advisory": {c: l for c, l in advisory.items() if l}, "summary": summary,
+           "shell": sorted(f"{p}_" for p in reg["shell_prefixes"])}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_text(json.dumps(doc, sort_keys=True, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, out)
+    print(f"export: {summary} -> {out}")
     return 0
 
 
@@ -2274,8 +5249,45 @@ def self_test(tlc: str | None = None) -> int:
     def bare_media(b):
         b["view"]["instances"].append({"id": "poster", "primitive": "Media", "per": "item"})
 
+    def via_unknown(b):
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "GET", "path": "/v1/zzz/not/a/route"}
+
+    def via_malformed(b):
+        b["inputs"]["writes"]["raise"]["via"] = {"verb": "POST"}
+
+    def via_verb(b):
+        b["inputs"]["writes"]["raise"]["via"] = {"verb": "FETCH", "path": "/v1/agent/interact"}
+
+    def via_wrong_verb(b):
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "GET", "path": "/v1/agent/interact"}
+
+    def via_query(b):
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "POST", "path": "/v1/agent/interact?x=1"}
+
+    def via_slash(b):
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "POST", "path": "/v1/agent/interact/"}
+
+    def via_dollar(b):
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "POST", "path": "/v1/agent/$id"}
+
+    def via_known(b):
+        b["inputs"]["writes"]["ballot"]["via"] = "local"
+        b["inputs"]["reads"]["standing"]["via"] = {"verb": "POST", "path": "/v1/agent/interact"}
+        b["inputs"]["writes"]["raise"]["via"] = {"verb": "post", "path": "/v1/agent/interact"}
+
     def phantom_old_tag(b):
         inst(b, "read")["was"] = "btn_commons_reed"
+
+    def was_two_olds(b):
+        inst(b, "arm")["was"] = ["txt_commons_standing", "txt_commons_quiet"]
+
+    def was_blank_why(b):
+        was_two_olds(b)
+        inst(b, "arm")["was_why"] = "  "
+
+    def was_with_why(b):
+        was_two_olds(b)
+        inst(b, "arm")["was_why"] = "the standing chip and the quiet note became one chip"
 
     def unsent_write_value(b):
         b["inputs"]["writes"]["dismiss"]["sends"].append("ballot_grounds")
@@ -2499,6 +5511,15 @@ def self_test(tlc: str | None = None) -> int:
         ("L1", "two instances derive one tag", duplicate_tag, None),
         ("L1", "a prefix with two owners", lambda b: None, two_owners),
         ("Kotlin", "the model names an old tag the Kotlin does not have", phantom_old_tag, None),
+        ("L1", "one instance's `was:` clears two old tags and says nothing about why", was_two_olds, None),
+        ("L1", "a `was_why:` that is blank", was_blank_why, None),
+        ("L1", "a read whose `via` is a route the client does not call", via_unknown, None),
+        ("L1", "a write whose `via` has no path", via_malformed, None),
+        ("L1", "a `via` with a real path and the wrong verb", via_wrong_verb, None),
+        ("L1", "a `via` path with a query string", via_query, None),
+        ("L1", "a `via` path with a trailing slash", via_slash, None),
+        ("L1", "a `via` path with a `$name` slot", via_dollar, None),
+        ("L1", "a write whose `via` verb is not an HTTP verb", via_verb, None),
     ]
     bad = 0
     base = run(lambda b: None)
@@ -2520,9 +5541,115 @@ def self_test(tlc: str | None = None) -> int:
     print(f"[{'REFUSED' if got_exit else 'accepted'}] L6: a write that takes one step is sent by an Action with no confirm")
     for line in got_exit:
         print(f"        {line.splitlines()[0]}")
-    accepted = 2
+    got_via = run(via_known)
+    if not got_via:
+        vb = copy.deepcopy(clean)
+        via_known(vb)
+        jv = json.loads(join_export(Model("CSD-070", vb, reg), 0))
+        if jv["reads"]["standing"].get("via") != {"verb": "POST", "path": "/v1/agent/interact"} \
+                or jv["writes"]["raise"].get("via", {}).get("verb") != "POST":
+            got_via = ["L1: the join export lost a declared `via`"]
+    if not got_via:
+        # a read declared `via: none` (with its gap) must export, carrying no route, not crash the join export
+        vn = copy.deepcopy(clean)
+        via_known(vn)
+        vn["inputs"]["reads"]["standing"]["via"] = "none"
+        try:
+            jn0 = json.loads(join_export(Model("CSD-070", vn, reg), 0))
+            if "via" in jn0["reads"]["standing"]:
+                got_via = ["L1: the join export carried a route for a read that says `via: none`"]
+        except Exception as e:  # noqa: BLE001
+            got_via = [f"L1: the join export crashed on a read that says `via: none` ({type(e).__name__})"]
+    bad += 1 if got_via else 0
+    print(f"[{'REFUSED' if got_via else 'accepted'}] L1: a read and a write whose `via` is a route the client calls")
+    for line in got_via:
+        print(f"        {line.splitlines()[0]}")
+    wb = copy.deepcopy(clean)
+    was_with_why(wb)
+    got_why = [p for p in Model("CSD-070", wb, reg).problems if "old tags for one derived tag" in p]
+    bad += 1 if got_why else 0
+    print(f"[{'REFUSED' if got_why else 'accepted'}] L1: two old tags for one derived tag, with a `was_why:` that says why")
+    for line in got_why:
+        print(f"        {line.splitlines()[0]}")
+    accepted = 4
     # Registry draft 4. The small card must be clean as written: a message at the scope of its
     # surface, a decline at stage decline and a write in flight with its Stop each take one step.
+    # `confirm: step` and `confirm: held` (CC 4.5.13): the mint is signed by the Action that IS the YOU step, the announce
+    # is asked on JOIN, held, and signed at the claim. Written here, tied to no Kotlin.
+    held_card = {
+        "inputs": {
+            "local": {"step": {"type": "enum", "values": ["you", "join", "complete"]},
+                      "claim_result": {"type": "enum", "values": ["none", "done", "failed"]},
+                      "announce": {"type": "enum", "values": ["unanswered", "on", "off"]}},
+            "writes": {
+                "mint": {"sends": [], "confirm": "step", "row": {"family": "accord:*", "verb": "attest", "scope": "community"},
+                         "confirmed_at": {"instance": "next_you", "cost": "facts", "ruling": "CC 4.5.13: the YOU step is the confirm"}},
+                "announce_w": {"sends": [], "confirm": "held", "row": {"family": "accord:*", "verb": "attest", "scope": "community"},
+                               "confirmed_at": {"instance": "announce_choice", "local": "announce", "cost": "announce_cost",
+                                                "after": {"local": "claim_result", "value": "done"},
+                                                "ruling": "CC 4.5.13 held-answer rule"}},
+            }},
+        "view": {"flow": "selftest", "instances": [
+            {"id": "facts", "primitive": "FieldRow", "present": "step = you"},
+            {"id": "announce_choice", "primitive": "Choice", "var": "announce", "present": "step = join"},
+            {"id": "announce_cost", "primitive": "FieldRow", "present": "step = join"},
+        ]},
+        "acts": {"acts": [
+            {"id": "next_you", "present": "step = you", "effect": [{"issue": "mint", "on_ok": [{"set": {"step": "join"}}]}, {"set": {"step": "join"}}]},
+            {"id": "claim", "present": "step = join and announce != unanswered",
+             "effect": [{"set": {"claim_result": "done", "step": "complete"}}]},
+            {"id": "claim_fails", "present": "step = join and announce != unanswered",
+             "effect": [{"set": {"claim_result": "failed", "step": "complete"}}]},
+            {"id": "sign_announce", "present": "step = complete and claim_result = done",
+             "effect": [{"issue": "announce_w", "on_ok": []}]},
+        ]}}
+
+    def hmut(f):
+        def go(b):
+            f(b)
+        return go
+
+    def _w(b, n):
+        return b["inputs"]["writes"][n]
+
+    held_plants = [
+        ("L6", "a step write whose named step does not exist", lambda b: _w(b, "mint")["confirmed_at"].update({"instance": "no_such"}) or None),
+        ("L6", "a step write whose cost is not drawn where it is signed",
+         lambda b: b["view"]["instances"][0].update({"present": "step = join"})),
+        ("L6", "a step write signed by an Action that is not the named step",
+         lambda b: b["acts"]["acts"].append({"id": "other", "present": "step = you", "effect": [{"issue": "mint"}]})),
+        ("L6", "a held write sent before the claim's outcome stands",
+         lambda b: b["acts"]["acts"][3].update({"present": "step = complete"})),
+        ("L6", "a held write sent while its question is unanswered",
+         lambda b: (b["acts"]["acts"][1].update({"present": "step = join"}),
+                    b["acts"]["acts"].append({"id": "early", "present": "claim_result = done", "effect": [{"issue": "announce_w"}]}))),
+        ("L6", "a held question drawn without its cost", lambda b: b["view"]["instances"][2].update({"present": "step = you"})),
+        ("L6", "a preselected answer with no ruling citation", lambda b: b["inputs"]["local"]["announce"].update({"init": "on"})),
+        ("L6", "a confirm that is neither a bool nor step/held", lambda b: _w(b, "mint").update({"confirm": "later"})),
+        ("L6", "`confirmed_at` without a ruling citation", lambda b: _w(b, "mint")["confirmed_at"].pop("ruling")),
+        ("L6", "a ConfirmSheet in front of a step-confirmed write",
+         lambda b: (inst(b, "next_you").update({"effect": [{"open": "mint_sheet"}]}),
+                    b["view"]["instances"].append({"id": "mint_sheet", "primitive": "ConfirmSheet", "confirm": [{"issue": "mint"}]}))),
+        ("L6", "`confirm: false` where CC's table says confirm", lambda b: _w(b, "mint").update({"confirm": False, "confirmed_at": None}) or _w(b, "mint").pop("confirmed_at")),
+    ]
+    got_held = run(lambda b: None, base=held_card)
+    bad += 1 if got_held else 0
+    print(f"[{'REFUSED' if got_held else 'accepted'}] L6: a mint signed by its own step and an announce held from JOIN, each in one step")
+    for line in got_held:
+        print(f"        {line.splitlines()[0]}")
+    for law, what, mutate in held_plants:
+        got = [] if got_held else [p for p in run(mutate, None, law, base=held_card) if p.startswith(law)]
+        bad += 0 if got else 1
+        print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
+        if got:
+            print(f"        {got[0].splitlines()[0]}")
+    # a preselected answer WITH a ruling and its off text is allowed
+    def preselected_ok(b):
+        b["inputs"]["local"]["announce"]["init"] = "on"
+        b["inputs"]["writes"]["announce_w"]["confirmed_at"]["preselected"] = {"ruling": "Eric 2026-12-05", "off_text": "announce_cost"}
+    got = [p for p in run(preselected_ok, None, None, base=held_card) if p.startswith("L6")]
+    bad += 1 if got else 0
+    print(f"[{'REFUSED' if got else 'accepted'}] L6: a preselected held answer with a ruling and its off text is allowed")
     got_mini = run(lambda b: None, base=mini)
     bad += 1 if got_mini else 0
     print(f"[{'REFUSED' if got_mini else 'accepted'}] L6, L13: a message in its own room, a decline, and a write "
@@ -2538,6 +5665,502 @@ def self_test(tlc: str | None = None) -> int:
     # The three checks that compare against something on disk, each run on a tampered copy.
     probs, m, ex, n = check_card(path, reg)
     extra = []
+    # Constant tags: the same laws as a written literal, shown red on a planted defect each.
+    derived = [t for t in m.all_tags() if TAGCHARS.match(t)]
+    olds = [o for o, _ in m.was_map() if TAGCHARS.match(o)]
+
+    def kt_problems(tags, extra_src="", drop=()):
+        body, uses = [], []
+        for i, t in enumerate(sorted(set(tags) - set(drop))):
+            if "$" in t:
+                arg = t[t.index("$"):].lstrip("${").rstrip("}").split("_")[0].split(".")[0].split("}")[0] or "id"
+                body.append(f'    fun f{i}({arg}: String) = "{t}"')
+                uses.append(f'Modifier.testable(T.f{i}("x"))')
+            else:
+                body.append(f'    const val C{i} = "{t}"')
+                uses.append(f'Modifier.testable(T.C{i})')
+        src = "object T {\n" + "\n".join(body) + "\n}\nfun draw() {\n" + "\n".join("    " + u for u in uses) + "\n}\n" + extra_src
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "Fixture.kt"
+            f.write_text(src)
+            m2 = copy.copy(m)
+            m2.kotlin = [str(f)]
+            return [f"Kotlin {x}" for x in check_kotlin(m2)]
+
+    clean_kt = kt_problems(derived + olds)
+    if clean_kt:
+        print("self-test: the constant-tag fixture is not clean, so the constant cases below cannot be believed:")
+        for p in clean_kt:
+            print("   ", p)
+        bad += 1
+    else:
+        extra.append(("Kotlin", "a constant tag of this surface the model does not account for",
+                      kt_problems(derived + olds, 'object U { const val X = "btn_%s_zzz" }\nfun more() { Modifier.testable(U.X) }\n' % m.surface)))
+        if olds:
+            extra.append(("Kotlin", "the model names an old tag whose constant no longer exists",
+                          kt_problems(derived + olds, drop=[olds[0]])))
+        extra.append(("Kotlin", "a reference to a constant that no object defines",
+                      kt_problems(derived + olds, "fun more() { Modifier.testable(T.GONE) }\n")))
+        sf = m.surface
+
+        def case(what, src, needle, absent=None):
+            got = [x for x in kt_problems(derived + olds, src.replace("SURF", sf)) if needle.replace("SURF", sf) in x]
+            if absent and any(absent.replace("SURF", sf) in x for x in kt_problems(derived + olds, src.replace("SURF", sf))):
+                got = []
+            extra.append(("Kotlin", what, got))
+
+        case("a one-line builder that interpolates a call it cannot read",
+             'object V { fun g(id: String) = "x_${other(id, 2)}" }\nfun more() { Modifier.testable(V.g("a")) }\n',
+             "one-line builder")
+        case("a nested object's constant (`Outer.Inner.D`)",
+             'object Outer { object Inner { const val D = "btn_SURF_nested" } }\nfun more() { Modifier.testable(Outer.Inner.D) }\n',
+             "`btn_SURF_nested`")
+        case("a companion object's constant",
+             'class Scr { companion object { const val C = "btn_SURF_comp" } }\nfun more() { Modifier.testable(Scr.C) }\n',
+             "`btn_SURF_comp`")
+        case("a private builder called bare",
+             'object P { private fun pr(id: String) = "row_SURF_priv_$id" }\nfun more() { Modifier.testable(pr("a")) }\n',
+             "`row_SURF_priv_$id`")
+        case("a constant named in a `loadingTag =` argument",
+             'object QTags { const val L = "btn_SURF_loading" }\nfun more() { StateBlock(loadingTag = QTags.L) }\n',
+             "`btn_SURF_loading`")
+        case("a builder that interpolates `${slug(id)}`",
+             'object B { fun r(id: String) = "row_SURF_${slug(id)}" }\nfun more() { Modifier.testable(B.r("a")) }\n',
+             "`row_SURF_$id`")
+        case("a builder `${slug(id)}_$key` is two slots, `id` and `key`, not `id_`",
+             'object W { fun mm(id: String, key: String) = "row_SURF_m_${slug(id)}_$key" }\nfun more() { Modifier.testable(W.mm("a", "b")) }\n',
+             "`row_SURF_m_${id}_$key`", absent="not a one-line builder")
+        case("a literal that interpolates `${id.take(16)}`",
+             'fun more(id: String) { Modifier.testable("row_SURF_lit_${id.take(16)}") }\n',
+             "`row_SURF_lit_$id`")
+        case("a constant that is `\"a\" + \"b\"`",
+             'object K { const val CC = "btn_SURF_" + "cat" }\nfun more() { Modifier.testable(K.CC) }\n',
+             "not one plain string")
+        case("a constant that interpolates another constant",
+             'object K2 { const val A = "btn_SURF_a"\n const val B = "${A}_suffix" }\nfun more() { Modifier.testable(K2.B) }\n',
+             "`btn_SURF_a_suffix`")
+        case("two objects of one name that disagree",
+             'object Dup { const val X = "btn_SURF_dup_a" }\nobject Dup { const val X = "btn_SURF_dup_b" }\nfun more() { Modifier.testable(Dup.X) }\n',
+             "declared twice with different values")
+        case("this file's own object over a same-named object elsewhere in the tree",
+             'object AddDeviceTags { const val PATH_NEW = "btn_SURF_own" }\nfun more() { Modifier.testable(AddDeviceTags.PATH_NEW) }\n',
+             "`btn_SURF_own`")
+        case("a tag position read through `testableWithHandler`",
+             'fun more() { Modifier.testableWithHandler("btn_SURF_handler") { } }\n',
+             "`btn_SURF_handler`")
+        case("a top-level `const val` in a tag position",
+             'const val TOPT = "btn_SURF_top"\nfun more() { Modifier.testable(TOPT) }\n',
+             "`btn_SURF_top`")
+        case("a tagPrefix handed to a callee the gate does not know",
+             'fun more() { Mystery(tagPrefix = "x_SURF") }\n', "whose tags this gate does not know")
+        case("a tagPrefix to ReadFailureBlock draws `_error`, and no ConfirmSheet tags",
+             'fun more() { ReadFailureBlock(f, tagPrefix = "x_SURF") }\n', "`x_SURF_error`", absent="`sheet_x_SURF`")
+        case("a tagPrefix to ConfirmSheet draws the sheet",
+             'fun more() { ConfirmSheet(tagPrefix = "x_SURF") }\n', "`sheet_x_SURF`")
+        case("a tagPrefix given as a constant",
+             'object PF { const val P = "y_SURF" }\nfun more() { ConfirmSheet(tagPrefix = PF.P) }\n', "`sheet_y_SURF`")
+        note = 'fun Note(id: String, tag: String) { Box(Modifier.testable(tag)) }\n'
+        case("a literal passed by position to a helper whose parameter becomes a tag",
+             note + 'fun more() { Note("a", "btn_SURF_note") }\n', "`btn_SURF_note`")
+        case("a literal passed by a name other than `tag` to a helper",
+             'fun Note2(label: String, testId: String) { Box(Modifier.testable(testId)) }\n'
+             'fun more() { Note2("l", testId = "btn_SURF_named") }\n', "`btn_SURF_named`")
+        case("a literal passed through a wrapper of a helper",
+             note + 'fun Outer(x: String, t2: String) { Note(x, t2) }\nfun more() { Outer("a", "btn_SURF_fwd") }\n',
+             "`btn_SURF_fwd`")
+        case("a constant passed by position to a helper",
+             note + 'object QQ { const val C = "btn_SURF_hc" }\nfun more() { Note("a", QQ.C) }\n', "`btn_SURF_hc`")
+        case("both branches of an `if` passed to a helper",
+             note + 'fun more(b: Boolean) { Note("a", if (b) "btn_SURF_yes" else "btn_SURF_no") }\n', "`btn_SURF_no`")
+        case("a tag mentioned in a comment inside a helper call is not a tag",
+             note + 'fun more() { Note("a", "btn_SURF_real" /* , "btn_SURF_ghost" */) }\n', "`btn_SURF_real`",
+             absent="`btn_SURF_ghost`")
+        pill = ('fun Pill(text: String) { Text(text) }\n'
+                'fun Pill(tag: String, n: Int) { Box(Modifier.testable(tag)) }\n')
+        case("an overload that is no tag helper is not read as one (display text is not a tag)",
+             pill + 'fun more() { Pill("btn_SURF_hello"); Pill("btn_SURF_pilled", 1) }\n', "`btn_SURF_pilled`",
+             absent="`btn_SURF_hello`")
+        case("overloads that disagree about which parameter is the tag read nothing by position",
+             'fun Ov(text: String, n: Int) { Text(text) }\nfun Ov(tag: String, k: Int) { Box(Modifier.testable(tag)) }\n'
+             'fun more() { Ov("btn_SURF_amb", 1); Modifier.testable("btn_SURF_kept") }\n', "`btn_SURF_kept`",
+             absent="`btn_SURF_amb`")
+        case("a `tag =` argument of a call that is no tag helper (a log tag) is not a tag parameter",
+             'fun log(level: Int, tag: String, msg: String) { Entry(level, tag = tag, msg) }\n' + note +
+             'fun more() { log(1, "btn_SURF_net", "m"); Note("a", "btn_SURF_ok2") }\n', "`btn_SURF_ok2`",
+             absent="`btn_SURF_net`")
+        case("a positional argument after a named one is bound by its ordinal",
+             'fun Mixed(tag: String, label: String) { Box(Modifier.testable(tag)) }\n'
+             'fun more() { Mixed(tag = "btn_SURF_mixa", "btn_SURF_mixedlabel") }\n', "`btn_SURF_mixa`",
+             absent="`btn_SURF_mixedlabel`")
+        case("an extension helper called on its receiver",
+             'fun Modifier.myTag(tag: String) = this.testable(tag)\nfun more() { Modifier.myTag("btn_SURF_ext") }\n',
+             "`btn_SURF_ext`")
+        case("a method of some value that shares a helper's name is not that helper",
+             'fun add(tag: String, n: Int) { Box(Modifier.testable(tag)) }\n'
+             'fun more() { add("btn_SURF_bare", 1); cal.add("btn_SURF_cal", 1) }\n', "`btn_SURF_bare`",
+             absent="`btn_SURF_cal`")
+        case("a literal passed for a parameter that a tag template names fills the template",
+             'fun Conf(op: String) { Sheet(Modifier.testable("btn_SURF_${op}_x")) }\nfun more() { Conf("edit") }\n',
+             "`btn_SURF_edit_x`")
+        case("the String default of a tag parameter is a tag of the file that declares it",
+             'fun Def(title: String, tag: String = "btn_SURF_default") { Box(Modifier.testable(tag)) }\n',
+             "`btn_SURF_default`")
+        case("an `if` of two parameters inside a helper body",
+             'fun IfF(a: String, b: String, c: Boolean) { Box(Modifier.testable(if (c) a else b)) }\n'
+             'fun more() { IfF("btn_SURF_ia", "btn_SURF_ib", true) }\n', "`btn_SURF_ib`")
+        case("an `if` directly in a testable call",
+             'fun more(c: Boolean) { Modifier.testable(if (c) "btn_SURF_da" else "btn_SURF_db") }\n', "`btn_SURF_db`")
+        case("a template over the enclosing helper's own tag parameter is its template, not a tag",
+             note + 'fun Row(tag: String) { Note("a", "btn_SURF_${tag}_standing"); Note("a", "btn_SURF_rowok") }\n'
+             'fun more() { Row("btn_SURF_rowcall") }\n',
+             "`btn_SURF_rowok`", absent="`btn_SURF_${tag}_standing`")
+        with tempfile.TemporaryDirectory() as tmp3:
+            f3 = Path(tmp3) / "U.kt"
+            f3.write_text('fun x() { Modifier.testable("btn_zzother_x") }\n')
+            m3 = copy.copy(m)
+            m3.kotlin = [str(f3)]
+            extra.append(("L1 ratchet", "a tag in a file a card names that no card accounts for",
+                          ratchet({}, {}, {"unclaimed_tags": {}}, None, None,
+                                  {str(f3): unclaimed_by_file([m3]).get(str(f3), [])})))
+            extra.append(("L1 ratchet", "an unclaimed tag swapped for another in the same file (the count is the same)",
+                          ratchet({}, {}, {"unclaimed_tags": {"a.kt": ["btn_zzother_x", "btn_zzkept_1"]}}, None, None,
+                                  {"a.kt": ["btn_zzkept_1", "btn_zznew_q"]})))
+        extra.append(("L1 ratchet", "a baseline that records no `unclaimed_tags` at all",
+                      ratchet({}, {}, {}, None, None, {"a.kt": []})))
+        extra.append(("L1 ratchet", "a baseline that records no `inputs_without_via` at all",
+                      ratchet({}, {}, {}, None, {m.card: []})))
+        extra.append(("L1 ratchet", "a baseline that records `unclaimed_tags` as counts, which a swap would pass",
+                      ratchet({}, {}, {"unclaimed_tags": {"a.kt": 1}}, None, None, {"a.kt": ["btn_zz_a"]})))
+        extra.append(("L1 ratchet", "a `via`-less input swapped for another on the same card (the count is the same)",
+                      ratchet({}, {}, {"inputs_without_via": {m.card: ["read a"]}}, None, {m.card: ["read b"]})))
+        extra.append(("L1 ratchet", "a card absent from the recorded `inputs_without_via` carries one",
+                      ratchet({}, {}, {"inputs_without_via": {}}, None, {"CSD-999": ["read a"]})))
+        extra.append(("PREFIX_CALLEES", "a row that no longer matches the Kotlin of its callee",
+                      [f"PREFIX_CALLEES {x}" for x in check_prefix_callees(
+                          {**PREFIX_CALLEES, "ReadFailureBlock": PREFIX_CALLEES["ReadFailureBlock"] + ["{p}_zzz"]})]))
+        with tempfile.TemporaryDirectory() as tmp2:
+            root = Path(tmp2)
+            (root / "A.kt").write_text('object Z { const val A = "zzzprefix_x" }\nfun f() { Modifier.testable(Z.A) }\n'
+                                       'fun g(a: String) { Modifier.testable(a + "_roster") }\n')
+            held0 = {"unowned_prefixes": {}, "undrawn_reasons": {}, "unreadable_tags": {}}
+            extra.append(("L1 ratchet", "an unowned prefix that is introduced as a `const val` at a tag position",
+                          ratchet(scan_prefixes(reg, [root]), {}, held0)))
+            extra.append(("L1 ratchet", "an expression in a tag position the gate cannot read",
+                          ratchet({}, {}, held0, scan_unreadable([root]))))
+            (root / "B.kt").write_text('fun Note(id: String, tag: String) { Box(Modifier.testable(tag)) }\n'
+                                       'fun more(x: String) { Note("a", x.trim() + "_y") }\n')
+            (root / "C.kt").write_text('fun Note(id: String, tag: String) { Box(Modifier.testable(tag)) }\n'
+                                       'fun more(c: Int) { Note("a", when (c) { 1 -> "x_a" else -> "x_b" }) }\n'
+                                       'fun another() { Note("a", "Some display text") }\n')
+            extra.append(("L1 ratchet", "a `when`, and display text, passed to a helper's tag parameter",
+                          ratchet({}, {}, held0, {k: v for k, v in scan_unreadable([root]).items() if k.endswith("C.kt")})))
+            (root / "D.kt").write_text('object SwTags { const val X = "zzsweep_x" }\nfun f() { Box(loadingTag = SwTags.X) }\n')
+            extra.append(("L1 ratchet", "an unowned prefix reached only by a `loadingTag = Obj.X` argument",
+                          ratchet(scan_prefixes(reg, [root]), {}, {"unowned_prefixes": {"zzzprefix": 1}})))
+            extra.append(("L1 ratchet", "an expression the gate cannot read, passed to a helper's tag parameter",
+                          ratchet({}, {}, held0, {k: v for k, v in scan_unreadable([root]).items() if k.endswith("B.kt")})))
+    # Round 5: what a helper fills, what is counted, what the sweep reads. Each is a planted source file; the case
+    # is red when the scan answers as the rule says.
+    def reads(src: str, name: str = "F.kt") -> "Scan":
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / name
+            f.write_text(src)
+            return kotlin_tag_refs(f)
+
+    def says(what: str, ok: bool, law: str = "Kotlin") -> None:
+        extra.append((law, what, [f"{law}: the scan answers as the rule says"] if ok else []))
+
+    lo = reads('fun Lower(sym: String) { Box(Modifier.testable("row_lw_${sym.lowercase()}")) }\nfun m() { Lower("ABC") }\n')
+    says("a `${p.lowercase()}` slot is filled with the lowercase value, not the raw one",
+         "row_lw_abc" in lo.tags and "row_lw_ABC" not in lo.tags)
+    tf = reads('fun Take(sym: String) { Box(Modifier.testable("row_tk_${sym.take(2)}")) }\nfun m() { Take("ABCD") }\n')
+    says("any other transformed slot (`${p.take(2)}`) is not filled, the template is kept",
+         "row_tk_ABCD" not in tf.tags and "row_tk_AB" not in tf.tags and "row_tk_$sym" in tf.tags)
+    wh = reads('fun CW(tagPrefix: String) { Box(Modifier.testable("${tagPrefix}_note")) }\n'
+               'fun m(which: String) { CW(tagPrefix = "community_$which") }\n')
+    says("a value that carries `$which` fills a template as `community_${which}_note`, not `$which_note`",
+         "community_${which}_note" in wh.tags and not any("which_note" in t and "{" not in t for t in wh.tags))
+    ov = reads('fun Overloaded(tag: String) { Box(Modifier.testable(tag)) }\n'
+               'fun Overloaded(text: String, n: Int) { Text(text) }\nfun m() { Overloaded("ovl_tag") }\n')
+    says("an overload whose required parameter the call does not give is not the one called (`Overloaded(\"x\")`)",
+         "ovl_tag" in ov.tags)
+    wr = reads('fun Wrap(tag: String, content: @Composable () -> Unit) { Box(Modifier.testable(tag)) }\n'
+               'fun m() { Wrap("w_tag") { } }\n')
+    bb = reads('object BB { fun why(id: String): String { return "custody_why_$id" } }\n'
+               'fun m() { Modifier.testable(BB.why("r")) }\n')
+    says("a builder whose block body is one `return \"...$x\"` is read like a one-line builder",
+         "custody_why_$id" in bb.tags and not bb.unresolved)
+    b2 = reads('object B2 { fun why(id: String): String { val x = id\n return "a_$x" } }\n'
+               'fun m() { Modifier.testable(B2.why("r")) }\n')
+    says("a block body with more than the `return` stays loud", bool(b2.unresolved))
+    b3 = reads('object B3 { fun why(r: String?, i: Int) = "custody_why_" + (r?.replace(\'.\', \'_\') ?: "$i") }\n'
+               'fun m() { Modifier.testable(B3.why("r", 1)) }\n')
+    says("a builder that is a concatenation with an elvis (CustodyTags.why) stays loud", bool(b3.unresolved))
+    says("a trailing lambda gives the last function-type parameter (`Wrap(\"w\") { }`)", "w_tag" in wr.tags)
+    nw = reads('fun Wrap(tag: String, content: @Composable () -> Unit) { Box(Modifier.testable(tag)) }\n'
+               'fun m() { Wrap("w_nolambda") }\n')
+    says("without the lambda the call does not fit, and its literal is not read as a tag",
+         "w_nolambda" not in nw.tags)
+    ip = reads('fun m(c: Boolean) { ConfirmSheet(tagPrefix = if (c) "wl_enable" else "wl_disable") }\n')
+    says("`tagPrefix = if (c) \"a\" else \"b\"` expands both prefixes",
+         {"sheet_wl_enable", "sheet_wl_disable"} <= ip.tags)
+    od = reads('fun Row(rowTag: String = "msg_u") { Box(Modifier.testable("${rowTag}_x")) }\n')
+    says("a helper's own template that its default fills is not a tag, only the fill is",
+         od.tags == {"msg_u_x"} and "${rowTag}_x" not in od.lits)
+    ol = reads('fun Row(rowTag: String = "msg_u") { Box(Modifier.testable("${rowTag}_x")) }\n'
+               'fun m(someLocal: String) { Row(rowTag = someLocal) }\n')
+    says("a call that passes a local keeps the helper's template as a tag next to its fill",
+         "${rowTag}_x" in ol.tags and "msg_u_x" in ol.tags)
+    ids = reads('object Ids { const val NO_NODE = "no_node" }\nfun m(r: String) { if (r == Ids.NO_NODE) { Log(1) } }\n')
+    says("a reason id compared against an `Ids.X` constant is not read as a tag (the sweep reads `...Tags` objects)",
+         "no_node" not in ids.tags)
+    kt = reads('object KillTags { const val X = "txt_kill_x" }\nfun m() { Triple(1, KillTags.X, 2) }\n')
+    says("a member of a `...Tags` object in a `Triple` is still read by the sweep", "txt_kill_x" in kt.tags)
+    with tempfile.TemporaryDirectory() as tmp4:
+        root4 = Path(tmp4)
+        (root4 / "A.kt").write_text('object Z { const val A = "zzzprefix_x" }\nfun f() { Modifier.testable(Z.A) }\n'
+                                    'fun g() { ConfirmSheet(tagPrefix = "zzp") }\n'
+                                    'fun Cnt(opTag: String = "zzcnt_a") { Box(Modifier.testable("zzcnt_${opTag}_x")) }\n')
+        cnt = scan_prefixes(reg, [root4])
+        says("a `tagPrefix` fill (`zzp_note`) is not counted in the unowned prefixes, as the gate's own rule says",
+             "zzp" not in cnt and cnt.get("zzzprefix") == 1, "L1 ratchet")
+        says("a helper's own template that its default fills is counted once, by its fill",
+             cnt.get("zzcnt") == 1, "L1 ratchet")
+    nb, rises = build_baseline({"undrawn_reasons": {"CSD-1": []}, "unclaimed_tags": {"a.kt": ["x"]}},
+                               {}, {"CSD-1": ["zzz"]}, {}, {}, {"a.kt": ["x", "y"]}, False)
+    says("--write-baseline does not bless an L5 debt unless --debts is given, and names what rises",
+         nb["undrawn_reasons"] == {"CSD-1": []} and any("RISE unclaimed_tags a.kt" in r and "y" in r for r in rises),
+         "L5 ratchet")
+    nb2, _ = build_baseline({"undrawn_reasons": {"CSD-1": []}}, {}, {"CSD-1": ["zzz"]}, {}, {}, {}, True)
+    says("--write-baseline --debts records the debts", nb2["undrawn_reasons"] == {"CSD-1": ["zzz"]}, "L5 ratchet")
+    mod = sys.modules[__name__]
+    kept = (mod.CARDS, mod.BASELINE)
+    try:
+        with tempfile.TemporaryDirectory() as tmp5:
+            cards5 = Path(tmp5) / "cards"
+            cards5.mkdir()
+            txt = path.read_text()
+            (cards5 / path.name).write_text(txt.replace("```yaml csd:acts\n", "```yaml csd:acts\nx: [\n", 1))
+            mod.CARDS, mod.BASELINE = cards5, Path(tmp5) / "baseline.json"
+            import contextlib
+            import io
+            import types
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc5 = gate(types.SimpleNamespace(card=None, write_tla=False, write_baseline=True, debts=False, tlc=None))
+            says("--write-baseline refuses to write when a card does not load, and writes nothing",
+                 rc5 == 1 and not mod.BASELINE.exists(), "L1 ratchet")
+            (cards5 / path.name).write_text(txt)
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc6 = gate(types.SimpleNamespace(card=str(cards5 / path.name), write_tla=False, write_baseline=True,
+                                                 debts=False, tlc=None))
+            says("--write-baseline refuses when it is given one card, and writes nothing",
+                 rc6 == 1 and not mod.BASELINE.exists(), "L1 ratchet")
+            (cards5 / path.name).unlink()
+            (cards5 / "CSD-103-half.md").write_text("```yaml csd:inputs\nreads: [\n```\n")
+            (cards5 / "CSD-104-shape.md").write_text("```yaml csd:inputs\nx: 1\n```\n```yaml csd:view\n42\n```\n"
+                                                    "```yaml csd:acts\n7\n```\n")
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    rc7 = gate(types.SimpleNamespace(card=None, write_tla=False, write_baseline=False, debts=False, tlc=None))
+                crashed = False
+            except Exception:
+                rc7, crashed = 0, True
+            out7 = buf.getvalue()
+            says("a half-written or wrongly shaped card is a problem line for that card, and the gate goes on",
+                 not crashed and rc7 == 1 and "CSD-103" in out7 and "CSD-104" in out7, "L1")
+            (cards5 / path.name).write_text(txt)
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    rc8 = show_unclaimed("CSD-070")
+                crashed = False
+            except Exception:
+                rc8, crashed = 1, True
+            says("`--unclaimed` skips a half-written card with a problem line and still answers for the others",
+                 not crashed and rc8 == 0 and "FAIL" in buf.getvalue() and "CSD-103" in buf.getvalue(), "L1")
+    finally:
+        mod.CARDS, mod.BASELINE = kept
+
+    # Independent parts, on the small card: a split into `post`, `decline` and `up`, crossing the circle.
+    mini_parts = {"crossings": ["circle"], "parts": {
+        "post": {"inputs": ["body", "post", "circle"], "instances": ["body", "post"]},
+        "decline": {"inputs": ["decline"], "instances": ["decline"]},
+        "up": {"inputs": ["upload", "said", "circle"],
+               "instances": ["uploading", "sent_bytes", "said", "upload", "upload_stop", "upload_close"]}}}
+
+    def split_card(mutate=None, decl=None):
+        blocks = copy.deepcopy(mini)
+        blocks["parts"] = copy.deepcopy(decl or mini_parts)
+        if mutate:
+            mutate(blocks)
+        try:
+            pm = Model("CSD-000", blocks, reg)
+            probs = list(pm.problems) + check_parts(pm)
+            if not any(x.startswith("Parts") for x in probs):
+                more, _ = explore_parts(pm)
+                probs += more
+            return probs, pm
+        except CardError as e:
+            return [str(e)], None
+
+    def parts_case(what, mutate=None, decl=None, want="Parts"):
+        probs, _ = split_card(mutate, decl)
+        extra.append((want, what, [x for x in probs if x.startswith(want)][:1]))
+
+    sound, sm = split_card()
+    full_states = Explorer(Model("CSD-000", copy.deepcopy(mini), reg)).explore()
+    sum_n, prod_n, big_n = parts_summary(sm.parts_run) if sm and sm.parts_run else (0, 0, 0)
+    extra.append(("Parts", "a sound split passes, explores each part alone and reports sum and product",
+                  ["Parts: ok"] if not sound and sm.parts_run and len(sm.parts_run) == 3 and sum_n < full_states
+                  and big_n <= sum_n and prod_n >= full_states // 2 else []))
+
+    def hidden_share(b):
+        inst(b, "post")["effect"] = [{"issue": "post", "on_ok": [{"set": {"body": "blank"}}]}, {"set": {"said": "none"}}]
+
+    def drop_circle_from_up(b):
+        b["parts"]["parts"]["up"]["inputs"].remove("circle")
+
+    def forget_decline(b):
+        b["parts"]["parts"]["decline"]["instances"].remove("decline")
+
+    def body_twice(b):
+        b["parts"]["parts"]["up"]["inputs"].append("body")
+
+    def crossing_with_lives_while(b):
+        b["inputs"]["local"]["said"]["lives_while"] = "upload != idle"
+        b["parts"]["crossings"] = ["circle", "said"]
+        b["parts"]["parts"]["post"]["inputs"].append("said")
+
+    def two_sheets(b):
+        behind_a_sheet(b, "post")
+        behind_a_sheet(b, "decline")
+        b["parts"]["parts"]["post"]["instances"].append("post_sheet")
+        b["parts"]["parts"]["decline"]["instances"].append("decline_sheet")
+
+    def not_a_crossing(b):
+        b["parts"]["crossings"] = ["circle", "post"]
+
+    parts_case("a hidden shared variable: one part's act sets an input another part holds", hidden_share)
+    parts_case("a crossing omitted from a part that reads it", drop_circle_from_up)
+    parts_case("an instance declared in no part", forget_decline)
+    parts_case("an input in two parts that is not a declared crossing", body_twice)
+    parts_case("a crossing whose `lives_while` names an input that is not in every part listing it", crossing_with_lives_while)
+    parts_case("a crossing that is not a local or a context input", not_a_crossing)
+    parts_case("two parts that each open a sheet: the one open-sheet slot is a variable they share", two_sheets)
+    # The review of the first version found four ways a split hid a violation; each is planted here.
+    rp = {"inputs": {"context": ["circle"], "local": {"body": {"type": "text"},
+                                                      "said": {"type": "enum", "values": ["none", "refused", "failed"]}},
+                     "writes": {"post": {"sends": ["body"], "confirm": False, "entered_at": "circle",
+                                         "row": {"family": "chat:*", "verb": "attest", "scope": "circle"}}}},
+          "view": {"flow": "selftest_rp", "instances": [
+              {"id": "body", "primitive": "Field", "var": "body"},
+              {"id": "said", "primitive": "FieldRow", "present": "said != none"}]},
+          "acts": {"acts": [{"id": "post", "effect": [{"issue": "post", "on_ok": [{"set": {"body": "blank"}}]}]}]}}
+    rx = {"inputs": {"reads": {"info": {"of": ["x"]}}, "local": {"x": {"type": "text"}}, "writes": {}},
+          "view": {"flow": "selftest_rx", "instances": [
+              {"id": "info", "primitive": "StateBlock", "of": "info",
+               "states": {"idle": "info = idle", "loading": "info = pending", "error": "info = failed",
+                          "populated": "info = ok"}},
+              {"id": "x", "primitive": "Field", "var": "x"}]},
+          "acts": {"acts": [{"id": "load", "effect": [{"ask": "info"}]}]}}
+
+    def raw_parts_case(what, blocks, want="Parts"):
+        try:
+            pm = Model("CSD-000", blocks, reg)
+            probs = list(pm.problems) + check_parts(pm)
+            if not any(x.startswith("Parts") for x in probs):
+                probs += explore_parts(pm)[0]
+        except CardError as e:
+            probs = [str(e)]
+        extra.append((want if want != "L9" else "L9", what, [x for x in probs if ("free step" in x if want == "L9" else x.startswith(want))][:1]))
+
+    b1 = copy.deepcopy(rx)
+    b1["parts"] = {"crossings": ["x"], "parts": {"a": {"inputs": ["x", "info"], "instances": ["info", "load"]},
+                                                 "b": {"inputs": ["x"], "instances": ["x"]}}}
+    raw_parts_case("L11: the editor of a local crossing is in another part than the answer taken over it", b1)
+    b1b = copy.deepcopy(rx)
+    b1b["view"]["instances"][1]["on_change"] = [{"drop": ["info"]}]
+    b1b["acts"]["acts"].append({"id": "clear_x", "effect": [{"set": {"x": "blank"}}]})
+    b1b["parts"] = {"crossings": ["x"], "parts": {"a": {"inputs": ["x", "info"], "instances": ["info", "load", "x"]},
+                                                  "b": {"inputs": ["x"], "instances": ["clear_x"]}}}
+    raw_parts_case("L11: an act in another part blanks a local crossing under a held answer", b1b)
+    b2 = copy.deepcopy(rp)
+    b2["inputs"]["local"]["show"] = {"type": "bool"}
+    b2["view"]["instances"][0]["present"] = "show = true"
+    b2["acts"]["acts"].append({"id": "toggle_show", "effect": [{"toggle": "show"}]})
+    b2["parts"] = {"crossings": ["circle", "body"], "parts": {
+        "post": {"inputs": ["body", "circle", "post"], "instances": ["post"]},
+        "ed": {"inputs": ["body", "show", "said"], "instances": ["body", "toggle_show", "said"]}}}
+    raw_parts_case("L12: a write sends a local crossing whose Field is in another part and can be hidden", b2)
+    b3 = copy.deepcopy(rp)
+    b3["inputs"]["local"]["mode"] = {"type": "enum", "values": ["a", "b"]}
+    b3["acts"]["acts"] += [{"id": "go_a", "effect": [{"set": {"mode": "a"}}]},
+                           {"id": "only_b", "present": "mode = b", "effect": [{"set": {"said": "none"}}]}]
+    b3["parts"] = {"crossings": ["circle", "mode"], "parts": {
+        "post": {"inputs": ["body", "post", "circle"], "instances": ["body", "post"]},
+        "m1": {"inputs": ["mode"], "instances": ["go_a"]},
+        "m2": {"inputs": ["mode", "said"], "instances": ["only_b", "said"]}}}
+    raw_parts_case("L9: an Action present in a part only through the free change of a crossing", b3, "L9")
+    b5 = copy.deepcopy(rp)
+    b5["inputs"]["writes"]["post"]["row"]["scope"] = "family"
+    b5["inputs"]["writes"]["post"]["entered_at"] = "family"
+    b5["view"]["instances"].append({"id": "where", "primitive": "FieldRow", "present": "circle = family"})
+    b5["parts"] = {"parts": {"post": {"inputs": ["body", "post"], "instances": ["body", "post"]},
+                             "ctx": {"inputs": ["circle", "said"], "instances": ["where", "said"]}}}
+    raw_parts_case("L6: the write is entered on a circle and the part that holds it does not hold the circle", b5)
+    read_card = {
+        "inputs": {"reads": {"info": {}}, "local": {"x": {"type": "text"}}, "writes": {}},
+        "view": {"flow": "selftest_r", "instances": [
+            {"id": "info", "primitive": "StateBlock", "of": "info",
+             "states": {"idle": "info = idle", "loading": "info = pending", "error": "info = failed", "populated": "info = ok"}},
+            {"id": "x", "primitive": "Field", "var": "x"},
+            {"id": "xline", "primitive": "FieldRow", "present": "x != blank and info = ok"},
+            {"id": "infoline", "primitive": "FieldRow", "present": "info = ok"}]},
+        "acts": {"acts": [{"id": "load", "effect": [{"ask": "info"}]}]},
+        "parts": {"crossings": ["info"], "parts": {
+            "a": {"inputs": ["x", "info"], "instances": ["x", "xline"]},
+            "b": {"inputs": ["info"], "instances": ["info", "infoline", "load"]}}}}
+    rp, rm = None, None
+    try:
+        rm = Model("CSD-000", copy.deepcopy(read_card), reg)
+        rp = list(rm.problems) + check_parts(rm)
+        if not rp:
+            rp += explore_parts(rm)[0]
+    except CardError as e:
+        rp = [str(e)]
+    rc = copy.deepcopy(read_card)
+    rc["parts"]["parts"]["a"]["inputs"] = ["x"]
+    rmc = Model("CSD-000", rc, reg)
+    extra.append(("Parts", "a read crossing omitted from the part that reads it", [x for x in check_parts(rmc) if x.startswith("Parts")][:1]))
+    parts_case("`csd:parts` with no parts", None, {"parts": {}})
+
+    def stop_late(b):
+        stop_after_end(b)
+    got_l13, _ = split_card(stop_late)
+    extra.append(("L13", "a law broken inside one part is found in that part", [x for x in got_l13 if x.startswith("L13")][:1]))
+    mod_ = sys.modules[__name__]
+    kept_budget = mod_.PART_BUDGET
+    try:
+        mod_.PART_BUDGET = 3
+        over, _ = split_card()
+    finally:
+        mod_.PART_BUDGET = kept_budget
+    extra.append(("Parts", "a part over the budget is refused", [x for x in over if "over the budget" in x][:1]))
+    if sm and sm.parts_run:
+        with tempfile.TemporaryDirectory() as tmpp:
+            fp = Path(tmpp) / "csd5"
+            write_tla(sm, sm.parts_run[0][2], sum_n, fp)
+            files = sorted(x.name for x in fp.iterdir())
+            fresh_drift = tla_drift(sm, sm.parts_run[0][2], sum_n, fp)
+            (fp / next(f for f in files if f.endswith(".tla"))).write_text("tampered")
+            tampered = tla_drift(sm, sm.parts_run[0][2], sum_n, fp)
+            jn = json.loads(join_export(sm, sum_n))
+            extra.append(("TLA+", "one module per part, each regenerated byte for byte, and the join export names the parts",
+                          ["TLA+: ok"] if not fresh_drift and len([f for f in files if f.endswith(".tla")]) == 3
+                          and set(jn.get("parts", {})) == {"post", "decline", "up"} and jn.get("crossings") == ["circle"] else []))
+            extra.append(("TLA+", "a part's committed module that differs from what the card generates", tampered))
+
     with tempfile.TemporaryDirectory() as tmp:
         formal = Path(tmp) / "csd5"
         write_tla(m, ex, n, formal)
@@ -2573,6 +6196,219 @@ def self_test(tlc: str | None = None) -> int:
                       ratchet({**unowned, "zzz": 1}, {}, held)))
         extra.append(("L5 ratchet", "one more disabled Action that draws no reason",
                       ratchet(unowned, {m.card: m.debts() + ["zzz"]}, held)))
+    extra.append(("L1 ratchet", "one more read or write with no `via:` than the recorded count",
+                  ratchet({}, {}, {"inputs_without_via": {m.card: ["read a"]}}, None, {m.card: ["read a", "write b"]})))
+    # Item 8: every write that is not a GET says what happens when it is applied, refused and unknown.
+    def outcome_card(mutate=None):
+        blocks = {"inputs": {"context": ["circle"], "reads": {"info": {}}, "local": {"body": {"type": "text"}},
+                             "writes": {"post": {"sends": ["body"], "confirm": False, "entered_at": "circle",
+                                                 "observed_by": "info",
+                                                 "row": {"family": "chat:*", "verb": "attest", "scope": "circle"}}}},
+                  "view": {"flow": "selftest_o", "instances": [
+                      {"id": "body", "primitive": "Field", "var": "body"},
+                      {"id": "info", "primitive": "FieldRow", "present": "info = ok"}]},
+                  "acts": {"acts": [{"id": "post", "effect": [{"issue": "post", "on_ok": [],
+                                                              "on_refused": [{"ask": "info"}],
+                                                              "on_fail": [{"ask": "info"}]}]},
+                                    {"id": "refresh", "effect": [{"ask": "info"}]}]}}
+        if mutate:
+            mutate(blocks)
+        om = Model("CSD-000", blocks, reg)
+        found = om.outcome_check()
+        return om, found, outcome_ratchet({"CSD-000": found}, {"writes_without_outcomes": {}})
+
+    def post_effect(b):
+        return b["acts"]["acts"][0]["effect"][0]
+
+    def no_unknown(b):
+        del post_effect(b)["on_fail"]
+
+    def no_refused(b):
+        del post_effect(b)["on_refused"]
+
+    def unknown_asks_nothing(b):
+        post_effect(b)["on_fail"] = [{"set": {"body": "blank"}}]
+
+    def unknown_asks_wrong_read(b):
+        b["inputs"]["reads"]["other"] = {}
+        b["inputs"]["writes"]["post"]["observed_by"] = "info"
+        post_effect(b)["on_fail"] = [{"ask": "other"}]
+
+    def never_issued(b):
+        b["acts"]["acts"].pop(0)
+
+    def a_get_is_no_write(b):
+        no_unknown(b)
+        b["inputs"]["writes"]["post"]["via"] = {"verb": "GET", "path": "/v1/commons/standing"}
+
+    ok_om, ok_found, ok_probs = outcome_card()
+    outcome_green = not ok_probs and not ok_om.problems
+    get_om, get_found, get_probs = outcome_card(a_get_is_no_write)
+    outcome_green = outcome_green and not get_probs
+    accepted += 1
+    print(f"[{'accepted' if outcome_green else 'REFUSED'}] L3: a write with applied, refused and unknown outcomes, the unknown re-reading, and a GET")
+    for law, what, mutate in (("L3", "a write whose answer that never came (`on_fail`) is not declared", no_unknown),
+                              ("L3", "a write that does not say what a refusal is (`on_refused`)", no_refused),
+                              ("L3", "an unknown outcome that does not ask any read again", unknown_asks_nothing),
+                              ("L3", "an unknown outcome that does not ask the read the write is observed by", unknown_asks_wrong_read),
+                              ("L3", "a write no act issues", never_issued)):
+        extra.append((law, what, outcome_card(mutate)[2]))
+
+    def btn_on_a_field_row(b):
+        b["view"]["instances"].append({"id": "note", "primitive": "FieldRow", "was": "btn_selftest_o_note"})
+
+    def double_underscore_on_a_root(b):
+        b["view"]["instances"].append({"id": "note", "primitive": "FieldRow", "was": "txt_selftest_o__note"})
+
+    def double_underscore_wrong_slot(b):
+        b["view"]["instances"].append({"id": "note", "primitive": "FieldRow", "slots": ["gloss"],
+                                       "was": {"gloss": "txt_selftest_o_note__reason"}})
+
+    def tag_probs(mutate):
+        tm = outcome_card(mutate)[0]
+        tm.was_map()
+        return [x for x in tm.problems if "claims" in x]
+    for what, mutate in (("a `btn_` tag claimed by a FieldRow", btn_on_a_field_row),
+                         ("a `__` in the root tag of an instance", double_underscore_on_a_root),
+                         ("a `__` that names a slot the instance does not have", double_underscore_wrong_slot)):
+        extra.append(("L1", what, tag_probs(mutate)))
+    # L1: a `via` on a route the client builds through a helper in a template is a route the map has.
+    helper_ok = all(via_problem("CSD-000", "write `x`", {"verb": v, "path": pth}) is None
+                    for v, pth in (("GET", "/v1/chat/{room}/call"), ("POST", "/v1/chat/{room}/call/stats"),
+                                   ("DELETE", "/v1/chat/{room}/call/share")))
+    helper_bad = via_problem("CSD-000", "write `x`", {"verb": "POST", "path": "/v1/chat/{room}/call/nope"})
+    accepted += 1
+    print(f"[{'accepted' if helper_ok else 'REFUSED'}] L1: a `via` on a route built by a helper inside a template")
+    helper_refused = 0 if helper_ok else 1
+    bad += helper_refused
+    extra.append(("L1", "a `via` on a helper-built route that does not exist", [helper_bad] if helper_bad else []))
+    # A read nothing observes keeps no status. Planted: one a line depends on, forced into the collapsed set.
+    def ping_card(extra_view=None, extra_acts=None):
+        blocks = {"inputs": {"context": ["circle"], "reads": {"ping": {}}, "local": {"body": {"type": "text"}},
+                             "writes": {"post": {"sends": ["body"], "confirm": False, "entered_at": "circle",
+                                                 "observed_by": "ping",
+                                                 "row": {"family": "chat:*", "verb": "attest", "scope": "circle"}}}},
+                  "view": {"flow": "selftest_p", "instances": [{"id": "body", "primitive": "Field", "var": "body"}]
+                           + list(extra_view or [])},
+                  "acts": {"acts": [{"id": "post", "effect": [{"issue": "post", "on_ok": [],
+                                                              "on_refused": [{"ask": "ping"}],
+                                                              "on_fail": [{"ask": "ping"}]}]},
+                                    {"id": "refresh", "effect": [{"ask": "ping"}]}] + list(extra_acts or [])}}
+        return blocks
+
+    def explored(blocks, collapse=True, force=()):
+        mod_ = sys.modules[__name__]
+        kept = mod_.COLLAPSE, set(mod_.FORCE_COLLAPSE)
+        mod_.COLLAPSE, mod_.FORCE_COLLAPSE = collapse, set(force)
+        try:
+            cm = Model("CSD-000", copy.deepcopy(blocks), reg)
+            cex = Explorer(cm)
+            cn = cex.explore()
+            return cm, cex, cn, cm.collapse_problems() + cex.unreachable()
+        finally:
+            mod_.COLLAPSE, mod_.FORCE_COLLAPSE = kept
+
+    cm_on, cex_on, n_on, p_on = explored(ping_card())
+    cm_off, cex_off, n_off, _ = explored(ping_card(), collapse=False)
+    pi = cm_off.index["ping"]
+    projected = {st[:pi] + st[pi + 1:] for st in cex_off.parent}
+    collapse_ok = (cex_on.collapsed == {"ping"} and not cex_off.collapsed and n_on < n_off
+                   and len(projected) == n_on and not [x for x in p_on if "not tracked" in x])
+    watched = ping_card([{"id": "pingline", "primitive": "FieldRow", "present": "ping = ok"}])
+    _, cex_w, _, _ = explored(watched)
+    collapse_ok = collapse_ok and not cex_w.collapsed
+    accepted += 1
+    print(f"[{'accepted' if collapse_ok else 'REFUSED'}] L9: a read nothing observes is not tracked and the states match "
+          f"the full model with that variable forgotten ({n_on} against {n_off}); one a line depends on is kept")
+    collapse_refused = 0 if collapse_ok else 1
+    bad += collapse_refused
+    extra.append(("L9", "a read a line depends on is forced into the collapsed set",
+                  explored(watched, force=("ping",))[3][:1]))
+    needed = ping_card(extra_acts=[{"id": "go", "present": "ping = ok", "effect": [{"set": {"body": "blank"}}]}])
+    got_needed = [x for x in explored(needed, force=("ping",))[3] if "never present" in x]
+    extra.append(("L9", "a collapsed read that an Action needs for its L9 witness", got_needed[:1]))
+    # L3: a re-read of a read nothing draws is no re-read, unless the same branch tells the person it is not known.
+    def ping_outcome(blocks):
+        om = Model("CSD-000", copy.deepcopy(blocks), reg)
+        return outcome_ratchet({"CSD-000": om.outcome_check()}, {"writes_without_outcomes": {}})
+    ghost = ping_card()
+    told = ping_card([{"id": "said", "primitive": "FieldRow", "present": "said != none"}])
+    told["inputs"]["local"]["said"] = {"type": "enum", "values": ["none", "failed"]}
+    told["acts"]["acts"][0]["effect"][0]["on_fail"] = [{"set": {"said": "failed"}}, {"ask": "ping"}]
+    quiet = copy.deepcopy(told)
+    quiet["view"]["instances"] = [i for i in quiet["view"]["instances"] if i["id"] != "said"]
+    quiet["view"]["instances"].append({"id": "said_unseen", "primitive": "FieldRow", "present": "true"})
+    told_ok = not ping_outcome(told)
+    accepted += 1
+    print(f"[{'accepted' if told_ok else 'REFUSED'}] L3: an unknown outcome that re-reads a read nothing draws and sets a "
+          "local a line shows")
+    collapse_refused += 0 if told_ok else 1
+    bad += 0 if told_ok else 1
+    extra.append(("L3", "an unknown outcome whose only re-read is a read nothing draws", ping_outcome(ghost)[:1]))
+    extra.append(("L3", "the same, and the local it sets is shown by no line", ping_outcome(quiet)[:1]))
+    # The re-check walks the parsed model: with the text scan blinded, a guard that names the read still stops it.
+    mod_ = sys.modules[__name__]
+    kept_rm = mod_.read_mentioned
+    mod_.read_mentioned = lambda blocks, r: False
+    try:
+        blind_m = Model("CSD-000", copy.deepcopy(watched), reg)
+        blind = blind_m.collapse_problems() if "ping" in blind_m.collapsed_reads() else ["not collapsed"]
+        blind_ex = [x for x in blind if "parsed guard" in x]
+    finally:
+        mod_.read_mentioned = kept_rm
+    extra.append(("L9", "a read named by a guard that the text scan missed is still caught by the parsed model", blind_ex[:1]))
+    # A split card: the re-check runs in each part.
+    pc = ping_card([{"id": "pingline", "primitive": "FieldRow", "present": "ping = ok"}])
+    pc["parts"] = {"crossings": ["ping"], "parts": {
+        "a": {"inputs": ["ping", "body", "post", "circle"], "instances": ["body", "post", "refresh"]},
+        "b": {"inputs": ["ping"], "instances": ["pingline"]}}}
+    kept_f = set(mod_.FORCE_COLLAPSE)
+    mod_.FORCE_COLLAPSE = {"ping"}
+    try:
+        pm_ = Model("CSD-000", copy.deepcopy(pc), reg)
+        got_parts = [x for x in check_parts(pm_) + explore_parts(pm_)[0] if "not tracked" in x]
+    finally:
+        mod_.FORCE_COLLAPSE = kept_f
+    extra.append(("L9", "a split card: a read forced untracked while a line of one part names it", got_parts[:1]))
+    # A read asked in one part and drawn in another is fine: the node answers it.
+    cross = {"inputs": {"reads": {"ping": {}}, "local": {}, "writes": {}},
+             "view": {"flow": "selftest_x", "instances": [{"id": "pingline", "primitive": "FieldRow", "present": "ping = ok"}]},
+             "acts": {"acts": [{"id": "refresh", "effect": [{"ask": "ping"}]}]},
+             "parts": {"crossings": ["ping"], "parts": {"a": {"inputs": ["ping"], "instances": ["refresh"]},
+                                                        "b": {"inputs": ["ping"], "instances": ["pingline"]}}}}
+    try:
+        xm = Model("CSD-000", cross, reg)
+        xprobs = check_parts(xm)
+        xprobs += explore_parts(xm)[0] if not xprobs else []
+    except CardError as e:
+        xprobs = [str(e)]
+    cross_ok = not xprobs
+    accepted += 1
+    print(f"[{'accepted' if cross_ok else 'REFUSED'}] L9: a read crossing asked in one part and drawn in another")
+    for x in xprobs[:2]:
+        print(f"        {x.splitlines()[0]}")
+    collapse_refused += 0 if cross_ok else 1
+    bad += 0 if cross_ok else 1
+    if tlc:
+        for on in (True, False):                  # TLC agrees with the explorer with and without the reduction
+            mod_ = sys.modules[__name__]
+            mod_.COLLAPSE = on
+            try:
+                tm = Model("CSD-000", ping_card(), reg)
+                tex = Explorer(tm)
+                tn = tex.explore()
+                with tempfile.TemporaryDirectory() as tmp:
+                    write_tla(tm, tex, tn, Path(tmp))
+                    try:
+                        dist, violated, tail = run_tlc(Path(tlc), Path(tmp), "CSD000")
+                    except (CardError, subprocess.TimeoutExpired) as e:
+                        dist, violated = None, [str(e)]
+            finally:
+                mod_.COLLAPSE = True
+            ok = dist == tn and not violated
+            bad += 0 if ok else 1
+            print(f"[{'accepted' if ok else 'REFUSED'}] TLC: a read nothing observes, "
+                  f"{'not tracked' if on else 'tracked'}: TLC {dist} states, explorer {tn}")
     if tlc:
         # TLC must go red on a twin of the module, by the invariant of the law that was broken.
         twins = [("L11", "Inv_L11_", edits_keep_preview), ("L7", "Inv_L7_", submit_without_preview),
@@ -2600,15 +6436,393 @@ def self_test(tlc: str | None = None) -> int:
         except (CardError, subprocess.TimeoutExpired) as e:
             off = [f"error: {e}"]
         extra.append(("TLC", "the explorer's state count is off by one from TLC's", off))
+    # --export: tags with primitive and instance, a planted break, a planted rename in Kotlin, Choice options,
+    # templates, a tag two cards claim, an empty card, a misspelled fence, and agreement with --tags
+    import contextlib, io
+    exp_res: list[tuple[bool, str]] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpd = Path(tmp)
+        ex_m = Model("CSD-070", copy.deepcopy(clean), reg)
+        ec = export_card(ex_m)
+        tg = ec["tags"]
+        exp_res.append((bool(tg) and all(tg[t]["instance"] == i["id"] and tg[t]["primitive"] == i["primitive"]
+                                         for i in ex_m.instances for _, t in ex_m.tags(i)),
+                        "an export of CSD-070 names each tag's primitive and instance"))
+        brk = tmpd / path.name
+        brk.write_text(path.read_text().replace("```yaml csd:view", "```yaml csd:view\n  : [broken", 1))
+        (tmpd / "o.json").write_text("stale")
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            rc = export(tmpd / "o.json", cards_dir=tmpd, reg=reg)
+        exp_res.append((rc == 1 and not (tmpd / "o.json").exists() and path.name[:7] in buf.getvalue(),
+                        "an export of a broken card fails, names the card and removes a stale output"))
+        with contextlib.redirect_stdout(io.StringIO()) as tb:
+            show_tags("CSD-070")
+        pairs_out = [re.match(r"(\S+)\s+(=|->)\s+(\S+)$", l) for l in tb.getvalue().splitlines()]
+        pairs_out = [(mt.group(1), mt.group(3)) for mt in pairs_out if mt]
+        newonly = [t for t in re.findall(r"no old tag: (.*)", tb.getvalue())[0].split(", ") if t]
+        in_exp = lambda old, new: new in tg and (old in tg[new]["was"] or old in [w["tag"] for w in tg[new]["was_templates"]]
+                                                 or old in tg[new]["was_family"])
+        exp_res.append((bool(pairs_out or newonly) and all(n in tg for n in newonly)
+                        and all(in_exp(o, n) for o, n in pairs_out if n in tg and "<" not in n),
+                        "every tag and old tag `--tags` prints is in the export"))
+        withold = next(((t, v["was"][0]) for t, v in tg.items() if v["was"] and "<" not in t and not v["template"]), None)
+        if withold:
+            t0, o0 = withold
+            e1 = export_card(ex_m, literals={o0}, srcs={})["tags"][t0]
+            e2 = export_card(ex_m, literals={t0}, srcs={})["tags"][t0]
+            e3 = export_card(ex_m, literals=set(), srcs={})["tags"][t0]
+            exp_res.append((not e1["drawn"] and e1["drawn_as"] == o0 and e2["drawn"] and e2["drawn_as"] == t0
+                            and not e3["drawn"] and e3["drawn_as"] is None,
+                            "a tag renamed in the Kotlin is `drawn: false` with `drawn_as` the old tag, or null"))
+        else:
+            exp_res.append((False, "CSD-070 has a tag with an old tag to plant a rename on"))
+        cm = Model("CSD-000", copy.deepcopy(clean), reg)
+        cm.instances = [{"id": "cls", "primitive": "Choice", "var": "mode", "was": ["mode_alert", "mode_enforce", "mode_fam_$x"]}]
+        cm.domain["mode"] = ["alert_only", "enforce"]
+        ct = export_card(cm, literals=set(), srcs={})["tags"]
+        a = next(v for t, v in ct.items() if t.endswith(".alert_only"))
+        exp_res.append((a["option"] == "alert_only" and a["was"] == ["mode_alert"] and a["was_family"] == ["mode_fam_$x"]
+                        and all(v["key"] == "option" for v in ct.values()),
+                        "a Choice option carries its option and only its own old tag"))
+        exp_res.append((tag_pattern("row_a.<k>") == r"row_a\..+" and tag_pattern("btn_${a.b}_x") == r"btn_.+_x",
+                        "a tag with `$` or `<key>` gets a regex pattern"))
+        em = Model("CSD-000", copy.deepcopy(clean), reg)
+        em.instances = []
+        try:
+            export_card(em, literals=set(), srcs={})
+            empty_ok = False
+        except CardError as e:
+            empty_ok = "empty card" in str(e)
+        exp_res.append((empty_ok, "a gated card that derives no tag is refused, not exported empty"))
+        mk = lambda: {"tags": {"btn_x": {"cards": ["?"]}}}
+        bad_pair = cross_card({"CSD-001": mk(), "CSD-002": mk()}, {})
+        two = {"CSD-001": mk(), "CSD-002": mk()}
+        ok_pair = cross_card(two, {"CSD-001": {"CSD-002"}, "CSD-002": {"CSD-001"}})
+        one_way = cross_card({"CSD-001": mk(), "CSD-002": mk()}, {"CSD-001": {"CSD-002"}})
+        exp_res.append((len(bad_pair) == 2 and not ok_pair and two["CSD-001"]["tags"]["btn_x"]["cards"] == ["CSD-001", "CSD-002"]
+                        and "btn_x" not in two["CSD-002"]["tags"] and len(one_way) == 2,
+                        "a tag two cards claim is refused unless both list each other under Pairs with"))
+        sp = tmpd / "sp"
+        sp.mkdir()
+        (sp / "CSD-999-x.md").write_text("# x\n```yaml csd:inputz\ncontext: []\n```\n```yaml csd:input\n```\n")
+        with contextlib.redirect_stdout(io.StringIO()) as sb:
+            rc = export(sp / "o.json", cards_dir=sp, reg=reg)
+        exp_res.append((rc == 1 and "CSD-999" in sb.getvalue(), "a misspelled csd:inputs fence fails the export"))
+        pin = tmpd / "PIN.tsv"
+        pin.write_text("repo\tx\ncommit\t" + "0" * 40 + "\nfile\tui_primitives.json\t" + "0" * 64 + "\tp\n")
+        exp_res.append((bool(check_registry_pin(REGISTRY, pin)), "a registry that is not the pinned copy is refused"))
+    um_dir = Path(tempfile.mkdtemp())
+    um = um_dir / "CSD-999-x.md"
+
+    def um_card(member: str, comment: str = "", gaps: str = "") -> None:
+        um.write_text("```yaml csd:inputs\nreads:\n  res:\n    carries:\n" + (f"      # {comment}\n" if comment else "")
+                      + f"      {member}\n```\n" + (f"```yaml csd:code_gaps\n{gaps}```\n" if gaps else ""))
+
+    def um_red(**kw) -> bool:
+        um_card(**kw)
+        return bool(unmounted_outcome_problems(um, strict=True))
+
+    refused = "kind: {type: enum, values: [none, refused]}"
+    keyed = "kind: {type: enum, values: [none, refused], keyed_on: reason_id}"
+    exp_res.append((um_red(member=refused, comment="`refused` includes a node that does not mount the route."), "a refused that includes an unmounted route is refused"))
+    exp_res.append((um_red(member=refused, comment="`refused` also covers a 404 with no reason id."), "a refused that covers a bare 404 is refused"))
+    exp_res.append((not um_red(member=keyed, comment="`refused` is a non-2xx keyed on a reason id; a bare 404 is `not_here`."), "a refused keyed on a reason id stays green (404 named, not admitted)"))
+    exp_res.append((not um_red(member=keyed, comment="refused: a non-2xx with a reason id, or a status other than a bare 404."), "prose that mentions 404 without admitting it is judged by structure, green"))
+    nh = "kind: {type: enum, values: [loaded, refused, not_here]}"
+    exp_res.append((um_red(member=nh, comment="the host has no such route."), "not_here with neither a gap nor served_by is refused"))
+    exp_res.append((um_red(member="kind: {type: enum, values: [loaded, refused, NOT_SERVED]}", comment="404s here."), "NOT_SERVED with neither is refused, whatever the prose says"))
+    exp_res.append((not um_red(member=nh[:-1] + ", served_by: agent@2, keyed_on: reason_id}"), "not_here with served_by is green"))
+    exp_res.append((not um_red(member="age_result: {type: enum, values: [none, not_served]}",
+                               gaps="- id: age\n  card: 'x'\n  code: 'age_result is not_served'\n  where: a\n  open_while: b\n"),
+                    "not_served backed by a code gap naming the member is green"))
+    exp_res.append((um_red(member=refused, comment="`refused` is keyed on a reason id (the node's reason_id)."), "a comment saying reason id, with no keyed_on, is red (prose is not the form)"))
+    exp_res.append((not um_red(member="kind: {type: enum, values: [none, refused], keyed_on: error}"), "keyed_on: error (the member that carries the id) is green"))
+    exp_res.append((um_red(member="kind: {type: enum, values: [none, refused], keyed_on: }"), "keyed_on with no value is red"))
+    exp_res.append((um_red(member="kind: {type: enum, values: [none, refused], keyed_on: the exception text}"), "keyed_on naming prose, not a member, is red"))
+    exp_res.append((um_red(member=refused, comment="How it ended."), "a refused with no word of a reason id is refused (unkeyed)"))
+    exp_res.append((not um_red(member="kind: {type: enum, values: [none, refused], keyed_on: reason_id}"), "keyed_on: reason_id on the member is green"))
+    exp_res.append((um_red(member="kind: {type: enum,\n        values: [none, refused]}", comment="How it ended."), "a refused in a MULTI-LINE flow mapping is read, and refused (unkeyed)"))
+    exp_res.append((not um_red(member="kind: {type: enum,\n        values: [none, refused],\n        keyed_on: reason_id}"), "a multi-line flow mapping that is keyed is green"))
+    exp_res.append((um_red(member="kind:\n        type: enum\n        values: [none, refused]"), "a block-style enum is refused loudly, never skipped"))
+    exp_res.append((um_red(member="kind: {type: enum,\n        values: [none, refused]", comment="reason id"), "an unclosed flow mapping is refused loudly"))
+    def bool_card(carry: str, guard: str, gaps: str = "") -> None:
+        um.write_text("```yaml csd:inputs\nreads:\n  contacts:\n    carries:\n      refused: {type: bool}\n      "
+                      f"{carry}\n```\n```yaml csd:view\ninstances:\n  - {{id: x, primitive: FieldRow, present: \"{guard}\"}}\n```\n"
+                      + (f"```yaml csd:code_gaps\n{gaps}```\n" if gaps else ""))
+
+    def bool_red(*a, **k) -> bool:
+        bool_card(*a, **k)
+        return bool(unmounted_outcome_problems(um, strict=True))
+
+    G = "contacts = ok and not contacts.mounted"
+    exp_res.append((bool_red("mounted: {type: bool}", G), "an unclassified carried bool that gates a state under `R = ok` is refused (the `mounted` hole)"))
+    exp_res.append((not bool_red("any: {type: bool}", "contacts = ok and not contacts.other"[:0] + "contacts = ok"), "a carried bool no guard uses is not flagged"))
+    exp_res.append((not bool_red("any: {type: bool, facet: data}", "contacts = ok and not contacts.any"), "`facet: data` on a property of the list is green"))
+    exp_res.append((bool_red("mounted: {type: bool, absent_route: true}", G), "absent_route with no served_by and no gap is refused"))
+    exp_res.append((not bool_red("mounted: {type: bool, absent_route: true, served_by: agent}", G), "absent_route + served_by is green"))
+    exp_res.append((not bool_red("mounted: {type: bool, absent_route: true}", G,
+                                 gaps="- id: contacts-mounted\n  card: 'x'\n  code: 'the route is expected'\n  where: a\n  open_while: b\n"),
+                    "absent_route backed by a code gap naming the member is green"))
+    exp_res.append((not bool_red("mounted: {type: bool, facet: data}", "contacts = ok and not contacts.refused and contacts.mounted"),
+                    "a `facet: data` bool beside a NEGATED `not contacts.refused` is green (the populated state)"))
+    exp_res.append((bool_red("mounted: {type: bool, facet: data}", "contacts = ok and contacts.mounted and contacts.refused"),
+                    "a `facet: data` bool that gates the read's `refused` is refused (it is a route-absent flag)"))
+    exp_res.append((not bool_red("mounted: {type: bool, absent_route: true, served_by: agent}", "contacts = ok and contacts.mounted and contacts.refused"),
+                    "the same guard with the bool declared absent_route and backed is green"))
+    um.write_text("```yaml csd:code_gaps\n- id: age\n  card: 'x'\n  code: 'the route is not mounted; refused includes a bare 404'\n```\n")
+    exp_res.append((not unmounted_outcome_problems(um, strict=True), "the same words inside csd:code_gaps are the declared gap, green"))
+    # Composition: a wizard hands off to the shared completion card; both sides declare the interface.
+    def comp(mut=None):
+        band = {"type": "enum", "values": ["adult", "other"]}
+        ann = {"type": "enum", "values": ["unanswered", "on", "off"]}
+        blocks = {
+            "CSD-901": {"inputs": {"local": {"band": dict(band), "announce": dict(ann)},
+                                   "hands_off": {"card": "CSD-903", "context": {"mode": "agent"}, "passes": ["band", "announce"]}},
+                        "view": {"instances": [{"id": "ask", "primitive": "Choice", "var": "announce"}, {"id": "cost", "primitive": "FieldRow"}]}},
+            "CSD-902": {"inputs": {"local": {"band": dict(band), "announce": dict(ann)},
+                                   "hands_off": {"card": "CSD-903", "context": {"mode": "node"}, "passes": ["band", "announce"]}},
+                        "view": {"instances": []}},
+            "CSD-903": {"inputs": {"local": {"band": dict(band), "announce": dict(ann)}, "takes": ["band", "announce"],
+                                   "cited_by": {"CSD-901": {"mode": "agent"}, "CSD-902": {"mode": "node"}},
+                                   "writes": {"announce_w": {"confirm": "held", "confirmed_at": {
+                                       "card": "CSD-901", "instance": "ask", "local": "announce", "cost": "cost",
+                                       "after": {"local": "band", "value": "adult"}, "ruling": "r"}}}}},
+        }
+        if mut:
+            mut(blocks)
+        return composition_problems(blocks, reg)
+
+    exp_res.append((not comp(), "a wizard pair handing off to one completion card, interface agreed, is clean"))
+    exp_res.append((bool(comp(lambda b: b["CSD-901"]["inputs"]["hands_off"].update({"passes": ["band"]}))), "a hand-off that passes less than the chain takes is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-901"]["inputs"]["hands_off"].update({"context": {"mode": "node"}}))), "a hand-off context the chain does not cite is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-903"]["inputs"]["cited_by"].pop("CSD-902"))), "a hand-off to a chain that does not cite the card back is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-903"]["inputs"]["cited_by"].update({"CSD-999": {"mode": "node"}}))), "a chain citing a card that does not hand off is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-902"]["inputs"]["local"]["band"].update({"values": ["adult"]}))), "a passed local with other values than the chain's is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-901"]["inputs"]["hands_off"].update({"context": {"mode": "mars"}}))), "a context value that is not the registry's is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-901"]["inputs"]["hands_off"].update({"card": "CSD-777"}))), "a hand-off to a card that is not gated is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-903"]["inputs"]["writes"]["announce_w"]["confirmed_at"].update({"cost": "no_such"}))), "a held write whose cost is not on the asking card is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-903"]["inputs"]["writes"]["announce_w"]["confirmed_at"].update({"local": "band"}))), "a held write whose local the asking card does not pass-and-bind is refused"))
+    exp_res.append((bool(comp(lambda b: b["CSD-901"]["inputs"]["local"]["announce"].update({"init": "on"}))), "a preselected question on the asking card with no ruling is refused"))
+    exp_res.append((not comp(lambda b: (b["CSD-901"]["inputs"]["local"]["announce"].update({"init": "on"}),
+                                         b["CSD-903"]["inputs"]["writes"]["announce_w"]["confirmed_at"].update(
+                                             {"preselected": {"ruling": "Eric", "off_text": "cost"}}))), "...and with a ruling and its off text it is clean"))
+    # takes: a handed-over local starts free, so a row shown only for one of its values is reachable; it is no binder gap (L12).
+    def takes_card(takes):
+        inp = {"local": {"flag": {"type": "bool"}}}
+        if takes:
+            inp["takes"] = list(takes)
+        return {"inputs": inp,
+                "view": {"flow": "selftest_t", "instances": [{"id": "on_row", "primitive": "FieldRow", "present": "flag"}]},
+                "acts": {"acts": []}}
+
+    def takes_never(takes):
+        tm = Model("CSD-000", takes_card(takes), reg)
+        tex = Explorer(tm)
+        tex.explore()
+        return [x for x in tex.unreachable() if "never present" in x]
+
+    exp_res.append((bool(takes_never([])), "a local nothing sets starts at its default, so a row shown only for another value is never present"))
+    exp_res.append((not takes_never(["flag"]), "the same local listed in `takes` starts free and the row is reached"))
+    try:
+        Model("CSD-000", takes_card(["no_such"]), reg)
+        takes_bad = False
+    except CardError:
+        takes_bad = True
+    exp_res.append((takes_bad, "`takes` naming something that is not a local is refused"))
+    def takes_send(takes):
+        bl = ping_card()
+        bl["view"]["instances"] = [i for i in bl["view"]["instances"] if i["id"] != "body"]
+        if takes:
+            bl["inputs"]["takes"] = ["body"]
+        sm = Model("CSD-000", bl, reg)
+        sx = Explorer(sm)
+        sx.explore()
+        return [v for v in sx.violations if v.startswith("L12")]
+
+    exp_res.append((bool(takes_send(False)), "a write sending a local no instance draws is an L12 gap"))
+    exp_res.append((not takes_send(True), "the same local listed in `takes` is drawn on the wizard, so it is no gap here"))
+    def both(b):                      # CSD-902 runs on both builds: the chain cites it twice, it hands off its own mode through
+        b["CSD-902"]["inputs"]["context"] = ["mode"]
+        b["CSD-902"]["inputs"]["hands_off"]["context"] = {"mode": "mode"}
+        b["CSD-903"]["inputs"]["cited_by"]["CSD-902"] = [{"mode": "node"}, {"mode": "agent"}]
+    exp_res.append((not comp(both), "a wizard cited at a LIST of valuations, handing its own mode through, is clean"))
+    def both_short(b):
+        both(b)
+        b["CSD-903"]["inputs"]["cited_by"]["CSD-902"] = [{"mode": "node"}]
+    exp_res.append((bool(comp(both_short)), "a pass-through hand-off the chain cites for fewer values than the wizard has is refused"))
+    def both_list(b):
+        both(b)
+        b["CSD-902"]["inputs"]["hands_off"]["context"] = [{"mode": "node"}]
+    exp_res.append((bool(comp(both_list)), "a hand-off list that is not the chain's list is refused"))
+    def both_nokey(b):
+        both(b)
+        b["CSD-902"]["inputs"]["context"] = []
+    exp_res.append((bool(comp(both_nokey)), "a pass-through of a context key the wizard does not have is refused"))
+    # answer kinds: a write that declares `answers:` takes one on_ok branch per kind; each kind is a state and a case.
+    def kinds_card(mut=None):
+        kb = copy.deepcopy(mini)
+        kb["inputs"]["local"]["got"] = {"type": "enum", "values": ["none", "user", "node"]}
+        kb["inputs"]["writes"]["post"]["answers"] = ["user", "node"]
+        kb["view"]["instances"] += [{"id": "got_user", "primitive": "FieldRow", "present": "got = user"},
+                                    {"id": "got_node", "primitive": "FieldRow", "present": "got = node"}]
+        for a_ in kb["acts"]["acts"]:
+            if a_["id"] == "post":
+                a_["effect"] = [{"issue": "post", "on_ok": {"user": [{"set": {"got": "user"}}], "node": [{"set": {"got": "node"}}]}}]
+        if mut:
+            mut(kb)
+        return kb
+
+    def kinds_run(mut=None):
+        try:
+            km = Model("CSD-000", kinds_card(mut), reg)
+        except CardError as err:
+            return None, None, str(err)
+        kx = Explorer(km)
+        kx.explore()
+        return km, kx, ""
+
+    km_, kx_, _ = kinds_run()
+    kcases = [c["id"] for c in derive_cases(km_)] if km_ else []
+    exp_res.append((bool(kx_) and not [x for x in kx_.unreachable() if "never present" in x],
+                    "a write with answer kinds: each kind's branch is reachable (a row drawn for each kind is seen)"))
+    exp_res.append(("CSD-000 post=done:user" in kcases and "CSD-000 post=done:node" in kcases and "CSD-000 post=done" not in kcases,
+                    "a write with answer kinds has one `done:<kind>` case per kind in place of `done`"))
+    def drop_kind(kb):
+        kb["acts"]["acts"][0]["effect"][0]["on_ok"].pop("node")
+    exp_res.append((kinds_run(drop_kind)[0] is None, "an `on_ok` mapping that leaves a declared kind out is refused"))
+    def list_ok(kb):
+        kb["acts"]["acts"][0]["effect"][0]["on_ok"] = [{"set": {"got": "user"}}]
+    exp_res.append((kinds_run(list_ok)[0] is None, "a write that declares kinds and an `on_ok` that is a plain list is refused"))
+    def no_answers(kb):
+        kb["inputs"]["writes"]["post"].pop("answers")
+    exp_res.append((kinds_run(no_answers)[0] is None, "an `on_ok` mapping on a write that declares no `answers:` is refused"))
+    def extra_kind(kb):
+        kb["acts"]["acts"][0]["effect"][0]["on_ok"]["ghost"] = []
+    exp_res.append((kinds_run(extra_kind)[0] is None, "an `on_ok` entry for a kind the write does not declare is refused"))
+    # dead ends: a reachable state with nothing left to do, no leaving Action, and no `terminal:` match is counted.
+    def dead_card(mut=None):
+        db = {"inputs": {"local": {"step": {"type": "enum", "values": ["a", "b"]}}},
+              "view": {"flow": "selftest_d", "instances": [{"id": "row_b", "primitive": "FieldRow", "present": "step = b"}]},
+              "acts": {"acts": [{"id": "go", "present": "step = a", "effect": [{"set": {"step": "b"}}]}]}}
+        if mut:
+            mut(db)
+        dm = Model("CSD-000", db, reg)
+        dx = Explorer(dm)
+        dx.explore()
+        return dx.dead_count
+
+    def terminal_b(db):
+        db["inputs"]["terminal"] = "step = b"
+        db["inputs"]["terminal_why"] = "CSD-000 section 2: the card ends at b"
+    def bare_terminal(db):
+        db["inputs"]["terminal"] = "step = b"
+        dm_ = Model("CSD-000", db, reg)
+        raise _Bare(any("terminal_why" in x for x in dm_.problems))
+
+    class _Bare(Exception):
+        pass
+
+    def leave_b(db):
+        db["acts"]["acts"].append({"id": "done", "present": "step = b", "effect": [{"leave": True}]})
+    exp_res.append((dead_card() == 1, "a state with no act that changes anything, no leaving Action and no `terminal:` is a dead end"))
+    exp_res.append((dead_card(terminal_b) == 0, "...a `terminal:` guard that matches it makes it a declared end"))
+    exp_res.append((dead_card(leave_b) == 0, "...and a present Action that leaves does too"))
+    try:
+        dead_card(bare_terminal)
+        bare_refused_ = False
+    except _Bare as b_:
+        bare_refused_ = bool(b_.args[0])
+    exp_res.append((bare_refused_, "a `terminal:` with no `terminal_why:` naming the card line is refused"))
+    import tempfile as _tf
+    mod_ = sys.modules[__name__]
+    kept_db = mod_.DEAD_ENDS_BASELINE
+    with _tf.TemporaryDirectory() as td_:
+        mod_.DEAD_ENDS_BASELINE = Path(td_) / "d.json"
+        mod_.DEAD_ENDS_BASELINE.write_text('{"CSD-000": 1}')
+        try:
+            exp_res.append((not dead_end_problems({"CSD-000": 1}, {}, False), "a dead-end count equal to the baseline is green"))
+            exp_res.append((bool(dead_end_problems({"CSD-000": 2}, {"CSD-000": "x=y"}, False)), "a card with MORE dead ends than the baseline records is refused"))
+            exp_res.append((bool(dead_end_problems({"CSD-000": 0}, {}, False)), "a card with FEWER than recorded is refused until the baseline is re-recorded"))
+            exp_res.append((bool(dead_end_problems({"CSD-999": 1}, {}, False)), "a card the baseline does not list may have none"))
+        finally:
+            mod_.DEAD_ENDS_BASELINE = kept_db
+    # `via: none` + `gap:`: a read the client never makes, tied to the open gap that says it should.
+    def via_none(read_extra=None, gaps=({"id": "g"},), write_via=None):
+        vb = {"inputs": {"local": {"x": {"type": "bool"}},
+                         "reads": {"seen": {"via": "none", "gap": "g", "of": [], **(read_extra or {})}}},
+              "view": {"flow": "selftest_v", "instances": [{"id": "row", "primitive": "FieldRow", "present": "seen = ok"}]},
+              "acts": {"acts": []}, "code_gaps": list(gaps)}
+        if write_via:
+            vb["inputs"]["writes"] = {"w": {"via": write_via, "sends": [], "confirm": False, "row": None}}
+        try:
+            vm = Model("CSD-000", vb, reg)
+        except CardError as err:
+            return [str(err)]
+        return [x for x in vm.problems if "via" in x or "gap" in x]
+
+    exp_res.append((not via_none(), "a read with `via: none` and the open gap it names is clean"))
+    exp_res.append((bool(via_none({"gap": None})), "`via: none` with no `gap:` is refused"))
+    exp_res.append((bool(via_none(gaps=({"id": "other"},))), "`via: none` whose gap is no longer in csd:code_gaps is refused (the gap closed)"))
+    exp_res.append((bool(via_none({"via": "local"})), "a read that has a `via:` and still names a `gap:` is refused"))
+    exp_res.append((bool(via_none(write_via="none")), "a WRITE with `via: none` is refused"))
+    # rowless_confirm_unruled: only CSD-145's `stop` signs no row and is confirmed.
+    def rowless(card_id, wname, confirm=True, row=None):
+        rb = {"inputs": {"local": {"x": {"type": "bool"}},
+                         "writes": {wname: {"sends": [], "row": row, "confirm": confirm}}},
+              "view": {"flow": "selftest_r", "instances": []}, "acts": {"acts": []}}
+        try:
+            rm = Model(card_id, rb, reg)
+        except CardError as err:
+            return [str(err)]
+        return [x for x in rm.problems if "rowless_confirm_unruled" in x]
+
+    exp_res.append((bool(rowless("CSD-000", "act")), "a confirmed write with `row: null` on any card but the ruled one is refused"))
+    exp_res.append((not rowless("CSD-145", "stop"), "CSD-145's `stop` is the ruled one and is green"))
+    exp_res.append((bool(rowless("CSD-145", "other")), "another rowless confirmed write on CSD-145 is refused"))
+    exp_res.append((not rowless("CSD-000", "act", confirm=False), "a rowless write that takes one step is green"))
+    import tempfile as _tf
+    mod_ = sys.modules[__name__]
+    kept_rb = mod_.ROWLESS_BASELINE
+    with _tf.TemporaryDirectory() as td2_:
+        mod_.ROWLESS_BASELINE = Path(td2_) / "r.json"
+        mod_.ROWLESS_BASELINE.write_text('{"CSD-000": {"act": "local row, no family; with CC"}}')
+        try:
+            exp_res.append((not rowless("CSD-000", "act"), "a recorded rowless confirm (baseline entry with its reason) is green"))
+            exp_res.append((bool(rowless("CSD-000", "other")), "...another write on the same card is not covered by it"))
+            rb = {"inputs": {"local": {"x": {"type": "bool"}}, "writes": {"act": {"sends": [], "row": None, "confirm": True}}},
+                  "view": {"flow": "selftest_r", "instances": []}, "acts": {"acts": []}}
+            rb2 = {"inputs": {"local": {"x": {"type": "bool"}}, "writes": {"act": {"sends": [], "row": None, "confirm": False}}},
+                   "view": {"flow": "selftest_r", "instances": []}, "acts": {"acts": []}}
+            exp_res.append((not rowless_stale([Model("CSD-000", rb, reg)]), "a recorded entry that is still true is not stale"))
+            exp_res.append((bool(rowless_stale([Model("CSD-000", rb2, reg)])), "a recorded entry whose write no longer is a rowless confirm is stale"))
+        finally:
+            mod_.ROWLESS_BASELINE = kept_rb
+
+    cm = copy.deepcopy(mini)
+    base_n = len(derive_cases(Model("CSD-000", copy.deepcopy(mini), reg)))
+    cm["inputs"]["cited_by"] = {"CSD-901": {"mode": "agent"}, "CSD-902": {"mode": "node"}}
+    cc_ = derive_cases(Model("CSD-000", cm, reg))
+    exp_res.append((len(cc_) == 2 * base_n and any(c["id"].endswith("@CSD-901(mode=agent)") and c["for_card"] == "CSD-901" for c in cc_)
+                    and any(c["id"].endswith("@CSD-902(mode=node)") for c in cc_), "a chain card's cases are emitted once per citing card, the context in the id"))
+    cm2 = copy.deepcopy(mini)
+    cm2["inputs"]["cited_by"] = {"CSD-902": [{"mode": "node"}, {"mode": "agent"}]}
+    ids2 = [c["id"] for c in derive_cases(Model("CSD-000", cm2, reg))]
+    exp_res.append((len(ids2) == 2 * base_n and any(i.endswith("@CSD-902(mode=node)") for i in ids2)
+                    and any(i.endswith("@CSD-902(mode=agent)") for i in ids2), "a chain citing one wizard at two valuations emits its cases once per valuation"))
+    exp_bad = sum(1 for ok, _ in exp_res if not ok)
+    for ok, what in exp_res:
+        print(f"[{'ok' if ok else 'FAILED'}] export: {what}")
+    bad += exp_bad
     for law, what, got in extra:
         got = [p for p in got if p.startswith(law)]
         bad += 0 if got else 1
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
-    refused = (1 if got_exit else 0) + (1 if got_mini else 0)
+    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + helper_refused + exp_bad
     total = len(planted) + len(draft4) + len(extra)
     red = total - (bad - refused)
+    print(f"export self-test: {len(exp_res) - exp_bad}/{len(exp_res)} cases held")
     print(f"self-test: {red}/{total} planted defects went red; "
           f"{accepted - refused}/{accepted} permitted one-step writes were accepted")
     return 1 if bad else 0
@@ -2618,9 +6832,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("card", nargs="?", help="one card file; default is every CSD/5 card")
     ap.add_argument("--tags", metavar="CSD-NNN", help="print old tag -> derived tag for one card")
+    ap.add_argument("--unclaimed", metavar="CSD-NNN", help="print, per Kotlin file the card names, each tag no card accounts for, with file:line")
+    ap.add_argument("--parts", metavar="CSD-NNN", help="derive the independent parts of one card and print the `csd:parts` block")
     ap.add_argument("--write-tla", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--debts", action="store_true", help="with --write-baseline: also re-record `undrawn_reasons` (L5)")
+    ap.add_argument("--cases", metavar="OUT.json", help="write one case per (member, outcome) every gated card declares")
+    ap.add_argument("--cases-check", action="store_true", help="fail when packaging/csd5/cases.json is not what the cards generate")
+    ap.add_argument("--export", metavar="OUT.json", help="write every gated card's derived tags, for the QA runner")
+    ap.add_argument("--allow-failing", action="store_true", help="with --export: write even when a card fails the gate, recording it under `failing`")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--strict-outcomes", action="store_true", help="ignore packaging/csd5/unmounted_outcomes_baseline.json")
     ap.add_argument("--tlc", metavar="JAR", help="tla2tools.jar: also run TLC on each committed module")
     ap.add_argument("--vendor", metavar="COMMIT", help="re-pin the registry from a pushed CIRISConstitution commit")
     args = ap.parse_args()
@@ -2628,8 +6850,18 @@ def main() -> int:
         return vendor(args.vendor)
     if args.self_test:
         return self_test(args.tlc)
+    if args.cases:
+        return write_cases(Path(args.cases))
+    if args.cases_check:
+        return check_cases()
+    if args.export:
+        return export(Path(args.export), allow_failing=args.allow_failing)
     if args.tags:
         return show_tags(args.tags)
+    if args.unclaimed:
+        return show_unclaimed(args.unclaimed)
+    if args.parts:
+        return show_parts(args.parts)
     return gate(args)
 
 

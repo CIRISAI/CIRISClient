@@ -61,6 +61,7 @@ fun OwnedAgentsScreen(
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
     val nodes by viewModel.ownedNodes.collectAsState()
+    val read by viewModel.ownedNodesRead.collectAsState()
     val release by viewModel.release.collectAsState()
     val labelling by viewModel.labelling.collectAsState()
     val labelRefusal by viewModel.labelRefusal.collectAsState()
@@ -68,6 +69,7 @@ fun OwnedAgentsScreen(
     val announceRefusal by viewModel.announceRefusal.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val rows = ownedAgents(nodes)
+    val body = ai.ciris.mobile.shared.viewmodels.devicesListBody(read, rows.size)
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -90,7 +92,14 @@ fun OwnedAgentsScreen(
                 modifier = Modifier.testableClickable("btn_owned_agents_claim") { onClaim() },
             ) { Text(localizedString("mobile.owned_agents_claim")) }
 
-            if (rows.isEmpty()) {
+            OwnedNodesReadBlock(
+                body = body,
+                read = read,
+                loadingTag = OwnedAgentsTags.LOADING,
+                errorTag = OwnedAgentsTags.ERROR,
+                refusedTag = OwnedAgentsTags.REFUSED,
+            )
+            if (body == ai.ciris.mobile.shared.viewmodels.DevicesListBody.EMPTY) {
                 Text(
                     localizedString("mobile.owned_agents_empty"),
                     fontSize = 13.sp,
@@ -187,8 +196,10 @@ fun OwnedAgentsScreen(
     NodeReleaseSheets(viewModel, release)
 
     labelling?.let { key ->
-        if (nodes.any { it.keyId == key }) {
-            var name by remember(key) { mutableStateOf(nodes.firstOrNull { it.keyId == key }?.label ?: "") }
+        // The name is kept above the condition, and the dialog survives a re-read in flight or failed;
+        // it closes only when an ANSWERED read no longer has the node.
+        var name by remember(key) { mutableStateOf(nodes.firstOrNull { it.keyId == key }?.label ?: "") }
+        if (read !is ai.ciris.mobile.shared.viewmodels.OwnedNodesRead.Read || nodes.any { it.keyId == key }) {
             AlertDialog(
                 onDismissRequest = { viewModel.cancelLabel() },
                 modifier = Modifier.testable("dialog_owned_agent_rename"),

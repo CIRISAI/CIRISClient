@@ -83,6 +83,12 @@ sealed interface ReceiptCheckState {
 class DataErasureController(
     private val backend: DataErasureBackend,
     private val scope: CoroutineScope,
+    /**
+     * Read the page again (the counters) when an erase got NO answer: the node may
+     * have erased, and "nothing is known to have been erased" must be followed by
+     * what the page now says, not left standing (CSD-039 gap erase-no-answer-not-reread).
+     */
+    private val rereadAfterErase: suspend () -> Unit = {},
 ) {
     private val _traceErasure = MutableStateFlow<TraceErasureState>(TraceErasureState.Idle)
     val traceErasure: StateFlow<TraceErasureState> = _traceErasure.asStateFlow()
@@ -110,9 +116,26 @@ class DataErasureController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                TraceErasureState.Failed(ErasureFailure.of(e))
+                val failure = ErasureFailure.of(e)
+                // No answer (a dropped call, or a 5xx naming no reason): the erase may have run.
+                if (isNoAnswer(failure)) {
+                    try {
+                        rereadAfterErase()
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (_: Exception) {
+                        // the page says why it could not be read; the erase line stays as it is
+                    }
+                }
+                TraceErasureState.Failed(failure)
             }
         }
+    }
+
+    private fun isNoAnswer(f: ErasureFailure): Boolean = when (f) {
+        is ErasureFailure.Failed -> true
+        is ErasureFailure.Refused -> ai.ciris.mobile.shared.api.noAnswerFor(f.status, f.reasonId)
+        is ErasureFailure.NotOnThisHost -> false
     }
 
     fun clearTraceErasure() {

@@ -845,6 +845,13 @@ private fun ReaderPolicyCard(apiClient: CIRISApiClient) {
                 },
             )
         }
+        // Why Read is disabled, drawn only while the subject is blank (CSD-036 §2.1).
+        if (subject.isBlank()) Text(
+            uiText("network_ops.reader.read_needs_subject", "Type a subject key id first."),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_network_ops_fold_read_reason"),
+        )
 
         when (val o = outcome) {
             null -> Unit

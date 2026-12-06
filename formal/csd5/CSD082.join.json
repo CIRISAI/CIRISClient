@@ -1,0 +1,597 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-082",
+ "surface": "setup_with_ai",
+ "registry_draft": 4,
+ "distinct_states": 77616,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "step": {
+   "type": "enum",
+   "values": [
+    "you",
+    "join",
+    "ai",
+    "complete"
+   ],
+   "lives_while": null
+  },
+  "band": {
+   "type": "enum",
+   "values": [
+    "none",
+    "adult",
+    "other"
+   ],
+   "lives_while": null
+  },
+  "fedid": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "steward": {
+   "type": "enum",
+   "values": [
+    "not_asked",
+    "requested",
+    "unavailable"
+   ],
+   "lives_while": "band = other"
+  },
+  "label": {
+   "type": "text",
+   "lives_while": null
+  },
+  "username": {
+   "type": "text",
+   "lives_while": null
+  },
+  "password": {
+   "type": "text",
+   "lives_while": null
+  },
+  "audience": {
+   "type": "enum",
+   "values": [
+    "federation",
+    "self"
+   ],
+   "lives_while": null
+  },
+  "traces": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "traced": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "scored": {
+   "type": "bool",
+   "lives_while": "traces"
+  },
+  "provider": {
+   "type": "enum",
+   "values": [
+    "keyless",
+    "keyed"
+   ],
+   "lives_while": null
+  },
+  "api_key": {
+   "type": "text",
+   "lives_while": "provider = keyed"
+  },
+  "steward_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "offered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "disclosure": {
+   "of": [
+    "step"
+   ],
+   "carries": {
+    "trace": {
+     "type": "bool"
+    },
+    "scored": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "disclosure.trace or not disclosure.scored"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/consent-disclosure"
+   }
+  },
+  "test": {
+   "of": [
+    "provider",
+    "api_key"
+   ],
+   "carries": {
+    "valid": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/validate-llm"
+   }
+  },
+  "edition": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "features": {
+   "of": [
+    "step"
+   ],
+   "carries": {
+    "templates": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "empty",
+      "unread"
+     ]
+    },
+    "adapters": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "empty",
+      "unread"
+     ]
+    },
+    "tools": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "unread"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/templates"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "keyed_ready": "provider = keyless or api_key != blank",
+  "disclosed": "disclosure = ok",
+  "asked": "disclosure = ok and disclosure.trace",
+  "verdict_ok": "test = ok and test.valid"
+ },
+ "writes": {
+  "delegate": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_steward",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_with_ai_request_steward"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "step = you and band = other and edition = ok and edition.kind = one and delegate != pending",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/delegate"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "rail",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_setup_with_ai_rail"
+   }
+  },
+  {
+   "id": "band",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "band"
+   },
+   "per": null,
+   "present": "step = you",
+   "tags": {
+    "root": "opt_setup_with_ai_band.other"
+   }
+  },
+  {
+   "id": "label",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "label"
+   },
+   "per": null,
+   "present": "step = you",
+   "tags": {
+    "root": "input_setup_with_ai_label"
+   }
+  },
+  {
+   "id": "username",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "username"
+   },
+   "per": null,
+   "present": "step = you",
+   "tags": {
+    "root": "input_setup_with_ai_username"
+   }
+  },
+  {
+   "id": "password",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "password"
+   },
+   "per": null,
+   "present": "step = you",
+   "tags": {
+    "root": "input_setup_with_ai_password"
+   }
+  },
+  {
+   "id": "steward_card",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_card"
+   }
+  },
+  {
+   "id": "steward_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and edition = ok and edition.kind = two",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_unavailable"
+   }
+  },
+  {
+   "id": "steward_edition_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and edition = failed",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_edition_unread"
+   }
+  },
+  {
+   "id": "steward_url",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and steward_result = offered",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_url"
+   }
+  },
+  {
+   "id": "steward_pin",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and steward_result = offered",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_pin"
+   }
+  },
+  {
+   "id": "steward_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and steward_result = refused",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_refused"
+   }
+  },
+  {
+   "id": "steward_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and band = other and steward_result = failed",
+   "tags": {
+    "root": "txt_setup_with_ai_steward_failed"
+   }
+  },
+  {
+   "id": "consent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "disclosure"
+   },
+   "per": null,
+   "present": "step = join",
+   "tags": {
+    "root": "state_setup_with_ai_consent",
+    "loading": "state_setup_with_ai_consent__loading",
+    "error": "state_setup_with_ai_consent__error",
+    "empty": "state_setup_with_ai_consent__empty",
+    "populated": "state_setup_with_ai_consent__populated"
+   },
+   "states": {
+    "loading": "disclosure = pending",
+    "error": "disclosure = failed",
+    "empty": "disclosed and not disclosure.trace",
+    "populated": "asked"
+   }
+  },
+  {
+   "id": "announce_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and disclosed",
+   "tags": {
+    "root": "txt_setup_with_ai_announce_cost"
+   }
+  },
+  {
+   "id": "announce_off_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and disclosed",
+   "tags": {
+    "root": "txt_setup_with_ai_announce_off_cost"
+   }
+  },
+  {
+   "id": "announce_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "audience"
+   },
+   "per": null,
+   "present": "step = join and disclosed",
+   "tags": {
+    "root": "opt_setup_with_ai_announce_choice.self"
+   }
+  },
+  {
+   "id": "traces",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "traces"
+   },
+   "per": null,
+   "present": "step = join and asked",
+   "tags": {
+    "root": "opt_setup_with_ai_traces.true"
+   }
+  },
+  {
+   "id": "unanswered_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and asked and not traced",
+   "tags": {
+    "root": "txt_setup_with_ai_unanswered_note"
+   }
+  },
+  {
+   "id": "scored_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and asked and traces and disclosure.scored and scored",
+   "tags": {
+    "root": "txt_setup_with_ai_scored_cost"
+   }
+  },
+  {
+   "id": "scored_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "scored"
+   },
+   "per": null,
+   "present": "step = join and asked and traces and disclosure.scored",
+   "tags": {
+    "root": "opt_setup_with_ai_scored_choice.true"
+   }
+  },
+  {
+   "id": "provider",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "provider"
+   },
+   "per": null,
+   "present": "step = ai",
+   "tags": {
+    "root": "opt_setup_with_ai_provider.keyed"
+   }
+  },
+  {
+   "id": "api_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "api_key"
+   },
+   "per": null,
+   "present": "step = ai and provider = keyed",
+   "tags": {
+    "root": "input_setup_with_ai_api_key"
+   }
+  },
+  {
+   "id": "verdict",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "test"
+   },
+   "per": null,
+   "present": "step = ai",
+   "tags": {
+    "root": "state_setup_with_ai_verdict",
+    "idle": "state_setup_with_ai_verdict__idle",
+    "loading": "state_setup_with_ai_verdict__loading",
+    "error": "state_setup_with_ai_verdict__error",
+    "refused": "state_setup_with_ai_verdict__refused",
+    "populated": "state_setup_with_ai_verdict__populated"
+   },
+   "states": {
+    "idle": "test = idle",
+    "loading": "test = pending",
+    "error": "test = failed",
+    "refused": "test = ok and not test.valid",
+    "populated": "verdict_ok"
+   }
+  },
+  {
+   "id": "features",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai",
+   "tags": {
+    "root": "state_setup_with_ai_features",
+    "loading": "state_setup_with_ai_features__loading",
+    "error": "state_setup_with_ai_features__error",
+    "populated": "state_setup_with_ai_features__populated"
+   },
+   "states": {
+    "loading": "features = pending",
+    "error": "features = failed",
+    "populated": "features = ok"
+   }
+  },
+  {
+   "id": "templates_error",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai and features = ok and features.templates = unread",
+   "tags": {
+    "root": "txt_setup_with_ai_templates_error"
+   }
+  },
+  {
+   "id": "templates_empty",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai and features = ok and features.templates = empty",
+   "tags": {
+    "root": "txt_setup_with_ai_templates_empty"
+   }
+  },
+  {
+   "id": "adapters_error",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai and features = ok and features.adapters = unread",
+   "tags": {
+    "root": "txt_setup_with_ai_adapters_error"
+   }
+  },
+  {
+   "id": "adapters_empty",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai and features = ok and features.adapters = empty",
+   "tags": {
+    "root": "txt_setup_with_ai_adapters_empty"
+   }
+  },
+  {
+   "id": "tools_error",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "features"
+   },
+   "per": null,
+   "present": "step = ai and features = ok and features.tools = unread",
+   "tags": {
+    "root": "txt_setup_with_ai_tools_error"
+   }
+  },
+  {
+   "id": "summary",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = ai",
+   "tags": {
+    "root": "txt_setup_with_ai_summary"
+   }
+  }
+ ]
+}

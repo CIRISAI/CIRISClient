@@ -44,6 +44,8 @@ data class V62FileRow(
     /** Why the row did not open for this reader, or null when it did. */
     @SerialName("unopened_reason") val unopenedReason: String? = null,
     @SerialName("asserted_at") val assertedAt: String = "",
+    /** True: the bytes travel with the row and open on every device that has it. Null: the node did not say. */
+    @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
 ) {
     /** The 0.5 `bytes` token this row reads as: an unopened or non-live row is never `here`. */
     val bytesToken: String
@@ -63,7 +65,41 @@ data class V62FileRow(
         mediaType = format,
         bytes = bytesToken,
         detail = unopenedReason ?: if (status != "live") status else "",
+        nameUnread = unopenedReason != null && name == null,
+        bytesInRow = bytesInRow,
     )
+
+    /** What a receipt draws of this row (CSD-007 `details`), from `GET /v1/files/{row}/meta`. */
+    fun toDetails(): FileDetails = FileDetails(
+        attestationId = attestationId,
+        size = size,
+        format = format,
+        sha256 = sha256,
+        status = status,
+        assertedAt = assertedAt,
+        unopenedReason = unopenedReason,
+        bytesInRow = bytesInRow,
+    )
+}
+
+/**
+ * One file's row without its bytes, as the node holds it NOW: read when a receipt
+ * opens, so a file withdrawn since the list was read says so (CSD-007 §2.1).
+ * A member the node did not send is null and is drawn as not sent, never guessed.
+ */
+data class FileDetails(
+    val attestationId: String,
+    val size: Long?,
+    val format: String?,
+    val sha256: String?,
+    /** `live`, or what the row was moved to (`withdrawn`, `recanted`). */
+    val status: String,
+    val assertedAt: String,
+    val unopenedReason: String?,
+    /** `bytes_in_row` as the node sent it; null when it did not. */
+    val bytesInRow: Boolean? = null,
+) {
+    val live: Boolean get() = status == "live"
 }
 
 /** `GET /v1/chat/{room}/files/{row}` and `GET /v1/files/{row}`: the bytes, with the SHA-256 of the plaintext. */
@@ -95,6 +131,8 @@ data class V62FileWritten(
     @SerialName("community_id") val communityId: String = "",
     val size: Long? = null,
     val inline: Boolean = false,
+    /** `bytes_in_row` on the write's answer; null when the node did not say. */
+    @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
 ) {
     /**
      * As the 0.5 answer the Files view model reads. 0.6 has no local tier: a
@@ -110,6 +148,7 @@ data class V62FileWritten(
         room = communityId,
         tier = if (inline) "inline" else "blob",
         crossed = true,
+        bytesInRow = bytesInRow,
     )
 }
 
@@ -135,6 +174,11 @@ data class V62NoteRow(
     val body: String? = null,
     val status: String = "live",
     @SerialName("unopened_reason") val unopenedReason: String? = null,
+    /**
+     * What this viewer may do to the row: `supersede`, `withdraw`, `recant` for a
+     * live row they wrote in their own session, else empty (`message_json`).
+     */
+    @SerialName("viewer_ops") val viewerOps: List<String> = emptyList(),
 ) {
     /** `open` only when the body opened; an unopened row says why in [Note.detail]. */
     fun toNote(): Note = Note(
@@ -149,5 +193,6 @@ data class V62NoteRow(
             else -> "open"
         },
         detail = unopenedReason.orEmpty(),
+        viewerOps = viewerOps,
     )
 }

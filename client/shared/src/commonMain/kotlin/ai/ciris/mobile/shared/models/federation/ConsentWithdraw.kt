@@ -48,7 +48,16 @@ data class RemoveContactResponse(
     val remainingGrants: List<String> = emptyList(),
     /** The node's own answer to "are they still a contact". */
     val contact: Boolean = false,
+    /**
+     * 0.6 only: the nodes whose dial-hint records were deleted. Its presence
+     * says the node removed records from its own list and signed nothing, so no
+     * consent was withdrawn. A 0.5 answer has no such member.
+     */
+    val removed: List<String>? = null,
 ) {
+    /** The node answered as 0.6 does: local records removed, no consent row written. */
+    val removedLocally: Boolean get() = removed != null
+
     /**
      * The only condition under which the UI may say "removed": nothing remains
      * AND the node does not still call them a contact. Either one alone is not

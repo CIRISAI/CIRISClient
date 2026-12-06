@@ -1,0 +1,1030 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-039",
+ "surface": "data",
+ "registry_draft": 4,
+ "distinct_states": 200089,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "erase_id": {
+   "type": "text",
+   "lives_while": "drawn"
+  },
+  "erase_reason": {
+   "type": "text",
+   "lives_while": "drawn"
+  },
+  "pasted": {
+   "type": "text",
+   "lives_while": "drawn and mode = agent"
+  },
+  "act_error": {
+   "type": "enum",
+   "values": [
+    "none",
+    "error",
+    "capture",
+    "no_answer"
+   ],
+   "lives_while": null
+  },
+  "erase_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused"
+   ],
+   "lives_while": null
+  },
+  "delete_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "requested",
+    "refused"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "page": {
+   "of": [],
+   "carries": {
+    "accord": {
+     "type": "enum",
+     "values": [
+      "settings",
+      "not_loaded",
+      "failed"
+     ]
+    },
+    "capture": {
+     "type": "enum",
+     "values": [
+      "known",
+      "unknown"
+     ]
+    }
+   },
+   "where": [
+    "page.accord = settings or page.capture = unknown"
+   ]
+  },
+  "rkey": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "loaded",
+      "refused",
+      "not_here"
+     ],
+     "served_by": "agent"
+    }
+   },
+   "where": []
+  },
+  "check": {
+   "of": [
+    "pasted"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "checked",
+      "refused",
+      "not_here"
+     ],
+     "served_by": "agent"
+    },
+    "unreadable": {
+     "type": "bool"
+    },
+    "not_current": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "check.kind = checked or not check.not_current",
+    "not check.unreadable or (check.kind = checked and not check.not_current)"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "drawn": "page = ok or page = failed",
+  "agent_loaded": "mode = agent and page = ok and page.accord = settings",
+  "can_enable": "mode = agent and page = ok and page.accord = not_loaded",
+  "accord_error": "mode = agent and (page = failed or (page = ok and page.accord = failed))",
+  "key_loaded": "mode = agent and rkey = ok and rkey.kind = loaded",
+  "checked": "mode = agent and check = ok and check.kind = checked and not check.unreadable",
+  "unreadable": "mode = agent and check = ok and check.unreadable"
+ },
+ "writes": {
+  "capture": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "toggle_capture",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_data_toggle_capture"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "agent_loaded and page.capture != unknown",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  },
+  "delete": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "delete_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_data_delete_sheet",
+      "fact_1": "sheet_data_delete_sheet__fact_1",
+      "fact_2": "sheet_data_delete_sheet__fact_2",
+      "fact_3": "sheet_data_delete_sheet__fact_3",
+      "note": "sheet_data_delete_sheet__note",
+      "confirm": "sheet_data_delete_sheet__confirm",
+      "cancel": "sheet_data_delete_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "agent_loaded",
+     "opened_by": [
+      {
+       "id": "delete_open",
+       "present": "agent_loaded",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_data_delete_open"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "reset": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reset_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_data_reset_sheet",
+      "fact_1": "sheet_data_reset_sheet__fact_1",
+      "fact_2": "sheet_data_reset_sheet__fact_2",
+      "fact_3": "sheet_data_reset_sheet__fact_3",
+      "note": "sheet_data_reset_sheet__note",
+      "confirm": "sheet_data_reset_sheet__confirm",
+      "cancel": "sheet_data_reset_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": null,
+     "opened_by": [
+      {
+       "id": "reset_open",
+       "present": "drawn",
+       "enabled": "act_error != no_answer",
+       "per": null,
+       "tags": {
+        "root": "btn_data_reset_open"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "wipe": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "wipe_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_data_wipe_sheet",
+      "fact_1": "sheet_data_wipe_sheet__fact_1",
+      "fact_2": "sheet_data_wipe_sheet__fact_2",
+      "fact_3": "sheet_data_wipe_sheet__fact_3",
+      "note": "sheet_data_wipe_sheet__note",
+      "confirm": "sheet_data_wipe_sheet__confirm",
+      "cancel": "sheet_data_wipe_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": null,
+     "opened_by": [
+      {
+       "id": "wipe_open",
+       "present": "drawn",
+       "enabled": "act_error != no_answer",
+       "per": null,
+       "tags": {
+        "root": "btn_data_wipe_open"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "erase": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "erase_id",
+    "erase_reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "erase_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_data_erase_sheet",
+      "fact_1": "sheet_data_erase_sheet__fact_1",
+      "fact_2": "sheet_data_erase_sheet__fact_2",
+      "fact_3": "sheet_data_erase_sheet__fact_3",
+      "note": "sheet_data_erase_sheet__note",
+      "confirm": "sheet_data_erase_sheet__confirm",
+      "cancel": "sheet_data_erase_sheet__cancel"
+     },
+     "shows": [
+      "erase_id"
+     ],
+     "sent_from": "confirm",
+     "while": "drawn",
+     "opened_by": [
+      {
+       "id": "erase_open",
+       "present": "drawn",
+       "enabled": "erase_id != blank and erase_reason != blank and erase != pending",
+       "per": null,
+       "tags": {
+        "root": "btn_data_erase_open"
+       }
+      }
+     ]
+    }
+   ],
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_data_page",
+    "idle": "state_data_page__idle",
+    "loading": "state_data_page__loading",
+    "error": "state_data_page__error",
+    "populated": "state_data_page__populated"
+   },
+   "states": {
+    "idle": "page = idle",
+    "loading": "page = pending",
+    "error": "page = failed",
+    "populated": "page = ok"
+   }
+  },
+  {
+   "id": "act_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = error",
+   "tags": {
+    "root": "txt_data_act_error"
+   }
+  },
+  {
+   "id": "act_no_answer_title",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = no_answer",
+   "tags": {
+    "root": "txt_data_act_no_answer_title"
+   }
+  },
+  {
+   "id": "act_no_answer",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = no_answer",
+   "tags": {
+    "root": "txt_data_act_no_answer"
+   }
+  },
+  {
+   "id": "act_reread_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = no_answer",
+   "tags": {
+    "root": "txt_data_act_reread_result"
+   }
+  },
+  {
+   "id": "sharing",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "card_data_sharing"
+   }
+  },
+  {
+   "id": "accord_absent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and mode = node",
+   "tags": {
+    "root": "txt_data_accord_absent"
+   }
+  },
+  {
+   "id": "accord_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "accord_error",
+   "tags": {
+    "root": "txt_data_accord_error"
+   }
+  },
+  {
+   "id": "lens_identifier",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_lens_identifier"
+   }
+  },
+  {
+   "id": "events_sent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_events_sent"
+   }
+  },
+  {
+   "id": "events_queued",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_events_queued"
+   }
+  },
+  {
+   "id": "capture_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_capture_state"
+   }
+  },
+  {
+   "id": "capture_on_node",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_capture_on_node"
+   }
+  },
+  {
+   "id": "capture_write",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = capture",
+   "tags": {
+    "root": "txt_data_capture_write"
+   }
+  },
+  {
+   "id": "community_trust",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "card_data_community_trust"
+   }
+  },
+  {
+   "id": "community_peer",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_community_peer"
+   }
+  },
+  {
+   "id": "community_pending",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_community_pending"
+   }
+  },
+  {
+   "id": "community_consent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "page"
+   },
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "txt_data_community_consent"
+   }
+  },
+  {
+   "id": "delete_reason",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded",
+   "tags": {
+    "root": "input_data_delete_reason"
+   }
+  },
+  {
+   "id": "delete_requested",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = requested",
+   "tags": {
+    "root": "txt_data_delete_requested"
+   }
+  },
+  {
+   "id": "delete_status",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = requested",
+   "tags": {
+    "root": "txt_data_delete_status"
+   }
+  },
+  {
+   "id": "delete_lens",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = requested",
+   "tags": {
+    "root": "txt_data_delete_lens"
+   }
+  },
+  {
+   "id": "delete_local",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = requested",
+   "tags": {
+    "root": "txt_data_delete_local"
+   }
+  },
+  {
+   "id": "delete_sla",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = requested",
+   "tags": {
+    "root": "txt_data_delete_sla"
+   }
+  },
+  {
+   "id": "delete_no_answer",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and act_error = no_answer",
+   "tags": {
+    "root": "txt_data_delete_no_answer"
+   }
+  },
+  {
+   "id": "delete_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = refused",
+   "tags": {
+    "root": "txt_data_delete_refused"
+   }
+  },
+  {
+   "id": "erase_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "card_data_erase_section"
+   }
+  },
+  {
+   "id": "erase_reaches",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_erase_reaches"
+   }
+  },
+  {
+   "id": "erase_does_not_reach",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_erase_does_not_reach"
+   }
+  },
+  {
+   "id": "erase_self_blocked",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_erase_self_blocked"
+   }
+  },
+  {
+   "id": "erase_id",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "erase_id"
+   },
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "input_data_erase_id"
+   }
+  },
+  {
+   "id": "erase_reason",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "erase_reason"
+   },
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "input_data_erase_reason"
+   }
+  },
+  {
+   "id": "erase_working",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "erase"
+   },
+   "per": null,
+   "present": "drawn and erase = pending",
+   "tags": {
+    "root": "txt_data_erase_working"
+   }
+  },
+  {
+   "id": "erase_nothing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_nothing"
+   }
+  },
+  {
+   "id": "erase_partial",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_partial"
+   }
+  },
+  {
+   "id": "erase_outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_outcome"
+   }
+  },
+  {
+   "id": "erase_trace_events",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_trace_events"
+   }
+  },
+  {
+   "id": "erase_llm_calls",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_llm_calls"
+   }
+  },
+  {
+   "id": "erase_detections",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_detections"
+   }
+  },
+  {
+   "id": "erase_erased_at",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_erased_at"
+   }
+  },
+  {
+   "id": "erase_scope_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_scope_note"
+   }
+  },
+  {
+   "id": "erase_receipt",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = none",
+   "tags": {
+    "root": "txt_data_erase_receipt"
+   }
+  },
+  {
+   "id": "erase_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = done and erase_result = refused",
+   "tags": {
+    "root": "txt_data_erase_refused"
+   }
+  },
+  {
+   "id": "erase_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = failed",
+   "tags": {
+    "root": "txt_data_erase_failed"
+   }
+  },
+  {
+   "id": "erase_not_here",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and erase = failed",
+   "tags": {
+    "root": "txt_data_erase_not_here"
+   }
+  },
+  {
+   "id": "receipts_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and mode = agent",
+   "tags": {
+    "root": "card_data_receipts_section"
+   }
+  },
+  {
+   "id": "receipts_none_issued",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and mode = agent",
+   "tags": {
+    "root": "txt_data_receipts_none_issued"
+   }
+  },
+  {
+   "id": "receipt_key",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "rkey"
+   },
+   "per": null,
+   "present": "drawn and mode = agent",
+   "tags": {
+    "root": "state_data_receipt_key",
+    "loading": "state_data_receipt_key__loading",
+    "error": "state_data_receipt_key__error",
+    "refused": "state_data_receipt_key__refused",
+    "not_on_this_node": "state_data_receipt_key__not_on_this_node",
+    "populated": "state_data_receipt_key__populated"
+   },
+   "states": {
+    "loading": "rkey = pending",
+    "error": "rkey = failed",
+    "refused": "rkey = ok and rkey.kind = refused",
+    "not_on_this_node": "rkey = ok and rkey.kind = not_here",
+    "populated": "rkey = ok and rkey.kind = loaded"
+   }
+  },
+  {
+   "id": "receipt_key_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rkey"
+   },
+   "per": null,
+   "present": "drawn and key_loaded",
+   "tags": {
+    "root": "txt_data_receipt_key_id"
+   }
+  },
+  {
+   "id": "receipt_key_algorithm",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rkey"
+   },
+   "per": null,
+   "present": "drawn and key_loaded",
+   "tags": {
+    "root": "txt_data_receipt_key_algorithm"
+   }
+  },
+  {
+   "id": "receipt_public_key",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rkey"
+   },
+   "per": null,
+   "present": "drawn and key_loaded",
+   "tags": {
+    "root": "txt_data_receipt_public_key"
+   }
+  },
+  {
+   "id": "receipt_proof",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "pasted"
+   },
+   "per": null,
+   "present": "drawn and mode = agent",
+   "tags": {
+    "root": "input_data_receipt_proof"
+   }
+  },
+  {
+   "id": "receipt_check",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and mode = agent and check != idle and not unreadable",
+   "tags": {
+    "root": "state_data_receipt_check",
+    "loading": "state_data_receipt_check__loading",
+    "error": "state_data_receipt_check__error",
+    "refused": "state_data_receipt_check__refused",
+    "not_on_this_node": "state_data_receipt_check__not_on_this_node",
+    "populated": "state_data_receipt_check__populated"
+   },
+   "states": {
+    "loading": "check = pending",
+    "error": "check = failed",
+    "refused": "check = ok and check.kind = refused",
+    "not_on_this_node": "check = ok and check.kind = not_here",
+    "populated": "check = ok and check.kind = checked"
+   }
+  },
+  {
+   "id": "receipt_unreadable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and unreadable",
+   "tags": {
+    "root": "txt_data_receipt_unreadable"
+   }
+  },
+  {
+   "id": "receipt_verdict",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_verdict"
+   }
+  },
+  {
+   "id": "receipt_key_not_current",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked and check.not_current",
+   "tags": {
+    "root": "txt_data_receipt_key_not_current"
+   }
+  },
+  {
+   "id": "receipt_deletion_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_deletion_id"
+   }
+  },
+  {
+   "id": "receipt_subject",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_subject"
+   }
+  },
+  {
+   "id": "receipt_deleted_at",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_deleted_at"
+   }
+  },
+  {
+   "id": "receipt_records",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_records"
+   }
+  },
+  {
+   "id": "receipt_signed_by",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_signed_by"
+   }
+  },
+  {
+   "id": "receipt_checked_at",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "drawn and checked",
+   "tags": {
+    "root": "txt_data_receipt_checked_at"
+   }
+  }
+ ]
+}

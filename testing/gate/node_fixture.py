@@ -33,6 +33,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from testing.gate.node_env import node_env
+from testing.gate.node_guard import mesh_verdict, wait_ports_free
 
 #: The node's own port and liveness route. Not the agent's — see the module doc.
 NODE_PORT = 4243
@@ -83,8 +84,13 @@ def start(binary: Path, home: Path, log: Path, timeout: float = 120.0) -> subpro
             f"on one home, which is the CIRISClient#52 family"
         )
 
+    busy = wait_ports_free("127.0.0.1", [NODE_PORT - 1, NODE_PORT], 60.0)
+    if busy:
+        raise NodeUnavailable(f"something still listens on port(s) {busy}; a node started now would "
+                              f"run without a mesh")
     handle = log.open("wb")
-    proc = subprocess.Popen([str(binary), "--home", str(home)],
+    # `--bootstrap none`: a test node dials no public host (two_node.PeerSpec.serve_command).
+    proc = subprocess.Popen([str(binary), "--home", str(home), "--bootstrap", "none"],
                             stdout=handle, stderr=subprocess.STDOUT, env=node_env())
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -98,6 +104,15 @@ def start(binary: Path, home: Path, log: Path, timeout: float = 120.0) -> subpro
         if (health := serving()) is not None:
             print(f"  node serving at {HEALTH} — {health.get('node', {}).get('standing')}, "
                   f"version {health.get('version')}")
+            # SERVING IS NOT MESHED. A node whose transport port was still held
+            # (one killed a second ago) answers /health and "runs without a mesh":
+            # no room keys, no contact code that reaches a device. Every flow
+            # failure after that is the environment's, so the run is refused here.
+            handle.flush()
+            said = mesh_verdict(health, Path(log).read_text(encoding="utf-8", errors="replace"))
+            if said:
+                proc.terminate()
+                raise NodeUnavailable(f"the node started without a mesh; see {log}: {said[-300:]}")
             return proc
         time.sleep(1.0)
     proc.terminate()

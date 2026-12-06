@@ -1,0 +1,65 @@
+{
+  "_note": "Ratchet for check_csd5.py's bare-404 rules (CSD5.md \u00a75.1): genuine defects only, keyed by the offending comment/member (`bool:<read>.<carry>` = a carried bool that gates a state under `R = ok` and is not classified `facet: data` / `absent_route: true`). It may only shrink: a new entry fails, an entry that is fixed must be removed. `--strict-outcomes` ignores this file.",
+  "CSD-003": [
+    "bool:holders.any",
+    "bool:holders.m"
+  ],
+  "CSD-010": [
+    "bool:history.any",
+    "bool:runtime.forbidden",
+    "bool:runtime.paused"
+  ],
+  "CSD-039": [
+    "bool:check.unreadable"
+  ],
+  "CSD-065": [
+    "bool:catalogue.known",
+    "bool:verdict.candidate"
+  ],
+  "CSD-066": [
+    "bool:subject.signer",
+    "bool:watchlist.any"
+  ],
+  "CSD-067": [
+    "bool:lists.any",
+    "bool:roster.holders",
+    "bool:roster.pending"
+  ],
+  "CSD-070": [
+    "bool:standing.fold",
+    "bool:standing.objections",
+    "bool:standing.prices"
+  ],
+  "CSD-082": [
+    "bool:disclosure.trace",
+    "bool:test.valid"
+  ],
+  "CSD-091": [
+    "bool:room.invite_refused"
+  ],
+  "CSD-095": [
+    "bool:proposals.any",
+    "bool:proposals.history"
+  ],
+  "CSD-102": [
+    "bool:edition.two",
+    "bool:held.any",
+    "bool:rooms.any",
+    "bool:support.invites"
+  ],
+  "CSD-103": [
+    "bool:contacts.other",
+    "bool:invites.not_mounted",
+    "bool:rooms.any"
+  ],
+  "CSD-110": [
+    "bool:rooms.any"
+  ],
+  "CSD-134": [
+    "bool:call.tiles",
+    "bool:reach.members"
+  ],
+  "CSD-145": [
+    "bool:health.shut_down"
+  ]
+}

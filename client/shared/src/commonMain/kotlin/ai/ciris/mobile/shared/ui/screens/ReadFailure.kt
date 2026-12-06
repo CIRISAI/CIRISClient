@@ -39,6 +39,7 @@ sealed interface ReadFailure {
             val message = e.message
             return when {
                 e is RouteNotOnThisHost -> NotOnThisNode(message)
+                e is ai.ciris.mobile.shared.api.NodeRefusal && e.statusCode == 404 && e.reasonId == null -> NotOnThisNode(message)
                 message != null && HTTP_404.containsMatchIn(message) -> NotOnThisNode(message)
                 else -> Failed(message ?: e::class.simpleName)
             }

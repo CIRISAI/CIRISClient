@@ -20,8 +20,8 @@ steps:
     title: Just me › Files is the drive's self room, with a row per file
     description: >-
       Entry: circle_agent -> tab_files (derived by nav_map; the tab has one card,
-      so the shell shows it directly). A node without the route shows
-      files_node_too_old, in words; an empty room shows files_empty.
+      so the shell shows it directly). A read that fails (a bare 404 included)
+      is drawn under the screen's error tag with a retry; an empty room shows files_empty.
     requires:
       screen: Files
     expect:

@@ -110,7 +110,7 @@ fun DutyConferralScreen(
     val dutySource by viewModel.dutySource.collectAsState()
     val rungs by viewModel.rungs.collectAsState()
 
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(viewModel.edition()) { viewModel.load() }
 
     var showUsbPicker by remember { mutableStateOf(false) }
     var depthExpanded by remember { mutableStateOf(false) }
@@ -138,6 +138,13 @@ fun DutyConferralScreen(
                 .testableVerticalScroll(),
         ) {
             Spacer(Modifier.height(8.dp))
+            if (viewModel.pendingOnNode.collectAsState().value) {
+                Text(
+                    localizedString("duty.pending_on_this_node"),
+                    fontSize = 14.sp,
+                    modifier = Modifier.testable("txt_duty_pending_on_this_node"),
+                )
+            }
             Text(
                 localizedString("duty.subtitle"),
                 fontSize = 13.sp,
@@ -164,7 +171,7 @@ fun DutyConferralScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            msg,
+                            if (msg == DutyConferralViewModel.ERROR_EDITION_UNREAD) localizedString(msg) else msg,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,

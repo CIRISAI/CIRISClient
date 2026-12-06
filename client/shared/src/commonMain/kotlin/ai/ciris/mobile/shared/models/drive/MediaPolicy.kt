@@ -30,6 +30,13 @@ data class MediaPolicy(
     val renditions: Boolean? = null,
     /** `policy_version` off the wire; null for the compiled-in table. */
     val policyVersion: Int? = null,
+    /**
+     * `files_cross_devices_max_bytes`: a number while only files whose bytes travel in
+     * their row are known to open on other devices; null once larger files cross, and
+     * null where the node did not say (an older node, or the compiled-in table). Read
+     * only as "is there a limit": the number is never drawn ([mayNotOpenOnOtherDevices]).
+     */
+    val filesCrossDevicesMaxBytes: Long? = null,
 ) {
     /**
      * This table, narrowed to what [node] also allows. A format the node
@@ -43,6 +50,8 @@ data class MediaPolicy(
         wholeReadMaxBytes = node.wholeReadMaxBytes ?: wholeReadMaxBytes,
         renditions = node.renditions ?: renditions,
         policyVersion = node.policyVersion,
+        // The node's fact about itself, taken as given; this table has none of its own.
+        filesCrossDevicesMaxBytes = node.filesCrossDevicesMaxBytes,
     )
 
     /**
@@ -89,10 +98,22 @@ data class MediaPolicy(
                 wholeReadMaxBytes = body["whole_read_max_bytes"]?.jsonPrimitive?.longOrNull,
                 renditions = body["renditions"]?.jsonPrimitive?.booleanOrNull,
                 policyVersion = body["policy_version"]?.jsonPrimitive?.longOrNull?.toInt(),
+                // Absent and JSON null both read as null: no limit is known, so nothing is drawn.
+                filesCrossDevicesMaxBytes = (body["files_cross_devices_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,
             )
         }
     }
 }
+
+/**
+ * Whether a file is drawn with "This file may not open on other devices yet." (CSD-007):
+ * exactly when the node said its bytes do NOT travel with the row ([bytesInRow] false)
+ * AND the node's policy still names a limit ([MediaPolicy.filesCrossDevicesMaxBytes] a
+ * number). Either member absent draws nothing; so does a null limit. No size is compared
+ * here and none is ever shown.
+ */
+fun mayNotOpenOnOtherDevices(bytesInRow: Boolean?, policy: MediaPolicy): Boolean =
+    bytesInRow == false && policy.filesCrossDevicesMaxBytes != null
 
 /** Where the render policy in force came from — said on the sheet, so a built-in table is never mistaken for the node's word. */
 sealed interface PolicySource {

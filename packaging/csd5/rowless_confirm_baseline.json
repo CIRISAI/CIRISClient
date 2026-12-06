@@ -1,0 +1,11 @@
+{
+ "CSD-045": {
+  "act": "local row, no family; with CC"
+ },
+ "CSD-039": {
+  "delete": "a confirm before deleting the person's local data signs no row; the pinned cells name a rowless confirm only for CSD-145 `stop`; CC's ruling asked (CSD-039 O8)",
+  "reset": "a confirm before deleting the person's local data signs no row; the pinned cells name a rowless confirm only for CSD-145 `stop`; CC's ruling asked (CSD-039 O8)",
+  "wipe": "a confirm before deleting the person's local data signs no row; the pinned cells name a rowless confirm only for CSD-145 `stop`; CC's ruling asked (CSD-039 O8)",
+  "erase": "a confirm before deleting the person's local data signs no row; the pinned cells name a rowless confirm only for CSD-145 `stop`; CC's ruling asked (CSD-039 O8)"
+ }
+}

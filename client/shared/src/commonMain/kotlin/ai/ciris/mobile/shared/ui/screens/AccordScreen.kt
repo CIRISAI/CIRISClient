@@ -1,5 +1,18 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.models.federation.AccordReadDraw
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import ai.ciris.mobile.shared.models.federation.KillSwitch
+import ai.ciris.mobile.shared.models.federation.HaltStanding
+import androidx.compose.runtime.CompositionLocalProvider
+import ai.ciris.mobile.shared.viewmodels.AccordRead
+import ai.ciris.mobile.shared.ui.components.AccordKeyLabelInput
+import ai.ciris.mobile.shared.ui.components.LocalAccordKeyLabel
+import ai.ciris.mobile.shared.ui.components.LocalAccordRosterReread
+import ai.ciris.mobile.shared.ui.components.LocalAccordRosterRead
 import ai.ciris.mobile.shared.viewmodels.FamilyHistoryState
 import ai.ciris.mobile.shared.ui.components.rowOnlyHistory
 import ai.ciris.mobile.shared.ui.components.AttestationHistoryDialog
@@ -184,6 +197,11 @@ fun AccordScreen(
     val holders by viewModel.holders.collectAsState()
     val invocations by viewModel.invocations.collectAsState()
     val haltStatus by viewModel.haltStatus.collectAsState()
+    val haltRead by viewModel.haltRead.collectAsState()
+    val haltOutcomeUnknown by viewModel.haltOutcomeUnknown.collectAsState()
+    val familyRead by viewModel.familyRead.collectAsState()
+    val rosterRead by viewModel.rosterRead.collectAsState()
+    val pendingRead by viewModel.pendingRead.collectAsState()
     val drills by viewModel.drills.collectAsState()
     val announcements by viewModel.announcements.collectAsState()
     val canonicalServers by viewModel.canonicalServers.collectAsState()
@@ -213,10 +231,92 @@ fun AccordScreen(
     // partial that arrived over the accord peer-plane shows up without a manual refresh.
     LaunchedEffect(nodeEdition) {
         if (AccordEditionGate.readsEarlierMeshRoster(nodeEdition)) {
-            viewModel.loadCanonicalServers()
-            viewModel.loadPendingCoscrubs()
+            // The first load can run before the edition is probed; read all three lists now.
+            viewModel.loadEarlierMeshLists()
+        } else if (nodeEdition == NodeEdition.EDITION_2) {
+            // The first load read the 0.5.x roster route before the edition was known; read the 0.6 one.
+            viewModel.refresh()
         }
     }
+
+    // Holder acts whose route this node does not serve are not offered; with none left there is no [+ New].
+    val newActions = buildList<NewAttestationAction> {
+        add(
+            NewAttestationAction("admit_node", "mobile.accord_new_admit_node") {
+                sheet = AccordSheet.AdmitNode
+            },
+        )
+        add(
+            NewAttestationAction("add_canonical", "mobile.accord_new_add_canonical") {
+                sheet = AccordSheet.AddCanonical(replace = null)
+            },
+        )
+        add(
+            NewAttestationAction("bless_ci_workers", "mobile.accord_new_bless_ci_workers") {
+                sheet = AccordSheet.BlessCiWorkers
+            },
+        )
+        add(
+            NewAttestationAction("remint_trust_root", "mobile.accord_new_remint_trust_root") {
+                sheet = AccordSheet.RemintTrustRoot
+            },
+        )
+        add(
+            NewAttestationAction("rescrub_trust_root", "mobile.accord_new_rescrub_trust_root") {
+                sheet = AccordSheet.RescrubTrustRoot
+            },
+        )
+        add(
+            NewAttestationAction("cosign_paste", "mobile.accord_new_cosign_paste") {
+                sheet = AccordSheet.CoscrubCosign(entry = null)
+            },
+        )
+        add(
+            NewAttestationAction(
+                "found_accord",
+                "mobile.accord_new_found_accord",
+                enabled = family == null,
+            ) { onStartCeremony() },
+        )
+        // NODE VENDOR DRIFT #24 (restored after the 2.9.28
+        // re-vendor dropped it): the ONLY route into the Duty
+        // Conferral card (CIRISServer#392). `CIRISApp` still
+        // wires `Screen.DutyConferral` and `onConferDuty` is
+        // still a parameter above, but with this entry gone
+        // nothing in the UI could reach either — a whole
+        // ceremony was dead code behind a live route.
+        add(
+            NewAttestationAction(
+                "confer_duty",
+                "mobile.accord_new_confer_duty",
+                // The mirror of found_accord: you cannot
+                // confer on behalf of an accord that does
+                // not exist yet.
+                enabled = family != null,
+            ) { onConferDuty() },
+        )
+        add(
+            NewAttestationAction("drill", "mobile.accord_new_drill", enabled = !haltOutcomeUnknown) {
+                sheet = AccordSheet.Drill
+            },
+        )
+        add(
+            NewAttestationAction("announce", "mobile.accord_new_announce") {
+                sheet = AccordSheet.Announce
+            },
+        )
+        // RAISE a halt: one holder's hardware signature takes effect; a
+        // strict majority of the holders then confirms it or resumes it.
+        // Grave, so styled destructive.
+        add(
+            NewAttestationAction(
+                "halt",
+                "mobile.accord_new_halt",
+                enabled = !haltOutcomeUnknown,
+                destructive = true,
+            ) { sheet = AccordSheet.Halt },
+        )
+    }.filter { AccordEditionGate.offersNewAction(it.id, nodeEdition) }
 
     Scaffold(
         topBar = {
@@ -231,7 +331,7 @@ fun AccordScreen(
                     }
                 },
                 actions = {
-                    Box {
+                    if (newActions.isNotEmpty()) Box {
                         IconButton(
                             onClick = { newMenu = true },
                             modifier = Modifier.testableClickable("btn_accord_new") { newMenu = true },
@@ -241,82 +341,7 @@ fun AccordScreen(
                         NewAttestationMenu(
                             expanded = newMenu,
                             onDismiss = { newMenu = false },
-                            actions = buildList<NewAttestationAction> {
-                                add(
-                                    NewAttestationAction("admit_node", "mobile.accord_new_admit_node") {
-                                        sheet = AccordSheet.AdmitNode
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("add_canonical", "mobile.accord_new_add_canonical") {
-                                        sheet = AccordSheet.AddCanonical(replace = null)
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("bless_ci_workers", "mobile.accord_new_bless_ci_workers") {
-                                        sheet = AccordSheet.BlessCiWorkers
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("remint_trust_root", "mobile.accord_new_remint_trust_root") {
-                                        sheet = AccordSheet.RemintTrustRoot
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("rescrub_trust_root", "mobile.accord_new_rescrub_trust_root") {
-                                        sheet = AccordSheet.RescrubTrustRoot
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("cosign_paste", "mobile.accord_new_cosign_paste") {
-                                        sheet = AccordSheet.CoscrubCosign(entry = null)
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction(
-                                        "found_accord",
-                                        "mobile.accord_new_found_accord",
-                                        enabled = family == null,
-                                    ) { onStartCeremony() },
-                                )
-                                // NODE VENDOR DRIFT #24 (restored after the 2.9.28
-                                // re-vendor dropped it): the ONLY route into the Duty
-                                // Conferral card (CIRISServer#392). `CIRISApp` still
-                                // wires `Screen.DutyConferral` and `onConferDuty` is
-                                // still a parameter above, but with this entry gone
-                                // nothing in the UI could reach either — a whole
-                                // ceremony was dead code behind a live route.
-                                add(
-                                    NewAttestationAction(
-                                        "confer_duty",
-                                        "mobile.accord_new_confer_duty",
-                                        // The mirror of found_accord: you cannot
-                                        // confer on behalf of an accord that does
-                                        // not exist yet.
-                                        enabled = family != null,
-                                    ) { onConferDuty() },
-                                )
-                                add(
-                                    NewAttestationAction("drill", "mobile.accord_new_drill") {
-                                        sheet = AccordSheet.Drill
-                                    },
-                                )
-                                add(
-                                    NewAttestationAction("announce", "mobile.accord_new_announce") {
-                                        sheet = AccordSheet.Announce
-                                    },
-                                )
-                                // RAISE a halt: the initiating holder hardware-signs ONE
-                                // (sub-quorum) signature — it does NOT latch; 2-of-3 concur
-                                // does. Grave, so styled destructive, but safe to raise.
-                                add(
-                                    NewAttestationAction(
-                                        "halt",
-                                        "mobile.accord_new_halt",
-                                        destructive = true,
-                                    ) { sheet = AccordSheet.Halt },
-                                )
-                            }.filter { AccordEditionGate.offersNewAction(it.id, nodeEdition) },
+                            actions = newActions,
                         )
                     }
                 },
@@ -396,22 +421,48 @@ fun AccordScreen(
             //    Trust Root), not truly app-global — wiring a sticky banner above the
             //    nav host is a separate refactor. It is the most prominent thing here
             //    when the kill-switch is latched. Read-only; the app never clears it.
-            if (haltStatus?.halted == true) {
-                HaltBanner(haltStatus?.record)
+            //    One state per read: a halt read that failed is drawn as "could not
+            //    read", never as the last answer and never as nothing.
+            val haltStanding = if (haltRead == AccordRead.FAILED) HaltStanding.Unknown
+            else KillSwitch.read(haltStatus, haltRead == AccordRead.ASKING).standing
+            when (haltStanding) {
+                HaltStanding.Reading -> Text(
+                    localizedString("mobile.constitutional_killswitch_loading"),
+                    fontSize = 12.sp,
+                    modifier = Modifier.testable("txt_accord_halt_loading"),
+                )
+                HaltStanding.Unknown -> Banner(
+                    localizedString("mobile.constitutional_killswitch_unknown"),
+                    error = true,
+                    tag = "txt_accord_halt_unknown",
+                )
+                HaltStanding.NotHalted, HaltStanding.Lapsed -> Text(
+                    localizedString("mobile.constitutional_halt_not_halted"),
+                    fontSize = 12.sp,
+                    modifier = Modifier.testable("txt_accord_halt_clear"),
+                )
+                is HaltStanding.Lone, HaltStanding.Confirmed -> HaltBanner(haltStatus?.halt, haltStanding)
             }
 
             // ── §1 The accord (family + holder roster) ───────────────────────
             SectionHeader(localizedString("mobile.accord_section_accord"), loading)
             val fam = family
-            if (fam == null && !loading) {
+            val familyAbsentKey = if (fam == null) AccordReadDraw.familyAbsentKey(familyRead, nodeEdition) else null
+            if (familyAbsentKey == "mobile.accord_family_empty") {
                 // "No accord here" — its own tag, because on a kill switch it is the
                 // opposite fact from "could not read the accord" (`accord_error`).
                 Text(
-                    localizedString("mobile.accord_family_empty"),
+                    localizedString(familyAbsentKey),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("txt_accord_family_empty"),
                 )
+            } else if (familyAbsentKey != null) {
+                if (familyRead == AccordRead.NOT_ON_NODE || familyRead == AccordRead.ANSWERED) {
+                    SectionNote(familyAbsentKey, Modifier.testable("txt_accord_family_not_on_node"))
+                } else {
+                    SectionNote(familyAbsentKey, Modifier.testable("txt_accord_family_error"))
+                }
             } else if (fam != null) {
                 val famAtt = familyAttestation(fam)
                 AttestationCard(
@@ -427,7 +478,16 @@ fun AccordScreen(
                     )
                 }
             }
-            if (holders.isEmpty() && !loading) {
+            val rosterNoteKey = AccordReadDraw.sectionNoteKey(rosterRead)
+            if (rosterNoteKey != null) {
+                if (rosterRead == AccordRead.NOT_ON_NODE) {
+                    SectionNote(rosterNoteKey, Modifier.testable("txt_accord_holders_not_on_node"))
+                } else if (rosterRead == AccordRead.NOT_JUDGED) {
+                    SectionNote(rosterNoteKey, Modifier.testable("txt_accord_holders_not_judged"))
+                } else {
+                    SectionNote(rosterNoteKey, Modifier.testable("txt_accord_holders_error"))
+                }
+            } else if (rosterRead == AccordRead.ANSWERED && holders.isEmpty()) {
                 Text(
                     localizedString("mobile.accord_holders_empty"),
                     fontSize = 12.sp,
@@ -449,6 +509,8 @@ fun AccordScreen(
             LaunchedEffect(Unit) { viewModel.loadFamilyHistory() }
             AccordFamilyHistorySection(familyHistory)
 
+            // The earlier mesh's lists exist on edition 1 only.
+            if (nodeEdition == NodeEdition.EDITION_1) {
             // ── §2 Canonical servers ─────────────────────────────────────────
             SectionHeader(localizedString("mobile.accord_section_canonical"), false)
             if (canonicalServers.isEmpty()) {
@@ -520,10 +582,18 @@ fun AccordScreen(
                     }
                 }
             }
+            }
 
             // ── §3 Pending co-signs (invocations: halt / drill / notify) ─────
-            SectionHeader(localizedString("mobile.accord_section_pending"), false)
-            if (invocations.isEmpty() && !loading) {
+            SectionHeader(localizedString("mobile.accord_section_pending"), pendingRead == AccordRead.ASKING)
+            val pendingNoteKey = AccordReadDraw.sectionNoteKey(pendingRead)
+            if (pendingNoteKey != null) {
+                if (pendingRead == AccordRead.NOT_ON_NODE) {
+                    SectionNote(pendingNoteKey, Modifier.testable("txt_accord_pending_not_on_node"))
+                } else {
+                    SectionNote(pendingNoteKey, Modifier.testable("txt_accord_pending_error"))
+                }
+            } else if (pendingRead == AccordRead.ANSWERED && invocations.isEmpty()) {
                 Text(
                     localizedString("mobile.accord_pending_empty"),
                     fontSize = 12.sp,
@@ -552,7 +622,9 @@ fun AccordScreen(
             SectionHeader(localizedString("mobile.accord_section_history"), false)
             val hasHistory = canonicalWithdrawals.isNotEmpty() ||
                 drills.isNotEmpty() || announcements.isNotEmpty()
-            if (!hasHistory) {
+            if (nodeEdition != NodeEdition.EDITION_1) {
+                SectionNote("mobile.accord_section_not_on_node", Modifier.testable("txt_accord_history_not_here"))
+            } else if (!hasHistory) {
                 Text(
                     localizedString("mobile.accord_history_empty"),
                     fontSize = 12.sp,
@@ -585,6 +657,17 @@ fun AccordScreen(
     // ── Shared sub-flows ─────────────────────────────────────────────────────
     // ONE CHOKEPOINT for the acts v62 retires: whatever path set the sheet, a
     // retired one is never drawn on a node that is not edition 1.
+    val keyLabel by viewModel.holderKeyLabel.collectAsState()
+    val keyLabelInput = if (nodeEdition == NodeEdition.EDITION_2) {
+        AccordKeyLabelInput(keyLabel) { viewModel.setHolderKeyLabel(it) }
+    } else {
+        null
+    }
+    CompositionLocalProvider(
+        LocalAccordRosterRead provides rosterRead,
+        LocalAccordKeyLabel provides keyLabelInput,
+        LocalAccordRosterReread provides { viewModel.rereadRoster() },
+    ) {
     when (val s = sheet?.takeIf { nodeEdition == NodeEdition.EDITION_1 || !it.retiredOnV62() }) {
         null -> Unit
         is AccordSheet.AdmitNode -> AdmitNodeSheet(viewModel, holders, busy) { sheet = null }
@@ -609,7 +692,7 @@ fun AccordScreen(
             LaunchedEffect(Unit) { finalGenesis.openAmend() }
             FinalGenesisSheet(finalGenesis, onDismiss = { sheet = null }, amend = true)
         }
-        is AccordSheet.Drill -> DrillSheet(viewModel, holders, busy) { sheet = null }
+        is AccordSheet.Drill -> DrillSheet(viewModel, holders, busy, nodeEdition) { sheet = null }
         is AccordSheet.Halt -> HaltSheet(viewModel, holders, busy) { sheet = null }
         is AccordSheet.Announce -> AnnounceSheet(viewModel, holders, busy) { sheet = null }
         is AccordSheet.Cosign -> {
@@ -661,6 +744,7 @@ fun AccordScreen(
         is AccordSheet.Supersede -> SupersedeCanonicalSheet(viewModel, s.server, busy) { sheet = null }
         is AccordSheet.Details -> AttestationDetailsDialog(s.att) { sheet = null }
         is AccordSheet.History -> AccordHistoryDialog(viewModel, s.att) { sheet = null }
+    }
     }
 }
 
@@ -1776,9 +1860,12 @@ private fun DrillSheet(
     viewModel: AccordViewModel,
     holders: List<AccordHolderDto>,
     busy: Boolean,
+    nodeEdition: NodeEdition,
     onDismiss: () -> Unit,
 ) {
     var drillId by remember { mutableStateOf("") }
+    // A 0.6 node mints the drill's id; only the earlier mesh asks the holder for one.
+    val asksForId = nodeEdition == NodeEdition.EDITION_1
     HardwareScrubSheet(
         title = localizedString("mobile.accord_new_drill"),
         subtitle = localizedString("mobile.accord_drill_desc"),
@@ -1787,8 +1874,9 @@ private fun DrillSheet(
         submitLabel = localizedString("mobile.accord_start_drill"),
         submitBusyLabel = localizedString("mobile.accord_start_drill"),
         tagPrefix = "drill",
-        extraReady = drillId.isNotBlank(),
+        extraReady = !asksForId || drillId.isNotBlank(),
         extras = {
+          if (asksForId) {
             OutlinedTextField(
                 value = drillId,
                 onValueChange = { drillId = it },
@@ -1796,6 +1884,7 @@ private fun DrillSheet(
                 label = { Text(localizedString("mobile.accord_drill_id_label")) },
                 modifier = Modifier.fillMaxWidth().testable("input_accord_drill_id"),
             )
+          }
         },
         onSubmit = { holderKeyId, usbPath, pin, modulePath ->
             viewModel.initiateDrill(drillId, holderKeyId, usbPath, pin, modulePath)
@@ -1812,8 +1901,8 @@ private fun HaltSheet(
     busy: Boolean,
     onDismiss: () -> Unit,
 ) {
-    // RAISE a 2-of-3 CONSTITUTIONAL halt. This holder's single signature is SUB-QUORUM —
-    // it does NOT latch; it gossips and the other holders concur to 2-of-3, which latches.
+    // RAISE a CONSTITUTIONAL halt. This holder's single signature takes effect; a strict
+    // majority of the holders then confirms it or resumes it.
     HardwareScrubSheet(
         title = localizedString("mobile.accord_new_halt"),
         subtitle = localizedString("mobile.accord_halt_raise_desc"),
@@ -2103,10 +2192,30 @@ private fun ColumnScope.CoscrubExportRow(
     }
 }
 
+/** One sentence under a section header, in the muted style, with its own tag. */
 @Composable
-private fun ColumnScope.HaltBanner(
-    record: ai.ciris.mobile.shared.models.federation.AccordHaltRecordDto?,
-) {
+private fun ColumnScope.SectionNote(key: String, tagged: Modifier) {
+    Text(
+        localizedString(key),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp).then(tagged),
+    )
+}
+
+/**
+ * The halt in force. It is drawn from the `halt` object alone (the invocation, when it
+ * was received, who signed when the node says) and from its [standing]: lone, with the
+ * time it lapses when the node gave one, or confirmed by a strict majority. The disk
+ * latch's `record` is not read here: it can name another, older halt.
+ */
+@Composable
+private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
+    fun text(member: String): String? =
+        (halt?.get(member) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    val signers = (halt?.get("valid_signers") as? JsonArray)
+        ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }
+        .orEmpty()
     Spacer(Modifier.height(12.dp))
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -2136,32 +2245,43 @@ private fun ColumnScope.HaltBanner(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            record?.let { rec ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                when (standing) {
+                    is HaltStanding.Lone -> standing.lapsesAt?.let {
+                        localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
+                    } ?: localizedString("mobile.constitutional_halt_lone")
+                    else -> localizedString("mobile.constitutional_halt_confirmed")
+                },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.testable("txt_accord_halt_standing"),
+            )
+            text("invocation_id")?.let { id ->
                 Spacer(Modifier.height(8.dp))
-                rec.invocationId?.let { id ->
-                    Text(
-                        localizedString("mobile.accord_halt_invocation").replace("{id}", id),
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
-                rec.latchedAt?.let { at ->
-                    Text(
-                        localizedString("mobile.accord_halt_latched_at").replace("{when}", at),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
-                if (rec.validSigners.isNotEmpty()) {
-                    Text(
-                        localizedString("mobile.accord_halt_signers")
-                            .replace("{signers}", rec.validSigners.joinToString(", ")),
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
+                Text(
+                    localizedString("mobile.accord_halt_invocation").replace("{id}", id),
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+            text("received_at")?.let { at ->
+                Text(
+                    localizedString("mobile.accord_halt_latched_at").replace("{when}", at),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+            if (signers.isNotEmpty()) {
+                Text(
+                    localizedString("mobile.accord_halt_signers")
+                        .replace("{signers}", signers.joinToString(", ")),
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
             }
         }
     }

@@ -1,0 +1,261 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-003",
+ "surface": "constitutional",
+ "registry_draft": 4,
+ "distinct_states": 2802,
+ "context": [
+  "window"
+ ],
+ "locals": {},
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two",
+      "other"
+     ]
+    }
+   },
+   "where": []
+  },
+  "family": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "live",
+      "absent",
+      "refused"
+     ]
+    }
+   },
+   "where": []
+  },
+  "holders": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    },
+    "m": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "holders.kind = listed or (not holders.any and not holders.m)"
+   ]
+  },
+  "halt": {
+   "of": [],
+   "carries": {
+    "standing": {
+     "type": "enum",
+     "values": [
+      "clear",
+      "lone",
+      "confirmed",
+      "lapsed",
+      "unreadable"
+     ]
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {
+  "ceremonies_offered": "edition = ok and edition.kind = one",
+  "in_force": "halt = ok and halt.standing in [lone, confirmed]"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_constitutional_page"
+   }
+  },
+  {
+   "id": "overview",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_constitutional_overview"
+   }
+  },
+  {
+   "id": "family",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "family"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_constitutional_family",
+    "idle": "state_constitutional_family__idle",
+    "loading": "state_constitutional_family__loading",
+    "error": "state_constitutional_family__error",
+    "refused": "state_constitutional_family__refused",
+    "populated": "state_constitutional_family__populated",
+    "empty": "state_constitutional_family__empty",
+    "not_on_this_node": "state_constitutional_family__not_on_this_node"
+   },
+   "states": {
+    "idle": "family = idle",
+    "loading": "family = pending",
+    "error": "family = failed",
+    "refused": "family = ok and family.kind = refused",
+    "populated": "family = ok and family.kind = live",
+    "empty": "family = ok and family.kind = absent and edition = ok and edition.kind = one",
+    "not_on_this_node": "family = ok and family.kind = absent and not (edition = ok and edition.kind = one)"
+   }
+  },
+  {
+   "id": "killswitch",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_constitutional_killswitch"
+   }
+  },
+  {
+   "id": "standing",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_constitutional_standing",
+    "idle": "state_constitutional_standing__idle",
+    "loading": "state_constitutional_standing__loading",
+    "error": "state_constitutional_standing__error",
+    "unknown": "state_constitutional_standing__unknown",
+    "empty": "state_constitutional_standing__empty",
+    "lapsed": "state_constitutional_standing__lapsed",
+    "populated": "state_constitutional_standing__populated"
+   },
+   "states": {
+    "idle": "halt = idle",
+    "loading": "halt = pending",
+    "error": "halt = failed",
+    "unknown": "halt = ok and halt.standing = unreadable",
+    "empty": "halt = ok and halt.standing = clear",
+    "lapsed": "halt = ok and halt.standing = lapsed",
+    "populated": "in_force"
+   }
+  },
+  {
+   "id": "armed_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_constitutional_armed_unknown"
+   }
+  },
+  {
+   "id": "edition_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not ceremonies_offered",
+   "tags": {
+    "root": "txt_constitutional_edition_note"
+   }
+  },
+  {
+   "id": "holders",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_constitutional_holders"
+   }
+  },
+  {
+   "id": "roster",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "holders"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_constitutional_roster",
+    "idle": "state_constitutional_roster__idle",
+    "loading": "state_constitutional_roster__loading",
+    "error": "state_constitutional_roster__error",
+    "refused": "state_constitutional_roster__refused",
+    "not_on_this_node": "state_constitutional_roster__not_on_this_node",
+    "empty": "state_constitutional_roster__empty",
+    "populated": "state_constitutional_roster__populated"
+   },
+   "states": {
+    "idle": "holders = idle",
+    "loading": "holders = pending",
+    "error": "holders = failed",
+    "refused": "holders = ok and holders.kind = refused",
+    "not_on_this_node": "holders = ok and holders.kind = not_mounted",
+    "empty": "holders = ok and holders.kind = listed and not holders.any",
+    "populated": "holders = ok and holders.kind = listed and holders.any"
+   }
+  },
+  {
+   "id": "threshold",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "holders"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_constitutional_threshold"
+   },
+   "shown": "holders = ok and holders.kind = listed and holders.any and holders.m",
+   "sent": "holders.m"
+  },
+  {
+   "id": "threshold_unknown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "holders"
+   },
+   "per": null,
+   "present": "holders = ok and holders.kind = listed and holders.any and not holders.m",
+   "tags": {
+    "root": "txt_constitutional_threshold_unknown"
+   }
+  }
+ ]
+}

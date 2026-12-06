@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 4,
- "distinct_states": 1300476,
+ "distinct_states": 2312652,
  "context": [
   "window"
  ],
@@ -46,7 +46,9 @@
    "values": [
     "none",
     "live",
-    "refused"
+    "refused",
+    "not_known",
+    "stop_unconfirmed"
    ],
    "lives_while": "video_ok"
   },
@@ -57,6 +59,14 @@
   "chat_open": {
    "type": "bool",
    "lives_while": "in_call"
+  },
+  "left_here": {
+   "type": "bool",
+   "lives_while": "ready_dev"
+  },
+  "left_unconfirmed": {
+   "type": "bool",
+   "lives_while": "left_here"
   }
  },
  "reads": {
@@ -68,6 +78,16 @@
     }
    },
    "where": []
+  },
+  "reach_recheck": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "tracked": false,
+   "via": {
+    "verb": "GET",
+    "path": "/v1/chat/{}/call"
+   }
   },
   "access": {
    "of": [
@@ -195,7 +215,7 @@
  "defs": {
   "on_screen": "screen = call",
   "ready_dev": "screen = call and access = ok and access.step = ready",
-  "in_call": "ready_dev and call = ok and call.phase = in_call",
+  "in_call": "ready_dev and call = ok and call.phase = in_call and not left_here",
   "video_ok": "in_call and call.line != video_limited"
  },
  "writes": {
@@ -204,6 +224,7 @@
    "verb": "attest",
    "scope": "community",
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [
     "kind",
     "alert"
@@ -251,7 +272,7 @@
       "alert"
      ],
      "sent_from": "action",
-     "present": "ready_dev and call = ok and call.phase = left and call.left != final",
+     "present": "ready_dev and ((call = ok and call.phase = left and call.left != final) or left_here)",
      "enabled": null,
      "per": null
     },
@@ -278,20 +299,21 @@
    "verb": null,
    "scope": null,
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
    "senders": [
     {
-     "id": "back",
+     "id": "back_in_call",
      "primitive": "Action",
      "tags": {
-      "root": "btn_call_back"
+      "root": "btn_call_back_in_call"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "screen = call and window = wide",
+     "present": "in_call and window = wide",
      "enabled": null,
      "per": null
     },
@@ -307,13 +329,19 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "observed_by": "reach_recheck",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/chat/{}/call"
+   }
   },
   "share_start": {
    "family": null,
    "verb": null,
    "scope": null,
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -331,13 +359,19 @@
      "enabled": null,
      "per": "source"
     }
-   ]
+   ],
+   "observed_by": "reach_recheck",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/call/share"
+   }
   },
   "share_stop": {
    "family": null,
    "verb": null,
    "scope": null,
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -355,7 +389,12 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "observed_by": "reach_recheck",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/chat/{}/call/share"
+   }
   }
  },
  "drawn": [
@@ -496,9 +535,9 @@
     "loading": "call = pending",
     "error": "call = failed",
     "refused": "call = ok and call.phase = refused",
-    "ended": "call = ok and call.phase = left",
-    "empty": "call = ok and call.phase = in_call and not call.tiles",
-    "populated": "call = ok and call.phase = in_call and call.tiles"
+    "ended": "left_here or (call = ok and call.phase = left)",
+    "empty": "call = ok and call.phase = in_call and not left_here and not call.tiles",
+    "populated": "call = ok and call.phase = in_call and not left_here and call.tiles"
    }
   },
   {
@@ -511,6 +550,18 @@
    "present": "ready_dev and call = ok and call.no_answer != none and (call.phase = in_call or call.left != no_answer)",
    "tags": {
     "root": "txt_call_no_answer"
+   }
+  },
+  {
+   "id": "connecting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call",
+   "tags": {
+    "root": "txt_call_connecting"
    }
   },
   {
@@ -677,6 +728,36 @@
    "present": "video_ok and shared = live",
    "tags": {
     "root": "txt_call_sharing"
+   }
+  },
+  {
+   "id": "share_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared = not_known",
+   "tags": {
+    "root": "txt_call_share_not_known"
+   }
+  },
+  {
+   "id": "share_stop_unconfirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared = stop_unconfirmed",
+   "tags": {
+    "root": "txt_call_share_stop_unconfirmed"
+   }
+  },
+  {
+   "id": "left_unconfirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "left_here and left_unconfirmed",
+   "tags": {
+    "root": "txt_call_left_unconfirmed"
    }
   },
   {

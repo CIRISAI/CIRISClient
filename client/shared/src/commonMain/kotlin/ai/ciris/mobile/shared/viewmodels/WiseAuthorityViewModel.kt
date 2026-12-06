@@ -379,6 +379,18 @@ class WiseAuthorityViewModel(
      * not blank the deferral list. A 401/500/transient failure is NOT proof of
      * absence and no longer silently empties the approval card.
      */
+    /**
+     * Whether an agent answers behind this node, from the probed [ai.ciris.mobile.shared.models.ClientMode]
+     * (null: not probed yet). Proposal tickets are the AGENT's (`/v1/tickets`); a node with no
+     * agent answers a bare 404 to every poll, so the watch does not ask it (CSD-041 §3).
+     */
+    private var agentPresent: Boolean? = null
+
+    /** Told by the shell whenever the probed mode changes. Null (not probed) keeps asking. */
+    fun setAgentPresent(present: Boolean?) {
+        agentPresent = present
+    }
+
     private suspend fun fetchDataInternal() {
         val method = "fetchDataInternal"
         logDebug(method, "Fetching approval data from API")
@@ -398,7 +410,9 @@ class WiseAuthorityViewModel(
             _deferralMeta.value = list.meta
             logDebug(method, "Fetched ${deferrals.size} deferrals")
 
-            val proposals = api.fetchProposals().mapNotNull { it.toPendingApprovalOrNull() }
+            // No agent, no tickets: nothing is asked. Deferrals above are still read.
+            val proposals = if (agentPresent == false) emptyList()
+            else api.fetchProposals().mapNotNull { it.toPendingApprovalOrNull() }
             if (proposals.isNotEmpty()) {
                 logDebug(method, "Fetched ${proposals.size} agent proposal(s) awaiting approval")
             }

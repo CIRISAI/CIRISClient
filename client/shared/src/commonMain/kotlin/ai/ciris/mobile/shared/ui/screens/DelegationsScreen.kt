@@ -92,6 +92,9 @@ fun DelegationsScreen(
 ) {
     val delegations by viewModel.delegations.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
+    // Read in composition: the edition may become readable after the screen opens.
+    val offerState = viewModel.offer()
     val busy by viewModel.busy.collectAsState()
     val error by viewModel.error.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -127,7 +130,7 @@ fun DelegationsScreen(
     // Load the active delegations when the screen is shown — by now the owner is logged in
     // and the bearer is set (the VM intentionally does NOT fetch at init, which runs
     // pre-login → 401). This is the page's load + the post-login retry. (#117.)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(offerState) {
         viewModel.refresh()
     }
 
@@ -243,6 +246,24 @@ fun DelegationsScreen(
                             "child — never an owner OF one. Manage those under Nodes, not here.",
                     )
                 }
+            }
+
+            // Edition 2 takes no delegations yet and an unreadable edition offers nothing:
+            // nothing below is drawn, and nothing was sent.
+            val offerNow = offerState
+            if (offerNow != ai.ciris.mobile.shared.viewmodels.DelegationsViewModel.Offer.OFFERED) {
+                val line = localizedString(
+                    if (offerNow == ai.ciris.mobile.shared.viewmodels.DelegationsViewModel.Offer.NOT_YET) "mobile.delegations_not_yet"
+                    else "mobile.delegations_edition_unread",
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = line,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_delegations_unavailable", offerNow.name.lowercase()),
+                )
+                return@Column
             }
 
             // ── Messages (always visible across panes) ───────────────────────
@@ -369,7 +390,7 @@ fun DelegationsScreen(
                     },
                 )
                 else -> ManagePane(
-                    loading = loading,
+                    loading = loading || !loaded,
                     busy = busy,
                     delegations = delegations,
                     listError = listError,

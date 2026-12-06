@@ -41,7 +41,11 @@
     "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact)",
     "rooms.any or (not rooms.pair and not rooms.contact)",
     "rooms.pair or not rooms.contact"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities"
+   }
   }
  },
  "previews": {},
@@ -76,6 +80,16 @@
     "not_on_this_node": "rooms = ok and rooms.kind = not_mounted",
     "empty": "rooms = ok and rooms.kind = listed and not rooms.any",
     "populated": "listed"
+   }
+  },
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_community_chats_screen"
    }
   },
   {

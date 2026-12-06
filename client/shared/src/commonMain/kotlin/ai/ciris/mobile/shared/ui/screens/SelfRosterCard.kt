@@ -48,10 +48,13 @@ object RosterTags {
     const val CARD = "card_self_roster"
     const val EMPTY = "self_roster_empty"
     const val TOO_OLD = "self_roster_too_old"
+    const val UNAVAILABLE = "txt_identity_management_roster_unavailable"
     const val REFUSAL = "self_roster_refusal"
     const val ANSWER_OUTCOME = "text_self_roster_answer_outcome"
     const val ANSWER_RECEIPT = "text_self_roster_receipt"
+    const val ANSWER_UNKNOWN = "txt_identity_management_answer_unknown"
     const val ANSWER_REFUSAL = "self_roster_answer_refusal"
+    const val REREAD = "btn_identity_management_poll"
     const val HISTORY = "self_roster_history"
     const val CONFIRM_PREFIX = "confirm_roster_answer"
     fun row(id: String) = "self_roster_row_$id"
@@ -61,6 +64,7 @@ object RosterTags {
     fun objectors(id: String) = "text_self_roster_objectors_$id"
     fun own(id: String) = "text_self_roster_own_$id"
     fun answered(id: String) = "text_self_roster_answered_$id"
+    fun alreadyAnswered(id: String) = "txt_self_roster_already_answered_$id"
     fun assent(id: String) = "btn_self_roster_assent_$id"
     fun objectTo(id: String) = "btn_self_roster_object_$id"
     fun settled(id: String) = "text_self_roster_settled_$id"
@@ -124,7 +128,10 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
     val state by viewModel.state.collectAsState()
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    LaunchedEffect(viewModel) {
+    val notOnV62 = viewModel.notOnV62
+    LaunchedEffect(viewModel, notOnV62) {
+        // Edition 2: the routes are not called, so there is nothing to poll.
+        if (notOnV62) return@LaunchedEffect
         while (true) {
             viewModel.refresh().join()
             val s = viewModel.state.value
@@ -139,6 +146,11 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         Text(localizedString("mobile.roster_desc"), style = type.body, color = t.dim)
         Spacer(Modifier.height(10.dp))
 
+        if (notOnV62) {
+            val why = localizedString("mobile.roster_not_on_v62")
+            Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.UNAVAILABLE, why))
+            return@CardShell
+        }
         if (state.nodeTooOld) {
             val why = localizedString("mobile.roster_too_old")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.TOO_OLD, why))
@@ -150,10 +162,21 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         if (state.loaded && state.proposals.isEmpty() && state.refusal == null) {
             StateBlock(ListState.Empty(localizedString("mobile.roster_empty")), tag = RosterTags.EMPTY, inline = true)
         }
-        state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
+        // Under a refused or failed read the rows would state who agreed and
+        // what is waiting as of a read that is no longer true; the VM keeps them.
+        if (state.refusal == null) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
 
         state.answerRefusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_answer_refused"), RosterTags.ANSWER_REFUSAL)
+        }
+        if (state.answerUnknown) {
+            val why = localizedString("mobile.roster_answer_unknown")
+            Text(why, style = type.body, color = t.dim, modifier = Modifier.padding(top = 8.dp).testable(RosterTags.ANSWER_UNKNOWN, why))
+            CirisTextButton(
+                label = localizedString("mobile.roster_reread"),
+                tag = RosterTags.REREAD,
+                onClick = { viewModel.refresh() },
+            )
         }
         state.lastAnswer?.let { a ->
             Spacer(Modifier.height(8.dp))
@@ -174,7 +197,7 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
                 )
             }
         }
-        if (state.history.isNotEmpty()) {
+        if (state.history.isNotEmpty() && state.refusal == null) {
             Spacer(Modifier.height(10.dp))
             Column(modifier = Modifier.fillMaxWidth().testable(RosterTags.HISTORY)) {
                 Text(localizedString("mobile.roster_history_title"), style = type.label, color = t.mute)
@@ -289,6 +312,8 @@ private fun ProposalRow(s: RosterStanding, state: SelfRosterUiState, labels: Map
                     style = type.label, color = t.dim,
                     modifier = Modifier.testable(RosterTags.answered(id), if (answered) "assent" else "object"),
                 )
+                val again = localizedString("mobile.roster_already_answered")
+                Text(again, style = type.label, color = t.dim, modifier = Modifier.testable(RosterTags.alreadyAnswered(id), again))
             }
         }
         if (!mine) {

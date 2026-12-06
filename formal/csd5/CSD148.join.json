@@ -1,0 +1,537 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-148",
+ "surface": "setup_privacy",
+ "registry_draft": 4,
+ "distinct_states": 77665,
+ "context": [],
+ "locals": {
+  "shaping": {
+   "type": "enum",
+   "values": [
+    "default",
+    "off",
+    "offering",
+    "shaped_only"
+   ],
+   "lives_while": null
+  },
+  "relay": {
+   "type": "enum",
+   "values": [
+    "default",
+    "off"
+   ],
+   "lives_while": "wizard.adult and options = ok and options.can_opt_out and not anon_pick"
+  },
+  "anon_pick": {
+   "type": "bool",
+   "lives_while": "wizard.adult and options = ok and options.anon_tier = available"
+  },
+  "anon_asked": {
+   "type": "bool",
+   "lives_while": "wizard.adult and options = ok and options.anon_tier != available"
+  },
+  "options_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "kept",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "wizard": {
+   "of": [],
+   "carries": {
+    "adult": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
+  "options": {
+   "of": [],
+   "carries": {
+    "phone": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "can_opt_out": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "is_fact": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "default_split": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "anon_tier": {
+     "type": "enum",
+     "values": [
+      "available",
+      "floor",
+      "liveness",
+      "other"
+     ]
+    },
+    "counts": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "charging_only": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "options.can_opt_out or options.is_fact",
+    "not (options.can_opt_out and options.is_fact)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/options"
+   }
+  },
+  "refusal": {
+   "of": [],
+   "carries": {
+    "reason": {
+     "type": "enum",
+     "values": [
+      "unannounced",
+      "floor",
+      "liveness",
+      "seat",
+      "bad_request",
+      "store",
+      "other"
+     ]
+    }
+   },
+   "where": [],
+   "via": "local"
+  }
+ },
+ "previews": {},
+ "defs": {
+  "relay_drawn": "wizard.adult and options = ok and options.can_opt_out and not anon_pick",
+  "anon_drawn": "wizard.adult and options = ok and options.anon_tier = available"
+ },
+ "writes": {
+  "keep_all": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "shaping",
+    "relay",
+    "anon_pick"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "keep_all",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_privacy_keep_all"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "relay_drawn and anon_drawn and options_result != kept and not (shaping = default and options.default_split)",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "options",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/options"
+   }
+  },
+  "keep_anon": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "shaping",
+    "anon_pick"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "keep_anon",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_privacy_keep_anon"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "anon_drawn and not relay_drawn and options_result != kept and not (shaping = default and options.default_split)",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "options",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/options"
+   }
+  },
+  "keep_relay": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "shaping",
+    "relay"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "keep_relay",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_privacy_keep_relay"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "relay_drawn and not anon_drawn and options_result != kept and not (shaping = default and options.default_split)",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "options",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/options"
+   }
+  },
+  "keep_plain": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "shaping"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "keep_plain",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_privacy_keep_plain"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "options = ok and not relay_drawn and not anon_drawn and options_result != kept and not (shaping = default and options.default_split)",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "options",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/options"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "title",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_setup_privacy_title"
+   }
+  },
+  {
+   "id": "intro",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_setup_privacy_intro"
+   }
+  },
+  {
+   "id": "figures_for_device",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options = ok",
+   "tags": {
+    "root": "txt_setup_privacy_figures_for_device"
+   }
+  },
+  {
+   "id": "options",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "options"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_setup_privacy_options",
+    "idle": "state_setup_privacy_options__idle",
+    "loading": "state_setup_privacy_options__loading",
+    "error": "state_setup_privacy_options__error",
+    "populated": "state_setup_privacy_options__populated"
+   },
+   "states": {
+    "idle": "options = idle",
+    "loading": "options = pending",
+    "error": "options = failed",
+    "populated": "options = ok"
+   }
+  },
+  {
+   "id": "shaping",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "shaping"
+   },
+   "per": null,
+   "present": "options = ok",
+   "tags": {
+    "root": "opt_setup_privacy_shaping.shaped_only"
+   }
+  },
+  {
+   "id": "shaping_default_split",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options = ok and options.default_split and shaping = default",
+   "tags": {
+    "root": "txt_setup_privacy_shaping_default_split"
+   }
+  },
+  {
+   "id": "phone_networks",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options = ok and options.phone",
+   "tags": {
+    "root": "txt_setup_privacy_phone_networks"
+   }
+  },
+  {
+   "id": "relay",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "relay"
+   },
+   "per": null,
+   "present": "wizard.adult and options = ok and options.can_opt_out and not anon_pick",
+   "tags": {
+    "root": "opt_setup_privacy_relay.off"
+   }
+  },
+  {
+   "id": "relay_fact",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and options.is_fact and not anon_pick",
+   "tags": {
+    "root": "txt_setup_privacy_relay_fact"
+   }
+  },
+  {
+   "id": "relay_carries",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and not anon_pick",
+   "tags": {
+    "root": "txt_setup_privacy_relay_carries"
+   }
+  },
+  {
+   "id": "relay_phone",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and options.charging_only and not anon_pick",
+   "tags": {
+    "root": "txt_setup_privacy_relay_phone"
+   }
+  },
+  {
+   "id": "relay_reach",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and not anon_pick",
+   "tags": {
+    "root": "txt_setup_privacy_relay_reach"
+   }
+  },
+  {
+   "id": "anonymous",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "anon_pick"
+   },
+   "per": null,
+   "present": "wizard.adult and options = ok and options.anon_tier = available",
+   "tags": {
+    "root": "opt_setup_privacy_anonymous.true"
+   }
+  },
+  {
+   "id": "anon_warning",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok",
+   "tags": {
+    "root": "txt_setup_privacy_anon_warning"
+   }
+  },
+  {
+   "id": "anon_floor",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and anon_asked and options.anon_tier = floor",
+   "tags": {
+    "root": "txt_setup_privacy_anon_floor"
+   }
+  },
+  {
+   "id": "anon_liveness",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and anon_asked and options.anon_tier = liveness",
+   "tags": {
+    "root": "txt_setup_privacy_anon_liveness"
+   }
+  },
+  {
+   "id": "anon_other",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and anon_asked and options.anon_tier = other",
+   "tags": {
+    "root": "txt_setup_privacy_anon_other"
+   }
+  },
+  {
+   "id": "anon_counts",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wizard.adult and options = ok and anon_asked and options.counts",
+   "tags": {
+    "root": "txt_setup_privacy_anon_counts"
+   }
+  },
+  {
+   "id": "next_time",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options = ok",
+   "tags": {
+    "root": "txt_setup_privacy_next_time"
+   }
+  },
+  {
+   "id": "refused_unannounced",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = refused and refusal = ok and refusal.reason = unannounced",
+   "tags": {
+    "root": "txt_setup_privacy_refused_unannounced"
+   }
+  },
+  {
+   "id": "refused_floor",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = refused and refusal = ok and refusal.reason = floor",
+   "tags": {
+    "root": "txt_setup_privacy_refused_floor"
+   }
+  },
+  {
+   "id": "refused_liveness",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = refused and refusal = ok and refusal.reason = liveness",
+   "tags": {
+    "root": "txt_setup_privacy_refused_liveness"
+   }
+  },
+  {
+   "id": "refused_seat",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = refused and refusal = ok and refusal.reason = seat",
+   "tags": {
+    "root": "txt_setup_privacy_refused_seat"
+   }
+  },
+  {
+   "id": "refused_other",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = refused and refusal = ok and refusal.reason in [bad_request, store, other]",
+   "tags": {
+    "root": "txt_setup_privacy_refused_other"
+   }
+  },
+  {
+   "id": "not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "options_result = failed",
+   "tags": {
+    "root": "txt_setup_privacy_not_known"
+   }
+  }
+ ]
+}

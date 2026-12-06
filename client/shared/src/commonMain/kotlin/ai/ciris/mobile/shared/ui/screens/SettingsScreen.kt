@@ -393,6 +393,11 @@ fun SettingsScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
+                // Local communities: an answer kept on this device only (asked on first run, changed here).
+                LocalCommunitiesSection(secureStorage = secureStorage)
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
                 // Display Settings Section
                 DisplaySettingsSection(viewModel = viewModel)
 
@@ -2431,5 +2436,57 @@ private fun settingsHumanGiB(bytes: Long): String {
         gib >= 100 -> "${gib.toInt()} GB"
         gib >= 10 -> "${(gib * 10).toInt() / 10.0} GB"
         else -> "${(gib * 100).toInt() / 100.0} GB"
+    }
+}
+
+
+/**
+ * "Local communities": whether the person wants them when they arrive. Shows and changes the answer the first
+ * run asked (`mobile.setup_place_*`). It is kept on this device only and sent nowhere; it is not an answer to any
+ * location grant, and the person is asked again before anything about where they are is shared.
+ * Tags: `opt_settings_local_communities.yes`, `opt_settings_local_communities.no`.
+ */
+@Composable
+private fun LocalCommunitiesSection(secureStorage: ai.ciris.mobile.shared.platform.SecureStorage) {
+    val store = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage) }
+    LaunchedEffect(store) { store.load() }
+    val answer by store.intent.collectAsState()
+    val scope = rememberCoroutineScope()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = localizedString("mobile.settings_local_communities_title"),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testable("txt_settings_local_communities_title"),
+        )
+        Text(
+            text = localizedString("mobile.settings_local_communities_body"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(
+                ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.YES to ("yes" to "mobile.setup_place_yes"),
+                ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.NO to ("no" to "mobile.setup_place_no"),
+            ).forEach { (value, tagKey) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testableClickable("opt_settings_local_communities.${tagKey.first}") {
+                        scope.launch { store.set(value) }
+                    },
+                ) {
+                    RadioButton(selected = answer == value, onClick = null)
+                    Text(localizedString(tagKey.second), modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+        }
+        if (answer == ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.UNANSWERED) {
+            Text(
+                text = localizedString("mobile.setup_place_unanswered"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable("txt_settings_local_communities_unanswered"),
+            )
+        }
     }
 }

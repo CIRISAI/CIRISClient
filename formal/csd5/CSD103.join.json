@@ -1,0 +1,496 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-103",
+ "surface": "community_roster",
+ "registry_draft": 4,
+ "distinct_states": 33529,
+ "context": [],
+ "locals": {
+  "adding": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "add_key": {
+   "type": "text",
+   "lives_while": "adding"
+  },
+  "picked": {
+   "type": "enum",
+   "values": [
+    "none",
+    "contact"
+   ],
+   "lives_while": "adding"
+  },
+  "refusal": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "done": {
+   "type": "enum",
+   "values": [
+    "none",
+    "applied",
+    "invited"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "rooms": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    },
+    "late": {
+     "type": "bool"
+    },
+    "full": {
+     "type": "bool"
+    },
+    "own": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "rooms.kind = listed or (not rooms.any and not rooms.late and not rooms.full and not rooms.own)",
+    "rooms.any or (not rooms.late and not rooms.full and not rooms.own)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities"
+   }
+  },
+  "contacts": {
+   "of": [],
+   "carries": {
+    "other": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts"
+   }
+  },
+  "invites": {
+   "of": [],
+   "carries": {
+    "not_mounted": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities/{}/invites"
+   }
+  },
+  "seats": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/decisions"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "rooms = ok and rooms.kind = listed and rooms.any",
+  "legacy": "invites = ok and invites.not_mounted",
+  "open_ok": "listed and not rooms.full",
+  "seat_unread": "listed and (seats = failed or (seats = ok and seats.refused))"
+ },
+ "writes": {
+  "remove": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_community_roster_remove",
+      "fact_1": "sheet_community_roster_remove__fact_1",
+      "fact_2": "sheet_community_roster_remove__fact_2",
+      "fact_3": "sheet_community_roster_remove__fact_3",
+      "note": "sheet_community_roster_remove__note",
+      "confirm": "sheet_community_roster_remove__confirm",
+      "cancel": "sheet_community_roster_remove__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "listed or not listed",
+     "opened_by": [
+      {
+       "id": "remove_open",
+       "present": "listed and not rooms.own",
+       "enabled": null,
+       "per": "member",
+       "tags": {
+        "root": "btn_community_roster_remove_open.<member>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "stage": "removal",
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/communities/{}/members/{}"
+   }
+  },
+  "invite": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "add_key",
+    "picked"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "invite",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_community_roster_invite",
+      "fact_1": "sheet_community_roster_invite__fact_1",
+      "fact_2": "sheet_community_roster_invite__fact_2",
+      "fact_3": "sheet_community_roster_invite__fact_3",
+      "note": "sheet_community_roster_invite__note",
+      "confirm": "sheet_community_roster_invite__confirm",
+      "cancel": "sheet_community_roster_invite__cancel"
+     },
+     "shows": [
+      "add_key",
+      "picked"
+     ],
+     "sent_from": "confirm",
+     "while": "adding",
+     "opened_by": [
+      {
+       "id": "add_submit_invite",
+       "present": "open_ok and adding and not legacy",
+       "enabled": "add_key != blank or picked = contact",
+       "per": null,
+       "tags": {
+        "root": "btn_community_roster_add_submit_invite"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "stage": "proposal",
+   "observed_by": "invites.not_mounted",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/invites"
+   }
+  },
+  "add": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "add_key",
+    "picked"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_community_roster_add",
+      "fact_1": "sheet_community_roster_add__fact_1",
+      "fact_2": "sheet_community_roster_add__fact_2",
+      "fact_3": "sheet_community_roster_add__fact_3",
+      "note": "sheet_community_roster_add__note",
+      "confirm": "sheet_community_roster_add__confirm",
+      "cancel": "sheet_community_roster_add__cancel"
+     },
+     "shows": [
+      "add_key",
+      "picked"
+     ],
+     "sent_from": "confirm",
+     "while": "adding",
+     "opened_by": [
+      {
+       "id": "add_submit_add",
+       "present": "open_ok and adding and legacy",
+       "enabled": "add_key != blank or picked = contact",
+       "per": null,
+       "tags": {
+        "root": "btn_community_roster_add_submit_add"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "stage": "widening",
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/members"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "rooms",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_community_roster_rooms",
+    "idle": "state_community_roster_rooms__idle",
+    "loading": "state_community_roster_rooms__loading",
+    "error": "state_community_roster_rooms__error",
+    "refused": "state_community_roster_rooms__refused",
+    "not_on_this_node": "state_community_roster_rooms__not_on_this_node",
+    "empty": "state_community_roster_rooms__empty",
+    "populated": "state_community_roster_rooms__populated"
+   },
+   "states": {
+    "idle": "rooms = idle",
+    "loading": "rooms = pending",
+    "error": "rooms = failed",
+    "refused": "rooms = ok and rooms.kind = refused",
+    "not_on_this_node": "rooms = ok and rooms.kind = not_mounted",
+    "empty": "rooms = ok and rooms.kind = listed and not rooms.any",
+    "populated": "listed"
+   }
+  },
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_community_roster_screen"
+   }
+  },
+  {
+   "id": "limit_widened",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_community_roster_limit_widened"
+   }
+  },
+  {
+   "id": "group_book",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_community_roster_group_book"
+   }
+  },
+  {
+   "id": "refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "refusal = refused",
+   "tags": {
+    "root": "txt_community_roster_refusal"
+   }
+  },
+  {
+   "id": "write_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "refusal = failed",
+   "tags": {
+    "root": "txt_community_roster_write_unknown"
+   }
+  },
+  {
+   "id": "applied",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "done = applied",
+   "tags": {
+    "root": "txt_community_roster_applied"
+   }
+  },
+  {
+   "id": "invited",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "done = invited",
+   "tags": {
+    "root": "txt_community_roster_invited"
+   }
+  },
+  {
+   "id": "section",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed",
+   "tags": {
+    "root": "card_community_roster_section.<room>"
+   }
+  },
+  {
+   "id": "member",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "member",
+   "present": "listed",
+   "tags": {
+    "root": "row_community_roster_member.<member>"
+   }
+  },
+  {
+   "id": "member_late",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "member",
+   "present": "listed and rooms.late",
+   "tags": {
+    "root": "txt_community_roster_member_late.<member>"
+   }
+  },
+  {
+   "id": "room_full",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed and rooms.full",
+   "tags": {
+    "root": "txt_community_roster_room_full.<room>"
+   }
+  },
+  {
+   "id": "add_contacts_loading",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open_ok and adding and (contacts = idle or contacts = pending)",
+   "tags": {
+    "root": "txt_community_roster_add_contacts_loading"
+   }
+  },
+  {
+   "id": "add_contacts_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open_ok and adding and contacts = failed",
+   "tags": {
+    "root": "txt_community_roster_add_contacts_failed"
+   }
+  },
+  {
+   "id": "add_contact",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "picked"
+   },
+   "per": null,
+   "present": "open_ok and adding and contacts = ok and contacts.other",
+   "tags": {
+    "root": "opt_community_roster_add_contact.contact"
+   }
+  },
+  {
+   "id": "add_no_candidates",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open_ok and adding and contacts = ok and not contacts.other",
+   "tags": {
+    "root": "txt_community_roster_add_no_candidates"
+   }
+  },
+  {
+   "id": "add_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "add_key"
+   },
+   "per": null,
+   "present": "open_ok and adding",
+   "tags": {
+    "root": "input_community_roster_add_key"
+   }
+  },
+  {
+   "id": "seat_read_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "room",
+   "present": "seat_unread",
+   "tags": {
+    "root": "txt_community_roster_seat_read_failed.<room>"
+   }
+  }
+ ]
+}

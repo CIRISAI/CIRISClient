@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens.graph
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.DelegationDto
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -227,6 +228,8 @@ fun buildNodeGraph(
     delegations: List<DelegationDto>,
     consent: ConsentObjectsState,
     ownerKeyId: String? = null,
+    /** What the local profile is called on screen, when its stored name is the default one; the caller localizes it. */
+    localName: String? = null,
 ): NodeGraphData {
     val vertices = mutableListOf<NodeGraphVertex>()
     val edges = mutableListOf<NodeGraphEdge>()
@@ -259,7 +262,8 @@ fun buildNodeGraph(
         vertices += NodeGraphVertex(
             id = nodeVid(p),
             kind = NodeVertexKind.NODE,
-            label = p.name.ifBlank { p.baseUrl.ifBlank { p.id } },
+            label = (if (p.isLocal && p.name == NodeProfile.LOCAL_STORED_NAME) localName else null)
+                ?: p.name.ifBlank { p.baseUrl.ifBlank { p.id } },
             keyId = p.pinnedKeyId,
             radius = if (p.isLocal) 32f else 28f,
             color = NodeColor,
@@ -406,8 +410,9 @@ fun NodeGraphView(
         value = apiClient?.let { c -> runCatching { c.getOwnedNodes().owner }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
     }
-    val data = remember(profiles, activeProfileId, delegations, consent, ownerKeyId) {
-        buildNodeGraph(profiles, activeProfileId, delegations, consent, ownerKeyId)
+    val localName = localizedString("mobile.identity_node_this")
+    val data = remember(profiles, activeProfileId, delegations, consent, ownerKeyId, localName) {
+        buildNodeGraph(profiles, activeProfileId, delegations, consent, ownerKeyId, localName)
     }
     val textMeasurer = rememberTextMeasurer()
 

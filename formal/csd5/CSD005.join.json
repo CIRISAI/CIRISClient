@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 4,
- "distinct_states": 62616,
+ "distinct_states": 210252,
  "context": [
   "window"
  ],
@@ -25,6 +25,7 @@
    "values": [
     "none",
     "answered",
+    "device_code",
     "refused",
     "failed"
    ],
@@ -33,6 +34,10 @@
   "receipt_open": {
    "type": "bool",
    "lives_while": "has_rows"
+  },
+  "forgot": {
+   "type": "bool",
+   "lives_while": "contacts = ok"
   },
   "remove_result": {
    "type": "enum",
@@ -55,52 +60,75 @@
   }
  },
  "reads": {
-  "edition": {
-   "of": [],
-   "carries": {
-    "two": {
-     "type": "bool"
-    }
-   },
-   "where": []
-  },
   "contacts": {
    "of": [],
    "carries": {
-    "mounted": {
-     "type": "bool"
-    },
     "refused": {
      "type": "bool"
     },
     "rows": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     },
     "keys_missing": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
+    },
+    "held": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "flagged": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "contacts.mounted or (not contacts.refused and not contacts.rows)",
     "not contacts.refused or not contacts.rows",
-    "contacts.rows or not contacts.keys_missing"
-   ]
+    "contacts.rows or not contacts.keys_missing",
+    "contacts.rows or not contacts.flagged",
+    "not contacts.refused or not contacts.held"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts"
+   }
   },
   "invites": {
    "of": [],
    "carries": {
     "waiting": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
+  },
+  "scanner": {
+   "of": [],
+   "carries": {
+    "camera": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
   }
  },
  "previews": {},
  "defs": {
-  "listed": "contacts = ok and contacts.mounted and not contacts.refused",
+  "listed": "contacts = ok and not contacts.refused",
   "has_rows": "listed and contacts.rows",
-  "add_card": "not (contacts = ok and not contacts.mounted) and (add_open or (listed and not contacts.rows) or add_result != none)",
+  "has_held": "listed and contacts.held and not forgot",
+  "shown": "has_rows or has_held",
+  "add_card": "add_open or (listed and not shown) or add_result != none",
+  "can_scan": "scanner = ok and scanner.camera",
+  "cannot_scan": "scanner = ok and not scanner.camera",
   "invited": "has_rows and invites = ok and invites.waiting"
  },
  "writes": {
@@ -109,6 +137,7 @@
    "verb": null,
    "scope": null,
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [
     "add_key"
    ],
@@ -130,13 +159,47 @@
      "enabled": "add_key != blank",
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/contacts"
+   }
+  },
+  "retry": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pending_retry",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_pending_retry.<pending>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_held",
+     "enabled": null,
+     "per": "pending"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/contacts"
+   }
   },
   "remove": {
    "family": "consent:replication:{version}",
    "verb": "withdraw",
    "scope": "federation",
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -155,13 +218,18 @@
      "per": "contact"
     }
    ],
-   "observed_by": "contacts.rows"
+   "observed_by": "contacts.rows",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/contacts/{}"
+   }
   },
   "accept": {
    "family": "membership:{stage}",
    "verb": "attest",
    "scope": "family",
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -195,13 +263,18 @@
      ]
     }
    ],
-   "stage": "acceptance"
+   "stage": "acceptance",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat"
+   }
   },
   "decline": {
    "family": "membership:{stage}",
    "verb": "attest",
    "scope": "family",
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -221,7 +294,11 @@
     }
    ],
    "stage": "decline",
-   "observed_by": "invites.waiting"
+   "observed_by": "invites.waiting",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/invites/{}/decline"
+   }
   }
  },
  "drawn": [
@@ -239,7 +316,6 @@
     "loading": "state_contacts_list__loading",
     "error": "state_contacts_list__error",
     "refused": "state_contacts_list__refused",
-    "not_on_this_node": "state_contacts_list__not_on_this_node",
     "empty": "state_contacts_list__empty",
     "populated": "state_contacts_list__populated"
    },
@@ -247,10 +323,9 @@
     "idle": "contacts = idle",
     "loading": "contacts = pending",
     "error": "contacts = failed",
-    "refused": "contacts = ok and contacts.mounted and contacts.refused",
-    "not_on_this_node": "contacts = ok and not contacts.mounted",
-    "empty": "listed and not contacts.rows",
-    "populated": "has_rows"
+    "refused": "contacts = ok and contacts.refused",
+    "empty": "listed and not shown",
+    "populated": "shown"
    }
   },
   {
@@ -286,23 +361,96 @@
    }
   },
   {
+   "id": "add_submit_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and add_key = blank",
+   "tags": {
+    "root": "txt_contacts_add_submit_reason"
+   }
+  },
+  {
    "id": "code",
    "primitive": "QrCode",
    "bound_to": null,
    "per": null,
-   "present": "add_card",
+   "present": "add_card and can_scan",
    "tags": {
     "root": "scan_contacts_code"
    }
   },
   {
-   "id": "add_result",
+   "id": "code_paste",
+   "primitive": "QrCode",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and cannot_scan",
+   "tags": {
+    "root": "scan_contacts_code_paste",
+    "paste": "scan_contacts_code_paste__paste"
+   }
+  },
+  {
+   "id": "add_answered",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "add_card and add_result != none",
+   "present": "add_card and add_result = answered",
    "tags": {
-    "root": "txt_contacts_add_result"
+    "root": "txt_contacts_add_answered"
+   }
+  },
+  {
+   "id": "add_device_code",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and add_result = device_code",
+   "tags": {
+    "root": "txt_contacts_add_device_code"
+   }
+  },
+  {
+   "id": "add_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and add_result = refused",
+   "tags": {
+    "root": "txt_contacts_add_refusal"
+   }
+  },
+  {
+   "id": "add_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card and add_result = failed",
+   "tags": {
+    "root": "txt_contacts_add_not_known"
+   }
+  },
+  {
+   "id": "pending",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "pending",
+   "present": "has_held",
+   "tags": {
+    "root": "row_contacts_pending.<pending>"
+   }
+  },
+  {
+   "id": "pending_status",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "pending",
+   "present": "has_held",
+   "tags": {
+    "root": "txt_contacts_pending_status.<pending>"
    }
   },
   {
@@ -334,9 +482,45 @@
     "read": "contacts"
    },
    "per": "contact",
-   "present": "has_rows",
+   "present": "has_rows and contacts.flagged",
    "tags": {
     "root": "txt_contacts_reach.<contact>"
+   }
+  },
+  {
+   "id": "stale",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_stale.<contact>"
+   }
+  },
+  {
+   "id": "not_covered",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_not_covered.<contact>"
+   }
+  },
+  {
+   "id": "device",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_device.<contact>"
    }
   },
   {
@@ -346,7 +530,7 @@
     "read": "contacts"
    },
    "per": "contact",
-   "present": "has_rows and contacts.keys_missing and edition = ok and not edition.two",
+   "present": "has_rows and contacts.keys_missing",
    "tags": {
     "root": "txt_contacts_projection_missing.<contact>"
    }

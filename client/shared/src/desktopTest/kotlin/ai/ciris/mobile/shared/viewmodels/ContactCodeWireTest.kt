@@ -23,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -175,14 +176,15 @@ class ContactCodeWireTest {
     }
 
     @Test
-    fun aNodeOlderThan0_5_218SaysSoOverTheWire() {
+    fun aBare404OverTheWireIsAReadThatFailed() {
         val node = Recorder(emptyMap(), 404 to "")
         try {
             runBlocking {
                 val vm = vmOver(CIRISApiClient(node.url), node.url)
                 vm.openContactCode()
                 awaitThat("a verdict") { vm.contactCode.value !is ContactCodeState.Loading }
-                assertEquals(ContactCodeState.NodeTooOld, vm.contactCode.value)
+                val failed = vm.contactCode.value
+                assertTrue(failed is ContactCodeState.Failed && failed.reasonId == null, "a bare 404 is a failed read with no id, got $failed")
             }
         } finally {
             node.server.stop(0)
@@ -243,7 +245,8 @@ class ContactCodeWireTest {
         val en = en()
         assertTrue("isn't reachable" in en.at("self.node_not_announced"))
         assertTrue("none of your devices is reachable" in en.at("mobile.contact_code_unreachable"))
-        assertTrue("0.5.218" in en.at("mobile.contact_code_node_too_old"))
+        assertTrue("No answer came back" in en.at("mobile.contact_code_no_answer"))
+        assertFalse(Regex("""0\.5\.\d+""").containsMatchIn(en.at("mobile.contact_code_no_answer")), "no version of a retired server")
         assertEquals("Already in your contacts.", en.at("mobile.contacts_add_already"))
     }
 }

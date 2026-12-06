@@ -137,7 +137,6 @@ fun IdentityManagementScreen(
     val error by viewModel.error.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val subjectBlind by viewModel.subjectBlind.collectAsState()
-    val devicesUnsupported by viewModel.devicesUnsupported.collectAsState()
     val labelling by viewModel.labelling.collectAsState()
     val labelRefusal by viewModel.labelRefusal.collectAsState()
     val revoke by viewModel.revoke.collectAsState()
@@ -264,24 +263,6 @@ fun IdentityManagementScreen(
                 }
             }
 
-            // ── A node too old for 0.5.216's device routes ───────────────────
-            // Said, rather than shown as an empty list or a button that 404s.
-            if (devicesUnsupported) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        localizedString("mobile.identity_devices_node_too_old"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp).testable("identity_devices_too_old"),
-                    )
-                }
-            }
-
             // ── Device roster ─────────────────────────────────────────────────
             Spacer(Modifier.height(16.dp))
             Text(
@@ -383,18 +364,14 @@ fun IdentityManagementScreen(
                                         )
                                     }
                                 }
-                                // Naming needs a 0.5.216 node; an older one gets the
-                                // card above instead of a button that 404s.
-                                if (!devicesUnsupported) {
-                                    TextButton(
-                                        onClick = { viewModel.startLabel(occ.occurrenceKeyId) },
-                                        enabled = !busy,
-                                        modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}") {
-                                            viewModel.startLabel(occ.occurrenceKeyId)
-                                        },
-                                    ) {
-                                        Text(localizedString("mobile.identity_label_button"))
-                                    }
+                                TextButton(
+                                    onClick = { viewModel.startLabel(occ.occurrenceKeyId) },
+                                    enabled = !busy,
+                                    modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}") {
+                                        viewModel.startLabel(occ.occurrenceKeyId)
+                                    },
+                                ) {
+                                    Text(localizedString("mobile.identity_label_button"))
                                 }
                                 // A revoked device is history: nothing left to revoke.
                                 if (occ.revoked != true) {
@@ -444,11 +421,7 @@ fun IdentityManagementScreen(
             val rosterInView = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
             val rosterScope = androidx.compose.runtime.rememberCoroutineScope()
             val rosterState by selfRosterViewModel.state.collectAsState()
-            ApproveDeviceCard(
-                viewModel = approveDeviceViewModel,
-                onOpenRoster = { rosterScope.launch { rosterInView.bringIntoView() } },
-                heldWindowSecs = rosterState.wSelfSecs,
-            )
+            ApproveDeviceCard(viewModel = approveDeviceViewModel)
 
             // ── Changes to your devices: the roster's held changes (CSD-095) ──
             //
@@ -926,7 +899,7 @@ fun IdentityManagementScreen(
  * `reason_id`, else the node's own English, else the status. Never a raw id.
  */
 @Composable
-private fun refusalText(r: NodeRefusal): String {
+internal fun refusalText(r: NodeRefusal): String {
     val id = r.reasonId
     if (id != null) {
         val text = localizedString(id)
@@ -1015,6 +988,8 @@ internal fun ReleaseOutcome(state: ReleaseState, onForce: () -> Unit, onRetry: (
         is ReleaseState.Held -> localizedString("mobile.identity_release_held", "node", truncMid(state.nodeKeyId)) to false
         is ReleaseState.NeedsForce -> localizedString("mobile.identity_release_self_body") to true
         is ReleaseState.Refused -> refusalText(state.refusal) to true
+        // No answer is not a refusal and not a failure to ask: it may or may not have happened, and the list is read again.
+        is ReleaseState.NoAnswer -> localizedString("mobile.identity_release_no_answer") to false
         is ReleaseState.Working -> localizedString("mobile.common_loading") to false
         else -> return
     }

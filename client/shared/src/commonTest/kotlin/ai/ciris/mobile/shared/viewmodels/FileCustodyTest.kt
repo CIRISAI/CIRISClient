@@ -4,7 +4,12 @@ import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.drive.CopiesLine
+import ai.ciris.mobile.shared.models.drive.CustodyAnswer
 import ai.ciris.mobile.shared.models.drive.CustodyDevice
+import ai.ciris.mobile.shared.models.drive.FileCustodyV62
+import ai.ciris.mobile.shared.models.drive.ReportState
+import ai.ciris.mobile.shared.models.drive.ReportingDevice
+import ai.ciris.mobile.shared.models.drive.reportState
 import ai.ciris.mobile.shared.models.drive.CustodyWhy
 import ai.ciris.mobile.shared.models.drive.WhyLines
 import ai.ciris.mobile.shared.models.drive.WHY_INLINE_NO_RECEIPT
@@ -255,9 +260,9 @@ class FileCustodyTest {
 }
 
 /** A drive that only answers custody. */
-private class CustodyDrive(var answer: () -> FileCustody) : DriveApi {
+private class CustodyDrive(var answer: () -> CustodyAnswer) : DriveApi {
     val asked = mutableListOf<Triple<String, String, String?>>()
-    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): FileCustody {
+    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer {
         asked += Triple(attestationId, cohort, roomId)
         return answer()
     }
@@ -279,10 +284,41 @@ class FileCustodyViewModelTest {
     private val target = CustodyTarget("att-1", "family", "fam-1", "a.txt")
 
     @Test
-    fun aBare404IsTheVersionFactNotAnError() {
+    fun aV62AnswerIsReadyAsV62AndNeverAsTheV5Shape() {
+        val v62 = FileCustodyV62(copiesHere = 0, devices = listOf(ReportingDevice(deviceKeyId = "D1", state = "none")))
+        val vm = FileCustodyViewModel(CustodyDrive { CustodyAnswer.V62(v62) }).also { made += it }
+        vm.open(target)
+        val ready = assertIs<CustodyState.Ready>(vm.state.value)
+        assertEquals(CustodyAnswer.V62(v62), ready.custody)
+        // A 0.6 `none` is its own state; it is not the 0.5 holds=none ("Not on this device").
+        assertEquals(ReportState.NONE, reportState(v62.devices.single()))
+        assertEquals(ReportState.STALE, reportState(ReportingDevice(state = "stale")))
+        assertEquals(ReportState.UNKNOWN, reportState(ReportingDevice(state = "maybe")), "an unknown token is never 'not on'")
+        assertEquals(ReportState.UNKNOWN, reportState(ReportingDevice()))
+    }
+
+    @Test
+    fun aV62WireBodyReadsLeniently() {
+        val body = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"attestation_id":"a","sha256":"s","size":3,"copies_here":1,"receipts_consulted":false,
+                "devices":[{"device_key_id":"D1","state":"here","reported":"here","size":3,"at":"2026-12-01T10:00:00Z","live":true},
+                           {"device_key_id":"D2","state":"stale","live":"no"}]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        val c = FileCustodyV62.fromWire(body)
+        assertEquals(1, c.copiesHere)
+        assertEquals(2, c.devices.size)
+        assertEquals(true, c.devices[0].live)
+        assertEquals(null, c.devices[1].live, "a retyped member reads as absent")
+        assertEquals(null, FileCustodyV62.fromWire(kotlinx.serialization.json.JsonObject(emptyMap())).copiesHere, "absent is null, never 0")
+    }
+
+    @Test
+    fun a404WithNoReasonIdIsAReadThatFailed() {
+        // csd-case: CSD-107 custody=failed
         val vm = FileCustodyViewModel(CustodyDrive { throw NodeRefusal(null, null, 404) }).also { made += it }
         vm.open(target)
-        assertIs<CustodyState.NodeTooOld>(vm.state.value)
+        val failed = assertIs<CustodyState.Failed>(vm.state.value)
+        assertEquals(null, failed.reasonId, "no reason id: nothing is said about this device")
     }
 
     @Test
@@ -295,7 +331,7 @@ class FileCustodyViewModelTest {
 
     @Test
     fun anAnswerIsReadyAndTheQueryCarriesCohortAndRoom() {
-        val drive = CustodyDrive { FileCustody(devicesTotal = 1) }
+        val drive = CustodyDrive { CustodyAnswer.V5(FileCustody(devicesTotal = 1)) }
         val vm = FileCustodyViewModel(drive).also { made += it }
         vm.open(target)
         assertIs<CustodyState.Ready>(vm.state.value)
@@ -314,7 +350,7 @@ class FileCustodyViewModelTest {
         var keyArrived = false
         val drive = CustodyDrive {
             if (!keyArrived) throw NodeRefusal("drive.awaiting_key", "the bytes are here, but this device's key for them has not arrived yet", 409)
-            FileCustody(devicesTotal = 1)
+            CustodyAnswer.V5(FileCustody(devicesTotal = 1))
         }
         val vm = FileCustodyViewModel(drive).also { made += it }
         vm.open(target)
@@ -329,7 +365,7 @@ class FileCustodyViewModelTest {
 
     @Test
     fun checkAgainOutsideTheWaitAsksNothing() {
-        val drive = CustodyDrive { FileCustody(devicesTotal = 1) }
+        val drive = CustodyDrive { CustodyAnswer.V5(FileCustody(devicesTotal = 1)) }
         val vm = FileCustodyViewModel(drive).also { made += it }
         vm.checkAgain()
         assertEquals<CustodyState>(CustodyState.Closed, vm.state.value)

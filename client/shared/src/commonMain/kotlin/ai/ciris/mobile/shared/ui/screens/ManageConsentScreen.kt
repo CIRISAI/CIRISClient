@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
 import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
-import ai.ciris.mobile.shared.viewmodels.RevokeRoute
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +56,7 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
  *
  * **Revoke** drives `POST /v1/federation/peering/revoke` on node A
  * (CIRISServer#657, ciris-server 0.5.218) behind a ConfirmSheet. The node signs
- * the `withdraws` with the PERSON's key; the app does no crypto. Whether node A
- * has the route is asked of node A at runtime ([RevokeRoute]); an older node
- * keeps the control disabled and says why. A grant the node wrote before the
+ * the `withdraws` with the PERSON's key; the app does no crypto. A grant the node wrote before the
  * person re-signed it cannot be withdrawn and renders as still active
  * (`consent_remaining_grants`) — never as done.
  *
@@ -158,12 +155,12 @@ fun ManageConsentScreen(
                     } else {
                         // Node pair + direction states.
                         DirectionRow(
-                            label = "${state.nodeA?.name}  →  ${state.nodeB?.name}",
+                            label = "${state.nodeA?.shownName()}  →  ${state.nodeB?.shownName()}",
                             grant = state.aToB,
                             tag = "row_consent_a_to_b",
                         )
                         DirectionRow(
-                            label = "${state.nodeB?.name}  →  ${state.nodeA?.name}",
+                            label = "${state.nodeB?.shownName()}  →  ${state.nodeA?.shownName()}",
                             grant = state.bToA,
                             tag = "row_consent_b_to_a",
                         )
@@ -255,8 +252,8 @@ fun ManageConsentScreen(
     }
 
     if (confirmRevoke) {
-        val from = state.nodeA?.name.orEmpty()
-        val to = state.nodeB?.name.orEmpty()
+        val from = state.nodeA?.shownName().orEmpty()
+        val to = state.nodeB?.shownName().orEmpty()
         ConfirmSheet(
             title = localizedString("mobile.manage_consent_revoke_confirm_title"),
             facts = listOf(
@@ -284,13 +281,9 @@ fun ManageConsentScreen(
 
 /**
  * Why the revoke control is disabled, as a (bundle key, test tag), or null
- * when it is not. Pure, so the one sentence an older node earns is tested
- * without Compose. A missing route outranks everything: no grant id changes
- * what a node without the route can do.
+ * when it is not. Pure, so it is tested without Compose.
  */
 internal fun revokeNote(state: ai.ciris.mobile.shared.viewmodels.ConsentObjectsState): Pair<String, String>? = when {
-    state.revokeRoute == RevokeRoute.MISSING ->
-        "mobile.manage_consent_revoke_unsupported" to "text_consent_revoke_unsupported"
     state.aToBGrantId.isNullOrBlank() && state.remainingGrants.isEmpty() && state.withdrawnBy == null ->
         "mobile.manage_consent_revoke_needs_grant" to "text_consent_revoke_needs_grant"
     else -> null
@@ -298,8 +291,7 @@ internal fun revokeNote(state: ai.ciris.mobile.shared.viewmodels.ConsentObjectsS
 
 /**
  * What the revoke control can do and what it last did, in that order. Every
- * line here is something the NODE said: the route is missing (a bare 404 or the
- * probe), the grant is still active (node-authored, so not the person's to
+ * line here is something the NODE said, or that it said nothing: the grant is still active (node-authored, so not the person's to
  * withdraw), the node refused, or the node signed the withdrawal.
  */
 @Composable
@@ -334,9 +326,11 @@ private fun RevokeStatus(state: ai.ciris.mobile.shared.viewmodels.ConsentObjects
         }
     }
 
-    if (state.revokeRefusalId != null || state.revokeRefusalDetail != null) {
+    if (state.revokeNotKnown || state.revokeRefusalId != null || state.revokeRefusalDetail != null) {
         Text(
-            state.revokeRefusalId?.let { localizedString(it) } ?: state.revokeRefusalDetail.orEmpty(),
+            // No answer is said as that, never as a refusal and never as raw exception text.
+            if (state.revokeNotKnown) localizedString("mobile.manage_consent_revoke_no_answer")
+            else state.revokeRefusalId?.let { localizedString(it) } ?: state.revokeRefusalDetail.orEmpty(),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testable("consent_revoke_refusal"),

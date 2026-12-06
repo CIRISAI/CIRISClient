@@ -60,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from testing.driver import DriverError, TestAutomationServer, _looks_secret  # noqa: E402
 from testing.gate.console import utf8_console  # noqa: E402
 from testing.gate.secret_scan import redact  # noqa: E402
+from testing.gate import setup_outcomes  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -598,6 +599,25 @@ def run_setup(drv: TestAutomationServer, username: str, password: str,
     # agent's setup-complete reloads its runtime first, and the client may sign
     # the new owner straight in: anywhere past Setup is "done".
     _await_claim(drv)
+    # THE OUTCOME OF EACH STEP, NOT JUST THE NEXT SCREEN. COMPLETE stays up while any note
+    # needs reading, so a failed step is still on screen here; a clean run has none.
+    if drv.screen() == "Setup":
+        setup_outcomes.check_step_outcomes(drv.tree(), setup_outcomes.node_edition())
+        # A NOTE THE RUN EXPECTED IS STILL A NOTE TO READ. COMPLETE waits on
+        # Continue while any step note is drawn, and the check above has just
+        # passed every note there is. Press it, as a person does. Without this
+        # the leg's own client only left Setup through the relaunch below, and
+        # the call peer (which has no relaunch) never did: the first 0.6 dry run
+        # ended "setup never returned to Login" on a claim that had settled.
+        if "btn_setup_continue" in _tags(drv):
+            print("  setup: every step note is an expected one; pressing Continue")
+            try:
+                drv.click("btn_setup_continue")
+            except DriverError:
+                pass
+    else:
+        print("  setup outcomes: the client left Setup before COMPLETE could be read; "
+              "no step note was drawn (nothing needed reading)")
     settled = _settle_past_setup(drv, timeout=180)
     if not settled and RELAUNCH is not None:
         # The node-only hand-off happens at the next launch (agent 2.24): relaunch, then

@@ -202,6 +202,15 @@ loading:   {tag: spinner_provision_holder, renders: "the button carries the prog
 error:     {tag: provision_holder_error, renders: "the plain-language reason, in the error tone"}
 ```
 
+**On a 0.6 (edition 2) node none of the four is drawn.** The node's trust root is
+made offline with the ceremony tool, so the screen draws the edition note in place
+of the form (`note_accord_edition_screen`, declared in CSD-067 §2.5; en
+`accord_edition2_offline_ceremony`, or `accord_edition_unknown` when the node has
+not said its edition) and the form's tags are absent (`AccordEditionGate`). Back
+leaves the screen. The flow `testing/flows/csd-068-provision-accord-holder.yaml`
+asserts exactly that. The note's tag exposes no text to the automation tree, so the
+flow cannot assert the sentence.
+
 **All four are real, tagged and visually distinct** — success is a
 `primaryContainer` block with a check glyph, failure an `errorContainer` text,
 the start state the three-step intro, loading the spinner inside the disabled

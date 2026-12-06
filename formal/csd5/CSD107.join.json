@@ -1,0 +1,432 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-107",
+ "surface": "files",
+ "registry_draft": 4,
+ "distinct_states": 2325,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "two": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "custody": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "answered",
+      "awaiting_key",
+      "refused"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "counted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "holds": {
+     "type": "enum",
+     "values": [
+      "here",
+      "received",
+      "none",
+      "unknown"
+     ]
+    },
+    "reported": {
+     "type": "bool"
+    },
+    "other_keys": {
+     "type": "bool"
+    },
+    "why": {
+     "type": "bool"
+    },
+    "detail": {
+     "type": "bool"
+    },
+    "why_delivery": {
+     "type": "bool"
+    },
+    "why_inline": {
+     "type": "bool"
+    },
+    "unsupported": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "custody.kind = answered or (not custody.rows and not custody.counted and custody.holds = unknown and not custody.reported and not custody.other_keys and not custody.why and not custody.detail and not custody.why_delivery and not custody.why_inline and not custody.unsupported)",
+    "custody.rows or (custody.holds = unknown and not custody.reported)",
+    "not custody.unsupported or custody.holds != received",
+    "custody.why or (not custody.detail and not custody.why_delivery and not custody.why_inline)",
+    "edition != ok or not edition.two or custody != ok or (custody.kind in [answered, refused] and custody.holds = unknown and not custody.other_keys and not custody.why and not custody.unsupported and not custody.counted)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/files/{}/custody"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "answered": "custody = ok and custody.kind = answered",
+  "v62": "edition = ok and edition.two",
+  "summarised": "custody = ok and custody.kind = answered and (custody.rows or custody.counted)"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "custody != idle",
+   "tags": {
+    "root": "card_files_sheet"
+   }
+  },
+  {
+   "id": "custody",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "custody != idle",
+   "tags": {
+    "root": "state_files_custody",
+    "loading": "state_files_custody__loading",
+    "error": "state_files_custody__error",
+    "refused": "state_files_custody__refused",
+    "waiting": "state_files_custody__waiting",
+    "populated": "state_files_custody__populated"
+   },
+   "states": {
+    "loading": "custody = pending",
+    "error": "custody = failed",
+    "refused": "custody = ok and custody.kind = refused",
+    "waiting": "custody = ok and custody.kind = awaiting_key",
+    "populated": "answered"
+   }
+  },
+  {
+   "id": "card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "card_files_card"
+   }
+  },
+  {
+   "id": "devices",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62",
+   "tags": {
+    "root": "state_files_devices",
+    "empty": "state_files_devices__empty",
+    "populated": "state_files_devices__populated"
+   },
+   "states": {
+    "empty": "not custody.rows and not custody.counted",
+    "populated": "custody.rows or custody.counted"
+   }
+  },
+  {
+   "id": "devices_v62",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and v62",
+   "tags": {
+    "root": "state_files_devices_v62",
+    "empty": "state_files_devices_v62__empty",
+    "populated": "state_files_devices_v62__populated"
+   },
+   "states": {
+    "empty": "not custody.rows",
+    "populated": "custody.rows"
+   }
+  },
+  {
+   "id": "summary_v62",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and v62 and custody.rows",
+   "tags": {
+    "root": "txt_files_summary_v62"
+   }
+  },
+  {
+   "id": "device_v62",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and v62 and custody.rows",
+   "tags": {
+    "root": "row_files_device_v62.<device>"
+   }
+  },
+  {
+   "id": "holds_v62",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and v62 and custody.rows",
+   "tags": {
+    "root": "txt_files_holds_v62.<device>"
+   }
+  },
+  {
+   "id": "reported_v62",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and v62 and custody.rows and custody.reported",
+   "tags": {
+    "root": "txt_files_reported_v62.<device>"
+   }
+  },
+  {
+   "id": "foot_v62",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and v62",
+   "tags": {
+    "root": "txt_files_foot_v62"
+   }
+  },
+  {
+   "id": "summary",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "summarised and not v62",
+   "tags": {
+    "root": "txt_files_summary"
+   }
+  },
+  {
+   "id": "device",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and not v62",
+   "tags": {
+    "root": "row_files_device.<device>"
+   }
+  },
+  {
+   "id": "holds",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and not v62",
+   "tags": {
+    "root": "txt_files_holds.<device>"
+   }
+  },
+  {
+   "id": "can_open",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and not v62",
+   "tags": {
+    "root": "txt_files_can_open.<device>"
+   }
+  },
+  {
+   "id": "reported",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and custody.reported and not v62",
+   "tags": {
+    "root": "txt_files_reported.<device>"
+   }
+  },
+  {
+   "id": "author",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62",
+   "tags": {
+    "root": "txt_files_author"
+   }
+  },
+  {
+   "id": "held_here",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62",
+   "tags": {
+    "root": "txt_files_held_here"
+   }
+  },
+  {
+   "id": "copies",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62",
+   "tags": {
+    "root": "txt_files_copies"
+   }
+  },
+  {
+   "id": "other_keys",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and custody.other_keys and not v62",
+   "tags": {
+    "root": "txt_files_other_keys"
+   }
+  },
+  {
+   "id": "why",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "why",
+   "present": "answered and custody.why and not v62",
+   "tags": {
+    "root": "txt_files_why.<why>"
+   }
+  },
+  {
+   "id": "why_detail",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "why",
+   "present": "answered and custody.why and custody.detail and not v62",
+   "tags": {
+    "root": "txt_files_why_detail.<why>"
+   }
+  },
+  {
+   "id": "foot_receipts",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62 and not custody.why_delivery",
+   "tags": {
+    "root": "txt_files_foot_receipts"
+   }
+  },
+  {
+   "id": "foot_unsupported",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and custody.unsupported and not custody.why_inline and not v62",
+   "tags": {
+    "root": "txt_files_foot_unsupported"
+   }
+  },
+  {
+   "id": "foot_remove",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": null,
+   "present": "answered and not v62",
+   "tags": {
+    "root": "txt_files_foot_remove"
+   }
+  },
+  {
+   "id": "copy_next",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and custody.holds != here and not v62",
+   "tags": {
+    "root": "txt_files_copy_next.<device>"
+   }
+  },
+  {
+   "id": "remove_next",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "custody"
+   },
+   "per": "device",
+   "present": "answered and custody.rows and custody.holds in [here, received] and not v62",
+   "tags": {
+    "root": "txt_files_remove_next.<device>"
+   }
+  }
+ ]
+}

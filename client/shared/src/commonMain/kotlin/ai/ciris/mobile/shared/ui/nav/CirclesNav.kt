@@ -155,10 +155,8 @@ object CirclesNav {
         // itself (its rule, roles, pending changes) is on the circle's own
         // Rules hub, not a card beside it; who is in it is People, and the
         // rooms you talk in are Chats, each tier's list its own card. Both
-        // tiers sit in one circle, and Local community has its own rooms
-        // (CohortScope). ──
-        Placement(NavSurface.LocalRoster, Tab.PEOPLE, setOf(LOCAL_COMMUNITY)),
-        Placement(NavSurface.LocalChats, Tab.CHATS, setOf(LOCAL_COMMUNITY)),
+        // tiers sit in one circle. Local community has no rooms or People of its
+        // own: it is not available yet (CSD-102 section 1). ──
         Placement(NavSurface.CommunityRoster, Tab.PEOPLE, setOf(GLOBAL_COMMUNITIES)),
         Placement(NavSurface.AffiliationsRoster, Tab.PEOPLE, setOf(GLOBAL_COMMUNITIES)),
         Placement(NavSurface.CommunityChats, Tab.CHATS, setOf(GLOBAL_COMMUNITIES)),
@@ -230,7 +228,7 @@ object CirclesNav {
      * keep the tab you were on. Both open on their lists of rooms.
      */
     fun landingTab(circle: CohortScope): Tab? = when (circle) {
-        GLOBAL_COMMUNITIES, LOCAL_COMMUNITY -> Tab.CHATS
+        GLOBAL_COMMUNITIES -> Tab.CHATS
         else -> null
     }
 
@@ -290,7 +288,7 @@ object CirclesNav {
         tab == Tab.DECISIONS && circle == AGENT -> "nav.empty.decisions_agent"
         tab == Tab.DECISIONS && circle == FAMILY -> "nav.empty.decisions_family"
         tab == Tab.FILES && circle == AGENT -> "nav.empty.files_agent"
-        tab == Tab.FILES && circle == LOCAL_COMMUNITY -> "nav.empty.files_local"
+        circle == LOCAL_COMMUNITY && (tab == Tab.CHATS || tab == Tab.FILES) -> "nav.empty.local"
         else -> "nav.empty." + tab.id
     }
 }

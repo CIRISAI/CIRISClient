@@ -98,7 +98,7 @@ on:
         default: "all"
         type: string
       server_version:
-        description: "CIRISServer release tag every leg runs against (vX.Y.Z); empty = the compat pin (client/VENDORING.md §1), or the latest release with a warning when the pin is not a released tag"
+        description: "CIRISServer release tag every leg runs against (vX.Y.Z, or a candidate prerelease test-X.Y.Z-<8 hex>); empty = the compat pin (client/VENDORING.md §1), or the latest release with a warning when the pin is not a released tag"
         required: false
         default: ""
         type: string
@@ -191,6 +191,9 @@ jobs:
       source: ${{ steps.pick.outputs.source }}
       pin: ${{ steps.pick.outputs.pin }}
       pin_label: ${{ steps.pick.outputs.pin_label }}
+      # 'true' for a test prerelease (`test-X.Y.Z-<8 hex>`): on no index, so
+      # the Android leg takes its wheels from the release's assets.
+      candidate: ${{ steps.pick.outputs.candidate }}
       # The with-AI legs' ONE agent (empty unless with_ai): the PyPI version
       # they install and the ciris-server that agent pins and folds in.
       agent_tag: ${{ steps.agent.outputs.agent_tag }}
@@ -313,6 +316,27 @@ jobs:
           test "$count" -gt 0 || { echo "::error::staged no wheels"; exit 1; }
           echo "staged $count wheel(s) from $src:"
           find client/androidApp/wheels -maxdepth 1 -name '*.whl' -exec basename {} \;
+
+      # A CANDIDATE SERVER IS ON NO INDEX. A `test-X.Y.Z-<8 hex>` prerelease
+      # has no `v*` tag on purpose (that tag is what publishes to PyPI), so
+      # `ciris-server==X.Y.Z` cannot come from the index. Its Android wheels are
+      # assets of the prerelease; staged beside the §2 wheels, Chaquopy's
+      # `--find-links wheels` resolves the exact pin from them. A released
+      # version skips this and installs from PyPI as before.
+      - name: Stage the candidate server's Android wheels (prerelease assets, not PyPI)
+        if: ${{ needs.server.outputs.candidate == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "${{ needs.server.outputs.version }}" -R CIRISAI/CIRISServer \
+            -p "ciris_server-${{ needs.server.outputs.pypi }}-*android_24_*.whl" -D client/androidApp/wheels --clobber
+          count=$(find client/androidApp/wheels -maxdepth 1 -name "ciris_server-${{ needs.server.outputs.pypi }}-*android_24_*.whl" | wc -l | tr -d ' ')
+          # Zero would fall through to PyPI and fail as "no matching
+          # distribution", which names the wrong cause.
+          test "$count" -gt 0 || { echo "::error::${{ needs.server.outputs.version }} carries no Android wheel for ciris-server ${{ needs.server.outputs.pypi }}"; exit 1; }
+          echo "staged $count candidate Android wheel(s):"
+          find client/androidApp/wheels -maxdepth 1 -name "ciris_server-${{ needs.server.outputs.pypi }}-*" -exec basename {} \;
 
       - name: Build the candidate
         run: |

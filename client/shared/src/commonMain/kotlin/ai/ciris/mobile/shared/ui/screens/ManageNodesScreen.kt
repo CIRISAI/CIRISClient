@@ -417,7 +417,7 @@ private fun NodesListView(
                         }
                         bootstrap.pinnedProfile?.let { pinned ->
                             Text(
-                                localizedString("mobile.manage_nodes_pinned_ok") + " ${pinned.name}",
+                                localizedString("mobile.manage_nodes_pinned_ok") + " ${pinned.shownName()}",
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp,
                             )
@@ -639,7 +639,7 @@ private fun NodeRow(
                     )
                 } else {
                     Text(
-                        text = profile.name + if (isActive) "  (" + localizedString("mobile.manage_nodes_active") + ")" else "",
+                        text = profile.shownName() + if (isActive) "  (" + localizedString("mobile.manage_nodes_active") + ")" else "",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f),
@@ -727,3 +727,12 @@ private fun StatusChip(label: String, on: Boolean) {
         )
     }
 }
+
+/**
+ * The name a screen draws for a node profile. The local profile's stored default
+ * is drawn in the person's language; a name the person gave it, and every other
+ * profile's name, is drawn as stored.
+ */
+@Composable
+internal fun NodeProfile.shownName(): String =
+    if (isLocal && name == NodeProfile.LOCAL_STORED_NAME) localizedString("mobile.identity_node_this") else name

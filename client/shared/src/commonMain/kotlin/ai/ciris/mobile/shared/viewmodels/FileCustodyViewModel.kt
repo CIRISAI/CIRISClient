@@ -2,7 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.models.drive.FileCustody
+import ai.ciris.mobile.shared.models.drive.CustodyAnswer
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,10 +30,7 @@ data class CustodyTarget(
 sealed interface CustodyState {
     data object Closed : CustodyState
     data class Loading(val target: CustodyTarget) : CustodyState
-    data class Ready(val target: CustodyTarget, val custody: FileCustody) : CustodyState
-
-    /** A bare 404 (no id): the route is not on this node — every released node today. A version fact, never an empty card. */
-    data class NodeTooOld(val target: CustodyTarget) : CustodyState
+    data class Ready(val target: CustodyTarget, val custody: CustodyAnswer) : CustodyState
 
     /**
      * The bytes are on this device and its per-epoch key for them has not
@@ -69,10 +66,9 @@ class FileCustodyViewModel(private val api: DriveApi) : ViewModel() {
             val next = try {
                 CustodyState.Ready(target, api.readCustody(target.attestationId, target.cohort, target.queryRoom))
             } catch (e: NodeRefusal) {
-                if (e.statusCode == 404 && e.reasonId == null) {
-                    PlatformLogger.i("FileCustodyVM", "node predates /v1/files/{id}/custody (bare 404)")
-                    CustodyState.NodeTooOld(target)
-                } else if (e.reasonId == REASON_AWAITING_KEY) {
+                // A status with no reason id (a 404 with no body included) falls to Failed
+                // with no reason: a read that failed, never a fact about this device.
+                if (e.reasonId == REASON_AWAITING_KEY) {
                     CustodyState.AwaitingKey(target)
                 } else {
                     CustodyState.Failed(target, e.reasonId, e.detail)

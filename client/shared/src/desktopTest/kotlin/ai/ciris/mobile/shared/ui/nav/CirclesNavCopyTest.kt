@@ -43,11 +43,20 @@ class CirclesNavCopyTest {
         }
         for (t in Tab.entries) keys += t.labelKey
         for (i in CirclesNav.instruments) keys += i.labelKey
-        keys += listOf("nav.my_things", "nav.stop_everything", "nav.stop.title", "nav.stop.fact_what_label", "nav.stop.fact_what",
-            "nav.stop.fact_keeps_label", "nav.stop.fact_keeps", "nav.stop.fact_again_label", "nav.stop.fact_again",
-            "nav.stop.confirm", "nav.stop.nothing_body", "settings.brightness", "settings.brightness_light",
+        keys += listOf("nav.my_things", "nav.stop_everything", "nav.stop.title", "nav.stop.fact_ask_label", "nav.stop.fact_what_ask",
+            "nav.stop.fact_keeps_label", "nav.stop.fact_keeps",
+            "nav.stop.confirm", "nav.stop.sent", "nav.stop.not_confirmed", "nav.stop.stopped", "nav.stop.still_running", "nav.stop.fact_keeps_desktop", "nav.stop.nothing_body", "settings.brightness", "settings.brightness_light",
             "settings.brightness_system", "settings.brightness_dark", "nav.surface.help")
         val missing = keys.filter { !resolves(en, it) }
         assertTrue(missing.isEmpty(), "shell keys missing from en.json: $missing")
+    }
+
+    @Test
+    fun stopOutcomeDrawsSentOrNotConfirmed() {
+        val en = enJson()
+        assertTrue(ai.ciris.mobile.shared.ui.shell.stopOutcomeKey(ai.ciris.mobile.shared.viewmodels.StopOutcome.SENT) == "nav.stop.sent")
+        assertTrue(ai.ciris.mobile.shared.ui.shell.stopOutcomeKey(ai.ciris.mobile.shared.viewmodels.StopOutcome.NOT_CONFIRMED) == "nav.stop.not_confirmed")
+        assertTrue(resolves(en, "nav.stop.sent") && resolves(en, "nav.stop.not_confirmed"))
+        assertTrue(!resolves(en, "nav.stop.fact_again") && !resolves(en, "nav.stop.not_sent") && !resolves(en, "nav.stop.fact_what_label"))
     }
 }

@@ -62,8 +62,14 @@ fun DataManagementScreen(
     modifier: Modifier = Modifier,
     /** An agent is attached: the sharing and receipt sections show, and the trace id pre-fills (CSD-039 §2). */
     hasAgent: Boolean = false,
+    /** Which mesh the node is on. On edition 2 capture is the node's own switch (CSD-039 section 2.2). */
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
 ) {
     val isLoading by viewModel.isLoading.collectAsState()
+    val unknownAct by viewModel.unknownAct.collectAsState()
+    val capture by viewModel.capture.collectAsState()
+    val captureWrite by viewModel.captureWrite.collectAsState()
+    val captureWriting by viewModel.captureWriting.collectAsState()
     val lensIdentifier by viewModel.lensIdentifier.collectAsState()
     val accordSettings by viewModel.accordSettings.collectAsState()
     val accordFailure by viewModel.accordFailure.collectAsState()
@@ -82,8 +88,9 @@ fun DataManagementScreen(
     var showDeleteTracesDialog by remember { mutableStateOf(false) }
     var deletionReason by remember { mutableStateOf("") }
 
-    // Load data when screen is first shown
-    LaunchedEffect(Unit) {
+    // Load data when screen is first shown, and again when the edition is read:
+    // the capture switch is drawn from a different source on edition 2.
+    LaunchedEffect(edition) {
         viewModel.refresh()
     }
 
@@ -283,14 +290,20 @@ fun DataManagementScreen(
                     hasAgent = hasAgent,
                     accordSettings = accordSettings,
                     accordFailure = accordFailure,
+                    capture = capture,
+                    captureWrite = captureWrite,
+                    captureWriting = captureWriting,
+                    edition = edition,
+                    onCaptureReread = { viewModel.refresh() },
                     communityPeer = communityPeer,
                     isDeleting = isDeletingLensTraces,
                     isLoadingAdapter = isLoadingAdapter,
                     deletionReason = deletionReason,
                     onDeletionReasonChange = { deletionReason = it },
                     deletionResult = lensDeletionResult,
+                    deleteLocked = lensDeletionResult?.noAnswer == true && isLoading,
                     onDeleteClick = { showDeleteTracesDialog = true },
-                    onConsentChanged = { consent -> viewModel.updateAccordConsent(consent) },
+                    onConsentChanged = { consent -> viewModel.setTraceCapture(consent) },
                     onEnableAdapter = { viewModel.enableAccordMetrics() }
                 )
 
@@ -317,8 +330,11 @@ fun DataManagementScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
 
+                unknownAct?.let { UnknownActBlock(it, onReread = { viewModel.rereadUnknownAct() }) }
+
                 ResetAccountCard(
                     isResetting = isResetting,
+                    locked = unknownAct?.locksActs == true,
                     onResetClick = { showResetDialog = true }
                 )
 
@@ -333,6 +349,7 @@ fun DataManagementScreen(
 
                 WipeSigningKeyCard(
                     isWiping = isWipingSigningKey,
+                    locked = unknownAct?.locksActs == true,
                     onWipeClick = { showWipeSigningKeyDialog = true }
                 )
             }
@@ -353,19 +370,29 @@ private fun DeleteTracesCard(
     hasAgent: Boolean,
     accordSettings: ai.ciris.mobile.shared.api.AccordSettingsData?,
     accordFailure: ReadFailure?,
+    capture: ai.ciris.mobile.shared.api.CaptureSetting,
+    captureWrite: ai.ciris.mobile.shared.api.CaptureWrite?,
+    captureWriting: Boolean,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+    onCaptureReread: () -> Unit,
     communityPeer: ai.ciris.mobile.shared.models.federation.LocalPeerState?,
     isDeleting: Boolean,
     isLoadingAdapter: Boolean,
     deletionReason: String,
     onDeletionReasonChange: (String) -> Unit,
     deletionResult: ai.ciris.mobile.shared.api.LensDeletionResult?,
+    /** A deletion got no answer and the page is still being read again: no second request yet. */
+    deleteLocked: Boolean,
     onDeleteClick: () -> Unit,
     onConsentChanged: (Boolean) -> Unit,
     onEnableAdapter: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
-    // accordSettings is the source of truth for consent (matches adapter state)
-    val isConsentActive = accordSettings?.consentGiven == true
+    // The capture setting is drawn from the capture setting itself (the node's
+    // row on edition 2, the agent's federation_consents.capture), never from
+    // consent_given, and one that could not be read is drawn as not known.
+    val captureUnknown = ai.ciris.mobile.shared.api.captureIsUnknown(capture)
+    val isConsentActive = capture == ai.ciris.mobile.shared.api.CaptureSetting.ON
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -443,38 +470,64 @@ private fun DeleteTracesCard(
                 // traces go to (the canonical CIRIS community peer), its trust
                 // state, and the live consent state. Renders organically as the
                 // mesh comes up (lenscore 1.0); graceful "pending" until then.
-                CommunityTrustSection(communityPeer = communityPeer, consentActive = isConsentActive)
+                CommunityTrustSection(communityPeer = communityPeer, capture = capture, edition = edition)
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                // Consent toggle
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                // The capture switch. Its line says what the setting IS; a setting
+                // that could not be read says so, in its own words, and offers no
+                // switch that would draw it as off.
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = localizedString("mobile.data_trace_collection"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = when {
+                                    captureUnknown -> localizedString("mobile.data_traces_not_known")
+                                    isConsentActive -> localizedString("mobile.data_traces_active")
+                                    else -> localizedString("mobile.data_traces_disabled")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testable("txt_data_capture_state"),
+                            )
+                        }
+                        if (captureUnknown) {
+                            TextButton(
+                                onClick = onCaptureReread,
+                                enabled = !captureWriting,
+                                modifier = Modifier.testableClickable("btn_capture_reread") { if (!captureWriting) onCaptureReread() },
+                            ) {
+                                Text(localizedString("mobile.data_capture_reread"))
+                            }
+                        } else {
+                            Switch(
+                                checked = isConsentActive,
+                                onCheckedChange = { if (!captureWriting) onConsentChanged(it) },
+                                enabled = !captureWriting,
+                                modifier = Modifier.testableClickable("switch_consent") {
+                                    if (!captureWriting) onConsentChanged(!isConsentActive)
+                                }
+                            )
+                        }
+                    }
+                    if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
                         Text(
-                            text = localizedString("mobile.data_trace_collection"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (isConsentActive)
-                                localizedString("mobile.data_traces_active")
-                            else
-                                localizedString("mobile.data_traces_disabled"),
+                            text = localizedString("mobile.data_capture_on_node"),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("txt_data_capture_on_node"),
                         )
                     }
-                    Switch(
-                        checked = isConsentActive,
-                        onCheckedChange = { onConsentChanged(it) },
-                        modifier = Modifier.testableClickable("switch_consent") {
-                            onConsentChanged(!isConsentActive)
-                        }
-                    )
+                    captureWrite?.let { CaptureWriteLine(it) }
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -509,12 +562,12 @@ private fun DeleteTracesCard(
 
                 Button(
                     onClick = onDeleteClick,
-                    enabled = !isDeleting,
+                    enabled = !isDeleting && !deleteLocked,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
                     ),
                     modifier = Modifier.fillMaxWidth().testableClickable("btn_delete_traces") {
-                        if (!isDeleting) onDeleteClick()
+                        if (!isDeleting && !deleteLocked) onDeleteClick()
                     }
                 ) {
                     if (isDeleting) {
@@ -535,7 +588,7 @@ private fun DeleteTracesCard(
                 // done: no SLA and no completion come back (CIRISAgent#1212), so
                 // "requested" is the most this card may say, and it stays on
                 // the card rather than vanishing from a snackbar.
-                deletionResult?.let { LensDeletionOutcome(it) }
+                deletionResult?.let { LensDeletionOutcome(it, edition) }
             }
 
             // Adapter not loaded - show enable button, and ONLY on the affirmative
@@ -576,9 +629,55 @@ private fun DeleteTracesCard(
     }
 }
 
+/**
+ * An act that got no answer: "No answer: it isn't known whether this was done", then what the
+ * re-read says (or that it is reading, or could not tell). The acts stay locked until a read
+ * has shown it did NOT happen.
+ */
+@Composable
+private fun UnknownActBlock(act: ai.ciris.mobile.shared.viewmodels.UnknownAct, onReread: () -> Unit) {
+    val kind = ai.ciris.mobile.shared.viewmodels.UnknownActKind.WIPE_KEY == act.kind
+    val key = when (act.read) {
+        ai.ciris.mobile.shared.viewmodels.UnknownActRead.READING -> "mobile.data_act_reading"
+        ai.ciris.mobile.shared.viewmodels.UnknownActRead.HAPPENED -> if (kind) "mobile.data_act_reread_wipe_happened" else "mobile.data_act_reread_reset_happened"
+        ai.ciris.mobile.shared.viewmodels.UnknownActRead.NOT_HAPPENED -> if (kind) "mobile.data_act_reread_wipe_not" else "mobile.data_act_reread_reset_not"
+        ai.ciris.mobile.shared.viewmodels.UnknownActRead.UNREADABLE -> if (kind) "mobile.data_act_reread_wipe_unreadable" else "mobile.data_act_reread_reset_unreadable"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().testable("txt_data_act_no_answer")) {
+        StateBlock(
+            ListState.Error(title = localizedString("mobile.data_act_no_answer"), body = null, detail = null),
+            tag = "txt_data_act_no_answer_title",
+            inline = true,
+        )
+        Text(
+            text = localizedString(key),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testable("txt_data_act_reread_result"),
+        )
+        if (act.read == ai.ciris.mobile.shared.viewmodels.UnknownActRead.UNREADABLE) {
+            TextButton(
+                onClick = onReread,
+                modifier = Modifier.testableClickable("btn_data_act_reread") { onReread() },
+            ) { Text(localizedString("mobile.data_act_reread_button")) }
+        }
+    }
+}
+
 /** The agent's answer to a lens-deletion request, as rows: requested (never done), accepted by the lens, local consent revoked. */
 @Composable
-private fun LensDeletionOutcome(r: ai.ciris.mobile.shared.api.LensDeletionResult) {
+private fun LensDeletionOutcome(
+    r: ai.ciris.mobile.shared.api.LensDeletionResult,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+) {
+    if (r.noAnswer) {
+        // No answer: the request may have been filed. Not the agent refusing it.
+        StateBlock(
+            ListState.Error(title = localizedString("mobile.data_lens_deletion_no_answer"), body = null, detail = null),
+            tag = "txt_data_delete_no_answer",
+            inline = true,
+        )
+        return
+    }
     if (!r.success) {
         StateBlock(
             ListState.Error(title = localizedString("mobile.data_deletion_failed"), detail = r.message),
@@ -601,13 +700,17 @@ private fun LensDeletionOutcome(r: ai.ciris.mobile.shared.api.LensDeletionResult
             protocol = "lens_request_accepted",
             tag = "data_lens_deletion_lens",
         )
-        FieldRow(
-            label = localizedString("mobile.data_lens_deletion_local_label"),
-            value = localizedString(if (r.localConsentRevoked) "mobile.data_lens_deletion_local_revoked" else "mobile.data_lens_deletion_local_kept"),
-            tone = if (r.localConsentRevoked) Tone.OK else Tone.DANGER,
-            protocol = "local_consent_revoked",
-            tag = "data_lens_deletion_local",
-        )
+        // local_consent_revoked is read on edition 1 only: on edition 2 it is
+        // always false and deleting traces no longer turns capture off.
+        if (ai.ciris.mobile.shared.api.readsLocalRevoked(edition)) {
+            FieldRow(
+                label = localizedString("mobile.data_lens_deletion_local_label"),
+                value = localizedString(if (r.localConsentRevoked) "mobile.data_lens_deletion_local_revoked" else "mobile.data_lens_deletion_local_kept"),
+                tone = if (r.localConsentRevoked) Tone.OK else Tone.DANGER,
+                protocol = "local_consent_revoked",
+                tag = "data_lens_deletion_local",
+            )
+        }
         FieldRow(
             label = localizedString("mobile.data_lens_deletion_sla_label"),
             value = localizedString("mobile.data_lens_deletion_sla_none"),
@@ -615,6 +718,41 @@ private fun LensDeletionOutcome(r: ai.ciris.mobile.shared.api.LensDeletionResult
             divider = false,
             tag = "data_row_deletion_sla",
         )
+    }
+}
+
+/**
+ * How the last change of the capture switch ended, from the node's own answer: the
+ * node took it, the node refused it (with its reason id, worded when the bundle has
+ * it; the node's sentence is never shown), or nothing came back. What the switch IS
+ * is drawn above from a fresh read, not from this.
+ */
+@Composable
+private fun CaptureWriteLine(write: ai.ciris.mobile.shared.api.CaptureWrite) {
+    // key, reason id (shown), and the literal the tag carries as its text
+    val (key, id, word) = when (write) {
+        is ai.ciris.mobile.shared.api.CaptureWrite.Done -> Triple("mobile.data_capture_write_done", null, "done")
+        is ai.ciris.mobile.shared.api.CaptureWrite.Refused -> {
+            val rid = write.reasonId ?: "http.${write.status}"
+            Triple("mobile.data_capture_write_refused", rid, rid)
+        }
+        ai.ciris.mobile.shared.api.CaptureWrite.NotServed -> Triple("mobile.data_capture_write_not_served", null, "not_served")
+        ai.ciris.mobile.shared.api.CaptureWrite.NoAnswer -> Triple("mobile.data_capture_write_no_answer", null, "no_answer")
+    }
+    Column(modifier = Modifier.fillMaxWidth().testable("txt_data_capture_write", text = word)) {
+        Text(
+            text = localizedString(key),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (write is ai.ciris.mobile.shared.api.CaptureWrite.Done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+        if (id != null) {
+            val worded = localizedString(id).takeIf { it != id && it.isNotBlank() }
+            Text(
+                text = listOfNotNull(worded, id).joinToString(" "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -627,7 +765,8 @@ private fun LensDeletionOutcome(r: ai.ciris.mobile.shared.api.LensDeletionResult
 @Composable
 private fun CommunityTrustSection(
     communityPeer: ai.ciris.mobile.shared.models.federation.LocalPeerState?,
-    consentActive: Boolean,
+    capture: ai.ciris.mobile.shared.api.CaptureSetting,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
 ) {
     val trusted = ai.ciris.mobile.shared.models.federation.PeerTrustState.TRUSTED
     Column(
@@ -676,10 +815,16 @@ private fun CommunityTrustSection(
 
         // The consent object's live state
         Text(
-            text = if (consentActive)
-                localizedString("mobile.data_community_consent_active")
-            else
-                localizedString("mobile.data_community_consent_paused"),
+            // Capture is not sharing. On edition 2 sharing also needs the stance granted,
+            // which this screen does not read (gap sharing-stance-not-read), so it says so
+            // and never "your consent is active" from a capture row alone.
+            text = if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+                localizedString("mobile.data_community_consent_not_known")
+            } else when (capture) {
+                ai.ciris.mobile.shared.api.CaptureSetting.ON -> localizedString("mobile.data_community_consent_active")
+                ai.ciris.mobile.shared.api.CaptureSetting.OFF -> localizedString("mobile.data_community_consent_paused")
+                ai.ciris.mobile.shared.api.CaptureSetting.NOT_KNOWN -> localizedString("mobile.data_community_consent_not_known")
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testable("community_consent_state"),
@@ -690,7 +835,9 @@ private fun CommunityTrustSection(
 @Composable
 private fun ResetAccountCard(
     isResetting: Boolean,
-    onResetClick: () -> Unit
+    onResetClick: () -> Unit,
+    /** An earlier reset or wipe got no answer and its re-read has not shown it did not happen. */
+    locked: Boolean = false,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -724,12 +871,12 @@ private fun ResetAccountCard(
 
             Button(
                 onClick = onResetClick,
-                enabled = !isResetting,
+                enabled = !isResetting && !locked,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.tertiary
                 ),
                 modifier = Modifier.fillMaxWidth().testableClickable("btn_reset_account") {
-                    if (!isResetting) onResetClick()
+                    if (!isResetting && !locked) onResetClick()
                 }
             ) {
                 if (isResetting) {
@@ -753,6 +900,7 @@ private fun ResetAccountCard(
 @Composable
 private fun WipeSigningKeyCard(
     isWiping: Boolean,
+    locked: Boolean = false,
     onWipeClick: () -> Unit
 ) {
     Card(
@@ -793,12 +941,12 @@ private fun WipeSigningKeyCard(
 
             Button(
                 onClick = onWipeClick,
-                enabled = !isWiping,
+                enabled = !isWiping && !locked,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error
                 ),
                 modifier = Modifier.fillMaxWidth().testableClickable("btn_wipe_signing_key") {
-                    if (!isWiping) onWipeClick()
+                    if (!isWiping && !locked) onWipeClick()
                 }
             ) {
                 if (isWiping) {

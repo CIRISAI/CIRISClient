@@ -5,6 +5,7 @@
 
 ```yaml csd:stage
 stage: building
+day_one: true
 owner: CIRISClient
 ```
 
@@ -191,6 +192,111 @@ loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Cla
 error:     {tag: "proposed:txt_claim_error", renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
 ```
 
+### 2.1 What the screen models (CSD/5)
+
+The block below is what the screen does today, no more: it reads whether this
+device's own node is up (the signer), sends the claim to that node
+(`POST /v1/setup/claim-remote`), and, when the claim landed on the node this
+client is attached to, reads whose session it is (`GET /v1/auth/me`) and then
+approves the signed template's base link once (`ClaimAnchor`, CSD-083 for the
+model the setup wizard shares). A claim at a wider scope than `self` widens
+and is not modelled here: this block holds the claim at `self`, which is what
+Yourself selects and what the code sends unless the person opens More options.
+The claim is a press of the person's, and what it says when it gets no answer
+is the gap `claim-no-answer-no-reread`.
+
+```yaml csd:inputs
+context: []
+local:
+  node_code:    {type: text}
+  pin:          {type: text}
+  display_name: {type: text}
+  # How the claim ended. `refused` is the node's reason id (a wrong PIN, an owned node, a bad code); `failed` is no answer.
+  claim_result: {type: enum, values: [none, claimed, refused, failed], keyed_on: reason_id}
+  # How the approval of the signed template's base link ended (CC 2.7.11; the code is `ClaimAnchor`, CSD-083 section 2.1). Asked once,
+  # after the claim landed on the node this client is attached to, with the claiming identity's own session; never sent again.
+  anchor_result: {type: enum, values: [none, anchored, refused, not_known], keyed_on: reason_id, reasons: [identity_amendment_unauthorized, amendment_digest_mismatch, profile_digest_mismatch, profile_contested]}
+reads:
+  # GET /v1/identity on this device's own node: a liveness probe. `failed` is a node that is not running, and on wasm there is none.
+  signer:
+    via: {verb: GET, path: /v1/identity}
+    of: []
+  # GET /v1/auth/me on the claimed node, read once after a claim that landed: `wa_id` (else `user_id`) is whose session this is.
+  # `mine` is that id equalling the one the claim answered with; a session that is not the claimer's is left to the normal review.
+  session_seen:
+    via: {verb: GET, path: /v1/auth/me}
+    of: []
+    carries:
+      mine: {type: bool, facet: data}
+  # GET /v1/wa/deferrals on the claimed agent: read to find the base-link deferral, and once more when the approval got no answer.
+  deferrals_seen:
+    via: {verb: GET, path: /v1/wa/deferrals}
+    of: []
+  # GET /v1/setup/owned-nodes on this device's own node: the list the claim refreshes (`reload`) when it lands. After a claim that got no
+  # answer the card asks it again (L3); the code does not (gap `claim-no-answer-no-reread`).
+  owned:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
+    of: []
+writes:
+  # POST /v1/setup/claim-remote on this device's own node (loopback): `{node_code, claim_pin, cohort_scope: self, target_url}`; the node
+  # hybrid-signs the owner's binding and delivers it to the target's /v1/setup/root. Entered and placed at `self`.
+  claim:  {via: {verb: POST, path: /v1/setup/claim-remote}, sends: [node_code, pin, display_name], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: owned}
+  # POST /v1/wa/deferrals/{id}/resolve at the claimed agent: `{resolution: approve, base_link_digest}`. Installing the app is the approval (Eric).
+  anchor: {via: {verb: POST, path: '/v1/wa/deferrals/{id}/resolve'}, sends: [], row: null, confirm: false, in_flight: true, observed_by: deferrals_seen}
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+flow: claim_node
+instances:
+  - {id: no_signer, primitive: FieldRow, present: "signer = failed", was: card_claim_no_signer}
+  - {id: node_code, primitive: Field, var: node_code, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_code}
+  - {id: pin, primitive: Field, var: pin, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_pin}
+  - {id: display_name, primitive: Field, var: display_name, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_displayname}
+  - {id: claim_error, primitive: FieldRow, present: "claim_result in [refused, failed]"}
+  - {id: anchor_approving, primitive: FieldRow, of: anchor, present: "anchor = pending", was: txt_claim_anchor_approving}
+  - {id: anchor_line, primitive: FieldRow, present: "claim_result = claimed and anchor_result in [anchored, refused, not_known]", was: txt_claim_anchor}
+```
+
+```yaml csd:acts
+acts:
+  # The screen asks once on entry (`checkLocalSigner`). Not a control.
+  - {id: probe, present: "signer = idle", effect: [{ask: signer}]}
+  - id: claim_node
+    present: "signer = ok"
+    enabled: "claim != pending"
+    reason: mobile.claim_node_claiming
+    was: btn_claim_node_submit
+    effect:
+      - set: {claim_result: none}
+      - issue: claim
+        on_ok:      [{set: {claim_result: claimed}}, {ask: session_seen}]
+        on_refused: [{set: {claim_result: refused}}]
+        on_fail:    [{set: {claim_result: failed}}, {ask: owned}]
+  # Back leaves; Claim another and Continue (to the consent screen) are the buttons of a landed claim. Their own onClick does the work
+  # (the empty lambda of `testableClickable` is the defect named in section 5), so the model has them leave.
+  - {id: back, effect: [{leave: true}], was: btn_claim_node_back}
+  - {id: another, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_another}
+  - {id: to_consent, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_to_consent}
+  # Once, after a claim that landed, when the session read says it is the claimer's (`anchorAfterRemoteClaim`). Not a control.
+  - id: anchor_remote
+    present: "claim_result = claimed and session_seen = ok and session_seen.mine and anchor_result = none and anchor != pending"
+    effect:
+      - issue: anchor
+        on_ok:      [{set: {anchor_result: anchored}}]
+        on_refused: [{set: {anchor_result: refused}}]
+        on_fail:    [{set: {anchor_result: not_known}}, {ask: deferrals_seen}]
+```
+
+```yaml csd:code_gaps
+- id: claim-no-answer-no-reread
+  card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
+  code: 'a claim that threw is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
+  open_while: 'claimErrorDetail = e\.message'
+```
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -201,6 +307,7 @@ error:     {tag: "proposed:txt_claim_error", renders: "the node's own refusal �
 | the claimed device picks up its session | `POST /v1/setup/claimed-session {claim_pin}` | CIRISServer 0.5.218 (loopback, 15-minute hold) | **not called from this screen.** A claim by another device succeeds WITHOUT a session (`session_pickup: "local"`); the claimed device collects it here. `ClaimRemoteResponse` lacks `cohort_scope`, `owner_binding_attestation_id`, `session_pickup`, `claimer_key_admitted`, `local_directory_updated`, and nothing handles a claim that succeeds with no session. Belongs with the approve-a-new-device pass |
 | decode + pin the target | NodeCode decode, then the target's identity probe | CIRISServer | live |
 | sign and deliver the claim | `POST {local}/v1/setup/claim-remote` | CIRISServer (`src/claim_remote.rs:386`, integ `:405`) | live — **loopback-only and first-run-gated**; owner-gated once owned. The request also takes `target_url`, which `ClaimRemoteRequest` lacks; on 0.5.218 a code with no transport hint refuses `claim.no_route` and the client has no way to give an address. 0.5.218 types every refusal (`claim.*` ×10 and `auth.claim.*` ×10); en.json has none of the `claim.*` and most of the `auth.claim.*`, and `classifyClaimFailure` string-matches a message truncated at 200 chars that can cut the id off. Queued with the 0.5.218 ids on CIRISClient#78 |
+| whose session this is, before the approval of the signed template's base link | `GET {node}/v1/auth/me` → `wa_id` (else `user_id`) | CIRISServer | live — read once after a remote claim, with the session held on the claimed node (`getSessionUserId`, `NodeSwitcherViewModel.anchorAfterRemoteClaim`). The approval goes ahead only when that id is the claiming identity's `wa_id`; a read that fails is "not known" and nothing is approved. Not a screen of its own: the result is one line under the claimed card |
 | receive the claim | `POST {target}/v1/setup/root` | CIRISServer (`src/auth/ownership.rs`, `src/auth/bootstrap.rs`) | live — the **one** setup route reachable off-host (405 from the LAN, not 403: measured on 0.5.190, `docs/FSD-remote-first-run-claim.md` §3.1) |
 | is the target already set up / owned | `GET /v1/setup/status`, `GET /v1/setup/owned-nodes` | CIRISServer | **wrong-host by construction** — loopback-only, 403 off-host. This client **cannot ask a remote node whether it has an owner**; the operator has to know |
 

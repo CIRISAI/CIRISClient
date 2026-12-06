@@ -4,6 +4,10 @@ import ai.ciris.mobile.shared.models.federation.FederationConsentScopes
 
 import ai.ciris.mobile.shared.api.AccordSettingsData
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.CaptureSetting
+import ai.ciris.mobile.shared.api.CaptureWrite
+import ai.ciris.mobile.shared.api.TraceCaptureWire
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.api.LensDeletionResult
 import ai.ciris.mobile.shared.api.LensIdentifierData
 import ai.ciris.mobile.shared.api.ResetAccountResult
@@ -48,6 +52,27 @@ fun accordOfferOf(
     else -> AccordOffer.Unread
 }
 
+/** An act whose outcome is not known because no answer came. */
+enum class UnknownActKind { RESET_ACCOUNT, WIPE_KEY }
+
+/** What the re-read after a no-answer act says. */
+enum class UnknownActRead {
+    /** The read is under way. */
+    READING,
+    /** The read shows the act went through (setup is asked for again; the key id changed). */
+    HAPPENED,
+    /** The read shows it did not happen (still set up; the same key id). */
+    NOT_HAPPENED,
+    /** The read could not be made, or could not tell: still not known. */
+    UNREADABLE,
+}
+
+/** [keyBefore] is the node key id read BEFORE the act, for the wipe's comparison. */
+data class UnknownAct(val kind: UnknownActKind, val read: UnknownActRead, val keyBefore: String? = null) {
+    /** The acts stay locked until a read has shown this one did NOT happen: a retry could act twice. */
+    val locksActs: Boolean get() = read != UnknownActRead.NOT_HAPPENED
+}
+
 /**
  * ViewModel for the Data Management screen.
  * Handles DSAR self-service for local data and CIRISLens trace deletion.
@@ -73,7 +98,32 @@ class DataManagementViewModel(
     callWipeSigningKey: (suspend () -> WipeSigningKeyResult)? = null,
     /** `POST /v1/system/data/reset-account`. The client's by default. */
     callResetAccount: (suspend () -> ResetAccountResult)? = null,
+    /** Which mesh the node is on, read at call time. Capture is the node's switch on `EDITION_2` only. */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
+    /** The node's base URL, read at call time (the owner session writes `traces.capture` there). */
+    private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
+    /** `GET {nodeUrl}/v1/config/traces.capture`. The client's by default. */
+    readNodeCapture: (suspend (String) -> CaptureSetting)? = null,
+    /** `PUT {nodeUrl}/v1/config/traces.capture {value}`. The client's by default. */
+    writeNodeCapture: (suspend (String, Boolean) -> CaptureWrite)? = null,
+    /** `GET /v1/setup/status` -> `setup_required`, for the re-read after a reset that got no answer. The client's by default. */
+    readSetupRequired: (suspend () -> Boolean)? = null,
+    /** `DELETE /v1/my-data/lens-traces`. The client's by default. */
+    callDeleteLensTraces: (suspend (String?) -> LensDeletionResult)? = null,
+    /** `PUT /v1/my-data/accord-settings`. The client's by default. */
+    writeAccordSettings: (suspend (Boolean?, String?, NodeEdition) -> ai.ciris.mobile.shared.api.AccordSettingsUpdateResult)? = null,
 ) : ViewModel() {
+
+    private val lensTracesDeleter: suspend (String?) -> LensDeletionResult =
+        callDeleteLensTraces ?: { r -> apiClient.deleteLensTraces(r) }
+    private val setupRequiredReader: suspend () -> Boolean =
+        readSetupRequired ?: { apiClient.getSetupStatus().data.setup_required }
+    private val nodeCaptureReader: suspend (String) -> CaptureSetting =
+        readNodeCapture ?: { url -> apiClient.getTraceCapture(nodeUrl = url) }
+    private val nodeCaptureWriter: suspend (String, Boolean) -> CaptureWrite =
+        writeNodeCapture ?: { url, v -> apiClient.putTraceCapture(v, nodeUrl = url) }
+    private val accordSettingsWriter: suspend (Boolean?, String?, NodeEdition) -> ai.ciris.mobile.shared.api.AccordSettingsUpdateResult =
+        writeAccordSettings ?: { c, l, e -> apiClient.updateAccordSettings(consentGiven = c, traceLevel = l, edition = e) }
 
     private val nodeKeyIdReader: suspend () -> String? =
         readNodeKeyId ?: { runCatching { apiClient.getNodeCode().keyId }.getOrNull() }
@@ -116,6 +166,32 @@ class DataManagementViewModel(
 
     private val _lensIdentifier = MutableStateFlow<LensIdentifierData?>(null)
     val lensIdentifier: StateFlow<LensIdentifierData?> = _lensIdentifier.asStateFlow()
+
+    /**
+     * What the capture switch IS: the node's `traces.capture` row on edition 2
+     * (404 is off), else the agent's `federation_consents.capture`; on 0.5.x the
+     * agent's `consent_given`. NOT_KNOWN is its own value and is drawn as such,
+     * never as off or as on. Never `local_consent_revoked`.
+     */
+    private val _capture = MutableStateFlow(CaptureSetting.NOT_KNOWN)
+    val capture: StateFlow<CaptureSetting> = _capture.asStateFlow()
+
+    /** How the last change of the switch ended, kept and drawn; null until one is made. */
+    private val _captureWrite = MutableStateFlow<CaptureWrite?>(null)
+    val captureWrite: StateFlow<CaptureWrite?> = _captureWrite.asStateFlow()
+
+    /** The agent has answered 409 `capture_switch_is_node_config`: from then on the node is where capture is read. */
+    private var sawNodeConfig = false
+
+    /**
+     * An act that got NO answer (wipe the key, reset the account): whether it was done is
+     * not known, and the re-read says what it can. Null when none is pending.
+     */
+    private val _unknownAct = MutableStateFlow<UnknownAct?>(null)
+    val unknownAct: StateFlow<UnknownAct?> = _unknownAct.asStateFlow()
+
+    private val _captureWriting = MutableStateFlow(false)
+    val captureWriting: StateFlow<Boolean> = _captureWriting.asStateFlow()
 
     private val _accordSettings = MutableStateFlow<AccordSettingsData?>(null)
     val accordSettings: StateFlow<AccordSettingsData?> = _accordSettings.asStateFlow()
@@ -168,7 +244,10 @@ class DataManagementViewModel(
      * Erasing an agent's traces on this node, and checking the agent's deletion
      * receipts (CSD-039 §3). Its own class so it tests without a live client.
      */
-    val erasure = DataErasureController(ApiDataErasureBackend(apiClient), viewModelScope)
+    val erasure = DataErasureController(
+        ApiDataErasureBackend(apiClient), viewModelScope,
+        rereadAfterErase = { refresh() },
+    )
 
     init {
         logDebug("init", "DataManagementViewModel created")
@@ -190,7 +269,7 @@ class DataManagementViewModel(
                 val lensData = lensIdentifierReader()
                 _lensIdentifier.value = lensData
                 logInfo(method, "Lens identifier loaded: hash=${lensData.agentIdHash.take(8)}..., " +
-                        "consent=${lensData.consentGiven}, tracesSent=${lensData.tracesSent}")
+                        "tracesSent=${lensData.tracesSent}")
 
                 // Also load accord settings for more detailed info
                 try {
@@ -198,7 +277,7 @@ class DataManagementViewModel(
                     val accordData = accordSettingsReader()
                     _accordSettings.value = accordData
                     _accordFailure.value = null
-                    logInfo(method, "Accord settings loaded: consent=${accordData.consentGiven}, " +
+                    logInfo(method, "Accord settings loaded: " +
                             "level=${accordData.traceLevel}, eventsSent=${accordData.eventsSent}, " +
                             "agentIdHash=${accordData.agentIdHash.take(8)}...")
                 } catch (e: Exception) {
@@ -209,6 +288,27 @@ class DataManagementViewModel(
                     logWarn(method, "Accord settings not available (adapter not loaded?): ${e.message}")
                     logWarn(method, "Exception type: ${e::class.simpleName}, full: $e")
                 }
+
+                // The capture switch. On edition 2 it is the node's row; asked of the
+                // node with the owner session, and a read that does not come back is
+                // NOT_KNOWN (404 is the one answer that is off).
+                // An agent that already said "this is node config" (409) is a 0.6 agent
+                // whatever the edition read says: the node is asked and its row is drawn.
+                val ed = if (sawNodeConfig && edition() != NodeEdition.EDITION_1) NodeEdition.EDITION_2 else edition()
+                val nodeRead: CaptureSetting? = if (ed == NodeEdition.EDITION_2) {
+                    try {
+                        nodeCaptureReader(nodeUrl())
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        CaptureSetting.NOT_KNOWN
+                    }
+                } else null
+                _capture.value = TraceCaptureWire.settingOf(
+                    ed, nodeRead, lensData.captureOnAgent, _accordSettings.value?.consentGiven ?: lensData.consentGiven,
+                    agentReportsCapture = lensData.federationConsentsPresent,
+                )
+                logInfo(method, "Capture setting: ${_capture.value} edition=$ed")
 
                 // Organic surface: the canonical CIRIS community peer (the directed
                 // counterparty for the traces-consent object). Best-effort — empty
@@ -254,22 +354,28 @@ class DataManagementViewModel(
             _errorMessage.value = null
 
             try {
-                val result = apiClient.deleteLensTraces(reason)
+                val result = lensTracesDeleter(reason)
                 _lensDeletionResult.value = result
 
                 if (result.success) {
                     logInfo(method, "Deletion request accepted: " +
-                            "lensAccepted=${result.lensRequestAccepted}, " +
-                            "localRevoked=${result.localConsentRevoked}")
+                            "lensAccepted=${result.lensRequestAccepted}")
                     // Refresh to show updated state
+                    refresh()
+                } else if (result.noAnswer) {
+                    // No answer: the request may have been filed. Not drawn as a refusal;
+                    // the page is read again so what it now says is drawn.
+                    logWarn(method, "lens-traces deletion got no answer: not known whether it was filed")
                     refresh()
                 } else {
                     logError(method, "Deletion request failed: ${result.message}")
                     _errorMessage.value = result.message
                 }
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to request deletion: ${e.message}")
+                logError(method, "Failed to request deletion: ${e::class.simpleName}")
                 _errorMessage.value = "Failed to request trace deletion: ${e.message}"
             } finally {
                 _isDeletingLensTraces.value = false
@@ -296,17 +402,37 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
+            _unknownAct.value = null
 
+            val target = try {
+                wipeTarget(identityDestroyed = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isResetting.value = false
+                return@launch
+            }
             try {
                 // Call the admin-protected API endpoint
                 logInfo(method, "Calling /v1/system/data/reset-account API...")
-                val target = wipeTarget(identityDestroyed = false)
-                val result = resetAccountCall()
+                val result = try {
+                    resetAccountCall()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ResetAccountResult(false, "No answer", false, noAnswer = true)
+                }
 
                 if (!result.success) {
-                    logError(method, "API reset failed: ${result.message}")
-                    _errorMessage.value = result.message
                     _isResetting.value = false
+                    if (result.noAnswer) {
+                        // The node may have cleared its home. Said as unknown, then read.
+                        logWarn(method, "reset-account got no answer: not known whether it was done")
+                        noAnswerFrom(UnknownActKind.RESET_ACCOUNT, target.keyId)
+                    } else {
+                        logError(method, "API reset refused: status reason=${result.reasonId}")
+                        _errorMessage.value = result.message
+                    }
                     return@launch
                 }
 
@@ -331,12 +457,59 @@ class DataManagementViewModel(
                     logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
                 }
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to reset: ${e.message}")
+                logError(method, "Failed to reset after the answer: ${e::class.simpleName}")
                 _errorMessage.value = "Failed to reset: ${e.message}"
                 _isResetting.value = false
             }
         }
+    }
+
+    /**
+     * An act got no answer: say it is not known, then read what can show the result
+     * (the node's key id for a wipe, `setup_required` for a reset) and keep what the
+     * read says. While it is pending, or while it cannot say the act did not happen,
+     * the acts stay locked: a retry could act twice.
+     */
+    private suspend fun noAnswerFrom(kind: UnknownActKind, keyBefore: String?) {
+        _unknownAct.value = UnknownAct(kind, UnknownActRead.READING, keyBefore)
+        rereadUnknownActNow()
+    }
+
+    /** "Read it again" on the no-answer line. */
+    fun rereadUnknownAct() {
+        if (_unknownAct.value == null) return
+        viewModelScope.launch {
+            val cur = _unknownAct.value ?: return@launch
+            _unknownAct.value = cur.copy(read = UnknownActRead.READING)
+            rereadUnknownActNow()
+        }
+    }
+
+    private suspend fun rereadUnknownActNow() {
+        val cur = _unknownAct.value ?: return
+        val read = try {
+            when (cur.kind) {
+                UnknownActKind.RESET_ACCOUNT ->
+                    if (setupRequiredReader()) UnknownActRead.HAPPENED else UnknownActRead.NOT_HAPPENED
+                UnknownActKind.WIPE_KEY -> {
+                    val now = nodeKeyIdReader()?.takeIf { it.isNotBlank() }
+                    when {
+                        now == null || cur.keyBefore == null -> UnknownActRead.UNREADABLE
+                        now == cur.keyBefore -> UnknownActRead.NOT_HAPPENED
+                        else -> UnknownActRead.HAPPENED
+                    }
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            UnknownActRead.UNREADABLE
+        }
+        logInfo("rereadUnknownAct", "${cur.kind} -> $read")
+        _unknownAct.value = cur.copy(read = read)
     }
 
     /**
@@ -390,17 +563,30 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isWipingSigningKey.value = true
             _errorMessage.value = null
+            _unknownAct.value = null
 
             try {
                 // Call the admin-protected API endpoint
                 logWarn(method, "Calling /v1/system/data/wipe-signing-key API...")
                 val target = wipeTarget(identityDestroyed = true)
-                val result = wipeSigningKeyCall()
+                val result = try {
+                    wipeSigningKeyCall()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    WipeSigningKeyResult(false, "No answer", false, noAnswer = true)
+                }
 
                 if (!result.success) {
-                    logError(method, "API wipe failed: ${result.message}")
-                    _errorMessage.value = result.message
                     _isWipingSigningKey.value = false
+                    if (result.noAnswer) {
+                        // The key may be gone. Never "failed": not known, then read.
+                        logWarn(method, "wipe-signing-key got no answer: not known whether the key was wiped")
+                        noAnswerFrom(UnknownActKind.WIPE_KEY, target.keyId)
+                    } else {
+                        logError(method, "API wipe refused: reason=${result.reasonId}")
+                        _errorMessage.value = result.message
+                    }
                     return@launch
                 }
 
@@ -419,8 +605,10 @@ class DataManagementViewModel(
                     logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
                 }
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to wipe signing key: ${e.message}")
+                logError(method, "Failed to wipe signing key after the answer: ${e::class.simpleName}")
                 _errorMessage.value = "Failed to wipe signing key: ${e.message}"
                 _isWipingSigningKey.value = false
             }
@@ -428,30 +616,66 @@ class DataManagementViewModel(
     }
 
     /**
-     * Update accord metrics consent setting.
+     * Turn trace capture on or off. On edition 2 the switch is the NODE's: one
+     * `PUT {nodeUrl}/v1/config/traces.capture {value}` with the owner session, and
+     * nothing is sent to the agent's accord-settings (it would answer 409 to
+     * `consent_given`). On any other edition the agent's accord-settings is asked
+     * first; if it answers 409 `capture_switch_is_node_config` (an agent that has
+     * moved the switch and a node edition not read), that is the answer "this is
+     * set on the node" and the write goes there, never a failed save.
+     *
+     * How it ended is kept ([captureWrite]) and drawn; the switch then re-reads, so
+     * what is drawn is what the node says, not what was asked.
      */
-    fun updateAccordConsent(consent: Boolean) {
-        val method = "updateAccordConsent"
-        logInfo(method, "Updating accord consent to: $consent")
+    fun setTraceCapture(on: Boolean) {
+        val method = "setTraceCapture"
+        logInfo(method, "Setting trace capture requested=$on")
         // [ORDER] trace_consent written from the post-config settings surface.
-        // Drives the SAME my-data PUT the backend uses to (re)emit / withdraw the
-        // consent:community_trust:v1 grant AND re-arm the running adapter's seal —
-        // the alternative view of the exact same CEG object the wizard writes.
-        logInfo(method, "[ORDER] trace_consent ${if (consent) "OPT_IN" else "OPT_OUT"} via Data & Privacy → Send traces (settings path)")
+        logInfo(method, "[ORDER] trace_consent ${if (on) "OPT_IN" else "OPT_OUT"} via Data & Privacy → Send traces (settings path)")
 
         viewModelScope.launch {
+            _captureWriting.value = true
+            _captureWrite.value = null
             try {
-                val result = apiClient.updateAccordSettings(consentGiven = consent)
-                if (result.success) {
-                    logInfo(method, "Consent updated: ${result.changes}")
-                    refresh()
-                } else {
-                    logError(method, "Failed to update consent: ${result.message}")
-                    _errorMessage.value = result.message
+                val ed = edition()
+                var viaNode = ed == NodeEdition.EDITION_2
+                if (!viaNode) {
+                    val result = accordSettingsWriter(on, null, ed)
+                    when {
+                        result.captureRefusal != null -> {
+                            logInfo(method, "agent says capture is node config switch=${result.captureRefusal.switch}")
+                            sawNodeConfig = true
+                            viaNode = true
+                        }
+                        result.success -> {
+                            // The agent's own write on 0.5.x: nothing is said about the node.
+                            logInfo(method, "Consent updated: ${result.changes}")
+                        }
+                        else -> {
+                            logError(method, "Failed to update consent: ${result.message}")
+                            _errorMessage.value = result.message
+                        }
+                    }
                 }
+                if (viaNode) {
+                    val w = try {
+                        nodeCaptureWriter(nodeUrl(), on)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        CaptureWrite.NoAnswer
+                    }
+                    _captureWrite.value = w
+                    logInfo(method, "node write: ${when (w) { is CaptureWrite.Done -> "done"; is CaptureWrite.Refused -> "refused status=${w.status} reason=${w.reasonId}"; CaptureWrite.NotServed -> "not served"; CaptureWrite.NoAnswer -> "no answer" }}")
+                }
+                refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to update consent: ${e.message}")
-                _errorMessage.value = "Failed to update consent: ${e.message}"
+                logError(method, "Failed to update capture: ${e::class.simpleName}")
+                _captureWrite.value = CaptureWrite.NoAnswer
+            } finally {
+                _captureWriting.value = false
             }
         }
     }
@@ -491,7 +715,13 @@ class DataManagementViewModel(
                     // ship (consent:replication) or be scorable (CC#46 analyze).
                     // Author them through the same owner-gated route the wizard
                     // uses; non-fatal (the status card surfaces any gap).
-                    try {
+                    if (edition() == NodeEdition.EDITION_2) {
+                        // 0.6: there is no canonical-peer grant to author (a fresh mesh lists no
+                        // canonical server), and authorFederationConsent would fail on that lookup.
+                        // The owner's consent to analysis is the sharing switch's act
+                        // (POST /v1/self/consent/capacity-analysis, CSD-039), not Enable's.
+                        logInfo(method, "[ORDER] federation_consent not authored on edition 2 (the sharing switch owns the grant)")
+                    } else try {
                         val consentRaw = apiClient.authorFederationConsent()
                         logInfo(method, "[ORDER] federation_consent authored via data card (scope=" +
                             "${FederationConsentScopes.describe(FederationConsentScopes.TO_CANONICAL)} analyze=true): ${consentRaw.take(160)}")

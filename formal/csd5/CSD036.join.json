@@ -1,0 +1,578 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-036",
+ "surface": "network_ops",
+ "registry_draft": 4,
+ "distinct_states": 55868,
+ "context": [],
+ "locals": {
+  "subject": {
+   "type": "text",
+   "lives_while": null
+  },
+  "deciding": {
+   "type": "enum",
+   "values": [
+    "none",
+    "honour",
+    "decline"
+   ],
+   "lives_while": null
+  },
+  "reason": {
+   "type": "text",
+   "lives_while": "deciding != none"
+  },
+  "typed_delegation": {
+   "type": "text",
+   "lives_while": "deciding != none"
+  },
+  "picked": {
+   "type": "enum",
+   "values": [
+    "first",
+    "other"
+   ],
+   "lives_while": "deciding != none"
+  },
+  "decision_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "recorded",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "identity": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "named",
+      "unnamed",
+      "not_mounted"
+     ]
+    }
+   },
+   "where": []
+  },
+  "agent_mode": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "read",
+      "not_mounted"
+     ]
+    },
+    "disk": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "agent_mode.kind = read or not agent_mode.disk",
+    "agent_mode.kind != read or agent_mode.disk"
+   ]
+  },
+  "aggregate": {
+   "of": [],
+   "carries": {},
+   "where": []
+  },
+  "delegations": {
+   "of": [],
+   "carries": {
+    "authority": {
+     "type": "enum",
+     "values": [
+      "one",
+      "several",
+      "none_held",
+      "unreadable",
+      "not_supplied"
+     ]
+    }
+   },
+   "where": []
+  },
+  "fold": {
+   "of": [
+    "subject"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "read",
+      "unreadable",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "standing": {
+     "type": "enum",
+     "values": [
+      "decided",
+      "none_held",
+      "unrecognised"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "fold.kind = read or (not fold.any and fold.standing = none_held)",
+    "not fold.any or fold.standing in [decided, unrecognised]",
+    "fold.any or fold.standing != decided"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "named": "identity = ok and identity.kind = named",
+  "mode_read": "agent_mode = ok and agent_mode.kind = read",
+  "folded": "fold = ok and fold.kind = read",
+  "typed": "delegations != ok or delegations.authority in [unreadable, not_supplied]",
+  "delegated": "delegations = ok and delegations.authority in [one, several]",
+  "ready": "reason != blank and (delegated or (typed and typed_delegation != blank))"
+ },
+ "writes": {
+  "decide": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "deciding",
+    "reason",
+    "typed_delegation",
+    "picked"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "decide_record",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_network_ops_decide_record"
+     },
+     "shows": [
+      "deciding",
+      "typed_delegation",
+      "picked"
+     ],
+     "sent_from": "action",
+     "present": "deciding != none",
+     "enabled": "ready",
+     "per": null
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_network_ops_page"
+   }
+  },
+  {
+   "id": "identity",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_network_ops_identity",
+    "idle": "state_network_ops_identity__idle",
+    "loading": "state_network_ops_identity__loading",
+    "error": "state_network_ops_identity__error",
+    "not_on_this_node": "state_network_ops_identity__not_on_this_node",
+    "unknown": "state_network_ops_identity__unknown",
+    "populated": "state_network_ops_identity__populated"
+   },
+   "states": {
+    "idle": "identity = idle",
+    "loading": "identity = pending",
+    "error": "identity = failed",
+    "not_on_this_node": "identity = ok and identity.kind = not_mounted",
+    "unknown": "identity = ok and identity.kind = unnamed",
+    "populated": "named"
+   }
+  },
+  {
+   "id": "identity_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_network_ops_identity_card"
+   }
+  },
+  {
+   "id": "mode_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_network_ops_mode_card"
+   }
+  },
+  {
+   "id": "disk_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "card_network_ops_disk_card"
+   }
+  },
+  {
+   "id": "signer_key",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_network_ops_signer_key"
+   }
+  },
+  {
+   "id": "federation_id",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "aggregate"
+   },
+   "per": null,
+   "present": "aggregate = ok",
+   "tags": {
+    "root": "card_network_ops_federation_id"
+   }
+  },
+  {
+   "id": "mode",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_network_ops_mode",
+    "idle": "state_network_ops_mode__idle",
+    "loading": "state_network_ops_mode__loading",
+    "error": "state_network_ops_mode__error",
+    "not_on_this_node": "state_network_ops_mode__not_on_this_node",
+    "populated": "state_network_ops_mode__populated"
+   },
+   "states": {
+    "idle": "agent_mode = idle",
+    "loading": "agent_mode = pending",
+    "error": "agent_mode = failed",
+    "not_on_this_node": "agent_mode = ok and agent_mode.kind = not_mounted",
+    "populated": "mode_read"
+   }
+  },
+  {
+   "id": "mode_value",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "txt_network_ops_mode_value"
+   }
+  },
+  {
+   "id": "server_eligible",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "txt_network_ops_server_eligible"
+   }
+  },
+  {
+   "id": "disk_available",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_network_ops_disk_available"
+   },
+   "shown": "mode_read",
+   "sent": "agent_mode.disk"
+  },
+  {
+   "id": "disk_minimum",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_network_ops_disk_minimum"
+   },
+   "shown": "mode_read",
+   "sent": "agent_mode.disk"
+  },
+  {
+   "id": "data_dir",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "txt_network_ops_data_dir"
+   }
+  },
+  {
+   "id": "reader",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_network_ops_reader"
+   }
+  },
+  {
+   "id": "subject",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "subject"
+   },
+   "per": null,
+   "present": "deciding = none",
+   "tags": {
+    "root": "input_network_ops_subject"
+   }
+  },
+  {
+   "id": "fold",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_network_ops_fold",
+    "idle": "state_network_ops_fold__idle",
+    "loading": "state_network_ops_fold__loading",
+    "error": "state_network_ops_fold__error",
+    "refused": "state_network_ops_fold__refused",
+    "not_on_this_node": "state_network_ops_fold__not_on_this_node",
+    "unknown": "state_network_ops_fold__unknown",
+    "empty": "state_network_ops_fold__empty",
+    "populated": "state_network_ops_fold__populated"
+   },
+   "states": {
+    "idle": "fold = idle",
+    "loading": "fold = pending",
+    "error": "fold = failed",
+    "refused": "fold = ok and fold.kind = refused",
+    "not_on_this_node": "fold = ok and fold.kind = not_mounted",
+    "unknown": "fold = ok and fold.kind = unreadable",
+    "empty": "folded and fold.standing = none_held",
+    "populated": "folded and fold.standing != none_held"
+   }
+  },
+  {
+   "id": "fold_read_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "subject = blank",
+   "tags": {
+    "root": "txt_network_ops_fold_read_reason"
+   }
+  },
+  {
+   "id": "standing",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": null,
+   "present": "folded",
+   "tags": {
+    "root": "chip_network_ops_standing"
+   }
+  },
+  {
+   "id": "held",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": null,
+   "present": "folded",
+   "tags": {
+    "root": "txt_network_ops_held"
+   }
+  },
+  {
+   "id": "subscription",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": null,
+   "present": "folded",
+   "tags": {
+    "root": "txt_network_ops_subscription"
+   }
+  },
+  {
+   "id": "judgement",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": "judgement",
+   "present": "folded and fold.any",
+   "tags": {
+    "root": "row_network_ops_judgement.<judgement>"
+   }
+  },
+  {
+   "id": "judgement_decision",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": "judgement",
+   "present": "folded and fold.any",
+   "tags": {
+    "root": "chip_network_ops_judgement_decision.<judgement>"
+   }
+  },
+  {
+   "id": "comparison",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "fold"
+   },
+   "per": null,
+   "present": "folded",
+   "tags": {
+    "root": "card_network_ops_comparison"
+   }
+  },
+  {
+   "id": "decision_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "decision_result != none",
+   "tags": {
+    "root": "txt_network_ops_decision_result"
+   }
+  },
+  {
+   "id": "delegation_named",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "delegations"
+   },
+   "per": null,
+   "present": "deciding != none and delegations = ok and delegations.authority = one",
+   "tags": {
+    "root": "txt_network_ops_delegation_named"
+   }
+  },
+  {
+   "id": "delegation_pick",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "picked"
+   },
+   "per": null,
+   "present": "deciding != none and delegations = ok and delegations.authority = several",
+   "tags": {
+    "root": "opt_network_ops_delegation_pick.other"
+   }
+  },
+  {
+   "id": "no_delegation",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "delegations"
+   },
+   "per": null,
+   "present": "deciding != none and delegations = ok and delegations.authority = none_held",
+   "tags": {
+    "root": "txt_network_ops_no_delegation"
+   }
+  },
+  {
+   "id": "delegation_fallback",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "deciding != none and typed",
+   "tags": {
+    "root": "txt_network_ops_delegation_fallback"
+   }
+  },
+  {
+   "id": "delegation_id",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "typed_delegation"
+   },
+   "per": null,
+   "present": "deciding != none and typed",
+   "tags": {
+    "root": "input_network_ops_delegation_id"
+   }
+  },
+  {
+   "id": "reason",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "reason"
+   },
+   "per": null,
+   "present": "deciding != none",
+   "tags": {
+    "root": "input_network_ops_reason"
+   }
+  }
+ ]
+}

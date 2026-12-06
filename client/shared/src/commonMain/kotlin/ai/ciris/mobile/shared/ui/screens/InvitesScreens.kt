@@ -24,6 +24,7 @@ import ai.ciris.mobile.shared.viewmodels.GroupInvitesRead
 import ai.ciris.mobile.shared.viewmodels.InboxRead
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
 import ai.ciris.mobile.shared.viewmodels.SeatStatus
+import ai.ciris.mobile.shared.viewmodels.isNoAnswer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +77,9 @@ fun InvitationsInbox(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         refusal?.let {
-            StateBlock(ListState.Error(title = inviteRefusalText(it)), tag = InviteTags.INBOX_REFUSAL, inline = true)
+            // No answer is not a refusal: it isn't known whether the answer went out (the inbox was read again).
+            val title = if (it.isNoAnswer()) localizedString("mobile.invites_no_answer") else inviteRefusalText(it)
+            StateBlock(ListState.Error(title = title), tag = InviteTags.INBOX_REFUSAL, inline = true)
         }
         answered?.let { a ->
             if (hubKindOf(a.invite) == kind) {
@@ -245,6 +248,10 @@ fun PendingInvites(
     quorum: Boolean,
     busy: Boolean,
     nameOf: (String) -> String,
+    /** The node's edition: on edition 2 a row naming no invitee is a held change, not an invitation. */
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    /** The node answered `community.invite_withdraw_not_in_0_6`: no Withdraw is drawn. */
+    withdrawGone: Boolean = false,
     onWithdraw: (GroupInvite) -> Unit,
     onSeat: ((GroupInvite) -> Unit)?,
     /** Said on an accepted row when nobody here can seat them (a quorum room: CSD-103 §3.1). */
@@ -263,9 +270,10 @@ fun PendingInvites(
             val shown = rosterInvites(read.invites)
             val me = viewerOf(read, ownerKeyId)
             for (inv in shown) {
-                val withdraw = withdrawShown(inv, me)
+                // A held change (0.6) has no proposer to withdraw it and names no invitee.
+                val withdraw = withdrawShown(inv, me, edition, withdrawGone)
                 val seat = seatStatusOf?.invoke(inv) ?: SeatStatus.Unknown
-                PendingInviteRow(inv, nameOf(inv.inviteeKeyId), withdraw, quorum, busy, onWithdraw, onSeat, seatLimit, seat, onApprove)
+                PendingInviteRow(inv, nameOf(inv.inviteeKeyId), withdraw, inv.isHeldChange(edition), quorum, busy, onWithdraw, onSeat, seatLimit, seat, onApprove)
             }
         }
         is GroupInvitesRead.Failed -> StateBlock(
@@ -282,11 +290,60 @@ fun PendingInvites(
     }
 }
 
+/**
+ * Edition 2: a room's accepted invitees are the held widenings of its pending list, each its own row keyed
+ * by the row id and named by its member key. The node sends the keys that have voiced and no count the
+ * rule needs, so none is drawn. `may_voice` offers Approve (confirmed by the caller); `voiced` says so;
+ * anything else waits. A read that failed or was not on this node draws that, never "nothing waiting".
+ */
+@Composable
+fun RoomPendingRows(
+    read: ai.ciris.mobile.shared.viewmodels.RoomPendingRead,
+    busy: Boolean,
+    nameOf: (String) -> String,
+    onApprove: (ai.ciris.mobile.shared.models.federation.RoomPendingRow) -> Unit,
+    onReload: () -> Unit,
+) {
+    when (read) {
+        is ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Loaded -> for (row in read.widenings) {
+            val who = row.member?.let { nameOf(it) } ?: localizedString("mobile.invites_seat_unnamed")
+            val flag = when {
+                row.voiced -> RowFlag(localizedString("mobile.invites_seat_approved"), tag = InviteTags.seatApproved(row.row), tone = Tone.DIM)
+                row.mayVoice -> null
+                else -> RowFlag(localizedString("mobile.invites_seat_waiting"), tag = InviteTags.seatWaiting(row.row), tone = Tone.DIM)
+            }
+            ItemRow(
+                glyph = GlyphName.INVITE,
+                title = who,
+                meta = row.member?.let { shortKey(it, head = 16, tail = 4) },
+                secondary = localizedString("mobile.invites_pending_accepted_quorum"),
+                flags = listOfNotNull(flag),
+                tag = InviteTags.pending(row.row),
+                trailing = if (!row.mayVoice) null else ({
+                    CirisTextButton(
+                        localizedString("mobile.invites_seat_approve"), tag = InviteTags.seatApprove(row.row),
+                        onClick = { onApprove(row) }, enabled = !busy,
+                    )
+                }),
+            )
+        }
+        is ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Failed -> {
+            val failedLine = localizedString("mobile.invites_seat_read_failed")
+            Text(failedLine, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.SEAT_READ_FAILED, failedLine))
+            CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload("pending"), onClick = onReload, enabled = !busy)
+        }
+        // Loading and not-asked draw nothing of their own (the roster above is already drawn); a node
+        // without the route has no seats to show.
+        else -> {}
+    }
+}
+
 @Composable
 private fun PendingInviteRow(
     invite: GroupInvite,
     name: String,
     withdraw: Boolean,
+    held: Boolean,
     quorum: Boolean,
     busy: Boolean,
     onWithdraw: (GroupInvite) -> Unit,
@@ -296,15 +353,18 @@ private fun PendingInviteRow(
     onApprove: ((NodeDecision, GroupInvite) -> Unit)? = null,
 ) {
     val accepted = invite.state == InviteState.ACCEPTED
-    val status = when (invite.state) {
+    val status = when {
+        held -> localizedString("mobile.invites_pending_held")
+        else -> when (invite.state) {
         InviteState.PENDING -> localizedString("mobile.invites_pending_invited")
         InviteState.ACCEPTED -> localizedString(if (quorum) "mobile.invites_pending_accepted_quorum" else "mobile.invites_pending_accepted")
         InviteState.DECLINED -> localizedString("mobile.invites_pending_declined")
         InviteState.EXPIRED -> localizedString("mobile.invites_pending_expired")
         else -> invite.state
+        }
     }
     val flags = buildList {
-        if (invite.state == InviteState.PENDING) {
+        if (invite.state == InviteState.PENDING && !held) {
             readableDate(invite.expiresAt)?.let {
                 add(RowFlag(localizedString("mobile.invites_expires", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM))
             }
@@ -340,9 +400,9 @@ private fun PendingInviteRow(
     val seat = accepted && quorum && onSeat != null
     ItemRow(
         glyph = GlyphName.INVITE,
-        title = name,
-        meta = shortKey(invite.inviteeKeyId, head = 16, tail = 4),
-        secondary = status,
+        title = if (held) status else name,
+        meta = if (held) null else shortKey(invite.inviteeKeyId, head = 16, tail = 4),
+        secondary = if (held) null else status,
         chips = listOf(ChipSpec(
             status,
             tone = when (invite.state) {

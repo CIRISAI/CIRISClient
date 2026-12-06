@@ -65,7 +65,8 @@ class RunWithoutAiDeliveryTest {
         vm.setRunWithoutAi(true)
         assertTrue(vm.state.value.runWithoutAi, "the choice did not land in state")
 
-        // YOU -> JOIN_FEDERATION -> COMPLETE, skipping the LLM screen.
+        // YOU -> JOIN_FEDERATION -> PRIVACY -> COMPLETE, skipping the LLM screen.
+        vm.nextStep()
         vm.nextStep()
         vm.nextStep()
 
@@ -99,8 +100,9 @@ class RunWithoutAiDeliveryTest {
         val vm = vm()
         vm.satisfyScreenOne()
         vm.setRunWithoutAi(false)
-        vm.nextStep()
-        vm.nextStep()
+        vm.nextStep() // YOU -> JOIN
+        vm.nextStep() // JOIN -> PRIVACY (CSD-148)
+        vm.nextStep() // PRIVACY -> AI: Next is never blocked
         assertEquals(SetupStep.AI, vm.state.value.currentStep)
         assertFalse(vm.buildSetupRequest().run_without_ai)
     }

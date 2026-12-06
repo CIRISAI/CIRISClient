@@ -54,7 +54,7 @@ class SetupStepFlowTest {
         assertFalse(hasAiStep(hasAgent = true, runWithoutAi = true))
         assertEquals(
             SetupStep.COMPLETE,
-            nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep(true, runWithoutAi = true)),
+            nextSetupStep(SetupStep.PRIVACY, hasAiStep(true, runWithoutAi = true)),
         )
     }
 
@@ -64,7 +64,8 @@ class SetupStepFlowTest {
         // that is never rendered and the user would be stranded with no
         // Complete button — the failure mode that makes the two functions one
         // predicate rather than two.
-        assertTrue(isFinalSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep(true, runWithoutAi = true)))
+        assertTrue(isFinalSetupStep(SetupStep.PRIVACY, hasAiStep(true, runWithoutAi = true)))
+        assertFalse(isFinalSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep(true, runWithoutAi = true)))
         assertFalse(isFinalSetupStep(SetupStep.AI, hasAiStep(true, runWithoutAi = true)))
     }
 
@@ -73,7 +74,7 @@ class SetupStepFlowTest {
         // The mirror has to skip what the forward walk skipped, or Back lands on
         // a screen the user never saw.
         assertEquals(
-            SetupStep.JOIN_FEDERATION,
+            SetupStep.PRIVACY,
             previousSetupStep(SetupStep.COMPLETE, hasAiStep(true, runWithoutAi = true)),
         )
     }
@@ -91,14 +92,15 @@ class SetupStepFlowTest {
         assertTrue(hasAiStep(hasAgent = true, runWithoutAi = false))
         assertEquals(
             SetupStep.AI,
-            nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep(true, runWithoutAi = false)),
+            nextSetupStep(SetupStep.PRIVACY, hasAiStep(true, runWithoutAi = false)),
         )
     }
 
     @Test
-    fun theAgentBuildVisitsAllThreeScreens() {
+    fun theAgentBuildVisitsAllFourScreens() {
         assertEquals(SetupStep.JOIN_FEDERATION, nextSetupStep(SetupStep.YOU, hasAiStep = true))
-        assertEquals(SetupStep.AI, nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep = true))
+        assertEquals(SetupStep.PRIVACY, nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep = true))
+        assertEquals(SetupStep.AI, nextSetupStep(SetupStep.PRIVACY, hasAiStep = true))
         assertEquals(SetupStep.COMPLETE, nextSetupStep(SetupStep.AI, hasAiStep = true))
     }
 
@@ -107,7 +109,8 @@ class SetupStepFlowTest {
         // The node client has no brain to configure — but it must still pass
         // through the federation consent screen.
         assertEquals(SetupStep.JOIN_FEDERATION, nextSetupStep(SetupStep.YOU, hasAiStep = false))
-        assertEquals(SetupStep.COMPLETE, nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep = false))
+        assertEquals(SetupStep.PRIVACY, nextSetupStep(SetupStep.JOIN_FEDERATION, hasAiStep = false))
+        assertEquals(SetupStep.COMPLETE, nextSetupStep(SetupStep.PRIVACY, hasAiStep = false))
     }
 
     @Test
@@ -174,7 +177,7 @@ class SetupStepFlowTest {
         // be a choice. The ONLY legitimate difference between builds is the AI
         // screen, so every other transition must agree.
         for (step in SetupStep.entries) {
-            if (step == SetupStep.JOIN_FEDERATION) continue // the one real difference
+            if (step == SetupStep.PRIVACY) continue // the one real difference
             assertEquals(
                 nextSetupStep(step, hasAiStep = true),
                 nextSetupStep(step, hasAiStep = false),
@@ -315,7 +318,6 @@ class SetupStepValidationTest {
             accordMetricsConsent = false,
             traceConsentAnswered = true,
             traceAnalyze = false,
-            shareLocationInTraces = false,
         )
         assertTrue(declined.canProceedFromCurrentStep())
         assertEquals(null, declined.getStepValidationError())
@@ -363,7 +365,6 @@ class SetupStepValidationTest {
         assertFalse(fresh.traceConsentAnswered)
         assertFalse(fresh.accordMetricsConsent)
         assertFalse(fresh.traceAnalyze, "a grant to a peer starts unanswered (CC 4.5.13)")
-        assertFalse(fresh.shareLocationInTraces, "location is required:false and defaults off")
     }
 
     @Test

@@ -21,6 +21,9 @@ import ai.ciris.mobile.shared.viewmodels.SasOutcome
 import ai.ciris.mobile.shared.viewmodels.SasOutcomeResult
 import ai.ciris.mobile.shared.viewmodels.SasRead
 import ai.ciris.mobile.shared.viewmodels.SasWriteRefusal
+import ai.ciris.mobile.shared.viewmodels.mismatchSheetKeepsBlock
+import ai.ciris.mobile.shared.viewmodels.mismatchUntrustedLineShown
+import ai.ciris.mobile.shared.viewmodels.partialWriteLineShown
 import ai.ciris.mobile.shared.viewmodels.sasDigitsGrouped
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.CardShell
@@ -94,6 +97,7 @@ fun NetworkPeerDetailScreen(
     val writeInFlight by viewModel.writeInFlight.collectAsState()
     val recordedMismatch by viewModel.recordedMismatch.collectAsState()
     val lastOutcome by viewModel.lastOutcome.collectAsState()
+    val writeNoAnswer by viewModel.writeNoAnswer.collectAsState()
     val appearanceExpanded by viewModel.appearanceExpanded.collectAsState()
     val appearanceDraft by viewModel.appearanceDraft.collectAsState()
     val appearanceSaving by viewModel.appearanceSaving.collectAsState()
@@ -133,6 +137,7 @@ fun NetworkPeerDetailScreen(
         SasOutcomeSheet(
             outcome = outcome,
             who = detail?.peer?.let { it.aliasOverride ?: it.keyId } ?: keyId,
+            trust = detail?.peer?.trust,
             onConfirm = { viewModel.confirmOutcome() },
             onDismiss = { viewModel.cancelOutcome() },
         )
@@ -211,12 +216,16 @@ fun NetworkPeerDetailScreen(
                     if (error != null) {
                         item { ErrorBanner(message = error!!, onDismiss = { viewModel.clearError() }) }
                     }
+                    if (writeNoAnswer) {
+                        item { ErrorBanner(message = localizedString("network.peer_detail.write_no_answer"), onDismiss = {}) }
+                    }
                     item { PeerHeader(peer = current.peer) }
                     item {
                         SasVerifySection(
                             read = sasRead,
                             lastOutcome = lastOutcome,
                             recordedMismatch = recordedMismatch,
+                            trust = current.peer.trust,
                             inFlight = writeInFlight,
                             onOutcome = { viewModel.requestOutcome(it) },
                         )
@@ -236,6 +245,7 @@ fun NetworkPeerDetailScreen(
                             expanded = appearanceExpanded,
                             draft = appearanceDraft,
                             saving = appearanceSaving,
+                            writeInFlight = writeInFlight,
                             onToggle = { viewModel.toggleAppearanceExpanded() },
                             onAppearanceChange = { viewModel.setAppearance(it) },
                             onSave = { viewModel.saveAppearance() },
@@ -469,6 +479,7 @@ private fun SasVerifySection(
     read: SasRead,
     lastOutcome: SasOutcomeResult?,
     recordedMismatch: Boolean,
+    trust: PeerTrustState?,
     inFlight: Boolean,
     onOutcome: (SasOutcome) -> Unit,
 ) {
@@ -481,11 +492,19 @@ private fun SasVerifySection(
         StateBlock(
             state = ListState.Error(
                 title = localizedString("network.peer_detail.sas_mismatch_title"),
-                body = localizedString("network.peer_detail.sas_mismatch_body"),
+                body = localizedString("network.peer_detail.sas_mismatch_advice"),
             ),
             tag = "sas_result_mismatch",
             inline = true,
         )
+        if (mismatchUntrustedLineShown(recordedMismatch, trust)) {
+            FieldRow(
+                label = localizedString("network.peer_detail.sas_mismatch_untrusted_label"),
+                value = localizedString("network.peer_detail.sas_mismatch_untrusted"),
+                tone = Tone.DANGER,
+                tag = "txt_peer_detail_mismatch_untrusted",
+            )
+        }
         Spacer(Modifier.height(12.dp))
     }
     if (lastOutcome is SasOutcomeResult.Refused) {
@@ -501,7 +520,7 @@ private fun SasVerifySection(
                 ),
                 // A mismatch whose untrust landed but whose record did not is
                 // still a mismatch: say what did change.
-                body = if (lastOutcome.applied.any { it is PeerWrite.Trust }) {
+                body = if (partialWriteLineShown(lastOutcome, trust)) {
                     localizedString("network.peer_detail.sas_write_partial")
                 } else null,
                 detail = lastOutcome.detail,
@@ -611,6 +630,7 @@ private fun SasVerifySection(
 private fun SasOutcomeSheet(
     outcome: SasOutcome,
     who: String,
+    trust: PeerTrustState?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -629,7 +649,8 @@ private fun SasOutcomeSheet(
         SasOutcome.MISMATCH -> {
             prefix = "sas_mismatch"
             titleKey = "network.peer_detail.sas_confirm_mismatch_title"
-            changesKey = "network.peer_detail.sas_confirm_mismatch_changes"
+            changesKey = if (mismatchSheetKeepsBlock(trust)) "network.peer_detail.sas_confirm_mismatch_changes_blocked"
+            else "network.peer_detail.sas_confirm_mismatch_changes"
             buttonKey = "network.peer_detail.sas_confirm_mismatch_button"
         }
         SasOutcome.WITHDRAW -> {
@@ -669,6 +690,7 @@ private fun AppearanceSection(
     expanded: Boolean,
     draft: PeerAppearance,
     saving: Boolean,
+    writeInFlight: Boolean,
     onToggle: () -> Unit,
     onAppearanceChange: (PeerAppearance) -> Unit,
     onSave: () -> Unit,
@@ -738,7 +760,7 @@ private fun AppearanceSection(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = onSave,
-                    enabled = !saving,
+                    enabled = !saving && !writeInFlight,
                     modifier = Modifier.testableClickable("btn_save_appearance") { onSave() },
                 ) {
                     if (saving) {

@@ -13,6 +13,8 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.PairPhase
+import ai.ciris.mobile.shared.models.chat.RoomRosterRead
+import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.chat.pairPhase
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
@@ -75,6 +77,39 @@ class UserChatViewModel(
      */
     private val _memberCount = MutableStateFlow<Int?>(null)
     val memberCount: StateFlow<Int?> = _memberCount.asStateFlow()
+
+    private val _roster = MutableStateFlow<RoomRosterRead>(RoomRosterRead.NotAsked)
+
+    /**
+     * Where the read of this room's own row stands (CSD-110 section 2.3). On 0.6 neither the chat answer nor
+     * the transcript carries a roster; the room row does, with the names this person gave the contacts. Not
+     * asked on an older node, which keeps the roster its chat answer carries.
+     */
+    val roster: StateFlow<RoomRosterRead> = _roster.asStateFlow()
+    private var rosterJob: Job? = null
+
+    private fun loadRoster(node: String, communityId: String, epoch: Long) {
+        if (!onEdition2) return
+        if (_roster.value !is RoomRosterRead.Known) _roster.value = RoomRosterRead.Loading
+        rosterJob?.cancel()
+        rosterJob = viewModelScope.launch {
+            val room = try { apiClient.getCommunity(communityId, node) } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                PlatformLogger.w(tag, "[roster] room row unavailable: ${e::class.simpleName}")
+                null
+            }
+            // Names are best effort: a failed contacts read leaves every member unnamed, never the room unread.
+            val aliases = if (room == null) emptyMap() else try {
+                apiClient.listContacts(node).contacts
+                    .mapNotNull { c -> c.aliasOverride?.takeIf { it.isNotBlank() }?.let { c.keyId to it } }.toMap()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                emptyMap()
+            }
+            if (epoch != entryEpoch) return@launch
+            _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, aliases)
+        }
+    }
 
     /**
      * Where a PAIR room's two-step join stands (ciris-server 0.5.218,
@@ -280,6 +315,7 @@ class UserChatViewModel(
         _community.value = opened
         _inviteNotSent.value = opened.invitationRefused?.let { it.reasonId ?: "membership.invitee_has_no_binding_key" }
         _pairPhase.value = phase
+        loadRoster(node, opened.communityId, epoch)
         PlatformLogger.i(
             tag,
             "[$operation] community=${opened.communityId.take(24)}… fresh=${opened.freshlyCreated} " +
@@ -320,6 +356,7 @@ class UserChatViewModel(
         _pairPhase.value = PairPhase.OPEN
         _memberCount.value = memberCount
         _community.value = ChatCommunity(communityId = communityId, communityName = name)
+        loadRoster(node, communityId, epoch)
         PlatformLogger.i(tag, "[enterRoom] community=${communityId.take(24)}… members=${memberCount ?: "?"}")
         entryJob = viewModelScope.launch {
             clearRefusal()
@@ -331,6 +368,8 @@ class UserChatViewModel(
     private fun resetIfAnotherRoom(communityId: String) {
         if (_community.value?.communityId != communityId) {
             _community.value = null
+            rosterJob?.cancel()
+            _roster.value = RoomRosterRead.NotAsked
             // Until the node says otherwise, a new room is not known to be
             // waiting on anyone — and must not inherit the last room's wait.
             _pairPhase.value = PairPhase.OPEN
@@ -340,6 +379,8 @@ class UserChatViewModel(
             // The draft belongs to the room it was written in, not to the screen.
             _draft.value = ""
             _inviteNotSent.value = null
+            _reviseNote.value = null
+            _withdrawEffect.value = null
         }
     }
 
@@ -355,6 +396,7 @@ class UserChatViewModel(
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
+        loadRoster(node, id, epoch)
         viewModelScope.launch { loadMessages(node, id, epoch) }
     }
 
@@ -399,6 +441,8 @@ class UserChatViewModel(
     fun ruleOnAppeal(itemId: String, outcome: String) = appeal(itemId, null, outcome)
 
     private fun appeal(itemId: String, grounds: String?, outcome: String?) {
+        // 0.6 serves no item routes: the screen draws the items unavailable, and nothing is sent from here either.
+        if (onEdition2) return
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
@@ -411,6 +455,7 @@ class UserChatViewModel(
     }
 
     private fun moderate(itemId: String, contentClass: String?) {
+        if (onEdition2) return
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
@@ -449,6 +494,7 @@ class UserChatViewModel(
         viewModelScope.launch {
             _sending.value = true
             clearRefusal()
+            _reviseNote.value = null
             try {
                 val editing = _editing.value
                 if (editing != null) {
@@ -493,12 +539,13 @@ class UserChatViewModel(
                 }
                 loadMessages(node, id, epochAtSend)
             } catch (e: NodeRefusal) {
-                if (epochAtSend == entryEpoch) recordRefusal("send", e)
+                if (e.statusCode >= 500 && e.reasonId == null) {
+                    sendNotKnown(node, id, epochAtSend)
+                } else if (epochAtSend == entryEpoch) recordRefusal("send", e)
             } catch (e: Exception) {
-                if (epochAtSend == entryEpoch) {
-                    _refusalDetail.value = e.message ?: e::class.simpleName
-                }
+                // No answer (a timeout, a dropped connection): the message may have landed.
                 PlatformLogger.e(tag, "[send] ${e.message}", e)
+                sendNotKnown(node, id, epochAtSend)
             } finally {
                 // Unconditional: a stale completion clearing the spinner is
                 // corrective (the new room has no send in flight), and a live
@@ -506,6 +553,16 @@ class UserChatViewModel(
                 _sending.value = false
             }
         }
+    }
+
+    /**
+     * A send (or a Replace) that got no answer is NOT KNOWN: not "failed", not
+     * "refused". The draft stays where it is (nothing is sent again by itself), and
+     * the room is read again, since the message may have landed.
+     */
+    private suspend fun sendNotKnown(node: String, communityId: String, epoch: Long) {
+        if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_send_unknown"
+        loadMessages(node, communityId, epoch)
     }
 
     private val _attached = MutableStateFlow<AttachedFile?>(null)
@@ -533,6 +590,13 @@ class UserChatViewModel(
     fun openHistory(message: CegChatMessage) {
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
+        // 0.6 retired the history route (a GET on that path is answered 405): the
+        // row's own record is shown, marked incomplete, and the node is not asked.
+        val own = if (edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) messageRowHistory(message) else null
+        if (own != null) {
+            _history.value = own
+            return
+        }
         _history.value = AttHistory.Loading
         viewModelScope.launch {
             _history.value = try {
@@ -566,25 +630,61 @@ class UserChatViewModel(
         _draft.value = ""
     }
 
+    /** True on a 0.6 node, read from the conformance probe's edition and never from a version string. */
+    val onEdition2: Boolean
+        get() = edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+
+    private val _withdrawEffect = MutableStateFlow<WithdrawEffect?>(null)
+
+    private val _reviseNote = MutableStateFlow<String?>(null)
     /**
-     * Withdraw or recant one of the owner's messages. The node judges who may
-     * (`viewer_ops`) and refuses anyone else; [reason] is a code from
-     * [ai.ciris.mobile.shared.models.chat.ChatRevisionReason], or null.
+     * The bundle key of the sentence said AFTER a withdraw or recant, or null. A
+     * message withdraw is one step with no question in front of it, so what it
+     * did is told once it is done: the sentence follows the transcript's
+     * `withdraw_effect`, and an unknown value takes the cautious wording
+     * ([WithdrawEffect.messageSentenceKey]).
+     */
+    val reviseNote: StateFlow<String?> = _reviseNote.asStateFlow()
+
+    fun dismissReviseNote() {
+        _reviseNote.value = null
+    }
+
+    /**
+     * Withdraw or recant one of the owner's messages, in ONE step (the owner's
+     * ruling, 2026-12-02: the signer keeps their own copy, which is the way back).
+     * The node judges who may (`viewer_ops`) and refuses anyone else; [reason] is
+     * a code from [ai.ciris.mobile.shared.models.chat.ChatRevisionReason], or null.
+     * A 0.6 node reads no reason from either op, so none is sent there.
+     *
+     * A write that gets no answer (a timeout, a 5xx with no reason) is NOT KNOWN,
+     * never "failed": the room is read again, and what the row says is the answer.
      */
     fun revise(message: CegChatMessage, op: String, reason: String? = null) {
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
+        val sent = if (onEdition2) null else reason
         viewModelScope.launch {
             clearRefusal()
+            _reviseNote.value = null
             try {
-                chat.revise(node, id, message.attestationId, op, reason = reason)
+                chat.revise(node, id, message.attestationId, op, reason = sent)
+                _reviseNote.value = when (op) {
+                    "withdraw" -> WithdrawEffect.messageSentenceKey(_withdrawEffect.value)
+                    "recant" -> "mobile.chat_recant_done"
+                    else -> null
+                }
                 loadMessages(node, id, epoch)
             } catch (e: NodeRefusal) {
-                if (epoch == entryEpoch) recordRefusal("revise:$op", e)
+                if (e.statusCode >= 500 && e.reasonId == null) {
+                    if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_revise_unknown"
+                    loadMessages(node, id, epoch)
+                } else if (epoch == entryEpoch) recordRefusal("revise:$op", e)
             } catch (e: Exception) {
-                if (epoch == entryEpoch) _refusalDetail.value = e.message ?: e::class.simpleName
                 PlatformLogger.e(tag, "[revise:$op] ${e.message}", e)
+                if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_revise_unknown"
+                loadMessages(node, id, epoch)
             }
         }
     }
@@ -618,6 +718,7 @@ class UserChatViewModel(
             _messages.value = transcript.messages
             _viewerDuties.value = transcript.viewerDuties
             _acceptsAttachments.value = transcript.acceptsAttachments
+            _withdrawEffect.value = transcript.withdrawEffect
             // Its own job: the transcript is loaded now, whatever the drive read does.
             viewModelScope.launch { loadRoomFiles(node, communityId, epoch) }
         } catch (e: NodeRefusal) {

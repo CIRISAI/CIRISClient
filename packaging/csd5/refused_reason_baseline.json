@@ -1,0 +1,78 @@
+{
+ "_note": "Ratchet for check_csd5.py: every `refused` enum member must carry `keyed_on: reason_id` inside the member (a comment does not count). Lists the members (parent.name) that do not today. No new entries; an entry that becomes compliant must be removed. `--strict-outcomes` ignores it.",
+ "CSD-003": [
+  "carries.kind"
+ ],
+ "CSD-007": [
+  "carries.outcome",
+  "local.add_result"
+ ],
+ "CSD-036": [
+  "carries.kind",
+  "local.decision_result"
+ ],
+ "CSD-039": [
+  "carries.kind",
+  "local.delete_result",
+  "local.erase_result"
+ ],
+ "CSD-045": [
+  "carries.kind",
+  "local.act_result"
+ ],
+ "CSD-053": [
+  "local.revoke_result",
+  "local.setup_result"
+ ],
+ "CSD-065": [
+  "local.commit_result",
+  "local.preview_result"
+ ],
+ "CSD-066": [
+  "local.aout",
+  "local.wout"
+ ],
+ "CSD-067": [
+  "carries.kind"
+ ],
+ "CSD-082": [
+  "local.steward_result"
+ ],
+ "CSD-093": [
+  "carries.kind",
+  "carries.node",
+  "local.cancel_line",
+  "local.collect_result",
+  "local.result"
+ ],
+ "CSD-095": [
+  "carries.kind",
+  "local.result"
+ ],
+ "CSD-102": [
+  "carries.kind",
+  "local.result"
+ ],
+ "CSD-103": [
+  "carries.kind",
+  "local.refusal"
+ ],
+ "CSD-104": [
+  "carries.kind",
+  "local.outcome_error"
+ ],
+ "CSD-106": [
+  "carries.kind",
+  "local.refusal"
+ ],
+ "CSD-107": [
+  "carries.kind"
+ ],
+ "CSD-110": [
+  "carries.kind"
+ ],
+ "CSD-134": [
+  "carries.phase",
+  "local.shared"
+ ]
+}

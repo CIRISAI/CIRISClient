@@ -158,6 +158,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",
@@ -213,6 +214,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",
@@ -278,6 +280,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",

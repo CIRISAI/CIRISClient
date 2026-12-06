@@ -36,4 +36,59 @@ class KillSwitchTest {
         }
         assertEquals(HaltArmed.UNKNOWN, KillSwitch.read(null, false).armed)
     }
+
+    private val lapsesAt = """"lapses_at":"2026-11-22T00:00:00Z""""
+
+    @Test
+    fun confirmedIsABoolOrAnObjectAndNullIsNotConfirmed() {
+        // The 0.6 held row: a bool.
+        assertEquals(
+            HaltStanding.Confirmed,
+            KillSwitch.read(status("""{"halted":true,"halt":{"confirmed":true}}"""), false).standing,
+        )
+        assertEquals(
+            HaltStanding.Lone("2026-11-22T00:00:00Z"),
+            KillSwitch.read(status("""{"halted":true,"halt":{"confirmed":false,$lapsesAt}}"""), false).standing,
+        )
+        // The 0.6 disk latch: a bool, with the confirmation beside it (object or null).
+        assertEquals(
+            HaltStanding.Confirmed,
+            KillSwitch.read(
+                status("""{"halted":true,"halt":{"confirmed":true,"confirmation":{"invocation_id":"h1","signers":["a","b"],"received_at":"2026-11-21T00:00:00Z"},"lapses_at":null}}"""),
+                false,
+            ).standing,
+        )
+        assertEquals(
+            HaltStanding.Lone(null),
+            KillSwitch.read(status("""{"halted":true,"halt":{"confirmed":false,"confirmation":null,"lapses_at":null}}"""), false).standing,
+        )
+        // The 0.5.254 disk latch: the confirmation object means confirmed; null means not.
+        assertEquals(
+            HaltStanding.Confirmed,
+            KillSwitch.read(
+                status("""{"halted":true,"halt":{"confirmed":{"invocation_id":"h1","signers":["a","b"],"received_at":"2026-11-21T00:00:00Z"},"lapses_at":null}}"""),
+                false,
+            ).standing,
+        )
+        assertEquals(
+            HaltStanding.Lone("2026-11-22T00:00:00Z"),
+            KillSwitch.read(status("""{"halted":true,"halt":{"confirmed":null,$lapsesAt}}"""), false).standing,
+        )
+        // No member at all is not confirmed either.
+        assertEquals(
+            HaltStanding.Lone("2026-11-22T00:00:00Z"),
+            KillSwitch.read(status("""{"halted":true,"halt":{$lapsesAt}}"""), false).standing,
+        )
+    }
+
+    @Test
+    fun aBodyWithoutHaltedIsUnknownNeverNotHalted() {
+        assertEquals(HaltStanding.Unknown, KillSwitch.read(status("""{}"""), false).standing)
+    }
+
+    @Test
+    fun lapsedNeverWinsOverAHaltedNull() {
+        assertEquals(HaltStanding.Unknown, KillSwitch.read(status("""{"halted":null,"lapsed":true}"""), false).standing)
+        assertEquals(HaltStanding.Lapsed, KillSwitch.read(status("""{"halted":false,"lapsed":true}"""), false).standing)
+    }
 }

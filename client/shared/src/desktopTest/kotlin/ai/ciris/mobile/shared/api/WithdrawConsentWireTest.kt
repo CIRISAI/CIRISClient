@@ -99,11 +99,4 @@ class WithdrawConsentWireTest {
         val e = runCatching { client.revokePeeringGrant("g1", nodeUrl = node.url) }.exceptionOrNull()
         assertTrue(e is NodeRefusal && e.isRouteMissing(), "got $e")
     }
-
-    @Test
-    fun theProbeReads405AsMountedAndABare404AsMissing() {
-        twoMachines(405, "") { _, node, client -> assertEquals(true, client.isPeeringRevokeMounted(node.url)) }
-        twoMachines(404, "") { _, node, client -> assertEquals(false, client.isPeeringRevokeMounted(node.url)) }
-        twoMachines(200, "<html></html>") { _, node, client -> assertNull(client.isPeeringRevokeMounted(node.url)) }
-    }
 }

@@ -1,85 +1,59 @@
 csd: CSD-068
 flow: csd_068_provision_accord_holder
-title: Provision an accord holder, and refuse honestly with no token
+title: On a 0.6 node the provisioning form is not offered, and the screen says why
 description: >-
-  CSD-068 §4, driven. Every tag on this screen is real, which is why CSD-068 is
-  the one card in the accord area whose flow can be written today. The flow
-  asserts the form, that a disabled submit does nothing (rather than flashing a
-  banner), and that a submit against a node with no FIPS token lands on
-  `provision_holder_error` and NOT on `provision_holder_success`.
-# Floor: all ten tags are `testable*` literals in
-# ui/screens/ProvisionAccordHolderScreen.kt at v0.5.224.
+  Holder provisioning as an in-app ceremony belongs to the earlier mesh. CSD-068's
+  first code gap says the screen "is offered to edition-1 nodes only
+  (AccordEditionGate)", and CSD-067 §2.5 names what is drawn in its place: the
+  edition notice screen (`note_accord_edition_screen`), "drawn in place of the
+  duty-conferral, genesis-ceremony and holder-provisioning screens when the
+  node is not edition 1". The node's `edition` comes from
+  `GET /v1/federation/conformance`. The v62 mint (an on-device composite key and
+  `holder_key_record_draft`, CSD-068 §1.1) is 0.6: pending (CIRISServer), so
+  there is no form to drive; this flow asserts the notice and that nothing of
+  the 0.5 form is offered beside it.
+# Floor: `note_accord_edition_screen` is a `testable` literal in
+# ui/screens/AccordScreen.kt (AccordEditionNoticeScreen). The ten form tags
+# (chk_provision_holder_fips, input_provision_holder_*, btn_provision_holder_*,
+# provision_holder_success, provision_holder_error) are literals in
+# ui/screens/ProvisionAccordHolderScreen.kt and are asserted ABSENT here.
+# NOT asserted: the form itself. Until the v62 mint has a route the form is
+# reachable only on an edition-1 node, and 0.5 is retired (2026-12-05).
 client: ">=0.5.224"
 
 steps:
-  - step_id: on_the_form
-    title: The form asks for the four things, and claims nothing yet
+  - step_id: the_edition_note_is_drawn_instead_of_the_form
+    title: The screen says this node's trust root is made offline, and offers no form
     description: >-
-      `absent:` on both banners is half the assertion: a screen that renders its
-      success banner before anything has been provisioned would pass a `visible:`
-      check on the form alone.
+      The sentence is `mobile.accord_edition2_offline_ceremony`, the edition-2
+      note (CSD-003 §3: "the v62 genesis is the offline ceremony tool").
+      NOT asserted: which sentence. A node that has not said its edition draws
+      `mobile.accord_edition_unknown` under the same tag, and the tag is
+      registered without its text (`Modifier.testable("note_accord_edition_screen")`,
+      AccordScreen.kt), so `/tree` reports no text for it (run fx7,
+      2026-12-05: `text None`). An edition-2 node read as unknown passes this
+      step; EditionGate's unit tests are what tell the two apart.
     requires:
       screen: ProvisionAccordHolder
     expect:
-      visible:
+      visible: [note_accord_edition_screen]
+      absent:
         - chk_provision_holder_fips
         - input_provision_holder_key_id
         - input_provision_holder_usb_path
         - input_provision_holder_pin
         - btn_provision_holder_usb_browse
         - btn_provision_holder_submit
-      absent: [provision_holder_success, provision_holder_error]
-
-  - step_id: empty_submit_does_nothing
-    title: Submit with nothing filled in produces no banner at all
-    description: >-
-      The button is disabled, so the click is refused by design: `click_refused`
-      holds when the platform refuses it or no handler answers, and fails if the
-      handler runs. The assertion is also that NEITHER banner appears — a
-      disabled control that still fires its handler is CIRISClient#70's shape,
-      and #92 added a disabled-click probe for exactly this class.
-    do:
-      - click_refused: btn_provision_holder_submit
-    expect:
-      screen: ProvisionAccordHolder
-      absent: [provision_holder_success, provision_holder_error]
-
-  - step_id: fips_and_a_path
-    title: The FIPS acknowledgement and the USB path take input
-    description: >-
-      CC 4.2.2.1 keeps FIPS approval a CLAIM the operator makes, so the checkbox
-      stays even once the node can be asked whether a token is inserted
-      (CSD-068 §3 names `/v1/accord/yubikey-status` as the cheapest fix here).
-    do:
-      - click: chk_provision_holder_fips
-      - input: {input_provision_holder_usb_path: "/media/holder-a1"}
-      - input: {input_provision_holder_key_id: "wa-holder-a1"}
-    expect:
-      visible: [chk_provision_holder_fips, input_provision_holder_usb_path]
-      absent: [provision_holder_success, provision_holder_error]
-
-  - step_id: no_token_is_an_error_not_a_success
-    title: Submitting against a node with no token errors, and says which
-    description: >-
-      `POST /v1/accord/provision-holder` is loopback-only
-      (CIRISServer src/accord_provision.rs:3697, guard documented at :29-36). With
-      no FIPS token present the node refuses, and the screen must land on the
-      error banner. Asserting `absent: [provision_holder_success]` is what
-      separates "it refused" from "it reported a mint that never happened".
-    do:
-      - input: {input_provision_holder_pin: "000000"}
-      - click: btn_provision_holder_submit
-    expect:
-      state: error
-      visible: [provision_holder_error]
-      absent: [provision_holder_success]
+        - provision_holder_success
+        - provision_holder_error
 
   - step_id: back_leaves_the_screen
     title: Back returns to Everyone > Safety
     description: >-
-      The shell's back (`btn_nav_back`); the page's own `btn_provision_holder_back`
-      is drawn only outside the shell (csd-057-wallet.yaml says the same).
+      The shell's back (`btn_nav_back`); the notice's own `btn_accord_edition_back`
+      is drawn only outside the shell (csd-057-wallet.yaml says the same of its
+      page's back).
     do:
       - click: btn_nav_back
     expect:
-      absent: [btn_provision_holder_submit]
+      absent: [note_accord_edition_screen]

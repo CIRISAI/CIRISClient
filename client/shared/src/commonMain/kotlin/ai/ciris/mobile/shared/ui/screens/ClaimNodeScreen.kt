@@ -314,6 +314,35 @@ fun ClaimNodeScreen(
                         .replace("{role}", role),
                     success = true,
                 )
+                val anchor = bootstrap.claimAnchor
+                if (bootstrap.claimAnchorTemplate != null && anchor.kind != ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = localizedString("mobile.setup_step_anchor_approving").replace("{template}", bootstrap.claimAnchorTemplate!!),
+                        modifier = Modifier.testable("txt_claim_anchor_approving", text = "approving"),
+                    )
+                }
+                ai.ciris.mobile.shared.ui.components.AnchorDigestReveal(bootstrap.claimAnchorDigest, "txt_claim_anchor_digest_full")
+                if (anchor.kind != ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.NONE) {
+                    val anchorKind = when {
+                        anchor.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE -> "done"
+                        anchor.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.REFUSED -> "refused"
+                        anchor.reasonId == ai.ciris.mobile.shared.viewmodels.ANCHOR_STILL_PENDING -> "still_pending"
+                        else -> "failed"
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = (if (anchorKind == "done") {
+                            bootstrap.claimAnchorTemplate?.let { localizedString("mobile.setup_step_anchor_done").replace("{template}", it) }
+                                ?: localizedString("mobile.setup_step_anchor_done_plain")
+                        } else {
+                            localizedString("mobile.setup_step_anchor_$anchorKind")
+                        }) + (anchor.reasonId?.takeIf { anchorKind != "done" && anchorKind != "still_pending" }?.let { id ->
+                            " " + ((ai.ciris.mobile.shared.approvals.ClaimAnchor.reasonKey(id) ?: id).let { k -> localizedString(k) }.takeIf { w -> w != id && w.isNotBlank() && !w.startsWith("mobile.anchor_reason_") } ?: id)
+                        } ?: ""),
+                        modifier = Modifier.testable("txt_claim_anchor", text = anchorKind),
+                    )
+                }
 
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

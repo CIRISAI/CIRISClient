@@ -6,6 +6,7 @@
 
 ```yaml csd:stage
 stage: building
+day_one: true
 owner: CIRISClient
 ```
 
@@ -121,7 +122,7 @@ row in the self room is a note, and Files leaves it out
 populated: {tag: files_list}
 empty:     {tag: files_empty, renders: "Nothing here yet — files you add to Just me stay on your own devices (family: This household has no files yet; community: nothing has been shared in these rooms yet)"}
 loading:   {tag: files_loading, renders: "the frame with a progress affordance and NO sentence"}
-error:     {tag: files_error, renders: "the node's refusal, in words; and files_node_too_old when the route 404s with no reason id: This node doesn't hold files yet — it is running {version}; files need ciris-server 0.5.215 or newer"}
+error:     {tag: files_error, renders: "a refusal: 'Files could not be listed' with the node's reason by its id. A read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for these files' with Retry (`btn_files_list_retry`). Never the empty sentence, and no version of any server"}
 ```
 
 ### What an opened file shows (CC 5.3.2.5 and 5.3.2.6)
@@ -192,11 +193,12 @@ Tags: `file_preview_text`, `file_not_rendered`, `file_save_blocked`,
 `file_policy_builtin`.
 
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
-file* (CSD-107), then the author's acts: **Rename** (`dialog_file_rename`),
-**Move** (`dialog_file_move`: Just me, or another room this circle lists) and
-**Withdraw** (`dialog_file_withdraw`). The node allows them to the author only
-and refuses anyone else by id; the outcome is a named line
-(`dialog_file_act_result`), never a silent success. In a room (the files panel
+file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
+(`dialog_file_withdraw`). The node allows it to the author only and refuses anyone
+else by id; the outcome is a named line (`dialog_file_act_result`), never a silent
+success. Rename, move and replace are not offered: the node refuses all three for now
+(§3.2), and the receipt says so in one line (`txt_files_revision_unavailable.<id>`).
+The client has no call to any of the three. In a room (the files panel
 of CSD-091 and CSD-110) the receipt adds the moderation acts on the file's
 AUTHOR (CSD-065: *Moderate the author*; unavailable with
 "only a moderator of this room" for anyone else), a moderator's flag and clear
@@ -237,16 +239,43 @@ to confirm (§6, open questions).
 **What the model covers, and what it leaves out.** The circle is the context:
 `self` is Just me, `family` one household's room, `community` and `affiliations`
 every community room the person is in. Everyone has no Files tab, so nothing is
-drawn there. The listing, opening a file, adding one and withdrawing one are
-modelled. Rename and move are not: rename is a supersede whose widening is
-`by_scope_change`, and move signs at a room the person picks, which can be Just me;
-the gate cannot hold either until `confirm:` grows a `when` (`CSD5.md` §4). The
+drawn there. The listing, opening a file, its details, adding one and withdrawing one
+are modelled. Rename, move and replace are **0.6: pending (CIRISServer, persist)**: the
+three routes are mounted and answer 501 `files.revision_awaits_persist` to every call
+(§3.2), so they are not acts on this screen. The receipt draws one line,
+"Renaming, moving or replacing a file isn't available yet." (the bundle's sentence
+for that id), and sends nothing. When persist has a revision form for a file row, they
+come back as writes; a rename is then a supersede whose widening is `by_scope_change`,
+and a move signs at a room the person picks, which can be Just me, so the gate cannot
+hold either until `confirm:` grows a `when` (`CSD5.md` §4).
+
+**The receipt's details are read, not remembered.** Opening a receipt asks
+`GET /v1/files/{id}/meta` for that one row: its size, type, fingerprint (`sha256`),
+when it was added and whether it is still live. While the read is out the details are
+loading; a read that failed (no answer, a 5xx, a status with no reason id) says so with
+a retry; a refusal is drawn by its id (404 `files.not_found`: the file is in none of the
+person's rooms any more). It is one row, so there is no empty state. The row's name and
+its acts do not wait for it. The
 moderation acts are CSD-065's, the custody sheet CSD-107's, and the picker mode
 (choosing a file for a chat message) and the room panel (CSD-091, CSD-110) are not
 modelled. The screen asks its reads when it opens, so `idle` lasts only until then;
 CSD/5 has no read a screen starts by itself, and the model starts them from Refresh.
 The households read is the Family hub's (CSD-100); the model asks it in every
 circle and draws it only in Family.
+
+**The picker is modelled by a stand-in act.** When a chat's Attach opens this panel to
+choose a file (`onPick`), the screen draws `files_pick_hint` and a tap on a row returns
+it. The opener is another screen's act (CSD-091, CSD-110), so the model has a local
+`picker` and an act `picker_open` that sets it. `picker_open` is NOT a control on this
+screen: its derived tag `btn_files_picker_open` must never be driven by a flow, and it
+exists only so the gate reaches the hint. A row tap in picker mode is not modelled.
+
+**Two limits of the stand-in and the edition conjuncts.** In picker mode the receipt's
+Open still opens the file, which the model allows, and `btn_files_picker_open` exists in no
+Kotlin: a flow or atlas that enumerates acts must skip it. `withheld` and `written_nobody`
+are modelled only where the edition read says 0.5, while the code draws them from the
+row's `moderation` and the answer's `crossed` without reading the edition; where that
+read failed on a 0.5 node the code draws them and the model does not.
 
 **A digest mismatch is a failed read.** `failed` is "no answer, or one that could
 not be read" (`CSD5.md` §1). Bytes that do not hash to the digest sent with them are
@@ -258,10 +287,18 @@ goes up as one streamed request, so the write `add` declares `in_flight: true`: 
 `pending` from the press, and then `done` (the node answered, a refusal included) or
 `failed` (no answer). The line "Uploading…" is drawn from its progress, only while
 it is pending (L3). Stop (`add_cancel`) is its Stop: present only while it is
-pending, one step, no confirm (L13). **What a Stop leaves: nothing.** The node seals
-nothing it did not receive whole (`FilesViewModel.cancelAdd`; read from the client's
-source, not observed on a node), so no row is admitted and there is no withdraw to
-follow.
+pending, one step, no confirm (L13). **What a Stop leaves.** A Stop before the last
+byte leaves nothing: the node seals nothing it did not receive whole. A Stop after it
+cannot recall the file; if the node kept it, it is a row of the list, which is read
+again, and it is withdrawn from its receipt like any other. On 0.6 the whole file goes
+in one request, so a Stop can come after the last byte (read from source, not observed).
+
+**A write with no answer is not known.** An add or a withdraw that gets no answer, or a
+5xx, is `failed`: the sheet says "No answer from the node, so it isn't known whether
+{name} was added" (or "withdrawn"), and the list is read again. It is never drawn as
+"it did not happen". On 0.6 the node admits the file's row before it keeps the bytes, so
+a 500 `files.bytes_not_kept` or a 503 `files.blob_plane_failed` can come with the row
+already in the room: that too is `failed`, and the read shows what stands.
 
 **The number in the progress line is this device's own count** (L3; CIRISConstitution,
 2026-12-02). A number drawn while a write is pending is either what the node
@@ -296,42 +333,59 @@ then one boolean stands and it never under-states, so the file withdraw is confi
 in the model on every node. That is known over-confirmation on a 62.0.3 node,
 accepted for this cut. The pinned `file:{version}` withdraw cell reads `false`, so
 the gate cannot hold a confirmed withdraw, and it sits in the draft block below for
-exactly that reason. The sheet must say two things before the press: this node's
-copy of the bytes is destroyed, and the file on the person's own disk, outside
-CIRIS, is untouched. Today it says only that the others here will no longer see it
+exactly that reason. The sheet must say, before the press, what the node does with the
+bytes as `withdraw_effect.file` says: on 0.6 `bytes_removed_except_signer` (removed from
+every holder but the author's own node, which keeps its copy and shows it to no one); on
+0.5 this node's copy is deleted unless another live file uses the same bytes; and the
+file on the person's own disk, outside CIRIS, is untouched. It says nothing about
+destruction that the node did not say. Today it says only that the others here will no longer see it
 (§6: `withdraw-wording`).
 
 ```yaml csd:inputs
 context: [circle]
+# Everyone has no Files tab, so the card ends there on purpose (CSD/5 L14).
+terminal: "circle = federation"
+terminal_why: "CSD-007 section 2.1, What the model covers: Everyone has no Files tab, so nothing is drawn there and there is nothing to press"
 local:
   add_result:      {type: enum, values: [none, refused, failed]}
   receipt_open:    {type: bool, lives_while: has_rows}
+  # How the screen was opened: to choose a file for a chat message (`onPick`). The opener sets it, not a control
+  # on this screen; the model starts it from `picker_open` only so the gate reaches the hint (see the card text).
+  picker:          {type: bool}
+  # The room chooser an add opens when the person is in more than one room (FilesScreen `choosingRoomFor`).
+  choosing:        {type: bool, lives_while: has_rows}
 reads:
   # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
   edition:
     of: []
     carries:
-      two: {type: bool}
+      two: {type: bool, facet: data}
   # GET /v1/families, the Family hub's model (CSD-100 §3). `picked`: a household is chosen.
   households:
     of: []
     carries:
       refused: {type: bool}
-      picked:  {type: bool}
+      picked:  {type: bool, facet: data}
     where:
       - "not households.refused or not households.picked"
-  # GET /v1/drive. 0.5: src/drive.rs (§3). A bare 404 is a node without the route.
-  # 0.6: {self_rooms, files, total}, files being file:v1 rows in rooms (observed on a
+  # GET /v1/drive, served by every node. The read is `failed` when nothing readable
+  # arrived: no answer, a 5xx, or a status with no reason id. A 404 with no body is one
+  # of those; it is a read that failed, and no state of this screen.
+  # Answers: {self_rooms, files, total}, files being file:v1 rows in rooms (observed on a
   # 0.6 node, 2026-12-02); there is no drive object.
   drive:
     of: []
     carries:
-      mounted: {type: bool}
       refused: {type: bool}
-      rows:    {type: bool}
+      rows:    {type: bool, facet: data}
+      withheld: {type: bool, facet: data}
+      # A row says `bytes_in_row: false` while the policy names `files_cross_devices_max_bytes`
+      # (§3.2). Either member absent, or the limit null, and this is false.
+      limited:  {type: bool, facet: data}
     where:
-      - "drive.mounted or (not drive.refused and not drive.rows)"
       - "not drive.refused or not drive.rows"
+      - "not drive.withheld or drive.rows"
+      - "not drive.limited or drive.rows"
   # GET /v1/files/{id}. 0.5: 409 drive.awaiting_key is `waiting`; 409 drive.not_fetched,
   # 403 drive.not_granted, 413 drive.too_large_for_whole_read are refusals by id.
   # 0.6: {name, format, size, sha256, data_base64} (observed on a 0.6 node, 2026-12-02).
@@ -340,30 +394,43 @@ reads:
     carries:
       outcome: {type: enum, values: [opened, waiting, refused]}
       digest:  {type: enum, values: [verified, not_sent]}
+      # The node's media policy could not be read, so the compiled-in table decides (file_policy_builtin).
+      builtin: {type: bool}
     where:
       - "file.outcome = opened or file.digest = not_sent"
+      - "file.outcome = opened or not file.builtin"
+  # GET /v1/files/{attestation_id}/meta: one file's row without its bytes, found in any room
+  # the person is in: {attestation_id, community_id, author, name, format, size, sha256,
+  # digest, status, unopened_reason, asserted_at} (§3.2). Asked when a receipt opens, so the
+  # receipt says what the node holds NOW (a file withdrawn since the list was read says so).
+  # One row, so it has no empty state.
+  meta:
+    via: {verb: GET, path: "/v1/files/{attestation_id}/meta"}
+    of: []
+    carries:
+      refused: {type: bool}
 writes:
   # One streamed request, in the room of the tab it is pressed on. Just me: POST /v1/files with
   # no room (0.6 founds the self room on the first write). A household's or a community's room:
   # POST /v1/files with that room; 0.6: POST /v1/chat/{room}/files. The row is placed at the
-  # surface's own scope, so it does not widen (L6). Stop leaves nothing: the node seals nothing
-  # it did not receive whole (FilesViewModel.cancelAdd).
+  # surface's own scope, so it does not widen (L6). Stop leaves nothing before the last byte
+  # and cannot recall the file after it, so the declared leaves is `remain` (L13).
   add:
     sends: []
     row: {family: "file:{version}", verb: attest, scope: circle}
     entered_at: circle
     confirm: false
     in_flight: true
-    stop: {by: add_cancel, leaves: nothing}
+    stop: {by: add_cancel, leaves: remain}
     # The listing is read again after the write (FilesViewModel: refresh after writeFileStreamed),
     # and the new file is a row of it.
     observed_by: drive.rows
 defs:
   on_screen: "circle != federation"
-  has_room:  "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)"
-  listed:    "drive = ok and drive.mounted and not drive.refused"
+  has_room:  "circle in [self, community, affiliations] or ((households = ok and not households.refused) and households.picked)"
+  listed:    "drive = ok and not drive.refused"
   has_rows:  "on_screen and has_room and listed and drive.rows"
-  can_add_household: "circle = family and households = ok and not households.refused and households.picked"
+  can_add_household: "circle = family and (households = ok and not households.refused) and households.picked"
   can_add_room:      "circle in [community, affiliations] and has_rows"
   opened:    "file = ok and file.outcome = opened"
 ```
@@ -380,28 +447,50 @@ instances:
     primitive: StateBlock
     of: households
     present: "circle = family"
+    was: {root: files_household, empty: files_no_household, error: files_households_error, refused: files_households_not_on_this_node}
     states:
       idle:      "households = idle"
       loading:   "households = pending"
       error:     "households = failed"
       refused:   "households = ok and households.refused"
-      empty:     "households = ok and not households.refused and not households.picked"
-      populated: "households = ok and not households.refused and households.picked"
+      empty:     "(households = ok and not households.refused) and not households.picked"
+      populated: "(households = ok and not households.refused) and households.picked"
   - id: list
     primitive: StateBlock
     of: drive
     present: "on_screen and has_room"
+    was: {root: files_list, loading: files_loading, error: files_error, refused: files_error, empty: files_empty}
     states:
       idle:             "drive = idle"
       loading:          "drive = pending"
       error:            "drive = failed"
-      refused:          "drive = ok and drive.mounted and drive.refused"
-      not_on_this_node: "drive = ok and not drive.mounted"
+      refused:          "drive = ok and drive.refused"
       empty:            "listed and not drive.rows"
       populated:        "listed and drive.rows"
-  - {id: file_row, primitive: ItemRow, per: file, present: has_rows}
+  # The three rows below are the PICKER and the community groups; see "what the model covers".
+  - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
+  - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
+  - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
+  # 0.5 only: a moderator withheld the row (`moderation`); a 0.6 listing carries no `moderation`.
+  - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld and edition = ok and not edition.two", was: "files_withheld_$attestationId"}
   - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows}
+  # "This file may not open on other devices yet.", only where the node said both things.
+  - {id: other_devices, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.limited", was: "txt_files_other_devices.$attestationId"}
   - {id: receipt, primitive: ReceiptSheet, per: file, present: "has_rows and receipt_open"}
+  # The receipt's details, from the meta read: size, type, fingerprint, when it was added and
+  # whether it is still live. A failed read has its retry; a refusal is drawn by its id.
+  - id: details
+    primitive: StateBlock
+    of: meta
+    present: "has_rows and receipt_open"
+    states:
+      loading:   "meta = pending"
+      error:     "meta = failed"
+      refused:   "meta = ok and meta.refused"
+      populated: "meta = ok and not meta.refused"
+  # Rename, move and replace are not acts here: the node refuses all three (501
+  # files.revision_awaits_persist, §3.2). The receipt says so in one line and calls nothing.
+  - {id: revision_unavailable, primitive: FieldRow, per: file, present: "has_rows and receipt_open", was: "txt_files_revision_unavailable.$attestationId"}
   - id: file
     primitive: StateBlock
     of: file
@@ -412,14 +501,20 @@ instances:
       refused:   "file = ok and file.outcome = refused"
       waiting:   "file = ok and file.outcome = waiting"
       populated: opened
-    was: {loading: file_opening, error: file_not_opened, refused: file_too_large}
-  - {id: digest, primitive: FieldRow, of: file, present: opened}
-  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)"}
+    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: file_too_large, waiting: file_awaiting_key}
+    was_why: "the sheet drew a failed open and bytes that do not hash to the digest (file_unreadable) as two tags; both are a read that could not be used, so the model has one error state"
+  - {id: digest, primitive: FieldRow, of: file, present: opened, was: [file_digest_verified, file_digest_not_sent], was_why: "the sheet drew one tag for a matching digest and another for none sent; the model has one line whose words follow file.digest"}
+  - {id: policy, primitive: FieldRow, of: file, present: "opened and file.builtin", was: file_policy_builtin}
+  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)", was: files_add_status}
   # The progress of the write in flight: drawn only while it is pending (L3).
   - {id: uploading, primitive: FieldRow, of: add, present: "on_screen and add = pending"}
   # "Sent of total": this device's own count of the bytes it has sent, drawn as sent (L3).
   - {id: sent, primitive: Metric, of: add, count: sent, present: "on_screen and add = pending", shown: "on_screen and add = pending"}
-  - {id: written, primitive: FieldRow, present: "on_screen and add = done and add_result = none"}
+  - id: written
+    primitive: FieldRow
+    present: "on_screen and add = done and add_result = none"
+    was: [txt_files_add_other_devices]
+    was_why: "the add's answer can carry `bytes_in_row: false`; the card then adds the line 'This file may not open on other devices yet.' under 'Added' (§3.2). The model keeps one written line and does not say which answer carries it"
   # 0.5 only: the answer may say the file reached nobody (`crossed` false, the local tier).
   # Which answer says so is not modelled; that a 0.6 node never draws it is.
   - {id: written_nobody, primitive: FieldRow, present: "on_screen and add = done and add_result = none and edition = ok and not edition.two"}
@@ -429,6 +524,8 @@ instances:
 ```yaml csd:acts
 acts:
   - {id: refresh, present: on_screen, effect: [{ask: households}, {ask: drive}, {ask: edition}]}
+  # The retry a failed listing is drawn with, inside its error state.
+  - {id: list_retry, present: "on_screen and has_room and drive = failed", effect: [{ask: drive}]}
   - id: add
     present: "circle = self"
     effect:
@@ -436,7 +533,7 @@ acts:
       - issue: add
         on_ok: []
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}]
   - id: add_household
     present: can_add_household
     effect:
@@ -444,7 +541,7 @@ acts:
       - issue: add
         on_ok: []
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}]
   - id: add_room
     present: can_add_room
     effect:
@@ -452,15 +549,32 @@ acts:
       - issue: add
         on_ok: []
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}]
+  # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
+  - {id: picker_open, present: "on_screen and not picker", effect: [{set: {picker: true}}]}
+  # More than one room: the chooser opens first (FilesScreen `choosingRoomFor`); exactly one room is `add_room`.
+  - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}]}
+  - id: pick_room
+    per: room
+    present: "has_rows and choosing"
+    was: "btn_files_room_$roomId"
+    effect:
+      - set: {choosing: false}
+      - set: {add_result: none}
+      - issue: add
+        on_ok: []
+        on_refused: [{set: {add_result: refused}}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}]
   # The Stop of the write in flight: present only while it is pending, one step (L13).
   - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}]}
   - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed])", effect: [{drop: [add]}, {set: {add_result: none}}]}
   - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
-  - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}]}
-  - {id: close, present: "file != idle", effect: [{drop: [file]}]}
-  - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}]}
-  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
+  - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
+  - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}
+  - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}, {ask: meta}]}
+  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}, {drop: [meta]}]}
+  # The retry a failed details read is drawn with.
+  - {id: details_retry, present: "has_rows and receipt_open and meta = failed", effect: [{ask: meta}]}
 ```
 
 **Draft, not gated: the withdraw.** This fence is not a `csd:` block, so
@@ -476,8 +590,8 @@ close go with it.
 local:
   withdraw_result: {type: enum, values: [none, answered, refused, failed]}
 writes:
-  # DELETE /v1/files/{id}?cohort&room_id, author only. Confirmed: it destroys this node's
-  # copy of the bytes where the node cuts them (persist cut_if_withdrawn at 62.0.2). Confirmed on
+  # DELETE /v1/files/{id}?cohort&room_id, author only. Confirmed: it removes the bytes as
+  # withdraw_effect.file says (0.6: bytes_removed_except_signer). Confirmed on
   # every node until a confirm can depend on withdraw_effect.file (after the cut): the boolean
   # stands and never under-states. The pinned cell reads false. 0.6: pending (CIRISServer).
   withdraw:      {sends: [], row: {family: "file:{version}", verb: withdraw, scope: self}, confirm: true}
@@ -495,7 +609,7 @@ view:
       - issue: withdraw
         on_ok: [{set: {withdraw_result: answered}}, {ask: drive}]
         on_refused: [{set: {withdraw_result: refused}}]
-        on_fail: [{set: {withdraw_result: failed}}]
+        on_fail: [{set: {withdraw_result: failed}}, {ask: drive}]
 ```
 
 **Old tags.** Two tags on this screen are already the derived ones
@@ -506,7 +620,7 @@ Nothing is renamed with this card.
 
 | today | derived |
 |---|---|
-| `files_loading` / `files_error` / `files_node_too_old` / `files_empty` / `files_list` | `state_files_list`, value `loading` / `error` (or `refused`) / `not_on_this_node` / `empty` / `populated` |
+| `files_loading` / `files_error` / `files_empty` / `files_list` | `state_files_list`, value `loading` / `error` (or `refused`) / `empty` / `populated`. A 404 with no reason id is `error`: a read that failed, with `btn_files_list_retry` |
 | `files_no_household`, `files_households_*`, `files_household` | `state_files_household`, value `empty` / `error` / `refused` / `populated` |
 | `files_row_<id>` | `row_files_file_row.<id>`, with `txt_files_bytes.<id>` for its third line |
 | `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room`, one step |
@@ -517,7 +631,12 @@ Nothing is renamed with this card.
 
 ## 3. Contracts (who)
 
-Sources: CIRISServer `v0.5.217` and `v0.5.218`, `src/drive.rs` and
+**The contract a node serves today is §3.1 and §3.2.** 0.5 is retired (2026-12-05):
+every node is edition 2, and the table directly below describes routes as 0.5 served
+them. It stays until the card's next pass removes it; where it and §3.1 or §3.2
+disagree, they win.
+
+Sources of the table below: CIRISServer `v0.5.217` and `v0.5.218`, `src/drive.rs` and
 `src/media_gate.rs`. Every drive route is the node's and every call goes to the
 node URL (`ClientDrive`, read at call time; never `$baseUrl`): an agent older
 than 2.12.1 does not forward them, and the node URL works on every agent
@@ -540,8 +659,8 @@ version. Rows marked "not called" are live on the node and not wired here.
 | renditions (display / thumb / poster) | the ingest pipeline; `derived_from` index (V149) | CIRISServer `blocked_by: CIRISServer#614`; the node says so itself (`renditions: false`) | Tier A media waits on it, and the sheet says so |
 | a file above the whole-read cap (0.5.218) | `GET /v1/files/{id}` → 413 `drive.too_large_for_whole_read` (above `WHOLE_READ_CAP`, 64 MiB) | CIRISServer (`src/drive.rs::too_large_for_whole_read`) | **0.5.218, rendered** as a named state, not an error: `OpenState.TooLarge` → `file_too_large`, "This file is too large to open on this device yet." The bytes are there and open for this viewer; the client reads files whole and has no streaming read (`?raw=1`, which the server serves with `Range`) — not built here. Pinned: `FilesViewModelTest.aFileAboveTheWholeReadCapIsNamedTooLargeNotAFailure` |
 | a file whose key has not arrived (0.5.220) | `GET /v1/drive` row `bytes: "awaiting_key"`; `GET /v1/files/{id}` → 409 `drive.awaiting_key` | CIRISServer `src/drive.rs` (`BYTE_STATES`, `blob_state`: persist `ChunkKeyNotYetGranted`, edge `UnopenedReason::AwaitingKey`; `refuse_state`) | **rendered** as a named wait, not an error: the row's line "Waiting for this file's key"; the sheet `file_awaiting_key`, "Waiting for this file's key" + "Its bytes are on this device, but the key that opens them hasn't arrived yet. It comes on its own; nothing is wrong.", with `btn_file_check_again` re-opening the file. Pinned: `FilesViewModelTest.aFileWhoseKeyHasNotArrivedIsAWaitingStateAndCheckAgainOpensIt`, `DriveWireTest.aKeyNotYetHereComesBackAsTheAwaitingKeyIdNotABare409` |
-| rename a file you wrote | `POST /v1/files/{id}/rename {filename}` | CIRISServer `src/drive.rs` `rename_file` | **live** (0.5.242): a new row over the same bytes, the old withdrawn. Author only. The receipt's `btn_file_act_rename_{id}` → `dialog_file_rename` |
-| move (or copy) a file you wrote ("going out asks": this call IS the ask) | `POST /v1/files/{id}/move {cohort, room_id?, keep_source}` | CIRISServer `move_file` | **live** (0.5.242): resealed at the target room's tier, the source withdrawn unless kept. Author only, and a member of the target. `dialog_file_move` offers Just me and this circle's other rooms |
+| rename a file you wrote | `POST /v1/files/{id}/rename {filename}` | CIRISServer `src/drive.rs` `rename_file` | 0.5 only, and 0.5 is retired. Every node now answers 501 (§3.2); the client has no call and no control for it |
+| move (or copy) a file you wrote ("going out asks": this call IS the ask) | `POST /v1/files/{id}/move {cohort, room_id?, keep_source}` | CIRISServer `move_file` | 0.5 only, and 0.5 is retired. Every node now answers 501 (§3.2); the client has no call and no control for it |
 | withdraw a file you wrote | `DELETE /v1/files/{id}?cohort&room_id` | CIRISServer `withdraw_file` | **live**, called. Author only; persist then refuses every read of the bytes (CC 2.3) and holders drop it on their next pass. The confirm (`dialog_file_withdraw`) says the others in the room no longer see it |
 | a moderator's takedown of a FILE by legal basis | none yet | CIRISPersist · CIRISServer | **blocked_by CIRISPersist#1160** (persist's signer check cannot authorize a fed-ID moderator); drawn as the unavailable `btn_file_act_takedown_{id}` with that reason |
 | report a file to the room's moderators | none yet | CIRISServer | **blocked_by CIRISServer#665**; drawn as the unavailable `btn_file_act_report_{id}` (CSD-128 is the protected reporter channel) |
@@ -571,11 +690,46 @@ do is a code gap in §6.
 | one file, `GET /v1/files/{id}` | `name`, `format`, `size`, `sha256` and `data_base64`. The digest to check is `sha256`. The client reads it so (`readFileV62`, `V62FileBytes.toOpened`) |
 | add to Just me, `POST /v1/files` with no `community_id` | founds the self room on the first write. The client sends it so: a Just me add names no room (`writeRoomFileV62` with no room), body `{name, format, data_base64}` |
 | add to a room | `POST /v1/chat/{room}/files`, same body. The client sends it so (`writeRoomFileV62`) |
-| a file over 1 MiB | 413 `files_chunked_not_served`, in English "Files larger than 1 MB can't be sent yet." Interim: CIRISServer#896 removes it. The bundle has the string under that id. The Files screen picks every file as a stream, so on edition 2 the client reads the file whole and sends one write; a file over the cap is refused on the device with the same id before anything is sent (`ClientDrive.writeFileStreamed`) |
+| which files open on other devices (the server's freeze commit; additive, absent on an older node) | `bytes_in_row: true\|false` on the answer of `POST /v1/chat/{room}/files`, on every row of `GET /v1/chat/{room}/files` and `GET /v1/drive`, on `GET /v1/files/{id}/meta` and on a message's `file`: true means the bytes travel with the row and open on every device that has the row. `files_cross_devices_max_bytes` on `GET /v1/media/policy`: a number while only such files are known to cross, null once larger files do. The client draws "This file may not open on other devices yet." on a file exactly when its `bytes_in_row` is false and the policy's member is a number (`mayNotOpenOnOtherDevices`); either member absent, or a null limit, draws nothing. The number is never compared and never shown. Drawn under the file's row in Files and in a room's files panel (`txt_files_other_devices.<id>`) and under the add's result (`txt_files_add_other_devices`). Read from the server's statement of the contract, not from a wheel and not observed. Not drawn on a chat message's file card yet (parsed on `ChatInlineFile`; CSD-091's screen) |
+| a file over 1 MB | 413 `files_chunked_not_served`. The node's limit is on stored bytes (1 MiB), so a file of up to 1 MB is sent; the sentence is "Files over 1 MB can't be sent yet." (was "Files larger than 1 MB can't be sent yet."). Interim: CIRISServer#896 removes it. The bundle has the string under that id. The Files screen picks every file as a stream, so on edition 2 the client reads the file whole and sends one write; a file over the cap is refused on the device with the same id before anything is sent (`ClientDrive.writeFileStreamed`) |
 | where a write lands | there is no local tier, so a write is never "only on this device". The client maps a 201 to a write that crossed (`V62FileWritten.toWritten`), so the add line says "Added" and claims no reach |
 | notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008). The client reads it so: an answer that has `self_rooms` is decoded as `V62Notes` (`readNotes`) |
 | a body and a file in one message | server bug CIRISServer#922: the body is lost. Open, owner CIRISServer |
-| custody, media policy, rename, move, withdraw, the moderation acts | 0.6: pending (CIRISServer) |
+| custody, `GET /v1/files/{id}/custody` | served, in its own 0.6 shape (CSD-107 §3.1) |
+| withdraw, `DELETE /v1/files/{id}` | served: no request body and no query is read; the row is found in any room the person is in and its author's withdraw is written. Answers `{withdrawn, status_attestation_id}`. Refusals: the owner gate's 401 and 403; 403 `community.delegate_may_not_author`; 403 `community.author_signer_unavailable`; 404 `files.not_found` (an id no room holds, or a row that is not a file); 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502 or 503, or no answer, is "not known" and the list is read again. The `chat.*` sentences in en.json are about messages and one is an internal sentence; a file needs its own words (code work list) The client sends it as on 0.5 (`fileAct`, with a `cohort` query the node ignores), so the call works; it is confirmed (owner's ruling, §2.1) |
+| the file's row without its bytes, `GET /v1/files/{id}/meta` | served: `{attestation_id, community_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}`, the same member set as a row of the listing. Called when a receipt opens (§3.2) |
+| rename, move, replace: `POST /v1/files/{id}/rename`, `POST /v1/files/{id}/move`, `PUT /v1/files/{id}` | answer 501 `files.revision_awaits_persist` ("Renaming, moving or replacing a file isn't available yet."). The sentence is in en.json. The receipt says so in one line and calls nothing (§3.2) |
+| the bytes, refusals of `GET /v1/files/{id}` | 404 `files.not_found`; 409 `files.bytes_not_held` (the row did not open); 410 `files.withdrawn`; 404 `files.bytes_not_held` (this node holds no blob at the row's digest); 409 `files.key_not_held` (a private room's key for the file has not arrived: a named wait, like 0.5's `drive.awaiting_key`; §6: `v62-key-not-held`); 500 `files.digest_mismatch`; 503 `files.blob_plane_failed`; 409 with the wait token as the id (not dotted, so the node's own English is shown); 404 `files.not_found` also for a row that is not a file |
+| a write's refusals, `POST /v1/files` | 400 `files.empty`; 413 `files_chunked_not_served`; 400 for a body that is not `{community_id?, name, format?, data_base64}` or whose base64 is bad; 500 `files.bytes_not_kept` and 503 `files.blob_plane_failed`, both AFTER the row is admitted, so the file may stand in the room; the writer's 403s (`community.delegate_may_not_author`, `community.author_signer_unavailable`); the room refusals of chat (a non-member of `community_id`). A 5xx or no answer is "not known" and the list is read again |
+| the listing's refusal | 403 `drive.delegated_session` ("A delegated sign-in can't open the drive or notes.") |
+| media policy, the moderation acts on a file | 0.6: pending (CIRISServer). The client asks `GET /v1/media/policy`, gets a bare 404, and shows the built-in table (`file_policy_builtin`). The moderation routes are CSD-065's and CSD-091's |
+
+### 3.2 File management, route by route (CIRISServer e06b8e71)
+
+Read from the server source at e06b8e71 (`src/communities.rs`, `src/rooms.rs`) and the
+wheel's `routes.tsv`; not observed on a node. A refusal is `{error: <English>,
+reason_id: <id>}`. **Who may call.** A read: the owner's session, or a delegate granted
+`chat_read` (403 `community.delegation_denied`). A write: the owner's own session, never
+a delegate (403 `community.delegate_may_not_author`), with the person's signer openable
+on this node (403 `community.author_signer_unavailable`). Before either, the owner gate:
+401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.invalid_session`, 403
+`auth.owner_gate.not_owner`, 403 `auth.owner_gate.node_unowned`, 503
+`auth.owner_gate.no_self_identity`, 503 `auth.owner_gate.store_unavailable`.
+
+| route | body | answers | refusals beyond the gate | client |
+|---|---|---|---|---|
+| `GET /v1/files/{attestation_id}/meta` | none | 200 `{attestation_id, community_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}`. The id may be the row or the first row of its chain; found in any room the person is in | 404 `files.not_found` (no room of theirs holds it, or the row is not a file); 503 `chat.store_unavailable`; 503 `chat.room_keys_unavailable` | called when a receipt opens, `FilesViewModel.openDetails` (`readFileMeta`); the receipt draws status, size, type, `sha256` and the date, and says "not sent" for a member the node left out |
+| `DELETE /v1/files/{attestation_id}` | none; no query is read | 200 `{withdrawn: <row>, status_attestation_id}`. The author's withdraw; the bytes are then removed as `withdraw_effect.file` says | 404 `files.not_found`; 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 404 `community.not_found`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502, a 503 or no answer is not known, and the list is read again | called (`withdrawFile`), behind the confirm |
+| `PUT /v1/files/{attestation_id}` (replace) | any | **501 `files.revision_awaits_persist`**, always, before the gate and the body are read | none other | **0.6: pending (CIRISServer, persist).** Not called, and not to be |
+| `POST /v1/files/{attestation_id}/rename` | any | **501 `files.revision_awaits_persist`**, always | none other | **0.6: pending (CIRISServer, persist).** Not called, and not to be |
+| `POST /v1/files/{attestation_id}/move` | any | **501 `files.revision_awaits_persist`**, always | none other | **0.6: pending (CIRISServer, persist).** Not called, and not to be |
+| `GET /v1/chat/{community_id}/files/{attestation_id}` | none | 200 `{attestation_id, community_id, name, format, size, sha256, data_base64}`: the bytes of a file row of that room | 404 `community.not_found` (not a member of that room); 404 `files.not_found`; 409 `files.bytes_not_held`; 410 `files.withdrawn`; and the byte refusals of the row above in §3.1 | not called, and not needed: `GET /v1/files/{id}` finds the row's room and answers through this same handler (`read_file_by_row` calls `download_file`), so the body and the refusals are the same |
+
+The server's own comment gives the reason for the three 501s: a `file:v1` row names its
+file once, and persist 62's room content has no rename or replace form for a file row.
+Whether and when it gets one is the server's and persist's to say (open question 11).
+
+The rows after the withdraw in §3.1 were read from the server source at eb88049b and not observed on a node. English for every id above is in en.json except `files.key_not_held` and `files.digest_mismatch` (open question 10).
 
 ## 4. Flow (how)
 
@@ -605,6 +759,12 @@ expect:
   text: {receipt_dimension: "did not send"}
 ```
 
+The receipt then reads the file's details: `state_files_details__loading`, then
+`state_files_details__populated` (or `__error` with `btn_files_details_retry`, or
+`__refused`), and it carries `txt_files_revision_unavailable.<id>`. There is no
+`btn_file_act_rename_<id>` and no `btn_file_act_move_<id>`. These steps are not in
+the flow file yet, and have not run on a node.
+
 **Family › Files**, in a household: `files_household` names it, and the list
 is that room's (`GET /v1/drive?cohort=family&room_id=<household>`).
 
@@ -631,6 +791,14 @@ gates the upload, a 404 leaves the built-in table with its reason), the family
 room (`FilesViewModelTest`: no room asks nothing; the room is on the line; an
 add goes there), and that every drive call reaches the node's socket while an
 agent at the api base sees none of it (`DriveWireTest`, two real sockets).
+
+**The receipt's details and the removed acts (2026-12-05): built, unit-tested, not
+run.** `FilesViewModelTest` pins the details read (loading, shown, refused by id with
+no retry, failed with a retry that asks again, and that an answer for a receipt that
+has closed or moved on is not drawn); `DriveV62Test` pins the `/meta` row's members;
+`DriveWireTest` pins that the call goes to the node. Rename and Move are gone from the
+receipt, the view model and the API. None of it has been compiled by its author or run
+on a node, on any platform.
 
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses are read from the 0.5 server source §3 cites. The 0.6 shapes in §3.1 were
@@ -677,19 +845,43 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
+- id: v62-key-not-held
+  card: 'on edition 2 a 409 files.key_not_held on open is the same named wait as 0.5''s drive.awaiting_key: the sheet says the key has not arrived and offers Check again'
+  code: 'FilesViewModel recognises only drive.awaiting_key, so a 0.6 key_not_held is a refusal drawn as an error with no sentence'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/*.kt
+  open_until: 'files\.key_not_held'
+- id: refusal-drawn-as-not-opened
+  card: 'a refusal by id (0.5 drive.not_fetched, drive.not_granted, drive.not_in_room; 0.6 files.withdrawn, files.bytes_not_held, files.not_found, files.digest_mismatch) is the `refused` state, in the node''s words, apart from a failed read; only drive.too_large_for_whole_read is file_too_large'
+  code: 'every refusal but too-large is OpenState.NotOpened, drawn under file_not_opened, the tag of a read with no answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
+  open_while: 'else -> OpenState\.NotOpened\(entry, e, e\.detail \?: entry\.detail\)'
 - id: second-add-loses-first
   card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
   code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
 - id: withdraw-wording
-  card: 'the withdraw confirm says that this node''s copy of the bytes is destroyed and that the file on the person''s own disk, outside CIRIS, is untouched'
+  card: 'the withdraw confirm says what the node does with the bytes, following withdraw_effect.file: on 0.6 they are removed from every holder but the author''s own node, which keeps its copy and shows it to no one; on 0.5 this node''s copy is deleted unless another live file uses the same bytes; and the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: '"files_withdraw_explain": "Withdraw \{name\}\? The others here will no longer see it\."'
 ```
 
 **Open questions.**
+
+10. **Two refusal ids with no English.** `files.key_not_held` and `files.digest_mismatch`
+    are sent by 0.6 and have no sentence in en.json. The first is a wait, the second is
+    a node fault. Owner: CIRISClient (the sentences), CIRISServer (the ids).
+
+11. **Rename, move and replace a file.** Eric's ruling (2026-12-05): file management is
+    critical. On the candidate (e06b8e71) the three routes answer 501
+    `files.revision_awaits_persist`, so nothing on the client can make them work.
+    Asked: which persist release gives a file row a revision form, and what the three
+    routes then take and answer. **Answered by CIRISServer, 2026-12-06:** no persist
+    release is planned for it. The three controls stay out of the receipt, which says
+    in one line that they are not available, and a rename is not to be emulated as an
+    upload and a withdraw (a new row is a different file to everyone who holds the old
+    one). Still open: when. Who decides: CIRISServer and CIRISPersist.
 
 1. **Two cards on one surface.** This card models `FilesScreen.kt` and leaves
    `FileCustodySheet.kt` to CSD-107. Who decides: CIRISClient (Eric), before CSD-107
@@ -707,10 +899,12 @@ commit that closes it.
 4. **What a body and a file together become on 0.6.** CIRISServer#922: a message
    with a body and a file loses the body. Owner: CIRISServer. It is the chat's
    (CSD-091) to draw, and named here because the file plane is where it lands.
-5. **Does a withdraw destroy the author's copy? Closed:** yes, on both lines
-   (CIRISServer: on 0.6 persist `cut_if_withdrawn`; on 0.5 the local copy is evicted
-   unless another live row binds the same bytes), so the withdraw is confirmed (CC
-   4.5.13, confirmed by CC). The sheet's wording is `withdraw-wording` in §6.
+5. **What a withdraw does to the bytes.** On 0.5 the local copy is evicted unless
+   another live row binds the same bytes. On 0.6 the node says
+   `withdraw_effect.file: bytes_removed_except_signer`: every holder but the signer
+   removes them, and the signer's own copy is kept and served to nobody. The withdraw
+   stays confirmed (owner's ruling); only the words follow the node. The sheet's
+   wording is `withdraw-wording` in §6.
 6. **The withdraw's confirm.** The room adds are closed and gated. A confirm that
    depends on a served value comes after the cut (CIRISConstitution, 2026-12-02);
    until then the file withdraw is confirmed in the model on every node, which

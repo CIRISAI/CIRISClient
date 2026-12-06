@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.calls
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.runCurrent
@@ -36,7 +37,8 @@ class CallSessionTest {
             refuse?.let { throw CallRefusal(it) }
             return answer
         }
-        override suspend fun leave(room: String) { left++ }
+        var leaveFails = false
+        override suspend fun leave(room: String) { left++; if (leaveFails) throw RuntimeException("timeout") }
         override suspend fun openFrames(room: String): CallSocket = socket
     }
 
@@ -102,6 +104,87 @@ class CallSessionTest {
         )
     }
 
+    /**
+     * Sign-off 2026-12-05 (F6): 0.6 says who left by their PERSON key while their
+     * media came from their node. The node's tile goes with them, not frozen in place.
+     */
+    @Test fun aPersonLeavingTakesTheirNodesTileWithThem() = runTest {
+        val t = FakeTransport(answer = CallJoinAnswer(
+            "c1", "s", 1, 244, null, listOf("alice-person", "me-person"),
+            inCall = InCallPeople("me-node", "me-person", listOf(InCallPerson("alice-person", listOf("alice-node"), true))),
+        ))
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = true); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Binary(frame("alice-node", CallFrames.CODEC_OPAQUE, 1)))
+        runCurrent()
+        assertTrue("alice-node" in assertIs<CallState.InCall>(s.state.value).attendees)
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"alice-person","stream_id":"a","left":"left"}"""))
+        runCurrent()
+        val call = assertIs<CallState.InCall>(s.state.value)
+        assertFalse("alice-node" in call.attendees, "the departed person's node is no longer a tile")
+        assertTrue(CallSession.tilesFor(call).none { it.member == "alice-node" || it.person == "alice-person" }, "no tile, not even a connecting one")
+        assertEquals(LeaveReason.LEFT, call.departed["alice-person"])
+    }
+
+    /**
+     * F7 (CIRISServer 2026-12-05): `in_call` sends `room_key` as who a person is, and
+     * `person` becomes their fed-ID, present only when the node knows it.
+     */
+    @Test fun inCallReadsTheRoomKeyAsWhoAndTheFedIdAsAName() {
+        val ic = InCallPeople.parse(kotlinx.serialization.json.Json.parseToJsonElement("""
+            {"me":{"node":"me-node","room_key":"me-room","person":"me-fed"},
+             "people":[{"room_key":"alice-room","person":"alice-fed","nodes":["alice-node"],"connected":true},
+                       {"room_key":"bob-room","nodes":[],"connected":false}]}
+        """).let { it as kotlinx.serialization.json.JsonObject })
+        assertTrue(ic.roomKeyed)
+        assertEquals("me-room", ic.mePerson)
+        assertEquals(listOf("alice-room", "bob-room"), ic.people.map { it.person })
+        assertEquals("alice-fed", ic.people[0].name)
+        assertNull(ic.people[1].name, "absent stays absent, never the room key")
+        assertEquals(mapOf("alice-room" to "alice-fed"), ic.names)
+        // The 2fa97a15 / 0.5 shape: no room_key, `person` is who, and no name is invented.
+        val old = InCallPeople.parse(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"me":{"node":"n","person":"p"},"people":[{"person":"alice","nodes":["a-node"],"connected":true}]}""",
+        ) as kotlinx.serialization.json.JsonObject)
+        assertFalse(old.roomKeyed)
+        assertEquals("alice", old.people.single().person)
+        assertNull(old.people.single().name)
+    }
+
+    @Test fun onARoomKeyedNodeEveryEventIsKeyedByMemberAndPersonOnlyNames() = runTest {
+        val t = FakeTransport(answer = CallJoinAnswer(
+            "c1", "s", 1, 244, null, listOf("alice-room", "me-room"),
+            inCall = InCallPeople("me-node", "me-room", listOf(
+                InCallPerson("alice-room", listOf("alice-node"), true, name = "alice-fed"),
+                InCallPerson("bob-room", emptyList(), false),
+            ), roomKeyed = true),
+        ))
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = true); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text(
+            """{"type":"ringing","members":[{"member":"bob-room","person":"bob-fed","state":"ringing"}]}""",
+        ))
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"declined","member":"bob-room","node":"bob-node","person":"bob-fed","reason":"declined"}"""))
+        t.socket.inbox.send(CallSocketMessage.Binary(frame("alice-node", CallFrames.CODEC_OPAQUE, 1)))
+        runCurrent()
+        var call = assertIs<CallState.InCall>(s.state.value)
+        assertEquals(mapOf("bob-room" to RungState.DECLINED), call.rung, "keyed by member, never by the fed-ID")
+        assertEquals("alice-fed", call.names["alice-room"])
+        assertEquals("bob-fed", call.names["bob-room"])
+        assertEquals(listOf("alice-room"), CallSession.tilesFor(call).map { it.person }, "a declined person is no tile")
+        // Alice leaves under her room key, with her fed-ID beside it.
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"alice-room","person":"alice-fed","stream_id":"a","left":"left"}"""))
+        runCurrent()
+        call = assertIs<CallState.InCall>(s.state.value)
+        assertTrue(CallSession.tilesFor(call).isEmpty(), "her node's tile went with her")
+        assertEquals(LeaveReason.LEFT, call.departed["alice-room"])
+        // She comes back: joined under her room key clears the departure.
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"alice-room","person":"alice-fed","stream_id":"b"}"""))
+        runCurrent()
+        call = assertIs<CallState.InCall>(s.state.value)
+        assertFalse("alice-room" in call.departed)
+    }
+
     /** The close reason tells "you were removed" from "you left". */
     @Test fun beingRemovedIsNotLeaving() = runTest {
         val t = FakeTransport()
@@ -109,6 +192,29 @@ class CallSessionTest {
         s.join(video = false); runCurrent()
         t.socket.inbox.send(CallSocketMessage.Closed("removed")); runCurrent()
         assertEquals(CallState.Left(LeaveReason.REMOVED), s.state.value)
+    }
+
+    /** The socket is closed first, so "you left" is true for what this device sends; only the node's record may lag. */
+    @Test fun aLeaveTheNodeDidNotAnswerIsLeftHereAndUnconfirmedThere() = runTest {
+        val t = FakeTransport().also { it.leaveFails = true }
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        s.leave(); runCurrent()
+        assertTrue(t.socket.closed)
+        assertIs<CallState.Left>(s.state.value)
+        assertTrue(s.leaveUnconfirmed.value)
+        assertFalse(s.publish(OutgoingFrame(0x04, Layer.BASE, ByteArray(10))), "nothing leaves after the leave")
+    }
+
+    /** An earlier leave's "not confirmed" belongs to that call: a new join clears it. */
+    @Test fun aNewJoinClearsAnEarlierUnconfirmedLeave() = runTest {
+        val t = FakeTransport().also { it.leaveFails = true }
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        s.leave(); runCurrent()
+        assertTrue(s.leaveUnconfirmed.value)
+        s.join(video = false); runCurrent()
+        assertFalse(s.leaveUnconfirmed.value, "a new call does not carry the last call's unconfirmed leave")
     }
 
     @Test fun leavingTellsTheNodeAndClosesTheSocket() = runTest {
@@ -296,6 +402,51 @@ class CallSessionTest {
                "attendees":["alice",{"member":"bob"},{"key_id":"carol"}],"legs":[]}""",
         ) as kotlinx.serialization.json.JsonObject
         assertEquals(listOf("alice", "bob", "carol"), CallJoinAnswer.parse(o).attendees)
+    }
+
+    /**
+     * live5 calls-2d (2026-12-06): B kept A's stopped share as a frozen picture. A stream the
+     * node says ended is over: it leaves `shares`, joins `endedStreams`, and a frame still in
+     * flight on it is not passed on to be drawn. A share's frames never swap the member's tile.
+     */
+    @Test fun anEndedShareIsGoneAndItsLateFramesAreNotDrawn() = runTest {
+        val t = FakeTransport()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = true); runCurrent()
+        val drawn = mutableListOf<ReceivedFrame>()
+        backgroundScope.launch { s.frames.collect { drawn += it } }; runCurrent()
+        val share = stream(7).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+        t.socket.inbox.send(CallSocketMessage.Binary(frame("alice", CallFrames.CODEC_OPAQUE, 1)))
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stream_added","member":"alice","stream_id":"$share","kind":"share"}"""))
+        t.socket.inbox.send(CallSocketMessage.Binary(frame("alice", CallFrames.CODEC_AV1_SVC, 7)))
+        runCurrent()
+        val during = assertIs<CallState.InCall>(s.state.value)
+        assertTrue(stream(1).contentEquals(during.attendees.getValue("alice").streamId), "the share's frames leave alice's own stream as it was")
+        assertTrue(during.attendees.getValue("alice").sendingAudio)
+        assertEquals(2, drawn.size)
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stream_ended","member":"alice","stream_id":"$share","ended":"ended","truncated":false}"""))
+        t.socket.inbox.send(CallSocketMessage.Binary(frame("alice", CallFrames.CODEC_AV1_SVC, 7)))
+        runCurrent()
+        val after = assertIs<CallState.InCall>(s.state.value)
+        assertTrue(after.shares.isEmpty())
+        assertEquals(setOf(share), after.endedStreams)
+        assertEquals(2, drawn.size, "a frame on an ended stream is not drawn")
+    }
+
+    /** A picture goes when its stream ends and when no frame reached it for STALE_MS. */
+    @Test fun picturesGoWhenTheirStreamEndsOrGoesQuiet() {
+        var now = 0L
+        val p = StreamPictures<String> { now }
+        p.put("aa", "cam"); p.put("bb", "screen")
+        p.end(listOf("bb"))
+        assertEquals(setOf("aa"), p.state.value.keys)
+        now = StreamPictures.STALE_MS - 1
+        p.prune()
+        assertEquals(setOf("aa"), p.state.value.keys, "not yet stale")
+        p.put("cc", "late")
+        now = StreamPictures.STALE_MS
+        p.prune()
+        assertEquals(setOf("cc"), p.state.value.keys, "aa had no frame for STALE_MS; cc did")
     }
 }
 

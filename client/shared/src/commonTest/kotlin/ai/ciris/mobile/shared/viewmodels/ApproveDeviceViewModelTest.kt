@@ -1,12 +1,13 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.DeviceRequestsApi
+import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.models.federation.ApproveDeviceResponse
-import ai.ciris.mobile.shared.models.federation.DenyDeviceResponse
-import ai.ciris.mobile.shared.models.federation.DeviceJoinRequest
-import ai.ciris.mobile.shared.models.federation.DeviceJoinRequests
-import ai.ciris.mobile.shared.models.federation.OpenDeviceRequestsResponse
+import ai.ciris.mobile.shared.models.federation.AddDeviceList
+import ai.ciris.mobile.shared.models.federation.AddDeviceRow
+import ai.ciris.mobile.shared.models.federation.CloseAddDeviceResponse
+import ai.ciris.mobile.shared.models.federation.ConfirmAddDeviceResponse
+import ai.ciris.mobile.shared.models.federation.DenyAddDeviceResponse
+import ai.ciris.mobile.shared.models.federation.OpenAddDeviceResponse
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -21,58 +22,67 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * **Add a device, on the device the person already has** (CSD-094; CIRISServer
- * v0.5.231 `src/add_device.rs:939-1100`).
+ * **Adding a device, on the device the person already has** (CSD-094), from the owner's routes
+ * (`/v1/self/add-device`, CIRISServer `e06b8e71`).
  *
- * The window gates NEW requests only: a request already held stays listed and
- * approvable after the window closes, until its own REQUEST_TTL (15 min from
- * arrival) runs out. Approve and deny each go through a confirm first.
+ * The window gates NEW codes only: a row already held stays decidable after it closes. Confirm goes through
+ * a sheet first; deny is one step. A failed read leaves no rows; a refused or unanswered decision keeps them.
  */
 class ApproveDeviceViewModelTest {
 
-    /** Every view model a test makes: stopped AND joined before Main is reset (see [stopViewModels]). */
     private val made = mutableListOf<ViewModel>()
     @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
-    private class OwnerNode : DeviceRequestsApi {
+    private class OwnerNode : AddDeviceOwnerApi {
         val calls = mutableListOf<String>()
-        var listing = DeviceJoinRequests()
-        var approveAnswer: (String) -> ApproveDeviceResponse = { ApproveDeviceResponse(approved = true, matchCode = "482913") }
-        var listAnswer: () -> DeviceJoinRequests = { listing }
+        var listing = AddDeviceList()
+        var listAnswer: () -> AddDeviceList = { listing }
+        var openAnswer: () -> Unit = {}
+        var closeAnswer: () -> Unit = {}
+        var confirmAnswer: (Long) -> Unit = {}
+        var denyAnswer: (Long) -> Unit = {}
 
-        override suspend fun open(seconds: Long?): OpenDeviceRequestsResponse {
+        override suspend fun open(seconds: Long?): OpenAddDeviceResponse {
             calls += "open:${seconds ?: "default"}"
-            listing = listing.copy(windowSecsLeft = seconds ?: 600)
-            return OpenDeviceRequestsResponse(open = true, seconds = seconds ?: 600)
+            openAnswer()
+            listing = listing.copy(open = true, windowSecsLeft = seconds ?: 600)
+            return OpenAddDeviceResponse(open = true, windowSecs = seconds ?: 600, code = "code-held-in-memory", qrPayload = "qr-held-in-memory")
         }
 
-        override suspend fun list(): DeviceJoinRequests {
+        override suspend fun list(): AddDeviceList {
             calls += "list"
             return listAnswer()
         }
 
-        override suspend fun approve(requestId: String): ApproveDeviceResponse {
-            calls += "approve:$requestId"
-            listing = listing.copy(requests = listing.requests.filterNot { it.requestId == requestId })
-            return approveAnswer(requestId)
+        override suspend fun close(): CloseAddDeviceResponse {
+            calls += "close"
+            closeAnswer()
+            listing = listing.copy(open = false, windowSecsLeft = null)
+            return CloseAddDeviceResponse(open = false)
         }
 
-        override suspend fun deny(requestId: String): DenyDeviceResponse {
-            calls += "deny:$requestId"
-            listing = listing.copy(requests = listing.requests.filterNot { it.requestId == requestId })
-            return DenyDeviceResponse(denied = true)
+        override suspend fun confirm(link: Long): ConfirmAddDeviceResponse {
+            calls += "confirm:$link"
+            confirmAnswer(link)
+            listing = listing.copy(requests = listing.requests.map { if (it.link == link) it.copy(state = "confirmed") else it })
+            return ConfirmAddDeviceResponse(confirmed = true, link = link)
+        }
+
+        override suspend fun deny(link: Long): DenyAddDeviceResponse {
+            calls += "deny:$link"
+            denyAnswer(link)
+            listing = listing.copy(requests = listing.requests.map { if (it.link == link) it.copy(state = "denied") else it })
+            return DenyAddDeviceResponse(denied = true, link = link)
         }
     }
 
-    private val phone = DeviceJoinRequest(
-        requestId = "req-1", label = "S23 Phone", deviceClass = "laptop", matchCode = "482913",
-        nodeKeyId = "ciris-node-b", requestedSecsAgo = 120,
-    )
+    private val held = AddDeviceRow(link = 7, digits = "482913", words = listOf("amber", "otter", "lantern"), shownSecsAgo = 20, state = "held")
 
     private var now = 1_000_000L
 
@@ -85,171 +95,313 @@ class ApproveDeviceViewModelTest {
             }
         }
 
+    private fun vm(node: OwnerNode) = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+
     @Test
-    fun openingTheWindowAsksTheNodeAndReReadsTheList() = runBlocking {
+    fun openingTheWindowHoldsTheCodeAndReReadsTheList(): Unit = runBlocking {
+        // csd-case: CSD-094 open_window=done
         val node = OwnerNode()
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+        val vm = vm(node)
 
         vm.open()
 
-        val s = vm.until("open") { it.windowSecsLeft == 600L }
+        val s = vm.until("open") { it.open && it.contactCode != null }
         assertEquals(listOf("open:default", "list"), node.calls)
-        assertTrue(s.windowWasOpen)
         assertEquals(600L, s.windowSecsLeftAt(now))
+        assertNotNull(s.qrPayload)
     }
 
     @Test
-    fun theListShowsEachRequestWithItsMatchCode() = runBlocking {
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 300) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+    fun aRefusedOpenKeepsTheListAndNamesTheId() = runBlocking {
+        // csd-case: CSD-094 open_window=refused
+        val node = OwnerNode().apply {
+            listing = AddDeviceList(requests = listOf(held))
+            openAnswer = { throw NodeRefusal(statusCode = 409, reasonId = "add_device.no_transport", detail = null) }
+        }
+        val vm = vm(node)
+        vm.refreshNow()
+
+        vm.open()
+
+        val s = vm.until("refusal") { it.refusal != null }
+        assertEquals("add_device.no_transport", s.refusal?.reasonId)
+        assertEquals(listOf(held), s.requests, "a refused decision keeps the list")
+        assertNull(s.contactCode)
+    }
+
+    @Test
+    fun anOpenWithNoAnswerIsNotARefusalAndTheListSettlesIt() = runBlocking {
+        // csd-case: CSD-094 open_window=failed
+        val node = OwnerNode().apply { openAnswer = { throw RuntimeException("timeout") } }
+        val vm = vm(node)
+
+        vm.open()
+
+        val s = vm.until("no answer") { it.outcome is DeviceRequestOutcome.NoAnswer }
+        assertNull(s.refusal)
+        assertEquals("open", (s.outcome as DeviceRequestOutcome.NoAnswer).act)
+        assertTrue("list" in node.calls, "the read settles whether it happened")
+    }
+
+    @Test
+    fun theListShowsEachCodeWithItsDigitsAndWords() = runBlocking {
+        // csd-case: CSD-094 requests=ok
+        // csd-case: CSD-094 requests.phase=held
+        val node = OwnerNode().apply { listing = AddDeviceList(open = true, windowSecsLeft = 300, requests = listOf(held)) }
+        val vm = vm(node)
 
         vm.refreshNow()
 
         val s = vm.state.value
-        assertEquals(listOf(phone), s.requests)
-        assertEquals("482913", s.requests.single().matchCode)
+        assertTrue(s.loaded)
+        assertEquals("482913", s.requests.single().digits)
+        assertEquals("amber otter lantern", s.requests.single().wordsText())
         assertEquals(300L, s.windowSecsLeftAt(now))
     }
 
     @Test
-    fun afterTheWindowClosesAHeldRequestIsStillListedAndApprovable() = runBlocking {
-        // The node clears window_secs_left once it closes (`sweep`), and keeps
-        // the request until REQUEST_TTL: the window gates NEW joins only.
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 5) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+    fun everyRowStateIsKeptAsTheNodeNamedIt() = runBlocking {
+        // csd-case: CSD-094 requests.phase=confirmed
+        // csd-case: CSD-094 requests.phase=awaiting_voice
+        // csd-case: CSD-094 requests.phase=seated
+        // csd-case: CSD-094 requests.phase=denied
+        // csd-case: CSD-094 requests.phase=expired
+        // csd-case: CSD-094 requests.phase=gone
+        // csd-case: CSD-094 requests.phase=failed
+        val states = listOf("confirmed", "awaiting_voice", "seated", "denied", "expired", "gone", "failed")
+        val rows = states.mapIndexed { i, st -> held.copy(link = 100L + i, state = st, reasonId = if (st == "failed") "add_device.owner_pen_unavailable" else null) }
+        val node = OwnerNode().apply { listing = AddDeviceList(requests = rows) }
+        val vm = vm(node)
+
+        vm.refreshNow()
+
+        assertEquals(states, vm.state.value.requests.map { it.state })
+        assertEquals("add_device.owner_pen_unavailable", vm.state.value.requests.last().reasonId)
+    }
+
+    @Test
+    fun afterTheWindowClosesAHeldCodeIsStillListedAndDecidable() = runBlocking {
+        val node = OwnerNode().apply { listing = AddDeviceList(open = true, windowSecsLeft = 5, requests = listOf(held)) }
+        val vm = vm(node)
         vm.refreshNow()
         now += 10_000
         assertNull(vm.state.value.windowSecsLeftAt(now), "the local countdown closes the window")
-        node.listing = DeviceJoinRequests(listOf(phone.copy(requestedSecsAgo = 130)), windowSecsLeft = null)
+        node.listing = AddDeviceList(open = false, windowSecsLeft = null, requests = listOf(held))
         vm.refreshNow()
 
-        val s = vm.state.value
-        assertNull(s.windowSecsLeft)
-        assertTrue(s.windowWasOpen, "a closed window offers Open again")
-        assertTrue(s.requestExpiresInSecs(s.requests.single(), now) > 0, "still inside its own 15 minutes")
-
-        vm.askApprove(s.requests.single())
+        vm.askApprove(vm.state.value.requests.single())
         vm.confirm()
 
-        vm.until("approved") { it.outcome != null }
-        assertTrue("approve:req-1" in node.calls, "approvable with the window closed")
+        vm.until("confirmed") { it.outcome is DeviceRequestOutcome.Confirmed }
+        assertTrue("confirm:7" in node.calls)
     }
 
     @Test
-    fun eachRequestCountsDownItsOwnFifteenMinutes() = runBlocking {
-        val old = phone.copy(requestId = "req-old", requestedSecsAgo = 890)
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone, old), windowSecsLeft = null) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
-        vm.refreshNow()
-        val s = vm.state.value
+    fun closingTheWindowKeepsTheRowsAndLetsGoOfTheCode() = runBlocking {
+        // csd-case: CSD-094 close_window=done
+        // csd-case: CSD-094 result=closed
+        val node = OwnerNode().apply { listing = AddDeviceList(requests = listOf(held)) }
+        val vm = vm(node)
+        vm.open()
+        vm.until("open") { it.contactCode != null }
 
-        assertEquals(15 * 60L - 120, s.requestExpiresInSecs(phone, now))
-        assertEquals(10L, s.requestExpiresInSecs(old, now))
-        // Ageing between polls, locally:
-        assertEquals(15 * 60L - 120 - 30, s.requestExpiresInSecs(phone, now + 30_000))
-        assertEquals(0L, s.requestExpiresInSecs(old, now + 30_000), "expired; never negative")
-        assertEquals("14:00", formatCountdown(840))
-        assertEquals("0:09", formatCountdown(9))
+        vm.close()
+
+        val s = vm.until("closed") { it.outcome == DeviceRequestOutcome.Closed && !it.open }
+        assertNull(s.contactCode, "the code is let go once the node says the window is closed")
+        assertEquals(listOf(held), s.requests)
     }
 
     @Test
-    fun approveGoesThroughTheConfirmAndNothingIsSentBeforeIt() = runBlocking {
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 300) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+    fun aRefusedCloseNamesTheIdAndAnUnansweredOneIsNotRefused() = runBlocking {
+        // csd-case: CSD-094 close_window=refused
+        // csd-case: CSD-094 close_window=failed
+        val node = OwnerNode().apply { closeAnswer = { throw NodeRefusal(statusCode = 403, reasonId = "auth.owner_gate.not_owner", detail = null) } }
+        val vm = vm(node)
+        vm.close()
+        assertEquals("auth.owner_gate.not_owner", vm.until("refused") { it.refusal != null }.refusal?.reasonId)
+
+        node.closeAnswer = { throw RuntimeException("dropped") }
+        vm.close()
+        val s = vm.until("no answer") { it.outcome is DeviceRequestOutcome.NoAnswer }
+        assertNull(s.refusal)
+    }
+
+    @Test
+    fun confirmingNeedsTheSheetAndSendsOneConfirm() = runBlocking {
+        // csd-case: CSD-094 result=confirmed
+        // csd-case: CSD-094 approve=done
+        val node = OwnerNode().apply { listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held)) }
+        val vm = vm(node)
         vm.refreshNow()
 
-        vm.askApprove(phone)
-        assertEquals(DeviceRequestConfirm(phone, approve = true), vm.state.value.confirming)
-        assertFalse(node.calls.any { it.startsWith("approve") }, "asking is not approving")
-
+        vm.askApprove(held)
+        assertEquals(held, vm.state.value.confirming?.row)
+        assertFalse(node.calls.any { it.startsWith("confirm") }, "nothing is sent until the sheet is confirmed")
         vm.confirm()
 
-        val s = vm.until("approved") { it.outcome != null && it.working == null }
-        val outcome = assertIs<DeviceRequestOutcome.Approved>(s.outcome)
-        assertEquals("S23 Phone", outcome.label)
-        assertEquals("482913", outcome.matchCode)
+        val s = vm.until("confirmed") { it.outcome is DeviceRequestOutcome.Confirmed }
+        assertEquals(1, node.calls.count { it == "confirm:7" })
         assertNull(s.confirming)
-        assertTrue(s.requests.isEmpty(), "a decided request leaves the list (the node frees its slot)")
+        assertEquals("confirmed", s.requests.single().state, "the row says where it stands, never 'added' here")
     }
 
     @Test
-    fun denyGoesThroughTheConfirmToo() = runBlocking {
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 300) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
-        vm.refreshNow()
-
-        vm.askDeny(phone)
-        assertEquals(DeviceRequestConfirm(phone, approve = false), vm.state.value.confirming)
-        vm.confirm()
-
-        val s = vm.until("denied") { it.outcome != null }
-        assertIs<DeviceRequestOutcome.Denied>(s.outcome)
-        assertTrue("deny:req-1" in node.calls)
-        assertFalse(node.calls.any { it.startsWith("approve") })
-    }
-
-    @Test
-    fun dismissingTheConfirmSendsNothing() = runBlocking {
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 300) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
-        vm.refreshNow()
-        vm.askApprove(phone)
-        vm.dismissConfirm()
-        vm.confirm()
+    fun aRowThatIsNotHeldCannotBeConfirmedOrDenied() = runBlocking {
+        val node = OwnerNode()
+        val vm = vm(node)
+        vm.askApprove(held.copy(state = "confirmed"))
+        vm.deny(held.copy(state = "seated"))
         assertNull(vm.state.value.confirming)
-        assertEquals(listOf("list"), node.calls)
+        assertTrue(node.calls.isEmpty())
     }
 
     @Test
-    fun aRefusalLandsById() = runBlocking {
-        val node = OwnerNode().apply {
-            listing = DeviceJoinRequests(listOf(phone), windowSecsLeft = 300)
-            approveAnswer = { throw NodeRefusal("add_device.request_unknown", "no such pending request", 404) }
-        }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
-        vm.refreshNow()
-        vm.askApprove(phone)
-        vm.confirm()
-        val s = vm.until("refused") { it.refusal != null && it.working == null }
-        assertEquals(DeviceRequestRefusal("add_device.request_unknown", "no such pending request", 404), s.refusal)
-        assertNull(s.outcome)
-    }
-
-    @Test
-    fun theRowShowsTheDeviceClassTheListSends() = runBlocking {
-        // fix/client-copy-0.5.232 (b3e05e27) sends the requesting HOST's class
-        // (`host_device_class()`): phone on mobile. v0.5.231 always sent laptop.
-        val fromPhone = phone.copy(deviceClass = "phone")
-        val node = OwnerNode().apply { listing = DeviceJoinRequests(listOf(fromPhone), windowSecsLeft = 300) }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
-        vm.refreshNow()
-        val req = vm.state.value.requests.single()
-        assertEquals("phone", req.deviceClass, "carried as sent, not assumed")
-        val words = mapOf(
-            "mobile.device_class_phone" to "Phone",
-            "mobile.device_class_laptop" to "Laptop",
-            "mobile.device_class_server" to "Server",
+    fun aRefusedConfirmNamesEveryIdAndKeepsTheList() = runBlocking {
+        // csd-case: CSD-094 approve=refused
+        // csd-case: CSD-094 result=refused
+        // csd-case: CSD-094 result=refused:add_device.request_unknown
+        // csd-case: CSD-094 result=refused:add_device.not_waiting
+        // csd-case: CSD-094 result=refused:add_device.delegated_session
+        // csd-case: CSD-094 result=refused:add_device.owner_pen_unavailable
+        // csd-case: CSD-094 result=refused:add_device.no_transport
+        // csd-case: CSD-094 result=refused:add_device.malformed_code
+        // csd-case: CSD-094 result=refused:auth.owner_gate.invalid_session
+        // csd-case: CSD-094 result=refused:auth.owner_gate.not_owner
+        // csd-case: CSD-094 result=refused:auth.owner_gate.node_unowned
+        val ids = listOf(
+            "add_device.request_unknown", "add_device.not_waiting", "add_device.delegated_session",
+            "add_device.owner_pen_unavailable", "add_device.no_transport", "add_device.malformed_code",
+            "auth.owner_gate.invalid_session", "auth.owner_gate.not_owner", "auth.owner_gate.node_unowned",
         )
-        assertEquals("Phone", deviceClassDisplay(req.deviceClass) { words.getValue(it) })
+        for (id in ids) {
+            val node = OwnerNode().apply {
+                listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held))
+                confirmAnswer = { throw NodeRefusal(statusCode = 409, reasonId = id, detail = null) }
+            }
+            val vm = vm(node)
+            vm.refreshNow()
+            vm.askApprove(held)
+            vm.confirm()
+            val s = vm.until("refused $id") { it.refusal != null && it.working == null }
+            assertEquals(id, s.refusal?.reasonId)
+            assertEquals(listOf(held.copy(state = "held")), s.requests.map { it.copy(state = "held") }, "the list is kept")
+        }
     }
 
     @Test
-    fun deviceClassWordsAndFallbacks() {
-        assertEquals("mobile.device_class_phone", deviceClassKey("phone"))
-        assertEquals("mobile.device_class_laptop", deviceClassKey(" Laptop "))
-        assertEquals("mobile.device_class_server", deviceClassKey("server"))
-        assertNull(deviceClassKey("tablet"), "no word for it: the screen shows the token, never a guess")
-        assertEquals("tablet", deviceClassDisplay("tablet") { error("no key for tablet") })
-        assertNull(deviceClassDisplay("  ") { error("blank asks for nothing") }, "a blank class shows no line")
-    }
-
-    @Test
-    fun aNodeOlderThan0_5_231SaysSoAndOffersNothing() = runBlocking {
-        val node = OwnerNode().apply { listAnswer = { throw NodeRefusal(null, null, 404) } }
-        val vm = ApproveDeviceViewModel(node, clock = { now }).also { made += it }
+    fun aConfirmWithNoAnswerIsNotRefusedAndTheListShowsWhereItStands() = runBlocking {
+        // csd-case: CSD-094 approve=failed
+        // csd-case: CSD-094 result=no_answer
+        val node = OwnerNode().apply {
+            listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held))
+            confirmAnswer = { throw RuntimeException("timeout") }
+        }
+        val vm = vm(node)
         vm.refreshNow()
+        vm.askApprove(held)
+        vm.confirm()
+
+        val s = vm.until("no answer") { it.outcome is DeviceRequestOutcome.NoAnswer }
+        assertNull(s.refusal)
+        assertTrue(node.calls.last() == "list", "re-read after the lost answer")
+    }
+
+    @Test
+    fun aBareStatusWithNoReasonIdIsNoAnswerNotARefusal() = runBlocking {
+        val node = OwnerNode().apply {
+            listing = AddDeviceList(requests = listOf(held))
+            denyAnswer = { throw NodeRefusal(statusCode = 404, reasonId = null, detail = null) }
+        }
+        val vm = vm(node)
+        vm.refreshNow()
+        vm.deny(held)
+        val s = vm.until("no answer") { it.outcome is DeviceRequestOutcome.NoAnswer }
+        assertNull(s.refusal)
+    }
+
+    @Test
+    fun denyIsOneStepAndWritesNoConfirm() = runBlocking {
+        // csd-case: CSD-094 result=denied
+        // csd-case: CSD-094 deny=done
+        val node = OwnerNode().apply { listing = AddDeviceList(requests = listOf(held)) }
+        val vm = vm(node)
+        vm.refreshNow()
+
+        vm.deny(held)
+
+        val s = vm.until("denied") { it.outcome is DeviceRequestOutcome.Denied }
+        assertNull(s.confirming)
+        assertEquals(listOf("list", "deny:7", "list"), node.calls)
+    }
+
+    @Test
+    fun aRefusedDenyNamesTheId(): Unit = runBlocking {
+        // csd-case: CSD-094 deny=refused
+        // csd-case: CSD-094 deny=failed
+        val node = OwnerNode().apply {
+            listing = AddDeviceList(requests = listOf(held))
+            denyAnswer = { throw NodeRefusal(statusCode = 404, reasonId = "add_device.request_unknown", detail = null) }
+        }
+        val vm = vm(node)
+        vm.refreshNow()
+        vm.deny(held)
+        assertEquals("add_device.request_unknown", vm.until("refused") { it.refusal != null }.refusal?.reasonId)
+
+        node.denyAnswer = { throw RuntimeException("dropped") }
+        vm.deny(held)
+        vm.until("no answer") { it.outcome is DeviceRequestOutcome.NoAnswer }
+    }
+
+    @Test
+    fun aFailedReadLeavesNoRowsAndNoWindowLine() = runBlocking {
+        // csd-case: CSD-094 requests=failed
+        // csd-case: CSD-094 requests.kind=listed
+        val node = OwnerNode().apply { listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held)) }
+        val vm = vm(node)
+        vm.refreshNow()
+        assertEquals(1, vm.state.value.requests.size)
+
+        node.listAnswer = { throw NodeRefusal(statusCode = 404, reasonId = null, detail = null) }
+        vm.refreshNow()
+
         val s = vm.state.value
-        assertTrue(s.nodeTooOld)
-        assertNull(s.refusal, "a version fact, not a refusal")
+        assertTrue(s.listFailed)
+        assertTrue(s.requests.isEmpty())
+        assertFalse(s.open)
+        assertNull(s.windowSecsLeftAt(now))
+    }
+
+    @Test
+    fun aRefusedReadIsDrawnByItsId() = runBlocking {
+        // csd-case: CSD-094 requests.kind=refused
+        val node = OwnerNode().apply { listAnswer = { throw NodeRefusal(statusCode = 403, reasonId = "auth.owner_gate.node_unowned", detail = null) } }
+        val vm = vm(node)
+        vm.refreshNow()
+        assertFalse(vm.state.value.listFailed)
+        assertEquals("auth.owner_gate.node_unowned", vm.state.value.listRefusal?.reasonId)
+    }
+
+    @Test
+    fun aPollKeepsTheRowsAndTheOpenSheetWhileTheHeldRowIsStillThere() = runBlocking {
+        val node = OwnerNode().apply { listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held)) }
+        val vm = vm(node)
+        vm.refreshNow()
+        vm.askApprove(held)
+        vm.refreshNow()
+        assertNotNull(vm.state.value.confirming)
+        node.listing = AddDeviceList(requests = listOf(held.copy(state = "expired")))
+        vm.refreshNow()
+        assertNull(vm.state.value.confirming, "a sheet for a row no longer held has nothing to confirm")
+    }
+
+    @Test
+    fun shownAgoIsTheNodesNumberAgedLocally(): Unit = runBlocking {
+        val node = OwnerNode().apply { listing = AddDeviceList(requests = listOf(held)) }
+        val vm = vm(node)
+        vm.refreshNow()
+        now += 30_000
+        assertEquals(50L, vm.state.value.shownSecsAgoAt(held, now))
+        assertIs<ApproveDeviceUiState>(vm.state.value)
     }
 }

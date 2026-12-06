@@ -140,14 +140,14 @@ delegations" about a read that never happened
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| live grants | `GET /v1/auth/device/grants` | CIRISServer | live (`src/auth/device_grant.rs:1356`, handler `:1211`) — `{grants: [{client_id, scope, attestation_id}]}`; `DelegationDto` keeps and shows `attestation_id`. There is no `expires_at` on the wire (the DTO's field is always null) although every edge carries `delegation_valid_until` = issue + `GRANT_TTL_SECS` (600 s, `:61`); the list cannot say when a grant lapses |
+| live grants | `GET /v1/auth/device/grants` | CIRISServer | 0.5.x: live; 0.6: pending (CIRISServer) (§3.1) (`src/auth/device_grant.rs:1356`, handler `:1211`) — `{grants: [{client_id, scope, attestation_id}]}`; `DelegationDto` keeps and shows `attestation_id`. There is no `expires_at` on the wire (the DTO's field is always null) although every edge carries `delegation_valid_until` = issue + `GRANT_TTL_SECS` (600 s, `:61`); the list cannot say when a grant lapses |
 | pick an existing fed-ID to delegate to | `GET /v1/contacts`, `GET /v1/federation/peers` | CIRISAgent front door / CIRISServer | live — reached through the Contacts picker (`btn_delegation_choose_identity` → `Screen.Contacts`, CSD-005), which owns both reads and returns the chosen key id here; this card does not call them itself |
-| offer a code | `POST /v1/auth/device/delegate` | CIRISServer | live (`:1351`) |
-| the device code itself | `POST /v1/auth/device/code` | CIRISServer | live (`:1350`) |
-| approve a code, with tighten-only constraints | `POST /v1/auth/device/approve` | CIRISServer | live (`:1353`) |
-| revoke | `POST /v1/auth/device/revoke` | CIRISServer | live (`:1357`, handler `:1247`) — signs a `withdraws` against each live `delegates_to(owner → client)` edge with the OWNER's key, permanent (`None` expiry); answers `{revoked, client_id}`. Behind a ConfirmSheet: who (the client id), what changes (it can no longer act for you; permanent), who signs (you, your identity key on this node) |
+| offer a code | `POST /v1/auth/device/delegate` | CIRISServer | 0.5.x: live; 0.6: pending (CIRISServer) (§3.1) (`:1351`) |
+| the device code itself | `POST /v1/auth/device/code` | CIRISServer | 0.5.x: live; 0.6: pending (CIRISServer) (§3.1) (`:1350`) |
+| approve a code, with tighten-only constraints | `POST /v1/auth/device/approve` | CIRISServer | 0.5.x: live; 0.6: pending (CIRISServer) (§3.1) (`:1353`) |
+| revoke | `POST /v1/auth/device/revoke` | CIRISServer | 0.5.x: live; 0.6: pending (CIRISServer) (§3.1) (`:1357`, handler `:1247`) — signs a `withdraws` against each live `delegates_to(owner → client)` edge with the OWNER's key, permanent (`None` expiry); answers `{revoked, client_id}`. Behind a ConfirmSheet: who (the client id), what changes (it can no longer act for you; permanent), who signs (you, your identity key on this node) |
 | the agent redeems the offered PIN | `POST /v1/auth/device/claim` | CIRISServer (`:1352`, handler `:750`) — **PUBLIC**, the PIN is the secret; consumes the grant | live, and **correctly not called by this client**: the AGENT calls it. The card's part is to show it — `delegate`'s response carries `claim_url: "/v1/auth/device/claim"` (`:732`) and the card renders it with the PIN (`CreateDelegationResponse.claimUrl`, `models/federation/Delegation.kt:42`; drawn at `DelegationsScreen.kt:617`) |
-| **refuse a pending code** | `POST /v1/auth/device/deny` | CIRISServer (`:1354`, handler `:1024`) — owner-gated (`require_owner`, `:1029`); body `{user_code}`, answers `{status: "denied", user_code}` or 404 | **called** — `denyDeviceCode` (`CIRISApiClient.kt`), `btn_delegation_deny` beside Approve: the owner's "no" to a code they do not want. Server gap, not ours: deny checks neither expiry nor status, so denying an ALREADY-APPROVED code flips the in-memory grant to Denied while its signed `delegates_to` edge stays live in `/grants`, and `approve` refuses only an Approved grant, so a denied code can still be approved |
+| **refuse a pending code** | `POST /v1/auth/device/deny` | CIRISServer (`:1354`, handler `:1024`) — owner-gated (`require_owner`, `:1029`); body `{user_code}`, answers `{status: "denied", user_code}` or 404 | 0.6: pending (CIRISServer) (§3.1). 0.5.x: **called** — `denyDeviceCode` (`CIRISApiClient.kt`), `btn_delegation_deny` beside Approve: the owner's "no" to a code they do not want. Server gap, not ours: deny checks neither expiry nor status, so denying an ALREADY-APPROVED code flips the in-memory grant to Denied while its signed `delegates_to` edge stays live in `/grants`, and `approve` refuses only an Approved grant, so a denied code can still be approved |
 | the device's poll leg | `POST /v1/auth/device/token` | CIRISServer (`:1355`, handler `:1059`) | live; RFC 8628 polling by the requesting device, not an owner act — no card |
 | the chain above a grant | — | CIRISServer | **missing**. The ask: does `GET /v1/auth/device/grants` carry the parent `delegates_to` and the depth? CC 4.1.1 caps it at 5 and CC 4.5 makes revocation cascade, so an owner who cannot see the chain cannot see what a revoke does. Blocks `building` for `text_delegation_chain`. |
 | (read, not shown) the pair-room invitations | `GET /v1/self/invites` | CIRISServer | **0.5.218, called by the shared `ContactsViewModel`** whose contact list the picker reaches; the picker renders no invitation (CSD-005 does). Cited here because this screen's view model makes the call |
@@ -159,6 +159,40 @@ are the other party's legs, and `deny` is the owner's "no".
 **`/v1/self/delegations` does not exist**: zero hits in CIRISServer `src/*.rs`
 and zero in CIRISAgent; the node's `/v1/self/*` routes are
 `nodes/{key_id}/release` and `occurrence/label` (`src/self_devices.rs:469, 473`).
+
+### 3.1 The 0.6 node
+
+**0.6: pending (CIRISServer)**, blocked on CIRISPersist#1296, for every
+`/v1/auth/device/*` route in the table above (`code`, `delegate`, `approve`,
+`deny`, `revoke`, `grants`, `claim`, `token`). The client picks by `edition` on
+`GET /v1/federation/conformance` (edition 2 = 0.6; no member = 0.5.x), never by
+version string (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt:47`, `offer()`;
+the edition is passed in at `client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt:1140`).
+
+* **Edition 2 and an unreadable edition send nothing** to `/v1/auth/device/*`:
+  list, offer, approve, refuse and revoke all return before any request
+  (`DelegationsViewModel.kt`, `offered()`, `:53`). The screen draws the
+  explainer and then one line, `txt_delegations_unavailable`, and nothing else:
+  `mobile.delegations_not_yet` ("not available on this node yet") on edition 2,
+  `mobile.delegations_edition_unread` ("could not be read") when the edition is
+  unknown (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt:253-267`). An unread edition is
+  not treated as 0.5.x and is not treated as 0.6: it offers nothing.
+* The list never says "no delegations" before the first read has answered
+  (`DelegationsViewModel.loaded`; the screen reads on `LaunchedEffect(offerState)`,
+  `DelegationsScreen.kt:133`), so a change of edition read does not leave a stale
+  empty sentence.
+* From the server's next 0.6 wheel every `/v1/auth/device/*` route answers
+  **501** with reason id `auth.delegation_unavailable`, and
+  `/v1/auth/attestation` and `/v1/auth/consent` answer **501**
+  `auth.attestation_unavailable`. Both are answered refusals, drawn by their own
+  English (`mobile.delegation_unavailable`, `mobile.attestation_unavailable`),
+  not as "Couldn't ...": `DelegationsViewModel.failure`, `:59-66`. This client
+  has no caller of `/v1/auth/attestation` or `/v1/auth/consent`; the key is
+  ready if one appears.
+* No 0.6 shape is written here for any of these routes, and none is to be
+  invented: the server has ruled none.
+
+On a 0.5.x node the screen is unchanged.
 
 ## 4. Flow (how)
 

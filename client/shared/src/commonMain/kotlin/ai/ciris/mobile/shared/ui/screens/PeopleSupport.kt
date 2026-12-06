@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.ceg.Dim
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
@@ -19,14 +21,22 @@ object PeopleTags {
     const val ADD_CARD = "card_contacts_add"
     const val ADD_KEY = "input_contacts_add_key"
     const val ADD_SUBMIT = "btn_contacts_add_submit"
+    const val ADD_SUBMIT_REASON = "txt_contacts_add_submit_reason"
     const val ADD_OPEN = "btn_contacts_add_open"
     const val ADD_REFUSAL = "contacts_add_refusal"
     const val ADD_OPEN_CHAT = "btn_contacts_add_open_chat"
     const val ADD_DISMISS = "btn_contacts_add_dismiss"
     const val REFRESH = "btn_contacts_refresh"
     const val BACK = "btn_contacts_back"
-    const val UNSUPPORTED = "contacts_unsupported"
     const val ERROR = "contacts_error"
+    /** Ask the list again, drawn in the error state of a read that failed (CSD-005 `list_retry`). */
+    const val LIST_RETRY = "btn_contacts_list_retry"
+    /** An add that got no answer. Never the refusal's tag: no answer is not a no (CSD-005 `add_not_known`). */
+    const val ADD_NOT_KNOWN = "txt_contacts_add_not_known"
+    /** The add answered `kind: node`: a device's code, not a person's (CSD-005 `add_answered`). */
+    const val ADD_DEVICE_CODE = "txt_contacts_add_device_code"
+    /** Under the name of a row that is a device and no person (CSD-005 `device`). */
+    fun device(keyId: String) = "txt_contacts_device.$keyId"
     const val LOADING = "contacts_loading"
     const val EMPTY = "contacts_empty"
     /** `freshly_emitted: false` — the person was already a contact (CSD-005). */
@@ -89,7 +99,6 @@ object PeopleTags {
     const val REMOVE_REMAINING = "contacts_remove_remaining"
     const val REMOVE_DONE = "contacts_remove_done"
     const val REMOVE_REFUSAL = "contacts_remove_refusal"
-    const val REMOVE_UNSUPPORTED = "contacts_remove_unsupported"
     const val REMOVE_DISMISS = "btn_contacts_remove_dismiss"
 
     // ── An invitation to talk (0.5.218, CIRISServer#706; CSD-005, CSD-091) ──
@@ -142,6 +151,33 @@ const val CONTACT_GRANT_CC = "CC 3.3.7"
  * and the receipt must not guess. A member the grant does carry but leaves
  * empty is likewise [Fact.NotSent].
  */
+/** What pressing a contact's row, or its chat chip, does (CSD-005). One answer for both, so they cannot differ. */
+enum class ContactPress { OPEN_CHAT, ACCEPT_INVITATION, NOTHING }
+
+/**
+ * A row with an invitation waiting opens the accept sheet, because opening the chat
+ * would accept it; a device's row has no one to chat with; every other row opens the chat.
+ */
+fun contactPress(invited: Boolean, deviceOnly: Boolean): ContactPress = when {
+    deviceOnly -> ContactPress.NOTHING
+    invited -> ContactPress.ACCEPT_INVITATION
+    else -> ContactPress.OPEN_CHAT
+}
+
+/**
+ * Does removing a contact sign a withdrawal of consent? Only a 0.5 node (edition 1)
+ * does. On 0.6 the node deletes its own records and signs nothing, and while the
+ * edition is unread the sheet fails closed: it names neither the consent nor the signer.
+ */
+fun removalWithdrawsConsent(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
+
+/**
+ * Does a grant-less contact row's receipt name the `consent:replication:v1` rule?
+ * Only on edition 1, where a contact IS that grant. On 0.6 a contact is a local
+ * entry signed by no one, and an unread edition does not claim a consent either.
+ */
+fun receiptNamesConsentRule(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
+
 fun contactReceipt(
     contact: Contact,
     attesterGloss: String,
@@ -151,6 +187,10 @@ fun contactReceipt(
     /** Remove (withdraw consent); null leaves the act off, e.g. while a removal runs. */
     removeLabel: String? = null,
     onRemove: (() -> Unit)? = null,
+    /** The node's edition: a grant-less row names the consent rule on edition 1 only. */
+    edition: NodeEdition = NodeEdition.EDITION_1,
+    /** What a contact kept on this node only IS (`mobile.receipt_contact_local`), drawn when [edition] is not 1. */
+    localDimension: String = "",
 ): Receipt {
     val g = contact.grant
     fun wire(v: String?, gloss: String? = null): Fact =
@@ -162,7 +202,9 @@ fun contactReceipt(
         attester = if (g == null) Fact.NotSent else wire(g.attestingKeyId, attesterGloss),
         scope = if (g == null) Fact.NotSent else wire(g.cohortScope),
         dimension = Dim.consentKind,
-        dimensionValue = if (g == null) Fact.ByRule(CONTACT_GRANT_DIMENSION, CONTACT_GRANT_CC) else wire(g.dimension),
+        dimensionValue = if (g != null) wire(g.dimension)
+        else if (receiptNamesConsentRule(edition)) Fact.ByRule(CONTACT_GRANT_DIMENSION, CONTACT_GRANT_CC)
+        else if (localDimension.isNotBlank()) Fact.Wire(localDimension) else Fact.NotSent,
         rule = if (g == null) Fact.NotSent else wire(g.consentPrefixes.filter { it.isNotBlank() }.joinToString(", ")),
         forAgent = if (g == null) null else wire(g.forKeyId),
         holders = null,
@@ -174,4 +216,48 @@ fun contactReceipt(
         },
         scopeNote = scopeNote,
     )
+}
+
+/** The one state the People list is in (CSD-005 §2.1, the `list` StateBlock). */
+enum class PeopleListState { IDLE, LOADING, ERROR, REFUSED, EMPTY, POPULATED }
+
+/**
+ * Which state the list draws, from what the node said ([read]), whether a read is out
+ * ([loading]) and whether there is a row to draw ([hasRows]: a contact or a held code).
+ *
+ * A failed read is [PeopleListState.ERROR] and a refusal [PeopleListState.REFUSED]; neither
+ * is ever [PeopleListState.EMPTY], which needs an answer. A bare 404 is a failed read
+ * ([ContactsRead.Failed]). One declared difference from the card stays (gap
+ * `list-kept-under-error`): a re-read over rows keeps them and draws no loading.
+ */
+fun peopleListState(read: ContactsRead, loading: Boolean, hasRows: Boolean): PeopleListState = when {
+    loading && !hasRows -> PeopleListState.LOADING
+    read is ContactsRead.Failed -> PeopleListState.ERROR
+    read is ContactsRead.Refused -> PeopleListState.REFUSED
+    read == ContactsRead.NotAsked -> PeopleListState.IDLE
+    hasRows -> PeopleListState.POPULATED
+    else -> PeopleListState.EMPTY
+}
+
+/**
+ * Whether the add card is drawn (CSD-005 `add_card`): the person opened it, or the node
+ * ANSWERED an empty list (the one list with exactly one useful next move), or the last
+ * add's line is still showing. A read that failed, was refused or is still out never
+ * opens it: nothing is known about the list then.
+ */
+fun addCardShown(open: Boolean, state: PeopleListState, searching: Boolean, addLineShowing: Boolean): Boolean =
+    open || (state == PeopleListState.EMPTY && !searching) || addLineShowing
+
+/** What the last add left on the card (CSD-005 `add_result`). */
+enum class AddResult { NONE, ANSWERED, REFUSED, FAILED }
+
+/**
+ * One value for the card's line. No answer ([notKnown]) is [AddResult.FAILED] and is
+ * never read as a refusal, whatever else is set.
+ */
+fun addResultOf(notKnown: Boolean, refused: Boolean, answered: Boolean): AddResult = when {
+    notKnown -> AddResult.FAILED
+    refused -> AddResult.REFUSED
+    answered -> AddResult.ANSWERED
+    else -> AddResult.NONE
 }

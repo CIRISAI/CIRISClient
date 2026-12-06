@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.NotIn06
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome
 import ai.ciris.mobile.shared.models.federation.CommunityPendingChange
@@ -43,19 +44,18 @@ import kotlinx.serialization.json.JsonObject
  * room that does not exist AND for one you are not in — deliberately the same
  * (`communities.rs::not_found`), so the screen says both, not either.
  */
+/** The contacts read behind the add-member picker: four states, so a failed read is not an empty list. */
+enum class InviteContactsRead { NOT_ASKED, LOADING, LOADED, FAILED }
+
 class CommunitiesViewModel(
     apiClient: CIRISApiClient,
     /** `community` or `affiliations` — this instance's tier, fixed for its life. */
     val tier: String,
-    /** Local community's rooms rather than this tier's others. Only the `community` tier has them. */
-    val local: Boolean = false,
-    /** The rooms this device founded as local, until the node carries that itself. */
-    val localMarks: LocalRoomMarks = LocalRoomMarks(),
     /** The node these routes live on. Node-owned: never the agent's base URL (CIRISAgent#1213). */
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
 ) : BaseFederationViewModel(apiClient) {
 
-    override val tag: String = "CommunitiesVM[$tier${if (local) ",local" else ""}]"
+    override val tag: String = "CommunitiesVM[$tier]"
 
     /** Advanced by [clearSessionState]; every publish after an await re-checks it (ContactsViewModel's rule). */
     private var sessionEpoch: Long = 0L
@@ -63,6 +63,10 @@ class CommunitiesViewModel(
     private val _rooms = MutableStateFlow<CommunityListRead>(CommunityListRead.NotAsked)
     /** Every room the node listed for the caller, BEFORE the tier filter; screens filter with [roomsFor]. */
     val rooms: StateFlow<CommunityListRead> = _rooms.asStateFlow()
+
+    private val _contactsRead = MutableStateFlow(InviteContactsRead.NOT_ASKED)
+    /** Where the contacts read stands, so the add card says why it lists nobody (CSD-102 section 3). */
+    val contactsRead: StateFlow<InviteContactsRead> = _contactsRead.asStateFlow()
 
     private val _contacts = MutableStateFlow<List<Contact>>(emptyList())
     /** Best effort, for names and the add-member picker. A failure here hides nothing the node said. */
@@ -109,6 +113,30 @@ class CommunitiesViewModel(
     /** Whether adding someone is inviting them on this node — answered by the invites route (CSD-106). */
     val inviteSupport: StateFlow<InviteSupport> = _inviteSupport.asStateFlow()
 
+    private val _edition = MutableStateFlow(ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)
+    /**
+     * Which mesh the node is on (`GET /v1/federation/conformance` -> `edition`), read on refresh.
+     * UNKNOWN until answered; a screen that gates on it fails closed.
+     */
+    val edition: StateFlow<ai.ciris.mobile.shared.models.capability.NodeEdition> = _edition.asStateFlow()
+
+    private val _notIn06 = MutableStateFlow<Set<String>>(emptySet())
+    /**
+     * The named 0.6 "not in this node" ids the node has answered (see [NotIn06]). A door whose id is here is
+     * not drawn again, whatever the edition read said.
+     */
+    val notIn06: StateFlow<Set<String>> = _notIn06.asStateFlow()
+
+    /** Tests only: set the edition the node reported. */
+    internal fun editionForTests(e: ai.ciris.mobile.shared.models.capability.NodeEdition) { _edition.value = e }
+
+    private val _roomPending = MutableStateFlow<Map<String, RoomPendingRead>>(emptyMap())
+    /**
+     * Edition 2: room id → its held widenings and removals (`GET /v1/chat/{room}/pending`), the 0.6 queue
+     * that `/v1/self/decisions` is on 0.5. Read beside the room's invitations.
+     */
+    val roomPending: StateFlow<Map<String, RoomPendingRead>> = _roomPending.asStateFlow()
+
     private val _myKeyId = MutableStateFlow<String?>(null)
     /**
      * The owner's person key (`GET /v1/setup/owned-nodes` → `owner`, the same
@@ -134,6 +162,10 @@ class CommunitiesViewModel(
      */
     val inviteNotice: StateFlow<String?> = _inviteNotice.asStateFlow()
 
+    private val _inviteCarryUntil = MutableStateFlow<String?>(null)
+    /** When the node said it stops carrying the invitation just sent (`carry_expires_at`, else `expires_at`); null when it said nothing. */
+    val inviteCarryUntil: StateFlow<String?> = _inviteCarryUntil.asStateFlow()
+
     // ── Reads ────────────────────────────────────────────────────────────────
 
     fun refresh() {
@@ -149,13 +181,31 @@ class CommunitiesViewModel(
             if (epoch != sessionEpoch) return@launch
             _rooms.value = next
         }
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) viewModelScope.launch {
+            val e = try { apiClient.getNodeCapabilities(nodeUrl()).edition } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
+            }
+            if (epoch == sessionEpoch) _edition.value = e
+        }
+        loadContacts(epoch)
+    }
+
+    /** Ask for the contacts again, from the add card's Try again. */
+    fun retryContacts() = loadContacts(sessionEpoch)
+
+    private fun loadContacts(epoch: Long) {
         viewModelScope.launch {
+            _contactsRead.value = InviteContactsRead.LOADING
             val list = try { apiClient.listContacts(nodeUrl()).contacts } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 PlatformLogger.i(tag, "[listContacts] names unavailable: ${e.message}")
                 null
             }
-            if (epoch != sessionEpoch || list == null) return@launch
+            if (epoch != sessionEpoch) return@launch
+            if (list == null) { _contactsRead.value = InviteContactsRead.FAILED; return@launch }
             _contacts.value = list
+            _contactsRead.value = InviteContactsRead.LOADED
         }
     }
 
@@ -195,10 +245,8 @@ class CommunitiesViewModel(
         act("create") {
             val room = apiClient.createCommunity(
                 name.trim(), tier, members, protocol,
-                cohortSubkind = if (local) CommunityRoom.SUBKIND_GEOGRAPHIC else null,
                 nodeUrl = nodeUrl(),
             )
-            if (local) localMarks.add(room.communityId)
             _applied.value = "create"
             refresh()
             select(room.communityId)
@@ -263,35 +311,113 @@ class CommunitiesViewModel(
      */
     fun invite(communityId: String, keyId: String) {
         act("invite") {
-            try {
+            val sent = try {
                 apiClient.inviteCommunityMember(communityId, keyId.trim(), null, nodeUrl())
             } catch (e: NodeRefusal) {
+                if (isNoAnswer(e)) loadInvites(communityId)
                 if (!isInviteRouteMissing(e)) throw e
                 _inviteSupport.value = InviteSupport.LEGACY
                 _invites.value = _invites.value + (communityId to GroupInvitesRead.NotOnThisNode)
                 throw NodeRefusal(INVITES_NOT_ON_THIS_NODE, e.detail, e.statusCode)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No answer (a timeout, a dropped connection): the invitation may have gone out.
+                loadInvites(communityId)
+                throw e
             }
             _inviteSupport.value = InviteSupport.INVITES
+            _inviteCarryUntil.value = sent.carryUntil
             _inviteNotice.value = NOTICE_INVITED
             loadInvites(communityId)
         }
     }
 
+    /** Bumped when an approval is sent, so a decisions read asked for earlier is discarded when it lands. */
+    private val decisionsGeneration = mutableMapOf<String, Int>()
+
     /** Read the node's decision queue for one room. A failure is its own state, never "nothing to decide". */
     fun loadDecisions(communityId: String) {
+        // Edition 1 reads the node's decision queue; edition 2 reads the room's own pending list; an
+        // unread edition asks nothing (it fails closed).
+        when (_edition.value) {
+            ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 -> { loadRoomPending(communityId); return }
+            ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 -> {}
+            else -> return
+        }
+        if (NotIn06.DECISIONS in _notIn06.value) return
         val epoch = sessionEpoch
+        val generation = decisionsGeneration[communityId] ?: 0
         viewModelScope.launch {
             if (_decisions.value[communityId] !is DecisionsRead.Loaded) {
                 _decisions.value = _decisions.value + (communityId to DecisionsRead.Loading)
             }
             val next = try {
                 DecisionsRead.Loaded(apiClient.listMyDecisions(communityId, nodeUrl()).decisions)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.w(tag, "[listMyDecisions] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                NotIn06.idOf(e)?.let { _notIn06.value = _notIn06.value + it }
                 DecisionsRead.of(e)
             }
             if (epoch != sessionEpoch) return@launch
+            // An answer asked for before the person approved still says "can approve": drop it.
+            if (generation != (decisionsGeneration[communityId] ?: 0)) return@launch
             _decisions.value = _decisions.value + (communityId to next)
+        }
+    }
+
+    /** Bumped when a voice is sent, so a pending read asked for earlier is discarded when it lands. */
+    private val pendingGeneration = mutableMapOf<String, Int>()
+
+    /** Edition 2: read one room's held widenings and removals. A failure is its own state, never "nothing waiting". */
+    fun loadRoomPending(communityId: String) {
+        val epoch = sessionEpoch
+        val generation = pendingGeneration[communityId] ?: 0
+        viewModelScope.launch {
+            if (_roomPending.value[communityId] !is RoomPendingRead.Loaded) {
+                _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
+            }
+            val next = try {
+                RoomPendingRead.Loaded(apiClient.listRoomPending(communityId, nodeUrl()).pending)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(tag, "[listRoomPending] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                RoomPendingRead.of(e)
+            }
+            if (epoch != sessionEpoch) return@launch
+            if (generation != (pendingGeneration[communityId] ?: 0)) return@launch
+            _roomPending.value = _roomPending.value + (communityId to next)
+        }
+    }
+
+    /**
+     * Edition 2: add this person's voice to a held widening ([row] is the pending row's id). The node
+     * signs it; `concluded` true means the person is seated. From the press on, what the list said
+     * before is stale whatever the answer: it is drawn as unread until it is read again.
+     */
+    fun voiceRoomPending(communityId: String, row: String) {
+        if (_edition.value != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+            PlatformLogger.w(tag, "[voiceRoomPending] not edition 2; nothing sent")
+            return
+        }
+        act("approve_seat") {
+            pendingGeneration[communityId] = (pendingGeneration[communityId] ?: 0) + 1
+            _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
+            try {
+                val out = apiClient.voiceRoomPending(communityId, row, nodeUrl())
+                if (out.concluded) {
+                    _inviteNotice.value = NOTICE_SEATED
+                    if (_selected.value == communityId) loadDetail(communityId)
+                    refresh()
+                } else {
+                    _inviteNotice.value = NOTICE_SEAT_AWAITING
+                }
+            } finally {
+                loadRoomPending(communityId)
+            }
         }
     }
 
@@ -302,24 +428,48 @@ class CommunitiesViewModel(
      * is a seat; 202 `awaiting_members` is a recorded answer, not a seat.
      */
     fun approveSeat(communityId: String, decisionId: String) {
+        // Edition 2 has no decision queue: the same approval is a voice on the room's pending row.
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) { voiceRoomPending(communityId, decisionId); return }
+        if (_edition.value != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 || NotIn06.DECISIONS in _notIn06.value) return
         act("approve_seat") {
-            val out = apiClient.answerDecision(decisionId, approve = true, nodeUrl = nodeUrl())
-            if (out.applied) {
-                _inviteNotice.value = NOTICE_SEATED
-                if (_selected.value == communityId) loadDetail(communityId)
-                refresh()
-            } else {
-                _inviteNotice.value = NOTICE_SEAT_AWAITING
+            // From the press on, what the queue said before is stale whatever the POST's
+            // outcome (a timeout may still have recorded the voice): draw it as unread (no
+            // Approve), drop any read in flight, and re-read when the call is over.
+            decisionsGeneration[communityId] = (decisionsGeneration[communityId] ?: 0) + 1
+            _decisions.value = _decisions.value + (communityId to DecisionsRead.Loading)
+            try {
+                val out = apiClient.answerDecision(decisionId, approve = true, nodeUrl = nodeUrl())
+                if (out.applied) {
+                    _inviteNotice.value = NOTICE_SEATED
+                    if (_selected.value == communityId) loadDetail(communityId)
+                    refresh()
+                } else {
+                    _inviteNotice.value = NOTICE_SEAT_AWAITING
+                }
+            } finally {
+                loadInvites(communityId)
+                loadDecisions(communityId)
             }
-            loadInvites(communityId)
-            loadDecisions(communityId)
         }
     }
 
     /** Withdraw an invitation nobody has answered. The node refuses anyone but its proposer. */
     fun withdrawInvite(communityId: String, proposalId: String) {
+        // 0.6.0 has no withdraw verb; nothing is sent there, or once the node has said so.
+        if (_edition.value != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 || NotIn06.INVITE_WITHDRAW in _notIn06.value) {
+            PlatformLogger.w(tag, "[withdraw] not served on this node; nothing sent")
+            return
+        }
         act("withdraw") {
-            apiClient.withdrawCommunityInvite(communityId, proposalId, nodeUrl())
+            try {
+                apiClient.withdrawCommunityInvite(communityId, proposalId, nodeUrl())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // re-read the invitations after a withdraw that got no answer
+                if (isNoAnswer(e)) loadInvites(communityId)
+                throw e
+            }
             _inviteNotice.value = NOTICE_WITHDRAWN
             loadInvites(communityId)
         }
@@ -330,11 +480,29 @@ class CommunitiesViewModel(
     fun removeMember(communityId: String, keyId: String) =
         governed("remove", communityId) { apiClient.removeCommunityMember(communityId, keyId, nodeUrl()) }
 
-    fun changeRole(communityId: String, keyId: String, role: String) =
+    fun changeRole(communityId: String, keyId: String, role: String) {
+        if (!governedServed("role")) return
         governed("role", communityId) { apiClient.changeCommunityRole(communityId, keyId, role.trim(), nodeUrl()) }
+    }
 
-    fun dissolve(communityId: String) =
+    fun dissolve(communityId: String) {
+        if (!governedServed("dissolve")) return
         governed("dissolve", communityId) { apiClient.dissolveCommunity(communityId, nodeUrl()) }
+    }
+
+    /**
+     * Role change, dissolve and the co-signing of a held change are not in 0.6.0 (they answer 501
+     * `community.changes_not_in_0_6`). They are sent on edition 1 only; on edition 2 the act says so and
+     * sends nothing, and an unread edition asks nothing.
+     */
+    private fun governedServed(op: String): Boolean {
+        if (governanceServed(_edition.value, _notIn06.value)) return true
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 || NotIn06.COMMUNITY_CHANGES in _notIn06.value) {
+            _refusal.value = CommunityActRefusal(op, NotIn06.COMMUNITY_CHANGES, null, 501, answered = true)
+        }
+        PlatformLogger.w(tag, "[$op] not served on this node; nothing sent")
+        return false
+    }
 
     /** Leave: always your own act, never held for a quorum. */
     fun leave(communityId: String) {
@@ -353,6 +521,7 @@ class CommunitiesViewModel(
      * to them — this node applies nothing.
      */
     fun cosign(communityId: String, envelopeText: String) {
+        if (!governedServed("cosign")) return
         val envelope = parseEnvelope(envelopeText)
         if (envelope == null) {
             _refusal.value = CommunityActRefusal("cosign", MALFORMED_PASTE, null)
@@ -378,9 +547,12 @@ class CommunitiesViewModel(
     }
 
     fun assemble(communityId: String) {
+        if (!governedServed("assemble")) return
         val p = _pending.value[communityId] ?: return
+        // A 0.6 node holds the removal itself; there is no envelope to assemble.
+        val envelope = p.changeEnvelope ?: return
         governed("assemble", communityId) {
-            apiClient.assembleCommunityChange(communityId, p.changeEnvelope, p.signatures, nodeUrl())
+            apiClient.assembleCommunityChange(communityId, envelope, p.signatures, nodeUrl())
         }
     }
 
@@ -429,11 +601,21 @@ class CommunitiesViewModel(
                 if (epoch != sessionEpoch) return@launch
                 // The node said its rooms hold two people: every full room on it stops offering Invite.
                 if (e.reasonId == TWO_PEOPLE_ONLY) _peopleLimit.value = TWO_PEOPLE
-                _refusal.value = CommunityActRefusal(op, e.reasonId, e.detail, e.statusCode)
+                NotIn06.idOf(e)?.let { _notIn06.value = _notIn06.value + it }
+                // A named "not in 0.6" 501 is the node's answer: nothing was done, and nothing is read again.
+                val named = NotIn06.idOf(e) != null
+                _refusal.value = CommunityActRefusal(op, e.reasonId, e.detail, e.statusCode, answered = e.statusCode < 500 || named)
+                // A 5xx is no answer: the write may have happened.
+                if (e.statusCode >= 500 && !named) { refresh(); _selected.value?.let { loadDetail(it) } }
                 PlatformLogger.w(tag, "[$op] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                _refusal.value = CommunityActRefusal(op, null, e.message ?: e::class.simpleName)
+                // No answer (a timeout, a dropped connection, an unreadable reply): not a refusal, and the
+                // write may have happened, so the room is read again.
+                _refusal.value = CommunityActRefusal(op, null, e.message ?: e::class.simpleName, answered = false)
+                refresh()
+                // The open room too: a role, a co-sign or an assembly may have changed it.
+                _selected.value?.let { loadDetail(it) }
                 PlatformLogger.e(tag, "[$op] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _busy.value = false
@@ -446,6 +628,7 @@ class CommunitiesViewModel(
         sessionEpoch += 1
         _rooms.value = CommunityListRead.NotAsked
         _contacts.value = emptyList()
+        _contactsRead.value = InviteContactsRead.NOT_ASKED
         _selected.value = null
         _detail.value = CommunityDetailRead.NotAsked
         _busy.value = false
@@ -455,9 +638,12 @@ class CommunitiesViewModel(
         _cosignature.value = null
         _invites.value = emptyMap()
         _decisions.value = emptyMap()
+        _roomPending.value = emptyMap()
+        _notIn06.value = emptySet()
         _inviteSupport.value = InviteSupport.UNKNOWN
         _inviteNotice.value = null
         _myKeyId.value = null
+        _edition.value = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
     }
 
     companion object {
@@ -531,18 +717,17 @@ class CommunitiesViewModel(
             rooms: List<CommunityRoom>,
             tier: String,
             includePairs: Boolean,
-            local: Boolean = false,
-            localMarks: Set<String> = emptySet(),
         ): List<CommunityRoom> =
-            rooms.filter { room ->
-                val isLocal = room.cohortSubkind == CommunityRoom.SUBKIND_GEOGRAPHIC || room.communityId in localMarks
-                room.tier == tier && (includePairs || !room.isPair) && isLocal == local
-            }
+            // A room is listed by its tier and whether it is a pair, nothing else: a room a node marks
+            // geographic is still a community room, so it is under Communities (CSD-102 section 1).
+            rooms.filter { room -> room.tier == tier && (includePairs || !room.isPair) }
                 .sortedWith(compareBy<CommunityRoom> { it.isPair }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
 
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
-            if (!room.isPair) null else contacts.firstOrNull { it.chatCommunityId == room.communityId }
+            if (!room.isPair) null
+            else contacts.firstOrNull { room.chatWith != null && it.keyId == room.chatWith }
+                ?: contacts.firstOrNull { it.chatCommunityId == room.communityId }
 
         /**
          * A member who joined after the room was founded: on the widening plane,
@@ -569,6 +754,10 @@ class CommunitiesViewModel(
         }
 
         /** An envelope from a paste: the whole pending body, or the envelope itself. */
+        /** Role change, dissolve and the held-change cards are drawn on edition 1 only, and not once the node said no. */
+        fun governanceServed(edition: ai.ciris.mobile.shared.models.capability.NodeEdition, notIn06: Set<String>): Boolean =
+            edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 && NotIn06.COMMUNITY_CHANGES !in notIn06
+
         fun parseEnvelope(text: String): JsonObject? {
             val obj = runCatching { lenient.parseToJsonElement(text.trim()) as? JsonObject }.getOrNull() ?: return null
             val inner = obj["change_envelope"] as? JsonObject
@@ -583,7 +772,10 @@ class CommunitiesViewModel(
 
         /** The pending envelope as the text a member sends to the others. */
         fun shareText(p: CommunityPendingChange): String =
-            sigJson.encodeToString(JsonObject.serializer(), p.changeEnvelope)
+            p.changeEnvelope?.let { sigJson.encodeToString(JsonObject.serializer(), it) } ?: ""
+
+        /** A pending change this app holds to be signed and assembled (a 0.5 envelope), not one the node holds. */
+        fun heldHere(p: CommunityPendingChange): Boolean = p.changeEnvelope != null
     }
 }
 
@@ -617,4 +809,6 @@ data class CommunityActRefusal(
     val reasonId: String?,
     val detail: String?,
     val statusCode: Int? = null,
+    /** False when the node gave no answer (timeout, 5xx, unreadable reply): not known, never a refusal. */
+    val answered: Boolean = true,
 )

@@ -69,8 +69,8 @@ fields:
 **A fact is one of three things, and the sheet says which.** The node SENT it
 (`Fact.Wire`); the constitution FIXES it for this kind of record so it is true
 without being sent (`Fact.ByRule`, with the section named under the value); or
-the node did not send it (`Fact.NotSent`: "This node did not send this." in the
-error tone). Never a guess, never blank, never reduced: all five rows render on
+the node did not send it (`Fact.NotSent`: "This was not provided.", en
+`ceg.envelope.not_sent`, in the error tone). Never a guess, never blank, never reduced: all five rows render on
 a phone as on a desktop.
 
 The five envelope members are `x_private:` because they are CC 2.1 envelope
@@ -82,7 +82,7 @@ members, not registry families — the same convention CSD-004 established for
 populated: {tag: sheet_receipt}
 empty:     {renders: "there is no empty receipt — a row without a claim has no hamburger, so the sheet never opens on nothing"}
 loading:   {renders: "the sheet does not load; it renders the facts the row already holds"}
-error:     {tag: receipt_rule, renders: "a NotSent fact renders 'This node did not send this.' in the error tone on its own row; the sheet itself does not fail"}
+error:     {tag: receipt_rule, renders: "a NotSent fact renders 'This was not provided.' in the error tone on its own row; the sheet itself does not fail"}
 ```
 
 ## 3. Contracts (who)
@@ -112,15 +112,16 @@ and `ui/screens/PeopleSupport.kt::contactReceipt` renders each fact from it —
 key `grant`, `null` when the node holds no readable receipt.
 
 **Which facts a binding may fix `ByRule`.** Only a
-fact the constitution or the route fixes for EVERY row of that kind. On a
-contact that is the dimension alone: a contact IS a `consent:replication:v1`
-grant (CC 3.3.7) and `GET /v1/contacts` serves nothing else. The scope is NOT
-one — a grant's `cohort_scope` is the consent audience the person chose
-(`peer.rs::add_contact`, default federation) — and neither is the attester:
-from ciris-server 0.5.211 the person, not the node, consents. So a grant-less
-row (a node older than 0.5.217, or `grant: null`) renders the attester, the
-scope and the rule as `NotSent`. A binding that wants a `ByRule` fact names the
-section that fixes it, as CSD-005 does for the dimension.
+fact the constitution or the route fixes for EVERY row of that kind. A binding
+that wants a `ByRule` fact names the section that fixes it.
+
+**A contact on 0.6 is the case with nothing signed.** A contact is an entry kept
+on this device, not a consent grant (CSD-005 §3.1), and `GET /v1/contacts`
+sends no `grant`. So the contact receipt's "What it is" reads "A contact kept on
+this device only. Nothing was signed." (en `mobile.receipt_contact_local`,
+`receipt_dimension`), and the attester, the scope and the rule each render
+`NotSent`: "This was not provided." The sheet names no consent and guesses no
+audience.
 
 **Where this template does NOT apply, and says so.** The Moderation card
 (CSD-065) files a `ModerationEvent` and gets back `{attestation_id, duty}`

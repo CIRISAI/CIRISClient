@@ -241,10 +241,11 @@ class ContactCodeViewModelTest {
     // ── Refusals ──────────────────────────────────────────────────────────
 
     @Test
-    fun aNodeWithoutTheRouteIsTooOldNotEmpty() {
+    fun aBare404IsAReadThatFailedNotAKindOfNode() {
+        // Every node serves the route, so a 404 with no reason id is "did not answer".
         val vm = vm(FakeContacts(codeError = { NodeRefusal(null, null, 404) }))
         vm.openContactCode()
-        assertEquals(ContactCodeState.NodeTooOld, vm.contactCode.value)
+        assertEquals(ContactCodeState.Failed(null, null), vm.contactCode.value)
     }
 
     @Test

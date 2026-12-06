@@ -76,7 +76,7 @@ steps:
       screen: HouseholdMembers
       visible: [household_members_list]
     expect:
-      count: {of: "invitation_pending_*", min: 1}
+      count: {of: "row_layer_family_pending.*", min: 1}
 
   - step_id: the_invitee_sees_it
     title: Signed in as the invitee, the household hub lists the invitation with Accept and Decline

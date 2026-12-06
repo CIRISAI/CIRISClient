@@ -1,0 +1,243 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-083",
+ "surface": "setup_without_ai",
+ "registry_draft": 4,
+ "distinct_states": 630,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "ai": {
+   "type": "enum",
+   "values": [
+    "with",
+    "without"
+   ],
+   "lives_while": null
+  },
+  "step": {
+   "type": "enum",
+   "values": [
+    "you",
+    "join",
+    "other",
+    "complete"
+   ],
+   "lives_while": null
+  },
+  "audience": {
+   "type": "enum",
+   "values": [
+    "federation",
+    "self"
+   ],
+   "lives_while": null
+  },
+  "traces": {
+   "type": "bool",
+   "lives_while": "disclosure = ok and disclosure.replication"
+  },
+  "traced": {
+   "type": "bool",
+   "lives_while": "disclosure = ok and disclosure.replication"
+  },
+  "scored": {
+   "type": "bool",
+   "lives_while": "disclosure = ok and disclosure.analyze_grant and traced and traces"
+  },
+  "band": {
+   "type": "enum",
+   "values": [
+    "none",
+    "adult",
+    "other"
+   ],
+   "lives_while": null
+  },
+  "steward": {
+   "type": "enum",
+   "values": [
+    "not_asked",
+    "requested",
+    "unavailable"
+   ],
+   "lives_while": "band = other"
+  },
+  "fedid": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "disclosure": {
+   "of": [],
+   "carries": {
+    "replication": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "analyze_grant": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {},
+ "writes": {},
+ "drawn": [
+  {
+   "id": "rail",
+   "primitive": "StepFlow",
+   "bound_to": null,
+   "per": "step",
+   "present": null,
+   "tags": {
+    "root": "step_setup_without_ai_rail.<step>"
+   }
+  },
+  {
+   "id": "age_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "band"
+   },
+   "per": null,
+   "present": "step = you",
+   "tags": {
+    "root": "opt_setup_without_ai_age_choice.other"
+   }
+  },
+  {
+   "id": "steward_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "steward"
+   },
+   "per": null,
+   "present": "step = you and band = other",
+   "tags": {
+    "root": "opt_setup_without_ai_steward_choice.unavailable"
+   }
+  },
+  {
+   "id": "ai_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "ai"
+   },
+   "per": null,
+   "present": "mode = agent and step = you",
+   "tags": {
+    "root": "opt_setup_without_ai_ai_choice.without"
+   }
+  },
+  {
+   "id": "consent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "disclosure"
+   },
+   "per": null,
+   "present": "step = join",
+   "tags": {
+    "root": "state_setup_without_ai_consent",
+    "loading": "state_setup_without_ai_consent__loading",
+    "error": "state_setup_without_ai_consent__error",
+    "empty": "state_setup_without_ai_consent__empty",
+    "populated": "state_setup_without_ai_consent__populated"
+   },
+   "states": {
+    "loading": "disclosure = pending",
+    "error": "disclosure = failed",
+    "empty": "disclosure = ok and not disclosure.replication",
+    "populated": "disclosure = ok and disclosure.replication"
+   }
+  },
+  {
+   "id": "announce_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and disclosure = ok",
+   "tags": {
+    "root": "txt_setup_without_ai_announce_cost"
+   }
+  },
+  {
+   "id": "announce_off_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and disclosure = ok",
+   "tags": {
+    "root": "txt_setup_without_ai_announce_off_cost"
+   }
+  },
+  {
+   "id": "announce_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "audience"
+   },
+   "per": null,
+   "present": "step = join and disclosure = ok",
+   "tags": {
+    "root": "opt_setup_without_ai_announce_choice.self"
+   }
+  },
+  {
+   "id": "trace",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "traces"
+   },
+   "per": null,
+   "present": "step = join and disclosure = ok and disclosure.replication",
+   "tags": {
+    "root": "opt_setup_without_ai_trace.true"
+   }
+  },
+  {
+   "id": "trace_unanswered",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "disclosure"
+   },
+   "per": null,
+   "present": "step = join and disclosure = ok and disclosure.replication and not traced",
+   "tags": {
+    "root": "txt_setup_without_ai_trace_unanswered"
+   }
+  },
+  {
+   "id": "scored_cost",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = join and disclosure = ok and disclosure.analyze_grant and traced and traces and scored",
+   "tags": {
+    "root": "txt_setup_without_ai_scored_cost"
+   }
+  },
+  {
+   "id": "scored_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "scored"
+   },
+   "per": null,
+   "present": "step = join and disclosure = ok and disclosure.analyze_grant and traced and traces",
+   "tags": {
+    "root": "opt_setup_without_ai_scored_choice.true"
+   }
+  }
+ ]
+}

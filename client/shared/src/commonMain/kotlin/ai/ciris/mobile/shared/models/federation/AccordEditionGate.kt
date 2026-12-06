@@ -16,8 +16,10 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
  * On [NodeEdition.EDITION_1] every act is offered exactly as before. On
  * [NodeEdition.EDITION_2] and on [NodeEdition.UNKNOWN] the retired acts are not
  * offered: an unknown node is not asked to do something only one edition admits.
- * Drill, announce and halt are on both editions; their v62 route shapes are
- * 0.6: pending (CIRISServer), so they stay wired to the 0.5.x routes until then.
+ * Halt and drill are offered on both editions, each with its own body (0.5.x:
+ * the invocation id and the holder's key; 0.6: `POST /v1/accord/halt` and `/drill`,
+ * the token label and `identity_ref`); a node whose edition is unknown is asked
+ * for neither. Announce is on edition 1 only (0.6: pending (CIRISServer)).
  */
 object AccordEditionGate {
     /** `[+ New]` ids that exist only on the earlier mesh. */
@@ -26,9 +28,13 @@ object AccordEditionGate {
         "rescrub_trust_root", "cosign_paste", "found_accord", "confer_duty",
     )
 
+    /** Holder acts whose v62 route is not served yet (0.6: pending (CIRISServer)). Halt and drill are served. */
+    val PENDING_ON_LATER_EDITIONS: Set<String> = setOf("announce")
+
     /** Whether `[+ New]` offers [id] on a node of [edition]. */
     fun offersNewAction(id: String, edition: NodeEdition): Boolean =
-        edition == NodeEdition.EDITION_1 || id !in RETIRED_NEW_ACTIONS
+        edition == NodeEdition.EDITION_1 ||
+            (edition == NodeEdition.EDITION_2 && id !in RETIRED_NEW_ACTIONS && id !in PENDING_ON_LATER_EDITIONS)
 
     /** The canonical rows' withdraw and supersede doors (deleted on v62). */
     fun offersCanonicalDoors(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1

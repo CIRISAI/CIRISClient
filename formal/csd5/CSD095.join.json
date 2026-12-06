@@ -1,0 +1,379 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-095",
+ "surface": "identity_management",
+ "registry_draft": 4,
+ "distinct_states": 572,
+ "context": [],
+ "locals": {
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "assent",
+    "object",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "answered": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "proposals": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted",
+      "unavailable"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    },
+    "pending": {
+     "type": "bool"
+    },
+    "mine": {
+     "type": "bool"
+    },
+    "objected": {
+     "type": "bool"
+    },
+    "history": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "proposals.kind = listed or not (proposals.any or proposals.history)",
+    "proposals.any or not (proposals.pending or proposals.mine or proposals.objected)",
+    "proposals.pending or not proposals.mine"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/roster/proposals"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "proposals = ok and proposals.kind = listed and proposals.any",
+  "open_change": "listed and proposals.pending",
+  "answerable": "open_change and not proposals.mine",
+  "signing": "assent = pending or object = pending",
+  "stopped": "proposals = ok and proposals.kind in [not_mounted, unavailable]"
+ },
+ "writes": {
+  "assent": {
+   "family": "objection:{state}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "assent_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_identity_management_assent_sheet",
+      "fact_1": "sheet_identity_management_assent_sheet__fact_1",
+      "fact_2": "sheet_identity_management_assent_sheet__fact_2",
+      "fact_3": "sheet_identity_management_assent_sheet__fact_3",
+      "note": "sheet_identity_management_assent_sheet__note",
+      "confirm": "sheet_identity_management_assent_sheet__confirm",
+      "cancel": "sheet_identity_management_assent_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "answerable",
+     "opened_by": [
+      {
+       "id": "roster_assent",
+       "present": "answerable",
+       "enabled": "not signing and not answered",
+       "per": "change",
+       "tags": {
+        "root": "btn_identity_management_roster_assent.<change>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/roster/proposals/{}/assent"
+   },
+   "in_flight": true
+  },
+  "object": {
+   "family": "objection:{state}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "object_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_identity_management_object_sheet",
+      "fact_1": "sheet_identity_management_object_sheet__fact_1",
+      "fact_2": "sheet_identity_management_object_sheet__fact_2",
+      "fact_3": "sheet_identity_management_object_sheet__fact_3",
+      "note": "sheet_identity_management_object_sheet__note",
+      "confirm": "sheet_identity_management_object_sheet__confirm",
+      "cancel": "sheet_identity_management_object_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "answerable",
+     "opened_by": [
+      {
+       "id": "roster_object",
+       "present": "answerable",
+       "enabled": "not signing and not answered",
+       "per": "change",
+       "tags": {
+        "root": "btn_identity_management_roster_object.<change>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/roster/proposals/{}/object"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "roster",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_identity_management_roster"
+   }
+  },
+  {
+   "id": "roster_list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_identity_management_roster_list",
+    "idle": "state_identity_management_roster_list__idle",
+    "loading": "state_identity_management_roster_list__loading",
+    "error": "state_identity_management_roster_list__error",
+    "refused": "state_identity_management_roster_list__refused",
+    "not_on_this_node": "state_identity_management_roster_list__not_on_this_node",
+    "empty": "state_identity_management_roster_list__empty",
+    "populated": "state_identity_management_roster_list__populated"
+   },
+   "states": {
+    "idle": "proposals = idle",
+    "loading": "proposals = pending",
+    "error": "proposals = failed",
+    "refused": "proposals = ok and proposals.kind = refused",
+    "not_on_this_node": "proposals = ok and proposals.kind in [not_mounted, unavailable]",
+    "empty": "proposals = ok and proposals.kind = listed and not proposals.any",
+    "populated": "listed"
+   }
+  },
+  {
+   "id": "roster_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "proposals = ok and proposals.kind = unavailable",
+   "tags": {
+    "root": "txt_identity_management_roster_unavailable"
+   }
+  },
+  {
+   "id": "roster_change",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "listed",
+   "tags": {
+    "root": "row_identity_management_roster_change.<change>"
+   }
+  },
+  {
+   "id": "roster_kind",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_roster_kind.<change>"
+   }
+  },
+  {
+   "id": "roster_signatures",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_roster_signatures.<change>"
+   }
+  },
+  {
+   "id": "roster_path",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_roster_path.<change>"
+   }
+  },
+  {
+   "id": "roster_objectors",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "listed and proposals.objected",
+   "tags": {
+    "root": "txt_identity_management_roster_objectors.<change>"
+   }
+  },
+  {
+   "id": "roster_own",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "open_change and proposals.mine",
+   "tags": {
+    "root": "txt_identity_management_roster_own.<change>"
+   }
+  },
+  {
+   "id": "roster_answered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "change",
+   "present": "answerable and answered",
+   "tags": {
+    "root": "txt_identity_management_roster_answered.<change>"
+   }
+  },
+  {
+   "id": "roster_already_answered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "change",
+   "present": "answerable and answered",
+   "tags": {
+    "root": "txt_identity_management_roster_already_answered.<change>"
+   }
+  },
+  {
+   "id": "roster_history",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "proposals = ok and proposals.history",
+   "tags": {
+    "root": "txt_identity_management_roster_history"
+   }
+  },
+  {
+   "id": "roster_settled",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "change",
+   "present": "proposals = ok and proposals.history",
+   "tags": {
+    "root": "txt_identity_management_roster_settled.<change>"
+   }
+  },
+  {
+   "id": "answer_outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result in [assent, object]",
+   "tags": {
+    "root": "txt_identity_management_answer_outcome"
+   }
+  },
+  {
+   "id": "answer_receipt",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result in [assent, object]",
+   "tags": {
+    "root": "txt_identity_management_answer_receipt"
+   }
+  },
+  {
+   "id": "answer_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result = refused",
+   "tags": {
+    "root": "txt_identity_management_answer_refusal"
+   }
+  },
+  {
+   "id": "answer_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result = unknown",
+   "tags": {
+    "root": "txt_identity_management_answer_unknown"
+   }
+  }
+ ]
+}

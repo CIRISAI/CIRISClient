@@ -3,7 +3,12 @@ package ai.ciris.mobile.shared.ui.screens.files
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.drive.CopiesLine
+import ai.ciris.mobile.shared.models.drive.CustodyAnswer
 import ai.ciris.mobile.shared.models.drive.CustodyDevice
+import ai.ciris.mobile.shared.models.drive.FileCustodyV62
+import ai.ciris.mobile.shared.models.drive.ReportState
+import ai.ciris.mobile.shared.models.drive.ReportingDevice
+import ai.ciris.mobile.shared.models.drive.reportState
 import ai.ciris.mobile.shared.models.drive.CustodySummary
 import ai.ciris.mobile.shared.models.drive.FileCustody
 import ai.ciris.mobile.shared.models.drive.Holds
@@ -60,7 +65,6 @@ object CustodyTags {
     const val CARD = "card_file_custody"
     const val LOADING = "custody_loading"
     const val ERROR = "custody_error"
-    const val TOO_OLD = "custody_node_too_old"
     const val AWAITING_KEY = "custody_awaiting_key"
     const val CHECK_AGAIN = "btn_custody_check_again"
     const val EMPTY = "custody_empty"
@@ -73,15 +77,22 @@ object CustodyTags {
     const val AUTHOR = "custody_author"
     const val OTHER_KEYS = "custody_receipts_other_keys"
     const val CLOSE = "btn_custody_close"
+    const val V62_EMPTY = "state_custody_v62_empty"
+    const val V62_SUMMARY = "txt_custody_v62_summary"
+    const val V62_FOOT = "txt_custody_v62_footnote"
+    fun v62Device(key: String) = "row_custody_v62_device_$key"
+    fun v62State(key: String) = "txt_custody_v62_state_$key"
+    fun v62Reported(key: String) = "txt_custody_v62_reported_$key"
     fun device(key: String) = "row_custody_device_$key"
     fun holds(key: String) = "custody_holds_$key"
     fun canOpen(key: String) = "custody_can_open_$key"
     fun reported(key: String) = "custody_reported_$key"
-    fun copy(key: String) = "btn_custody_copy_$key"
-    fun remove(key: String) = "btn_custody_remove_$key"
-    /** A `why[]` entry, by its reason id (`custody.inline_no_receipt` → `custody_why_custody_inline_no_receipt`), else its position. */
-    fun why(reasonId: String?, i: Int) = "custody_why_" + (reasonId?.replace('.', '_') ?: "$i")
-    fun whyDetail(reasonId: String?, i: Int) = why(reasonId, i) + "_detail"
+    fun copy(key: String) = "txt_custody_copy_$key"
+    fun remove(key: String) = "txt_custody_remove_$key"
+    /** A `why[]` entry, by its reason id (`custody.inline_no_receipt` → `txt_files_why.custody_inline_no_receipt`), else its position. */
+    fun whyKey(reasonId: String?, i: Int): String = reasonId?.replace('.', '_') ?: "$i"
+    fun why(key: String) = "txt_files_why.$key"
+    fun whyDetail(key: String) = "txt_files_why_detail.$key"
 
     /** The entry: a receipt act on a drive or notes row. */
     fun whereAct(attestationId: String) = "btn_receipt_act_where_$attestationId"
@@ -93,10 +104,10 @@ object CustodyTags {
  * reappear over Notes.
  */
 @Composable
-fun FileCustodyHost(custody: FileCustodyViewModel, nodeVersion: String?) {
+fun FileCustodyHost(custody: FileCustodyViewModel) {
     val state by custody.state.collectAsState()
     DisposableEffect(custody) { onDispose { custody.close() } }
-    FileCustodySheet(state, nodeVersion, onDismiss = { custody.close() }, onCheckAgain = { custody.checkAgain() })
+    FileCustodySheet(state, onDismiss = { custody.close() }, onCheckAgain = { custody.checkAgain() })
 }
 
 /** A device's tag key: its key id, or its position when the node sent none. */
@@ -114,7 +125,7 @@ internal fun custodyDeviceKey(device: CustodyDevice, index: Int): String = devic
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FileCustodySheet(state: CustodyState, nodeVersion: String?, onDismiss: () -> Unit, onCheckAgain: () -> Unit = {}) {
+fun FileCustodySheet(state: CustodyState, onDismiss: () -> Unit, onCheckAgain: () -> Unit = {}) {
     if (state is CustodyState.Closed) return
     val t = CirisTheme.tokens
     ModalBottomSheet(
@@ -132,20 +143,19 @@ fun FileCustodySheet(state: CustodyState, nodeVersion: String?, onDismiss: () ->
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .navigationBarsPadding(),
         ) {
-            FileCustodyCard(state, nodeVersion, onDismiss, onCheckAgain)
+            FileCustodyCard(state, onDismiss, onCheckAgain)
         }
     }
 }
 
 @Composable
-private fun FileCustodyCard(state: CustodyState, nodeVersion: String?, onDismiss: () -> Unit, onCheckAgain: () -> Unit) {
+private fun FileCustodyCard(state: CustodyState, onDismiss: () -> Unit, onCheckAgain: () -> Unit) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val target: CustodyTarget = when (state) {
         CustodyState.Closed -> return
         is CustodyState.Loading -> state.target
         is CustodyState.Ready -> state.target
-        is CustodyState.NodeTooOld -> state.target
         is CustodyState.Failed -> state.target
         is CustodyState.AwaitingKey -> state.target
     }
@@ -159,15 +169,6 @@ private fun FileCustodyCard(state: CustodyState, nodeVersion: String?, onDismiss
         when (state) {
             CustodyState.Closed -> Unit
             is CustodyState.Loading -> StateBlock(ListState.Loading, tag = CustodyTags.LOADING, inline = true)
-            is CustodyState.NodeTooOld -> StateBlock(
-                ListState.Error(
-                    title = localizedString("mobile.files_custody_error"),
-                    body = if (nodeVersion != null) localizedString("mobile.files_custody_node_too_old_versioned", "version", nodeVersion)
-                    else localizedString("mobile.files_custody_node_too_old"),
-                ),
-                tag = CustodyTags.TOO_OLD,
-                inline = true,
-            )
             is CustodyState.Failed -> StateBlock(
                 ListState.Error(
                     title = localizedString("mobile.files_custody_error"),
@@ -191,7 +192,10 @@ private fun FileCustodyCard(state: CustodyState, nodeVersion: String?, onDismiss
                     )
                 },
             )
-            is CustodyState.Ready -> Populated(state.custody)
+            is CustodyState.Ready -> when (val answer = state.custody) {
+                is CustodyAnswer.V5 -> Populated(answer.custody)
+                is CustodyAnswer.V62 -> PopulatedV62(answer.custody)
+            }
         }
         Spacer(Modifier.height(8.dp))
         CirisTextButton(localizedString("common_close"), tag = CustodyTags.CLOSE, onClick = onDismiss)
@@ -284,8 +288,9 @@ private fun Populated(c: FileCustody) {
         val key = entry.reasonId?.let(::custodyWhyKey)
         val localized = key?.let { localizedString(it) }
         val lines = custodyWhyLines(entry) { k -> if (k == key && localized != null) localized else k }
-        Footnote(lines.headline, CustodyTags.why(entry.reasonId, i))
-        lines.smallPrint?.let { SmallPrint(it, CustodyTags.whyDetail(entry.reasonId, i)) }
+        val whyKey = CustodyTags.whyKey(entry.reasonId, i)
+        Footnote(lines.headline, CustodyTags.why(whyKey))
+        lines.smallPrint?.let { SmallPrint(it, CustodyTags.whyDetail(whyKey)) }
     }
     if (!custodyWhyHas(c, WHY_RECEIPT_IS_DELIVERY)) {
         Footnote(localizedString("mobile.files_custody_footnote_receipts"), CustodyTags.FOOT_RECEIPTS)
@@ -294,6 +299,55 @@ private fun Populated(c: FileCustody) {
         Footnote(localizedString("mobile.files_custody_footnote_receipts_unsupported"), CustodyTags.FOOT_UNSUPPORTED)
     }
     Footnote(localizedString("mobile.files_custody_footnote_remove"), CustodyTags.FOOT_REMOVE)
+}
+
+/**
+ * The 0.6 answer (CSD-107 §3.1): what devices REPORTED about the file. Not the
+ * 0.5 "your devices" list, so none of its rows (author, held here, copies,
+ * can-open, why, copy/remove) is drawn.
+ */
+@Composable
+private fun PopulatedV62(c: FileCustodyV62) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    if (c.devices.isEmpty()) {
+        StateBlock(ListState.Empty(localizedString("mobile.files_custody_v62_none_reported"), glyph = GlyphName.DEVICES), tag = CustodyTags.V62_EMPTY, inline = true)
+    } else {
+        val sentence = c.copiesHere?.let { localizedString("mobile.files_custody_v62_summary", "n", it.toString()) }
+            ?: localizedString("ceg.envelope.not_sent")
+        Text(
+            sentence, style = type.body, color = if (c.copiesHere == null) t.danger else t.ink,
+            modifier = Modifier.testable(CustodyTags.V62_SUMMARY, sentence),
+        )
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            c.devices.forEachIndexed { i, d -> ReportRowV62(d, d.deviceKeyId ?: "idx$i") }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Footnote(localizedString("mobile.files_custody_v62_footnote"), CustodyTags.V62_FOOT)
+}
+
+@Composable
+private fun ReportRowV62(device: ReportingDevice, key: String) {
+    val state = reportState(device)
+    val stateText = when (state) {
+        ReportState.HERE -> localizedString("mobile.files_custody_v62_state_here")
+        ReportState.NONE -> localizedString("mobile.files_custody_v62_state_none")
+        ReportState.STALE -> localizedString("mobile.files_custody_v62_state_stale")
+        ReportState.UNKNOWN -> localizedString("mobile.files_custody_v62_state_unknown")
+    }
+    val reported = device.at?.let {
+        localizedString("mobile.files_custody_reported_at", "at", it.take(16).replace('T', ' '))
+    }
+    ItemRow(
+        glyph = GlyphName.DEVICES,
+        title = device.deviceKeyId?.let { shortKey(it) } ?: localizedString("mobile.files_custody_unnamed_device"),
+        tag = CustodyTags.v62Device(key),
+        flags = listOf(
+            RowFlag(stateText, tag = CustodyTags.v62State(key), tone = if (state == ReportState.HERE || state == ReportState.NONE) Tone.INK else Tone.DIM),
+        ) + listOfNotNull(reported?.let { RowFlag(it, tag = CustodyTags.v62Reported(key), tone = Tone.DIM) }),
+    )
 }
 
 /** A node detail under its localized reason: mono, small, verbatim. */

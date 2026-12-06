@@ -91,6 +91,25 @@ data class Contact(
      * not [projectionMissing].
      */
     val kind: String? = null,
+    /** 0.6: the node this record is for. One record per node a code named. */
+    val node: String? = null,
+    /** 0.6: the person's identity, the row's `key_id` when it has one. */
+    val identity: String? = null,
+    /** 0.6: when the record was written (RFC 3339), as the node said it. */
+    @SerialName("recorded_at")
+    val recordedAt: String? = null,
+    /**
+     * Not on the wire. Set by [mergeContactsByKey] when several 0.6 records of
+     * one `key_id` became this row: every node they named, in list order.
+     */
+    @Transient
+    val nodes: List<String> = emptyList(),
+    /** Not on the wire. Every distinct `kind` the merged records carried (more than one means they disagreed). */
+    @Transient
+    val kinds: List<String> = emptyList(),
+    /** Not on the wire. Every distinct `recorded_at` the merged records carried. */
+    @Transient
+    val recordedAts: List<String> = emptyList(),
 ) {
     /** [reach] as a state; a word this client does not know reads as [ContactReach.WAITING_TO_REACH] (CSD-005). */
     val reachState: ContactReach? get() = reach?.let { ContactReach.of(it) }
@@ -110,6 +129,69 @@ data class Contact(
      * than hidden, because the grant is real and only the human can retract it.
      */
     val projectionMissing: Boolean get() = kind == null && pubkeyEd25519Base64.isNullOrBlank()
+
+    /**
+     * Every record of this row is `kind: node`: a device this node can dial, and no
+     * person (CSD-005 §3.1). There is no one to chat with, so the row says so and
+     * draws no Open chat. A row with any `user` record, or with no kind at all, is not one.
+     */
+    val deviceOnly: Boolean
+        get() = kinds.ifEmpty { listOfNotNull(kind) }.let { all -> all.isNotEmpty() && all.all { it == KIND_NODE } }
+
+    companion object {
+        const val KIND_NODE = "node"
+    }
+}
+
+/**
+ * One person is one row (CSD-005, gap `dup-rows-0-6`). A 0.6 node answers one
+ * record per node a code named, each with the person's identity as `key_id`;
+ * this folds the records of one `key_id` into the first, in list order.
+ *
+ * Nothing is dropped. The nodes, kinds and recorded-at times of every record
+ * are kept as lists ([Contact.nodes], [Contact.kinds], [Contact.recordedAts]),
+ * so a field the records disagree on keeps both values. Every other member
+ * takes the first record's value that is present; a flag the node sent true on
+ * any record stays true. A list with no repeated key comes back unchanged.
+ */
+fun mergeContactsByKey(rows: List<Contact>): List<Contact> {
+    if (rows.map { it.keyId }.toSet().size == rows.size) return rows
+    val out = LinkedHashMap<String, Contact>()
+    for (r in rows) {
+        val have = out[r.keyId]
+        val node = listOfNotNull(r.node)
+        if (have == null) {
+            out[r.keyId] = r.copy(
+                nodes = (r.nodes + node).distinct(),
+                kinds = (r.kinds + listOfNotNull(r.kind)).distinct(),
+                recordedAts = (r.recordedAts + listOfNotNull(r.recordedAt)).distinct(),
+            )
+        } else {
+            out[r.keyId] = have.copy(
+                nodes = (have.nodes + r.nodes + node).distinct(),
+                kinds = (have.kinds + r.kinds + listOfNotNull(r.kind)).distinct(),
+                recordedAts = (have.recordedAts + r.recordedAts + listOfNotNull(r.recordedAt)).distinct(),
+                pubkeyEd25519Base64 = have.pubkeyEd25519Base64 ?: r.pubkeyEd25519Base64,
+                pubkeyMlDsa65Base64 = have.pubkeyMlDsa65Base64 ?: r.pubkeyMlDsa65Base64,
+                canonical = have.canonical || r.canonical,
+                firstSeen = have.firstSeen ?: r.firstSeen,
+                appearance = have.appearance ?: r.appearance,
+                aliasOverride = have.aliasOverride ?: r.aliasOverride,
+                notes = have.notes ?: r.notes,
+                lastSeen = have.lastSeen ?: r.lastSeen,
+                mutual = have.mutual ?: r.mutual,
+                chatCommunityId = have.chatCommunityId.ifBlank { r.chatCommunityId },
+                chatStarted = have.chatStarted || r.chatStarted,
+                occurrenceKeyIds = (have.occurrenceKeyIds + r.occurrenceKeyIds).distinct(),
+                grant = have.grant ?: r.grant,
+                reach = have.reach ?: r.reach,
+                lastHeardAt = have.lastHeardAt ?: r.lastHeardAt,
+                stale = have.stale ?: r.stale,
+                identity = have.identity ?: r.identity,
+            )
+        }
+    }
+    return out.values.toList()
 }
 
 /** CSD-005 `x_private:contact_reach`. */
@@ -283,6 +365,12 @@ data class AddContactResponse(
      */
     /** Say "added" unless the node said this row was already there (0.5 only says so). */
     val readsAsAdded: Boolean get() = freshlyEmitted || (freshlyAdded ?: (kind != null))
+
+    /**
+     * The code named a device and no person (`kind: node`). The node recorded it and
+     * answered 200, and People draws "that is a device's code", never "is now a contact".
+     */
+    val namesADevice: Boolean get() = kind == Contact.KIND_NODE
 
     val chatEligible: Boolean
         get() = consentPrefixes.isEmpty() || consentPrefixes.any { it.startsWith(CHAT_PREFIX) }

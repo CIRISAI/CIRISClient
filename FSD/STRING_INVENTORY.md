@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6325 keys in 29 languages.**
+**6676 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 4950 |
+| client | 5282 |
 | server | 611 |
 | agent | 216 |
-| unclaimed | 548 |
+| unclaimed | 567 |
 
 ## Held in the app
 
@@ -30,22 +30,34 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-380 English strings sit under 1039 keys.
+394 English strings sit under 1083 keys.
 
-- **Same in every language:** 94 groups, 201 keys.
+- **Same in every language:** 95 groups, 202 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 284 groups, 834 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 2 groups, 4 keys.
+- **Short, and differ in at least one language:** 285 groups, 850 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 14 groups, 31 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 131 keys, 44 of them duplicates.
+- **Confirmation facts:** 131 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
 
 | English | Keys | Languages |
 |---|---|---|
+| this device already has an owner | 2 | 28 |
+| The other device didn't approve this, or its window to add devic | 2 | 28 |
+| This isn't available on this device yet. | 3 | 28 |
+| No answer: it isn't known whether this was recorded. | 2 | 28 |
+| The request was refused ({status}). | 2 | 27 |
+| Your age range is set. Protective defaults are active. | 2 | 25 |
+| This session's delegation does not grant that action. | 4 | 21 |
+| This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Waiting for {who} to accept | 2 | 17 |
+| Who can read it | 2 | 17 |
 | You left the call. | 2 | 14 |
 | someone in this room | 2 | 11 |
+| This device has no owner yet. | 2 | 6 |
+| The node has not judged its accord holders yet. This is not a re | 2 | 3 |
 
 ## Dead root keys
 
@@ -58,39 +70,41 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 |---|---|
 | `adapters` | 88 |
 | `prompts` | 65 |
-| `setup` | 58 |
+| `setup` | 45 |
+| `add_device` | 34 |
 | `network` | 34 |
-| `add_device` | 32 |
 | `commons` | 28 |
 | `nav` | 28 |
 | `commons_surface` | 22 |
 | `duty` | 21 |
 | `errors` | 20 |
 | `call` | 18 |
-| `auth` | 12 |
+| `auth` | 13 |
+| `config` | 13 |
+| `accord` | 11 |
 | `agent` | 11 |
-| `files` | 11 |
+| `files` | 10 |
+| `community` | 8 |
 | `membership` | 8 |
-| `community` | 7 |
+| `chat` | 7 |
 | `conscience` | 7 |
 | `memory` | 7 |
 | `mesh` | 7 |
-| `chat` | 6 |
+| `consent` | 6 |
 | `startup` | 6 |
-| `accord` | 5 |
 | `wa` | 5 |
+| `contacts` | 4 |
 | `mesh_config` | 4 |
 | `traces` | 4 |
 | `trust_root` | 4 |
-| `contacts` | 3 |
 | `federation` | 3 |
+| `notes` | 3 |
 | `self` | 3 |
 | `system` | 3 |
 | `binding` | 2 |
-| `config` | 2 |
-| `notes` | 2 |
 | `call_room_has_no_key` | 1 |
 | `custody` | 1 |
+| `delegation_denied` | 1 |
 | `drive` | 1 |
 | `families` | 1 |
 | `family` | 1 |
@@ -98,6 +112,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
 | `node_key` | 1 |
-| `self_identity` | 1 |
 | `server` | 1 |
+| `setup_options_bad_request` | 1 |
+| `setup_options_store_unavailable` | 1 |
 | `setup_validation_trace_consent_required` | 1 |
+| `write_author_has_no_wrap_target` | 1 |

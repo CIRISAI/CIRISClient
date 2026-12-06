@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 4,
- "distinct_states": 19049,
+ "distinct_states": 514815,
  "context": [
   "circle"
  ],
@@ -24,6 +24,14 @@
   "receipt_open": {
    "type": "bool",
    "lives_while": "has_rows"
+  },
+  "picker": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "choosing": {
+   "type": "bool",
+   "lives_while": "has_rows"
   }
  },
  "reads": {
@@ -31,7 +39,8 @@
    "of": [],
    "carries": {
     "two": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": []
@@ -43,7 +52,8 @@
      "type": "bool"
     },
     "picked": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
@@ -53,19 +63,26 @@
   "drive": {
    "of": [],
    "carries": {
-    "mounted": {
-     "type": "bool"
-    },
     "refused": {
      "type": "bool"
     },
     "rows": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
+    },
+    "withheld": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "limited": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "drive.mounted or (not drive.refused and not drive.rows)",
-    "not drive.refused or not drive.rows"
+    "not drive.refused or not drive.rows",
+    "not drive.withheld or drive.rows",
+    "not drive.limited or drive.rows"
    ]
   },
   "file": {
@@ -85,20 +102,37 @@
       "verified",
       "not_sent"
      ]
+    },
+    "builtin": {
+     "type": "bool"
     }
    },
    "where": [
-    "file.outcome = opened or file.digest = not_sent"
+    "file.outcome = opened or file.digest = not_sent",
+    "file.outcome = opened or not file.builtin"
    ]
+  },
+  "meta": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/files/{}/meta"
+   }
   }
  },
  "previews": {},
  "defs": {
   "on_screen": "circle != federation",
-  "has_room": "circle in [self, community, affiliations] or (households = ok and not households.refused and households.picked)",
-  "listed": "drive = ok and drive.mounted and not drive.refused",
+  "has_room": "circle in [self, community, affiliations] or ((households = ok and not households.refused) and households.picked)",
+  "listed": "drive = ok and not drive.refused",
   "has_rows": "on_screen and has_room and listed and drive.rows",
-  "can_add_household": "circle = family and households = ok and not households.refused and households.picked",
+  "can_add_household": "circle = family and (households = ok and not households.refused) and households.picked",
   "can_add_room": "circle in [community, affiliations] and has_rows",
   "opened": "file = ok and file.outcome = opened"
  },
@@ -117,6 +151,7 @@
     ]
    },
    "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
@@ -157,6 +192,18 @@
      "present": "can_add_room",
      "enabled": null,
      "per": null
+    },
+    {
+     "id": "pick_room",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_files_pick_room.<room>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and choosing",
+     "enabled": null,
+     "per": "room"
     }
    ],
    "entered_at": {
@@ -177,7 +224,7 @@
     "tags": {
      "root": "btn_files_add_cancel"
     },
-    "leaves": "nothing"
+    "leaves": "remain"
    }
   }
  },
@@ -204,8 +251,8 @@
     "loading": "households = pending",
     "error": "households = failed",
     "refused": "households = ok and households.refused",
-    "empty": "households = ok and not households.refused and not households.picked",
-    "populated": "households = ok and not households.refused and households.picked"
+    "empty": "(households = ok and not households.refused) and not households.picked",
+    "populated": "(households = ok and not households.refused) and households.picked"
    }
   },
   {
@@ -222,7 +269,6 @@
     "loading": "state_files_list__loading",
     "error": "state_files_list__error",
     "refused": "state_files_list__refused",
-    "not_on_this_node": "state_files_list__not_on_this_node",
     "empty": "state_files_list__empty",
     "populated": "state_files_list__populated"
    },
@@ -230,10 +276,29 @@
     "idle": "drive = idle",
     "loading": "drive = pending",
     "error": "drive = failed",
-    "refused": "drive = ok and drive.mounted and drive.refused",
-    "not_on_this_node": "drive = ok and not drive.mounted",
+    "refused": "drive = ok and drive.refused",
     "empty": "listed and not drive.rows",
     "populated": "listed and drive.rows"
+   }
+  },
+  {
+   "id": "pick_hint",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen and picker",
+   "tags": {
+    "root": "txt_files_pick_hint"
+   }
+  },
+  {
+   "id": "room_header",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "room",
+   "present": "has_rows and circle in [community, affiliations]",
+   "tags": {
+    "root": "txt_files_room_header.<room>"
    }
   },
   {
@@ -244,6 +309,18 @@
    "present": "has_rows",
    "tags": {
     "root": "row_files_file_row.<file>"
+   }
+  },
+  {
+   "id": "withheld",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": "file",
+   "present": "has_rows and drive.withheld and edition = ok and not edition.two",
+   "tags": {
+    "root": "txt_files_withheld.<file>"
    }
   },
   {
@@ -259,6 +336,18 @@
    }
   },
   {
+   "id": "other_devices",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": "file",
+   "present": "has_rows and drive.limited",
+   "tags": {
+    "root": "txt_files_other_devices.<file>"
+   }
+  },
+  {
    "id": "receipt",
    "primitive": "ReceiptSheet",
    "bound_to": null,
@@ -266,6 +355,38 @@
    "present": "has_rows and receipt_open",
    "tags": {
     "root": "receipt_files_receipt.<file>"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "meta"
+   },
+   "per": null,
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "state_files_details",
+    "loading": "state_files_details__loading",
+    "error": "state_files_details__error",
+    "refused": "state_files_details__refused",
+    "populated": "state_files_details__populated"
+   },
+   "states": {
+    "loading": "meta = pending",
+    "error": "meta = failed",
+    "refused": "meta = ok and meta.refused",
+    "populated": "meta = ok and not meta.refused"
+   }
+  },
+  {
+   "id": "revision_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "file",
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "txt_files_revision_unavailable.<file>"
    }
   },
   {
@@ -302,6 +423,18 @@
    "present": "opened",
    "tags": {
     "root": "txt_files_digest"
+   }
+  },
+  {
+   "id": "policy",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "file"
+   },
+   "per": null,
+   "present": "opened and file.builtin",
+   "tags": {
+    "root": "txt_files_policy"
    }
   },
   {

@@ -80,20 +80,13 @@ fun ContactCodeCard(
         when (state) {
             ContactCodeState.Closed -> Unit
             ContactCodeState.Loading -> StateBlock(ListState.Loading, tag = PeopleTags.CODE_LOADING, inline = true)
-            ContactCodeState.NodeTooOld -> StateBlock(
-                ListState.Error(
-                    title = localizedString("mobile.contact_code_error"),
-                    body = localizedString("mobile.contact_code_node_too_old"),
-                ),
-                tag = PeopleTags.CODE_ERROR,
-                inline = true,
-            )
             is ContactCodeState.Failed -> StateBlock(
                 ListState.Error(
                     title = localizedString("mobile.contact_code_error"),
                     // By id when the node gave one; an id the bundle lacks resolves
                     // to itself, so the node's English follows as the detail.
-                    body = state.reasonId?.let { localizedString(it) },
+                    // With no id the node did not answer: said as that, never as a kind of node.
+                    body = state.reasonId?.let { localizedString(it) } ?: localizedString("mobile.contact_code_no_answer"),
                     detail = state.detail?.takeIf { it.isNotBlank() },
                 ),
                 tag = PeopleTags.CODE_ERROR,

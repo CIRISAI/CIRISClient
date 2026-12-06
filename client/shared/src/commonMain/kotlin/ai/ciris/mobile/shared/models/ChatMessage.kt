@@ -17,7 +17,9 @@ data class ChatMessage(
     /** The files a SENT message carried, each with the agent's verdict once it answers (CIRISClient#217). */
     val sentAttachments: List<SentAttachment> = emptyList(),
     // Action details (populated when type == ACTION)
-    val actionDetails: ActionDetails? = null
+    val actionDetails: ActionDetails? = null,
+    /** A send the agent never answered: kept, marked not yet confirmed, never re-sent by itself (CSD-010). */
+    val unconfirmed: Boolean = false,
 )
 
 /**

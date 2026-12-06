@@ -1,0 +1,589 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-106",
+ "surface": "layer_family",
+ "registry_draft": 4,
+ "distinct_states": 24178,
+ "context": [
+  "circle"
+ ],
+ "locals": {
+  "refusal": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "notice": {
+   "type": "enum",
+   "values": [
+    "none",
+    "accepted",
+    "declined"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "inbox": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "place": {
+     "type": "enum",
+     "values": [
+      "none",
+      "household",
+      "community",
+      "affiliations",
+      "both"
+     ]
+    },
+    "affil": {
+     "type": "bool"
+    },
+    "expires": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "inbox.kind = listed or (inbox.place = none and not inbox.affil and not inbox.expires)",
+    "inbox.place != none or (not inbox.affil and not inbox.expires)",
+    "not inbox.affil or inbox.place = affiliations"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
+  },
+  "roster": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "state": {
+     "type": "enum",
+     "values": [
+      "none",
+      "pending",
+      "accepted",
+      "accepted_quorum",
+      "declined",
+      "expired"
+     ]
+    },
+    "withdraw": {
+     "type": "bool"
+    },
+    "until": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "roster.kind = listed or roster.state = none",
+    "roster.state = pending or (not roster.withdraw and not roster.until)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities/{}/invites"
+   }
+  },
+  "seats": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "entry": {
+     "type": "enum",
+     "values": [
+      "none",
+      "can_approve",
+      "can_approve_counted",
+      "approved",
+      "declined"
+     ]
+    }
+   },
+   "where": [
+    "seats.kind = listed or seats.entry = none"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/decisions"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "hub": "circle in [family, community, affiliations]",
+  "community_hub": "circle in [community, affiliations]",
+  "here": "inbox = ok and inbox.kind = listed and ((circle = family and inbox.place = household) or (circle = community and inbox.place in [community, both]) or (circle = affiliations and inbox.place in [affiliations, both]))",
+  "rows": "hub and roster = ok and roster.kind = listed and roster.state != none",
+  "accepted_row": "rows and roster.state in [accepted, accepted_quorum]",
+  "seat_known": "community_hub and accepted_row and seats = ok and seats.kind = listed"
+ },
+ "writes": {
+  "accept": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "answer_accept",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_answer_accept",
+      "fact_1": "sheet_layer_family_answer_accept__fact_1",
+      "fact_2": "sheet_layer_family_answer_accept__fact_2",
+      "fact_3": "sheet_layer_family_answer_accept__fact_3",
+      "note": "sheet_layer_family_answer_accept__note",
+      "confirm": "sheet_layer_family_answer_accept__confirm",
+      "cancel": "sheet_layer_family_answer_accept__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "hub",
+     "opened_by": [
+      {
+       "id": "accept",
+       "present": "here and not inbox.affil",
+       "enabled": null,
+       "per": "invite",
+       "tags": {
+        "root": "btn_layer_family_accept.<invite>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "stage": "acceptance",
+   "observed_by": "inbox.place",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/invites/{}/accept"
+   }
+  },
+  "decline": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "decline",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_decline.<invite>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "here",
+     "enabled": null,
+     "per": "invite"
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "stage": "decline",
+   "observed_by": "inbox.place",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/invites/{}/decline"
+   }
+  },
+  "withdraw": {
+   "family": "membership:{stage}",
+   "verb": "withdraw",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "withdraw",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_withdraw.<invite>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "rows and roster.state = pending and roster.withdraw",
+     "enabled": null,
+     "per": "invite"
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "observed_by": "roster.state",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/communities/{}/invites/{}"
+   }
+  },
+  "seat_propose": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "seat_propose",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_seat_propose",
+      "fact_1": "sheet_layer_family_seat_propose__fact_1",
+      "fact_2": "sheet_layer_family_seat_propose__fact_2",
+      "fact_3": "sheet_layer_family_seat_propose__fact_3",
+      "note": "sheet_layer_family_seat_propose__note",
+      "confirm": "sheet_layer_family_seat_propose__confirm",
+      "cancel": "sheet_layer_family_seat_propose__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "hub",
+     "opened_by": [
+      {
+       "id": "seat",
+       "present": "rows and circle = family and roster.state = accepted_quorum",
+       "enabled": null,
+       "per": "invite",
+       "tags": {
+        "root": "btn_layer_family_seat.<invite>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "widening",
+   "observed_by": "roster.state",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/envelope"
+   }
+  },
+  "approve_seat": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "seat_approve",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_seat_approve",
+      "fact_1": "sheet_layer_family_seat_approve__fact_1",
+      "fact_2": "sheet_layer_family_seat_approve__fact_2",
+      "fact_3": "sheet_layer_family_seat_approve__fact_3",
+      "note": "sheet_layer_family_seat_approve__note",
+      "confirm": "sheet_layer_family_seat_approve__confirm",
+      "cancel": "sheet_layer_family_seat_approve__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "hub",
+     "opened_by": [
+      {
+       "id": "approve",
+       "present": "seat_known and seats.entry in [can_approve, can_approve_counted]",
+       "enabled": null,
+       "per": "invite",
+       "tags": {
+        "root": "btn_layer_family_approve.<invite>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "stage": "widening",
+   "observed_by": "seats.entry",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/pending/{}/voice"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "inbox",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": null,
+   "present": "hub",
+   "tags": {
+    "root": "state_layer_family_inbox",
+    "idle": "state_layer_family_inbox__idle",
+    "loading": "state_layer_family_inbox__loading",
+    "error": "state_layer_family_inbox__error",
+    "refused": "state_layer_family_inbox__refused",
+    "not_on_this_node": "state_layer_family_inbox__not_on_this_node",
+    "empty": "state_layer_family_inbox__empty",
+    "populated": "state_layer_family_inbox__populated"
+   },
+   "states": {
+    "idle": "inbox = idle",
+    "loading": "inbox = pending",
+    "error": "inbox = failed",
+    "refused": "inbox = ok and inbox.kind = refused",
+    "not_on_this_node": "inbox = ok and inbox.kind = not_mounted",
+    "empty": "inbox = ok and inbox.kind = listed and not here",
+    "populated": "here"
+   }
+  },
+  {
+   "id": "invite",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": "invite",
+   "present": "here",
+   "tags": {
+    "root": "row_layer_family_invite.<invite>"
+   }
+  },
+  {
+   "id": "invite_until",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": "invite",
+   "present": "here and inbox.expires",
+   "tags": {
+    "root": "txt_layer_family_invite_until.<invite>"
+   }
+  },
+  {
+   "id": "answer_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "hub and refusal != none",
+   "tags": {
+    "root": "txt_layer_family_answer_refusal"
+   }
+  },
+  {
+   "id": "answered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "hub and notice != none",
+   "tags": {
+    "root": "txt_layer_family_answered"
+   }
+  },
+  {
+   "id": "roster",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": "hub",
+   "tags": {
+    "root": "state_layer_family_roster",
+    "idle": "state_layer_family_roster__idle",
+    "loading": "state_layer_family_roster__loading",
+    "error": "state_layer_family_roster__error",
+    "refused": "state_layer_family_roster__refused",
+    "not_on_this_node": "state_layer_family_roster__not_on_this_node",
+    "empty": "state_layer_family_roster__empty",
+    "populated": "state_layer_family_roster__populated"
+   },
+   "states": {
+    "idle": "roster = idle",
+    "loading": "roster = pending",
+    "error": "roster = failed",
+    "refused": "roster = ok and roster.kind = refused",
+    "not_on_this_node": "roster = ok and roster.kind = not_mounted",
+    "empty": "roster = ok and roster.kind = listed and roster.state = none",
+    "populated": "rows"
+   }
+  },
+  {
+   "id": "pending",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "invite",
+   "present": "rows",
+   "tags": {
+    "root": "row_layer_family_pending.<invite>"
+   }
+  },
+  {
+   "id": "pending_until",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "invite",
+   "present": "rows and roster.state = pending and roster.until",
+   "tags": {
+    "root": "txt_layer_family_pending_until.<invite>"
+   }
+  },
+  {
+   "id": "seat_line",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "seats"
+   },
+   "per": "invite",
+   "present": "seat_known and seats.entry in [can_approve_counted, approved, declined]",
+   "tags": {
+    "root": "txt_layer_family_seat_line.<invite>"
+   }
+  },
+  {
+   "id": "seat_waiting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "seats"
+   },
+   "per": "invite",
+   "present": "seat_known and seats.entry = none",
+   "tags": {
+    "root": "txt_layer_family_seat_waiting.<invite>"
+   }
+  },
+  {
+   "id": "seat_read_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "community_hub and rows and seats = failed",
+   "tags": {
+    "root": "txt_layer_family_seat_read_failed"
+   }
+  }
+ ]
+}

@@ -104,7 +104,7 @@ is offered at all.
 populated: {tag: household_members_list, renders: "the switcher, the governance sentence when you cannot change the roster, one row per member, Add someone when you can, and the limits sentence"}
 empty:     {tag: household_members_no_household, renders: "You're not in a household yet. Form one in Family › Rules. With btn_household_members_go_rules. A household always has at least its founder, so an empty roster is not a state: the empty state is having no household"}
 loading:   {tag: household_members_loading, renders: "a progress affordance and no sentence"}
-error:     {tag: household_members_error, renders: "the failed read, or the node's refusal by id; household_members_not_on_this_node for a node without the routes: This node can't form households yet. It needs ciris-server 0.5.216 or newer."}
+error:     {tag: household_members_error, renders: "the failed read, or the node's refusal by id; household_members_not_on_this_node for a node without the routes, which is every 0.6 node today: Households aren't available on this device yet. (en households.pending_on_this_node)"}
 ```
 
 ### 2.1 Who may change the roster

@@ -85,6 +85,14 @@ data class DriveEntry(
     val detail: String = "",
     /** Absent when no moderator of the room ever flagged this file. */
     val moderation: ai.ciris.mobile.shared.models.chat.RoomModeration? = null,
+    /**
+     * 0.6: the node could not open the row itself (`unopened_reason`), so the
+     * name inside it is unread — not absent. Never on the wire; set by
+     * [V62FileRow.toEntry]. A null [filename] with this set is never "Untitled".
+     */
+    @kotlinx.serialization.Transient val nameUnread: Boolean = false,
+    /** `bytes_in_row`: true when the bytes travel with the row. Null when the node did not say (an older node). */
+    @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
 ) {
     val byteState: ByteState get() = ByteState.of(bytes)
 
@@ -182,6 +190,8 @@ data class FileWritten(
     val crossed: Boolean,
     val excluded: List<String> = emptyList(),
     val granted: Int = 0,
+    /** `bytes_in_row` on the write's answer; null when the node did not say. */
+    @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
 )
 
 /** `GET /v1/notes`: notes to self, in the self room. */
@@ -200,13 +210,25 @@ data class Note(
     val body: String? = null,
     val state: String,
     val detail: String = "",
+    /** The row's `viewer_ops` on 0.6: what this viewer may do to it. Empty when the node sent none. */
+    @SerialName("viewer_ops") val viewerOps: List<String> = emptyList(),
 ) {
+    /** The node lets this viewer replace the note's words (`supersede`): its author, on a live note. */
+    val canEdit: Boolean get() = OP_SUPERSEDE in viewerOps
+    /** The node lets this viewer delete the note (`withdraw`): its author, on a live note. */
+    val canDelete: Boolean get() = OP_WITHDRAW in viewerOps
+
     /**
      * The notes surface says `open` where the drive listing says `here`: same
      * fact, different word on the wire (CIRISServer `drive.rs`). Every other
      * token is shared, and an unknown one is still never "here".
      */
     val byteState: ByteState get() = ByteState.of(if (state == "open") "here" else state)
+
+    companion object {
+        const val OP_SUPERSEDE = "supersede"
+        const val OP_WITHDRAW = "withdraw"
+    }
 }
 
 @Serializable

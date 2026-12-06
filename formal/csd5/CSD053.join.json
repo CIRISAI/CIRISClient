@@ -1,0 +1,272 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-053",
+ "surface": "manage_consent",
+ "registry_draft": 4,
+ "distinct_states": 754,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "grant_named": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "setup_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "answered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "revoke_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "withdrawn",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "nodes": {
+   "of": [],
+   "carries": {
+    "pair": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": []
+  }
+ },
+ "previews": {},
+ "defs": {
+  "populated": "nodes = ok and nodes.pair",
+  "busy": "setup = pending or revoke = pending"
+ },
+ "writes": {
+  "setup": {
+   "family": "consent:replication:{version}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "setup_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_manage_consent_setup_sheet",
+      "fact_1": "sheet_manage_consent_setup_sheet__fact_1",
+      "fact_2": "sheet_manage_consent_setup_sheet__fact_2",
+      "fact_3": "sheet_manage_consent_setup_sheet__fact_3",
+      "note": "sheet_manage_consent_setup_sheet__note",
+      "confirm": "sheet_manage_consent_setup_sheet__confirm",
+      "cancel": "sheet_manage_consent_setup_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "populated",
+     "opened_by": [
+      {
+       "id": "setup",
+       "present": "populated",
+       "enabled": "setup != pending",
+       "per": null,
+       "tags": {
+        "root": "btn_manage_consent_setup"
+       }
+      }
+     ]
+    }
+   ],
+   "in_flight": true
+  },
+  "revoke": {
+   "family": "consent:replication:{version}",
+   "verb": "withdraw",
+   "scope": "federation",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "revoke",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_manage_consent_revoke"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "populated",
+     "enabled": "grant_named and not busy",
+     "per": null
+    }
+   ],
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "nodes",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "nodes"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_manage_consent_nodes",
+    "idle": "state_manage_consent_nodes__idle",
+    "loading": "state_manage_consent_nodes__loading",
+    "error": "state_manage_consent_nodes__error",
+    "empty": "state_manage_consent_nodes__empty",
+    "populated": "state_manage_consent_nodes__populated"
+   },
+   "states": {
+    "idle": "nodes = idle",
+    "loading": "nodes = pending",
+    "error": "nodes = failed",
+    "empty": "nodes = ok and not nodes.pair",
+    "populated": "populated"
+   }
+  },
+  {
+   "id": "a_to_b",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "nodes"
+   },
+   "per": null,
+   "present": "populated",
+   "tags": {
+    "root": "txt_manage_consent_a_to_b"
+   }
+  },
+  {
+   "id": "b_to_a",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "nodes"
+   },
+   "per": null,
+   "present": "populated",
+   "tags": {
+    "root": "txt_manage_consent_b_to_a"
+   }
+  },
+  {
+   "id": "ratified",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "nodes"
+   },
+   "per": null,
+   "present": "populated",
+   "tags": {
+    "root": "txt_manage_consent_ratified"
+   }
+  },
+  {
+   "id": "running",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "setup"
+   },
+   "per": null,
+   "present": "populated and setup = pending",
+   "tags": {
+    "root": "txt_manage_consent_running"
+   }
+  },
+  {
+   "id": "setup_message",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "setup_result in [answered, refused]",
+   "tags": {
+    "root": "txt_manage_consent_setup_message"
+   }
+  },
+  {
+   "id": "setup_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "setup_result = failed",
+   "tags": {
+    "root": "txt_manage_consent_setup_error"
+   }
+  },
+  {
+   "id": "revoking",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "revoke"
+   },
+   "per": null,
+   "present": "populated and revoke = pending",
+   "tags": {
+    "root": "txt_manage_consent_revoking"
+   }
+  },
+  {
+   "id": "revoke_needs_grant",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "populated and not grant_named and revoke_result != withdrawn",
+   "tags": {
+    "root": "txt_manage_consent_revoke_needs_grant"
+   }
+  },
+  {
+   "id": "still_active",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "revoke_result = refused",
+   "tags": {
+    "root": "txt_manage_consent_still_active"
+   }
+  },
+  {
+   "id": "revoke_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "revoke_result = failed",
+   "tags": {
+    "root": "txt_manage_consent_revoke_refusal"
+   }
+  },
+  {
+   "id": "withdrawn",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "revoke_result = withdrawn",
+   "tags": {
+    "root": "txt_manage_consent_withdrawn"
+   }
+  }
+ ]
+}

@@ -11,6 +11,8 @@ import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
 import ai.ciris.mobile.shared.models.federation.ContactListResponse
 import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.mergeContactsByKey
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.chat.pairRooms
 import ai.ciris.mobile.shared.models.federation.InboxInvite
@@ -70,7 +72,12 @@ class ContactsViewModel(
     /** The list read. [api]'s by default; a test's fake counts re-reads. */
     private val readContacts: suspend () -> ContactListResponse = { api.listContacts(nodeUrl()) },
     private val pendingWait: suspend (ms: Long) -> Unit = { delay(it) },
+    /** The node's edition, read when asked (never the version string); unread is [NodeEdition.UNKNOWN]. */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : BaseFederationViewModel(apiClient) {
+
+    /** The node's edition now. Edition 2 is a 0.6 node, where a contact is a local entry. */
+    fun edition(): NodeEdition = edition.invoke()
 
     override val tag: String = "ContactsVM"
 
@@ -110,21 +117,23 @@ class ContactsViewModel(
     val contactsLoaded: StateFlow<Boolean> = _contactsLoaded.asStateFlow()
 
     /**
-     * The node does not serve `/v1/contacts` at all — it predates the surface.
+     * What the node said to the last `GET /v1/contacts` (CSD-005 §2.1, the `contacts` read).
      *
-     * The Android APK's EMBEDDED node pins `ciris-server` from PyPI and cannot
-     * pin a release that has not published yet, so for one release the packaged
-     * node 404s this route. That is a KNOWN, temporary, version-shaped fact, and
-     * it must not render as "you have no contacts" (a lie) or as a red error (a
-     * bug report for something working as designed).
-     *
-     * Detected as `404 with NO reason_id`: every refusal this surface authors
-     * carries a typed id, and the GET has no 404 arm at all, so a bare 404 is
-     * axum saying the route is not mounted. A 404 that DOES carry an id is a
-     * real refusal and is reported normally.
+     * A refusal is an answer with a reason id. Everything else that is not a list is
+     * [ContactsRead.Failed]: no answer, an unreadable one, or a status with no id. A bare
+     * 404 is one of those. Every node serves this route, so a 404 with no id is a read
+     * that failed, never a kind of node and never "no contacts".
      */
-    private val _routeUnsupported = MutableStateFlow(false)
-    val routeUnsupported: StateFlow<Boolean> = _routeUnsupported.asStateFlow()
+    private val _listRead = MutableStateFlow<ContactsRead>(ContactsRead.NotAsked)
+    val listRead: StateFlow<ContactsRead> = _listRead.asStateFlow()
+
+    /**
+     * The contact list is being read right now. Its own flag: [loading] is shared with
+     * the peer read, whose answer used to switch it off while the contacts were still
+     * out, so the first read drew no loading state.
+     */
+    private val _contactsLoading = MutableStateFlow(false)
+    val contactsLoading: StateFlow<Boolean> = _contactsLoading.asStateFlow()
 
     /**
      * A contact whose live grant does NOT cover `chat:` — messages to them
@@ -302,6 +311,7 @@ class ContactsViewModel(
         viewModelScope.launch {
             if (epoch != sessionEpoch) return@launch
             _loading.value = true
+            _contactsLoading.value = true
             try {
                 val resp = readContacts()
                 // THE gate that matters: the await above is where a logout
@@ -314,8 +324,9 @@ class ContactsViewModel(
                     PlatformLogger.i(tag, "[refreshContacts] node changed during the read; not publishing $url's list")
                     return@launch
                 }
-                _routeUnsupported.value = false
-                _allContacts.value = sortedContacts(resp.contacts)
+                _listRead.value = ContactsRead.Answered
+                _error.value = null
+                _allContacts.value = sortedContacts(mergeContactsByKey(resp.contacts))
                 listNodeUrl = url
                 // A pending code whose key is NOW in the list completed without
                 // us: ciris-server 0.5.231 finishes a v3 contact itself when the
@@ -333,24 +344,20 @@ class ContactsViewModel(
                 listGeneration.value += 1
             } catch (e: NodeRefusal) {
                 // A late refusal from the node switched away from is not a fact
-                // about the node on screen: publishing its bare 404 as
-                // routeUnsupported would send CIRISApp's landing fallback away
-                // from Contacts on a node that serves it (Codex, PR #116).
+                // about the node on screen (Codex, PR #116).
                 if (!current(epoch, url)) return@launch
-                if (e.statusCode == 404 && e.reasonId == null) {
-                    // The route is not mounted — a version fact, not a failure.
-                    _routeUnsupported.value = true
-                    _error.value = null
-                    PlatformLogger.i(tag, "[listContacts] node predates /v1/contacts (bare 404)")
-                } else {
-                    _error.value = e.detail ?: e.reasonId
-                    PlatformLogger.w(
-                        tag,
-                        "[listContacts] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
-                    )
-                }
+                // A reason id makes it a refusal, the node's answer. Without one
+                // (a bare 404, a 5xx, a proxy's page) nothing readable arrived:
+                // the read failed, and the screen says so with a retry.
+                _listRead.value = if (e.reasonId != null) ContactsRead.Refused(e) else ContactsRead.Failed(e.detail)
+                _error.value = e.detail ?: e.reasonId
+                PlatformLogger.w(
+                    tag,
+                    "[listContacts] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
+                )
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
+                _listRead.value = ContactsRead.Failed(e.message ?: e::class.simpleName)
                 _error.value = e.message ?: e::class.simpleName
                 PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
@@ -359,6 +366,7 @@ class ContactsViewModel(
                 // nothing about it.
                 if (current(epoch, url)) {
                     _loading.value = false
+                    _contactsLoading.value = false
                     // Loaded means "the question was asked", success or not — an
                     // empty list after a failed call must not render as "you have
                     // no contacts".
@@ -418,10 +426,14 @@ class ContactsViewModel(
             } catch (e: NodeRefusal) {
                 if (!current(epoch, url)) return@launch
                 _declineRefusal.value = e
+                if (e.isNoAnswer()) refreshPairInvites(epoch, url)
                 PlatformLogger.w(tag, "[declinePairInvite] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
-                _declineRefusal.value = NodeRefusal(null, e.message, 0)
+                // No answer: the decline may already be signed and recorded. Say it
+                // isn't known, and re-read what is still waiting.
+                _declineRefusal.value = NodeRefusal(null, null, 0)
+                refreshPairInvites(epoch, url)
                 PlatformLogger.e(tag, "[declinePairInvite] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _declining.value = null
@@ -499,6 +511,7 @@ class ContactsViewModel(
         _allContacts.value = emptyList()
         _contacts.value = emptyList()
         _contactsLoaded.value = false
+        _listRead.value = ContactsRead.NotAsked
         _chatIneligible.value = emptySet()
         _pairInvites.value = emptyMap()
         _declineRefusal.value = null
@@ -543,6 +556,13 @@ class ContactsViewModel(
      * [error] channel, so a failed add does not blank the list the user is
      * looking at.
      */
+    /**
+     * The last add got no answer (no response, a timeout, a 5xx with no id): the
+     * node may have recorded it, so the line says it isn't known and the list is re-read.
+     */
+    private val _addNotKnown = MutableStateFlow(false)
+    val addNotKnown: StateFlow<Boolean> = _addNotKnown.asStateFlow()
+
     fun addContact(keyId: String) {
         val trimmed = keyId.trim()
         if (trimmed.isEmpty()) return
@@ -552,6 +572,7 @@ class ContactsViewModel(
             _addBusy.value = true
             _addRefusalReasonId.value = null
             _addError.value = null
+            _addNotKnown.value = false
             _addOutcome.value = null
             try {
                 val added = api.addContact(url, trimmed)
@@ -565,6 +586,11 @@ class ContactsViewModel(
                 }
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
+                if (e.isNoAnswer()) {
+                    _addNotKnown.value = true
+                    refreshContacts()
+                    return@launch
+                }
                 _addRefusalReasonId.value = e.reasonId
                 _addError.value = e.detail
                 PlatformLogger.w(
@@ -573,7 +599,8 @@ class ContactsViewModel(
                 )
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                _addError.value = e.message ?: e::class.simpleName
+                _addNotKnown.value = true
+                refreshContacts()
                 PlatformLogger.e(tag, "[addContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _addBusy.value = false
@@ -608,6 +635,13 @@ class ContactsViewModel(
         }
         removePending(code)
         refreshContacts()
+        // A device's code: recorded by the node, and no person. No contact is
+        // published, so the card offers no chat (CSD-005 §3.1).
+        if (added.namesADevice) {
+            _justAdded.value = null
+            _addOutcome.value = AddContactOutcome.DEVICE_CODE
+            return
+        }
         // The contact first, the outcome second: whoever reacts to ADDED (the
         // card's "Open chat", a test) reads justAdded on that same change, and
         // in the other order it is still null (PendingContactWireTest, PR #200).
@@ -683,12 +717,14 @@ class ContactsViewModel(
      * the row at the next list read; this loop is what makes the older node
      * (0.5.221) and a restarted newer one converge too.
      */
-    private fun startPendingLoop(code: String, immediate: Boolean) {
+    private fun startPendingLoop(code: String, immediate: Boolean, rereadOnNoAnswer: Boolean = false) {
         pendingJobs.remove(code)?.cancel()
         val epoch = sessionEpoch
         val url = nodeUrl()
         pendingJobs[code] = viewModelScope.launch {
             var first = immediate
+            // Try again's first ask that gets no answer re-reads the list once: the node may have recorded it.
+            var rereadOnce = rereadOnNoAnswer
             while (true) {
                 val entry = _allPending.value.firstOrNull { it.code == code } ?: return@launch
                 if (entry.refusal != null) return@launch
@@ -731,6 +767,7 @@ class ContactsViewModel(
                     if (!current(epoch, url)) return@launch
                     PlatformLogger.w(tag, "[pending] ${code.take(16)}… ask failed: ${e.message}; will ask again")
                     updatePending(code) { it.copy(attempts = it.attempts + 1) }
+                    if (rereadOnce) { rereadOnce = false; refreshContacts() }
                 }
             }
         }
@@ -752,7 +789,7 @@ class ContactsViewModel(
     fun retryPending(code: String) {
         if (_allPending.value.none { it.code == code }) return
         updatePending(code) { it.copy(exhausted = false, refusal = null, attempts = 0) }
-        startPendingLoop(code, immediate = true)
+        startPendingLoop(code, immediate = true, rereadOnNoAnswer = true)
     }
 
     /** Forget a pending code. Nothing on the node changes: it never wrote a row. */
@@ -801,7 +838,7 @@ class ContactsViewModel(
             try {
                 val resp = withdraw.removeContact(url, trimmed)
                 if (epoch != sessionEpoch) return@launch
-                _removal.value = contactRemovalOf(resp)
+                _removal.value = contactRemovalOf(resp, edition())
                 PlatformLogger.i(
                     tag,
                     "[removeContact] ${trimmed.take(16)}… withdrawn=${resp.withdrawn.size} " +
@@ -810,15 +847,19 @@ class ContactsViewModel(
                 refreshContacts()
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
-                _removal.value = if (e.isRouteMissing()) {
-                    ContactRemoval.Unsupported(trimmed)
+                // A bare 404 is not an answer either: every node serves this route,
+                // so it is read as "not known" and the list is read again.
+                _removal.value = if (e.isNoAnswer() || e.isRouteMissing()) {
+                    refreshContacts()
+                    ContactRemoval.NotKnown(trimmed)
                 } else {
                     ContactRemoval.Refused(trimmed, e.reasonId, e.detail)
                 }
                 PlatformLogger.w(tag, "[removeContact] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                _removal.value = ContactRemoval.Refused(trimmed, null, e.message ?: e::class.simpleName)
+                _removal.value = ContactRemoval.NotKnown(trimmed)
+                refreshContacts()
                 PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _removing.value = null
@@ -896,12 +937,8 @@ class ContactsViewModel(
             } catch (e: NodeRefusal) {
                 if (!isCurrent(epoch, request)) return@launch
                 when {
-                    e.statusCode == 404 && e.reasonId == null -> {
-                        // The route is not mounted: a node older than 0.5.218.
-                        // A version fact, never an empty card.
-                        _contactCode.value = ContactCodeState.NodeTooOld
-                        PlatformLogger.i(tag, "[contactCode] node predates /v1/self/contact-code (bare 404)")
-                    }
+                    // A bare 404 is not a kind of node: every node serves this route, so
+                    // it falls to Failed with no id, drawn as "this node did not answer".
                     e.reasonId == NODE_NOT_ANNOUNCED -> recoverFromStalePicker(e, url, mode, epoch, request)
                     else -> {
                         _contactCode.value = ContactCodeState.Failed(e.reasonId, e.detail)
@@ -1006,6 +1043,20 @@ class ContactsViewModel(
     fun clearAddError() {
         _addRefusalReasonId.value = null
         _addError.value = null
+        _addNotKnown.value = false
+    }
+
+    /**
+     * Let go of whatever the last add said: added, already, waiting, refused, or
+     * not known (CSD-005 `add_dismiss`, and the add field's `on_change`). Called
+     * when the person closes the line, edits the code, or leaves the screen: the
+     * line is about the code that was sent, and it does not outlive the screen.
+     * A held code stays a row; only the card's line goes.
+     */
+    fun clearAddOutcome() {
+        clearAddError()
+        _justAdded.value = null
+        _addOutcome.value = null
     }
 
     // ─── Internals ────────────────────────────────────────────────────────────
@@ -1107,9 +1158,7 @@ class ContactsViewModel(
      * same shape as the approvals ViewModel's leak: after owner A logs out,
      * A's contact list stayed visible to the next signer-in until (unless) a
      * new fetch succeeded; for an observer, the owner-gated list stayed
-     * exposed indefinitely. [routeUnsupported] is deliberately NOT cleared —
-     * a lagging node lags regardless of who signs in; it is a node fact, not
-     * session state.
+     * exposed indefinitely.
      */
     fun clearSessionState() {
         sessionEpoch += 1
@@ -1118,6 +1167,8 @@ class ContactsViewModel(
         _allContacts.value = emptyList()
         _contacts.value = emptyList()
         _contactsLoaded.value = false
+        _listRead.value = ContactsRead.NotAsked
+        _contactsLoading.value = false
         _chatIneligible.value = emptySet()
         _pairInvites.value = emptyMap()
         _declining.value = null
@@ -1129,6 +1180,7 @@ class ContactsViewModel(
         _addBusy.value = false
         _addRefusalReasonId.value = null
         _addError.value = null
+        _addNotKnown.value = false
         _justAdded.value = null
         _addOutcome.value = null
         dropPending()
@@ -1146,6 +1198,21 @@ class ContactsViewModel(
  * to withdraw, stay live, and come back as `remaining_grants`; while any stand
  * the person is still a contact and the answer is [StillActive], never [Removed].
  */
+/** What the node said to `GET /v1/contacts`. Exactly one at a time (CSD-005 §2.1). */
+sealed interface ContactsRead {
+    /** Not asked yet, or the list was dropped because the node changed. */
+    data object NotAsked : ContactsRead
+
+    /** The node answered with a list, which may be empty. */
+    data object Answered : ContactsRead
+
+    /** The node answered no, with a reason id. */
+    data class Refused(val refusal: NodeRefusal) : ContactsRead
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id (a bare 404 included). */
+    data class Failed(val detail: String?) : ContactsRead
+}
+
 sealed interface ContactRemoval {
     val keyId: String
 
@@ -1162,13 +1229,34 @@ sealed interface ContactRemoval {
     /** The node refused; nothing about the grants changed. */
     data class Refused(override val keyId: String, val reasonId: String?, val detail: String?) : ContactRemoval
 
-    /** The node predates the route (bare 404): ciris-server older than 0.5.218. */
-    data class Unsupported(override val keyId: String) : ContactRemoval
+    /**
+     * 0.6: the node deleted its own records of this contact. Nothing was signed,
+     * no consent was withdrawn and nothing was sent to them.
+     */
+    data class RemovedFromList(override val keyId: String, val nodes: Int) : ContactRemoval
+
+    /** No answer (no response, a timeout, a 5xx or a 404 with no id): it is not known whether they were removed. */
+    data class NotKnown(override val keyId: String) : ContactRemoval
 }
 
-/** The one reading of a removal response: `complete`, or it is not removed. */
-fun contactRemovalOf(resp: RemoveContactResponse): ContactRemoval =
-    if (resp.complete) {
+/**
+ * No answer: no response at all (status 0), or a 5xx that carries no `reason_id`.
+ * A refusal with an id is an answer and stays a refusal. A write that got no
+ * answer may still have been recorded, so the caller says "not known" and re-reads.
+ */
+fun NodeRefusal.isNoAnswer(): Boolean = reasonId == null && (statusCode == 0 || statusCode >= 500)
+
+/**
+ * The one reading of a removal response: `complete`, or it is not removed.
+ *
+ * On edition 2, or when the answer names `removed` nodes, the node only deleted
+ * its local records: the reading is [ContactRemoval.RemovedFromList], never
+ * "consent withdrawn", whatever the other members default to.
+ */
+fun contactRemovalOf(resp: RemoveContactResponse, edition: NodeEdition = NodeEdition.UNKNOWN): ContactRemoval =
+    if (edition == NodeEdition.EDITION_2 || resp.removedLocally) {
+        ContactRemoval.RemovedFromList(resp.keyId, resp.removed?.size ?: 0)
+    } else if (resp.complete) {
         ContactRemoval.Removed(resp.keyId, resp.withdrawn.size)
     } else {
         ContactRemoval.StillActive(resp.keyId, resp.withdrawn.size, resp.remainingGrants)

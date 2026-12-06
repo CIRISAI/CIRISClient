@@ -28,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -46,7 +47,21 @@ private class FakeDevices(
     val releases = mutableListOf<Pair<String, Boolean>>()
     var nodes = listOf(OwnedNodeDto(THIS_NODE, isSelf = true), OwnedNodeDto(OTHER_NODE))
 
-    override suspend fun ownedNodes() = OwnedNodesDto(owner = OWNER, nodes = nodes)
+    /** When set, the owned-nodes read throws it (a lost answer, or a refusal). */
+    var ownedError: Throwable? = null
+    /** When set, a release throws it BEFORE answering (the node may have signed). */
+    var releaseThrow: Throwable? = null
+    /** When set, the NEXT owned-nodes read takes its answer now and returns it only when this completes. */
+    var firstReadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    /** How many times the owned devices were asked for. */
+    var ownedReads = 0
+    override suspend fun ownedNodes(): OwnedNodesDto {
+        ownedReads += 1
+        ownedError?.let { throw it }
+        val answer = OwnedNodesDto(owner = OWNER, nodes = nodes)
+        firstReadGate?.let { firstReadGate = null; it.await() }
+        return answer
+    }
     override suspend fun selfKeyId() = "node-signer"
     override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, rows)
     override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse {
@@ -57,6 +72,7 @@ private class FakeDevices(
     }
     override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse {
         releases += nodeKeyId to forceSelf
+        releaseThrow?.let { throw it }
         releaseError(nodeKeyId, forceSelf)?.let { throw it }
         if (releaseHeld) {
             return ReleaseNodeResponse(
@@ -155,19 +171,13 @@ class IdentityManagementDevicesTest {
         assertEquals(listOf("a", "b"), listed.map { it.occurrenceKeyId }, "a revoked device is not hidden")
         assertEquals(listOf(false, true), listed.map { it.revoked })
         assertEquals(listOf("Laptop", "Old phone"), listed.map { it.label })
-        assertFalse(vm.devicesUnsupported.value)
     }
 
     @Test
-    fun aNodeWhoseRowsCarryNoRevokedIsTooOldAndSaysSo() {
+    fun aRowWithNoRevokedMemberIsListedAndSaysNothingAboutTheDevice() {
         val vm = vm(FakeDevices(rows = listOf(row("a", revoked = null))))
-        assertTrue(vm.devicesUnsupported.value, "rows without `revoked` come from a pre-0.5.216 node")
-    }
-
-    @Test
-    fun anEmptyRosterSaysNothingAboutTheNodesVersion() {
-        val vm = vm(FakeDevices(rows = emptyList()))
-        assertFalse(vm.devicesUnsupported.value)
+        assertEquals(listOf("a"), vm.occurrences.value.map { it.occurrenceKeyId })
+        assertNull(vm.occurrences.value.single().revoked, "absent stays absent: it is not read as a version")
     }
 
     // ── Naming a device ───────────────────────────────────────────────────
@@ -194,17 +204,16 @@ class IdentityManagementDevicesTest {
         vm.saveLabel("x")
         assertEquals("self.not_your_device", vm.labelRefusal.value?.reasonId)
         assertEquals("a", vm.labelling.value, "a refused save keeps the editor open")
-        assertFalse(vm.devicesUnsupported.value, "a 404 WITH an id is a refusal, not an old node")
     }
 
     @Test
-    fun aBare404OnLabelMeansTheNodeIsTooOld() {
+    fun a404WithNoReasonIdOnLabelIsAFailedSaveAndTheEditorStaysOpen() {
         val vm = vm(FakeDevices(rows = listOf(row("a")), labelError = NodeRefusal(null, null, 404)))
         vm.startLabel("a")
         vm.saveLabel("x")
-        assertTrue(vm.devicesUnsupported.value)
-        assertNull(vm.labelRefusal.value)
-        assertNull(vm.labelling.value)
+        val failed = assertNotNull(vm.labelRefusal.value, "said as a save that failed, never as a fact about the device")
+        assertNull(failed.reasonId)
+        assertEquals("a", vm.labelling.value)
     }
 
     // ── Releasing a node ──────────────────────────────────────────────────
@@ -281,12 +290,16 @@ class IdentityManagementDevicesTest {
     }
 
     @Test
-    fun aBare404OnReleaseMeansTheNodeIsTooOld() {
-        val vm = vm(FakeDevices(releaseError = { _, _ -> NodeRefusal(null, null, 404) }))
+    fun a404WithNoReasonIdOnReleaseIsNoAnswerAndTheDevicesAreReadAgain() {
+        // The device signs before it answers, so the release may have happened: not a
+        // refusal, Release stays on every row, and the list is read again.
+        val devices = FakeDevices(releaseError = { _, _ -> NodeRefusal(null, null, 404) })
+        val vm = vm(devices)
+        val readsBefore = devices.ownedReads
         vm.askRelease(OTHER_NODE)
         vm.confirmRelease()
-        assertTrue(vm.devicesUnsupported.value)
-        assertEquals(ReleaseState.Idle, vm.release.value)
+        assertIs<ReleaseState.NoAnswer>(vm.release.value)
+        assertTrue(devices.ownedReads > readsBefore, "after no answer the devices are read again")
     }
 
     // ── 0.5.218: evicting a device (CIRISServer#700) ──────────────────────
@@ -458,5 +471,127 @@ class IdentityManagementDevicesTest {
         assertNull(m.associateRefusal.value)
         assertFalse(m.sealInHardware.value)
         assertTrue(m.notice.value!!.contains("software"))
+    }
+
+    // ── CSD-133 / CSD-132: a read that failed is not "no devices" ──────────
+
+    @Test
+    fun aLostOwnedNodesReadIsFailedNeverEmpty() {
+        val devices = FakeDevices().also { it.ownedError = RuntimeException("connection reset") }
+        val vm = vm(devices)
+        vm.load()
+        assertIs<OwnedNodesRead.Failed>(vm.ownedNodesRead.value)
+        assertTrue(vm.ownedNodes.value.isEmpty())
+        assertEquals(DevicesListBody.FAILED, devicesListBody(vm.ownedNodesRead.value, vm.ownedNodes.value.size))
+    }
+
+    @Test
+    fun aRefusedOwnedNodesReadIsRefusedWithItsReasonId() {
+        val devices = FakeDevices().also { it.ownedError = NodeRefusal("auth.loopback_only", "off the device", 403) }
+        val vm = vm(devices)
+        vm.load()
+        val read = assertIs<OwnedNodesRead.Refused>(vm.ownedNodesRead.value)
+        assertEquals("auth.loopback_only", read.refusal.reasonId)
+        assertEquals(DevicesListBody.REFUSED, devicesListBody(read, 0))
+    }
+
+    @Test
+    fun aBare404OwnedNodesReadIsAFailedRead() {
+        // csd-case: CSD-133 owned=failed
+        // The node serves this route, so a 404 with no reason id is a read that failed,
+        // never "this node does not list your devices" and never the empty sentence.
+        val devices = FakeDevices().also { it.ownedError = NodeRefusal(null, null, 404) }
+        val vm = vm(devices)
+        vm.load()
+        assertIs<OwnedNodesRead.Failed>(vm.ownedNodesRead.value)
+        assertEquals(DevicesListBody.FAILED, devicesListBody(vm.ownedNodesRead.value, 0))
+    }
+
+    @Test
+    fun onlyAnAnsweredReadWithNoRowsIsEmpty() {
+        assertEquals(DevicesListBody.LOADING, devicesListBody(null, 0))
+        assertEquals(DevicesListBody.LOADING, devicesListBody(OwnedNodesRead.Loading, 0))
+        assertEquals(DevicesListBody.EMPTY, devicesListBody(OwnedNodesRead.Read, 0))
+        assertEquals(DevicesListBody.LIST, devicesListBody(OwnedNodesRead.Read, 2))
+    }
+
+    @Test
+    fun aReReadThatFailsAfterAReleaseDrawsFailedNotTheOldRowsNorEmpty() {
+        val devices = FakeDevices()
+        val vm = vm(devices)
+        vm.load()
+        assertEquals(DevicesListBody.LIST, devicesListBody(vm.ownedNodesRead.value, vm.ownedNodes.value.size))
+        devices.ownedError = RuntimeException("connection reset")
+        vm.askRelease(OTHER_NODE)
+        vm.confirmRelease()
+        assertIs<ReleaseState.Released>(vm.release.value)
+        assertEquals(DevicesListBody.FAILED, devicesListBody(vm.ownedNodesRead.value, vm.ownedNodes.value.size))
+        assertTrue(vm.ownedNodes.value.isEmpty(), "the old rows are not kept as if they were current")
+    }
+
+    // ── A release that got no answer ───────────────────────────────────────
+
+    @Test
+    fun aReleaseWithNoAnswerIsNoAnswerAndTheListIsReadAgain() {
+        val devices = FakeDevices()
+        val vm = vm(devices)
+        vm.load()
+        devices.releaseThrow = RuntimeException("timeout")
+        // The node signed, then the answer was lost: the next read shows the truth.
+        devices.nodes = devices.nodes.filterNot { it.keyId == OTHER_NODE }
+        vm.askRelease(OTHER_NODE)
+        vm.confirmRelease()
+        val state = assertIs<ReleaseState.NoAnswer>(vm.release.value)
+        assertEquals(OTHER_NODE, state.node.keyId)
+        assertEquals(listOf(THIS_NODE), vm.ownedNodes.value.map { it.keyId }, "the list was read again")
+        assertEquals(OwnedNodesRead.Read, vm.ownedNodesRead.value)
+        assertEquals(1, devices.releases.size, "nothing is re-sent")
+    }
+
+    @Test
+    fun anOlderReadThatAnswersLateDoesNotOverwriteANewerOne() {
+        val devices = FakeDevices()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        devices.firstReadGate = gate
+        val vm = vm(devices)
+        vm.load() // read 1 takes its answer (both nodes) and waits
+        vm.askRelease(OTHER_NODE)
+        vm.confirmRelease() // read 2 answers at once with only this node
+        assertEquals(listOf(THIS_NODE), vm.ownedNodes.value.map { it.keyId })
+        gate.complete(Unit) // the older answer arrives late
+        assertEquals(listOf(THIS_NODE), vm.ownedNodes.value.map { it.keyId }, "the older answer is dropped")
+        assertEquals(OwnedNodesRead.Read, vm.ownedNodesRead.value)
+    }
+
+    @Test
+    fun noAnswerThenAFailedReReadDrawsNoAnswerAndFailedWithNoRows() {
+        val devices = FakeDevices()
+        val vm = vm(devices)
+        vm.load()
+        devices.releaseThrow = RuntimeException("timeout")
+        devices.ownedError = RuntimeException("connection reset")
+        vm.askRelease(OTHER_NODE)
+        vm.confirmRelease()
+        assertIs<ReleaseState.NoAnswer>(vm.release.value)
+        assertEquals(DevicesListBody.FAILED, devicesListBody(vm.ownedNodesRead.value, vm.ownedNodes.value.size))
+        assertTrue(vm.ownedNodes.value.isEmpty())
+    }
+
+    @Test
+    fun agentsYouOwnUsesItsOwnRowCountUnderAnAnsweredRead() {
+        val devices = FakeDevices()
+        val vm = vm(devices)
+        vm.load()
+        val agentRows = ai.ciris.mobile.shared.models.federation.ownedAgents(vm.ownedNodes.value).size
+        assertEquals(DevicesListBody.LIST, devicesListBody(vm.ownedNodesRead.value, agentRows))
+        devices.nodes = listOf(OwnedNodeDto(THIS_NODE, isSelf = true)) // only a device, no agent
+        vm.askRelease(OTHER_NODE) // re-read through a release
+        vm.confirmRelease()
+        val none = ai.ciris.mobile.shared.models.federation.ownedAgents(vm.ownedNodes.value).size
+        assertEquals(DevicesListBody.EMPTY, devicesListBody(vm.ownedNodesRead.value, none))
+        devices.ownedError = RuntimeException("reset")
+        vm.askRelease(OTHER_NODE)
+        vm.confirmRelease()
+        assertEquals(DevicesListBody.FAILED, devicesListBody(vm.ownedNodesRead.value, 0))
     }
 }

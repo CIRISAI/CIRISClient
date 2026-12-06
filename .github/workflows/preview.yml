@@ -428,6 +428,14 @@ jobs:
           python3 packaging/localization_bundle.py \
             --build "assets/ciris-client-$version-localization.zip"
 
+      # The QA runner reads every gated card's derived tags from this asset, by
+      # this exact name. It fails here, not in the runner, when a card fails the gate.
+      - name: The card export
+        run: |
+          set -euo pipefail
+          python3 packaging/check_csd5.py --export assets/csd5-export.json
+          test -s assets/csd5-export.json
+
       - name: What built
         run: ls -la assets
 

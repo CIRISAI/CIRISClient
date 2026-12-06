@@ -1,5 +1,9 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
+import ai.ciris.mobile.shared.models.federation.AccordReadDraw
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 
 import androidx.compose.foundation.background
@@ -57,6 +61,10 @@ fun ConstitutionalScreen(
     holderThreshold: Int? = null,
     haltStatus: AccordHaltStatusResponse? = null,
     isLoading: Boolean = false,
+    /** How the family read went; an unread family is never drawn as "not configured". */
+    familyRead: AccordRead = AccordRead.ASKING,
+    /** How the roster read went; an unread roster is never drawn as "none". */
+    rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onOpenAccordCeremony: () -> Unit = {},
@@ -169,11 +177,7 @@ fun ConstitutionalScreen(
                                     modifier = Modifier.testable("chip_constitutional_family"),
                                 ) {
                                     Text(
-                                        text = if (family != null) {
-                                            localizedString("mobile.constitutional_family_live")
-                                        } else {
-                                            localizedString("mobile.constitutional_family_not_configured")
-                                        },
+                                        text = localizedString(AccordReadDraw.familyChipKey(family != null, familyRead, nodeEdition)),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (family != null) CIRISColors.SignetTeal else CIRISColors.TextDim,
@@ -191,7 +195,7 @@ fun ConstitutionalScreen(
                     }
                 }
 
-                // 2-of-3 Kill-Switch & Roster Card
+                // Kill-Switch & Roster Card
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -221,7 +225,9 @@ fun ConstitutionalScreen(
                             HaltStanding.NotHalted -> Triple(localizedString("mobile.constitutional_halt_not_halted"), KillSwitchTags.NOT_HALTED, CIRISColors.SignetTeal)
                             HaltStanding.Lapsed -> Triple(localizedString("mobile.constitutional_halt_lapsed"), KillSwitchTags.LAPSED, CIRISColors.TextSecondary)
                             is HaltStanding.Lone, HaltStanding.Confirmed -> {
-                                val head = haltStatus?.record?.invocationId?.let { id ->
+                                // The invocation of the halt in force, never the disk latch's `record`.
+                                val head = (haltStatus?.halt?.get("invocation_id") as? JsonPrimitive)
+                                    ?.takeIf { it.isString }?.contentOrNull?.let { id ->
                                     localizedString("mobile.constitutional_halt_active_invocation", "id", id)
                                 } ?: localizedString("mobile.constitutional_halt_active")
                                 val tail = when (st) {
@@ -365,7 +371,7 @@ fun ConstitutionalScreen(
                                         mapOf("n" to holders.size.toString()),
                                     )
                                 } else {
-                                    localizedString("mobile.constitutional_holders_none")
+                                    localizedString(AccordReadDraw.holdersLineKey(rosterRead))
                                 },
                                 color = CIRISColors.TextPrimary,
                                 fontSize = 12.sp,

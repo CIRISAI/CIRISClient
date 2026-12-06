@@ -128,7 +128,7 @@ private const val TAG = "SetupScreen"
 // Colors for light-themed setup wizard
 // Uses SemanticColors for status indicators (success/error/warning/info)
 // while maintaining the light background design
-private object SetupColors {
+internal object SetupColors {
     // Get semantic colors for light mode
     private val semantic = SemanticColors.forTheme(ColorTheme.DEFAULT, isDark = false)
 
@@ -401,12 +401,14 @@ fun SetupScreen(
                 when (state.currentStep) {
                     SetupStep.YOU -> YouStep(viewModel, state, hasAgent)
                     SetupStep.JOIN_FEDERATION -> JoinFederationStep(viewModel, state, apiClient)
+                    SetupStep.PRIVACY -> PrivacyStep(viewModel, state)
                     SetupStep.AI -> AiStep(viewModel, state, apiClient)
                     SetupStep.COMPLETE ->
                         CompleteStep(
                             onSetupComplete,
                             state.ownershipClaim,
                             addDevice = if (state.identityPath == IdentityPath.EXISTING) state.addDevice else null,
+                            minorStewardship = state.minorStewardship,
                             isSubmitting = state.isSubmitting,
                             onRetryAddDevice = {
                                 viewModel.retryAddDeviceFinish(
@@ -415,44 +417,42 @@ fun SetupScreen(
                                 )
                             },
                             onNewAddDeviceRequest = { viewModel.sendAddDeviceRequest() },
+                            onAskCancelAddDevice = { viewModel.askCancelAddDevice() },
+                            onConfirmCancelAddDevice = { viewModel.confirmCancelAddDevice() },
+                            onDismissCancelAddDevice = { viewModel.dismissCancelAddDevice() },
                             // NODE VENDOR DRIFT #14: the SAME providers the first
                             // attempt used — a retry that read the PIN differently
                             // would be a second way to claim, not a retry of the
                             // first.
                             onRetryClaim = {
-                                if (viewModel.beginFinalStep()) {
-                                    coroutineScope.launch {
-                                        try {
-                                            viewModel.claimLocalNodeOwnership(
-                                                claimPinProvider = claimPinProvider,
-                                                nodeCodeProvider = nodeCodeProvider,
-                                            )
-                                            kotlinx.coroutines.withTimeoutOrNull(90_000) {
-                                                viewModel.state.first { !it.ownershipClaim.inProgress }
-                                            }
-                                            // Setup is not complete yet — the first
-                                            // attempt stopped here on purpose — so a
-                                            // claim that lands now finishes it.
-                                            if (viewModel.state.value.ownershipClaim.claimed) {
-                                                PlatformLogger.i(TAG, "[ORDER] retry claimed — completing setup")
-                                                withContext(Dispatchers.Default) {
-                                                    viewModel.completeSetup { apiClient.completeSetup(it) }
-                                                }
-                                            }
-                                        } finally {
-                                            viewModel.endFinalStep()
-                                        }
-                                    }
-                                }
+                                // The ViewModel's path, so a claim that does not settle
+                                // ends as a failed claim and nothing completes over it.
+                                viewModel.retryClaim(
+                                    claimPinProvider = claimPinProvider,
+                                    nodeCodeProvider = nodeCodeProvider,
+                                    submit = { apiClient.completeSetup(it) },
+                                )
+                            },
+                            needsSetupComplete = hasAgent,
+                            onRetryComplete = {
+                                viewModel.retrySetupComplete(submit = { apiClient.completeSetup(it) })
                             },
                             onFinishUnclaimed = {
                                 if (viewModel.beginFinalStep()) {
                                     coroutineScope.launch {
                                         try {
                                             PlatformLogger.i(TAG, "[ORDER] finishing setup WITHOUT a claim, by the person's choice")
-                                            withContext(Dispatchers.Default) {
-                                                viewModel.completeSetup { apiClient.completeSetup(it) }
+                                            // The person chose this; leaving is theirs to
+                                            // do, and only once the agent answered (or there
+                                            // is no agent to ask).
+                                            // The node client has no agent to ask: leaving is the whole act.
+                                            val answered = if (hasAgent) {
+                                                viewModel.runSetupComplete { apiClient.completeSetup(it) }.success
+                                            } else {
+                                                true
                                             }
+                                            // A capture line not yet read holds the leave; Continue carries the person out.
+                                            if (answered && !viewModel.state.value.ownershipClaim.capture.needsNote) onSetupComplete()
                                         } finally {
                                             viewModel.endFinalStep()
                                         }
@@ -553,6 +553,8 @@ fun SetupScreen(
                 validationError = state.getStepValidationError(),
                 isSubmitting = state.isSubmitting,
                 onNext = {
+                  // PRIVACY writes once, then leaves by the same road as every other step (CSD-088 §4.3).
+                  val advance: () -> Unit = {
                     PlatformLogger.i(TAG, " onNext clicked, currentStep=${state.currentStep}, canProceed=${state.canProceedFromCurrentStep()}")
                     // YOU → JOIN_FEDERATION → [AI] → COMPLETE. The final step is
                     // AI on the agent build and JOIN_FEDERATION on the node
@@ -627,6 +629,8 @@ fun SetupScreen(
                         PlatformLogger.i(TAG, " Not final step - calling viewModel.nextStep()")
                         viewModel.nextStep()
                     }
+                  }
+                  if (state.currentStep == SetupStep.PRIVACY) viewModel.keepPrivacyThen(advance) else advance()
                 },
                 onBack = { viewModel.previousStep() },
                 onBackToLogin = onBackToLogin,
@@ -656,9 +660,9 @@ private fun StepIndicators(
     // and someone who chose to run without an AI assistant has nothing to
     // configure either; both show two.
     val steps = if (hasAiStep) {
-        listOf(SetupStep.YOU to "1", SetupStep.JOIN_FEDERATION to "2", SetupStep.AI to "3")
+        listOf(SetupStep.YOU to "1", SetupStep.JOIN_FEDERATION to "2", SetupStep.PRIVACY to "3", SetupStep.AI to "4")
     } else {
-        listOf(SetupStep.YOU to "1", SetupStep.JOIN_FEDERATION to "2")
+        listOf(SetupStep.YOU to "1", SetupStep.JOIN_FEDERATION to "2", SetupStep.PRIVACY to "3")
     }
     val currentFlowIndex = steps.indexOfFirst { it.first == currentStep }
 
@@ -799,7 +803,6 @@ private fun YouStep(
         //    is shown until it is given.
         IdentityPathChoice(
             path = state.identityPath,
-            availability = state.addDevice.availability,
             onChoose = { viewModel.chooseIdentityPath(it) },
             locked = state.identityPath == IdentityPath.EXISTING && state.addDevice.pathLocked,
         )
@@ -831,15 +834,12 @@ private fun YouStep(
                     deviceName = state.deviceName,
                     onDeviceName = { viewModel.setDeviceName(it) },
                     onContact = { viewModel.setAddDeviceContact(it) },
-                    onSend = { viewModel.sendAddDeviceRequest() },
+                    // No onSend: the request goes out at the LAST step, after consent and
+                    // the AI step (CSD-093). This step only asks for the name and the fedID.
                     onAskCancel = { viewModel.askCancelAddDevice() },
                     onConfirmCancel = { viewModel.confirmCancelAddDevice() },
                     onDismissCancel = { viewModel.dismissCancelAddDevice() },
                 )
-                if (state.addDevice.accountNeeded) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    AccountSection(viewModel = viewModel, state = state)
-                }
             }
             null -> Unit
         }
@@ -945,6 +945,12 @@ private fun JoinFederationStep(
                     modifier = Modifier.testableClickable("btn_setup_consent_retry") { loadAttempt++ },
                 ) { Text(localizedString("mobile.setup_consent_retry"), color = SetupColors.Primary) }
             }
+            // The local-communities question reads nothing from the node and writes nothing to it, so it is
+            // drawn even when the disclosure did not load.
+            LocalCommunityQuestion(
+                answer = state.localCommunityIntent,
+                onAnswer = { viewModel.setLocalCommunityIntent(it) },
+            )
             return@Column
         }
 
@@ -1060,51 +1066,98 @@ private fun JoinFederationStep(
             }
         }
 
-        // ── Location: purpose FIRST, then the bound ─────────────────────────
-        if (sendsTraces) Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = SetupColors.GrayLight,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                ConsentToggleRow(
-                    label = disclosureText(d.location.title),
-                    checked = state.shareLocationInTraces,
-                    onCheckedChange = { viewModel.setShareLocationInTraces(it) },
-                    testTag = "toggle_share_location",
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = disclosureText(d.location.purpose),
-                    color = SetupColors.TextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                )
-                if (expanded) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = disclosureText(d.location.permits),
-                        color = SetupColors.TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                    )
-                    d.location.declining.costs.forEach { cost ->
-                        Text(
-                            text = "• ${disclosureText(cost)}",
-                            color = SetupColors.TextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
+        // ── Local communities: its own question, kept on this device ─────────
+        LocalCommunityQuestion(
+            answer = state.localCommunityIntent,
+            onAnswer = { viewModel.setLocalCommunityIntent(it) },
+        )
     }
     VerticalScrollbar(
         scrollState = scrollState,
         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
     )
+    }
+}
+
+/**
+ * "Local communities tied to your geographic location are available if you share your rough location."
+ *
+ * Yes / No, neither selected (CC 4.5.13: an answer a person can leave on its default is not an answer);
+ * Next does not wait for it. Local communities are coming soon, so this only records an interest: the answer is
+ * kept on THIS DEVICE and sent nowhere, and the screen says so. It is not an answer to any location grant, and it
+ * never stands in for one: you are asked again before anything about where you are is shared.
+ * Tags: `opt_setup_place.yes`, `opt_setup_place.no`, `txt_setup_place_unanswered`.
+ */
+@Composable
+private fun LocalCommunityQuestion(
+    answer: ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent,
+    onAnswer: (ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent) -> Unit,
+) {
+    val yes = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.YES
+    val no = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.NO
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = SetupColors.GrayLight,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = localizedString("mobile.setup_place_question"),
+                color = SetupColors.TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testable("txt_setup_place_question"),
+            )
+            Text(
+                text = localizedString("mobile.setup_place_coming_soon"),
+                color = SetupColors.TextSecondary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                modifier = Modifier.padding(top = 6.dp).testable("txt_setup_place_coming_soon"),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf(yes to ("yes" to "mobile.setup_place_yes"), no to ("no" to "mobile.setup_place_no")).forEach { (value, tagText) ->
+                    val (tag, key) = tagText
+                    val selected = answer == value
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testableClickable("opt_setup_place.$tag") { onAnswer(value) },
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(
+                            text = localizedString(key),
+                            color = SetupColors.TextPrimary,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                }
+            }
+            val note = when (answer) {
+                ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.UNANSWERED -> "mobile.setup_place_unanswered"
+                yes -> "mobile.setup_place_kept_here"
+                else -> "mobile.setup_place_no_cost"
+            }
+            Text(
+                text = localizedString(note),
+                color = SetupColors.TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 6.dp).testable("txt_setup_place_note", answer.name.lowercase()),
+            )
+            if (answer == no) {
+                Text(
+                    text = localizedString("mobile.setup_place_kept_here"),
+                    color = SetupColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
     }
 }
 
@@ -3051,6 +3104,20 @@ private fun MinorStewardshipCard(
                     )
                 }
 
+                // This node cannot take a steward request yet: said plainly, nothing was sent,
+                // and the account stays paused until one can be asked for.
+                steward.notAvailableHere -> {
+                    val line = localizedString("mobile.setup_minor_steward_unavailable")
+                    Text(
+                        text = line,
+                        color = SetupColors.WarningDark,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testable("txt_setup_minor_steward_unavailable", line)
+                    )
+                }
+
                 // In flight.
                 steward.inProgress -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3068,8 +3135,19 @@ private fun MinorStewardshipCard(
                     }
                 }
 
-                // Initial state — offer the "ask an adult" button.
+                // Initial state — offer the "ask an adult" button (or "Try again" when
+                // the edition could not be read and nothing was sent).
                 else -> {
+                    if (steward.editionUnread) {
+                        val line = localizedString("mobile.setup_minor_edition_unread")
+                        Text(
+                            text = line,
+                            color = SetupColors.WarningDark,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.padding(bottom = 10.dp).testable("txt_setup_minor_edition_unread", line)
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = SetupColors.Primary,
@@ -3080,7 +3158,7 @@ private fun MinorStewardshipCard(
                             }
                     ) {
                         Text(
-                            text = localizedString("mobile.setup_minor_request_btn"),
+                            text = localizedString(if (steward.editionUnread) "mobile.add_device_retry" else "mobile.setup_minor_request_btn"),
                             color = Color.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -3320,6 +3398,10 @@ private fun CompleteStep(
     onRetryClaim: (() -> Unit)? = null,
     /** Complete setup with the node unclaimed — an explicit choice, never a silent default (#68). */
     onFinishUnclaimed: (() -> Unit)? = null,
+    /** The agent build: COMPLETE also waits for POST /v1/setup/complete to answer (CSD-082). */
+    needsSetupComplete: Boolean = false,
+    /** Ask the agent to complete setup again. Offered only when that step failed or ran out of asks. */
+    onRetryComplete: (() -> Unit)? = null,
     /**
      * The node already has an owner (CIRISClient#184 item 3): leave the wizard
      * for the owner's sign-in. A legacy-owned node is then re-rooted on a
@@ -3327,6 +3409,9 @@ private fun CompleteStep(
      * `POST /v1/self/upgrade-owner`), which login auto-presents.
      */
     onOwnerSignIn: (() -> Unit)? = null,
+    /** Where the steward request stands, for the line shown over a claim that was not made on purpose. */
+    minorStewardship: ai.ciris.mobile.shared.viewmodels.MinorStewardshipState =
+        ai.ciris.mobile.shared.viewmodels.MinorStewardshipState(),
     /** The add-device path's state, or null on the new-ID path. */
     addDevice: ai.ciris.mobile.shared.viewmodels.AddDeviceSetupState? = null,
     isSubmitting: Boolean = false,
@@ -3334,6 +3419,9 @@ private fun CompleteStep(
     onRetryAddDevice: () -> Unit = {},
     /** Add-device path: a new request after a denial, an expiry or a failure. */
     onNewAddDeviceRequest: () -> Unit = {},
+    onAskCancelAddDevice: () -> Unit = {},
+    onConfirmCancelAddDevice: () -> Unit = {},
+    onDismissCancelAddDevice: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Hold here until the LOCAL-node ownership self-claim settles (success or
@@ -3345,8 +3433,16 @@ private fun CompleteStep(
     // NOT on an owned node either (CIRISClient#184 item 3): completing would run
     // a first-run finish against a node that has an owner. The sign-in button
     // below is the way on.
-    LaunchedEffect(ownershipClaim.inProgress, ownershipClaim.awaitingApproval, ownershipClaim.claimed, ownershipClaim.error, ownershipClaim.ownerSignIn) {
-        if (ai.ciris.mobile.shared.viewmodels.shouldAutoFinishSetup(ownershipClaim, addDevicePath = addDevice != null) &&
+    // HOLDS on a refused or failed claim, on a follow-up step that ended badly (its
+    // line is drawn below and the person presses Continue) and, on the agent build,
+    // until POST /v1/setup/complete answered. Keyed on the whole claim state so any
+    // of those changing re-decides.
+    LaunchedEffect(ownershipClaim, needsSetupComplete) {
+        if (ai.ciris.mobile.shared.viewmodels.shouldAutoFinishSetup(
+                ownershipClaim,
+                addDevicePath = addDevice != null,
+                needsSetupComplete = needsSetupComplete,
+            ) &&
             !(ownershipClaim.ownerSignIn && onOwnerSignIn != null)
         ) {
             kotlinx.coroutines.delay(2000)
@@ -3357,7 +3453,10 @@ private fun CompleteStep(
     // itself: apply, collect the session, then the agent's setup-complete.
     LaunchedEffect(ownershipClaim.awaitingApproval, addDevice?.phase) {
         if (ownershipClaim.awaitingApproval &&
-            addDevice?.phase == ai.ciris.mobile.shared.viewmodels.AddDevicePhase.APPROVED
+            // 0.6 has no held approval to apply: its `seated` is already APPLIED, and the
+            // finish collects the session without calling `complete`.
+            (addDevice?.phase == ai.ciris.mobile.shared.viewmodels.AddDevicePhase.APPROVED ||
+                addDevice?.phase == ai.ciris.mobile.shared.viewmodels.AddDevicePhase.APPLIED)
         ) {
             onRetryAddDevice()
         }
@@ -3372,6 +3471,9 @@ private fun CompleteStep(
                 onRetry = onRetryAddDevice,
                 onNewRequest = onNewAddDeviceRequest,
                 retryEnabled = !isSubmitting,
+                onAskCancel = onAskCancelAddDevice,
+                onConfirmCancel = onConfirmCancelAddDevice,
+                onDismissCancel = onDismissCancelAddDevice,
             )
         }
         return
@@ -3384,30 +3486,43 @@ private fun CompleteStep(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "✓",
-            color = SetupColors.SuccessDark,
-            fontSize = 64.sp
-        )
+        // "Setup complete" is said only when nothing the person needs to act on is
+        // pending: not over a refused claim, not over an agent that has not
+        // finished or was stopped.
+        val held = (ownershipClaim.error != null && !ownershipClaim.claimed) ||
+            ownershipClaim.ownerSignIn ||
+            ownershipClaim.skipped ||
+            (needsSetupComplete &&
+                ownershipClaim.setupComplete.phase != ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.DONE &&
+                ownershipClaim.setupComplete.phase != ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.NOT_ASKED)
+        if (!held) {
+            Text(
+                text = "✓",
+                color = SetupColors.SuccessDark,
+                fontSize = 64.sp
+            )
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
         Text(
-            text = localizedString("mobile.setup_complete_title"),
+            text = localizedString(if (held) "mobile.setup_complete_held_title" else "mobile.setup_complete_title"),
             color = SetupColors.TextPrimary,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (!held) {
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Text(
-            text = localizedString("mobile.setup_complete_desc"),
-            color = SetupColors.TextSecondary,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = localizedString("mobile.setup_complete_desc"),
+                color = SetupColors.TextSecondary,
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -3464,6 +3579,24 @@ private fun CompleteStep(
                     Text(localizedString("mobile.setup_owner_sign_in"))
                 }
             }
+            ownershipClaim.skipped -> {
+                // The claim was NOT made, on purpose (a declined or under-18 answer):
+                // said, never a check mark over it (CSD-082/083 review N1).
+                // Each line says only what is true: a request was made, this node cannot take
+                // one yet, or none was made.
+                val (tag, key) = when {
+                    minorStewardship.requested -> "state_setup_minor_pending" to "mobile.setup_minor_pending"
+                    minorStewardship.notAvailableHere -> "txt_setup_minor_steward_unavailable" to "mobile.setup_minor_steward_unavailable"
+                    else -> "txt_setup_minor_not_asked" to "mobile.setup_minor_not_asked"
+                }
+                Text(
+                    text = localizedString(key),
+                    color = SetupColors.TextSecondary,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testable(tag),
+                )
+            }
             ownershipClaim.error != null -> {
                 // NODE VENDOR DRIFT #14 (restored after the 2.9.28 re-vendor
                 // dropped it): a refused claim is UNRECOVERABLE by retrying — the
@@ -3513,13 +3646,252 @@ private fun CompleteStep(
             }
         }
 
+        // One line per follow-up step that did not end well, with the node's reason
+        // id when it gave one. Said of the step only: "You now own this node" above
+        // is about the claim.
+        if (!ownershipClaim.inProgress) {
+            if (!ownershipClaim.ownerSignIn) SetupStepNote("mint", ownershipClaim.mint, "txt_setup_note_mint")
+            if (ownershipClaim.mint.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE &&
+                ownershipClaim.mint.reasonId == ai.ciris.mobile.shared.viewmodels.SetupViewModel.ALIAS_HELD
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = ownershipClaim.mintHeldKeyId
+                        ?.let { localizedString("mobile.setup_step_mint_held").replace("{key}", ai.ciris.mobile.shared.ceg.keyLabel(it)) }
+                        ?: localizedString("mobile.setup_step_mint_held_no_id").replace("{alias}", ownershipClaim.mintHeldAlias.orEmpty()),
+                    color = SetupColors.TextPrimary,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testable("txt_setup_note_mint_held", text = "held"),
+                )
+            }
+            SetupStepNote("age", ownershipClaim.age, "txt_setup_note_age", agedBand = ownershipClaim.ageRecordedBand)
+            SetupStepNote("announce", ownershipClaim.announce, "txt_setup_note_announce")
+            SetupStepNote("trace", ownershipClaim.trace, "txt_setup_note_trace")
+            SetupStepNote("capture", ownershipClaim.capture, "txt_setup_note_capture")
+            SetupStepNote("anchor", ownershipClaim.anchor, "txt_setup_note_anchor", ownershipClaim.anchorTemplate)
+            // The full digest the approval sent, one tap from the short form on the line above.
+            ai.ciris.mobile.shared.ui.components.AnchorDigestReveal(ownershipClaim.anchorDigest, "txt_setup_anchor_digest_full")
+            SetupStepNote("analysis", ownershipClaim.analysis, "txt_setup_note_analysis")
+        }
+
+        // The agent's own completion, apart from the claim.
+        val acts = ai.ciris.mobile.shared.viewmodels.completeActions(ownershipClaim, needsSetupComplete)
+        if (needsSetupComplete && !ownershipClaim.inProgress &&
+            ownershipClaim.setupComplete.phase != ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.NOT_ASKED
+        ) {
+            SetupCompleteLine(
+                ownershipClaim.setupComplete,
+                onCheckAgain = if ("check_again" in acts) onRetryComplete else null,
+                onRetryClaim = if ("retry_claim" in acts) onRetryClaim else null,
+                retryEnabled = !isSubmitting,
+            )
+        }
+
+        // Leaving is the person's whenever a line above needs reading or no step
+        // is left to take: the terminal states (no retry), a stop, a hold, a wait
+        // that ran out. `completeActions` is the one place that decides, and a
+        // test asserts no such state is without it.
+        if ("continue" in acts) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onSetupComplete,
+                modifier = Modifier.testableClickable("btn_setup_continue") { onSetupComplete() },
+                colors = ButtonDefaults.buttonColors(containerColor = SetupColors.Primary),
+            ) {
+                Text(localizedString("mobile.setup_continue_app"))
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         // NODE VENDOR DRIFT #14: the spinner belongs to work still in flight.
         // Leaving it turning under a failure is what made a dead setup read as a
-        // slow one.
-        if (ownershipClaim.error == null && !ownershipClaim.ownerSignIn) {
+        // slow one. Only while a step is in flight (CSD-083 gap spinner-under-success).
+        if (ownershipClaim.inProgress ||
+            ownershipClaim.setupComplete.phase == ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.ASKING ||
+            ownershipClaim.setupComplete.phase == ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.WAITING_FOR_OWNER_STANDING
+        ) {
             CircularProgressIndicator(color = SetupColors.Primary)
+        }
+    }
+}
+
+/** The client's own reason ids, worded; every other id is drawn as the node sent it. */
+private fun clientReasonKey(reasonId: String?): String? = when (reasonId) {
+    ai.ciris.mobile.shared.viewmodels.SetupViewModel.NO_OWNER_SESSION -> "mobile.setup_step_reason_no_session"
+    ai.ciris.mobile.shared.viewmodels.SetupViewModel.STEP_TIMED_OUT -> "mobile.setup_step_reason_timed_out"
+    else -> null
+}
+
+/**
+ * One follow-up step's line on COMPLETE: what was not done, then why. A refusal shows
+ * the node's reason id (and its English when `en.json` has the id); a node that does
+ * not take the write yet says so; nothing is drawn for a step that was done or never
+ * asked.
+ */
+@Composable
+private fun SetupStepNote(
+    step: String,
+    outcome: ai.ciris.mobile.shared.viewmodels.StepOutcome,
+    tag: String,
+    /** The template the anchor line names, when it is known. */
+    template: String? = null,
+    /** The band our own 200 recorded, for the age line. */
+    agedBand: String? = null,
+) {
+    if (step == "anchor" && template != null && outcome.kind != ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE) {
+        // The approval was sent for this template: drawn before its outcome.
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = localizedString("mobile.setup_step_anchor_approving").replace("{template}", template),
+            color = SetupColors.TextPrimary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testable("txt_setup_note_anchor_approving", text = "approving"),
+        )
+    }
+    if (step == "age" && outcome.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE) {
+        // Drawn from our own POST's 200, never from a read of the age.
+        val key = if (agedBand == "adult") "mobile.setup_step_age_done_adult" else "mobile.setup_step_age_done_minor"
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = localizedString(key),
+            color = SetupColors.TextPrimary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testable(tag, text = "done"),
+        )
+        return
+    }
+    if ((step == "capture" || step == "anchor" || step == "analysis") && outcome.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.DONE) {
+        // The node answered 200: the only way this wizard says sharing is on, or the identity is anchored.
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = if (step == "anchor") {
+                if (template != null) localizedString("mobile.setup_step_anchor_done").replace("{template}", template)
+                else localizedString("mobile.setup_step_anchor_done_plain")
+            } else if (step == "analysis" && outcome.reasonId == ai.ciris.mobile.shared.viewmodels.ANALYSIS_NOT_ASKED) {
+                localizedString("mobile.setup_step_analysis_not_asked")
+            } else {
+                localizedString("mobile.setup_step_${step}_done")
+            },
+            color = SetupColors.TextPrimary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testable(tag, text = "done"),
+        )
+        return
+    }
+    if (!outcome.needsNote) return
+    val kind = when {
+        step == "analysis" && outcome.reasonId == ai.ciris.mobile.shared.viewmodels.ANALYSIS_NOT_GRANTED -> "not_granted"
+        step == "analysis" && outcome.reasonId == ai.ciris.mobile.shared.viewmodels.ANALYSIS_EDITION_UNKNOWN -> "edition_unknown"
+        step == "age" && outcome.reasonId == ai.ciris.mobile.shared.viewmodels.SetupViewModel.AGE_AWAITS_PERSIST -> "awaits_persist"
+        outcome.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.REFUSED -> "refused"
+        outcome.kind == ai.ciris.mobile.shared.viewmodels.StepOutcomeKind.NOT_SERVED -> "not_served"
+        step == "anchor" && outcome.reasonId == ai.ciris.mobile.shared.viewmodels.ANCHOR_STILL_PENDING -> "still_pending"
+        // Nothing was sent (no owner session): said as such, not as "no answer".
+        outcome.reasonId == ai.ciris.mobile.shared.viewmodels.SetupViewModel.NO_OWNER_SESSION && step != "mint" -> "not_sent"
+        else -> "failed"
+    }
+    val key = "mobile.setup_step_${step}_$kind"
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = localizedString(key),
+        color = SetupColors.TextPrimary,
+        fontSize = 14.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testable(tag, text = outcome.reasonId ?: kind),
+    )
+    // The client's own markers for the analysis step are worded by the line above, not shown as ids.
+    val id = outcome.reasonId?.takeUnless {
+        it == ai.ciris.mobile.shared.viewmodels.ANALYSIS_NOT_GRANTED || it == ai.ciris.mobile.shared.viewmodels.ANALYSIS_EDITION_UNKNOWN
+    }
+    if (id != null) {
+        val worded = clientReasonKey(id)?.let { localizedString(it) }
+            ?: ai.ciris.mobile.shared.approvals.ClaimAnchor.reasonKey(id)?.let { localizedString(it) }
+            ?: localizedString(id).takeIf { it != id && it.isNotBlank() }
+        Text(
+            text = listOfNotNull(worded, id.takeIf { clientReasonKey(it) == null }).joinToString(" "),
+            color = SetupColors.TextSecondary,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * The agent's completion on COMPLETE: asking, waiting (asks again by itself), the
+ * wait run out ("Check again"), held for good with the reason, the owner's stop or
+ * another hold, a declined or under-18 setup the agent refuses, the node having no
+ * owner (claim again), or failed. The ways out come from `completeActions`; the
+ * only press that re-sends anything is "Check again", after a wait ran out.
+ */
+@Composable
+private fun SetupCompleteLine(
+    outcome: ai.ciris.mobile.shared.viewmodels.SetupCompleteOutcome,
+    onCheckAgain: (() -> Unit)?,
+    onRetryClaim: (() -> Unit)?,
+    retryEnabled: Boolean,
+) {
+    val phase = outcome.phase
+    val (tag, key) = when (phase) {
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.ASKING -> "state_setup_completing" to "mobile.setup_complete_asking"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.WAITING_FOR_OWNER_STANDING -> "state_setup_complete_waiting" to "mobile.setup_complete_waiting"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.WAITING_STOPPED -> "state_setup_complete_waiting_stopped" to "mobile.setup_complete_waiting_stopped"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.UNAVAILABLE ->
+            "state_setup_complete_terminal" to if (outcome.reasonId == ai.ciris.mobile.shared.viewmodels.SetupViewModel.NO_NODE) {
+                "mobile.setup_complete_no_node"
+            } else {
+                "mobile.setup_complete_node_too_old"
+            }
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.NODE_UNCLAIMED -> "state_setup_complete_needs_owner" to "mobile.setup_complete_needs_owner"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.NEEDS_STEWARD -> "state_setup_complete_needs_steward" to "mobile.setup_complete_needs_steward"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.STOPPED_BY_OWNER -> "state_setup_complete_stopped" to "mobile.setup_complete_stopped"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.HELD -> "state_setup_complete_held" to "mobile.setup_complete_held"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.FAILED -> "state_setup_complete_failed" to "mobile.setup_complete_failed"
+        ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.NOT_KNOWN -> "state_setup_complete_not_known" to "mobile.setup_complete_not_known"
+        else -> return
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    Text(
+        text = localizedString(key),
+        color = SetupColors.TextPrimary,
+        fontSize = 14.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testable(tag, text = outcome.reasonId),
+    )
+    // The reason, as an id: never the agent's `message`.
+    val id = outcome.reasonId
+    if (id != null && phase != ai.ciris.mobile.shared.viewmodels.SetupCompletePhase.ASKING) {
+        Text(
+            text = id,
+            color = SetupColors.TextSecondary,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+    if (onCheckAgain != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onCheckAgain,
+            enabled = retryEnabled,
+            modifier = Modifier.testableClickable("btn_setup_complete_check_again", enabled = retryEnabled) { onCheckAgain() },
+            colors = ButtonDefaults.buttonColors(containerColor = SetupColors.Primary),
+        ) {
+            Text(localizedString("mobile.setup_complete_check_again"))
+        }
+    }
+    if (onRetryClaim != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onRetryClaim,
+            enabled = retryEnabled,
+            modifier = Modifier.testableClickable("btn_setup_complete_retry", enabled = retryEnabled) { onRetryClaim() },
+            colors = ButtonDefaults.buttonColors(containerColor = SetupColors.Primary),
+        ) {
+            Text(localizedString("mobile.setup_complete_retry"))
         }
     }
 }

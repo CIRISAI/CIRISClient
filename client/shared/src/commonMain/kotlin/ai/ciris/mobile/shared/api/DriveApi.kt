@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.models.drive.DriveListing
 import io.ktor.utils.io.readAvailable
 import ai.ciris.mobile.shared.models.drive.DriveRoom
 import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.drive.CustodyAnswer
 import ai.ciris.mobile.shared.models.drive.FileCustody
 import ai.ciris.mobile.shared.models.drive.FileWrite
 import ai.ciris.mobile.shared.models.drive.FileWritten
@@ -43,6 +44,18 @@ interface DriveApi {
     suspend fun readNotes(): NoteListing
     suspend fun writeNote(body: String)
 
+    /** `PUT /v1/notes/{id} {body}`: the author's edit of a note (CSD-008). */
+    suspend fun editNote(attestationId: String, body: String): Unit =
+        throw UnsupportedOperationException("editNote")
+
+    /** `DELETE /v1/notes/{id}`: the author's withdraw of a note, one step (CSD-008). */
+    suspend fun deleteNote(attestationId: String): Unit =
+        throw UnsupportedOperationException("deleteNote")
+
+    /** `GET /v1/files/{id}/meta`: one file's row without its bytes, as the node holds it now (CSD-007). */
+    suspend fun readFileMeta(attestationId: String): ai.ciris.mobile.shared.models.drive.FileDetails =
+        throw UnsupportedOperationException("readFileMeta")
+
     /** `GET /v1/media/policy`: this node's render policy (0.5.217, CIRISServer#643). Public; a 404 is a node that predates it. */
     suspend fun readMediaPolicy(): MediaPolicy
 
@@ -52,17 +65,11 @@ interface DriveApi {
      * family or community room and is omitted for `self`. In v0.5.218 (tagged, not released); 0.5.217
      * answers a bare 404.
      */
-    suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): FileCustody
+    suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer
 
-    /** `POST /v1/files/{id}/rename {filename}` — author only (0.5.242). */
-    suspend fun renameFile(attestationId: String, cohort: String, roomId: String?, filename: String): Unit =
-        throw UnsupportedOperationException("renameFile")
+    // Rename, move and replace are not here: every node answers 501
+    // `files.revision_awaits_persist` to all three (CSD-007 §3.2), so nothing calls them.
 
-    /** `POST /v1/files/{id}/move {cohort, room_id?, keep_source}` — author only, and a member of the target (0.5.242). */
-    suspend fun moveFile(attestationId: String, cohort: String, roomId: String?, toCohort: String, toRoomId: String?, keepSource: Boolean): Unit =
-        throw UnsupportedOperationException("moveFile")
-
-    /** `DELETE /v1/files/{id}?cohort&room_id` — withdraw; author only. */
     /** `POST /v1/chat/{room}/items/{id}/reveal`, the viewer's own consent to open one flagged room file. */
     suspend fun revealItem(roomId: String, itemId: String): Unit =
         throw UnsupportedOperationException("revealItem")
@@ -75,6 +82,7 @@ interface DriveApi {
     suspend fun appealItem(roomId: String, itemId: String, grounds: String?, outcome: String?): Unit =
         throw UnsupportedOperationException("appealItem")
 
+    /** `DELETE /v1/files/{id}`: withdraw; author only. */
     suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?): Unit =
         throw UnsupportedOperationException("withdrawFile")
 }
@@ -182,21 +190,16 @@ class ClientDrive(
 
     override suspend fun readNotes(): NoteListing = client.readNotes(nodeUrl = nodeUrl())
     override suspend fun writeNote(body: String) = client.writeNote(body, nodeUrl = nodeUrl())
+    override suspend fun editNote(attestationId: String, body: String) = client.editNote(attestationId, body, nodeUrl = nodeUrl())
+    override suspend fun deleteNote(attestationId: String) = client.deleteNote(attestationId, nodeUrl = nodeUrl())
+    override suspend fun readFileMeta(attestationId: String): ai.ciris.mobile.shared.models.drive.FileDetails =
+        client.readFileMetaV62(attestationId, nodeUrl()).toDetails()
     override suspend fun readMediaPolicy(): MediaPolicy = client.readMediaPolicy(nodeUrl = nodeUrl())
-    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): FileCustody =
-        client.readFileCustody(attestationId, cohort, roomId, nodeUrl = nodeUrl())
-    override suspend fun renameFile(attestationId: String, cohort: String, roomId: String?, filename: String) =
-        client.fileAct(attestationId, "rename", cohort, roomId,
-            kotlinx.serialization.json.buildJsonObject { put("filename", kotlinx.serialization.json.JsonPrimitive(filename)) }, nodeUrl())
-    override suspend fun moveFile(attestationId: String, cohort: String, roomId: String?, toCohort: String, toRoomId: String?, keepSource: Boolean) =
-        client.fileAct(attestationId, "move", cohort, roomId,
-            kotlinx.serialization.json.buildJsonObject {
-                put("cohort", kotlinx.serialization.json.JsonPrimitive(toCohort))
-                toRoomId?.let { put("room_id", kotlinx.serialization.json.JsonPrimitive(it)) }
-                put("keep_source", kotlinx.serialization.json.JsonPrimitive(keepSource))
-            }, nodeUrl())
+    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer =
+        if (v62) CustodyAnswer.V62(client.readFileCustodyV62(attestationId, nodeUrl()))
+        else CustodyAnswer.V5(client.readFileCustody(attestationId, cohort, roomId, nodeUrl = nodeUrl()))
     override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) =
-        client.fileAct(attestationId, "withdraw", cohort, roomId, null, nodeUrl())
+        client.withdrawFile(attestationId, cohort, roomId, nodeUrl())
     override suspend fun revealItem(roomId: String, itemId: String) =
         client.revealRoomItem(roomId, itemId, nodeUrl = nodeUrl())
 

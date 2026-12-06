@@ -32,7 +32,6 @@ class PeopleSupportTest {
         assertEquals("btn_contacts_add_dismiss", PeopleTags.ADD_DISMISS)
         assertEquals("btn_contacts_refresh", PeopleTags.REFRESH)
         assertEquals("btn_contacts_back", PeopleTags.BACK)
-        assertEquals("contacts_unsupported", PeopleTags.UNSUPPORTED)
         assertEquals("contacts_row_k1", PeopleTags.row("k1"))
         assertEquals("btn_contacts_chat_k1", PeopleTags.chat("k1"))
         assertEquals("btn_contacts_pick_k1", PeopleTags.pick("k1"))
@@ -148,5 +147,31 @@ class PeopleSupportTest {
         assertEquals(GlyphName.STOP to Tone.DANGER, PeerTrustState.BLOCKED.reading())
         assertNotEquals(Tone.OK, PeerTrustState.UNTRUSTED.reading().second)
         assertNotEquals(Tone.OK, PeerTrustState.UNKNOWN.reading().second)
+    }
+}
+
+class PeopleEditionTest {
+    private val c = ai.ciris.mobile.shared.models.federation.Contact("urn:ciris:ckt:sha-256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", kind = "user")
+    private fun receipt(e: ai.ciris.mobile.shared.models.capability.NodeEdition) =
+        contactReceipt(c, "p", "Open chat", "note", {}, edition = e, localDimension = "A contact kept on this node only. Nothing was signed.")
+
+    @kotlin.test.Test
+    fun aV06ReceiptNeverNamesAConsentRule() {
+        for (e in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
+            val v = receipt(e).dimensionValue
+            kotlin.test.assertTrue(v is ai.ciris.mobile.shared.ui.primitives.Fact.Wire && "Nothing was signed" in v.value, "edition $e")
+        }
+    }
+
+    @kotlin.test.Test
+    fun edition1ReceiptStillNamesTheRule() {
+        kotlin.test.assertTrue(receipt(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1).dimensionValue is ai.ciris.mobile.shared.ui.primitives.Fact.ByRule)
+    }
+
+    @kotlin.test.Test
+    fun theRemoveSheetFailsClosedUntilTheEditionIsRead() {
+        kotlin.test.assertTrue(removalWithdrawsConsent(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1))
+        kotlin.test.assertFalse(removalWithdrawsConsent(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2))
+        kotlin.test.assertFalse(removalWithdrawsConsent(ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN))
     }
 }

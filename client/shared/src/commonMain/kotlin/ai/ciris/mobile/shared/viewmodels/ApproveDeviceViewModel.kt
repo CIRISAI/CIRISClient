@@ -1,9 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.DeviceRequestsApi
+import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.models.federation.ADD_DEVICE_REQUEST_TTL_SECS
-import ai.ciris.mobile.shared.models.federation.DeviceJoinRequest
+import ai.ciris.mobile.shared.models.federation.AddDeviceRow
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,89 +19,69 @@ private const val TAG = "ApproveDeviceVM"
 /** A refusal the node named, kept for rendering by id. */
 data class DeviceRequestRefusal(val reasonId: String?, val detail: String?, val status: Int)
 
-/** The act a [ApproveDeviceUiState.confirming] sheet is about to perform. */
-data class DeviceRequestConfirm(val request: DeviceJoinRequest, val approve: Boolean)
+/** The act the confirm sheet is about to perform: confirming the code on [row]. (Deny takes one step.) */
+data class DeviceRequestConfirm(val row: AddDeviceRow)
 
-/** What the last decision did, for the line under the list. */
+/** What the last act did, for the line under the list. */
 sealed interface DeviceRequestOutcome {
-    data class Approved(val label: String, val matchCode: String) : DeviceRequestOutcome
-    data class Denied(val label: String) : DeviceRequestOutcome
+    /** The confirm was released. The device is added when its row reads `seated`; never "added" here. */
+    data class Confirmed(val link: Long) : DeviceRequestOutcome
+    data class Denied(val link: Long) : DeviceRequestOutcome
+    /** "Stop accepting" took effect. */
+    data object Closed : DeviceRequestOutcome
     /**
-     * From a roster of two or more, adding a device is a self-roster proposal
-     * (CC 3.3.6.3) — held, not refused. It lands when another device agrees, or
-     * by the lone path after the window ([ai.ciris.mobile.shared.models.federation.ROSTER_W_SELF_DEFAULT_SECS])
-     * unless the others object. Since CIRISServer#794 the node answers **202**
-     * `{held: true, proposal_id}`; a node on 0.5.232 without #794 answers 409
-     * `add_device.roster_change_held` (CIRISServer#798), with no [proposalId].
+     * The act got NO answer (timeout, dropped connection, a 5xx or a status with no reason id). The node may
+     * have done it before the answer was lost, so this is not a refusal and not "not done": the list is read
+     * again and shows the row where it stands.
      */
-    data class Held(val label: String, val proposalId: String? = null) : DeviceRequestOutcome
+    data class NoAnswer(val act: String) : DeviceRequestOutcome
 }
 
-/** The approve answer that is a held proposal, not a failure. */
-const val ADD_DEVICE_ROSTER_CHANGE_HELD = "add_device.roster_change_held"
-
 /**
- * The approving device's "Add a device" card (CSD-094), from the owner's
- * routes (`src/add_device.rs:939-1096` at CIRISServer v0.5.231).
+ * The approving device's "Add a device" card (CSD-094), from the owner's routes
+ * (`/v1/self/add-device`, CIRISServer `e06b8e71` `src/add_device.rs`).
  *
- * [windowSecsLeft] is the window for NEW requests and nothing else: when it
- * closes, the node refuses new joins (`add_device.not_accepting` on the new
- * device) but every request already [requests] stays approvable until its own
- * [ADD_DEVICE_REQUEST_TTL_SECS] runs out. Both countdowns are as of
- * [fetchedAtMs]; [windowSecsLeftAt] and [requestExpiresInSecs] age them.
+ * A read of the list is exactly one of: not asked, being asked, [listFailed] (no readable answer, or a
+ * status with no reason id: never a fact about the node), [listRefusal] (the node answered no, by id), or
+ * answered ([loaded] with [requests], [open]). A failed or refused read leaves no rows and no window line
+ * (CSD/5 L3); a refused or unanswered DECISION keeps the list.
+ *
+ * [windowSecsLeft] is the window for NEW codes and nothing else: when it closes, rows already listed stay
+ * decidable. [contactCode] is held from the open answer only (the list never carries it), in memory, never
+ * logged; it is let go once the node answers that the window is closed.
  */
 data class ApproveDeviceUiState(
     val loaded: Boolean = false,
     val loading: Boolean = false,
-    val requests: List<DeviceJoinRequest> = emptyList(),
+    val listFailed: Boolean = false,
+    val listRefusal: DeviceRequestRefusal? = null,
+    val requests: List<AddDeviceRow> = emptyList(),
+    val open: Boolean = false,
     val windowSecsLeft: Long? = null,
     val fetchedAtMs: Long = 0,
+    val contactCode: String? = null,
+    val qrPayload: String? = null,
     val opening: Boolean = false,
+    val closing: Boolean = false,
     val confirming: DeviceRequestConfirm? = null,
-    /** The request id an approve/deny is in flight for. */
-    val working: String? = null,
+    /** The link a confirm or deny is in flight for. */
+    val working: Long? = null,
     val outcome: DeviceRequestOutcome? = null,
+    /** A decision's refusal (open, close, confirm, deny), drawn until the next act. */
     val refusal: DeviceRequestRefusal? = null,
-    /** A bare 404: the node predates 0.5.231 and has no add-device plane. The card says so and offers nothing. */
-    val nodeTooOld: Boolean = false,
-    /** The window has been open since this card loaded, so a closed one offers "Open again". */
-    val windowWasOpen: Boolean = false,
 )
 
 /** The window's seconds left at [nowMs], or null when it is closed. 0 is closed too. */
 fun ApproveDeviceUiState.windowSecsLeftAt(nowMs: Long): Long? {
+    if (!open) return null
     val left = windowSecsLeft ?: return null
     val aged = left - ((nowMs - fetchedAtMs).coerceAtLeast(0) / 1000)
     return aged.takeIf { it > 0 }
 }
 
-/** Seconds until [request] expires on the node (REQUEST_TTL − its age), at [nowMs]. Never negative. */
-fun ApproveDeviceUiState.requestExpiresInSecs(request: DeviceJoinRequest, nowMs: Long): Long {
-    val age = request.requestedSecsAgo + ((nowMs - fetchedAtMs).coerceAtLeast(0) / 1000)
-    return (ADD_DEVICE_REQUEST_TTL_SECS - age).coerceAtLeast(0)
-}
-
-/**
- * The bundle key naming a request's `device_class`, or null for a class this
- * client has no word for (the screen then shows the server's token as-is,
- * never a guess). Since `fix/client-copy-0.5.232` (`b3e05e27`) the class is
- * the requesting HOST's (`host_device_class()`: phone on mobile, laptop under
- * the desktop launcher, server headless); v0.5.231 always sent `laptop`.
- */
-fun deviceClassKey(deviceClass: String): String? = when (deviceClass.trim().lowercase()) {
-    "phone" -> "mobile.device_class_phone"
-    "laptop" -> "mobile.device_class_laptop"
-    "server" -> "mobile.device_class_server"
-    else -> null
-}
-
-/**
- * What a request's row says for its `device_class`: the bundle's word via
- * [words] when [deviceClassKey] knows the class, else the server's token as
- * sent (never a guess), else nothing (no row line at all).
- */
-fun deviceClassDisplay(deviceClass: String, words: (key: String) -> String): String? =
-    deviceClassKey(deviceClass)?.let(words) ?: deviceClass.trim().ifBlank { null }
+/** How long ago [row]'s code was shown, at [nowMs]: the node's number, aged locally. No countdown. */
+fun ApproveDeviceUiState.shownSecsAgoAt(row: AddDeviceRow, nowMs: Long): Long =
+    row.shownSecsAgo + ((nowMs - fetchedAtMs).coerceAtLeast(0) / 1000)
 
 /** `m:ss` for a countdown. */
 fun formatCountdown(secs: Long): String {
@@ -112,15 +91,12 @@ fun formatCountdown(secs: Long): String {
     return "$m:${if (r < 10) "0" else ""}$r"
 }
 
+/** The words of a row, joined for the screen. Nothing assumes how many there are. */
+fun AddDeviceRow.wordsText(): String = words.joinToString(" ")
+
 class ApproveDeviceViewModel(
-    private val api: DeviceRequestsApi,
+    private val api: AddDeviceOwnerApi,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    /**
-     * Told the proposal id when an approval is HELD (CIRISServer#794): THIS
-     * device proposed it, so the roster card (CSD-095) shows it as this
-     * device's and offers no answer to it (`self.roster_own_proposal`).
-     */
-    private val onProposed: (proposalId: String, label: String, target: String?) -> Unit = { _, _, _ -> },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ApproveDeviceUiState())
@@ -129,121 +105,167 @@ class ApproveDeviceViewModel(
     /** One list call at a time: the screen polls, and a poll never overlaps the last. */
     private val listing = Mutex()
 
-    /** Read the pending requests and the window. Awaited; a second caller waits rather than overlapping. */
+    /** Read the codes on screen and the window. Awaited; a second caller waits rather than overlapping. */
     suspend fun refreshNow() {
         listing.withLock {
+            // The rows and the open sheet are kept across the 3 s read (gap poll-keeps-answer): only `loading` moves.
             _state.value = _state.value.copy(loading = true)
             try {
                 val r = api.list()
-                _state.value = _state.value.copy(
+                val s = _state.value
+                _state.value = s.copy(
                     loaded = true,
                     loading = false,
+                    listFailed = false,
+                    listRefusal = null,
                     requests = r.requests,
+                    open = r.open,
                     windowSecsLeft = r.windowSecsLeft,
                     fetchedAtMs = clock(),
-                    nodeTooOld = false,
-                    windowWasOpen = _state.value.windowWasOpen || r.windowSecsLeft != null,
+                    // The code is let go once the node says the window is closed, and only then.
+                    contactCode = if (r.open) s.contactCode else null,
+                    qrPayload = if (r.open) s.qrPayload else null,
+                    // A sheet for a row that is no longer held has nothing to confirm.
+                    confirming = s.confirming?.takeIf { c -> r.requests.any { it.link == c.row.link && it.state == "held" } },
                 )
             } catch (e: NodeRefusal) {
-                val tooOld = e.statusCode == 404 && e.reasonId == null
-                _state.value = _state.value.copy(
-                    loaded = true,
-                    loading = false,
-                    nodeTooOld = tooOld,
-                    refusal = if (tooOld) null else DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode),
-                )
+                // A status with no reason id (a bare 404 or a 5xx) is a read that failed; with an id it is a refusal.
+                failRead(if (e.reasonId == null) null else DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "list failed: ${e.message}")
-                _state.value = _state.value.copy(
-                    loaded = true,
-                    loading = false,
-                    refusal = DeviceRequestRefusal(null, e.message, 0),
-                )
+                PlatformLogger.w(TAG, "list failed: ${e::class.simpleName}")
+                failRead(null)
             }
         }
+    }
+
+    /** No rows, no window line, no sheet: the old answer is not drawn under an error (CSD/5 L3). */
+    private fun failRead(refusal: DeviceRequestRefusal?) {
+        _state.value = _state.value.copy(
+            loaded = true,
+            loading = false,
+            listFailed = refusal == null,
+            listRefusal = refusal,
+            requests = emptyList(),
+            open = false,
+            windowSecsLeft = null,
+            confirming = null,
+        )
     }
 
     fun refresh() {
         viewModelScope.launch { refreshNow() }
     }
 
-    /** Open the window for new requests (the node's default when [seconds] is null: 10 min, max 30). */
+    /**
+     * Open "Add a device" (the node's default length when [seconds] is null) and hold the contact code from
+     * the answer. Pressed again while the window is open it is "Show the code again": the node re-issues the
+     * code and restarts the window.
+     */
     fun open(seconds: Long? = null) {
         if (_state.value.opening) return
-        _state.value = _state.value.copy(opening = true, refusal = null)
+        _state.value = _state.value.copy(opening = true, refusal = null, outcome = null)
         viewModelScope.launch {
             try {
                 val r = api.open(seconds)
-                PlatformLogger.i(TAG, "window open for ${r.seconds}s")
-                _state.value = _state.value.copy(opening = false, windowWasOpen = true)
+                PlatformLogger.i(TAG, "window open for ${r.windowSecs}s")
+                _state.value = _state.value.copy(opening = false, contactCode = r.code.ifBlank { null }, qrPayload = r.qrPayload.ifBlank { null })
                 refreshNow()
             } catch (e: NodeRefusal) {
-                _state.value = _state.value.copy(
-                    opening = false,
-                    nodeTooOld = e.statusCode == 404 && e.reasonId == null,
-                    refusal = DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode)
-                        .takeUnless { e.statusCode == 404 && e.reasonId == null },
-                )
+                _state.value = _state.value.copy(opening = false, refusal = DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode))
+                if (e.reasonId == null) noAnswer("open")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(opening = false, refusal = DeviceRequestRefusal(null, e.message, 0))
+                _state.value = _state.value.copy(opening = false)
+                noAnswer("open")
             }
         }
     }
 
-    /** Raise the confirm for approving [request]. Nothing is sent until [confirm]. */
-    fun askApprove(request: DeviceJoinRequest) {
-        _state.value = _state.value.copy(confirming = DeviceRequestConfirm(request, approve = true), outcome = null, refusal = null)
+    /** "Stop accepting": close the window now. Codes already held stay listed and decidable. */
+    fun close() {
+        if (_state.value.closing) return
+        _state.value = _state.value.copy(closing = true, refusal = null, outcome = null)
+        viewModelScope.launch {
+            try {
+                api.close()
+                _state.value = _state.value.copy(closing = false, outcome = DeviceRequestOutcome.Closed)
+                refreshNow()
+            } catch (e: NodeRefusal) {
+                if (e.reasonId == null) {
+                    _state.value = _state.value.copy(closing = false)
+                    noAnswer("close")
+                } else {
+                    _state.value = _state.value.copy(closing = false, refusal = DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(closing = false)
+                noAnswer("close")
+            }
+        }
     }
 
-    /** Raise the confirm for denying [request]. */
-    fun askDeny(request: DeviceJoinRequest) {
-        _state.value = _state.value.copy(confirming = DeviceRequestConfirm(request, approve = false), outcome = null, refusal = null)
+    private suspend fun noAnswer(act: String) {
+        _state.value = _state.value.copy(outcome = DeviceRequestOutcome.NoAnswer(act), refusal = null)
+        refreshNow() // the read settles whether it happened
+    }
+
+    /** Raise the confirm for the code on [row]. Nothing is sent until [confirm]. Only a held row can be confirmed. */
+    fun askApprove(row: AddDeviceRow) {
+        if (row.state != "held") return
+        _state.value = _state.value.copy(confirming = DeviceRequestConfirm(row), outcome = null, refusal = null)
     }
 
     fun dismissConfirm() {
         _state.value = _state.value.copy(confirming = null)
     }
 
-    /** Perform the confirmed act. The node frees the request's slot either way (N3); the list is re-read. */
+    /** Send the confirm the sheet asked for. The list is read again after every answer. */
     fun confirm() {
         val c = _state.value.confirming ?: return
         if (_state.value.working != null) return
-        val id = c.request.requestId
-        _state.value = _state.value.copy(confirming = null, working = id, refusal = null)
+        val link = c.row.link
+        _state.value = _state.value.copy(confirming = null, working = link, refusal = null, outcome = null)
+        decide(link, "confirm") {
+            api.confirm(link)
+            DeviceRequestOutcome.Confirmed(link)
+        }
+    }
+
+    /** Deny the code on [row]. One step, no sheet: it writes nothing about the device (CC 4.5.13). */
+    fun deny(row: AddDeviceRow) {
+        if (row.state != "held" || _state.value.working != null) return
+        _state.value = _state.value.copy(working = row.link, refusal = null, outcome = null, confirming = null)
+        decide(row.link, "deny") {
+            api.deny(row.link)
+            DeviceRequestOutcome.Denied(row.link)
+        }
+    }
+
+    private fun decide(link: Long, act: String, call: suspend () -> DeviceRequestOutcome) {
         viewModelScope.launch {
             try {
-                val outcome = if (c.approve) {
-                    val r = api.approve(id)
-                    // 202 `{approved: false, held: true}` (CIRISServer#794): a 2xx
-                    // that did NOT add the device. Never "Approved".
-                    if (r.held || !r.approved) {
-                        PlatformLogger.i(TAG, "request $id held as self-roster proposal ${r.proposalId ?: "<unnamed>"}")
-                        r.proposalId?.let { onProposed(it, c.request.label, r.occurrenceKeyId) }
-                        DeviceRequestOutcome.Held(c.request.label, r.proposalId)
-                    } else {
-                        DeviceRequestOutcome.Approved(c.request.label, r.matchCode ?: c.request.matchCode)
-                    }
-                } else {
-                    api.deny(id)
-                    DeviceRequestOutcome.Denied(c.request.label)
-                }
-                PlatformLogger.i(TAG, "request $id ${if (c.approve) "approved" else "denied"}")
-                _state.value = _state.value.copy(
-                    working = null,
-                    outcome = outcome,
-                    requests = _state.value.requests.filterNot { it.requestId == id },
-                )
+                val outcome = call()
+                PlatformLogger.i(TAG, "link $link $act answered")
+                _state.value = _state.value.copy(working = null, outcome = outcome)
             } catch (e: NodeRefusal) {
-                if (c.approve && e.reasonId == ADD_DEVICE_ROSTER_CHANGE_HELD) {
-                    // A node on 0.5.232 without CIRISServer#794: the same hold, unnamed.
-                    PlatformLogger.i(TAG, "request $id held as a self-roster proposal (409)")
-                    _state.value = _state.value.copy(working = null, outcome = DeviceRequestOutcome.Held(c.request.label))
+                if (e.reasonId == null) {
+                    // A bare 4xx/5xx names nothing: the node may have done it. Not a refusal.
+                    PlatformLogger.w(TAG, "link $link $act no answer status=${e.statusCode}")
+                    _state.value = _state.value.copy(working = null, outcome = DeviceRequestOutcome.NoAnswer(act))
                 } else {
-                    PlatformLogger.w(TAG, "request $id refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                    PlatformLogger.w(TAG, "link $link $act refused reason_id=${e.reasonId} status=${e.statusCode}")
                     _state.value = _state.value.copy(working = null, refusal = DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(working = null, refusal = DeviceRequestRefusal(null, e.message, 0))
+                PlatformLogger.w(TAG, "link $link $act no answer: ${e::class.simpleName}")
+                _state.value = _state.value.copy(working = null, outcome = DeviceRequestOutcome.NoAnswer(act))
             }
             refreshNow()
         }

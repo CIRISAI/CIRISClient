@@ -1,7 +1,10 @@
 package ai.ciris.mobile.shared.ui.shell
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.getPlatform
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.viewmodels.StopOutcome
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,27 +29,54 @@ import androidx.compose.ui.unit.dp
 /**
  * STOP EVERYTHING — top right, every circle, every tab, above the scroll.
  *
- * On an agent build it is a [ConfirmSheet] naming three facts (what stops,
- * what stays, how to start again) and then the emergency shutdown. On a bare
- * node nothing is thinking or acting for the person, so the sheet says so —
- * the button is still there, in the same place, because it always is.
+ * On an agent build it names two facts (what is asked, what stays) and then
+ * sends the emergency shutdown. The sheet STAYS OPEN after the press and draws
+ * [outcome]: sent or not sent. "Sent" is all this app can say; it cannot yet
+ * confirm the assistant has stopped. On a bare node nothing is thinking or
+ * acting for the person, so the sheet says so — the button is still there, in
+ * the same place, because it always is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, outcome: StopOutcome? = null) {
     if (hasAgent) {
         ConfirmSheet(
             title = localizedString("nav.stop.title"),
             facts = listOf(
-                ConfirmFact(localizedString("nav.stop.fact_what_label"), localizedString("nav.stop.fact_what")),
-                ConfirmFact(localizedString("nav.stop.fact_keeps_label"), localizedString("nav.stop.fact_keeps")),
-                ConfirmFact(localizedString("nav.stop.fact_again_label"), localizedString("nav.stop.fact_again")),
+                ConfirmFact(localizedString("nav.stop.fact_ask_label"), localizedString("nav.stop.fact_what_ask")),
+                ConfirmFact(
+                    localizedString("nav.stop.fact_keeps_label"),
+                    // On desktop the node runs in the assistant's process and goes offline with it (CSD-145 §2.1, 4).
+                    localizedString(if (getPlatform() == Platform.DESKTOP) "nav.stop.fact_keeps_desktop" else "nav.stop.fact_keeps"),
+                ),
             ),
             confirmLabel = localizedString("nav.stop.confirm"),
             onConfirm = onConfirm,
             onDismiss = onDismiss,
             destructive = true,
             tagPrefix = "stop",
+            allowTwoFacts = true,
+            outcome = if (outcome == null) null else ({
+                Column {
+                    when (outcome) {
+                        StopOutcome.SENDING ->
+                            Text(localizedString("mobile.common_loading"), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_sending"))
+                        StopOutcome.SENT ->
+                            Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_sent"))
+                        StopOutcome.STOPPED ->
+                            Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_stopped"))
+                        StopOutcome.STILL_RUNNING ->
+                            Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.danger, modifier = Modifier.testable("state_stop_still_running"))
+                        StopOutcome.NOT_CONFIRMED ->
+                            Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.danger, modifier = Modifier.testable("state_stop_not_confirmed"))
+                    }
+                    if (outcome != StopOutcome.SENDING && outcome != StopOutcome.SENT) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            CirisTextButton(localizedString("common_close"), tag = "btn_stop_close", onClick = onDismiss)
+                        }
+                    }
+                }
+            }),
         )
         return
     }
@@ -70,4 +101,12 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** The en key the sheet draws for a finished press. */
+fun stopOutcomeKey(o: StopOutcome): String = when (o) {
+    StopOutcome.SENDING, StopOutcome.SENT -> "nav.stop.sent"
+    StopOutcome.STOPPED -> "nav.stop.stopped"
+    StopOutcome.STILL_RUNNING -> "nav.stop.still_running"
+    StopOutcome.NOT_CONFIRMED -> "nav.stop.not_confirmed"
 }

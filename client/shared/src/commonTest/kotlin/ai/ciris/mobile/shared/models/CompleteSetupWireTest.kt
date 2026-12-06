@@ -48,7 +48,6 @@ class CompleteSetupWireTest {
         location_latitude = 9.03,
         location_longitude = 38.74,
         timezone = "Africa/Addis_Ababa",
-        share_location_in_traces = true,
         trace_analyze = false,
         run_without_ai = true,
         node_url = "https://node",
@@ -96,7 +95,6 @@ class CompleteSetupWireTest {
     fun the_other_choices_the_old_path_dropped_are_sent() {
         val w = wire(everything())
         assertFalse(w["trace_analyze"]!!.jsonPrimitive.boolean)
-        assertTrue(w["share_location_in_traces"]!!.jsonPrimitive.boolean)
         assertEquals(JsonPrimitive("am"), w["preferred_language"])
         assertEquals(JsonPrimitive("Africa/Addis_Ababa"), w["timezone"])
         assertEquals(JsonPrimitive(3), w["stewardship_tier"])
