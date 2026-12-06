@@ -2033,24 +2033,26 @@ private fun UserChatBubble(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // One colour for the row under a sent bubble: the mark, the time and the menu.
+                val stampColor = Color(0xFFBFDBFE)
                 if (message.unconfirmed) {
                     val mark = localizedString("mobile.interact_send_unconfirmed_mark")
                     Text(
                         text = mark,
                         fontSize = 10.sp,
-                        color = Color(0xFFBFDBFE),
+                        color = stampColor,
                         modifier = Modifier.testable("${rowTag}_unconfirmed", mark),
                     )
                 }
                 Text(
                     text = formatTimestamp(message.timestamp),
                     fontSize = 10.sp,
-                    color = Color(0xFFBFDBFE)
+                    color = stampColor
                 )
                 if (onModerate != null) {
                     ModerationAffordance(
                         contentId = message.id,
-                        tint = Color(0xFFBFDBFE),
+                        tint = stampColor,
                         onModerate = onModerate,
                     )
                 }
