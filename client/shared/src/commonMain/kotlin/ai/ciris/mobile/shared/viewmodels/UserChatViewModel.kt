@@ -53,6 +53,9 @@ import kotlinx.coroutines.launch
 private const val ROOM_FILE_PAGE = 100
 private const val ROOM_FILE_PAGES = 20
 
+/** The line drawn when a chat read or act got no readable answer. Not a node reason id. */
+const val CHAT_NO_ANSWER: String = "mobile.chat_no_answer"
+
 class UserChatViewModel(
     apiClient: CIRISApiClient,
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
@@ -773,7 +776,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch) recordRefusal("listChatMessages", e)
         } catch (e: Exception) {
             if (epoch == entryEpoch) {
-                _refusalDetail.value = e.message ?: e::class.simpleName
+                noAnswer()
                 PlatformLogger.e(tag, "[listChatMessages] ${e.message}", e)
             }
         } finally {
@@ -827,16 +830,26 @@ class UserChatViewModel(
         recordRefusal(operation, e)
         null
     } catch (e: Exception) {
-        _refusalDetail.value = e.message ?: e::class.simpleName
+        noAnswer()
         PlatformLogger.e(tag, "[$operation] ${e.message}", e)
         null
     } finally {
         _loading.value = false
     }
 
+    /**
+     * No readable answer (a dropped connection, a timeout, a transport error): a sentence for the person,
+     * never the transport's own text ("Connection refused (connect failed)").
+     */
+    private fun noAnswer() {
+        _refusalReasonId.value = CHAT_NO_ANSWER
+        _refusalDetail.value = null
+    }
+
     private fun recordRefusal(operation: String, e: NodeRefusal) {
-        _refusalReasonId.value = e.reasonId
-        _refusalDetail.value = e.detail
+        // A status with no reason id names nothing: it is a read that got no answer, drawn as one.
+        _refusalReasonId.value = e.reasonId ?: CHAT_NO_ANSWER
+        _refusalDetail.value = if (e.reasonId == null) null else e.detail
         PlatformLogger.w(
             tag,
             "[$operation] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",

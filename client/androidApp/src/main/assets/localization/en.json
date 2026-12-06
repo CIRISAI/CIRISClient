@@ -34,9 +34,9 @@
     "bad_request": "The request could not be read. Nothing was signed and nothing was recorded.",
     "holders_not_judged": "The node has not judged its accord holders yet.",
     "invoke": {
-      "bad_request": "A holder key label and exactly one key location are needed. Nothing was signed.",
+      "bad_request": "A holder key and exactly one key location (a USB key or a seed) are needed.",
       "wrong_key": "The key on the token is not the holder you chose. Nothing was signed.",
-      "sign_failed": "The token did not sign. Nothing was recorded."
+      "sign_failed": "The token did not sign. Nothing was drafted."
     }
   },
   "adapters": {
@@ -186,7 +186,7 @@
     "contact_dial_refused": "This device couldn't dial that code.",
     "contact_dial_waiting": "This device couldn't dial the code yet. Keep both devices on the same network and try again.",
     "delegated_session": "Only you can add a device to your identity; a delegated session can't.",
-    "denied": "The other device didn't approve this, or its window to add devices had closed. Start again from that device.",
+    "denied": "The other device didn't approve this: the codes didn't match, it was declined, or its window to add devices had closed. Start again from that device.",
     "device_class_unknown": "That kind of device isn't one a person's device can be.",
     "expired": "Nobody confirmed the code in time. Start again on both devices.",
     "join_in_flight": "This device is already asking to join. Wait for that request to finish, or cancel it.",
@@ -204,7 +204,7 @@
     "own_node": "That code is this device's own. Use the code your other device shows.",
     "owner_binding_unavailable": "Your other device couldn't sign this device's ownership. The device is added; open its settings to claim it.",
     "owner_busy": "Your other device is busy. Try again in a minute.",
-    "owner_pen_unavailable": "Approve from the device that holds your key.",
+    "owner_pen_unavailable": "This device can't sign for you right now, so it can't add the device. Approve from the device that holds your key.",
     "record_malformed": "The new device's key record couldn't be read.",
     "record_not_a_device_key": "That key can't be a person's device.",
     "record_not_issued_by_the_person": "The new device's key record is not issued by you.",
@@ -492,7 +492,9 @@
       "unowned": "This device has no owner yet."
     },
     "self_login_awaits_persist": "Signing in this way isn't available on this device yet.",
-    "signed_request_awaits_persist": "This device can't check signed requests yet."
+    "signed_request_awaits_persist": "This device can't check signed requests yet.",
+    "attestation_unavailable": "This kind of statement can't be recorded on this device yet.",
+    "delegation_unavailable": "Acting on someone's behalf is not available on this device yet."
   },
   "owner_requests": {
     "bad_request": "The request from your device was not in the expected shape, so nothing was signed.",
@@ -5183,7 +5185,9 @@
     "approve_device_qr_description": "QR code for adding a device",
     "approve_device_show_code": "Show the code again",
     "approve_device_shown": "Shown {secs} s ago",
-    "files_other_devices": "This file may not open on other devices yet."
+    "files_other_devices": "This file may not open on other devices yet.",
+    "chat_no_answer": "This device didn't answer. Check that CIRIS is running, then refresh.",
+    "common_try_again": "Try again"
   },
   "moderation": {
     "ladder": {
@@ -6792,7 +6796,13 @@
     },
     "portable_occurrence_awaits_persist": "Adding a portable key to your identity isn't available yet.",
     "portable_occurrence_failed": "This device couldn't add that portable key to your identity.",
-    "age_awaits_persist": "This device can't record your age yet, so it is not recorded here for now."
+    "age_awaits_persist": "This device can't record your age yet, so it is not recorded here for now.",
+    "age_band_unknown": "That isn't one of the age choices.",
+    "age_malformed_body": "That request didn't come through whole.",
+    "age_put_refused": "Your age couldn't be recorded on this device.",
+    "age_read_not_owner": "Only you can read your age, on a device you own.",
+    "age_sign_failed": "Your age couldn't be recorded. Try again.",
+    "age_unreadable": "Your age couldn't be read on this device right now."
   },
   "households": {
     "empty": "You're not in a household yet. Form one here, then add people from your contacts.",
@@ -6903,8 +6913,8 @@
     "author_signer_unavailable": "Your identity couldn't be opened to sign this."
   },
   "community": {
-    "invite_withdraw_not_in_0_6": "An invitation can't be taken back. It ends when it runs out or the person declines.",
-    "changes_not_in_0_6": "A member's role can't be changed and a room can't be dissolved. A member is removed by the room's other members adding their voices.",
+    "invite_withdraw_not_in_0_6": "A sent invitation can't be taken back on this device yet. It ends on its own.",
+    "changes_not_in_0_6": "Room changes of this kind aren't available on this device yet.",
     "already_member": "That person is already in this room.",
     "author_signer_unavailable": "This device cannot sign as you right now, so it cannot make the change.",
     "bad_consensus_protocol": "That rule is not one this device can apply. A set number must be more than half of the founding members.",
@@ -6962,7 +6972,7 @@
     "invitee_malformed": "That person's identity couldn't be read.",
     "no_mesh": "The mesh isn't running on this device, so nothing can be sent.",
     "proposal_expired": "That invitation has expired.",
-    "join_by_vouch_only": "You can't join this room on your own. Ask a member to invite you, then accept."
+    "join_by_vouch_only": "You can't join this room on your own. A member has to vouch for you first."
   },
   "custody": {
     "inline_no_receipt": "This file is small enough to be stored in one piece, and a file stored in one piece has no delivery receipt yet. Your other devices may hold it, but this device can't be told so.",
@@ -7055,7 +7065,7 @@
     "cross_origin": "This call can only be opened from this device's own page.",
     "socket_already_open": "This call already has a frames connection open.",
     "keep_refused": "Saving calls isn't ready yet, so this call isn't being kept.",
-    "share_unavailable": "Sharing your screen isn't available yet.",
+    "share_unavailable": "Sharing your screen isn't available on this device yet.",
     "leave_reason_unknown": "That isn't a reason for leaving a call.",
     "full": "This call already has 4 people, the most a call can have.",
     "video_two_people_only": "Video and screen sharing work in calls between two people for now. This call has more, so it's voice only. If your camera is on, it starts sending again when the call is back to two.",
@@ -7121,7 +7131,7 @@
     "store_unavailable": "This device's store isn't answering, so it can't say.",
     "write_failed": "This device couldn't save that, so it isn't known whether it happened.",
     "blob_plane_failed": "File storage isn't available on this device.",
-    "bytes_not_held": "The file's contents aren't on this device.",
+    "bytes_not_held": "This file's contents didn't come with it, so it can't be opened on this device.",
     "bytes_not_kept": "The file's contents couldn't be kept.",
     "empty": "A file can't be empty.",
     "not_found": "That file isn't in any of your rooms.",
@@ -7150,13 +7160,14 @@
     "store_unavailable": "Settings can't be saved right now. Try again later."
   },
   "families": {
-    "not_in_0_6": "Households aren't available on this device.",
+    "not_in_0_6": "Households aren't available on this device yet.",
     "awaits_persist_family_scope": "Household invitations and membership changes aren't available on this device yet."
   },
   "federation": {
     "adopt_scrubbed_awaits_persist": "Adopting a co-signed key upgrade isn't available on this node yet.",
     "people_nodes_not_in_62": "This device can't list a person's devices yet.",
-    "people_nodes_unavailable": "This device couldn't read that person's devices."
+    "people_nodes_unavailable": "This device couldn't read that person's devices.",
+    "peering_not_in_0_6": "Linking two devices this way isn't available on this device. Add the person by their contact code instead."
   },
   "node_key": {
     "split_engine_awaits_persist": "This node can't sign for itself on a split home yet."
@@ -7191,5 +7202,11 @@
   "setup_anonymous_requires_unannounced": "Anonymous needs a device that hasn't joined the network. Go back and turn joining off, or choose another option.",
   "setup_seat_must_relay": "This device always helps others connect, so that can't be turned off.",
   "setup_options_bad_request": "Your choices couldn't be read by this device. Try again.",
-  "setup_options_store_unavailable": "Your choices couldn't be saved on this device. Try again."
+  "setup_options_store_unavailable": "Your choices couldn't be saved on this device. Try again.",
+  "emergency": {
+    "compose": {
+      "delegated_session": "Only the owner can stop or resume their agent; a delegated session can't.",
+      "sign_failed": "Your key did not sign, so nothing was sent."
+    }
+  }
 }

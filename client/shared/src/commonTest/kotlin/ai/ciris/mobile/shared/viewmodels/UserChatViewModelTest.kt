@@ -337,6 +337,23 @@ class UserChatViewModelTest {
     }
 
     @Test
+    fun aReadThatGetsNoAnswerDrawsASentenceAndNeverTheTransportsText() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        chat.transcriptError = IllegalStateException("Connection refused (connect failed)")
+        vm.refresh()
+        assertEquals(CHAT_NO_ANSWER, vm.refusalReasonId.value)
+        assertNull(vm.refusalDetail.value, "the transport's own text is never drawn")
+        // A status that names no reason is the same thing: no answer, not a refusal with a blank line.
+        chat.transcriptError = null
+        chat.transcriptRefusal = NodeRefusal(reasonId = null, detail = "upstream said 502", statusCode = 502)
+        vm.refresh()
+        assertEquals(CHAT_NO_ANSWER, vm.refusalReasonId.value)
+        assertNull(vm.refusalDetail.value)
+    }
+
+    @Test
     fun aPollAnsweredAfterTheRoomChangedIsDiscarded() {
         val chat = FakeChat()
         val vm = vm(chat)
