@@ -236,10 +236,10 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: txt_setup_completion_claimed, renders: "the claim landed: the page says what became of each thing the person said"}
-empty:     {tag: txt_setup_completion_skipped_not_asked, renders: "nothing was claimed (the claim was skipped): the page says so, with the steward answer that ended it"}
-loading:   {tag: txt_setup_completion_claiming, renders: "the claim is in flight: no continue control until the node answers"}
-error:     {tag: txt_setup_completion_claim_refused, renders: "the node refused the claim: its reason, and what the person can do next"}
+populated: {tag: setup_ownership_claimed, renders: "the claim landed: the page says what became of each thing the person said"}
+empty:     {tag: proposed:txt_setup_completion_skipped_not_asked, renders: "nothing was claimed (the claim was skipped): the page says so, with the steward answer that ended it"}
+loading:   {tag: setup_ownership_claiming, renders: "the claim is in flight: no continue control until the node answers"}
+error:     {tag: setup_ownership_error, renders: "the node refused the claim: its reason, and what the person can do next"}
 ```
 
 ```yaml csd:view

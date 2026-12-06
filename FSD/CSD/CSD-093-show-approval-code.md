@@ -448,6 +448,12 @@ row either and stops this device's side only, so the model has it as one step. T
 `FSD/SERVER_0_6_REV19_ADD_DEVICE.md`, `REV20` §8). No node was run for this card. The
 owner's half is CSD-094 §3.
 
+* **0.6.0, observed on a running pair (2026-12-06), a stated limit: a new device starts with its owner only
+  when the owner already has a contact.** The seat lands and the device is the owner's (Contacts and chat open, no
+  "claim it first"), but the owner's existing contacts and rooms do not arrive on it, and My devices on it is empty
+  (CSD-133 §2.2): a row the owner's node addressed to a contact reaches the new device unreadable, and persist's
+  readings over the owner's lane wait (CIRISPersist#1315). An owner with no contact yet adds a device with nothing
+  missing. Steward's ruling, 2026-12-06: 0.6.0 ships with this limit; the fix is persist's.
 * **What the field takes.** The code the person's other device shows under Add a
   device (CSD-094): pasted, or its QR through the same scan action. The node reads one
   thing, a person's contact code that names a node, and refuses the rest by id

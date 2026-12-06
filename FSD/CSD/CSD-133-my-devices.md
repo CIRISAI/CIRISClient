@@ -155,6 +155,12 @@ Read against CIRISServer `e06b8e71` (`src/auth/bootstrap.rs` `owned_nodes_of`,
   that may run an agent looks, so `ownedDevices()` keeps every node not known to run an agent, and the same node
   may also sit on Agents you own as "May run an agent". The server has not checked this on a running pair; a
   two-device run decides (CSD-094 §5). `GET /v1/self/device-rows` is not a list and is not read here.
+* **0.6.0, observed on a running pair (2026-12-06), a stated limit: a device added for an owner who already
+  has a contact lists no devices here.** On that new device `GET /v1/setup/owned-nodes` answers the owner with
+  `nodes: []`, because a row the owner's node addressed to the contact reaches it unreadable and every reading over
+  the owner's lane waits (CIRISPersist#1315; CIRISServer, 2026-12-06). The screen draws the answered empty list,
+  which is what the node said. The owner's first device lists both. An owner with no contact yet adds a device
+  that lists both on each side. Steward's ruling, 2026-12-06: 0.6.0 ships with this limit; the fix is persist's.
 * **The device has a class and, until the person names it, no name.** The join carries a
   `label`, but the owner's node never stores it (`on_join` reads only person, record,
   binding and class), so the roster row (`device_class`, `label?`) has a class and the row

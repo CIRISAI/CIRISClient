@@ -184,10 +184,10 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: state_setup_privacy_options__populated, renders: "the positions the node serves, each with its cost for this device, and the controls that apply to this person"}
-empty:     {tag: state_setup_privacy_options__idle, renders: "the options have not been asked for yet"}
-loading:   {tag: state_setup_privacy_options__loading, renders: "the options are being read from the node"}
-error:     {tag: state_setup_privacy_options__error, renders: "the options could not be read (no answer or a bare 404): the step says so and keeps nothing"}
+populated: {tag: state_setup_privacy_options, value: populated, renders: "the positions the node serves, each with its cost for this device, and the controls that apply to this person"}
+empty:     {tag: state_setup_privacy_options, value: idle, renders: "the options have not been asked for yet"}
+loading:   {tag: state_setup_privacy_options, value: loading, renders: "the options are being read from the node"}
+error:     {tag: state_setup_privacy_options, value: error, renders: "the options could not be read (no answer or a bare 404): the step says so and keeps nothing"}
 ```
 
 ```yaml csd:view
