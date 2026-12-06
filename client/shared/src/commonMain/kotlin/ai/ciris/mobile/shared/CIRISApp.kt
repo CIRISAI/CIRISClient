@@ -3261,9 +3261,25 @@ fun CIRISApp(
                 // the truth again, a desktop Interact grew THREE stacked bars —
                 // the shell's, the card header, and this dropdown menu — and
                 // every destination in the menu is now a row under My things.
-                val showTopBar = !ai.ciris.mobile.shared.ui.nav.LocalInsideShell.current &&
+                val insideShell = ai.ciris.mobile.shared.ui.nav.LocalInsideShell.current
+                val showTopBar = !insideShell &&
                     !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
                 Scaffold(
+                    // ONE STATUS-BAR INSET, AND THE SHELL ALREADY TOOK IT.
+                    // Inside the shell this Scaffold has no top bar, but a
+                    // Material3 Scaffold still applies the system-bar insets to
+                    // its content, so `calculateTopPadding()` below returned
+                    // the status-bar height. The shell's top bar had already
+                    // applied `statusBarsPadding()`, so Interact opened with a
+                    // blank band under its card header: 47pt on an iPhone 14
+                    // (0.6.0, device screenshot). Desktop has no status bar,
+                    // which is why no desktop gate saw it.
+                    //
+                    // Keyed on `insideShell`, not on `showTopBar`: a compact
+                    // window OUTSIDE the shell has no top bar either, and there
+                    // this inset is the only thing keeping content clear of the
+                    // status bar.
+                    contentWindowInsets = if (insideShell) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     topBar = {
                         if (showTopBar) {
                             CIRISTopBar(
