@@ -4980,14 +4980,27 @@ def _option_owns(old: str, opt: str) -> bool:
     return opt == tail or opt.startswith(tail + "_") or old.endswith("_" + opt)
 
 
-def _state_value(names: list[str], srcs: dict[str, str]) -> tuple[str, str | None]:
-    """('token'|'text', file:line). `token` only where the call that tags the root passes a `.token`."""
+def _state_value(names: list[str], srcs: dict[str, str], states: tuple[str, ...] = ()) -> tuple[str, str | None]:
+    """('token'|'text', file:line). `token` where the call that tags the root passes a `.token`, or passes a local
+    `val x = when (...) { ... -> "literal" }` every literal of which is one of the card's states for that root.
+    Anything else is `text`: the runner then checks presence only."""
     for name in names:
         for rel, src in srcs.items():
             for mt in re.finditer(re.escape(name) + r'"\s*,\s*([^\n]*)', src):
                 where = f"{rel}:{src[:mt.start()].count(chr(10)) + 1}"
                 if re.match(r"\s*[\w.?]*\btoken\b", mt.group(1)):
                     return "token", where
+                arg = re.match(r"\s*([A-Za-z_]\w*)\s*\)", mt.group(1))
+                if arg and states:
+                    decl = None
+                    for d in re.finditer(r"\bval\s+" + re.escape(arg.group(1)) + r"\s*=\s*when\s*\([^)]*\)\s*\{([^}]*)\}",
+                                         src[:mt.start()]):
+                        decl = d
+                    if decl:
+                        arms = [a.split("->", 1)[1].strip() for a in decl.group(1).splitlines() if "->" in a]
+                        lits = [re.fullmatch(r'"([^"$]*)"', a) for a in arms]
+                        if arms and all(lits) and {l.group(1) for l in lits} <= set(states):
+                            return "token", where
                 return "text", where
     return "text", None
 
@@ -5056,7 +5069,7 @@ def export_card(m: "Model", literals: set[str] | None = None, srcs: dict[str, st
     for inst in m.instances:
         if inst["primitive"] == "StateBlock":
             root = m.tags(inst)[0][1]
-            val, where = _state_value([root] + out[root]["was"], srcs)
+            val, where = _state_value([root] + out[root]["was"], srcs, tuple(inst.get("_states", {})))
             roots[root] = {"states": list(inst.get("_states", {})), "value": val, "value_source": where}
     if not out:
         raise CardError(f"{m.card}: the card is gated and derives no tag; the export would be an empty card")
