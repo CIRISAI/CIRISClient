@@ -231,6 +231,18 @@ screen asks the contacts, the invitations and the peers when it opens, so `idle`
 lasts only until then; CSD/5 has no read a screen starts by itself, and the model
 starts the reads from Refresh.
 
+**The list reads itself again (Eric, 2026-12-06: it is "supposed to refresh itself").**
+While the list is on screen and has been answered, every 10 s the contacts
+(`GET /v1/contacts`) and the invitations to talk (`GET /v1/self/invites`) are read
+again. Nothing is drawn for the read: no spinner, and the rows stay. The answer is
+shown only if the session and the node are still the ones on screen and it differs from
+what is shown, and only when both reads answered. A quiet read that fails or is refused
+draws nothing and keeps the list and its invitations; it is logged. It stands back
+while the list's own read, an add, a decline or a remove is out, and while the add card,
+a receipt or a confirm sheet is open, so a row is not replaced under an open sheet. One
+runs at a time. Refresh remains, and is still where a failed read is reported. The
+peers are not part of it.
+
 **Every write here is checked against CC's table, read as CC reads L6 (CC 4.5.13).**
 
 * **Adding a contact is one step, and signs no row.** On 0.6, `POST /v1/contacts`
@@ -436,6 +448,11 @@ acts:
   - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: code_open, effect: [{leave: true}], was: btn_contact_code_open}
   - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: scanner}]}
+  # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
+  # drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list.
+  # The code keeps the rows across the quiet read, and one that fails draws nothing (gap
+  # `poll-keeps-answer`; a model limit, CSD5 §6, as CSD-094 has it).
+  - {id: list_poll, present: has_rows, effect: [{ask: contacts}, {ask: invites}]}
   # The retry a failed read is drawn with, inside its error state.
   - {id: list_retry, present: "contacts = failed", effect: [{ask: contacts}, {ask: invites}]}
   - {id: add_open, effect: [{toggle: add_open}]}
@@ -766,6 +783,11 @@ commit that closes it.
   code: 'loading is drawn only over a list with no rows (the first read, and any read of an empty list), and a failed or refused re-read keeps the previous rows under the error banner; held codes stay drawn under a failed read too'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'if \(loading && listEmptyNow\)'
+- id: poll-keeps-answer
+  card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list''s error state. The model also polls only a list with rows; the code polls an answered empty list too'
+  code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
+  open_while: '\[poll\] quiet read'
 - id: refresh-reason
   card: 'Refresh, disabled while the list is being read, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled and tinted, with no words'

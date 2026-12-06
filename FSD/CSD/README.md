@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **33 cards, 199 gaps** today.
+ahead of, or behind, its code: **33 cards, 200 gaps** today.
 
 | CSD | Card | Stage | Code gaps | Flow |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ ahead of, or behind, its code: **33 cards, 199 gaps** today.
 | [CSD-042](CSD-042-help.md) | Help (My things › Help) | `sketched` | — | none yet |
 | [CSD-043](CSD-043-users.md) | Users (Communities and affiliations › People) | `building` | — | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | — | none yet |
-| [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | **5** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
+| [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | **6** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
 | [CSD-046](CSD-046-network-trust-graph.md) | The peer set as a graph (the Trust graph tile; the Map tile folded in) | `building` | — | `testing/flows/drafts/csd-046-network-trust-graph.yaml` |
 | [CSD-047](CSD-047-network-content.md) | Fetch content from a peer by its digest (the Content tile) | `testable` | — | `testing/flows/csd-047-network-content.yaml` |
 | [CSD-048](CSD-048-network-interfaces.md) | The transports this node carries traffic on (the Interfaces tile) | `building` | — | `testing/flows/drafts/csd-048-network-interfaces.yaml` |

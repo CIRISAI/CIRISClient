@@ -376,6 +376,65 @@ class ContactsViewModel(
         }
     }
 
+    /** A quiet re-read is out. One at a time. */
+    private var polling: Boolean = false
+
+    /**
+     * The list re-reads itself (CSD-005): the contacts and the invitations to talk, read
+     * again without the spinner, for the node and session on screen. Published only if
+     * both are still current and the answer differs from what is shown. A poll that fails
+     * or is refused changes NOTHING on screen: the list, the invitations and the list's
+     * state stay, and the person's own Refresh is where a failure is reported.
+     *
+     * Acts only on a list that has been answered, with no read, add, decline or remove in
+     * flight and no other poll out. [sheetOpen] is the screen's: while a confirm or the
+     * add card is open nothing is read, so a row is not replaced under an open sheet.
+     */
+    fun poll(sheetOpen: Boolean = false) {
+        if (polling || sheetOpen) return
+        if (_listRead.value != ContactsRead.Answered) return
+        if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return
+        val epoch = sessionEpoch
+        val url = nodeUrl()
+        // A list from another node is the full refresh's to replace (nodeChanged), never a quiet read's.
+        if (listNodeUrl != url) return
+        polling = true
+        viewModelScope.launch {
+            try {
+                val list = sortedContacts(mergeContactsByKey(readContacts().contacts))
+                val byRoom = list.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
+                val byKey = list.associateBy { it.keyId }
+                // The inbox is part of the same quiet read: if it does not answer, neither half is published,
+                // so a row is never drawn without the invitation the node holds for it.
+                val invites = try {
+                    api.pairRoomInvites(url).pairRooms.mapNotNull { invite ->
+                        (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
+                    }.toMap()
+                } catch (e: NodeRefusal) {
+                    // A node with no inbox route (bare 404) has no invitations, as in [refreshPairInvites].
+                    if (e.statusCode == 404 && e.reasonId == null) emptyMap() else throw e
+                }
+                // The session, the node, or a read or act that started meanwhile owns the screen now.
+                if (!current(epoch, url) || _listRead.value != ContactsRead.Answered) return@launch
+                if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return@launch
+                if (list != _allContacts.value) {
+                    _allContacts.value = list
+                    settlePendingAgainst(list)
+                    applySearch()
+                }
+                if (invites != _pairInvites.value) _pairInvites.value = invites
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(tag, "[poll] quiet read refused: status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
+            } catch (e: Exception) {
+                PlatformLogger.w(tag, "[poll] quiet read failed: ${e::class.simpleName}")
+            } finally {
+                polling = false
+            }
+        }
+    }
+
     /**
      * Read the pair-room invitations and key each by its contact (see
      * [pairInvites]). Quiet on failure — the rows are still the rows, and an

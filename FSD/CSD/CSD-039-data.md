@@ -453,22 +453,28 @@ writes:
   delete:
     sends: []
     row: null
+    way_back: none
     confirm: true
   # POST /v1/system/data/reset-account, then wipe-signing-key: the node clears its own home on the
   # owner session. No row, and no way back.
   reset:
     sends: []
     row: null
+    way_back: none
     confirm: true
   wipe:
     sends: []
     row: null
+    way_back: none
     confirm: true
   # POST /v1/federation/erase-agent-traces {agent_id_hash, reason} on the node. The node's persist
   # emits the hard_case:trace_erasure row; the client does not author it and is not told its id.
+  # way_back: none. The card's own prose does not say an erasure cannot be undone; the sheet's third fact does
+  # (`data_erase_fact_signer`: "This cannot be undone."), and CC's ruling names an erasure of the person's own data.
   erase:
     sends: [erase_id, erase_reason]
     row: null
+    way_back: none
     confirm: true
     in_flight: true
 defs:

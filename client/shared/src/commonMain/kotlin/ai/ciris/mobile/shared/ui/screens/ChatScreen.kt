@@ -208,6 +208,14 @@ fun ChatScreen(
         if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
         else viewModel.enter(communityId, contactKeyId)
     }
+    // The open room re-reads itself while it is on screen (CSD-091). The view model
+    // decides whether a tick reads anything; a failed quiet read draws nothing.
+    LaunchedEffect(communityId, contactKeyId) {
+        while (true) {
+            delay(CHAT_POLL_MS)
+            viewModel.poll()
+        }
+    }
 
     // The transcript is OLDEST FIRST, so the newest row is the last one — that
     // is what a reader entering a conversation wants under their thumb.
@@ -754,6 +762,9 @@ fun ChatScreen(
 
 /** How often a joining pair room asks the node again — the node's own pair-room cadence is 30 s. */
 private const val PAIR_RECHECK_MS = 15_000L
+
+/** How often an open room reads its transcript again by itself. */
+private const val CHAT_POLL_MS = 5_000L
 
 /** The bundle key for each waiting phase's headline and body. Pure, so a test pins every phase to its own words. */
 fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {

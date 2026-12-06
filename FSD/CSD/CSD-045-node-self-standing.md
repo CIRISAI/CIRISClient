@@ -123,16 +123,15 @@ facts apart and renders each differently:
 | null with `owner_delegations_error` | a typed field, "could not read your delegations just now" | `input_self_delegation_id` + `text_self_delegation_fallback` |
 | nothing (a node before 0.5.218) | a typed field, "this node can't name your delegation (older than 0.5.218)" | `input_self_delegation_id` + `text_self_delegation_fallback` |
 
-**The act confirms.** A standing is an attributed, permanent record: a lift
-supersedes it and never erases it. So every act goes `btn_self_declare_{axis}` /
+**The act takes one step.** A standing is an attributed, permanent record, and a lift
+supersedes it and never erases it: the lift IS the way back (CIRISConstitution ruled this
+one step, on review). So every act goes `btn_self_declare_{axis}` /
 `btn_self_lift_{axis}` → the dialog (`input_self_reason`, and
-`input_self_compelled_by` on the compulsion declaration only) → `btn_self_review`
-→ a `ConfirmSheet` (`sheet_self_act`) with exactly three facts: what is recorded
-(`self_act_fact_1`: axis, declared/lifted, the reason, and for compulsion the
-authority or "authority not named"), what it changes (`self_act_fact_2`: nothing
-the node does; it stays in the history after it is lifted), who signs
-(`self_act_fact_3`: you, as this node's owner, under the delegation). Confirm is
-`btn_self_act_confirm`.
+`input_self_compelled_by` on the compulsion declaration only) → `btn_self_review`,
+and that press sends the write: no sheet stands in front of it. **The code lags:** today
+the press opens a `ConfirmSheet` (`sheet_self_act`, three facts, `btn_self_act_confirm`)
+and sends from it (code gap `act-confirms-one-step-write`); the flow below drives what the
+code does until that gap closes.
 
 ```yaml csd:states
 populated: {tag: card_self_directed, renders: "all three axes, side by side (card_self_axis_{axis}), each with its own standing, since, reason and counts"}
@@ -159,19 +158,18 @@ the thirteen laws in each. **Read from source, not observed on a node:** every
 `where:` clause, and the 0.6 404 (a 2xx whose JSON does not decode ends in `Unreachable`; that is not in the model) (no 0.6 node was asked for this route; the
 server source has no handler for it).
 
-* **One write, one sheet.** The six acts are one write in the model: `act`. Which
+* **One write.** The six acts are one write in the model: `act`. Which
   axis and which of the six routes is the press that opened the dialog
   (`declare` is drawn on the load-shed and accepting cards; the compulsion card's
-  own declare is `declare_compelled`; `lift` is on all three), and the sheet's
-  `fact_1` names it. The model keeps what the dialog holds: the kind of act, the
+  own declare is `declare_compelled`; `lift` is on all three), and the press that
+  sends it names it. The model keeps what the dialog holds: the kind of act, the
   reason, the authority the person names (`compelled_by`, compulsion declaration
   only), and the delegation (typed, or picked from a list).
-* **The write is `row: null`, confirmed.** The act writes `hard_case:admin_action:{op}`
+* **The write is `row: null`, one step.** The act writes `hard_case:admin_action:{op}`
   into persist's local `hard_case_events` (§3): unsigned, no `cohort_scope`, not a
   CEG row, and the registry's `hard_case:{kind}` has one vocabulary segment and cannot
-  name it. So there is no CC cell to copy, and `confirm: true` is this card's own
-  decision, on the ground the card already gave: the record is permanent, a lift
-  supersedes and never erases, so there is no way back. It is not a read of CC's
+  name it. So there is no CC cell to copy. CC ruled it one step: a lift that supersedes is its
+  way back, so the write takes no sheet and declares no `way_back`. It is not a read of CC's
   table. If CC names the family, the write takes that row and the cell decides.
 * **A refused act leaves the standings as they were** and says so in
   `txt_node_self_act_result`. A recorded act asks for the standings again, and so does an act the node never answered, because the card does not know whether it was recorded (gap `act-unanswered-not-reread`).
@@ -184,7 +182,7 @@ server source has no handler for it).
 * **Review's reason covers the usual cause only.** `reason_label` ("Reason
   (required)") names a blank reason. When the delegation is the cause, the line
   that says so is drawn by `no_delegation` or `delegation_fallback`, not by this key.
-* **Left out of the model:** the sheet stays open with the label "Recording…"
+* **Left out of the model:** the dialog stays open with the label "Recording…"
   while the node answers (the model closes it at the press), the server's own
   sentence under each axis (`message`, no tag), and the per-row presence of
   `since`, `reason`, `delegation_id` and `event_id`, which the code draws one by
@@ -195,7 +193,6 @@ server source has no handler for it).
 ```yaml csd:inputs
 local:
   dialog:           {type: enum, values: [none, declare, declare_compelled, lift]}
-  reviewing:        {type: bool, lives_while: "dialog != none"}
   reason:           {type: text, lives_while: "dialog != none"}
   compelled_by:     {type: text, lives_while: "dialog = declare_compelled"}
   typed_delegation: {type: text, lives_while: "dialog != none"}
@@ -234,12 +231,12 @@ writes:
   # POST {node}/v1/admin/self/{shed,resume-load,stop-accepting,resume-accepting,compelled,compulsion-lifted}
   # body SelfCommit {delegation_id, reason, compelled_by?}; compelled_by is read by `compelled` alone.
   # The row is persist's local hard_case:admin_action:{op}: not a CEG family (see the card), so row: null.
-  act: {sends: [dialog, reason, compelled_by, typed_delegation, picked], row: null, confirm: true}
+  act: {sends: [dialog, reason, compelled_by, typed_delegation, picked], row: null, confirm: false}
 defs:
   answered: "standings = ok and standings.kind = read"
   typed:    "standings.authority in [unreadable, not_supplied]"
   ready:    "reason != blank and (standings.authority in [one, several] or (typed and typed_delegation != blank))"
-  composing: "dialog != none and not reviewing"
+  composing: "dialog != none"
 ```
 
 ```yaml csd:view
@@ -278,17 +275,6 @@ instances:
   - {id: delegation_id, primitive: Field, var: typed_delegation, present: "composing and answered and typed", was: input_self_delegation_id}
   - {id: reason, primitive: Field, var: reason, present: composing, was: input_self_reason}
   - {id: compelled_by, primitive: Field, var: compelled_by, present: "composing and dialog = declare_compelled", was: input_self_compelled_by}
-  - id: act
-    primitive: ConfirmSheet
-    while: reviewing
-    shows: [dialog, reason, compelled_by, typed_delegation, picked]
-    confirm:
-      - issue: act
-        on_ok:      [{set: {dialog: none, reviewing: false, act_result: recorded}}, {ask: standings}]
-        on_refused: [{set: {dialog: none, reviewing: false, act_result: refused}}]
-        on_fail:    [{set: {dialog: none, reviewing: false, act_result: failed}}, {ask: standings}]
-    cancel: [{set: {dialog: none}}]
-    was: {root: sheet_self_act, fact_1: self_act_fact_1, fact_2: self_act_fact_2, fact_3: self_act_fact_3, note: self_act_note, confirm: btn_self_act_confirm, cancel: btn_self_act_cancel}
 ```
 
 ```yaml csd:acts
@@ -307,7 +293,12 @@ acts:
     present: composing
     enabled: ready
     reason: network_ops.self.dialog.reason_label
-    effect: [{set: {reviewing: true}}, {open: act}]
+    shows: [dialog, reason, compelled_by, typed_delegation, picked]
+    effect:
+      - issue: act
+        on_ok:      [{set: {dialog: none, act_result: recorded}}, {ask: standings}]
+        on_refused: [{set: {dialog: none, act_result: refused}}]
+        on_fail:    [{set: {dialog: none, act_result: failed}}, {ask: standings}]
     was: btn_self_review
   - {id: dialog_cancel, present: composing, effect: [{set: {dialog: none}}], was: btn_self_cancel}
 ```
@@ -363,6 +354,11 @@ node serves **none** of this card's routes.
   chosen by `edition`.
 
 ```yaml csd:code_gaps
+- id: act-confirms-one-step-write
+  card: 'the six acts take one step: Record sends the write and no sheet stands in front of it (CC ruled it one step; a lift that supersedes is its way back)'
+  code: 'every act opens a ConfirmSheet (sheet_self_act, three facts) after Review and sends only from its confirm'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
+  open_while: 'ConfirmSheet\('
 - id: not-on-this-node-drawn-as-refusal
   card: 'an id-less 404 is the route not mounted (every 0.6 node): the state is not_on_this_node, and no standing is drawn'
   code: 'getSelfStanding folds every non-2xx without standings into SelfStandingOutcome.Refused, so a 404 draws banner_self_refused ("The node refused this read") with the status'
@@ -477,7 +473,7 @@ declaration: it cannot today, and that is the upstream gap in §3, not a client 
   read, localized strings, a 503 that refuses to let an unreadable axis look
   like a zero, and (0.5.218) the delegation the act is taken under. The client
   calls all of it: the card is a surface of its own, the delegation id is read
-  rather than typed where the node serves it, and every act confirms.
+  rather than typed where the node serves it, and every act takes one step (the code still confirms: gap `act-confirms-one-step-write`).
 - **API vs CC.** CC 3.2 makes this the owner's alone, and the node enforces that
   (`resolve_owner_authority` plus `is_steward_bound`). CC 3.1.9.4's attributed
   audit is honoured locally. What CC's purpose for the act implies, and the route

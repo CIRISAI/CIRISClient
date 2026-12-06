@@ -185,6 +185,18 @@ fun ContactsScreen(
     val declineRefusal by viewModel.declineRefusal.collectAsState()
     var confirmAccept by remember { mutableStateOf<Contact?>(null) }
     var confirmDecline by remember { mutableStateOf<Contact?>(null) }
+    // The list re-reads itself while it is on screen (CSD-005), and stands back while a
+    // confirm or the add card is open so a row is not replaced under it. A failed quiet
+    // read draws nothing.
+    val sheetOpen by androidx.compose.runtime.rememberUpdatedState(
+        confirmAccept != null || confirmDecline != null || confirmRemove != null || addExpanded || receiptFor != null,
+    )
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(CONTACTS_POLL_MS)
+            viewModel.poll(sheetOpen = sheetOpen)
+        }
+    }
     // Opening a chat with someone whose invitation is waiting IS accepting it
     // (`POST /v1/chat` accepts a held invitation from that contact — the
     // server's step 1), so it goes through the accept confirm, never straight in.
@@ -844,6 +856,9 @@ private fun PendingRow(
         onClick = null,
     )
 }
+
+/** How often the contact list reads itself again. */
+private const val CONTACTS_POLL_MS = 10_000L
 
 @Composable
 private fun ContactRow(

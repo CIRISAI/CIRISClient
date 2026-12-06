@@ -668,6 +668,7 @@ class UserChatViewModel(
         viewModelScope.launch {
             clearRefusal()
             _reviseNote.value = null
+            revising += 1
             try {
                 chat.revise(node, id, message.attestationId, op, reason = sent)
                 _reviseNote.value = when (op) {
@@ -685,6 +686,53 @@ class UserChatViewModel(
                 PlatformLogger.e(tag, "[revise:$op] ${e.message}", e)
                 if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_revise_unknown"
                 loadMessages(node, id, epoch)
+            } finally {
+                revising -= 1
+            }
+        }
+    }
+
+    /** Withdraws and recants in flight; [poll] stands back while there is one. */
+    private var revising: Int = 0
+
+    /** A quiet re-read is out. One at a time. */
+    private var polling: Boolean = false
+
+    /**
+     * The open room re-reads itself (CSD-091): the transcript, read again without the
+     * spinner, published only under the same entry and only when it differs from what is
+     * shown. Acts only in an OPEN room with no transcript read, send, edit or withdraw in
+     * flight, and one poll at a time. A poll that fails or is refused changes NOTHING on
+     * screen: no refusal, no detail, the transcript kept. The person's own Refresh is
+     * where a failure is reported.
+     */
+    fun poll() {
+        if (polling || _pairPhase.value != PairPhase.OPEN) return
+        if (_loading.value || _sending.value || revising > 0) return
+        val id = _community.value?.communityId ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        polling = true
+        viewModelScope.launch {
+            try {
+                val transcript = chat.transcript(node, id)
+                // Another entry, or a read or write that started meanwhile, owns the screen now.
+                if (epoch != entryEpoch || _loading.value || _sending.value || revising > 0) return@launch
+                val messagesChanged = transcript.messages != _messages.value
+                if (messagesChanged) _messages.value = transcript.messages
+                if (transcript.viewerDuties != _viewerDuties.value) _viewerDuties.value = transcript.viewerDuties
+                if (transcript.acceptsAttachments != _acceptsAttachments.value) _acceptsAttachments.value = transcript.acceptsAttachments
+                if (transcript.withdrawEffect != _withdrawEffect.value) _withdrawEffect.value = transcript.withdrawEffect
+                // As loadMessages does: a changed transcript may carry a file row the list does not have yet.
+                if (messagesChanged) viewModelScope.launch { loadRoomFiles(node, id, epoch) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(tag, "[poll] quiet read refused: status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
+            } catch (e: Exception) {
+                PlatformLogger.w(tag, "[poll] quiet read failed: ${e::class.simpleName}")
+            } finally {
+                polling = false
             }
         }
     }

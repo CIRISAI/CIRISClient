@@ -107,7 +107,7 @@ NOT_THE_THING = BRANCHES + ("_ok_kinds",)
 #: Everything a write may declare. `row.scope` is the scope the row is placed at; `entered_at`
 #: the scope of the surface it is entered on; `stage` the stage of a family that has them.
 WRITE_KEYS = frozenset({"answers", "sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
-                        "in_flight", "stop", "observed_by", "via", "confirmed_at"})
+                        "in_flight", "stop", "observed_by", "via", "confirmed_at", "way_back"})
 #: A write's `confirm:` is a bool (a sheet confirms, or nothing does) or one of these: confirmed by a STEP the person
 #: takes (the Action that issues it is the signing act) or by an answer HELD from an earlier step and signed later.
 CONFIRM_MODES = ("step", "held")
@@ -879,14 +879,28 @@ class Model:
         allowed = {(a["card"], a["write"]) for a in reg.get("rowless_confirm_allowed", ROWLESS_ALLOW_PINNED)}
         self.rowless_hits: set[str] = set()
         for name, w in self.writes.items():
+            wb = w.get("way_back")
+            if wb is not None and wb != "none":
+                raise CardError(f"L6 {card}: write `{name}` says `way_back: {wb}`; the only value is `none` (the write cannot be undone)")
+            if wb is not None and w.get("row") is not None:
+                self.problems.append(
+                    f"L6 {card}: write `{name}` signs a row and says `way_back: {wb}`; rowless_way_back_on_row: the transition "
+                    "table's cell decides whether a row has a way back, not the card")
+            if w.get("row") is None and wb == "none":
+                # CC's ruling, the other side: a write that signs no row and cannot be undone takes a confirm.
+                if w.get("confirm") in (False, None):
+                    self.problems.append(
+                        f"L6 {card}: write `{name}` signs no row, says `way_back: none` and takes one step; "
+                        "rowless_irreversible_unconfirmed: take a write that signs no row and cannot be undone in one step")
+                continue
             if w.get("row") is None and w.get("confirm") not in (False, None) and (card, name) not in allowed:
                 self.rowless_hits.add(name)
                 if name in rowless_baseline().get(card, {}):
                     continue                  # recorded: a ratchet that may only fall, with the reason on the entry
                 self.problems.append(
                     f"L6 {card}: write `{name}` signs no row (`row: null`) and is confirmed (`confirm: {w.get('confirm')}`); "
-                    "rowless_confirm_unruled: the only write without a row that is confirmed is the shutdown of the assistant on this "
-                    "device (CSD-145 `stop`)")
+                    "rowless_confirm_unruled: put a ConfirmSheet in front of a write that signs no row and can be undone, other than "
+                    "the ruled one (CSD-145 `stop`); a write that cannot be undone says `way_back: none`")
         #: writes that run past their press (registry draft 4): each holds one outcome
         self.flights: list[str] = []
         for name, w in self.writes.items():
@@ -6779,20 +6793,37 @@ def self_test(tlc: str | None = None) -> int:
     exp_res.append((bool(via_none({"via": "local"})), "a read that has a `via:` and still names a `gap:` is refused"))
     exp_res.append((bool(via_none(write_via="none")), "a WRITE with `via: none` is refused"))
     # rowless_confirm_unruled: only CSD-145's `stop` signs no row and is confirmed.
-    def rowless(card_id, wname, confirm=True, row=None):
+    def rowless(card_id, wname, confirm=True, row=None, way_back=None, tag="rowless_confirm_unruled"):
+        wr = {"sends": [], "row": row, "confirm": confirm}
+        if way_back is not None:
+            wr["way_back"] = way_back
         rb = {"inputs": {"local": {"x": {"type": "bool"}},
-                         "writes": {wname: {"sends": [], "row": row, "confirm": confirm}}},
+                         "writes": {wname: wr}},
               "view": {"flow": "selftest_r", "instances": []}, "acts": {"acts": []}}
         try:
             rm = Model(card_id, rb, reg)
         except CardError as err:
             return [str(err)]
-        return [x for x in rm.problems if "rowless_confirm_unruled" in x]
+        return [x for x in rm.problems if tag in x]
 
     exp_res.append((bool(rowless("CSD-000", "act")), "a confirmed write with `row: null` on any card but the ruled one is refused"))
     exp_res.append((not rowless("CSD-145", "stop"), "CSD-145's `stop` is the ruled one and is green"))
     exp_res.append((bool(rowless("CSD-145", "other")), "another rowless confirmed write on CSD-145 is refused"))
     exp_res.append((not rowless("CSD-000", "act", confirm=False), "a rowless write that takes one step is green"))
+    # CC's two-sided ruling: a rowless write that cannot be undone is confirmed; one that can be undone is not.
+    irr, way = "rowless_irreversible_unconfirmed", "rowless_way_back_on_row"
+    exp_res.append((not rowless("CSD-000", "act", way_back="none", tag="rowless_"),
+                    "`row: null` + `way_back: none` + `confirm: true` is green (an erasure of the person's own data)"))
+    exp_res.append((bool(rowless("CSD-000", "act", confirm=False, way_back="none", tag=irr)),
+                    "`row: null` + `way_back: none` taking one step is refused (rowless_irreversible_unconfirmed)"))
+    exp_res.append((bool(rowless("CSD-000", "act", way_back=None)),
+                    "`row: null` + `confirm: true` with no `way_back` is still refused (rowless_confirm_unruled)"))
+    exp_res.append((bool(rowless("CSD-000", "act", confirm=False,
+                                 row={"family": "consent:replication:{version}", "verb": "withdraw", "scope": "federation"},
+                                 way_back="none", tag=way)),
+                    "`way_back` on a write that signs a row is refused (the cell decides there)"))
+    exp_res.append((bool(rowless("CSD-000", "act", way_back="maybe", tag="only value is `none`")),
+                    "a `way_back` that is not `none` is refused"))
     import tempfile as _tf
     mod_ = sys.modules[__name__]
     kept_rb = mod_.ROWLESS_BASELINE

@@ -96,6 +96,12 @@ Press_refresh ==
     /\ (st.r_room # "pending")
     /\ st' \in {Norm(t) : t \in {Ask_room(st)}}
 
+Press_room_poll ==
+    /\ st.sheet = "none"
+    /\ (((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_room(st)}}
+
 Press_send ==
     /\ st.sheet = "none"
     /\ (~(((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open")))
@@ -170,6 +176,7 @@ Next ==
     \/ Press_files
     \/ Press_files_close
     \/ Press_refresh
+    \/ Press_room_poll
     \/ Press_send
     \/ Press_withdraw
     \/ Press_recant

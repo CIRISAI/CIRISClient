@@ -7,7 +7,7 @@
  "card": "CSD-045",
  "surface": "node_self",
  "registry_draft": 4,
- "distinct_states": 8937,
+ "distinct_states": 6937,
  "context": [],
  "locals": {
   "dialog": {
@@ -19,10 +19,6 @@
     "lift"
    ],
    "lives_while": null
-  },
-  "reviewing": {
-   "type": "bool",
-   "lives_while": "dialog != none"
   },
   "reason": {
    "type": "text",
@@ -109,15 +105,15 @@
   "answered": "standings = ok and standings.kind = read",
   "typed": "standings.authority in [unreadable, not_supplied]",
   "ready": "reason != blank and (standings.authority in [one, several] or (typed and typed_delegation != blank))",
-  "composing": "dialog != none and not reviewing"
+  "composing": "dialog != none"
  },
  "writes": {
   "act": {
    "family": null,
    "verb": null,
    "scope": null,
-   "confirm": true,
-   "confirm_mode": "sheet",
+   "confirm": false,
+   "confirm_mode": "none",
    "sends": [
     "dialog",
     "reason",
@@ -130,16 +126,10 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "act",
-     "primitive": "ConfirmSheet",
+     "id": "review",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_node_self_act",
-      "fact_1": "sheet_node_self_act__fact_1",
-      "fact_2": "sheet_node_self_act__fact_2",
-      "fact_3": "sheet_node_self_act__fact_3",
-      "note": "sheet_node_self_act__note",
-      "confirm": "sheet_node_self_act__confirm",
-      "cancel": "sheet_node_self_act__cancel"
+      "root": "btn_node_self_review"
      },
      "shows": [
       "dialog",
@@ -148,19 +138,10 @@
       "typed_delegation",
       "picked"
      ],
-     "sent_from": "confirm",
-     "while": "reviewing",
-     "opened_by": [
-      {
-       "id": "review",
-       "present": "composing",
-       "enabled": "ready",
-       "per": null,
-       "tags": {
-        "root": "btn_node_self_review"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "composing",
+     "enabled": "ready",
+     "per": null
     }
    ]
   }

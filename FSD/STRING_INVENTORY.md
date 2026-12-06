@@ -32,10 +32,10 @@ bound: the node serves that screen once it answers.
 
 394 English strings sit under 1083 keys.
 
-- **Same in every language:** 95 groups, 202 keys.
+- **Same in every language:** 94 groups, 200 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 285 groups, 850 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 14 groups, 31 keys.
+- **Sentences that differ:** 15 groups, 33 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 131 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -44,20 +44,21 @@ Sentences that differ, most languages first:
 
 | English | Keys | Languages |
 |---|---|---|
-| this device already has an owner | 2 | 28 |
-| The other device didn't approve this, or its window to add devic | 2 | 28 |
 | This isn't available on this device yet. | 3 | 28 |
-| No answer: it isn't known whether this was recorded. | 2 | 28 |
-| The request was refused ({status}). | 2 | 27 |
 | Your age range is set. Protective defaults are active. | 2 | 25 |
+| No answer: it isn't known whether this was recorded. | 2 | 25 |
 | This session's delegation does not grant that action. | 4 | 21 |
+| this device already has an owner | 2 | 19 |
+| This device has no owner yet. | 2 | 18 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
-| Waiting for {who} to accept | 2 | 17 |
-| Who can read it | 2 | 17 |
+| Waiting for {who} to accept | 2 | 15 |
+| The other device didn't approve this, or its window to add devic | 2 | 14 |
 | You left the call. | 2 | 14 |
+| The request was refused ({status}). | 2 | 13 |
+| Who can read it | 2 | 12 |
 | someone in this room | 2 | 11 |
-| This device has no owner yet. | 2 | 6 |
 | The node has not judged its accord holders yet. This is not a re | 2 | 3 |
+| This device could not read its identity store, so sign-in could  | 2 | 1 |
 
 ## Dead root keys
 

@@ -255,7 +255,17 @@ are what the gate reads, and §5 has its lines):
    `replace-unconfirmed`. Owner: CIRISConstitution, for the arm.
 2. **Replace stays under the fence on its own.** Withdraw and Recant, which the
    draft once held here too, are one step in the screen and gated below.
-3. **Send and Refresh now draw their reasons** (`txt_chat_send_reason`,
+3. **The open room reads itself again (Eric, 2026-12-06: it is "supposed to refresh
+   itself").** While an open room is on screen, every 5 s the transcript is read again
+   (`GET /v1/chat/{community_id}/messages`), and, when its messages changed, the room's
+   files. Nothing is drawn for the read: no spinner, and the transcript stays. The
+   answer is shown only if the same room is still open and it differs from what is
+   shown. A quiet read that fails or is refused draws nothing and keeps the transcript;
+   it is logged. It stands back while the room's own read, a send, an edit or a
+   withdraw is out, and one runs at a time. Refresh remains, and is still where a
+   failed read is reported. A pair room that is still joining keeps its own 15 s
+   recheck. The same screen serves a community room (CSD-110).
+4. **Send and Refresh now draw their reasons** (`txt_chat_send_reason`,
    `txt_chat_refresh_reason`, from `mobile.chat_send_reason_empty` and
    `mobile.chat_refresh_reason_loading`). The edit's Send reason
    (`txt_chat_save_replace_reason`) sits with Replace under the fence.
@@ -509,6 +519,11 @@ acts:
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
+  # The open room reads itself again every 5 s while it is on screen (Eric, 2026-12-06). It is not a
+  # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
+  # read empties the transcript. The code keeps it across the quiet read, and a quiet read that fails
+  # or is refused draws nothing (gap `poll-keeps-answer`; a model limit, CSD5 §6, as CSD-094 has it).
+  - {id: room_poll, present: open_room, effect: [{ask: room}]}
   # No answer: the screen says it does not know (mobile.chat_send_unknown, in the revise note), re-reads the
   # room, keeps the draft in the box and resends nothing.
   - id: send
@@ -824,6 +839,11 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'canSend ignores the room; before the open answers, the press reaches send(), which returns without a word'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'val canSend = !sending && \(draft\.isNotBlank\(\) \|\| attached != null\) &&'
+- id: poll-keeps-answer
+  card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the transcript empties on every quiet read, and a failed one would draw the room''s error state'
+  code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
+  open_while: '\[poll\] quiet read'
 - id: reload-keeps-transcript
   card: 'while the room is asked again it is loading; the last transcript is not drawn as the answer (L3; the registry''s loading_known is the state for showing what was known)'
   code: 'chat_loading is drawn only when the timeline is empty; a re-read keeps the old rows drawn as chat_transcript'
@@ -905,6 +925,7 @@ on a read and `community.delegate_may_not_author` on a write.
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
 | a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04); whether it returns for 0.6.0 is not stated (open question 5). The screen does not draw the moderation items on edition 2: a control for a route that is not mounted is hidden, not shown greyed |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): no withdraw verb; a sent invitation lapses or is declined; the next wheel answers 501 `community.invite_withdraw_not_in_0_6`.
+| the room's row, for who is in it | `GET /v1/chat/{room}/messages` carries no roster | `GET /v1/communities/{id}` (`UserChatViewModel.loadRoster`, edition 2 only): the room row, the node's word for who is in a pair room; a failed read is `RoomRosterRead.Failed`, never a roster (open question 10 asks whether the messages read could carry it) |
 | a room's files: list, add, open | `GET /v1/drive?cohort=community&room_id=`, `POST /v1/files {cohort, room_id}`, `GET /v1/files/{id}` | **served, a different shape,** and CSD-007's: `GET /v1/chat/{id}/files` → `{community_id, files: [{attestation_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}]}`; `POST /v1/chat/{id}/files {name, format?, data_base64}` → 201 `{attestation_id, community_id, size, inline: false}`; `POST /v1/files {community_id?, …}` is the same write with the room in the body; `GET /v1/chat/{id}/files/{row}` and `GET /v1/files/{row}` answer `{attestation_id, community_id, name, format, size, sha256, data_base64}` (404 `files.not_found`, 409 `files.bytes_not_held`, 410 `files.withdrawn`). The client calls the first three through `ClientDrive` on edition 2; **it does not call `GET /v1/chat/{id}/files/{row}`**, it reads `GET /v1/files/{row}` |
 | rename or move a room file | `POST /v1/files/{id}/rename`, `POST /v1/files/{id}/move` | **served, and refused:** 501 `files.revision_awaits_persist`, en "Renaming, moving or replacing a file isn't available yet." (the id is not in the bundle; CSD-007's gap). Shown as unavailable, never as an error to retry |
 | a withdrawn file | `DELETE /v1/files/{id}?cohort&room_id` | **served:** `DELETE /v1/files/{id}` (the person's own file row). CSD-007's |

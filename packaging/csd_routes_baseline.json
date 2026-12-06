@@ -9,6 +9,7 @@
     "POST /v1/auth/native/apple :: Login, Setup",
     "POST /v1/auth/native/google :: Login, Setup",
     "POST /v1/chat :: Call, UserChat",
+    "POST /v1/chat/{}/files :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/clear :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/flag :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/reconsider :: Call, Files, UserChat",

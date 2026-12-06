@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 8937 distinct states with this model; TLC
+   The Python explorer reaches 6937 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,6 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_standings(s) == [s EXCEPT !.r_standings = "pending", !.c_standings_kind = "-", !.c_standings_partial = "-", !.c_standings_authority = "-", !.c_standings_standing = "-", !.c_standings_record = "-", !.c_standings_notes = "-"]
-Open_act(s) == [s EXCEPT !.sheet = "act"]
 Set_act_result_failed(s) == [s EXCEPT !.l_act_result = "failed"]
 Set_act_result_recorded(s) == [s EXCEPT !.l_act_result = "recorded"]
 Set_act_result_refused(s) == [s EXCEPT !.l_act_result = "refused"]
@@ -23,29 +22,23 @@ Set_dialog_declare(s) == [s EXCEPT !.l_dialog = "declare"]
 Set_dialog_declare_compelled(s) == [s EXCEPT !.l_dialog = "declare_compelled"]
 Set_dialog_lift(s) == [s EXCEPT !.l_dialog = "lift"]
 Set_dialog_none(s) == [s EXCEPT !.l_dialog = "none"]
-Set_reviewing_false(s) == [s EXCEPT !.l_reviewing = "false"]
-Set_reviewing_true(s) == [s EXCEPT !.l_reviewing = "true"]
 Drop_compelled_by(s) == [s EXCEPT !.l_compelled_by = "blank"]
 Drop_picked(s) == [s EXCEPT !.l_picked = "first"]
 Drop_reason(s) == [s EXCEPT !.l_reason = "blank"]
-Drop_reviewing(s) == [s EXCEPT !.l_reviewing = "false"]
 Drop_typed_delegation(s) == [s EXCEPT !.l_typed_delegation = "blank"]
 Match_standings(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF (s.l_dialog # "none") THEN s ELSE Drop_reviewing(s)
-        n2 == IF (n1.l_dialog # "none") THEN n1 ELSE Drop_reason(n1)
-        n3 == IF (n2.l_dialog = "declare_compelled") THEN n2 ELSE Drop_compelled_by(n2)
-        n4 == IF (n3.l_dialog # "none") THEN n3 ELSE Drop_typed_delegation(n3)
-        n5 == IF (n4.l_dialog # "none") THEN n4 ELSE Drop_picked(n4)
-        n6 == IF (n5.l_reviewing = "true") \/ n5.sheet # "act" THEN n5 ELSE Close(n5)
-    IN  n6
+    LET n1 == IF (s.l_dialog # "none") THEN s ELSE Drop_reason(s)
+        n2 == IF (n1.l_dialog = "declare_compelled") THEN n1 ELSE Drop_compelled_by(n1)
+        n3 == IF (n2.l_dialog # "none") THEN n2 ELSE Drop_typed_delegation(n2)
+        n4 == IF (n3.l_dialog # "none") THEN n3 ELSE Drop_picked(n3)
+    IN  n4
 
 Init == st =
         [l_dialog |-> "none",
-         l_reviewing |-> "false",
          l_reason |-> "blank",
          l_compelled_by |-> "blank",
          l_typed_delegation |-> "blank",
@@ -67,24 +60,16 @@ Answer_standings ==
     /\ \/ st' = Norm([st EXCEPT !.r_standings = "failed"])
        \/ \E a \in Answers_standings : st' = Norm([st EXCEPT !.r_standings = "ok", !.c_standings_kind = a.kind, !.c_standings_partial = a.partial, !.c_standings_authority = a.authority, !.c_standings_standing = a.standing, !.c_standings_record = a.record, !.c_standings_notes = a.notes])
 
-Confirm_act ==
-    /\ st.sheet = "act"
-    /\ st' \in {Norm(t) : t \in ({Ask_standings(Set_act_result_failed(Set_reviewing_false(Set_dialog_none(Close(st)))))} \cup {Ask_standings(Set_act_result_recorded(Set_reviewing_false(Set_dialog_none(Close(st)))))} \cup {Set_act_result_refused(Set_reviewing_false(Set_dialog_none(Close(st))))})}
-
-Cancel_act ==
-    /\ st.sheet = "act"
-    /\ st' \in {Norm(t) : t \in {Set_dialog_none(Close(st))}}
-
 Pick_delegation_pick ==
     /\ st.sheet = "none"
-    /\ ((((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "several"))
+    /\ (((st.l_dialog # "none") /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "several"))
     /\ TRUE
     /\ \E v \in {"first", "other"} \ {st.l_picked} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_picked = v]}}
 
 Edit_delegation_id ==
     /\ st.sheet = "none"
-    /\ ((((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority \in {"unreadable", "not_supplied"}))
+    /\ (((st.l_dialog # "none") /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority \in {"unreadable", "not_supplied"}))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_typed_delegation /\ (c = "blank"))
@@ -92,7 +77,7 @@ Edit_delegation_id ==
 
 Edit_reason ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog # "none") /\ (~(st.l_reviewing = "true")))
+    /\ (st.l_dialog # "none")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_reason /\ (c = "blank"))
@@ -100,7 +85,7 @@ Edit_reason ==
 
 Edit_compelled_by ==
     /\ st.sheet = "none"
-    /\ (((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ (st.l_dialog = "declare_compelled"))
+    /\ ((st.l_dialog # "none") /\ (st.l_dialog = "declare_compelled"))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_compelled_by /\ (c = "blank"))
@@ -132,20 +117,18 @@ Press_lift ==
 
 Press_review ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog # "none") /\ (~(st.l_reviewing = "true")))
+    /\ (st.l_dialog # "none")
     /\ ((st.l_reason # "blank") /\ ((st.c_standings_authority \in {"one", "several"}) \/ ((st.c_standings_authority \in {"unreadable", "not_supplied"}) /\ (st.l_typed_delegation # "blank"))))
-    /\ st' \in {Norm(t) : t \in {Open_act(Set_reviewing_true(st))}}
+    /\ st' \in {Norm(t) : t \in ({Ask_standings(Set_act_result_failed(Set_dialog_none(st)))} \cup {Ask_standings(Set_act_result_recorded(Set_dialog_none(st)))} \cup {Set_act_result_refused(Set_dialog_none(st))})}
 
 Press_dialog_cancel ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog # "none") /\ (~(st.l_reviewing = "true")))
+    /\ (st.l_dialog # "none")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_none(st)}}
 
 Next ==
     \/ Answer_standings
-    \/ Confirm_act
-    \/ Cancel_act
     \/ Pick_delegation_pick
     \/ Edit_delegation_id
     \/ Edit_reason
@@ -199,7 +182,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.r_standings = "ok") /\ (st.c_standings_kind = "read")) /\ (st.c_standings_record = "true")) => st.r_standings = "ok")
     /\ ((((st.r_standings = "ok") /\ (st.c_standings_kind = "read")) /\ (st.c_standings_record = "true")) => st.r_standings = "ok")
     /\ (((st.r_standings = "ok") /\ (st.c_standings_kind = "read")) => st.r_standings = "ok")
-    /\ (((((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "one")) => st.r_standings = "ok")
-    /\ (((((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "none_held")) => st.r_standings = "ok")
-    /\ (((((st.l_dialog # "none") /\ (~(st.l_reviewing = "true"))) /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority \in {"unreadable", "not_supplied"})) => st.r_standings = "ok")
+    /\ ((((st.l_dialog # "none") /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "one")) => st.r_standings = "ok")
+    /\ ((((st.l_dialog # "none") /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority = "none_held")) => st.r_standings = "ok")
+    /\ ((((st.l_dialog # "none") /\ ((st.r_standings = "ok") /\ (st.c_standings_kind = "read"))) /\ (st.c_standings_authority \in {"unreadable", "not_supplied"})) => st.r_standings = "ok")
 ================================================================

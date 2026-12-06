@@ -1707,7 +1707,7 @@
    "member": "act_result",
    "kind": "write",
    "outcome": "recorded",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -1716,7 +1716,7 @@
    "member": "act_result",
    "kind": "write",
    "outcome": "refused",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -1725,7 +1725,7 @@
    "member": "act_result",
    "kind": "write",
    "outcome": "failed",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -1779,7 +1779,7 @@
    "member": "act",
    "kind": "write",
    "outcome": "done",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -1788,7 +1788,7 @@
    "member": "act",
    "kind": "write",
    "outcome": "refused",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -1797,7 +1797,7 @@
    "member": "act",
    "kind": "write",
    "outcome": "failed",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {

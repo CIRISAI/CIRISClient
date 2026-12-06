@@ -148,6 +148,48 @@ defs:
   anon_drawn:  "wizard.adult and options = ok and options.anon_tier = available"
 ```
 
+```yaml csd:shows
+registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+fields:
+  - ceg: x_private:setup_privacy_shaping
+    use: emit
+    type: "enum[default,off,offering,shaped_only]"
+    example: default
+    renders: "the position the person picked among the positions the node serves, each with what it costs for this device's class; nothing is chosen for them"
+    tag: opt_setup_privacy_shaping.default
+  - ceg: x_private:setup_privacy_relay
+    use: emit
+    type: "enum[default,off]"
+    example: default
+    renders: "helping carry others' traffic: on by default, shown as a fact on a serve seat, absent for a minor, and hidden while anonymous is picked"
+    tag: opt_setup_privacy_relay.default
+  - ceg: x_private:setup_privacy_anonymous
+    use: emit
+    type: "bool"
+    example: false
+    renders: "the anonymous tier, offered only to an adult and only where the node serves it; a refused tier is drawn with its reason and nothing is selected"
+    tag: opt_setup_privacy_anonymous.true
+  - ceg: x_private:setup_privacy_options
+    use: read
+    type: "enum[idle,pending,failed,ok]"
+    example: ok
+    renders: "what the node serves at GET /v1/setup/options: the positions, their cost, and whether helping can be turned off"
+    tag: state_setup_privacy_options
+  - ceg: x_private:setup_privacy_options_result
+    use: display-only
+    type: "enum[none,kept,refused,failed]"
+    example: refused
+    renders: "how keeping the choices ended: the node's refusal by reason id, or not known when no answer came"
+    tag: txt_setup_privacy_not_known
+```
+
+```yaml csd:states
+populated: {tag: state_setup_privacy_options__populated, renders: "the positions the node serves, each with its cost for this device, and the controls that apply to this person"}
+empty:     {tag: state_setup_privacy_options__idle, renders: "the options have not been asked for yet"}
+loading:   {tag: state_setup_privacy_options__loading, renders: "the options are being read from the node"}
+error:     {tag: state_setup_privacy_options__error, renders: "the options could not be read (no answer or a bare 404): the step says so and keeps nothing"}
+```
+
 ```yaml csd:view
 flow: setup_privacy
 kotlin:

@@ -126,6 +126,12 @@ Press_refresh ==
     /\ (st.r_contacts # "pending")
     /\ st' \in {Norm(t) : t \in {Ask_scanner(Ask_invites(Ask_contacts(st)))}}
 
+Press_list_poll ==
+    /\ st.sheet = "none"
+    /\ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_invites(Ask_contacts(st))}}
+
 Press_list_retry ==
     /\ st.sheet = "none"
     /\ (st.r_contacts = "failed")
@@ -226,6 +232,7 @@ Next ==
     \/ Press_back
     \/ Press_code_open
     \/ Press_refresh
+    \/ Press_list_poll
     \/ Press_list_retry
     \/ Press_add_open
     \/ Press_add_submit

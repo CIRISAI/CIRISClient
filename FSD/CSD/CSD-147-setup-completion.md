@@ -194,6 +194,54 @@ defs:
   owned: "owner_probe = ok and owner_probe.kind in [owned, legacy]"
 ```
 
+```yaml csd:shows
+registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+fields:
+  - ceg: x_private:setup_claim_result
+    use: display-only
+    type: "enum[none,done,refused,failed,skipped]"
+    example: done
+    renders: "the claim's outcome on the page: claiming, claimed, the node's own refusal by reason id, not known (the owner is read again before it says so), or skipped with the steward answer that ended it"
+    tag: txt_setup_completion_claimed
+  - ceg: x_private:setup_complete_result
+    use: display-only
+    type: "enum[none,done,refused,failed]"
+    example: refused
+    renders: "how the agent's completion ended: waiting, stopped, held, needs the owner or the steward, set up already, or not known; the line is chosen by the completion's own kind, never by guess"
+    tag: txt_setup_completion_complete_waiting
+  - ceg: x_private:setup_owner_probe
+    use: read
+    type: "enum[fresh,owned,legacy,too_old]"
+    example: owned
+    renders: "the node's own word on who owns it, asked after a claim that could not go ahead; an owner found is the owned-node outcome (sign in as the owner)"
+    tag: txt_setup_completion_owned_line
+  - ceg: x_private:setup_anchor_result
+    use: display-only
+    type: "enum[none,anchored,refused,not_known]"
+    example: anchored
+    renders: "the owner's approval of the signed template's base link: what it covers before it is sent, then anchored, refused with the agent's reason id, or not known"
+    tag: txt_setup_completion_anchor_line
+  - ceg: x_private:setup_announce_result
+    use: display-only
+    type: "enum[none,announced,refused,failed]"
+    example: announced
+    renders: "whether the held announce answer landed; a refusal or no answer is said in the card"
+    tag: txt_setup_completion_announce_note
+  - ceg: x_private:setup_options_result
+    use: display-only
+    type: "enum[none,sent,refused,failed]"
+    example: failed
+    renders: "whether the privacy answers handed over landed; said on completion (the code draws nothing yet: gap `options-outcome-not-drawn`)"
+    tag: txt_setup_completion_options_note
+```
+
+```yaml csd:states
+populated: {tag: txt_setup_completion_claimed, renders: "the claim landed: the page says what became of each thing the person said"}
+empty:     {tag: txt_setup_completion_skipped_not_asked, renders: "nothing was claimed (the claim was skipped): the page says so, with the steward answer that ended it"}
+loading:   {tag: txt_setup_completion_claiming, renders: "the claim is in flight: no continue control until the node answers"}
+error:     {tag: txt_setup_completion_claim_refused, renders: "the node refused the claim: its reason, and what the person can do next"}
+```
+
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt

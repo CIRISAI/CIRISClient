@@ -207,4 +207,78 @@ class PeopleListStatesTest {
         // No answer wins over anything else that is set: it is never read as a refusal.
         assertEquals(AddResult.FAILED, addResultOf(notKnown = true, refused = true, answered = true))
     }
+
+    // ── The list re-reads itself (CSD-005 §2.1, "The list reads itself again") ──
+
+    @Test
+    fun aPollPublishesANewContactWithoutEverLoading() {
+        var rows = listOf(Contact("person-1"))
+        var gate: CompletableDeferred<Unit>? = null
+        val node = PeopleNode(list = { gate?.await(); ContactListResponse(rows, rows.size) })
+        val vm = vm(node)
+        assertEquals(1, vm.contacts.value.size)
+        rows = listOf(Contact("person-1"), Contact("person-2"))
+        gate = CompletableDeferred()
+        vm.poll()
+        assertFalse(vm.contactsLoading.value, "a quiet read never shows the spinner")
+        assertEquals(PeopleListState.POPULATED, vm.drawn(), "the list on screen stays while the quiet read is out")
+        assertEquals(1, vm.contacts.value.size)
+        gate!!.complete(Unit)
+        assertEquals(2, vm.contacts.value.size, "the new contact arrives without a press")
+        assertFalse(vm.contactsLoading.value)
+        assertIs<ContactsRead.Answered>(vm.listRead.value)
+    }
+
+    @Test
+    fun aFailedOrRefusedPollKeepsTheListAndDrawsNothing() {
+        for (err in listOf<Exception>(IllegalStateException("connection reset"), NodeRefusal(null, null, 503), NodeRefusal("contacts.store_unavailable", "x", 503))) {
+            var fail = false
+            val node = PeopleNode(list = { if (fail) throw err; ContactListResponse(listOf(Contact("person-1")), 1) })
+            val vm = vm(node)
+            fail = true
+            vm.poll()
+            assertEquals(1, vm.contacts.value.size, "$err: the list is kept")
+            assertIs<ContactsRead.Answered>(vm.listRead.value, "$err: a quiet read never becomes the list's state")
+            assertNull(vm.error.value, "$err: nothing is drawn for a quiet read that failed")
+            // The person's own Refresh still reports it.
+            vm.refreshContacts()
+            assertTrue(vm.listRead.value !is ContactsRead.Answered, "$err: Refresh reports the failure as before")
+        }
+    }
+
+    @Test
+    fun aPollAnsweredAfterTheSessionChangedIsDiscarded() {
+        var rows = listOf(Contact("person-1"))
+        var gate: CompletableDeferred<Unit>? = null
+        val node = PeopleNode(list = { gate?.await(); ContactListResponse(rows, rows.size) })
+        val vm = vm(node)
+        rows = listOf(Contact("person-1"), Contact("person-2"))
+        gate = CompletableDeferred()
+        vm.poll()
+        vm.clearSessionState()
+        gate!!.complete(Unit)
+        assertTrue(vm.contacts.value.isEmpty(), "the signed-out screen is not repopulated by a late quiet read")
+    }
+
+    @Test
+    fun aPollSendsNothingWhileAReadIsOutOrASheetIsOpenOrTheListIsNotAnswered() {
+        val gate = CompletableDeferred<Unit>()
+        val node = PeopleNode(list = { gate.await(); ContactListResponse(listOf(Contact("person-1")), 1) })
+        val vm = vm(node)
+        val reads = node.listReads
+        vm.poll()
+        assertEquals(reads, node.listReads, "a refresh is in flight: the poll stands back")
+        gate.complete(Unit)
+        vm.poll(sheetOpen = true)
+        assertEquals(reads, node.listReads, "a confirm is open: no row is replaced under it")
+        vm.poll()
+        assertEquals(reads + 1, node.listReads)
+
+        // A list whose read failed keeps its retry; a quiet read does not paper over it.
+        val failed = PeopleNode(list = { throw NodeRefusal(null, null, 404) })
+        val vm2 = vm(failed)
+        val before = failed.listReads
+        vm2.poll()
+        assertEquals(before, failed.listReads)
+    }
 }
