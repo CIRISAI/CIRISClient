@@ -991,7 +991,7 @@ files.custody_of_a_stream	server	server	-	-	-	-	-
 files.custody_read_failed	server	server	-	-	-	-	-
 files.digest_mismatch	server	server	-	-	-	-	-
 files.empty	server	server	-	-	-	-	-
-files.key_not_held	server	server	-	-	-	-	-
+files.key_not_held	server	client,server	literal	-	-	-	-
 files.not_found	server	server	-	-	-	-	-
 files.not_the_author	client	client	literal	-	-	-	-
 files.not_yours	server	server	-	-	-	-	-
@@ -1000,7 +1000,7 @@ files.row_not_found	client	client	literal	-	-	-	-
 files.store_unavailable	client	client	literal	-	-	-	-
 files.withdrawn	server	server	-	-	-	-	-
 files.write_failed	client	client	literal	-	-	-	-
-files_chunked_not_served	client	client	literal	-	-	-	-
+files_chunked_not_served	unclaimed	-	-	-	-	-	-
 filter_all	client	client	literal	-	-	-	-
 filter_clear	client	client	literal	-	71	differs:22	-
 filter_error	client	client	literal	-	62	same	-
@@ -2930,8 +2930,10 @@ mobile.files_add_failed	client	client	literal	-	-	-	-
 mobile.files_add_recorded_no_bytes	client	client	literal	-	-	-	-
 mobile.files_add_stopped_remains	client	client	literal	-	-	-	-
 mobile.files_add_unknown	client	client	literal	-	-	-	-
+mobile.files_arriving_body	client	client	literal	-	-	-	-
 mobile.files_awaiting_key_body	client	client	literal	-	-	-	-
 mobile.files_awaiting_key_check_again	client	client	literal	-	149	differs:20	-
+mobile.files_bytes_arriving	client	client	literal	-	-	-	-
 mobile.files_bytes_awaiting_key	client	client	literal	-	-	-	-
 mobile.files_bytes_here	client	client	literal	-	-	-	-
 mobile.files_bytes_not_fetched	client	client	literal	-	-	-	-
@@ -4425,6 +4427,7 @@ mobile.setup_code	client	client	dynamic	-	-	-	-
 mobile.setup_complete_asking	client	client	literal	-	-	-	-
 mobile.setup_complete_check_again	client	client	literal	-	149	differs:20	-
 mobile.setup_complete_desc	client	client	literal	-	-	-	-
+mobile.setup_complete_desc_no_agent	client	client	literal	-	-	-	-
 mobile.setup_complete_failed	client	client	literal	-	-	-	-
 mobile.setup_complete_held	client	client	literal	-	-	-	-
 mobile.setup_complete_held_title	client	client	literal	-	-	-	-

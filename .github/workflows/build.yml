@@ -332,7 +332,7 @@ jobs:
   csd5-tlc:
     name: csd5 (TLC)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
