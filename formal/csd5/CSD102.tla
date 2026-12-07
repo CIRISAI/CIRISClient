@@ -115,7 +115,7 @@ Answer_rooms ==
     /\ \/ st' = Norm([st EXCEPT !.r_rooms = "failed"])
        \/ \E a \in Answers_rooms : st' = Norm([st EXCEPT !.r_rooms = "ok", !.c_rooms_kind = a.kind, !.c_rooms_any = a.any])
 
-Answers_detail == {a \in [kind : {"loaded", "not_found", "refused", "not_mounted"}, mods : {"unreadable", "not_sent", "none", "some"}, voices : {"sent", "unsent"}] : ((a.kind = "loaded") \/ (a.voices = "unsent")) /\ ((a.kind = "loaded") \/ (a.mods = "not_sent")) /\ ((a.mods # "not_sent") \/ (~(a.two = "true")))}
+Answers_detail == {a \in [kind : {"loaded", "not_found", "refused", "not_mounted"}, mods : {"unreadable", "not_sent", "none", "some"}, voices : {"sent", "unsent"}] : ((a.kind = "loaded") \/ (a.voices = "unsent")) /\ ((a.kind = "loaded") \/ (a.mods = "not_sent")) /\ ((a.mods # "not_sent") \/ (~(st.c_edition_two = "true")))}
 
 Answer_detail ==
     /\ st.r_detail = "pending"

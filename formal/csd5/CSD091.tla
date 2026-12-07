@@ -231,7 +231,6 @@ Inv_L3_room_honest_zero ==
 Inv_L2_invite_not_sent_exactly_one_state ==
     ((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) =>
     /\ (((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")))
-    /\ 
 Inv_L3_invite_not_sent_honest_zero ==
     ((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) =>
     /\ (((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) => st.r_room = "ok")

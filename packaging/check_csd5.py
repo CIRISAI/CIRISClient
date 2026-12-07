@@ -3756,9 +3756,14 @@ class Tla:
         if kind == "not":
             return f"(~{self.g(tree[1], s, carry_as)})"
         name = tree[1]
-        if carry_as and self.m.kind[name] == "carry":
+        # `carry_as` names the answer record of ONE read (`own`). A member of another read in the
+        # same `where:` (CSD-102 `detail.mods != not_sent or not edition.two`) is that read's
+        # state, not a field of this answer: the record has no `two`, and TLC stops on it.
+        own = getattr(self, "_own_read", None)
+        mine = own is None or name.split(".")[0] == own
+        if carry_as and self.m.kind[name] == "carry" and mine:
             term = f"{carry_as}.{name.split('.')[1]}"
-        elif carry_as and self.m.kind[name] == "read":
+        elif carry_as and self.m.kind[name] == "read" and mine:
             term = '"ok"'
         else:
             term = f"{s}.{self.m.tla[name]}"
@@ -3884,7 +3889,9 @@ class Tla:
                 continue
             carries = list(rb.get("carries") or {})
             fields = ", ".join(f"{c} : {_set(m.domain[f'{r}.{c}'])}" for c in carries)
-            where = " /\\ ".join(self.g(w, "s", carry_as="a") for w in rb["_where"]) or "TRUE"
+            self._own_read = r
+            where = " /\\ ".join(self.g(w, "st", carry_as="a") for w in rb["_where"]) or "TRUE"
+            self._own_read = None
             # a read that carries nothing is answered one way: `[]` is no record type in TLA+
             body.append(f"Answers_{r} == {{a \\in [{fields}] : {where}}}" if carries else f"Answers_{r} == {{0}}")
             sets = ", ".join([f'!.{self.f(r)} = "ok"'] + [f"!.{self.f(f'{r}.{c}')} = a.{c}" for c in carries])
@@ -4029,7 +4036,9 @@ class Tla:
             for by in issuers:
                 drawn_now = []
                 for v in sent:
-                    if v in (by.get("shows") or []):
+                    # As the explorer's L12 (`m.takes`): a value a wizard hands over was drawn and
+                    # answered on its own card, and is final here (CSD-147 `capture` sends `traces`).
+                    if v in (by.get("shows") or []) or v in m.takes:
                         continue
                     fields = [self.g(f["_present"], "st") for f in m.binders.get(v, [])]
                     drawn_now.append("(" + " \\/ ".join(fields) + ")" if fields else "FALSE")
@@ -4045,8 +4054,10 @@ class Tla:
                 names = list(gs)
                 some = " \\/ ".join(gs[n] for n in names)
                 pairs = [f"~({gs[a]} /\\ {gs[b]})" for a, b in itertools.combinations(names, 2)]
+                # One state has no pair to exclude: the conjunct list is then just "some state
+                # holds". An empty trailing `/\` (CSD-091 invite_not_sent) is a module TLC cannot parse.
                 invs.append((f"Inv_L2_{iid}_exactly_one_state",
-                             f"{present} =>\n    /\\ ({some})\n    /\\ " + "\n    /\\ ".join(pairs)))
+                             f"{present} =>\n    /\\ " + "\n    /\\ ".join([f"({some})"] + pairs)))
                 honest = [f"({gs[n]} => st.{self.f(of)} = {_q(m.reg['states'][n]['outcome'])})" for n in names]
                 invs.append((f"Inv_L3_{iid}_honest_zero", f"{present} =>\n    /\\ " + "\n    /\\ ".join(honest)))
             elif prim == "Metric":
