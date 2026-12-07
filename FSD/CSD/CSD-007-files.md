@@ -388,7 +388,10 @@ reads:
       - "not drive.limited or drive.rows"
   # GET /v1/files/{id}. 0.5: 409 drive.awaiting_key is `waiting`; 409 drive.not_fetched,
   # 403 drive.not_granted, 413 drive.too_large_for_whole_read are refusals by id.
-  # 0.6: {name, format, size, sha256, data_base64} (observed on a 0.6 node, 2026-12-02).
+  # 0.6: {name, format, size, sha256, data_base64} (observed on a 0.6 node, 2026-12-02). 0.6 `waiting`: 409
+  # files.key_not_held (the key has not arrived) and, from server 0.6.4, 409 files.chunks_pending or
+  # blob_no_candidate_holder (a large file's parts are still arriving on this node); each is the named wait
+  # with Check again, worded for a key or for parts by its id.
   file:
     of: []
     carries:
@@ -699,7 +702,7 @@ do is a code gap in §6.
 | withdraw, `DELETE /v1/files/{id}` | served: no request body and no query is read; the row is found in any room the person is in and its author's withdraw is written. Answers `{withdrawn, status_attestation_id}`. Refusals: the owner gate's 401 and 403; 403 `community.delegate_may_not_author`; 403 `community.author_signer_unavailable`; 404 `files.not_found` (an id no room holds, or a row that is not a file); 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502 or 503, or no answer, is "not known" and the list is read again. The `chat.*` sentences in en.json are about messages and one is an internal sentence; a file needs its own words (code work list) The client sends it as on 0.5 (`fileAct`, with a `cohort` query the node ignores), so the call works; it is confirmed (owner's ruling, §2.1) |
 | the file's row without its bytes, `GET /v1/files/{id}/meta` | served: `{attestation_id, community_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}`, the same member set as a row of the listing. Called when a receipt opens (§3.2) |
 | rename, move, replace: `POST /v1/files/{id}/rename`, `POST /v1/files/{id}/move`, `PUT /v1/files/{id}` | answer 501 `files.revision_awaits_persist` ("Renaming, moving or replacing a file isn't available yet."). The sentence is in en.json. The receipt says so in one line and calls nothing (§3.2) |
-| the bytes, refusals of `GET /v1/files/{id}` | 404 `files.not_found`; 409 `files.bytes_not_held` (the row did not open); 410 `files.withdrawn`; 404 `files.bytes_not_held` (this node holds no blob at the row's digest); 409 `files.key_not_held` (a private room's key for the file has not arrived: a named wait, like 0.5's `drive.awaiting_key`; §6: `v62-key-not-held`); 500 `files.digest_mismatch`; 503 `files.blob_plane_failed`; 409 with the wait token as the id (not dotted, so the node's own English is shown); 404 `files.not_found` also for a row that is not a file |
+| the bytes, refusals of `GET /v1/files/{id}` | 404 `files.not_found`; 409 `files.bytes_not_held` (the row did not open); 410 `files.withdrawn`; 404 `files.bytes_not_held` (this node holds no blob at the row's digest); 409 `files.key_not_held` (a private room's key for the file has not arrived: a named wait with Check again, like 0.5's `drive.awaiting_key`); 500 `files.digest_mismatch`; 503 `files.blob_plane_failed`; 409 with the wait token as the id (from 0.6.4, `files.chunks_pending` and `blob_no_candidate_holder` while a large file's parts arrive: the named wait, worded for parts); 404 `files.not_found` also for a row that is not a file |
 | a write's refusals, `POST /v1/files` | 400 `files.empty`; 413 `files_chunked_not_served`; 400 for a body that is not `{community_id?, name, format?, data_base64}` or whose base64 is bad; 500 `files.bytes_not_kept` and 503 `files.blob_plane_failed`, both AFTER the row is admitted, so the file may stand in the room; the writer's 403s (`community.delegate_may_not_author`, `community.author_signer_unavailable`); the room refusals of chat (a non-member of `community_id`). A 5xx or no answer is "not known" and the list is read again |
 | the listing's refusal | 403 `drive.delegated_session` ("A delegated sign-in can't open the drive or notes.") |
 | media policy, the moderation acts on a file | 0.6: pending (CIRISServer). The client asks `GET /v1/media/policy`, gets a bare 404, and shows the built-in table (`file_policy_builtin`). The moderation routes are CSD-065's and CSD-091's |
@@ -845,11 +848,6 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
-- id: v62-key-not-held
-  card: 'on edition 2 a 409 files.key_not_held on open is the same named wait as 0.5''s drive.awaiting_key: the sheet says the key has not arrived and offers Check again'
-  code: 'FilesViewModel recognises only drive.awaiting_key, so a 0.6 key_not_held is a refusal drawn as an error with no sentence'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/*.kt
-  open_until: 'files\.key_not_held'
 - id: refusal-drawn-as-not-opened
   card: 'a refusal by id (0.5 drive.not_fetched, drive.not_granted, drive.not_in_room; 0.6 files.withdrawn, files.bytes_not_held, files.not_found, files.digest_mismatch) is the `refused` state, in the node''s words, apart from a failed read; only drive.too_large_for_whole_read is file_too_large'
   code: 'every refusal but too-large is OpenState.NotOpened, drawn under file_not_opened, the tag of a read with no answer'

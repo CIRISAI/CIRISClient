@@ -434,6 +434,7 @@ fun SetupScreen(
                                 )
                             },
                             needsSetupComplete = hasAgent,
+                            agentRuns = hasAgent && !state.runWithoutAi,
                             onRetryComplete = {
                                 viewModel.retrySetupComplete(submit = { apiClient.completeSetup(it) })
                             },
@@ -3400,6 +3401,8 @@ private fun CompleteStep(
     onFinishUnclaimed: (() -> Unit)? = null,
     /** The agent build: COMPLETE also waits for POST /v1/setup/complete to answer (CSD-082). */
     needsSetupComplete: Boolean = false,
+    /** An agent runs on this install (CIRISClient#366 c): a node-only or run-without-AI setup names no agent. */
+    agentRuns: Boolean = false,
     /** Ask the agent to complete setup again. Offered only when that step failed or ran out of asks. */
     onRetryComplete: (() -> Unit)? = null,
     /**
@@ -3517,7 +3520,7 @@ private fun CompleteStep(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = localizedString("mobile.setup_complete_desc"),
+                text = localizedString(if (agentRuns) "mobile.setup_complete_desc" else "mobile.setup_complete_desc_no_agent"),
                 color = SetupColors.TextSecondary,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center

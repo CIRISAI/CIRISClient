@@ -9,15 +9,14 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
  * The 0.6 drive over the wire (CIRISServer 0.6, `src/communities.rs`): a file
  * picked on the Files screen arrives as a stream, and on an edition-2 node it
  * goes whole to `POST /v1/files` with no `community_id` (the node founds the
- * self room, ec8ba2e1), or to the room's own route; past 1 MiB it is refused
- * by name before a byte is sent.
+ * self room, ec8ba2e1), or to the room's own route; its size limit is the node's (policy and refusal),
+ * never a compiled-in 1 MiB.
  */
 class DriveV62WireTest {
     private class Node {
@@ -63,16 +62,17 @@ class DriveV62WireTest {
         } finally { node.server.stop(0) }
     }
 
+    /** Server 0.6.4 takes files past 1 MiB (its whole-read cap); the node's limit decides, not a compiled 1 MiB. */
     @Test
-    fun pastOneMiBIsRefusedBeforeSending() {
+    fun aFilePastOneMiBIsSentWholeAndTheNodeDecides() {
         val node = Node()
         try {
             val drive = ClientDrive(CIRISApiClient(node.url), { NodeEdition.EDITION_2 }) { node.url }
-            val x = assertFailsWith<NodeRefusal> {
-                runBlocking { drive.writeFileStreamed("self", null, "application/octet-stream", stream(ByteArray(16), size = (1L shl 20) + 1)) }
-            }
-            assertEquals("files_chunked_not_served", x.reasonId)
-            assertTrue(node.seen.isEmpty(), node.seen.toString())
+            val big = ByteArray((2 shl 20) + 1) { (it % 251).toByte() }
+            runBlocking { drive.writeFileStreamed("community", "group-x", "application/octet-stream", stream(big)) }
+            val (line, body) = node.seen.single()
+            assertEquals("POST /v1/chat/group-x/files", line)
+            assertTrue(body.contains(java.util.Base64.getEncoder().encodeToString(big)), "the whole file is in the one write")
         } finally { node.server.stop(0) }
     }
 }

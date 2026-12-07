@@ -7,7 +7,7 @@
  "card": "CSD-147",
  "surface": "setup_completion",
  "registry_draft": 5,
- "distinct_states": 2751972,
+ "distinct_states": 545748,
  "context": [
   "mode"
  ],
@@ -491,7 +491,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "mode = agent and traces and complete_result = done and capture_result = none and capture != pending",
+     "present": "mode = agent and traces and claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and complete_result = none and capture_result = none and capture != pending",
      "enabled": null,
      "per": null
     }
@@ -522,7 +522,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none)))",
+     "present": "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and (not traces or capture_result != none)))",
      "enabled": null,
      "per": null
     },

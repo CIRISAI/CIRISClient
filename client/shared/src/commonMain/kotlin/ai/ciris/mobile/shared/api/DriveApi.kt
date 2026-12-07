@@ -155,15 +155,11 @@ class ClientDrive(
         onProgress: (Long, Long) -> Unit,
     ): FileWritten {
         if (v62) {
-            // 0.6 takes a file whole, up to 1 MiB, and refuses a larger one as
-            // `files_chunked_not_served` (REV9 §2.3). The Files screen picks
-            // every file as a stream, so read it whole here and send it as one
-            // write; past the cap, say the node's refusal before sending.
-            if (file.sizeBytes > FileWrite.MAX_INLINE_BYTES) throw NodeRefusal(
-                statusCode = 413,
-                reasonId = "files_chunked_not_served",
-                detail = "This node takes files up to 1 MiB for now.",
-            )
+            // 0.6 takes a file whole, as one write. The size limit is the node's own, from its
+            // policy (`whole_read_max_bytes`, checked by the Files screen before it gets here) and
+            // its refusal by id when it takes less. Server 0.6.4 takes up to its whole-read cap
+            // (a 140 MB body); 0.6.0-0.6.3 refused past 1 MiB as `files_chunked_not_served`
+            // themselves, so no compiled-in 1 MiB is needed to say so.
             val bytes = readWhole(file)
             onProgress(bytes.size.toLong(), file.sizeBytes)
             return writeFile(FileWrite(

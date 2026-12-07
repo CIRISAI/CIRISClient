@@ -37,6 +37,12 @@ data class MediaPolicy(
      * only as "is there a limit": the number is never drawn ([mayNotOpenOnOtherDevices]).
      */
     val filesCrossDevicesMaxBytes: Long? = null,
+    /**
+     * `room_file_max_bytes` (server 0.6.4): the largest file a room takes, the upload cap. Over it
+     * `POST /v1/chat/{id}/files` answers 413 `chat.file_too_large_inline`. Null on an older node,
+     * where the 1 MiB one-blob size stays the cap.
+     */
+    val roomFileMaxBytes: Long? = null,
 ) {
     /**
      * This table, narrowed to what [node] also allows. A format the node
@@ -52,15 +58,16 @@ data class MediaPolicy(
         policyVersion = node.policyVersion,
         // The node's fact about itself, taken as given; this table has none of its own.
         filesCrossDevicesMaxBytes = node.filesCrossDevicesMaxBytes,
+        roomFileMaxBytes = node.roomFileMaxBytes,
     )
 
     /**
      * The size an upload is refused BEFORE it leaves this device: the node's
-     * whole-read cap when it published one (that is the write door's own
-     * gate), else its inline cap, else the compiled-in 1 MiB of a node that
-     * publishes nothing.
+     * `room_file_max_bytes` when it published one (server 0.6.4), else its inline
+     * cap, else the compiled-in 1 MiB. `whole_read_max_bytes` is the drive's read
+     * cap, not the upload cap (CIRISServer, 2026-12-07), so it is not read here.
      */
-    val uploadCap: Long get() = wholeReadMaxBytes ?: inlineMaxBytes ?: FileWrite.MAX_INLINE_BYTES
+    val uploadCap: Long get() = roomFileMaxBytes ?: inlineMaxBytes ?: FileWrite.MAX_INLINE_BYTES
 
     companion object {
         private const val MB = 1_048_576L
@@ -100,6 +107,7 @@ data class MediaPolicy(
                 policyVersion = body["policy_version"]?.jsonPrimitive?.longOrNull?.toInt(),
                 // Absent and JSON null both read as null: no limit is known, so nothing is drawn.
                 filesCrossDevicesMaxBytes = (body["files_cross_devices_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,
+                roomFileMaxBytes = (body["room_file_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,
             )
         }
     }

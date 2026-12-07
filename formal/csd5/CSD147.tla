@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 2751972 distinct states with this model; TLC
+   The Python explorer reaches 545748 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -253,13 +253,13 @@ Press_grant_act ==
 
 Press_capture_act ==
     /\ st.sheet = "none"
-    /\ (((((st.x_mode = "agent") /\ (st.l_traces = "true")) /\ (st.l_complete_result = "done")) /\ (st.l_capture_result = "none")) /\ (st.w_capture # "pending"))
+    /\ (((((((((st.x_mode = "agent") /\ (st.l_traces = "true")) /\ (st.l_claim_result = "done")) /\ (st.l_options_result # "none")) /\ ((st.l_audience = "self") \/ (st.l_announce_result # "none"))) /\ ((~(st.l_scored = "true")) \/ (st.l_grant_result # "none"))) /\ (st.l_complete_result = "none")) /\ (st.l_capture_result = "none")) /\ (st.w_capture # "pending"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_capture(st)}}
 
 Press_complete_act ==
     /\ st.sheet = "none"
-    /\ (((((st.x_mode = "agent") /\ (st.w_claim # "pending")) /\ (st.l_complete_result = "none")) /\ (st.w_complete # "pending")) /\ ((st.l_claim_result = "skipped") \/ ((((st.l_claim_result = "done") /\ (st.l_options_result # "none")) /\ ((st.l_audience = "self") \/ (st.l_announce_result # "none"))) /\ ((~(st.l_scored = "true")) \/ (st.l_grant_result # "none")))))
+    /\ (((((st.x_mode = "agent") /\ (st.w_claim # "pending")) /\ (st.l_complete_result = "none")) /\ (st.w_complete # "pending")) /\ ((st.l_claim_result = "skipped") \/ (((((st.l_claim_result = "done") /\ (st.l_options_result # "none")) /\ ((st.l_audience = "self") \/ (st.l_announce_result # "none"))) /\ ((~(st.l_scored = "true")) \/ (st.l_grant_result # "none"))) /\ ((~(st.l_traces = "true")) \/ (st.l_capture_result # "none")))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_complete(st)}}
 
@@ -363,15 +363,6 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_capture_seen # "idle" => Match_capture_seen(st))
     /\ (st.r_held_key # "idle" => Match_held_key(st))
     /\ (st.r_deferrals_seen # "idle" => Match_deferrals_seen(st))
-Inv_L12_announce_from_announce_act_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_claim_result = "done") /\ (st.l_options_result # "none")) /\ (st.l_audience = "federation")) /\ (st.l_announce_result = "none")) /\ (st.w_announce # "pending")) /\ TRUE) =>
-    /\ FALSE
-Inv_L12_grant_from_grant_act_shown_is_sent ==
-    (st.sheet = "none" /\ ((((((st.l_claim_result = "done") /\ (st.l_options_result # "none")) /\ ((st.l_audience = "self") \/ (st.l_announce_result # "none"))) /\ (st.l_scored = "true")) /\ (st.l_grant_result = "none")) /\ (st.w_grant # "pending")) /\ TRUE) =>
-    /\ FALSE
-Inv_L12_capture_from_capture_act_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.x_mode = "agent") /\ (st.l_traces = "true")) /\ (st.l_complete_result = "done")) /\ (st.l_capture_result = "none")) /\ (st.w_capture # "pending")) /\ TRUE) =>
-    /\ FALSE
 Inv_L3_drawn_only_when_answered ==
     ((st.w_claim = "pending") => st.w_claim = "pending")
     /\ (((st.r_owner_probe = "ok") /\ (st.c_owner_probe_kind \in {"owned", "legacy"})) => st.r_owner_probe = "ok")

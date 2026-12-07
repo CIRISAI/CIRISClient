@@ -173,7 +173,8 @@ writes:
   # owner's own circle does not widen, so CC's cell asks no confirmation; CC 4.5.13 still has the CHOICE start unanswered and never
   # preselected. The wizard does not do that for Be scored: it is one checkbox that starts off (gap `scored-is-a-toggle`); `scored` starts false.
   grant:    {via: {verb: POST, path: /v1/self/consent/capacity-analysis}, sends: [scored], row: {family: "consent:state:{stance}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: grant_seen}
-  # PUT /v1/config/traces.capture on the node, owner session, after the completion's 200 when it carried trace_capture_not_applied.
+  # PUT /v1/config/traces.capture on the node, owner session, once, after the claim's follow-ups and BEFORE the completion (CIRISClient#366:
+  # a run-without-AI agent replaces itself with the node about 250 ms after completing, so a write sent after the completion found no one).
   # Row config:{scope} at self (the registry name for self_collective), signed by the node (CSD-039 owns the same write on the Data screen).
   capture:  {via: {verb: PUT, path: /v1/config/traces.capture}, sends: [traces], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, in_flight: true, observed_by: capture_seen}
   # POST /v1/setup/complete on the agent's own port (agent build only). It puts no row on the node.
@@ -340,14 +341,14 @@ acts:
         on_refused: [{set: {grant_result: refused}}]
         on_fail:    [{set: {grant_result: failed}}, {ask: grant_seen}]
   - id: capture_act
-    present: "mode = agent and traces and complete_result = done and capture_result = none and capture != pending"
+    present: "mode = agent and traces and claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and complete_result = none and capture_result = none and capture != pending"
     effect:
       - issue: capture
         on_ok:      [{set: {capture_result: applied}}]
         on_refused: [{set: {capture_result: refused}}]
         on_fail:    [{set: {capture_result: failed}}, {ask: capture_seen}]
   - id: complete_act
-    present: "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none)))"
+    present: "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and (not traces or capture_result != none)))"
     effect:
       - issue: complete
         on_ok:      [{set: {complete_result: done}}]

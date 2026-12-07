@@ -422,8 +422,15 @@ class TraceCaptureTest {
         return vm
     }
 
-    private suspend fun SetupViewModel.runWith(result: SetupCompletionResult): SetupFormState {
-        retryClaim(claimPinProvider = { "7F3K-Q9MZ" }, nodeCodeProvider = { "CIRIS-V1-NODE" }, submit = { result })
+    /** The node's calls already made when the agent's completion was asked, per run (CIRISClient#366). */
+    private var callsAtCompletion: List<String>? = null
+
+    private suspend fun SetupViewModel.runWith(result: SetupCompletionResult, node: Node? = null): SetupFormState {
+        callsAtCompletion = null
+        retryClaim(claimPinProvider = { "7F3K-Q9MZ" }, nodeCodeProvider = { "CIRIS-V1-NODE" }, submit = {
+            if (callsAtCompletion == null) callsAtCompletion = node?.calls?.toList()
+            result
+        })
         return withContext(Dispatchers.Default) {
             withTimeout(15_000) {
                 state.first { s ->
@@ -439,13 +446,17 @@ class TraceCaptureTest {
     // csd-case: CSD-147 capture=done @CSD-082(mode=agent)
     // csd-case: CSD-147 capture_result=applied @CSD-082(mode=agent)
     @Test
-    fun whenTheAnswerSaysNotAppliedAndTheyAskedTheNodeRowIsWrittenAfterTheClaim() = runBlocking {
+    fun theNodeRowIsWrittenAfterTheClaimAndBeforeTheCompletion() = runBlocking {
         val node = Node()
-        val s = setupVm(node, asked = true).runWith(notApplied)
+        val s = setupVm(node, asked = true).runWith(notApplied, node)
         assertEquals(StepOutcomeKind.DONE, s.ownershipClaim.capture.kind, "the node answered 200")
         val claimAt = node.calls.indexOf("POST /v1/setup/claim-remote")
         val putAt = node.calls.indexOf("PUT /v1/config/traces.capture")
         assertTrue(claimAt >= 0 && putAt > claimAt, "after the claim: ${node.calls}")
+        // CIRISClient#366: a run-without-AI agent hands over to the node right after completing, so the
+        // write is sent before the completion is asked, never after it.
+        assertTrue("PUT /v1/config/traces.capture" in (callsAtCompletion ?: emptyList()), "before the completion: $callsAtCompletion")
+        assertEquals(1, node.calls.count { it == "PUT /v1/config/traces.capture" }, "written once: ${node.calls}")
         assertEquals("""{"value":true}""", node.bodies[putAt])
         assertTrue(node.auths[putAt]?.startsWith("Bearer ") == true, "sent with a session")
         assertEquals(SetupCompletePhase.DONE, s.ownershipClaim.setupComplete.phase)
@@ -533,11 +544,12 @@ class TraceCaptureTest {
     }
 
     @Test
-    fun withoutTheMemberNothingIsWritten() = runBlocking {
+    fun theRowIsWrittenWhetherOrNotTheCompletionSaysNotApplied() = runBlocking {
+        // The write goes before the completion, so it cannot wait on what the completion says.
         val node = Node()
-        val s = setupVm(node, asked = true).runWith(SetupCompletionResult(true, "ok"))
-        assertEquals(StepOutcomeKind.NONE, s.ownershipClaim.capture.kind)
-        assertFalse("PUT /v1/config/traces.capture" in node.calls, "edition 1 and an already-on switch: unchanged")
+        val s = setupVm(node, asked = true).runWith(SetupCompletionResult(true, "ok"), node)
+        assertEquals(StepOutcomeKind.DONE, s.ownershipClaim.capture.kind)
+        assertEquals(1, node.calls.count { it == "PUT /v1/config/traces.capture" })
     }
 
     @Test

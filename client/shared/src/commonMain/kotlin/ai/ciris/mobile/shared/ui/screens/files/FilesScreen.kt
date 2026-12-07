@@ -721,7 +721,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                     Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
                     StateBlock(
                         ListState.Empty(
-                            message = localizedString("mobile.files_bytes_awaiting_key"),
+                            message = localizedString(if (open.arriving) "mobile.files_bytes_arriving" else "mobile.files_bytes_awaiting_key"),
                             glyph = GlyphName.KEY,
                         ),
                         tag = FilesTags.AWAITING_KEY, inline = true,
@@ -733,7 +733,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                             )
                         },
                     )
-                    Text(localizedString("mobile.files_awaiting_key_body"), style = CirisTheme.type.body, color = t.dim)
+                    Text(localizedString(if (open.arriving) "mobile.files_arriving_body" else "mobile.files_awaiting_key_body"), style = CirisTheme.type.body, color = t.dim)
                 }
                 is OpenState.Unreadable -> {
                     // The bytes are not what the node said it sent. Not empty,

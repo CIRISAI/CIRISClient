@@ -419,6 +419,22 @@ class FilesViewModelTest {
         assertEquals(413, tooLarge.refusal.statusCode)
     }
 
+    /** 0.6: a key not held yet, and (server 0.6.4) a large file's parts still arriving, are the same named wait. */
+    @Test
+    fun onEdition2TheKeyAndThePartsWaitsAreNamedWaitsAndCheckAgainOpens() {
+        for ((id, arriving) in listOf("files.key_not_held" to false, "files.chunks_pending" to true, "blob_no_candidate_holder" to true)) {
+            val drive = FakeDrive(openError = NodeRefusal(id, "wait", 409))
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            val row = entry("k", "self", cohort = "self")
+            vm.openFile(row)
+            val waiting = assertIs<OpenState.AwaitingKey>(vm.open.value, "$id is a wait, never 'couldn't open'")
+            assertEquals(arriving, waiting.arriving, id)
+            drive.openError = null
+            vm.openFile(waiting.entry)
+            assertIs<OpenState.Opened>(vm.open.value, "$id: asked again, it opens")
+        }
+    }
+
     @Test
     fun aFileWhoseKeyHasNotArrivedIsAWaitingStateAndCheckAgainOpensIt() {
         // ciris-server 0.5.220 (persist v53 #969): the bytes are here, this
@@ -499,11 +515,12 @@ class FilesViewModelTest {
 
     @Test
     fun theNodesOwnCapGatesAnUploadInsteadOfTheConstant() {
-        // The write door refuses over `whole_read_max_bytes` (src/drive.rs:728); `inline_max_bytes` is a storage fact.
-        val drive = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 64L * 1024 * 1024))
+        // Server 0.6.4: a room takes up to `room_file_max_bytes` (413 `chat.file_too_large_inline` over it);
+        // `inline_max_bytes` is the one-blob size and `whole_read_max_bytes` the drive's read cap, neither the upload cap.
+        val drive = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 256L * 1024 * 1024, roomFileMaxBytes = 64L * 1024 * 1024))
         val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }.also { it.refresh() }
         vm.addFile(PickedFile("mid.bin", "application/octet-stream", "", 8L * 1024 * 1024))
-        assertIs<AddState.Written>(vm.add.value, "8 MiB is over the compiled-in 1 MiB but under what this node takes whole")
+        assertIs<AddState.Written>(vm.add.value, "8 MiB is over the compiled-in 1 MiB but under what this node's rooms take")
         assertEquals(1, drive.writes.size)
 
         vm.addFile(PickedFile("huge.bin", "application/octet-stream", "", 65L * 1024 * 1024))
@@ -511,10 +528,17 @@ class FilesViewModelTest {
         assertEquals(64L * 1024 * 1024, tooLarge.limitBytes, "the limit said is the node's, not the constant")
         assertEquals(1, drive.writes.size, "refused before upload")
 
-        val narrower = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), wholeReadMaxBytes = 512L * 1024))
+        val narrower = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), roomFileMaxBytes = 512L * 1024))
         val small = FilesViewModel(narrower, FilesCohort.SELF).also { made += it }.also { it.refresh() }
         small.addFile(PickedFile("mid.bin", "application/octet-stream", "", 600L * 1024))
         assertIs<AddState.TooLarge>(small.add.value, "a node that takes less than the constant is obeyed too")
+
+        // A node before 0.6.4 says no `room_file_max_bytes`: its rooms took one blob, so 1 MiB stays the cap
+        // however large its whole-read cap is.
+        val older = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 256L * 1024 * 1024))
+        val old = FilesViewModel(older, FilesCohort.SELF).also { made += it }.also { it.refresh() }
+        old.addFile(PickedFile("mid.bin", "application/octet-stream", "", 2L * 1024 * 1024))
+        assertEquals(1L * 1024 * 1024, assertIs<AddState.TooLarge>(old.add.value).limitBytes)
     }
 
     @Test

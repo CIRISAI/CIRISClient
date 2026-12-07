@@ -5693,6 +5693,7 @@
     "btn_setup_completion_age_act",
     "btn_setup_completion_anchor_act",
     "btn_setup_completion_announce_act",
+    "btn_setup_completion_capture_act",
     "btn_setup_completion_complete_act",
     "btn_setup_completion_continue",
     "btn_setup_completion_grant_act",
@@ -5716,6 +5717,7 @@
     "btn_setup_completion_age_act",
     "btn_setup_completion_anchor_act",
     "btn_setup_completion_announce_act",
+    "btn_setup_completion_capture_act",
     "btn_setup_completion_complete_act",
     "btn_setup_completion_continue",
     "btn_setup_completion_grant_act",
@@ -5739,6 +5741,7 @@
     "btn_setup_completion_age_act",
     "btn_setup_completion_anchor_act",
     "btn_setup_completion_announce_act",
+    "btn_setup_completion_capture_act",
     "btn_setup_completion_complete_act",
     "btn_setup_completion_continue",
     "btn_setup_completion_grant_act",
@@ -6534,7 +6537,6 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_completion_anchor_act",
-    "btn_setup_completion_capture_act",
     "txt_setup_completion_anchor_cost",
     "txt_setup_completion_anchor_line",
     "txt_setup_completion_anchor_still_pending"
@@ -6553,7 +6555,6 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_completion_anchor_act",
-    "btn_setup_completion_capture_act",
     "txt_setup_completion_anchor_cost",
     "txt_setup_completion_anchor_line",
     "txt_setup_completion_anchor_still_pending"
@@ -6572,7 +6573,6 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_completion_anchor_act",
-    "btn_setup_completion_capture_act",
     "txt_setup_completion_anchor_cost",
     "txt_setup_completion_anchor_line",
     "txt_setup_completion_anchor_still_pending"

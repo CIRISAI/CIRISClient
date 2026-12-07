@@ -2064,6 +2064,18 @@ class SetupViewModel(
             )
         }
 
+        // CIRISClient#366: the capture switch is the NODE's row (CSD-147 `capture_act`), written once,
+        // here, with the owner session the claim gave, BEFORE `complete_setup`. A run-without-AI agent
+        // replaces itself with the node about 250 ms after completing, so a write sent after that went
+        // to an address nobody answered and held COMPLETE on its Continue button.
+        if (hasAgent && _state.value.accordMetricsConsent) {
+            val capture = if (ownerLoginOk) writeTraceCapture(client)
+            else StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION).also {
+                PlatformLogger.w(TAG, "[ORDER] capture write NOT SENT: no owner session (session=$sessionKind)")
+            }
+            setStepOutcome { it.copy(capture = capture) }
+        }
+
         // Persist the OPTIONAL friendly device name (e.g. "Mac mini")
         // the user typed in the fed-ID step as a CLIENT-SIDE preference
         // so the UI can label "this device". Best-effort; never blocks.
@@ -2246,9 +2258,8 @@ class SetupViewModel(
             setCompleteOutcome(SetupCompletePhase.ASKING, null, asks)
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { completeSetup(submit) }
             if (result.success) {
-                // The person's trace choice, written to the node BEFORE the completion
-                // is called done: DONE lets COMPLETE leave by itself.
-                applyTraceCapture(result)
+                // The trace choice was written to the node with the claim's follow-ups,
+                // before this call (CIRISClient#366); nothing is sent to the node after it.
                 applyClaimAnchor()
                 setCompleteOutcome(SetupCompletePhase.DONE, null, asks)
                 return result
@@ -2314,28 +2325,9 @@ class SetupViewModel(
         }
     }
 
-    /**
-     * The agent's 200 said `trace_capture_not_applied`: the person asked for traces and
-     * the node's `traces.capture` switch is not on (an unset row is off). The wizard writes
-     * the node row, AFTER the claim has landed (the route needs an owned node and an owner
-     * session): `PUT v1/config/traces.capture {"value": true}`. Its outcome is kept and
-     * drawn: sharing is said to be on only when the node answered 200.
-     *
-     * Nothing is written when the person did not ask for traces, when the member is
-     * absent (0.5.x, or the switch already on), or when there is no owner session; the
-     * last is a kept FAILED outcome, not a silence.
-     */
-    private suspend fun applyTraceCapture(result: SetupCompletionResult) {
-        if (result.traceCaptureNotApplied == null) return
-        if (!_state.value.accordMetricsConsent) return
-        val client = apiClient as? CIRISApiClient
-        val claim = _state.value.ownershipClaim
-        if (client == null || !ownerSessionKept || !claim.claimed || claim.error != null) {
-            PlatformLogger.w(TAG, "[ORDER] capture write NOT SENT: no owner session (claimed=${claim.claimed} session=$ownerSessionKept)")
-            setStepOutcome { it.copy(capture = StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION)) }
-            return
-        }
-        PlatformLogger.i(TAG, "[ORDER] capture write begin PUT v1/config/traces.capture value=true")
+    /** `PUT v1/config/traces.capture {"value": true}` to the node, with its outcome as a step outcome. */
+    private suspend fun writeTraceCapture(client: CIRISApiClient): StepOutcome {
+        PlatformLogger.i(TAG, "[ORDER] capture write begin PUT v1/config/traces.capture value=true (before completion)")
         val outcome = try {
             when (val w = client.putTraceCapture(true, nodeUrl = CIRISApiClient.LOCAL_NODE_URL)) {
                 is ai.ciris.mobile.shared.api.CaptureWrite.Done -> StepOutcome(StepOutcomeKind.DONE)
@@ -2351,7 +2343,7 @@ class SetupViewModel(
             StepOutcome(StepOutcomeKind.FAILED)
         }
         PlatformLogger.i(TAG, "[ORDER] capture write ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status}")
-        setStepOutcome { it.copy(capture = outcome) }
+        return outcome
     }
 
     private var claimAnchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = claimAnchorOverride

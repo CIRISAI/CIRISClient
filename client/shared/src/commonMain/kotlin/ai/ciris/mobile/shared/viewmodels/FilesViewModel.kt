@@ -110,11 +110,22 @@ sealed interface OpenState {
      * A named wait — "Waiting for this file's key" — never an error: the key
      * follows on its own, and asking again is the whole remedy.
      */
-    data class AwaitingKey(val entry: DriveEntry, val refusal: NodeRefusal) : OpenState
+    data class AwaitingKey(val entry: DriveEntry, val refusal: NodeRefusal) : OpenState {
+        /** The wait is for the file's parts, not its key (server 0.6.4: a chunked file still arriving). */
+        val arriving: Boolean get() = refusal.reasonId in ARRIVING
+    }
 
     companion object {
         const val REASON_TOO_LARGE_FOR_WHOLE_READ = "drive.too_large_for_whole_read"
         const val REASON_AWAITING_KEY = "drive.awaiting_key"
+        /** 0.6: the same named wait for the key (CSD-007 gap v62-key-not-held, closed here). */
+        const val REASON_KEY_NOT_HELD = "files.key_not_held"
+        /**
+         * 0.6.4: a large file is written in parts, and a read on another node can answer 409 with a
+         * wait while they arrive (CIRISServer, 2026-12-07). Asked again, it opens.
+         */
+        val ARRIVING = setOf("files.chunks_pending", "blob_no_candidate_holder")
+        val WAITS = setOf(REASON_AWAITING_KEY, REASON_KEY_NOT_HELD) + ARRIVING
     }
 }
 
@@ -395,7 +406,7 @@ class FilesViewModel(
             } catch (e: NodeRefusal) {
                 when (e.reasonId) {
                     OpenState.REASON_TOO_LARGE_FOR_WHOLE_READ -> OpenState.TooLarge(entry, e)
-                    OpenState.REASON_AWAITING_KEY -> OpenState.AwaitingKey(entry, e)
+                    in OpenState.WAITS -> OpenState.AwaitingKey(entry, e)
                     else -> OpenState.NotOpened(entry, e, e.detail ?: entry.detail)
                 }
             } catch (e: Exception) {
