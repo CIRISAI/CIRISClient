@@ -1,7 +1,7 @@
 {
  "_meta": {
   "source": "manifests/family_model.json",
-  "source_sha256": "cc147cd284d08cf82dc933ad2f4e8b2f6f972ca610a0db3b6d4aada5bc7db94f",
+  "source_sha256": "ac899905e4f96d95495ef355217b3c1f8e2c1cd03c8b9e98db795a31a311d8fa",
   "cc_section": "4.5.13",
   "model": "formal/event_lifecycle",
   "rule": "queue(view, standing) = transitions of the view's family whose from = view.state and whose roles meet standing; one item per transition; the door admits by the same predicate",
@@ -44,17 +44,17 @@
   },
   "guard": "a guard cell lists what must be held, live or signed for the row to be admitted, as clauses in the grammar of tools/guard_grammar.py, each with the sections that state it and whether it says the whole statement; a failed clause refuses the row only where it reads the row alone, and elsewhere the row is kept and the clause's word says how it is read (void, contested, exclude, withhold); an empty list with source generic is a transition for which no guard is typed, which is not a claim that the text states none",
   "guards": {
-   "statements": 59,
-   "guarded_transitions": 27,
+   "statements": 62,
+   "guarded_transitions": 29,
    "marks": {
-    "refuse": 29,
+    "refuse": 31,
     "ref:*": 9,
     "landed": 1,
     "signs": 2,
     "commits": 1
    },
    "well_founded": {
-    "requiring": 11,
+    "requiring": 13,
     "longest_chain": 1,
     "reading": "no row's admission requires a row whose own admission requires it back"
    }
@@ -88,10 +88,10 @@
   "widens_when": "one rule reads every widens and confirm cell: the boolean never under-states, and `when` narrows it. widens.when is always, by_scope (widening is read from where a row is entered: a row placed at `self`, or at the scope of the surface it is entered on, does not widen, and a row placed at any other scope does; a person's own space is the surface at `self`, CC 4.5.13) or by_scope_change (a replacing row widens when its scope is wider than the row it replaces, CC 4.4.3.14). confirm.when is always (the row widens at every scope, or this table offers no way back) or if_widens (a way back is offered, and the item is confirmed only when widens.when holds for the row as signed, so a consumer reads it from the scope the row is placed at and the scope of the surface it is entered on). A way back means this table offers a withdraw or recant of the row; a copy a peer took is not recalled",
   "confirm": "a confirm cell is true when the transition widens or has no way back: the item is confirmed before it is signed; false is one step",
   "conditions": "a roles cell with `conditions` carries the signer rule's conditions; not_subject closes the transition to a signer who is the row's subject",
-  "families": 193,
-  "transitions": 474,
+  "families": 194,
+  "transitions": 473,
   "gap_cells": 1,
-  "confirmed": 262,
+  "confirmed": 258,
   "undo_gap_cells": 2,
   "note": "draft 0: states are the five retraction states of CC 2.4.1.1; a family with its own lifecycle (membership stages, the moderator election, the halt) refines these in its chapter model; gap cells mean the queue generator treats the transition as closed until the manifest says otherwise"
  },
@@ -3444,8 +3444,16 @@
       "when": "always"
      },
      "guard": {
-      "value": [],
-      "source": "generic"
+      "value": [
+       {
+        "guard": "one consent:state:granted@named[id=ref:cites,subject=attested,val:scope covers analyze:capacity] else void",
+        "cc_ref": [
+         "CC 3.4.5"
+        ],
+        "reach": "whole"
+       }
+      ],
+      "source": "cc-table"
      },
      "change": {
       "value": [],
@@ -3577,7 +3585,7 @@
      "guard": {
       "value": [
        {
-        "guard": "one consent:state:granted@admitted[signer=attested,subject=signer,val:scope=analyze] else withhold",
+        "guard": "one consent:state:granted@admitted[id=ref:cites,subject=attested,val:scope covers analyze:capacity] else withhold",
         "cc_ref": [
          "CC 3.1.4"
         ],
@@ -3714,8 +3722,16 @@
       "when": "always"
      },
      "guard": {
-      "value": [],
-      "source": "generic"
+      "value": [
+       {
+        "guard": "one consent:state:granted@named[id=ref:cites,subject=attested,val:scope covers analyze:capacity] else void",
+        "cc_ref": [
+         "CC 3.4.5"
+        ],
+        "reach": "whole"
+       }
+      ],
+      "source": "cc-table"
      },
      "change": {
       "value": [],
@@ -6494,49 +6510,6 @@
       "value": [],
       "source": "generic"
      }
-    },
-    {
-     "verb": "supersede",
-     "from": "admitted",
-     "to": "superseded",
-     "roles": {
-      "value": [
-       "author"
-      ],
-      "source": "derived"
-     },
-     "policy": {
-      "value": {
-       "policy": "selfAct",
-       "rows": []
-      },
-      "source": "derived"
-     },
-     "widens": {
-      "value": true,
-      "when": "by_scope_change",
-      "source": "derived",
-      "cc_ref": "CC 4.4.3.14"
-     },
-     "undo": {
-      "value": true,
-      "via": "supersede",
-      "policy": "selfAct",
-      "source": "derived"
-     },
-     "confirm": {
-      "value": true,
-      "source": "derived",
-      "when": "if_widens"
-     },
-     "guard": {
-      "value": [],
-      "source": "generic"
-     },
-     "change": {
-      "value": [],
-      "source": "generic"
-     }
     }
    ]
   },
@@ -6667,49 +6640,6 @@
      "confirm": {
       "value": false,
       "source": "derived"
-     },
-     "guard": {
-      "value": [],
-      "source": "generic"
-     },
-     "change": {
-      "value": [],
-      "source": "generic"
-     }
-    },
-    {
-     "verb": "supersede",
-     "from": "admitted",
-     "to": "superseded",
-     "roles": {
-      "value": [
-       "author"
-      ],
-      "source": "derived"
-     },
-     "policy": {
-      "value": {
-       "policy": "selfAct",
-       "rows": []
-      },
-      "source": "derived"
-     },
-     "widens": {
-      "value": true,
-      "when": "by_scope_change",
-      "source": "derived",
-      "cc_ref": "CC 4.4.3.14"
-     },
-     "undo": {
-      "value": true,
-      "via": "supersede",
-      "policy": "selfAct",
-      "source": "derived"
-     },
-     "confirm": {
-      "value": true,
-      "source": "derived",
-      "when": "if_widens"
      },
      "guard": {
       "value": [],
@@ -7191,49 +7121,6 @@
       "value": [],
       "source": "generic"
      }
-    },
-    {
-     "verb": "supersede",
-     "from": "admitted",
-     "to": "superseded",
-     "roles": {
-      "value": [
-       "author"
-      ],
-      "source": "derived"
-     },
-     "policy": {
-      "value": {
-       "policy": "selfAct",
-       "rows": []
-      },
-      "source": "derived"
-     },
-     "widens": {
-      "value": true,
-      "when": "by_scope_change",
-      "source": "derived",
-      "cc_ref": "CC 4.4.3.14"
-     },
-     "undo": {
-      "value": true,
-      "via": "supersede",
-      "policy": "selfAct",
-      "source": "derived"
-     },
-     "confirm": {
-      "value": true,
-      "source": "derived",
-      "when": "if_widens"
-     },
-     "guard": {
-      "value": [],
-      "source": "generic"
-     },
-     "change": {
-      "value": [],
-      "source": "generic"
-     }
     }
    ]
   },
@@ -7314,49 +7201,6 @@
      "confirm": {
       "value": false,
       "source": "derived"
-     },
-     "guard": {
-      "value": [],
-      "source": "generic"
-     },
-     "change": {
-      "value": [],
-      "source": "generic"
-     }
-    },
-    {
-     "verb": "supersede",
-     "from": "admitted",
-     "to": "superseded",
-     "roles": {
-      "value": [
-       "author"
-      ],
-      "source": "derived"
-     },
-     "policy": {
-      "value": {
-       "policy": "selfAct",
-       "rows": []
-      },
-      "source": "derived"
-     },
-     "widens": {
-      "value": true,
-      "when": "by_scope_change",
-      "source": "derived",
-      "cc_ref": "CC 4.4.3.14"
-     },
-     "undo": {
-      "value": true,
-      "via": "supersede",
-      "policy": "selfAct",
-      "source": "derived"
-     },
-     "confirm": {
-      "value": true,
-      "source": "derived",
-      "when": "if_widens"
      },
      "guard": {
       "value": [],
@@ -7481,49 +7325,6 @@
      "confirm": {
       "value": false,
       "source": "derived"
-     },
-     "guard": {
-      "value": [],
-      "source": "generic"
-     },
-     "change": {
-      "value": [],
-      "source": "generic"
-     }
-    },
-    {
-     "verb": "supersede",
-     "from": "admitted",
-     "to": "superseded",
-     "roles": {
-      "value": [
-       "author"
-      ],
-      "source": "derived"
-     },
-     "policy": {
-      "value": {
-       "policy": "selfAct",
-       "rows": []
-      },
-      "source": "derived"
-     },
-     "widens": {
-      "value": true,
-      "when": "by_scope_change",
-      "source": "derived",
-      "cc_ref": "CC 4.4.3.14"
-     },
-     "undo": {
-      "value": true,
-      "via": "supersede",
-      "policy": "selfAct",
-      "source": "derived"
-     },
-     "confirm": {
-      "value": true,
-      "source": "derived",
-      "when": "if_widens"
      },
      "guard": {
       "value": [],
@@ -12154,7 +11955,8 @@
      "widens": {
       "source": "cc-table",
       "cc_ref": "CC 3.1.11",
-      "value": true
+      "value": true,
+      "when": "by_scope"
      },
      "undo": {
       "value": true,
@@ -12165,7 +11967,182 @@
      "confirm": {
       "value": true,
       "source": "derived",
-      "when": "always"
+      "when": "if_widens"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "withdraw",
+     "from": "admitted",
+     "to": "withdrawn",
+     "roles": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.11",
+      "value": [
+       "author"
+      ]
+     },
+     "policy": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.11",
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      }
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "attest",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "recant",
+     "from": "admitted",
+     "to": "recanted",
+     "roles": {
+      "value": [
+       "author"
+      ],
+      "source": "cc-table"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table"
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "attest",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    },
+    {
+     "verb": "supersede",
+     "from": "admitted",
+     "to": "superseded",
+     "roles": {
+      "value": [
+       "author"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "derived"
+     },
+     "widens": {
+      "value": false,
+      "source": "derived"
+     },
+     "undo": {
+      "value": true,
+      "via": "supersede",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": false,
+      "source": "derived"
+     },
+     "guard": {
+      "value": [],
+      "source": "generic"
+     },
+     "change": {
+      "value": [],
+      "source": "generic"
+     }
+    }
+   ]
+  },
+  {
+   "family": "holon:stake",
+   "kind": "Facts",
+   "transitions": [
+    {
+     "verb": "attest",
+     "from": "none",
+     "to": "admitted",
+     "roles": {
+      "value": [
+       "registered"
+      ],
+      "source": "derived"
+     },
+     "policy": {
+      "value": {
+       "policy": "selfAct",
+       "rows": []
+      },
+      "source": "cc-table",
+      "cc_ref": [
+       "CC 3.1.11"
+      ],
+      "count": "none"
+     },
+     "widens": {
+      "source": "cc-table",
+      "cc_ref": "CC 3.1.11",
+      "value": true,
+      "when": "by_scope"
+     },
+     "undo": {
+      "value": true,
+      "via": "withdraw",
+      "policy": "selfAct",
+      "source": "derived"
+     },
+     "confirm": {
+      "value": true,
+      "source": "derived",
+      "when": "if_widens"
      },
      "guard": {
       "value": [],
@@ -13734,11 +13711,18 @@
         "reach": "partial"
        },
        {
-        "guard": "each(subject) one identity:occurrence@admitted[attested=key] else exclude+recipient_excluded",
+        "guard": "each(val:recipient_key) one identity:occurrence@admitted[attested=key] else exclude+recipient_excluded",
         "cc_ref": [
          "CC 3.3.6.1"
         ],
         "reach": "partial"
+       },
+       {
+        "guard": "member(attested,object) at head else void(key_grant_recipient_not_seat)",
+        "cc_ref": [
+         "CC 3.3.2"
+        ],
+        "reach": "whole"
        }
       ],
       "source": "cc-table"
@@ -14646,7 +14630,7 @@
         "reach": "whole"
        },
        {
-        "guard": "each(subject) when(leaf=widening) (one membership:acceptance@named[signer=key,object=object] as A & no membership:widening@named[ref:*=A.id] else void+community_consensus_protocol_violation)",
+        "guard": "each(subject) when(leaf=widening,not type(key,node)) (one membership:acceptance@named[signer=key,object=object] as A & no membership:widening@named[ref:*=A.id] else void+community_consensus_protocol_violation)",
         "cc_ref": [
          "CC 3.1.3.2"
         ],
@@ -15312,9 +15296,12 @@
      "to": "admitted",
      "roles": {
       "value": [
-       "self"
+       "member"
       ],
-      "source": "derived"
+      "source": "derived",
+      "conditions": [
+       "not_subject"
+      ]
      },
      "policy": {
       "value": {
@@ -16526,7 +16513,7 @@
      "guard": {
       "value": [
        {
-        "guard": "all consent:state:granted@named[id=ref:consent_basis] else void",
+        "guard": "all consent:state:granted@named[id=ref:cites] else void",
         "cc_ref": [
          "CC 3.1.9.4"
         ],

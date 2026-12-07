@@ -6,7 +6,7 @@
  },
  "card": "CSD-147",
  "surface": "setup_completion",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 2751972,
  "context": [
   "mode"

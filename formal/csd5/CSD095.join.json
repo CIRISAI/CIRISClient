@@ -6,7 +6,7 @@
  },
  "card": "CSD-095",
  "surface": "identity_management",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 572,
  "context": [],
  "locals": {

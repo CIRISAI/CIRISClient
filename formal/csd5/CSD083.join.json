@@ -6,7 +6,7 @@
  },
  "card": "CSD-083",
  "surface": "setup_without_ai",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 630,
  "context": [
   "mode"

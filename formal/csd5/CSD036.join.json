@@ -6,7 +6,7 @@
  },
  "card": "CSD-036",
  "surface": "network_ops",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 55868,
  "context": [],
  "locals": {

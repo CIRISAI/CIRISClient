@@ -6,7 +6,7 @@
  },
  "card": "CSD-085",
  "surface": "claim_node",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 2499,
  "context": [],
  "locals": {

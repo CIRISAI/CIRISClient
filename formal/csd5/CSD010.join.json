@@ -6,7 +6,7 @@
  },
  "card": "CSD-010",
  "surface": "interact",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 150528,
  "context": [],
  "locals": {

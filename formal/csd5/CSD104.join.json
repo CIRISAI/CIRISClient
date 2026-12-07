@@ -6,7 +6,7 @@
  },
  "card": "CSD-104",
  "surface": "peer_detail",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 10370,
  "context": [
   "window"

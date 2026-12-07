@@ -6,7 +6,7 @@
  },
  "card": "CSD-053",
  "surface": "manage_consent",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 754,
  "context": [
   "window"
