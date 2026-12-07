@@ -7128,6 +7128,8 @@
   },
   "files": {
     "key_not_held": "This file is here, but the key that opens it hasn't reached this device yet. It comes on its own; try again shortly.",
+    "chunks_pending": "This file's parts aren't all on this device yet. It opens once they arrive; try again shortly.",
+    "chunk_did_not_open": "Part of this file couldn't be opened on this device, so the file wasn't opened.",
     "digest_mismatch": "This device's copy of the file doesn't match its fingerprint, so it was not opened.",
     "row_not_found": "That file isn't in this room any more.",
     "not_the_author": "Only the person who shared a file can change or withdraw it.",

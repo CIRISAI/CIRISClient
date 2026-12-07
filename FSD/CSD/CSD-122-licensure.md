@@ -139,7 +139,7 @@ affiliation's licences), and My things › Devices & keys for the holding side (
 licences). One screen, two scopes.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: "licensure:{authority_id}"
     bind: {authority_id: ciris-canonical}

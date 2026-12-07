@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Maudhui ya faili hayakuweza kuhifadhiwa.",
     "empty": "Faili haliwezi kuwa tupu.",
     "key_not_held": "Faili hili lipo hapa, lakini ufunguo unaolifungua haujafika kwenye kifaa hiki bado. Unakuja wenyewe; jaribu tena baadaye kidogo.",
+    "chunks_pending": "Sehemu za faili hili hazipo zote kwenye kifaa hiki bado. Linafunguka zitakapofika; jaribu tena baada ya muda mfupi.",
+    "chunk_did_not_open": "Sehemu ya faili hili haikuweza kufunguliwa kwenye kifaa hiki, kwa hivyo faili halikufunguliwa.",
     "digest_mismatch": "Nakala ya nodi hii ya faili haifanani na alama yake ya kidole, kwa hivyo haikufunguliwa.",
     "row_not_found": "Faili hilo halipo tena kwenye chumba hiki.",
     "not_the_author": "Ni mtu aliyeshiriki faili pekee anayeweza kulibadilisha au kuliondoa.",

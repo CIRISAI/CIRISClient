@@ -36,7 +36,7 @@ graph ⇄ list toggle (`ManageNodesScreen.kt:145`); everything asserted below is
 the list view, because the graph has no per-vertex tags.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: "ownership:{relation}:{target_kind}:{version}"
     bind: {relation: responsible_party, target_kind: node, version: v1}

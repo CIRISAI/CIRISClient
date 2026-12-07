@@ -986,6 +986,8 @@ federation.people_nodes_unavailable	server	server	-	-	-	-	-
 files.blob_plane_failed	server	client,server	literal	-	-	-	-
 files.bytes_not_held	server	server	-	-	-	-	-
 files.bytes_not_kept	server	client,server	literal	-	-	-	-
+files.chunk_did_not_open	server	server	-	-	-	-	-
+files.chunks_pending	server	client,server	literal	-	-	-	-
 files.custody_awaits_persist	server	server	-	-	-	-	-
 files.custody_of_a_stream	server	server	-	-	-	-	-
 files.custody_read_failed	server	server	-	-	-	-	-

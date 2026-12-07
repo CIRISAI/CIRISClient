@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "O conteúdo do arquivo não pôde ser mantido.",
     "empty": "Um arquivo não pode estar vazio.",
     "key_not_held": "Este arquivo está aqui, mas a chave que o abre ainda não chegou a este dispositivo. Ela chega por conta própria; tente novamente em breve.",
+    "chunks_pending": "Nem todas as partes deste arquivo estão neste dispositivo ainda. Ele abre assim que elas chegarem; tente novamente em breve.",
+    "chunk_did_not_open": "Parte deste arquivo não pôde ser aberta neste dispositivo, portanto o arquivo não foi aberto.",
     "digest_mismatch": "A cópia deste nó do arquivo não corresponde à sua impressão digital, então ele não foi aberto.",
     "row_not_found": "Esse arquivo não está mais nesta sala.",
     "not_the_author": "Somente a pessoa que compartilhou um arquivo pode alterá-lo ou retirá-lo.",

@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Không thể giữ lại nội dung của tệp.",
     "empty": "Tệp không thể trống.",
     "key_not_held": "Tệp này đã có ở đây, nhưng khóa để mở nó chưa đến được thiết bị này. Khóa sẽ tự đến; hãy thử lại sau một lát.",
+    "chunks_pending": "Các phần của tệp này chưa đến đầy đủ trên thiết bị này. Tệp sẽ mở khi chúng đến; hãy thử lại sau ít lâu.",
+    "chunk_did_not_open": "Một phần của tệp này không thể mở được trên thiết bị này, nên tệp đã không được mở.",
     "digest_mismatch": "Bản sao tệp của nút này không khớp với dấu vân tay của nó, nên tệp không được mở.",
     "row_not_found": "Tệp đó không còn trong phòng này nữa.",
     "not_the_author": "Chỉ người đã chia sẻ tệp mới có thể thay đổi hoặc rút lại tệp đó.",

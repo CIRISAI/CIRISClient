@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Ba a iya ajiye abin da ke cikin fayil ɗin ba.",
     "empty": "Fayil ba zai iya zama babu kome ba.",
     "key_not_held": "Wannan fayil yana nan, amma maɓallin da ke buɗe shi bai isa wannan na'ura ba tukuna. Yana zuwa da kansa; ku sake gwadawa ba da daɗewa ba.",
+    "chunks_pending": "Ba duk sassan wannan fayil ne suka isa wannan na'ura ba tukuna. Zai buɗe da zarar sun isa; ku sake gwadawa ba da daɗewa ba.",
+    "chunk_did_not_open": "An kasa buɗe wani sashe na wannan fayil a wannan na'urar, don haka ba a buɗe fayil ɗin ba.",
     "digest_mismatch": "Kwafin fayil ɗin da wannan kumburi ke da shi bai dace da sawun yatsarsa ba, don haka ba a buɗe shi ba.",
     "row_not_found": "Wannan fayil ba ya cikin wannan ɗaki kuma.",
     "not_the_author": "Mutumin da ya raba fayil ne kaɗai zai iya canza shi ko janye shi.",

@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Isi berkas tersebut tidak dapat disimpan.",
     "empty": "Berkas tidak boleh kosong.",
     "key_not_held": "Berkas ini ada di sini, tetapi kunci yang membukanya belum sampai ke perangkat ini. Kunci itu akan datang dengan sendirinya; coba lagi sebentar lagi.",
+    "chunks_pending": "Bagian-bagian berkas ini belum semuanya ada di perangkat ini. Berkas akan terbuka setelah semuanya tiba; coba lagi sebentar lagi.",
+    "chunk_did_not_open": "Sebagian dari berkas ini tidak dapat dibuka di perangkat ini, sehingga berkas tidak dibuka.",
     "digest_mismatch": "Salinan berkas milik node ini tidak cocok dengan sidik jarinya, sehingga tidak dibuka.",
     "row_not_found": "Berkas itu sudah tidak ada lagi di ruangan ini.",
     "not_the_author": "Hanya orang yang membagikan berkas yang dapat mengubah atau menariknya.",

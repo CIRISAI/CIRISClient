@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Non è stato possibile conservare il contenuto del file.",
     "empty": "Un file non può essere vuoto.",
     "key_not_held": "Questo file è qui, ma la chiave che lo apre non è ancora arrivata su questo dispositivo. Arriverà da sola; riprova tra poco.",
+    "chunks_pending": "Le parti di questo file non sono ancora tutte su questo dispositivo. Si aprirà non appena arriveranno; riprova a breve.",
+    "chunk_did_not_open": "Una parte di questo file non ha potuto essere aperta su questo dispositivo, quindi il file non è stato aperto.",
     "digest_mismatch": "La copia del file su questo nodo non corrisponde alla sua impronta, quindi non è stata aperta.",
     "row_not_found": "Quel file non è più in questa stanza.",
     "not_the_author": "Solo la persona che ha condiviso un file può modificarlo o ritirarlo.",

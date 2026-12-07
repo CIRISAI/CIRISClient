@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Der Inhalt der Datei konnte nicht aufbewahrt werden.",
     "empty": "Eine Datei darf nicht leer sein.",
     "key_not_held": "Diese Datei ist hier, aber der Schlüssel, der sie öffnet, ist noch nicht auf diesem Gerät angekommen. Er kommt von selbst; versuchen Sie es in Kürze erneut.",
+    "chunks_pending": "Die Teile dieser Datei sind noch nicht alle auf diesem Gerät angekommen. Die Datei öffnet sich, sobald alle Teile angekommen sind; versuchen Sie es in Kürze erneut.",
+    "chunk_did_not_open": "Ein Teil dieser Datei konnte auf diesem Gerät nicht geöffnet werden, daher wurde die Datei nicht geöffnet.",
     "digest_mismatch": "Die Kopie der Datei auf diesem Knoten stimmt nicht mit ihrem Fingerabdruck überein, daher wurde sie nicht geöffnet.",
     "row_not_found": "Diese Datei befindet sich nicht mehr in diesem Raum.",
     "not_the_author": "Nur die Person, die eine Datei geteilt hat, kann sie ändern oder zurückziehen.",

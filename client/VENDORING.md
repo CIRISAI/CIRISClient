@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `test-0.6.0-ac5a073e` (`ac5a073efef9401f4bd634553dc1803eaf9f26ec`) | `feat/v62-csd5-uplift` (the 0.6.0 prerelease: edition 2, edge v47.0.2, persist v62.1.0, verify v23.15.0; the client is built against its routes, its message ids and their texts, and its tag becomes v0.6.0 when the server tags. Before it: the release tag: 0.5.255 (#891) carries calls that reach people on edge v45.3.1, persist v61.4.4 and verify v22.2.4: `reach` per person before a call (edge 45.3 peer_reach as `reachable_now` and `reach_state`), ringing on `GET /v1/calls/events` with decline, busy, a 45 s timeout and the opener's `alert` (feature `chat:call:ring`), `in_call` naming each other person and their nodes, and `keyframe_wanted`; calls stay at four people. Its client floor is `ciris-client>=0.5.243,<0.6`. Before it, 0.5.254 (#890): the LTS calls cut on edge 45.2.1) | 2026-12-06 |
+| `CIRISAI/CIRISServer` | `v0.6.4` (`2abdc8351ae6ae4b90ed1d620fe476ca7d0fd8b9`) | `release/0.6.4` (client 0.6.4 pairs with server 0.6.4: edge v47.1.0, persist v62.3.0, a flag day for room-key grants; `room_file_max_bytes` is the room-file upload cap. Before it: `test-0.6.0-ac5a073e` (`ac5a073e`), the 0.6.0 prerelease client 0.6.0 was built against (edition 2, edge v47.0.2, persist v62.1.0, verify v23.15.0). Before that: the release tag: 0.5.255 (#891) carries calls that reach people on edge v45.3.1, persist v61.4.4 and verify v22.2.4: `reach` per person before a call (edge 45.3 peer_reach as `reachable_now` and `reach_state`), ringing on `GET /v1/calls/events` with decline, busy, a 45 s timeout and the opener's `alert` (feature `chat:call:ring`), `in_call` naming each other person and their nodes, and `keyframe_wanted`; calls stay at four people. Its client floor is `ciris-client>=0.5.243,<0.6`. Before it, 0.5.254 (#890): the LTS calls cut on edge 45.2.1) | 2026-12-06 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `6d3b780c33cb4c4cb75367d12179e2e5828ffc7a11b46d3ca9ca57bb1b596e99`
+**state digest:** `e38b5051fd7ed3ba3bca4208d1b24a2bac248499a408dc4543c97cf668a85069`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

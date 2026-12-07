@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "El contenido del archivo no se pudo conservar.",
     "empty": "Un archivo no puede estar vacío.",
     "key_not_held": "Este archivo está aquí, pero la clave que lo abre aún no ha llegado a este dispositivo. Llega por su cuenta; inténtalo de nuevo en breve.",
+    "chunks_pending": "No todas las partes de este archivo están todavía en este dispositivo. Se abrirá en cuanto lleguen; inténtalo de nuevo en breve.",
+    "chunk_did_not_open": "Parte de este archivo no se pudo abrir en este dispositivo, así que el archivo no se abrió.",
     "digest_mismatch": "La copia de este archivo que tiene el nodo no coincide con su huella digital, así que no se abrió.",
     "row_not_found": "Ese archivo ya no está en esta sala.",
     "not_the_author": "Solo la persona que compartió un archivo puede cambiarlo o retirarlo.",

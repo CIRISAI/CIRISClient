@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "A kò lè pa àkóónú fáìlì náà mọ́.",
     "empty": "Fáìlì kò lè jẹ́ òfo.",
     "key_not_held": "Fáìlì yìí wà níhìn-ín, ṣùgbọ́n kọ́kọ́rọ́ tí ó ṣí i kò tí ì dé ẹ̀rọ yìí. Yóò dé fúnra rẹ̀; gbìyànjú láìpẹ́.",
+    "chunks_pending": "Kì í ṣe gbogbo àwọn apá fáìlì yìí ni ó ti dé ẹ̀rọ yìí síi. Yóò ṣí nígbà tí wọ́n bá dé; gbìyànjú lẹ́ẹ̀kansi láìpẹ́.",
+    "chunk_did_not_open": "Apá kan nínú fáìlì yìí kò lè ṣí sílẹ̀ lórí ẹ̀rọ yìí, nítorí náà a kò ṣí fáìlì náà.",
     "digest_mismatch": "Ẹ̀dà fáìlì tí nódù yìí ní kò bá ìsàmì rẹ̀ mu, nítorí náà a kò ṣí i.",
     "row_not_found": "Fáìlì yẹn kò sí nínú yàrá yìí mọ́.",
     "not_the_author": "Ẹni tí ó pín fáìlì kan nìkan ni ó lè yí i padà tàbí yọ ọ́ kúrò.",

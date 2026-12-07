@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Dosyanın içeriği saklanamadı.",
     "empty": "Bir dosya boş olamaz.",
     "key_not_held": "Bu dosya burada, ancak onu açan anahtar bu cihaza henüz ulaşmadı. Kendiliğinden gelir; kısa süre sonra tekrar deneyin.",
+    "chunks_pending": "Bu dosyanın tüm parçaları henüz bu cihazda değil. Hepsi geldiğinde açılır; kısa süre sonra tekrar deneyin.",
+    "chunk_did_not_open": "Bu dosyanın bir bölümü bu cihazda açılamadı, bu yüzden dosya açılmadı.",
     "digest_mismatch": "Bu düğümdeki dosya kopyası parmak iziyle eşleşmiyor, bu yüzden açılmadı.",
     "row_not_found": "Bu dosya artık bu odada değil.",
     "not_the_author": "Bir dosyayı yalnızca paylaşan kişi değiştirebilir veya geri çekebilir.",

@@ -7132,6 +7132,8 @@
     "bytes_not_kept": "Le contenu du fichier n'a pas pu être conservé.",
     "empty": "Un fichier ne peut pas être vide.",
     "key_not_held": "Ce fichier est présent, mais la clé qui l'ouvre n'est pas encore parvenue à cet appareil. Elle arrive d'elle-même ; réessayez sous peu.",
+    "chunks_pending": "Les parties de ce fichier ne sont pas toutes encore sur cet appareil. Il s'ouvrira dès qu'elles seront arrivées ; réessayez dans un instant.",
+    "chunk_did_not_open": "Une partie de ce fichier n'a pas pu être ouverte sur cet appareil, le fichier n'a donc pas été ouvert.",
     "digest_mismatch": "La copie de ce fichier sur ce nœud ne correspond pas à son empreinte ; il n'a donc pas été ouvert.",
     "row_not_found": "Ce fichier n'est plus dans ce salon.",
     "not_the_author": "Seule la personne qui a partagé un fichier peut le modifier ou le retirer.",
