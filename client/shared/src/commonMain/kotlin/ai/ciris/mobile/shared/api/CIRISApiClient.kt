@@ -4622,6 +4622,42 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * **Read the owner's own recorded age band** — `GET {localNodeUrl}/v1/self/age`
+     * (0.6.4+, owner session). Answers `{band, of, source}`. The band is the
+     * node's READING of the stored statement, not an echo of what was sent: a
+     * self-declared `adult` raises nothing and reads `unknown`, and an expired
+     * statement reads `unknown` too. Returns the band string as the node gave
+     * it. The band is not logged: it is the person's answer.
+     */
+    suspend fun getAgeSelf(
+        localNodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): String {
+        val method = "getAgeSelf"
+        logDebug(method, "GET $localNodeUrl/v1/self/age")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$localNodeUrl/v1/self/age") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
+            (kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)
+                ?.get("band")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                ?: throw RuntimeException("self age answer carries no band")
+        } catch (e: Exception) {
+            logException(
+                method,
+                RuntimeException(if (e is NodeRefusal) "status=${e.statusCode} reason=${e.reasonId}" else e::class.simpleName ?: "error"),
+                "localNodeUrl=$localNodeUrl",
+            )
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * **Opt IN to the federation** — `POST {localNodeUrl}/v1/federation/announce`.
      * Ownership is self-scoped (private) by default; this promotes the owner-binding
      * self→FEDERATION and enables the node's identity announce so the community can

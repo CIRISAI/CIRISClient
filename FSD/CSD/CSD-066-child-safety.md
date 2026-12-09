@@ -506,32 +506,43 @@ screen does not read it and does not need to for the reads: the node answers
 what it serves and 404s the rest.
 
 * **Not served on 0.6** (no route registers any of them; CIRISServer
-  `FSD/SERVER_0_6_REV1_PARKED.md`: `safety` parked, "`POST /v1/self/age`
-  removed, not day one"): `GET /v1/safety/status/{key_id}`,
-  `GET /v1/safety/age-assurance/{key_id}`, `POST /v1/safety/age-assurance`,
-  `GET /v1/safety/watchlist/{group_key_id}`, `POST /v1/safety/watchlist`,
-  `POST /v1/self/age`. All six are `0.6: pending (CIRISServer)` and this card
-  states no 0.6 shape for any of them. The server owner's word
-  (2026-12-04): `POST /v1/self/age` **is coming back on 0.6** by the owner's
-  ruling, waiting on the store for its row producer, shape not yet written; the
-  rest of `/v1/safety/*` is "not stated".
+  `FSD/SERVER_0_6_REV1_PARKED.md`: `safety` parked):
+  `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}`,
+  `POST /v1/safety/age-assurance`, `GET /v1/safety/watchlist/{group_key_id}`,
+  `POST /v1/safety/watchlist`. All five are `0.6: pending (CIRISServer)`
+  (CIRISServer#123, #665) and this card states no 0.6 shape for any of them.
 * **Served on 0.6, same shape:** `GET /v1/setup/owned-nodes` (loopback only;
   `owner`, null when unclaimed) and `GET /v1/federation/self-key-record`
   (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`).
-* **What the person sees on a 0.6 node today.** The honesty banner, whose
-  posture it is, and then, in the posture block, `state_child_safety_status` in
-  its `not_on_this_node` state ("This node doesn't serve safety status.") and
-  never a band. **On a 0.6 node no age band can be recorded, so every state of
-  this screen that reads a recorded band is `not_on_this_node` there.** The
-  watchlist read is `not_on_this_node` for the same reason and a write cannot be
-  sent. The two age buttons are still offered to the owner, and a press ends in
-  `restate_refused` (the 404): nothing was recorded, and the line says so.
-  What the 0.6 node holds for the person's age is unknown to this screen, so it
-  draws no posture, adult or minor, from the absence of an answer.
+* **Served from 0.6.4: the owner's own age statement** (the server owner's
+  word, 2026-12-09, from `src/self_age.rs`; measured on an iPhone node
+  reporting 0.6.5 the same day: both answer 401
+  `auth.owner_gate.missing_bearer` without a bearer, and the screen's write was
+  accepted). `POST /v1/self/age`, owner session, `{"band"}` with band one of
+  `minor`, `under_13`, `13_15`, `16_17`, `adult`; and `GET /v1/self/age`, owner
+  session, answering `{band, of, source: "self_declared"}` for the caller's own
+  band only. The read is the store's READING of the statement, not an echo: a
+  stated `adult` raises nothing and reads `unknown`, the coarse `minor` reads
+  `under_13`, an expired statement reads `unknown`.
+* **What the person sees on a 0.6 node.** The honesty banner, whose posture it
+  is, and then the posture block. The status read asks the 0.5 aggregate
+  first; when that fails it asks `GET /v1/self/age` and draws that band as
+  `txt_posture_band`: any of the node's minor bands as minor, `adult` as adult,
+  anything else as no band on record, always at the self-declared level. Only
+  when both reads fail is the block `not_on_this_node`, and the failure shown
+  is the first one. So an owner who stated "18 or older" reads "no age
+  assurance on record" on 0.6: that is what the node answers, and the screen
+  does not turn it into "adult". The two age buttons write `POST /v1/self/age`
+  and the posture is read again after a recorded write. There is no verified
+  rung on 0.6 and no read of another person's band. The watchlist read is
+  `not_on_this_node` and a write cannot be sent.
+* **What the band gates on 0.6** is not this screen's to claim: the server has
+  no age gate of its own there (chat join, calls and files do not read the
+  band), and the adult-content gate the posture line names is not in 0.6
+  (CIRISServer#123). The line's wording is older than that and is not edited
+  here; who decides: the server owner, with the gate.
 * **The setup wizard's age step** (CSD-082, CSD-083) writes the same
-  `POST /v1/self/age` and is in the same state on 0.6. Those cards are not
-  edited here; each needs the same `0.6: pending (CIRISServer)` row and the
-  wizard needs to say that the age step cannot record on a 0.6 node.
+  `POST /v1/self/age`.
 * **The watchlist enable has two doors shut on 0.6** (the route is not served,
   and §3's signature requirement), and the audit rows (§2.2) wait on the same
   parked module.
@@ -552,28 +563,24 @@ what it serves and 404s the rest.
   code: 'they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
   open_while: 'val canWrite = !state\.watchlistMutating'
-- id: age-offered-where-not-served
-  card: 'on an edition 2 node the two age buttons are not offered, and a line says this node does not record an age range yet'
-  code: 'the buttons are offered to the owner on every edition and a press ends in a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_until: 'NodeEdition'
-  blocked_on: 'the 0.6 shape of POST /v1/self/age (CIRISServer)'
 ```
 
 ## 3. Contracts (who)
 
 0.5 rows read against CIRISServer 0.5.255 (`src/safety/age.rs`,
 `src/safety/watchlist.rs`, `src/claim_remote.rs`); the 0.6 column against the
-0.6 candidate at `eb88049b`, where no route registers any `/v1/safety/*` path or
-`/v1/self/age` (the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`).
-The client picks nothing by edition here: a 0.6 node answers an id-less 404 and
-the screen reads it as `not_mounted`. `pending` rows carry the open question
-"does it return for 0.6.0? (decides: Eric / CIRISServer)", except
-`POST /v1/self/age`, which the server owner says is coming back.
+0.6 candidate at `eb88049b`, where no route registers any `/v1/safety/*` path
+(the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`); the
+`/v1/self/age` rows are the server owner's word of 2026-12-09 for 0.6.4 and
+later (§2.5). The client picks nothing by edition here: a 0.6 node answers an
+id-less 404 to the aggregate read and the screen then asks `GET /v1/self/age`.
+`pending` rows carry the open question "does it return for 0.6? (decides: Eric /
+CIRISServer)".
 
 | value | endpoint | 0.5 | 0.6 |
 |---|---|---|---|
 | protective posture | `GET /v1/safety/status/{key_id}` | **live**: 200 `{key_id, age_assurance: {band, level} \| null, honesty: {self_level_unfalsifiable, misdeclaration_routes_to_adjudication}}` (`age.rs` `safety_status`, router `:552`). The wire level is `"self_declared"` and the client decodes it (`AgeAssuranceWireTest`). Null `age_assurance` is "no band on record" | `0.6: pending (CIRISServer)`. The screen shows `not_on_this_node` |
+| the owner's own stated band | `GET /v1/self/age` (`CIRISApiClient.getAgeSelf`; asked only after the aggregate read fails) | not served | **served from 0.6.4**, owner session: 200 `{band, of, source: "self_declared"}`, the store's reading and not an echo (§2.5). 403 `self.age_read_not_owner`, 503 `self.age_unreadable` |
 | whose posture | `GET /v1/setup/owned-nodes` (`owner`, null when unclaimed; loopback only), then `GET /v1/federation/self-key-record` | live | **served, same shape** (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`). The subject is the owner's fed-ID; the node's signer key is the fallback only for an unclaimed node and is the `signer_key_id` of a watchlist write (`SafetyCardTest.thePostureIsTheOwnersNotTheNodes`) |
 | a key's recorded age band | `GET /v1/safety/age-assurance/{key_id}` | live, **wired and unreached**: 200 `{key_id, assurance \| null}` (`age.rs` `get_age`); `CIRISApiClient.getAgeAssurance` has no caller | `0.6: pending (CIRISServer)` |
 | a group's enables | `GET /v1/safety/watchlist/{group_key_id}` | **live**: 200 `{group_key_id, enables[], honesty{per_group_never_global, cannot_reach_self_family_private_content, hashes_operator_provisioned, ncmec_report_is_operator_duty}}` (`watchlist.rs` `list_enables`) | `0.6: pending (CIRISServer)` |

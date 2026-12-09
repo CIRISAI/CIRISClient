@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.safety.AgeAssurance
 import ai.ciris.mobile.shared.models.safety.AgeBand
+import ai.ciris.mobile.shared.models.safety.AssuranceLevel
 import ai.ciris.mobile.shared.models.safety.ExistenceVerdict
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
 import ai.ciris.mobile.shared.models.safety.ModerationResponse
@@ -86,11 +87,50 @@ interface SafetyApi {
     suspend fun setAgeSelf(band: AgeBand): String
 }
 
+/**
+ * `GET /v1/self/age`'s band as the posture the Safety card draws. The node's
+ * minor bands (`minor`, `under_13`, `13_15`, `16_17`) are one band here; `adult`
+ * is adult; anything else (`unknown`: nothing stated, a statement that raises
+ * nothing, or an expired one) is no band on record, never a guess. Always
+ * self-declared: 0.6 has no verified rung.
+ */
+internal fun selfAgeStatus(keyId: String, band: String): SafetyStatusResponse {
+    val read = when (band) {
+        "minor", "under_13", "13_15", "16_17" -> AgeBand.MINOR
+        "adult" -> AgeBand.ADULT
+        else -> null
+    }
+    return SafetyStatusResponse(
+        keyId = keyId,
+        ageAssurance = read?.let { AgeAssurance(it, AssuranceLevel.SELF_DECLARED) },
+        honesty = SafetyHonesty(),
+    )
+}
+
 /** [SafetyApi] over the real client. */
 class ClientSafetyApi(private val client: CIRISApiClient) : SafetyApi {
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
     override suspend fun selfKeyId(): String = client.getSelfKeyRecord(CIRISApiClient.LOCAL_NODE_URL).keyId
-    override suspend fun safetyStatus(keyId: String): SafetyStatusResponse = client.getSafetyStatus(keyId)
+    /**
+     * The 0.5 aggregate read first. A 0.6 node serves none of the safety routes, but it
+     * does hold the owner's own stated band at `GET /v1/self/age` (0.6.4+), so a
+     * failed aggregate read asks that. If that fails too, the FIRST failure is
+     * the one reported: the screen keeps its "not on this node" state.
+     */
+    override suspend fun safetyStatus(keyId: String): SafetyStatusResponse = try {
+        client.getSafetyStatus(keyId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val band = try {
+            client.getAgeSelf()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            throw e
+        }
+        selfAgeStatus(keyId, band)
+    }
     override suspend fun watchlist(groupKeyId: String): WatchlistListResponse = client.getWatchlist(groupKeyId)
     override suspend fun setWatchlist(
         signerKeyId: String,
