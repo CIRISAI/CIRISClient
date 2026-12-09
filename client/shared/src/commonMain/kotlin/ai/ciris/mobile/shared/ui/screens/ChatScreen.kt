@@ -886,7 +886,7 @@ private fun senderText(n: ai.ciris.mobile.shared.models.chat.RoomName): String =
 @Composable
 private fun CallNoteRow(message: CegChatMessage, names: RoomNames) {
     val who = if (message.mine) localizedString("mobile.chat_you")
-              else senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine))
+              else senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName))
     val text = localizedString("mobile.call_notice", "who", who)
     Row(
         modifier = Modifier.fillMaxWidth().testable("note_chat_call.${message.attestationId}", text),
@@ -1014,7 +1014,7 @@ private fun MessageRow(
                                     localizedString("mobile.chat_resolving_author")
                                 else ->
                                     if (message.author?.isNotBlank() == true) {
-                                        senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine))
+                                        senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName))
                                     } else {
                                         localizedString("mobile.chat_them")
                                     }

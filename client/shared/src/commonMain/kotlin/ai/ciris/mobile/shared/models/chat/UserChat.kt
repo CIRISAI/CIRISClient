@@ -52,6 +52,9 @@ data class CegChatMessage(
      */
     @SerialName("author_person")
     val authorPerson: String? = null,
+    /** Server 0.6.7 (CIRISServer#964): the author's name, present when [authorPerson] is. A label only. */
+    @SerialName("author_name")
+    val authorName: String? = null,
     @SerialName("attested_key_id")
     val attestedKeyId: String = "",
     @SerialName("attestation_type")

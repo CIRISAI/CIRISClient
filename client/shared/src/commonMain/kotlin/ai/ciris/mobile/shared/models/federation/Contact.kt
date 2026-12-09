@@ -40,6 +40,14 @@ data class Contact(
     val appearance: PeerAppearance? = null,
     @SerialName("alias_override")
     val aliasOverride: String? = null,
+    /**
+     * Server 0.6.7 (CIRISServer#964): the name to show for this person, already
+     * resolved by the node: the owner's own label for them, else the name the
+     * person states in a room both share. Null when there is none, and absent
+     * on 0.6.6. A label, never an identity.
+     */
+    @SerialName("display_name")
+    val servedName: String? = null,
     /** The person's fedID when the node knows it (`fed_id`); absent on a node that does not send it. */
     @SerialName("fed_id")
     val fedId: String? = null,
@@ -402,8 +410,16 @@ data class AddContactResponse(
  * `identity` is 0.6.6's. On 0.6 either may itself be a key URN, and a URN is
  * exactly what a name line must not show, so one is never returned as a name.
  */
-fun Contact.knownName(): String? =
+fun Contact.knownName(): String? = servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } ?:
     listOf(aliasOverride, fedId, identity).firstOrNull { !it.isNullOrBlank() && !it.startsWith("urn:") }
+
+/**
+ * The row with the node's served name standing where a saved name would, so
+ * every screen that reads [Contact.aliasOverride] shows it. A name the owner
+ * saved on an older node is kept.
+ */
+fun Contact.withServedName(): Contact =
+    if (aliasOverride.isNullOrBlank() && !servedName.isNullOrBlank() && !servedName.startsWith("urn:")) copy(aliasOverride = servedName) else this
 
 /** What this contact is called on screen. */
 fun Contact.displayName(): String = knownName() ?: ai.ciris.mobile.shared.ceg.keyLabel(keyId)

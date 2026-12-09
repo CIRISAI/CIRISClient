@@ -22,6 +22,13 @@ data class CommunityRoom(
     @SerialName("community_id")
     val communityId: String,
     val name: String = "",
+    /**
+     * Server 0.6.7 (CIRISServer#964): the name to show for this room: the
+     * owner's own label, else in a two-person chat the other person's name,
+     * else [name]. Null or absent on 0.6.6.
+     */
+    @SerialName("display_name")
+    val servedName: String? = null,
     /** `pair` (a two-person chat whose id is derived from the pair) or `room`. */
     val kind: String = KIND_ROOM,
     /** `community` or `affiliations` — the audience tier on the signed record. */
@@ -110,6 +117,9 @@ data class CommunityRoomMember(
      * when the node opened that member's binding (CIRISServer e06b8e71 `room_json`). Null otherwise.
      */
     val person: String? = null,
+    /** Server 0.6.7: this member's name, present when [person] is. */
+    @SerialName("display_name")
+    val servedName: String? = null,
     /** 0.6: this entry is the reader. */
     @SerialName("is_me")
     val isMe: Boolean = false,
@@ -119,6 +129,19 @@ data class CommunityRoomMember(
 }
 
 /** `GET /v1/communities` — `{communities, total, resume}`. */
+/** The room called by the node's served name where it sent one (a pair room's stays the other person's). */
+fun CommunityRoom.withServedName(): CommunityRoom =
+    servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }?.let { copy(name = it) } ?: this
+
+/** The names a room's member entries carry, by person and by room key. */
+fun CommunityRoom.memberNames(): Map<String, String> = buildMap {
+    for (m in members) {
+        val n = m.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } ?: continue
+        put(m.keyId, n)
+        m.person?.takeIf { it.isNotBlank() }?.let { put(it, n) }
+    }
+}
+
 @Serializable
 data class CommunityRoomList(
     val communities: List<CommunityRoom> = emptyList(),

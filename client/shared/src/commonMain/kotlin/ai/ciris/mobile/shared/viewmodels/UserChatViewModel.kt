@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.models.federation.withServedName
+import ai.ciris.mobile.shared.models.federation.memberNames
 import ai.ciris.mobile.shared.ui.components.AttHistory
 import ai.ciris.mobile.shared.ui.components.HistoryEntry
 import ai.ciris.mobile.shared.ui.components.HistoryStep
@@ -110,7 +112,8 @@ class UserChatViewModel(
                 emptyMap()
             }
             if (epoch != entryEpoch) return@launch
-            _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, aliases)
+            // The contacts' names win; a member the owner has not saved is named by the room's own entry (0.6.7).
+            _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, room.memberNames() + aliases)
         }
     }
 

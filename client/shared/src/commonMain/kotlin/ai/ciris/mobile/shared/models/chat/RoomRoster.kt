@@ -69,11 +69,13 @@ class RoomNames(
      * [key] is the speaker's key as the row names it; [person] is `author_person` when the node sent it. The
      * roster maps a room key to a person, and the person to the contact's name.
      */
-    fun resolve(key: String, person: String? = null, mine: Boolean = false): RoomName {
+    fun resolve(key: String, person: String? = null, mine: Boolean = false, served: String? = null): RoomName {
         if (isPair && !mine && !pairName.isNullOrBlank()) return RoomName(pairName, keyLabel(key))
         val known = person?.takeIf { it.isNotBlank() }
             ?: (read as? RoomRosterRead.Known)?.room?.members?.firstOrNull { it.keyId == key }?.person?.takeIf { it.isNotBlank() }
-        return RoomName(known?.let { aliases[it] } ?: aliases[key], keyLabel(known ?: key))
+        // A name the owner saved wins; then the name the node sent on the row itself (0.6.7).
+        val sent = served?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }
+        return RoomName(known?.let { aliases[it] } ?: aliases[key] ?: sent, keyLabel(known ?: key))
     }
 }
 

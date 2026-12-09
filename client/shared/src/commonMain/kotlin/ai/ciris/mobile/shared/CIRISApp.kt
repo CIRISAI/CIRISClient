@@ -503,6 +503,11 @@ fun CIRISApp(
 
     // Navigation state
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Startup) }
+    // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
+    val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
+    LaunchedEffect(pastSignIn) {
+        if (pastSignIn) ai.ciris.mobile.shared.ceg.OwnNameSync.run(apiClient)
+    }
 
     // Picker flow: when the user taps "Choose from Contacts" in Delegations,
     // we navigate to Contacts in picker mode and stash the result here so the

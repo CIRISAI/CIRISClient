@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.models.federation.withServedName
+import ai.ciris.mobile.shared.models.federation.memberNames
 import io.ktor.client.plugins.timeout
 import io.ktor.utils.io.readUTF8Line
 import io.ktor.client.statement.bodyAsChannel
@@ -1960,7 +1962,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             val decoded = jsonConfig.decodeFromString(ContactListResponse.serializer(), raw)
             logInfo(method, "${decoded.contacts.size} contact(s) of ${decoded.total}")
-            decoded
+            decoded.copy(contacts = decoded.contacts.map { it.withServedName() })
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e
@@ -4652,6 +4654,40 @@ class CIRISApiClient internal constructor(
                 "localNodeUrl=$localNodeUrl",
             )
             throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * **The owner's own name** — `GET {localNodeUrl}/v1/self/name` (server 0.6.7,
+     * CIRISServer#964). Answers `{display_name, source, of}`; the name is null
+     * when none is stated. Returns (key id, name). A 0.6.6 node answers 404.
+     */
+    suspend fun getSelfName(localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): Pair<String?, String?> {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$localNodeUrl/v1/self/name") { token?.let { header("Authorization", "Bearer $it") } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
+            val o = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
+            fun s(k: String) = (o?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            s("of") to s("display_name")
+        } finally {
+            client.close()
+        }
+    }
+
+    /** **State the owner's own name** — `PUT {localNodeUrl}/v1/self/name {"display_name"}` (server 0.6.7). */
+    suspend fun putSelfName(name: String, localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken) {
+        val client = federationHttpClient()
+        try {
+            val response = client.put("$localNodeUrl/v1/self/name") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(kotlinx.serialization.json.buildJsonObject { put("display_name", kotlinx.serialization.json.JsonPrimitive(name)) }.toString())
+            }
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
         } finally {
             client.close()
         }
@@ -17319,7 +17355,8 @@ class CIRISApiClient internal constructor(
         return communityCall(method, url) { client ->
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }.let { raw ->
-            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoomList.serializer(), raw)
+            val list = jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoomList.serializer(), raw)
+            list.copy(communities = list.communities.map { room -> room.withServedName() })
         }
     }
 
@@ -17334,7 +17371,7 @@ class CIRISApiClient internal constructor(
         val raw = communityCall(method, url) { client ->
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }
-        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
     }
 
     /**
@@ -17369,7 +17406,7 @@ class CIRISApiClient internal constructor(
                 setBody(body.toString())
             }
         }
-        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
     }
 
     /** `POST {nodeUrl}/v1/communities/{id}/members` `{key_id, role?}` — widen the roster by one. */
