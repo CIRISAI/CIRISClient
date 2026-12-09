@@ -38,6 +38,31 @@ fun keyBody(keyId: String): String = if (keyId.startsWith("urn:")) keyId.substri
 fun keyLabel(keyId: String, head: Int = 12): String = keyBody(keyId).let { if (it.length <= head) it else it.take(head) + "…" }
 
 /**
+ * WHAT A PERSON IS CALLED ON SCREEN (CIRISClient#373) — one rule, one place.
+ *
+ * The name they were saved under, else their fedID, else the head of their key
+ * as a last resort. A URN or a thumbprint is an audit fact and belongs behind a
+ * details tap; in a header, a sender label or a People row it reads as noise.
+ *
+ * The names come from the contacts list, which is the one source: whoever
+ * loads it calls [PersonNames.learn], and every screen reads [personName].
+ */
+object PersonNames {
+    private val names = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    /** Replace what is known from a fresh contacts list. */
+    fun learn(known: Map<String, String>) {
+        names.keys.retainAll(known.keys)
+        names.putAll(known)
+    }
+
+    internal fun of(keyId: String): String? = names[keyId]
+}
+
+/** The name to show for [keyId]: saved name or fedID if known, else [keyLabel]. */
+fun personName(keyId: String): String = PersonNames.of(keyId) ?: keyLabel(keyId)
+
+/**
  * The 7→5 fold documented on [CohortScope]: a wire `cohort_scope` to the circle that shows it.
  *
  * CC rc5's seven tokens are `self / family / community / affiliations /

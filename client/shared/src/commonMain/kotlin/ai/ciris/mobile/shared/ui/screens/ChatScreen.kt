@@ -1109,6 +1109,18 @@ private fun MessageRow(
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // The keys themselves, for anyone verifying (CIRISClient#373):
+                    // names go in the row, the full ids live here.
+                    listOfNotNull(message.author?.takeIf { it.isNotBlank() }, message.attestingKeyId.takeIf { it.isNotBlank() })
+                        .distinct().forEach { key ->
+                            Text(
+                                key,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testable("chat_details_key_${message.attestationId}", key),
+                            )
+                        }
                     message.statusAttestationId?.let { composer ->
                         Text(
                             localizedString("mobile.chat_details_composer", "id", composer),
@@ -1122,7 +1134,7 @@ private fun MessageRow(
                             localizedString(
                                 "mobile.chat_details_subjects",
                                 "ids",
-                                message.subjectKeyIds.joinToString(", ") { ai.ciris.mobile.shared.ceg.keyLabel(it) },
+                                message.subjectKeyIds.joinToString(", ") { ai.ciris.mobile.shared.ceg.personName(it) },
                             ),
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,

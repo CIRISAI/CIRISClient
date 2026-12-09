@@ -34,6 +34,8 @@ private class FakeChat(
     var onOpen: () -> Unit = {},
     /** What `POST /v1/chat` answers, in order; the last answer repeats. Null: the open two-member room. */
     var openAnswers: List<ChatCommunity>? = null,
+    /** Refusals `send` throws, one per call in order, before it starts landing. */
+    val sendRefusals: MutableList<NodeRefusal> = mutableListOf(),
 ) : ChatApi {
     val openCalls = mutableListOf<Pair<String, String>>()
     val transcriptCalls = mutableListOf<Pair<String, String>>()
@@ -68,6 +70,7 @@ private class FakeChat(
 
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult {
         sendCalls += Triple(nodeUrl, communityId, body)
+        sendRefusals.removeFirstOrNull()?.let { throw it }
         return SendChatMessageResult(attestationId = "att-2", communityId = communityId)
     }
 }
@@ -112,6 +115,45 @@ class UserChatViewModelTest {
         assertEquals("Garden club", c?.communityName)
         assertEquals(5, vm.memberCount.value, "the header's count comes from the room row, since the transcript carries no roster")
         assertEquals(1, vm.messages.value.size)
+    }
+
+    // CIRISClient#371: right after an invitation is accepted the node answers
+    // `community.not_found` until the seat is confirmed. The message must land
+    // once it is, not vanish.
+    @Test
+    fun aSendTheNodeRefusesAsNotYetIsTriedAgainUntilItLands() {
+        val notYet = NodeRefusal(reasonId = "community.not_found", detail = "seat not confirmed", statusCode = 404)
+        val chat = FakeChat(sendRefusals = mutableListOf(notYet, notYet))
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(3, chat.sendCalls.size, "two not-yets, then the one that lands")
+        assertEquals("", vm.draft.value, "it landed, so the draft is cleared")
+    }
+
+    @Test
+    fun aSendTheNodeRefusesOutrightIsNotRetriedAndKeepsTheDraft() {
+        val no = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
+        val chat = FakeChat(sendRefusals = mutableListOf(no))
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(1, chat.sendCalls.size, "a real refusal is not asked twice")
+        assertEquals("hello", vm.draft.value, "what the person typed is still there to send again")
+    }
+
+    @Test
+    fun aNotYetThatNeverClearsGivesUpAndKeepsTheDraft() {
+        val notYet = NodeRefusal(reasonId = "community.not_found", detail = null, statusCode = 409)
+        val chat = FakeChat(sendRefusals = MutableList(50) { notYet })
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(SEND_RETRY_TRIES, chat.sendCalls.size)
+        assertEquals("hello", vm.draft.value)
     }
 
     @Test

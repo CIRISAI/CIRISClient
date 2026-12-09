@@ -415,29 +415,50 @@ fun LoginScreen(
                         }
                     }
 
-                    Button(
-                        onClick = onGoogleSignIn,
-                        enabled = googleOAuthAvailable,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = LoginColors.White,
-                            contentColor = LoginColors.Primary,
-                            // Greyed when this build has no Google credentials wired.
-                            disabledContainerColor = LoginColors.White.copy(alpha = 0.35f),
-                            disabledContentColor = LoginColors.Primary.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .width(280.dp)
-                            .height(48.dp)
-                            .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin") {
-                                if (googleOAuthAvailable) onGoogleSignIn()
-                            }
-                    ) {
-                        Text(
-                            text = signinProvider,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
+                    if (isIOS() && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton) {
+                        // APPLE'S OWN CONTROL, NOT OURS. App Review rejected
+                        // 3.0.2 (399) under Guideline 4: the generic button
+                        // below — brand-blue text, no Apple logo — was not
+                        // recognisable as Sign in with Apple. The system control
+                        // carries the logo, styling and localized title Apple
+                        // requires, so none of it can drift. testableWithHandler,
+                        // not testableClickable: the native view owns its touches,
+                        // and a Compose clickable on top would add a second target.
+                        ai.ciris.mobile.shared.platform.NativeAppleSignInButton(
+                            onClick = { if (googleOAuthAvailable) onGoogleSignIn() },
+                            enabled = googleOAuthAvailable,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .height(48.dp)
+                                .testableWithHandler("btn_apple_signin", enabled = googleOAuthAvailable) {
+                                    if (googleOAuthAvailable) onGoogleSignIn()
+                                }
                         )
+                    } else {
+                        Button(
+                            onClick = onGoogleSignIn,
+                            enabled = googleOAuthAvailable,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LoginColors.White,
+                                contentColor = LoginColors.Primary,
+                                // Greyed when this build has no Google credentials wired.
+                                disabledContainerColor = LoginColors.White.copy(alpha = 0.35f),
+                                disabledContentColor = LoginColors.Primary.copy(alpha = 0.5f)
+                            ),
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .width(280.dp)
+                                .height(48.dp)
+                                .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin") {
+                                    if (googleOAuthAvailable) onGoogleSignIn()
+                                }
+                        ) {
+                            Text(
+                                text = signinProvider,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
 
                     // Explain the greyed button rather than leaving a dead control.

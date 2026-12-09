@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
+import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.ContactReach
@@ -485,7 +486,7 @@ fun ContactsScreen(
 
     // ── Accept / decline an invitation to talk — three facts each ──────────
     confirmAccept?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
             facts = listOf(
@@ -508,7 +509,7 @@ fun ContactsScreen(
         )
     }
     confirmDecline?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_decline_title", "who", who),
             facts = listOf(
@@ -531,7 +532,7 @@ fun ContactsScreen(
     }
 
     confirmRemove?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_remove_confirm_title", "who", who),
             facts = if (!removalWithdrawsConsent(viewModel.edition())) {
@@ -921,7 +922,7 @@ private fun ContactRow(
     ItemRow(
         glyph = glyph,
         glyphTint = t.tone(tone),
-        title = contact.aliasOverride ?: shortKey(contact.keyId, head = 12, tail = 0),
+        title = contact.displayName(),
         meta = shortKey(contact.keyId, head = 16, tail = 0),
         secondary = secondary,
         chips = trustChips(contact.canonical, contact.trust, tag = PeopleTags.rowTrust(contact.keyId)),

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientConsentWithdraw
 import ai.ciris.mobile.shared.api.ClientContactsApi
@@ -327,6 +328,10 @@ class ContactsViewModel(
                 _listRead.value = ContactsRead.Answered
                 _error.value = null
                 _allContacts.value = sortedContacts(mergeContactsByKey(resp.contacts))
+                // The one source of what people are called (CIRISClient#373).
+                ai.ciris.mobile.shared.ceg.PersonNames.learn(
+                    _allContacts.value.mapNotNull { c -> c.knownName()?.let { c.keyId to it } }.toMap()
+                )
                 listNodeUrl = url
                 // A pending code whose key is NOW in the list completed without
                 // us: ciris-server 0.5.231 finishes a v3 contact itself when the

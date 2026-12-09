@@ -52,6 +52,16 @@ class LogsViewModel(
         { n, t, b -> ai.ciris.mobile.shared.platform.shareFile(n, t, b) },
     /** Whether Share is offered at all (Android with the logs FileProvider). */
     val canShare: Boolean = ai.ciris.mobile.shared.platform.canShareFiles(),
+    /**
+     * What this device can hand over by itself when the agent's zip fails
+     * (CIRISClient#374): file name and text, with [why] written into it. The
+     * debug bundle carries the app's own log buffer and, on Android, the
+     * agent's log tails read straight from the app's files.
+     */
+    private val localBundle: (why: String) -> Pair<String, String> = { why ->
+        ai.ciris.mobile.shared.ui.components.DebugBundle.fileName() to
+            ai.ciris.mobile.shared.ui.components.DebugBundle.render(mapOf("logs download failed" to why))
+    },
 ) : ViewModel() {
 
     companion object {
@@ -101,8 +111,15 @@ class LogsViewModel(
                 }
                 ai.ciris.mobile.shared.api.LogsDownload.AgentTooOld -> LogsDownloadState.AgentTooOld
                 is ai.ciris.mobile.shared.api.LogsDownload.NotOwner -> LogsDownloadState.NotOwner
-                is ai.ciris.mobile.shared.api.LogsDownload.Failed ->
-                    LogsDownloadState.Failed(got.detail ?: "HTTP ${got.status}")
+                is ai.ciris.mobile.shared.api.LogsDownload.Failed -> {
+                    // The zip is the only way logs leave a release build, so a
+                    // failed download still hands over what this device holds,
+                    // with the failure named at the top of the file (#374).
+                    val why = got.detail ?: "HTTP ${got.status}"
+                    val (name, text) = localBundle(why)
+                    val where = save(name, "text/plain", text.encodeToByteArray())
+                    if (where != null) LogsDownloadState.Saved(where, null) else LogsDownloadState.Failed(why)
+                }
             }
             logInfo("downloadLogs", "${_download.value}")
         }

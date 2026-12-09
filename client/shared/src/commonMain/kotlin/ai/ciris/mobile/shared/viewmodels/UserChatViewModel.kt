@@ -526,8 +526,10 @@ class UserChatViewModel(
                     loadRoomFiles(node, id, epochAtSend)
                     return@launch
                 }
-                val result = if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)
-                else chat.send(node, id, text)
+                val result = sendWithRetry {
+                    if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)
+                    else chat.send(node, id, text)
+                }
                 if (epochAtSend == entryEpoch) {
                     _draft.value = ""
                     _attached.value = null
@@ -567,6 +569,36 @@ class UserChatViewModel(
         if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_send_unknown"
         loadMessages(node, communityId, epoch)
     }
+
+    /**
+     * Try a send again while the node says "not yet" (CIRISClient#371).
+     *
+     * Right after a pair-room invitation is accepted the node refuses sends
+     * with `community.not_found` until the seat is confirmed, about 25 s in the
+     * field report (CIRISServer#960). The send stays "sending" across those
+     * tries; if they run out the refusal is recorded as before and the draft is
+     * still in the composer, so nothing a person typed is lost.
+     *
+     * Only a refusal is retried. The node refused, so nothing was written and a
+     * second try cannot duplicate. A transport failure is NOT retried here: the
+     * write may have landed, and trying again could post the message twice.
+     */
+    private suspend fun <T> sendWithRetry(attempt: suspend () -> T): T {
+        var tries = 0
+        while (true) {
+            try {
+                return attempt()
+            } catch (e: NodeRefusal) {
+                tries += 1
+                if (!sendIsRetryable(e) || tries >= SEND_RETRY_TRIES) throw e
+                PlatformLogger.i(tag, "[send] not yet (${e.statusCode} ${e.reasonId}); retry $tries")
+                kotlinx.coroutines.delay(sendRetryDelayMs)
+            }
+        }
+    }
+
+    /** Between tries. A field, so a test does not wait five real seconds. */
+    internal var sendRetryDelayMs: Long = 5_000
 
     private val _attached = MutableStateFlow<AttachedFile?>(null)
     /** The room file the next send carries, if any. */
@@ -895,3 +927,16 @@ internal fun messageRowHistory(m: CegChatMessage): AttHistory.Loaded {
         complete = false,
     )
 }
+
+/** Tries in all, 5 s apart: 40 s, past the ~25 s seat confirmation in CIRISServer#960. */
+internal const val SEND_RETRY_TRIES = 9
+
+/**
+ * A refusal that means "not yet" rather than "no": the room's seat is still
+ * being confirmed (`community.not_found`, 404 today and 409 after
+ * CIRISServer#960). It carries a reason, so the node did refuse and nothing
+ * was written. A 5xx with no reason is "not known" (see `sendNotKnown`) and is
+ * never sent again by itself.
+ */
+internal fun sendIsRetryable(e: NodeRefusal): Boolean =
+    e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409)

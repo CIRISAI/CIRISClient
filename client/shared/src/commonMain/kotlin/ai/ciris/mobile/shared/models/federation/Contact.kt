@@ -39,6 +39,9 @@ data class Contact(
     val appearance: PeerAppearance? = null,
     @SerialName("alias_override")
     val aliasOverride: String? = null,
+    /** The person's fedID when the node knows it (`fed_id`); absent on a node that does not send it. */
+    @SerialName("fed_id")
+    val fedId: String? = null,
     val notes: String? = null,
     @SerialName("last_seen")
     val lastSeen: Instant? = null,
@@ -391,3 +394,10 @@ data class AddContactResponse(
         const val AWAITING_KEY_BODY = "contacts.awaiting_key_body"
     }
 }
+
+/** The saved name, else the fedID, else null — the caller falls back to the key (CIRISClient#373). */
+fun Contact.knownName(): String? =
+    aliasOverride?.takeIf { it.isNotBlank() } ?: fedId?.takeIf { it.isNotBlank() }
+
+/** What this contact is called on screen. */
+fun Contact.displayName(): String = knownName() ?: ai.ciris.mobile.shared.ceg.keyLabel(keyId)

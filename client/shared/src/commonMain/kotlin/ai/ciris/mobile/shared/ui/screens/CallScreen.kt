@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -133,8 +134,23 @@ fun CallScreen(
     ) { padding ->
       // The call is never taken out of composition to show the chat: its join
       // runs from a LaunchedEffect, and leaving composition would join again.
-      Row(Modifier.fillMaxSize().padding(padding)) {
-       androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxHeight()) {
+      //
+      // ROOM FOR BOTH. The chat used to take a fixed 420dp beside the call on
+      // every window that was not a phone, so on a tablet or a narrow desktop
+      // window the video was left a thin slice. Beside only where the call
+      // keeps at least as much width as the chat; otherwise the chat goes
+      // BELOW and each takes half the height. One Box with the call always its
+      // first child, sized by modifier, so changing arrangement never moves
+      // the call out of composition.
+      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+       val beside = chatShown && !compact && maxWidth >= CALL_BESIDE_MIN_WIDTH
+       val below = chatShown && !compact && !beside
+       val callSize = when {
+           beside -> Modifier.width(maxWidth - CALL_CHAT_WIDTH).fillMaxHeight()
+           below -> Modifier.fillMaxWidth().height(maxHeight / 2)
+           else -> Modifier.fillMaxSize()
+       }
+       androidx.compose.foundation.layout.Box(callSize.align(androidx.compose.ui.Alignment.TopStart)) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp)
                 .verticalScroll(rememberScrollState()).testable("call_screen"),
@@ -205,11 +221,21 @@ fun CallScreen(
             ) { chat { chatOpen = false } }
         }
        }
-        if (chatShown && !compact && chat != null) {
-            androidx.compose.material3.VerticalDivider()
+        if (beside && chat != null) {
             androidx.compose.foundation.layout.Box(
-                Modifier.width(420.dp).fillMaxHeight().testable("card_call_chat", "beside"),
-            ) { chat { chatOpen = false } }
+                Modifier.align(androidx.compose.ui.Alignment.TopEnd).width(CALL_CHAT_WIDTH).fillMaxHeight()
+                    .testable("card_call_chat", "beside"),
+            ) {
+                Row { androidx.compose.material3.VerticalDivider(); chat { chatOpen = false } }
+            }
+        }
+        if (below && chat != null) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(maxHeight / 2)
+                    .testable("card_call_chat", "below"),
+            ) {
+                Column { androidx.compose.material3.HorizontalDivider(); chat { chatOpen = false } }
+            }
         }
       }
     }
@@ -959,3 +985,9 @@ internal fun reachLine(m: ai.ciris.mobile.shared.calls.ReachMember): Pair<String
         else -> (if (notNow) "mobile.call_reach_not_now_heard_days" else "mobile.call_reach_heard_days") to ago / 86_400_000
     }
 }
+
+/** The chat's width beside a call. */
+private val CALL_CHAT_WIDTH = 420.dp
+
+/** Beside only when the call keeps at least the chat's width plus room for a picture; narrower, the chat goes below. */
+private val CALL_BESIDE_MIN_WIDTH = 900.dp

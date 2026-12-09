@@ -31,6 +31,7 @@ class LogsDownloadTest {
     private fun vm(agent: Agent, writes: Boolean = true) = LogsViewModel(
         CIRISApiClient("http://127.0.0.1:9", "tok"), agent,
         save = { n, t, b -> saved += Triple(n, t, b.size); if (writes) "Downloads/$n" else null },
+        localBundle = { why -> "local.txt" to "logs download failed: $why" },
     ).also { made += it }
 
     @Test fun a_zip_is_saved_where_the_person_can_find_it() {
@@ -54,8 +55,17 @@ class LogsDownloadTest {
     @Test fun not_the_owner_and_other_failures_are_said() {
         val a = vm(Agent(LogsDownload.NotOwner("Insufficient permissions."))); a.downloadLogs()
         assertEquals(LogsDownloadState.NotOwner, a.download.value)
-        val b = vm(Agent(LogsDownload.Failed(500, null))); b.downloadLogs()
+        // Nothing can be written, so the failure is all there is to say.
+        val b = vm(Agent(LogsDownload.Failed(500, null)), writes = false); b.downloadLogs()
         assertEquals(LogsDownloadState.Failed("HTTP 500"), b.download.value)
+    }
+
+    // CIRISClient#374: the zip is the only way logs leave a release build, so a
+    // 502 from the agent still hands over what this device holds itself.
+    @Test fun a_failed_download_still_saves_this_devices_own_logs_naming_the_failure() {
+        val vm = vm(Agent(LogsDownload.Failed(502, null))); vm.downloadLogs()
+        assertEquals(LogsDownloadState.Saved("Downloads/local.txt", null), vm.download.value)
+        assertEquals(listOf(Triple("local.txt", "text/plain", "logs download failed: HTTP 502".length)), saved)
     }
 
     @Test fun the_file_name_comes_from_content_disposition_and_never_carries_a_path() {

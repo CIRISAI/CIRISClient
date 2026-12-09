@@ -487,10 +487,10 @@ private fun buildProvenance(att: Attestation): String {
     // attributed to the machine that carried it.
     val author = att.authorKeyId?.takeIf { it.isNotBlank() }
     if (author != null && author != att.attesterKeyId) {
-        parts += localizedString("mobile.accord_written_by", "who", author)
+        parts += localizedString("mobile.accord_written_by", "who", ai.ciris.mobile.shared.ceg.personName(author))
     }
     att.attesterKeyId?.takeIf { it.isNotBlank() }?.let {
-        parts += localizedString("mobile.accord_attested_by", "who", it)
+        parts += localizedString("mobile.accord_attested_by", "who", ai.ciris.mobile.shared.ceg.personName(it))
     }
     att.timestamp?.takeIf { it.isNotBlank() }?.let { parts += it }
     if (att.arrivedViaGossip) parts += localizedString("mobile.accord_gossip")

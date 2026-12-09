@@ -1,4 +1,5 @@
 package ai.ciris.mobile.shared
+import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
 import ai.ciris.mobile.shared.platform.PlatformBackHandler
@@ -4599,7 +4600,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(contact.keyId),
+                            contactLabel = contact.displayName(),
                             from = Screen.Contacts,
                         )
                     },
@@ -5562,7 +5563,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(contact.keyId),
+                            contactLabel = contact.displayName(),
                             from = chatsTab,
                         )
                     },
@@ -5597,8 +5598,8 @@ fun CIRISApp(
                     nameOf = { person -> ringContacts.firstOrNull { it.keyId == person }?.aliasOverride },
                     onAnswer = { ring ->
                         val pair = ringContacts.firstOrNull { it.chatCommunityId == ring.room }
-                        val label = pair?.aliasOverride
-                            ?: ring.byPerson?.let { p -> ringContacts.firstOrNull { it.keyId == p }?.aliasOverride }
+                        val label = pair?.displayName()
+                            ?: ring.byPerson?.let { p -> ringContacts.firstOrNull { it.keyId == p }?.displayName() }
                             ?: ""
                         currentScreen = Screen.Call(
                             room = Screen.UserChat(
