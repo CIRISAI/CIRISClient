@@ -45,6 +45,8 @@ actual fun NativeAppleSignInButton(
                 authorizationButtonStyle = ASAuthorizationAppleIDButtonStyle.ASAuthorizationAppleIDButtonStyleWhite,
             ).apply {
                 cornerRadius = 24.0
+                layer.cornerRadius = 24.0
+                layer.masksToBounds = true
                 addTarget(target, sel_registerName("tapped"), UIControlEventTouchUpInside)
             }
         },
