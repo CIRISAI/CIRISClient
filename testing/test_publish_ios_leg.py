@@ -127,12 +127,46 @@ def test_the_desktop_property_is_not_where_the_bound_lives():
     )
 
 
-def test_the_local_build_is_not_bounded():
-    """packaging/build_xcframework_local.sh is the desktop path — the one with
-    3-4x the memory — and must keep the desktop heap."""
+def _local_default_args() -> list[str]:
     text = LOCAL_BUILD.read_text(encoding="utf-8")
-    assert "kotlin.native.jvmArgs" not in text
-    assert "org.gradle.jvmargs" not in text
+    m = re.search(r'^DEFAULT_GRADLE_ARGS="([^"]*)"$', text, re.M)
+    assert m, "build_xcframework_local.sh no longer declares DEFAULT_GRADLE_ARGS"
+    return m.group(1).split()
+
+
+def test_the_local_build_links_out_of_process(ios_entry):
+    """The desktop path carries the leg's bound, and the two must not drift.
+
+    This test used to assert the OPPOSITE — that the local script passed no heap
+    flags, because "the desktop has 3-4x the memory". At 0.6.0 that premise
+    failed on a 16 GiB Apple-silicon desktop: the in-process release link ran
+    out of gradle.properties' 8 GB after ~10 minutes. The link is whole-program,
+    so it grows with the tree; the desktop was only ever ahead of it.
+
+    Read from the assignment, not grepped from the file: the script's comments
+    quote these flags, and a guard that matches its own explanation passes
+    against a script that passes nothing.
+    """
+    local = _local_default_args()
+    leg = str(ios_entry["gradle_args"]).split()
+    assert "-Pkotlin.native.disableCompilerDaemon=true" in local, (
+        "the local release link would run inside the Gradle JVM again"
+    )
+    for flag in local:
+        assert flag in leg, (
+            f"{flag} is passed locally but not by the ios-xcframework leg — the "
+            f"local build is the leg's stand-in and must not pass what it does not"
+        )
+
+
+def test_the_local_build_splices_its_args_before_the_task():
+    text = LOCAL_BUILD.read_text(encoding="utf-8")
+    line = next(ln for ln in text.splitlines()
+                if "./gradlew" in ln and not ln.lstrip().startswith("#"))
+    assert "$gradle_args" in line and '"$gradle_args"' not in line, (
+        "quoted, the args become one unknown argument; absent, they are not passed"
+    )
+    assert line.index("$gradle_args") < line.index('"$TASK"')
 
 
 def test_the_scripts_parse():
