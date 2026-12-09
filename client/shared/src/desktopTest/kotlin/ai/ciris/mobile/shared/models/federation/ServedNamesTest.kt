@@ -47,3 +47,17 @@ class ServedNamesTest {
         assertEquals("Dana", m.authorName)
     }
 }
+
+/** 0.6.7 sends null for a contact's chat room until a chat exists; the client's decoder must take it. */
+class ContactNullChatRoomTest {
+    @Test
+    fun aNullChatRoomIsNoRoomNotAnUnreadableList() {
+        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        val l = json.decodeFromString(
+            ContactListResponse.serializer(),
+            """{"contacts":[{"key_id":"k1","chat_community_id":null,"chat_started":false,"display_name":null}],"total":1}""",
+        )
+        assertEquals("", l.contacts.single().chatCommunityId)
+        assertNull(l.contacts.single().servedName)
+    }
+}

@@ -187,7 +187,10 @@ fun ChatScreen(
     val isRoom = contactKeyId == null
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
-    val pairName = if (isRoom) null else contactLabel.takeIf { it.isNotBlank() }
+    // The name the room's own read gives the other person (0.6.7) wins over the label the
+    // screen was opened with, which is a short key when the chat was opened before a name arrived.
+    val liveName = (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() }
+    val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
     val roomNames = remember(rosterRead, pairName, isRoom) {
         RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom)
     }
@@ -264,7 +267,7 @@ fun ChatScreen(
             ScreenTopBar(
                 title = {
                     Column {
-                        Text(contactLabel.ifBlank { localizedString("mobile.chat_title_fallback") })
+                        Text((pairName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // A pair's roster is drawn as what the node said, never as "two": a 0.6 node
                         // names only this person's key, and a room can have been widened.
@@ -458,7 +461,7 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PairWaitingBlock(pairPhase, contactLabel.ifBlank { localizedString("mobile.chat_title_fallback") })
+                        PairWaitingBlock(pairPhase, (pairName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                     }
 
                     loading && timeline.isEmpty() -> Box(

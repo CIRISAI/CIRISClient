@@ -637,6 +637,11 @@ class CIRISApiClient internal constructor(
     private val jsonConfig = Json {
         ignoreUnknownKeys = true
         isLenient = true
+        // A null where a member has a default is read as that default. Server
+        // 0.6.7 sends `"chat_community_id": null` on a contact with no chat yet,
+        // and one such row made the whole contacts list unreadable ("No answer
+        // came back for your contacts", Mac + iPhone, 2026-12-09).
+        coerceInputValues = true
         prettyPrint = true
     }
 
