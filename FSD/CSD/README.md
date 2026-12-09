@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **33 cards, 201 gaps** today.
+ahead of, or behind, its code: **33 cards, 200 gaps** today.
 
 | CSD | Card | Stage | Code gaps | Flow |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ ahead of, or behind, its code: **33 cards, 201 gaps** today.
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, filed under a circle's rules) | `building` | — | none yet |
 | [CSD-057](CSD-057-wallet.md) | Wallet (real money, in a circle, bound to a family that does not exist) | `testable` | — | `testing/flows/csd-057-wallet.yaml` |
 | [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | **12** | none yet |
-| [CSD-066](CSD-066-child-safety.md) | Child Safety (the protective posture, and the opt-in that must never be silent) | `building` | **4** | `testing/flows/drafts/csd-066-child-safety.yaml` |
+| [CSD-066](CSD-066-child-safety.md) | Child Safety (the protective posture, and the opt-in that must never be silent) | `building` | **3** | `testing/flows/drafts/csd-066-child-safety.yaml` |
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | **19** | none yet |
 | [CSD-068](CSD-068-provision-accord-holder.md) | Provision Accord Holder (the custody floor, in three steps) | `testable` | **2** | `testing/flows/csd-068-provision-accord-holder.yaml` |
 | [CSD-069](CSD-069-accord-ceremony.md) | Accord Genesis Ceremony (six keys, three humans, one artifact) | `building` | **1** | `testing/flows/drafts/csd-069-accord-ceremony.yaml` |

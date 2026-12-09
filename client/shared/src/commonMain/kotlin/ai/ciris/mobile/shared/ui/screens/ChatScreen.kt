@@ -1121,7 +1121,6 @@ private fun MessageRow(
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("chat_details_key_${message.attestationId}", key),
                             )
                         }
                     message.statusAttestationId?.let { composer ->
