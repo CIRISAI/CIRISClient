@@ -1153,6 +1153,15 @@ class SetupViewModel(
                     backend = mintBackend,
                     localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
                 )
+                // The name the owner typed is the only readable name this ID has (0.6
+                // holds none), so this device keeps it for every screen that names them.
+                ai.ciris.mobile.shared.ceg.PersonNames.learnOwn(minted.keyId, fed.label)
+                runCatching {
+                    ai.ciris.mobile.shared.platform.createSecureStorage().save(
+                        ai.ciris.mobile.shared.ceg.PersonNames.OWN_STORE_KEY,
+                        ai.ciris.mobile.shared.ceg.PersonNames.ownStored(minted.keyId, fed.label),
+                    )
+                }
                 _state.value = _state.value.copy(
                     federationIdentity = _state.value.federationIdentity.copy(
                         inProgress = false,

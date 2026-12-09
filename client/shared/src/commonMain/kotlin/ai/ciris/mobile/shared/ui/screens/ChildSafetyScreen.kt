@@ -392,7 +392,7 @@ fun ChildSafetyScreen(
         ConfirmSheet(
             title = localizedString("mobile.child_safety_restate_confirm_title"),
             facts = listOf(
-                ConfirmFact(localizedString("mobile.child_safety_fact_who"), state.subjectKeyId.orEmpty(), mono = true),
+                ConfirmFact(localizedString("mobile.child_safety_fact_who"), state.subjectKeyId?.let { ai.ciris.mobile.shared.ceg.personName(it) }.orEmpty()),
                 ConfirmFact(
                     localizedString("mobile.child_safety_fact_changes"),
                     localizedString(
@@ -423,7 +423,8 @@ private fun PostureSubject(subjectKeyId: String?, subjectIsOwner: Boolean, probe
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            subjectKeyId, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+            // The name, never the URN (the full id is the tag's value, for audit and tests).
+            ai.ciris.mobile.shared.ceg.personName(subjectKeyId), fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testable("txt_posture_subject", subjectKeyId),
         )

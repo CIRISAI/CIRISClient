@@ -56,7 +56,42 @@ object PersonNames {
         names.putAll(known)
     }
 
-    internal fun of(keyId: String): String? = names[keyId]
+    /**
+     * The owner's OWN federation ID and the name they gave it at setup. Kept
+     * apart from the contacts' names, which a fresh contacts list replaces.
+     * A 0.6 node holds no readable name for a person, so this device keeps
+     * the one its owner typed. A blank or URN-shaped name is not a name.
+     */
+    private val own = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    fun learnOwn(keyId: String, name: String) {
+        val n = name.trim()
+        if (keyId.isBlank() || n.isEmpty() || n.startsWith("urn:")) return
+        own[keyId] = n
+    }
+
+    /** `keyId\nname`, the form [learnOwn]'s pair is stored in; null when it is not one. */
+    fun ownStored(keyId: String, name: String): String = keyId + "\n" + name.trim()
+
+    fun learnOwnStored(stored: String?) {
+        val parts = stored?.split("\n", limit = 2) ?: return
+        if (parts.size == 2) learnOwn(parts[0], parts[1])
+    }
+
+    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId]
+
+    const val OWN_STORE_KEY = "own_fed_id_name"
+}
+
+/**
+ * A name the node gave that may be a key id in disguise (`root:urn:ietf:…`):
+ * the person's known name if it is one, else the short head. A plain name is
+ * returned as it is.
+ */
+fun friendlyName(raw: String): String {
+    val i = raw.indexOf("urn:")
+    if (i < 0) return raw
+    return personName(raw.substring(i))
 }
 
 /** The name to show for [keyId]: saved name or fedID if known, else [keyLabel]. */

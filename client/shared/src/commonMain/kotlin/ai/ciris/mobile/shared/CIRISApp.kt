@@ -378,6 +378,12 @@ fun CIRISApp(
     // to assume :8080 because nothing ever called `resolveFrom`. Absent means
     // the agent, deliberately — that is where every install predating the flag
     // serves.
+    // The owner's own name for their federation ID, kept on this device (PersonNames).
+    LaunchedEffect(Unit) {
+        ai.ciris.mobile.shared.ceg.PersonNames.learnOwnStored(
+            secureStorage.get(ai.ciris.mobile.shared.ceg.PersonNames.OWN_STORE_KEY).getOrNull(),
+        )
+    }
     LaunchedEffect(Unit) {
         val endpoint = syncBackendFromEnv(envFileUpdater, apiClient)
         PlatformLogger.i(TAG, "[BACKEND] serving on :${endpoint.port}${endpoint.healthPath}")

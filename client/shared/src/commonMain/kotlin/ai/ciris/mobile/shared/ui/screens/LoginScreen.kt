@@ -1092,7 +1092,7 @@ private fun ObserverBlockedRecoveryCard(
  */
 @Composable
 internal fun buildOwnerHintLine(ownerHint: ai.ciris.mobile.shared.models.OwnerHint): String {
-    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }
+    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyName(it) }
     val email = ownerHint.masked_email?.trim()?.takeIf { it.isNotEmpty() }
     val ownerString = when {
         name != null && email != null -> "$name ($email)"
