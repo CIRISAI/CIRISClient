@@ -1145,7 +1145,7 @@ class ContactsViewModel(
                 c.keyId.lowercase().contains(q) ||
                     (c.aliasOverride?.lowercase()?.contains(q) == true) ||
                     (c.notes?.lowercase()?.contains(q) == true) ||
-                    c.trust.wire.contains(q) ||
+                    (c.trust?.wire?.contains(q) == true) ||
                     (c.pubkeyEd25519Base64?.lowercase()?.contains(q) == true)
             }
         }

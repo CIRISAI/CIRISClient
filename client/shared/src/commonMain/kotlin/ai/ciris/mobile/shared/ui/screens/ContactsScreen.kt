@@ -885,7 +885,7 @@ private fun ContactRow(
     onDecline: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
-    val (glyph, tone) = contact.trust.reading()
+    val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
     val flags = buildList {
         if (invited) add(RowFlag(localizedString("mobile.contacts_chat_invited"), tag = PeopleTags.chatInvite(contact.keyId), tone = Tone.BRAND))
         // The de-admitted-but-still-consented arm. Said out loud rather than
@@ -964,11 +964,13 @@ private fun ContactRow(
 
 /** The canonical badge and the trust state as READING MATTER, not the wire token. */
 @Composable
-internal fun trustChips(canonical: Boolean, trust: PeerTrustState, tag: String? = null): List<ChipSpec> = buildList {
+internal fun trustChips(canonical: Boolean, trust: PeerTrustState?, tag: String? = null): List<ChipSpec> = buildList {
     if (canonical) add(ChipSpec(localizedString("mobile.contacts_badge_canonical"), tone = Tone.BRAND))
     // Tagged per row (`contacts_row_trust_<keyId>`, CSD-005) so the gate can
     // read a contact's trust state without opening the receipt.
-    add(ChipSpec(trustLabel(trust), tag = tag, tone = trust.reading().second))
+    // Only a state the node sent. A 0.6 contact row carries no trust, and
+    // "Key not decided" beside a working chat is a claim nobody made (#372).
+    if (trust != null) add(ChipSpec(trustLabel(trust), tag = tag, tone = trust.reading().second))
 }
 
 /**

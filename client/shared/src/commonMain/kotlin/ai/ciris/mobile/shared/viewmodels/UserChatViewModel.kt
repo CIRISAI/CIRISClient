@@ -933,10 +933,11 @@ internal const val SEND_RETRY_TRIES = 9
 
 /**
  * A refusal that means "not yet" rather than "no": the room's seat is still
- * being confirmed (`community.not_found`, 404 today and 409 after
- * CIRISServer#960). It carries a reason, so the node did refuse and nothing
- * was written. A 5xx with no reason is "not known" (see `sendNotKnown`) and is
- * never sent again by itself.
+ * being confirmed. Server 0.6.7 answers 409 `community.seating`
+ * (CIRISServer#960); 0.6.6 answers `community.not_found` on 404. Both carry a
+ * reason, so the node did refuse and nothing was written. A 5xx with no
+ * reason is "not known" (see `sendNotKnown`) and is never sent again by itself.
  */
 internal fun sendIsRetryable(e: NodeRefusal): Boolean =
-    e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409)
+    (e.reasonId == "community.seating" && e.statusCode == 409) ||
+        (e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409))

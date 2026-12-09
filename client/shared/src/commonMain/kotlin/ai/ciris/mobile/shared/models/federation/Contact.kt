@@ -33,7 +33,8 @@ data class Contact(
     @SerialName("pubkey_ml_dsa_65_base64")
     val pubkeyMlDsa65Base64: String? = null,
     val canonical: Boolean = false,
-    val trust: PeerTrustState = PeerTrustState.UNKNOWN,
+    /** Null when the node sent none: a 0.6 contact row has no `trust` member, and absent is not "undecided" (CIRISClient#372). */
+    val trust: PeerTrustState? = null,
     @SerialName("first_seen")
     val firstSeen: Instant? = null,
     val appearance: PeerAppearance? = null,
@@ -395,9 +396,14 @@ data class AddContactResponse(
     }
 }
 
-/** The saved name, else the fedID, else null — the caller falls back to the key (CIRISClient#373). */
+/**
+ * The saved name, else a fed ID a person can read, else null: the caller falls
+ * back to the short key (CIRISClient#373). `fed_id` is server 0.6.7's member and
+ * `identity` is 0.6.6's. On 0.6 either may itself be a key URN, and a URN is
+ * exactly what a name line must not show, so one is never returned as a name.
+ */
 fun Contact.knownName(): String? =
-    aliasOverride?.takeIf { it.isNotBlank() } ?: fedId?.takeIf { it.isNotBlank() }
+    listOf(aliasOverride, fedId, identity).firstOrNull { !it.isNullOrBlank() && !it.startsWith("urn:") }
 
 /** What this contact is called on screen. */
 fun Contact.displayName(): String = knownName() ?: ai.ciris.mobile.shared.ceg.keyLabel(keyId)
