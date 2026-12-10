@@ -276,6 +276,8 @@ assertions:
     says: "a file added on one device in the Just-me circle is listed on each other device, with nobody touching them"
     card: CSD-007
     context: {circle: self}
-    on_source: {until: "add = done and add_result = none", answers: {drive: [{rows: false}], add: [done]}}
+    # The source reads its list twice: empty when Files opens on a new ID, then listing the new file once the add
+    # is done (the screen re-reads after an add, FilesViewModel.addStream; CSD-007's add asks the drive on done).
+    on_source: {until: "add = done and add_result = none and has_rows", answers: {drive: [{rows: false}, {rows: true}], add: [done]}}
     on_each: {until: "has_rows", answers: {drive: [{rows: true}]}, wait_seconds: 600}
     agree_key: file_row                                # the row's key (its attestation id) is the same on every device

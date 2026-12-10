@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 514815 distinct states with this model; TLC
+   The Python explorer reaches 514813 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -110,7 +110,7 @@ Answer_meta ==
 
 Outcome_add ==
     /\ st.w_add = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_drive(Set_add_result_failed([st EXCEPT !.w_add = "failed"]))} \cup {[st EXCEPT !.w_add = "done"]} \cup {Set_add_result_refused([st EXCEPT !.w_add = "done"])})}
+    /\ st' \in {Norm(t) : t \in ({Ask_drive(Set_add_result_failed([st EXCEPT !.w_add = "failed"]))} \cup {Ask_drive([st EXCEPT !.w_add = "done"])} \cup {Set_add_result_refused([st EXCEPT !.w_add = "done"])})}
 
 Press_refresh ==
     /\ st.sheet = "none"

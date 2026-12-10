@@ -462,7 +462,7 @@ instances:
     primitive: StateBlock
     of: drive
     present: "on_screen and has_room"
-    was: {root: files_list, loading: files_loading, error: files_error, refused: files_error, empty: files_empty}
+    was: {root: files_list, loading: files_loading, error: files_error, refused: files_error, empty: files_empty, populated: files_list}
     states:
       idle:             "drive = idle"
       loading:          "drive = pending"
@@ -534,7 +534,7 @@ acts:
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: []
+        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}]
   - id: add_household
@@ -542,7 +542,7 @@ acts:
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: []
+        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}]
   - id: add_room
@@ -550,7 +550,7 @@ acts:
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: []
+        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}]
   # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
@@ -565,7 +565,7 @@ acts:
       - set: {choosing: false}
       - set: {add_result: none}
       - issue: add
-        on_ok: []
+        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}]
   # The Stop of the write in flight: present only while it is pending, one step (L13).

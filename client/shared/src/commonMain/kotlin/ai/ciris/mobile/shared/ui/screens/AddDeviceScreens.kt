@@ -521,14 +521,19 @@ fun ApproveDeviceCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            if (state.requests.isEmpty()) {
-                StateBlock(
-                    ListState.Empty(localizedString("mobile.approve_device_empty")),
-                    tag = AddDeviceTags.APPROVE_EMPTY,
-                    inline = true,
-                )
+            // The list's own state, valued as the card's StateBlock is (CSD-094 `device_requests`): an answered
+            // list is `empty` or `populated`. Only loading and error carried the root before, so a run could not
+            // tell an answered list from a stale one (found driving two desktop apps, 2026-12-10).
+            Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, if (state.requests.isEmpty()) "empty" else "populated")) {
+                if (state.requests.isEmpty()) {
+                    StateBlock(
+                        ListState.Empty(localizedString("mobile.approve_device_empty")),
+                        tag = AddDeviceTags.APPROVE_EMPTY,
+                        inline = true,
+                    )
+                }
+                state.requests.forEach { row -> RequestRow(row, state.shownSecsAgoAt(row, now), viewModel) }
             }
-            state.requests.forEach { row -> RequestRow(row, state.shownSecsAgoAt(row, now), viewModel) }
         }
 
         state.refusal?.let { r ->

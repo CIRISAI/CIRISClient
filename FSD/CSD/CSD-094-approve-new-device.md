@@ -164,7 +164,7 @@ those tags are CSD-093's. The tags:
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_identity_management_device_requests` (value: the state) | `approve_device_empty` only; none for loading, error, refused |
+| `state_identity_management_device_requests` (value: the state) | the same root: `loading`, `error`, then `empty` or `populated` once the list answered; `approve_device_empty` beside the empty sentence |
 | `card_identity_management_device_card` | `card_approve_device` |
 | `txt_identity_management_device_window` | `text_approve_device_window` (value `open` or `closed`) |
 | `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; no Stop accepting |

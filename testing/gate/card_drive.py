@@ -184,6 +184,28 @@ class DeviceDriver:
                 out.append(("absent", f"`{inst}` is no longer drawn here, and {match_tag(aliases, tags)} is"))
         return out
 
+    def _click_into_view(self, tag: str) -> None:
+        """Click; when the app refuses because the control is composed but off screen (below the fold, which is
+        where a step's secondary links and long forms put things), scroll toward it and try again. A person
+        scrolls too; the card says the control is there, not that it is above the fold. Bounded: after the
+        scrolls the last refusal is raised unchanged."""
+        last: Exception | None = None
+        for direction in (None, "down", "down", "down", "down", "up", "up", "up", "up", "up", "up", "up", "up"):
+            if direction is not None:
+                try:
+                    self.drv.scroll_to(tag, direction=direction)
+                except Exception:  # noqa: BLE001 — an app with no /scroll: the next click says why
+                    pass
+            try:
+                self.drv.click(tag)
+                return
+            except Exception as e:  # noqa: BLE001
+                last = e
+                if "off screen" not in str(e):
+                    raise
+        assert last is not None
+        raise last
+
     # ── one step ─────────────────────────────────────────────────────────────
 
     def do(self, step: cp.Step, values: dict | None = None) -> dict:
@@ -200,7 +222,7 @@ class DeviceDriver:
             if attach:
                 got.update(self.arm(step, attach))
             try:
-                self.drv.click(tag)
+                self._click_into_view(tag)
             except Exception as e:  # noqa: BLE001 — DriverError: the app refused the click
                 self._fail(step, f"{what}; the click on {tag} was refused: {e}")
         elif k == "edit":
