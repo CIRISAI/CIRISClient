@@ -11,8 +11,9 @@ Choice option, press this Action), the acts the app performs by itself, and the 
 Each step carries the tags it is pressed or seen by (derived from the card, with the card's `was:` tags as the
 names today's Kotlin may still draw) and what the card draws after it.
 
-WHERE IT COMES FROM. The card (through `check_csd5.Model` and `check_csd5.Explorer`, imported, never re-read) and
-the overlay `case_overlays/destinations/first_run.yaml`, which holds only what CSD/5 cannot say yet: the named destinations and
+WHERE IT COMES FROM. The card (through `check_csd5.Model` and `check_csd5.Explorer`, reached only through
+`csd_engine`, never re-read) and the destinations overlay (`destinations` in the harness configuration; here
+`case_overlays/destinations/first_run.yaml`), which holds only what CSD/5 cannot say yet: the named destinations and
 what the node must hold after each (CIRISConstitution#274), which acts the app performs by itself, the state in
 which a wizard hands off, and the answers a 0.6 node gives a read when the run says nothing else.
 
@@ -32,20 +33,13 @@ from __future__ import annotations
 
 import random
 import re
-import sys
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
-ROOT = Path(__file__).resolve().parents[2]
-for _p in (ROOT, ROOT / "packaging"):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
-
-import check_csd5 as csd5  # noqa: E402
-
-OVERLAY = ROOT / "testing/gate/case_overlays/destinations/first_run.yaml"
+from testing.gate import csd_engine as csd5
+from testing.gate import harness_config as hc
 
 READ_OK, READ_FAILED = "ok", "failed"
 W_DONE, W_REFUSED, W_FAILED = "done", "refused", "failed"
@@ -78,14 +72,16 @@ _ANSWERED = re.compile(r"^(\w+) answered \((.*)\)$")
 class CardGraph:
     """A card's Model and Explorer, with what the overlay says of its acts."""
 
-    def __init__(self, card_id: str, extra: dict | None = None, reg: dict | None = None):
+    def __init__(self, card_id: str, extra: dict | None = None, reg: dict | None = None,
+                 cfg: hc.HarnessConfig | None = None):
         extra = extra or {}
         self.id = card_id
-        hits = sorted(csd5.CARDS.glob(f"{card_id}-*.md"))
+        cfg = cfg or hc.current()
+        hits = cfg.card_files(card_id)
         if len(hits) != 1:
-            raise PlanError(f"{card_id}: expected one card file under FSD/CSD, found {len(hits)}")
+            raise PlanError(f"{card_id}: expected one card file under {cfg.cards}, found {len(hits)}")
         self.path = hits[0]
-        reg = reg or csd5.load_registry()
+        reg = reg or csd5.load_registry(cfg.registry)
         m, err = csd5.load_model(self.path, reg)
         if m is None:
             raise PlanError(f"{card_id}: the card does not load: {err}")
@@ -110,7 +106,7 @@ class CardGraph:
             if a not in self.by_id or self.by_id[a]["primitive"] != "Action":
                 raise PlanError(f"overlay: {card_id} `auto` names `{a}`, which is no Action of the card")
         self.leavers = {i["id"] for i in m.instances
-                        if any(csd5._has_leave(effs) for _, effs in m._effects(i))}
+                        if any(csd5.has_leave(effs) for _, effs in m._effects(i))}
         self._guards: dict = {}
         self.handoff_src = extra.get("hands_off_when")
         self.handoff = self.guard(self.handoff_src, "hands_off_when") if self.handoff_src else None
@@ -241,7 +237,7 @@ class CardGraph:
         for e in effs:
             nxt = []
             for oc, t in out:
-                if csd5._kind(e) == "issue" and e["issue"] not in m.flights:
+                if csd5.effect_kind(e) == "issue" and e["issue"] not in m.flights:
                     w = e["issue"]
                     branches = [(W_FAILED, e.get("on_fail") or [])]
                     branches.append((W_DONE, None))
@@ -269,7 +265,7 @@ class CardGraph:
             base = f"{self.m.prefix_of(inst)}_{self.m.surface}_{inst['id']}"
             out = [f"{base}.{option}"] if option else [t for _, t in self.m.tags(inst)]
             olds = [was] if isinstance(was, str) else list(was or []) if not isinstance(was, dict) else []
-            out += [o for o in olds if option is None or csd5._option_owns(o, option)]
+            out += [o for o in olds if option is None or csd5.option_owns(o, option)]
             return out
         if iid in self.drawn_by and not state:
             return list(self.drawn_by[iid])
@@ -325,8 +321,10 @@ class Overlay:
         return dict((self.doc.get("node") or {}).get(card_id) or {})
 
 
-def load_overlay(path: Path = OVERLAY) -> Overlay:
+def load_overlay(path: Path | None = None, cfg: hc.HarnessConfig | None = None) -> Overlay:
+    """The destinations overlay at `path`, else the configuration's `destinations`."""
     import yaml  # noqa: PLC0415 — check_csd5's own dependency
+    path = path or (cfg or hc.current()).need("destinations")
     if not path.exists():
         raise PlanError(f"no exits overlay at {path}")
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -361,14 +359,15 @@ def load_overlay(path: Path = OVERLAY) -> Overlay:
 class Journey:
     """The cards a first run walks: a wizard, and the chain it hands its answers to (`hands_off:`)."""
 
-    def __init__(self, overlay: Overlay | None = None, reg: dict | None = None):
-        self.ov = overlay or load_overlay()
-        self.reg = reg or csd5.load_registry()
+    def __init__(self, overlay: Overlay | None = None, reg: dict | None = None, cfg: hc.HarnessConfig | None = None):
+        self.cfg = cfg or hc.current()
+        self.ov = overlay or load_overlay(cfg=self.cfg)
+        self.reg = reg or csd5.load_registry(self.cfg.registry)
         self._graphs: dict[str, CardGraph] = {}
 
     def graph(self, card_id: str) -> CardGraph:
         if card_id not in self._graphs:
-            self._graphs[card_id] = CardGraph(card_id, self.ov.card_extra(card_id), self.reg)
+            self._graphs[card_id] = CardGraph(card_id, self.ov.card_extra(card_id), self.reg, self.cfg)
         return self._graphs[card_id]
 
     def handoff(self, wizard: str) -> tuple[str, dict, list[str]] | None:
@@ -907,9 +906,10 @@ class Reach:
     edges: int = 0
 
 
-def explore(g: CardGraph, starts: Iterable[tuple], visit=None, limit: int = csd5.MAX_STATES) -> Reach:
+def explore(g: CardGraph, starts: Iterable[tuple], visit=None, limit: int | None = None) -> Reach:
     """Breadth first over what a run can do (the app's acts first, every node answer allowed). `visit(s, edges)`
-    sees each state once with its allowed edges."""
+    sees each state once with its allowed edges. `limit` defaults to the explorer's own bound."""
+    limit = csd5.MAX_STATES if limit is None else limit
     parent: dict = {}
     queue = deque()
     for s in starts:
@@ -1119,9 +1119,9 @@ def case_hits(g: CardGraph, e: Edge, after: tuple) -> set[str]:
     return out
 
 
-def chain_cases(card: str, for_card: str, ctx: dict) -> list[str]:
+def chain_cases(card: str, for_card: str, ctx: dict, cases: Path | None = None) -> list[str]:
     import json  # noqa: PLC0415
-    doc = json.loads((ROOT / "packaging/csd5/cases.json").read_text(encoding="utf-8"))
+    doc = json.loads((cases or hc.current().need("cases")).read_text(encoding="utf-8"))
     out = []
     for c in doc["cases"]:
         if c["card"] == card and c.get("for_card", card) == for_card and (c.get("context") or {}) == (ctx or {}):
@@ -1149,7 +1149,7 @@ def cover(j: Journey, origin: str, ctx: dict, texts: dict) -> Cover:
     if ho is None:
         card, g = origin, j.graph(origin)
         starts = {g.start(ctx): ([], ctx)}
-        cases = chain_cases(card, card, ctx)
+        cases = chain_cases(card, card, ctx, j.cfg.need("cases"))
     else:
         card = ho[0]
         g = j.graph(card)
@@ -1157,7 +1157,7 @@ def cover(j: Journey, origin: str, ctx: dict, texts: dict) -> Cover:
         starts = {}
         for v, wpath in handed_valuations(j, origin, ctx).items():
             starts.setdefault(g.start({**cctx, **dict(v)}), (wpath, dict(v)))
-        cases = chain_cases(card, origin, cctx)
+        cases = chain_cases(card, origin, cctx, j.cfg.need("cases"))
     first: dict[str, tuple] = {}
 
     def visit(s, es):

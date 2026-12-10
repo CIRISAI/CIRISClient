@@ -52,3 +52,6 @@ localization/hard-cases/
 
 # Subagent worktrees — transient, and each is its own git repo
 .claude/worktrees/
+
+# card runner records (testing/gate/run_record.py)
+harness-records/

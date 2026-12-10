@@ -120,10 +120,10 @@ def parse_dial(doc: dict, path: Path | None = None, ov: cp.Overlay | None = None
             raise DialError(f"assert[{i}] {aname}: `from:` is a device and `to:` a list of the others")
         asserts.append({"name": aname, "from": src, "to": list(to)})
     _order(devs)          # a cycle is a dial error
-    from testing.gate.card_reach import PROVIDERS  # noqa: PLC0415
+    from testing.gate.card_reach import provider_names  # noqa: PLC0415
     reach = doc.get("reach", "canonical")
-    if reach not in PROVIDERS:
-        raise DialError(f"dial: `reach:` is one of {PROVIDERS}, not {reach!r}")
+    if reach not in provider_names():
+        raise DialError(f"dial: `reach:` is one of {provider_names()}, not {reach!r}")
     return Dial(name, {k: dict(v) for k, v in devs.items()}, asserts, dict(doc.get("texts") or {}), path, reach)
 
 
