@@ -8,6 +8,8 @@ the function that needs it, so registering costs nothing and a part the run neve
   navigator    nav_map.build + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
   failure      session_fixture.SessionUnavailable: what run_flows.sign_in and the five-platform legs catch
   node_reader  the engine's own (card_drive.HttpNodeReader): the CIRIS node's routes need nothing of this repo's
+  platform     platform_host.ClientPlatform: the five platform legs (bringup.py's plans, run_platform.walk) behind
+               the engine's platform port (ciris_harness.platform_leg), for the reusable workflow's platform job
   pins()       what `pin` means here for the reusable workflow's `resolve` (ciris_harness.resolve.host_pins): the
                server commit client/VENDORING.md §1 records, and this tree's own commit for the client
 """
@@ -43,8 +45,14 @@ def _failure() -> type:
     return SessionUnavailable
 
 
+def platform(name: str):
+    """The platform part: one leg of this repo's app (testing/gate/platform_host.py), imported when a leg asks."""
+    from testing.gate import platform_host  # noqa: PLC0415
+    return platform_host.factory(name)
+
+
 def register_host() -> ports.Host:
-    return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure())
+    return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform)
 
 
 def pins() -> dict:
