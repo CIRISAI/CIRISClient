@@ -168,6 +168,7 @@ jobs:
             testing/test_bringup.py testing/test_five_platform_workflow.py \
             testing/test_flows.py testing/test_csd_state_tags.py \
             testing/test_publish_ios_leg.py testing/test_harness_layering.py \
+            testing/test_platform_host.py testing/test_harness_caller.py \
             harness/tests -q
 
       - name: A published version must offer a universal wheel

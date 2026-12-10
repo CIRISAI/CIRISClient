@@ -318,6 +318,72 @@ def android_teardown(package: str, serial: str | None = None,
     )
 
 
+#: The emulator the five-platform gate has run since run 48472153659: the FULL image, not ATD. The ATD image was
+#: added to fight a 424 s boot whose real cause was KVM (the harness's "Enable KVM" step); on ATD the app never
+#: started at all, so the image is a variable removed before reading anything else into a red leg.
+ANDROID_IMAGE = "system-images;android-30;default;x86_64"
+ANDROID_AVD = "ciris_qa"
+ANDROID_PROFILE = "pixel_2"
+
+
+def _android_sdk() -> Path:
+    for var in ("ANDROID_SDK_ROOT", "ANDROID_HOME"):
+        if os.environ.get(var):
+            return Path(os.environ[var])
+    return Path("/usr/local/lib/android/sdk")
+
+
+def android_emulator_plan(serial: str | None = None, image: str = ANDROID_IMAGE, avd: str = ANDROID_AVD,
+                          sdk: Path | None = None, avd_home: Path | None = None) -> Plan:
+    """Boot an emulator on this runner, the harness's `boot` step for the Android leg.
+
+    reactivecircus/android-emulator-runner did this as one opaque action whose `script:` was the whole leg, so the
+    harness's port could not own the order or the limits inside it. These are the steps it took, with the options
+    the five-platform workflow gave it (a pixel_2, two cores, 4 GB, swiftshader, no window, no audio, no boot
+    animation, no snapshot saved, no back camera).
+
+    THE AVD HOME IS PINNED for both avdmanager and the emulator. avdmanager writes to $ANDROID_AVD_HOME, else
+    $ANDROID_SDK_HOME/.android/avd, else ~/.android/avd, and the emulator resolves that list independently; left to
+    inference they disagreed in CIRISAgent's gate, so creation said success and `-list-avds` came back empty.
+
+    BOOTED IS `sys.boot_completed`, not `wait-for-device`: adb answers while system_server is still starting, and
+    an install then fails for a reason that reads like the APK's.
+    """
+    sdk = Path(sdk) if sdk else _android_sdk()
+    tools = sdk / "cmdline-tools" / "latest" / "bin"
+    env = {"ANDROID_AVD_HOME": str(avd_home or Path.home() / ".android" / "avd")}
+    adb = _adb(serial)
+    return Plan(
+        platform="android",
+        steps=[
+            # Licences are a prompt, and a prompt with no answer is a hang. `$0` is the tool: no value is spliced.
+            Step("accept-licenses", ["bash", "-c", 'yes | "$0" --licenses > /dev/null 2>&1 || true',
+                                     str(tools / "sdkmanager")], optional=True),
+            Step("install-image", [str(tools / "sdkmanager"), "platform-tools", "emulator", image]),
+            Step("create-avd", ["bash", "-c", 'mkdir -p "$ANDROID_AVD_HOME" && echo no | "$0" create avd -n "$1" '
+                                              '-k "$2" -d "$3" --force',
+                                str(tools / "avdmanager"), avd, image, ANDROID_PROFILE], env=env),
+            Step("start-emulator", [str(sdk / "emulator" / "emulator"), "-avd", avd, "-no-snapshot-save",
+                                    "-no-window", "-gpu", "swiftshader_indirect", "-noaudio", "-no-boot-anim",
+                                    "-camera-back", "none", "-cores", "2", "-memory", "4096"],
+                 env=env, background=True),
+            Step("wait-for-device", adb + ["wait-for-device"]),
+            Step("await-boot", adb + ["shell", "for i in $(seq 1 300); do "
+                                               "[ \"$(getprop sys.boot_completed)\" = 1 ] && exit 0; sleep 2; done; "
+                                               "echo 'not booted after 600s'; exit 1"]),
+            # disable-animations: true, as the action had it. A transition still running is a tap on nothing.
+            Step("no-animations", adb + ["shell", "settings put global window_animation_scale 0; "
+                                                  "settings put global transition_animation_scale 0; "
+                                                  "settings put global animator_duration_scale 0"], optional=True),
+        ],
+    )
+
+
+def ios_boot_plan(udid: str = "booted") -> Plan:
+    """The simulator's `boot` step on its own: the first two steps of [ios_simulator_plan]."""
+    return Plan(platform="ios", steps=ios_simulator_plan(Path("."), "", udid).steps[:2])
+
+
 def node_claim_pin(node_url: str, timeout: float = 30.0, poll: float = 1.0) -> str | None:
     """The one-time claim PIN of the node at `node_url`, read from the file the
     node itself declares (`GET /v1/setup/status` -> `claim_pin_file`, the same

@@ -1,0 +1,20 @@
+# CIRISAgent tools/qa_runner/harness_runs/five_platform_modular.yaml: the modular QA runner against the backend each
+# platform's app brought up (five-platform-modular-qa.yml). `{llm_args*}` and `{incidents_log}` are leg.vars the
+# agent's PlatformHost sets at launch (five-platform-modular-caller.yml lists its methods).
+harness_run: 1
+run: five_platform_modular
+says: "the agent's API modules against the backend each of five platforms brought up, through its real UI setup"
+components: {agent: "build:.", client: pin, server: pin}
+duration_minutes: 45
+suites:
+  setup:
+    says: "the wizard through the real UI, as a user brings the backend up; a card first run once CIRISClient#390 lands"
+    legs: all
+    cmd: "{python} -m tools.qa_runner.modules.web_ui desktop-setup --platform {kind} --username qaadmin --password qa_test_password_12345 {llm_args*} --screenshot-on-success {evidence}/setup.png -v"
+    timeout_minutes: 15
+  modular:
+    says: "the modules named by `target`, against :8080, the incidents gate closed (a missing log fails)"
+    legs: all
+    needs: [setup]
+    cmd: "{python} -m tools.qa_runner {target*} --no-auto-start --port 8080 --username qaadmin --password qa_test_password_12345 --incidents-log {incidents_log} --proceed-anyway --json --report-dir {evidence}/qa -v"
+    timeout_minutes: 40

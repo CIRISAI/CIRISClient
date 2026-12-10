@@ -1,0 +1,72 @@
+# CIRISAgent: .github/workflows/five-platform-modular-qa.yml, as a caller of the harness (H11; requirements §1.2).
+#
+# What it replaces: per platform, the agent's app brought up on its runner (the same bring-up as its live gate), the
+# wizard completed through the real UI (`web_ui desktop-setup`), then `python -m tools.qa_runner $MODULES
+# --no-auto-start` against the backend that platform brought up, with the incidents log handed over and the gate
+# failing closed. In the harness: the platform job's legs (the agent's PlatformHost does the bring-up), mode `suite`,
+# and the run spec examples/agent/five_platform_modular.yaml declares `setup` and `modular` (which `needs: [setup]`).
+# The module list is `target` (`{target*}` in the suite, one argument per module). Its manifest names
+# tools/qa_runner/harness_legs.yaml (examples/agent/legs/harness_legs.yaml) as `platform_legs`.
+#
+# NOT WIRED IN CIRISAgent: none of what follows exists there yet. What its host adapter
+# (tools/qa_runner/harness_adapters.py, registering `platform=`) would have to implement, method by method, from
+# what five-platform-modular-qa.yml does today:
+#
+#   boot(leg, t)      desktop: Xvfb on Linux ("Start a virtual display"). android: the SDK's emulator and system
+#                     image with ANDROID_AVD_HOME pinned, the AVD PROVEN by `-list-avds` ("Install the Android
+#                     emulator + system image"), booted to sys.boot_completed. ios: the simulator the hook built the
+#                     app for, `bootstatus -b`.
+#   install(leg, t)   desktop: the agent wheel built and installed with the client uber-jar vendored into
+#                     ciris_engine/desktop_app/ ("Vendor the CIRIS Desktop UberJar", "Build and install the wheel";
+#                     the preview client wheel on top, --no-deps, when `client` is a preview). android: the APK with
+#                     the fetched client .aar, `adb install`. ios: `simctl install` of the app the hook built with
+#                     apps/ios/scripts/rebuild_and_deploy.sh --quick --no-launch.
+#   node(leg, t)      the agent's app EMBEDS its backend (the agent and its ciris-server) on every platform, so no
+#                     node is started here: set leg.node_url to http://127.0.0.1:8080 and pass leg.node_env (the
+#                     identity TTL) into the app at launch. Android cannot take an environment through `am start`:
+#                     the TTL needs a system property or a sentinel, as the client's run kind does
+#                     (debug.ciris.trace_run_kind); until then that is StepUnimplemented on Android.
+#   launch(leg, t)    the app in test mode (CIRIS_TEST_MODE, CIRIS_TESTING_MODE; SIMCTL_CHILD_* on iOS; the sentinel
+#                     or property on Android); `adb forward tcp:8080 tcp:8080` and the test port on Android; set
+#                     leg.test_url, leg.vars["incidents_log"] (desktop $CIRIS_HOME/logs/incidents_latest.log;
+#                     Android a host file mirrored every 3 s by `run-as ai.ciris.mobile.debug cat`, the mirror started
+#                     here; iOS the app container's) and leg.vars["llm_args"] (--mock-llm, or the live provider's
+#                     flags from `{model}`; the key read from the environment, not put on the command line).
+#   health(leg, t)    the test server answers, then GET :8080/v1/system/health (the workflow's 60 x 2 s loop).
+#   entry(leg, t)     the app on its first-run screen (Setup), or Login for a home that has an owner.
+#   teardown(leg, t)  free 8080 9091 8091 4242 4243 (tools/dev/free_ports.py: "a listener from the previous platform
+#                     survived teardown"), stop the Android mirror, remove the forwards, copy $CIRIS_HOME/logs, the
+#                     emulator log and the cmdlogs into leg.evidence, and run tools/dev/diagnose_gate_failure.py.
+#
+# What the harness does NOT replace here: the `ios-bundle` job (refresh-ios-substrate.yml, a reusable workflow of
+# the agent's own, called with `secrets: inherit`, which the harness never does); the iOS leg's hook fetches the
+# substrate itself instead (the workflow's own fallback). The gallery job stays the agent's (its chat-<platform>.json
+# shape), reading the harness's evidence artifacts. The incidents gate stays inside the qa_runner (H6 decides).
+#
+# Pairing: the agent ran linux+android and macos+ios on one runner each; the harness runs one leg per runner, so
+# five runners instead of three, and two macOS runners instead of one (resolve's matrix, requirements §2.4 item 5).
+name: five-platform-modular-qa (harness)
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:          {type: string,  default: all, description: "linux macos windows android ios, or all"}
+      modules:            {type: string,  default: "auth agent system memory audit tools guidance telemetry extended_api"}
+      use_live_key:       {type: boolean, default: true, description: "the real OPENROUTER_API_KEY (off = mock LLM)"}
+      client_preview_tag: {type: string,  default: "", description: "a CIRISClient prerelease tag; empty = the pin"}
+      server_preview_tag: {type: string,  default: "", description: "a CIRISServer prerelease (test-X.Y.Z-<8 hex>); empty = the pin"}
+jobs:
+  modular:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    permissions: {contents: read}
+    with:
+      spec: five_platform_modular
+      mode: suite
+      target: ${{ inputs.modules }}
+      platforms: ${{ inputs.platforms }}
+      agent: build:${{ github.sha }}
+      client: ${{ inputs.client_preview_tag && format('preview-{0}', inputs.client_preview_tag) || 'pin' }}
+      server: ${{ inputs.server_preview_tag || 'pin' }}
+      model: ${{ inputs.use_live_key && 'openrouter:qwen/qwen3.6-35b-a3b' || 'mock' }}
+      duration_minutes: 45
+    secrets:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

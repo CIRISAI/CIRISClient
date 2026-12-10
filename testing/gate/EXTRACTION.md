@@ -38,9 +38,11 @@ with nothing installed, and an older `ciris-harness` in the interpreter cannot s
 | `capped` | the cap on the time a mesh is held, the mesh clock and watchdog, the identity TTL, the job literal (H18) |
 | `resolve`, `mesh`, `teardown`, `verdict` | the bodies of the reusable workflow's jobs (H3) |
 | `stills` | stills at named moments through the `Screen` seam, with a manifest beside the record (H20) |
+| `platform_leg` | the platform port and the `platform` job's body (H11): a host's `PlatformHost` driven in the engine's order and limits (section 10) |
+| `fetch_retry` | `retry-on-fetch`, lifted from `packaging/gradle_retry.sh`: a build retried only on a fetch failure |
 
 The console entry is `ciris-harness` (`python -m ciris_harness`): the card runner's commands, plus `resolve`,
-`components`, `mesh`, `teardown` and `verdict`.
+`components`, `mesh`, `teardown`, `verdict`, `platform` and `retry-on-fetch`.
 `testing/test_harness_layering.py` keeps the package liftable. It reads every import in the package with `ast`,
 including imports inside functions, and fails on anything that is not the standard library, PyYAML or another
 module on the list, on a relative import and on any use of `sys.path`; it fails when the package and the list
@@ -66,7 +68,8 @@ CIRISHarness they need a pinned copy of the cards as a fixture (section 5).
 - **This repo's adapters**, `testing/gate/host_adapters.py`. This is the only module that imports
   `testing.driver.TestAutomationServer`, `nav_map`, `run_flows`, `flow_helper` and `session_fixture` for the
   engine. The manifest names it (`"adapters": "testing.gate.host_adapters"`). The engine imports it by that name the
-  first time it needs a host part, and calls `register_host()`.
+  first time it needs a host part, and calls `register_host()`. Its `platform` part is
+  `testing/gate/platform_host.py`, this repo's five legs behind the engine's platform port (section 10).
 - **The rest of the QA runner**: `run_flows.py`, `flow_spec.py`, `session_fixture.py`, `testing/driver.py`,
   `nav_map.py`, the flows. They drive this repo's app.
 - **`case_flows.py`** stays for now. It takes its paths from the configuration and reaches the gate only through
@@ -265,14 +268,14 @@ environment from the mesh time left when it starts, plus teardown and a margin (
 teardown (15); a test holds the jobs to it. One mesh per repository: a per-repository, queued concurrency group at
 the workflow level (on a matrix job, a group would have the third pending leg cancel the second).
 
-**What runs, and what reports `unimplemented` by name.** Resolve, the gate and the verdict run. The `mesh` job needs
-the native provider (H7) and the `platform` job the platform lift (H11); until then each writes an `unimplemented`
-record naming the item, and the verdict is at best `unimplemented`. An input that asks for what the engine cannot
+**What runs, and what reports `unimplemented` by name.** Resolve, the gate and the verdict run, and the `platform`
+job brings each leg up through the consumer's adapter (section 10). The `mesh` job needs the native provider (H7);
+until then it writes an `unimplemented` record naming the item, and the verdict is at best `unimplemented`. An input that asks for what the engine cannot
 do yet (attest, clips, faults, A/B, lanes, a topology, known red) is named `unimplemented` in `resolve`, as is an
 `edge:` rev (it needs the server built with a Cargo `[patch]`, H14). A display name (`devices[].display_name`) is
 validated and recorded, and `unimplemented` in the app until the client has a test-mode switch for it; the test
-label on the network is unchanged. This repo's five-platform workflow is not yet a caller
-(`harness/examples/client/harness-caller.yml` is what it becomes), because its legs need H11.
+label on the network is unchanged. This repo's first caller is `.github/workflows/harness-five-platform.yml`
+(section 10); `five-platform-live-qa.yml` stays the gate until that caller has been proven in CI.
 
 ## 9. What only a live run can show
 
@@ -281,3 +284,65 @@ stub. None of it shows that a real node answers a binding's route with the shape
 platforms' automation servers satisfy `Screen` in every method a run uses, or that a record cut on one leg replays
 on another. A real two-node `add_device` with `api_device`, and a five-platform leg writing a record and replaying it,
 are the first live runs to make.
+
+## 10. The platform legs (H11), and this repo as the first caller
+
+**The port.** `ciris_harness.platform_leg` defines `PlatformHost`: `boot`, `install`, `node`, `launch`, `health`,
+`entry`, `teardown`, each `(leg, timeout_s) -> str`, raising to fail and `StepUnimplemented` for what a host cannot
+do yet. The engine owns the order and the invariants bringup.py learned (installed before forwarded, the node before
+the app), each step's limit per kind (`LIMITS_S`; an emulator boot 20 min, a desktop 2), the mesh clock from the
+`node` step (bring-up does not count; the node gets `CIRIS_NODE_IDENTITY_TTL_S`, and a watchdog tears down at the
+deadline), teardown whatever happened, a record after every step and a board line. Then the mode: `run` is the
+engine's card first run to the target (`ciris-harness run <target> --test-url ...`), then the run spec's suites
+whose `legs` name the platform; `suite` is the suites alone. A suite is an argv with the leg's `{placeholders}`,
+never a shell line. Any other mode, and `run` with a model other than mock, is `unimplemented` by name.
+
+**This repo's adapter** is `testing/gate/platform_host.py` (`ClientPlatform`), registered by `host_adapters.py`. It is
+bringup.py's plans (plus the emulator boot as a plan, `android_emulator_plan`, replacing
+reactivecircus/android-emulator-runner whose `script:` was the whole leg) and `run_platform.walk` as the `entry`
+step. The manifest names `testing/gate/harness_legs.yaml` (the build per platform) and `testing/gate/harness_runs/`
+(`five_platform.yaml`: the `flows` suite). `.github/actions/harness-platform` is the setup hook (apt, the agent
+checkout and Chaquopy's Python for Android, `ios-sim-app` for iOS).
+
+**The caller** is `.github/workflows/harness-five-platform.yml`, dispatch only, `uses: ./.github/workflows/harness.yml`.
+That file is a generated copy of `harness/.github/workflows/harness.yml`, because a reusable workflow must sit in
+`.github/workflows/`; `packaging/check_harness_copy.py` fails on any drift (`--write` regenerates), and
+`testing/test_harness_caller.py` runs it and a planted drift. Delete the copy and its check when CIRISHarness is
+public.
+
+**What the caller covers of five-platform-live-qa.yml, and what it does not yet.**
+
+| old step or job | the caller | what it needs, when not covered |
+|---|---|---|
+| `server` job: one server version for every leg | covered by `resolve` (components, `server: pin` or the input); each leg reads `HARNESS_COMPONENTS` | |
+| `server` job: one agent version (with AI) | not covered | the `ai` job (requirements §2.4 item 6) |
+| CIRISAgent checkout, apt `xvfb xauth nasm`, Python 3.10 for Chaquopy, the §2 wheels rehydrated, a candidate server's Android wheels | covered by the hook | |
+| setup-java 17, PyYAML | covered (the declaration's `java`; the harness's own dependency) | |
+| the node binary downloaded per platform | covered (`ClientPlatform.install`, `gh release download` of the run's tag) | |
+| Build the candidate through `gradle_retry.sh` | covered (the declared build through `retry-on-fetch`) | the Android leg no longer builds the desktop jar; only the call check's peer used it |
+| Resolve the artifacts (`candidate_artifacts`) | covered (`install`) | |
+| Start the node (`ciris-node`: ports free, `--home`, `--bootstrap none`, `laptop`, TTL, `/health`, mesh guard) | covered (`ClientPlatform.node`); the TTL now comes from the mesh clock, not the fixed 10800 s | |
+| the smoke walk (`/health`, UI composed, entry screen, `/state`, `/undrivable`, ghosts, screenshot) | covered (`health`, and `entry` runs `run_platform.walk`) | |
+| the first session (`first_run: card` / `card-lenient`) | covered (the engine's first run to `new_id`, `--lenient` from `strictness`) | `first_run: script` (session_fixture) is not offered |
+| the CSD flows (`--flows testing/flows`) | covered (suite `flows`: `run_flows` against the same app, reusing the session) | `candidate_version` (`--client-version`) has no input; it needs a spec value or a placeholder |
+| the two-node fixture (`fixture: two_node` flows, `--node-binary`, the peer torn down under `always()`) | covered in part: the flows suite passes the leg's server binary and a peer work dir, and the leg's teardown runs `two_node down` | the peer's `peer.log` and `values.json` sit in the work dir, which is not uploaded; moving them needs `--peer-work` under `evidence/` without the peer's home |
+| "Was the node seeded" and a fresh node for Android | not needed: every leg is its own runner with its own node | |
+| Enable KVM; the emulator (35 min bound); `adb logcat -d` | covered (the job's KVM step; `boot` under the engine's 20 min limit inside a 100 min step; logcat in teardown) | |
+| call-video (`--call-video`, the second desktop client, CSD-134) | not covered | a suite that drives `call_video.run` without `run_platform`'s argparse namespace, and a peer jar on the mobile legs |
+| optional-skips ratchet (per leg, and over all legs in the gallery job) | not covered | a suite with `needs: [flows]` that judges `flows.json`; `optional_skips` reads run_platform's report shape today |
+| iOS logs: os_log, the app's Documents logs, `kotlin_crash.log`, DiagnosticReports | covered in part (`teardown` copies them into the evidence) | the identity-dir listing, the `.ips` frame summary in the log, `MANIFEST.txt` and `substrate.lock.json` |
+| `ios_agent_ref` | not covered (the hook builds against the agent's default branch) | a spec value read by the hook |
+| `linux-ai`, `windows-ai`, `ios-ai` (with AI, the release gate) | not covered: `model` other than mock makes the card first run `unimplemented` | the agent installed (`ciris-agent` action), the key handling (`LlmChoice`, the secret scan before upload), the with-AI wizard in the card runner |
+| the screenshot gallery (`build_qa_gallery`) | not covered | a verdict-side step over `harness-evidence-platform-*`; the gallery reads run_platform's `reports/<leg>.json` |
+| board line per leg | covered (the engine's; with the server version and mesh seconds) | the optional-skip count and the embedded node version are not on it |
+| three runners for five targets (linux+android, macos+ios) | not kept: one runner per leg (two macOS runners) | pairing in `resolve`'s matrix |
+| nightly `schedule`; `concurrency` per ref, cancel in progress | not kept on purpose: dispatch only until proven; the harness queues one run per repository | |
+
+**What only a real CI run can show.** That the hook's `uses: ./.github/actions/...` resolves from inside the called
+workflow; that the emulator boots under the plan, within 20 minutes, without reactivecircus; that the iOS app the
+hook built launches from `CIRIS_IOS_APP` and its embedded node takes the TTL through `SIMCTL_CHILD_`; that
+`cmd.exe /c gradlew.bat` builds on the Windows runner; that a node started by `ClientPlatform.node` is torn down by
+the engine's process-group teardown; that the flows suite finds the session the card first run made; that a step's
+`timeout-minutes` leaves the `always()` steps time to upload. The `resolve`, `gate` and `verdict` jobs install
+`ciris-harness` from CIRISHarness@v0.1.0, which does not exist yet, so a dispatch of the caller is red at `resolve`
+until those jobs install the consumer's own `harness/` as the `platform` job does, or the release exists.

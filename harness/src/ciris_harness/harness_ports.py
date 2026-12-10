@@ -12,6 +12,8 @@ The engine (harness_config.ENGINE_MODULES) never imports a host module. It asks 
                  device that is a bare HTTP API (`api_device.ApiDevice`) are all executors.
   Rendezvous     the coordinator's mailbox to remote workers (`card_coordinator.*Rendezvous`).
   ReachProvider  how a dial's nodes are started so that they reach each other (`card_reach`).
+  PlatformHost   one app brought up on one runner: boot, install, node, launch, health, entry, teardown, in the
+                 engine's order and limits (`platform_leg`). This repo's is `testing/gate/platform_host.py`.
 
 A host registers its implementations with `register(...)`, from the module its manifest names as `adapters`
 (this repo's is `testing/gate/host_adapters.py`). `host()` imports that module by name the first time it is asked,
@@ -102,6 +104,8 @@ class Host:
     node_reader: Optional[NodeReader] = None
     #: (device, Screen, path) -> bool: a still of a device whose Screen has no `screenshot` (stills.py)
     still: Optional[Callable[[str, Any, str], bool]] = None
+    #: platform name -> a platform_leg.PlatformHost (the platform job's bring-up, H11)
+    platform: Optional[Callable[[str], Any]] = None
 
 
 _HOST: Optional[Host] = None
@@ -111,7 +115,7 @@ _LOADED_FOR: Optional[str] = None
 def register(name: str, **parts) -> Host:
     """A host's adapters module calls this once. Unknown parts are refused by name."""
     global _HOST
-    unknown = set(parts) - {"screen", "navigator", "failure", "node_reader", "still"}
+    unknown = set(parts) - {"screen", "navigator", "failure", "node_reader", "still", "platform"}
     if unknown:
         raise hc.HarnessError(f"harness_ports.register: unknown part(s) {sorted(unknown)}")
     _HOST = Host(name=name, **parts)

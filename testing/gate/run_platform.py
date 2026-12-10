@@ -86,6 +86,12 @@ class Report:
         self.steps.append(StepResult(name, ok, detail, shot))
 
 
+#: Where the app may land once it reaches its node (`walk`'s entry check, and the harness's `entry` step through
+#: platform_host.py): Setup for a node with no owner yet, Login for one with, and Interact / Contacts / ManageNodes
+#: for a session that survived a previous pass.
+ENTRY_SCREENS = frozenset({"Login", "Setup", "Interact", "Contacts", "ManageNodes"})
+
+
 def run_flows_first_run_mode() -> str:
     """run_flows.first_run_mode, imported where it is used: run_flows is heavy and a walk-only leg skips it."""
     from testing.gate import run_flows  # noqa: PLC0415
@@ -220,7 +226,7 @@ def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
     # it instead of booting an embedded runtime, and this is the check that
     # says so. Setup is accepted for a node with no owner yet; Interact /
     # Contacts / ManageNodes for a session that survived a previous pass.
-    entry = {"Login", "Setup", "Interact", "Contacts", "ManageNodes"}
+    entry = ENTRY_SCREENS
     started = time.monotonic()
     landed = ""
     while time.monotonic() - started < args_timeout:

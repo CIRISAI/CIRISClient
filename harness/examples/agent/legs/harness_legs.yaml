@@ -1,0 +1,13 @@
+# CIRISAgent tools/qa_runner/harness_legs.yaml (manifest member `platform_legs`): the build per platform. One argv
+# each, so the agent's several build commands per platform (build the wheel, install it, vendor the client
+# uber-jar, put a preview client on top) become one script of its own, tools/dev/harness_build.py, which does not
+# exist yet. The hook (.github/actions/harness-platform in CIRISAgent) does what only an Action can: Xvfb, the
+# Python 3.10 Chaquopy wants, the client .aar and xcframeworks fetched, the iOS app built and deployed.
+harness_legs: 1
+java: "17"
+legs:
+  linux:   {build: "python3 tools/dev/harness_build.py desktop"}
+  macos:   {build: "python3 tools/dev/harness_build.py desktop"}
+  windows: {build: "python tools/dev/harness_build.py desktop"}
+  android: {build: "python3 tools/dev/harness_build.py android", limits: {boot: 1200}}
+  ios:     {build: null, why: "the hook builds and deploys the app (apps/ios/scripts/rebuild_and_deploy.sh --quick --no-launch)"}

@@ -54,6 +54,8 @@ ENGINE_MODULES = (
     "teardown",           # the `if: always()` teardown: sign out, stop process groups, delete homes
     "verdict",            # the `verdict` job: merge records into one of the four statuses
     "stills",             # stills at named moments, through the Screen seam, with a manifest beside the record
+    "platform_leg",       # the platform port: one app up on one runner, in the engine's order and limits (H11)
+    "fetch_retry",        # retry-on-fetch: a build retried only when it failed to fetch (packaging/gradle_retry.sh)
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"
@@ -90,6 +92,7 @@ MEMBERS: dict[str, str] = {
     "formal": "dir",              # generated TLA+ modules
     "csd4_catalog": "dir",        # the CSD/4 topology catalogue
     "csd4_requirements": "file",  # the CSD/4 requirements
+    "platform_legs": "file",      # the platform legs: per platform, the build command and limits (platform_leg.py)
 }
 #: Members a manifest of each version knows.
 V1_MEMBERS = ("host", "cards", "registry", "card_model", "overlays", "destinations", "cases", "dials", "source_root",
@@ -131,6 +134,7 @@ class HarnessConfig:
     formal: Path | None = None
     csd4_catalog: Path | None = None
     csd4_requirements: Path | None = None
+    platform_legs: Path | None = None
     manifest: Path | None = None
     #: the manifest version the configuration was read as (the current one when there is no manifest)
     version: int = MANIFEST_VERSION
