@@ -44,7 +44,7 @@
     "csd_056_billing_without_google": 0
   },
   "macos": {
-    "csd_005_people": 1,
+    "csd_005_people": 0,
     "csd_006_receipt": 0,
     "csd_008_notes_to_self": 0,
     "csd_037_sign_out_from_my_things": 0,
@@ -56,7 +56,7 @@
     "people": 0
   },
   "windows": {
-    "csd_005_people": 1,
+    "csd_005_people": 0,
     "csd_006_receipt": 0,
     "csd_008_notes_to_self": 0,
     "csd_037_sign_out_from_my_things": 0,
