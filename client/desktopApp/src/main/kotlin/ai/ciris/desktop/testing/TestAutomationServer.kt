@@ -340,6 +340,10 @@ class TestAutomationServer(
                             when {
                                 t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
                                     !TestAutomation.hasClickHandler(t)
+                                // A Field's slot (`input_x__reveal`, Show/Hide) is driven by a click. The same rule
+                                // as the shared handler (TestAutomationHandler.handleUndrivable), kept in step by hand.
+                                t.startsWith("input_") && t.contains("__") ->
+                                    !TestAutomation.hasClickHandler(t) && !TestAutomation.hasInputSink(t)
                                 t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
                                     !TestAutomation.hasInputSink(t)
                                 else -> false

@@ -98,7 +98,10 @@ class ClientSetupNode(
     private fun need(): CIRISApiClient =
         client ?: throw IllegalStateException("Local node unavailable: API client does not support it")
 
-    private val node = CIRISApiClient.LOCAL_NODE_URL
+    // Read at each call, never captured: the app sets the local node's URL after this object exists (Android
+    // resolves it from the bring-up), and a captured copy sent the first-run mint to :8080 on the emulator
+    // while every other write went to :4243 (five-platform run 48569107904).
+    private val node: String get() = CIRISApiClient.LOCAL_NODE_URL
 
     private var anchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null
 
