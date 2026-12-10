@@ -241,9 +241,48 @@ runs:
           $ok || { echo "::error::not every simulator native is present and simulator-built — see MANIFEST.txt"; exit 1; }
 
 
+      # THE SIMULATOR SLICE ONLY, AND NOT TWICE FOR THE SAME SOURCES. The Xcode project links exactly one thing,
+      # shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework (its "Link the correct shared.framework"
+      # phase and FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]). This step used to build the whole debug
+      # XCFramework (device, x86_64 and simulator slices) on every run: 41 minutes of run 48617347980's leg, for one
+      # slice, rebuilt even when only testing/ had changed. Now: the actions cache by the same inputs publish.yml
+      # keys its framework on; then the `xcframework-prebuilt` release, under `shared-simdebug-<key>.framework.zip`,
+      # which a Mac writes with packaging/build_sim_framework_local.sh (`packaging/xcframework_key.py` is the key
+      # on both sides); then the one link task.
+      - name: Simulator framework cache
+        id: simfw-cache
+        uses: actions/cache@v4
+        with:
+          path: client/shared/build/bin/iosSimulatorArm64/debugFramework
+          key: simfw-debug-${{ runner.os }}-${{ hashFiles('client/shared/src/commonMain/**', 'client/shared/src/iosMain/**', 'client/shared/src/iosArm64Main/**', 'client/shared/src/iosSimulatorArm64Main/**', 'client/generated-api/src/**', 'client/shared/src/nativeInterop/**', 'client/shared/build.gradle.kts', 'client/generated-api/build.gradle.kts', 'client/build.gradle.kts', 'client/gradle.properties', 'VERSION', 'packaging/aom/build_libaom.sh', 'packaging/aom/aomedia-release-key.asc') }}
+
+      - name: Prebuilt simulator framework
+        id: simfw-prebuilt
+        if: steps.simfw-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          key=$(python3 packaging/xcframework_key.py)
+          asset="shared-simdebug-${key}.framework.zip"
+          dest=client/shared/build/bin/iosSimulatorArm64/debugFramework
+          if gh release download xcframework-prebuilt --pattern "$asset" --dir "$RUNNER_TEMP/simfw" 2>/dev/null \
+             && mkdir -p "$dest" && unzip -q "$RUNNER_TEMP/simfw/$asset" -d "$dest" \
+             && [ -f "$dest/shared.framework/shared" ]; then
+            echo "restored $asset; skipping the link"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "$dest"
+            echo "no prebuilt $asset; linking"
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build the simulator app
         id: build
         shell: bash
+        env:
+          SIMFW_HIT: ${{ steps.simfw-cache.outputs.cache-hit == 'true' || steps.simfw-prebuilt.outputs.hit == 'true' }}
         run: |
           set -euo pipefail
           # THE TASK NAME, AND THE DIRECTORY, BOTH WRONG — AND THE SECOND HID THE FIRST.
@@ -263,7 +302,14 @@ runs:
           #
           # A subshell cannot leak a directory no matter how the command inside
           # it ends.
-          ( cd client && ./gradlew :shared:assembleSharedDebugXCFramework --console=plain )
+          if [ "$SIMFW_HIT" = "true" ]; then
+            echo "shared.framework restored; no Gradle link"
+          else
+            ( cd client && bash ../packaging/gradle_retry.sh :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain \
+                -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.native.disableCompilerDaemon=true -Pkotlin.native.jvmArgs=-Xmx8g )
+          fi
+          test -f client/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework/shared \
+            || { echo "::error::no simulator shared.framework"; exit 1; }
           # ONE ARCHITECTURE, THE RUNNER'S. `-sdk iphonesimulator` with no
           # destination builds BOTH simulator slices, and the shared framework
           # the link phase picks up is iosSimulatorArm64 alone — so ld ignored
