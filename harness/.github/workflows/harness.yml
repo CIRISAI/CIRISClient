@@ -202,34 +202,101 @@ jobs:
       matrix:
         leg: ${{ fromJSON(needs.resolve.outputs.platform) }}
     runs-on: ${{ matrix.leg.runs_on }}
-    # same budget as `mesh`: bring-up (emulator, simulator, app install) is before the mesh clock, inside this bound
+    # same budget as `mesh`: bring-up (emulator, simulator, app install) is before the mesh clock, inside this bound.
+    # EVERY STEP BELOW HAS ITS OWN LIMIT as well, because a step that ends at its own limit still lets the always()
+    # steps tear down and upload: CIRISClient five-platform run 48584932652 sat 46 minutes in its emulator step, then
+    # the runner "lost communication with the server", and the Android leg left no log and no artifact. Each step's
+    # limit is for a hang; the job's literal bounds their sum.
     timeout-minutes: 120
+    defaults:
+      run: {shell: bash}
     env:
       HARNESS_MESH_MINUTES: ${{ needs.resolve.outputs.minutes }}
       CIRIS_NODE_IDENTITY_TTL_S: ${{ needs.resolve.outputs.ttl_s }}
       HARNESS_COMPONENTS: ${{ needs.resolve.outputs.components }}
+      # The leg, and the inputs the leg reads, go through the environment: never spliced into a shell line.
+      HARNESS_LEG: ${{ toJSON(matrix.leg) }}
+      HARNESS_PLATFORM: ${{ matrix.leg.platform }}
+      HARNESS_SPEC: ${{ inputs.spec }}
+      HARNESS_STRICTNESS: ${{ inputs.strictness }}
+      HARNESS_MODEL: ${{ inputs.model }}
+      # Every app and node a harness leg starts is a QA run, and its traces say so (as CIRISClient's and
+      # CIRISAgent's five-platform workflows set it).
+      CIRIS_TRACE_RUN_KIND: qa
+      # The host downloads the run's server binary (release assets) with it: the caller's token, read-only.
+      GH_TOKEN: ${{ github.token }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       DEEPINFRA_API_KEY: ${{ secrets.DEEPINFRA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 10
         with: {repository: "${{ needs.resolve.outputs.repository }}", ref: "${{ needs.resolve.outputs.ref }}"}
       - uses: actions/setup-python@v5
+        timeout-minutes: 10
         with: {python-version: "3.12"}
       - name: Install the harness
-        shell: bash
-        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
-      - name: Bring up and hold the mesh (the clock starts at the first node)
-        shell: bash
-        env: {CHUNK: "${{ toJSON(matrix.leg) }}"}
-        run: ciris-harness mesh --kind platform --chunk "$CHUNK" --records records --work "$HARNESS_WORK"
+        timeout-minutes: 10
+        # The dogfood consumer (CIRISClient) carries the engine it tests under harness/ and runs THAT one, so a leg
+        # of the consumer's commit tests the consumer's engine. Every other consumer installs the released engine.
+        run: |
+          if [ -f harness/pyproject.toml ] && grep -q '^name = "ciris-harness"' harness/pyproject.toml; then
+            python3 -m pip install --quiet ./harness
+          else
+            python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+          fi
+      - id: decl
+        name: The consumer's declaration of this leg (manifest member platform_legs)
+        timeout-minutes: 5
+        run: ciris-harness platform declare --platform "$HARNESS_PLATFORM" --records records --github-output "$GITHUB_OUTPUT" --github-env "$GITHUB_ENV"
+      - if: steps.decl.outputs.java != ''
+        uses: actions/setup-java@v4
+        timeout-minutes: 10
+        with: {distribution: temurin, java-version: "${{ steps.decl.outputs.java }}"}
+      # THE CONSUMER'S HOOK, for what only an Action can do on its runner: check out another repository, set up a
+      # second Python, its hardened apt, a simulator app built by its own composite action. At a fixed path, and run
+      # only when the consumer has one; it reads HARNESS_PLATFORM and the HARNESS_SERVER_* the declaration exported.
+      - name: The consumer's setup hook (.github/actions/harness-platform)
+        if: steps.decl.outputs.declared == 'true' && hashFiles('.github/actions/harness-platform/action.yml') != ''
+        timeout-minutes: 60
+        uses: ./.github/actions/harness-platform
+        with: {platform: "${{ matrix.leg.platform }}"}
+      - name: Build (the consumer's command, retried only when it failed to fetch)
+        if: steps.decl.outputs.build == 'true'
+        timeout-minutes: 45
+        run: ciris-harness platform build --platform "$HARNESS_PLATFORM" --records records
+      # WITHOUT THIS THE EMULATOR RUNS IN SOFTWARE AND DIES: the runner has /dev/kvm and its user is not in the kvm
+      # group, so the emulator fell back to software, booted in 346 s and then lost system_server
+      # (DeadSystemException). The udev rule is what reactivecircus/android-emulator-runner documents for ubuntu.
+      - name: Enable KVM (the Android emulator)
+        if: matrix.leg.platform == 'android' && steps.decl.outputs.declared == 'true'
+        timeout-minutes: 2
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The engine's order and limits (platform_leg.py): boot and install before the mesh clock, the clock from the
+      # node, launch, health, entry, then the mode (the first run to the target by card, then the consumer's suites).
+      # This step's limit is the slowest bring-up (the emulator's boot and install, 35 min) + the cap (60) + teardown
+      # (5), so the engine's own limits end it first and it writes its record.
+      - name: Bring the leg up and run it (the clock starts at the first node)
+        if: steps.decl.outputs.declared == 'true'
+        timeout-minutes: 100
+        run: ciris-harness platform run --leg "$HARNESS_LEG" --records records --evidence evidence --work "$HARNESS_WORK"
       - name: Teardown
         if: always()
-        shell: bash
-        run: ciris-harness teardown --work "$HARNESS_WORK"
+        timeout-minutes: 10
+        run: |
+          ciris-harness platform teardown --leg "$HARNESS_LEG" --records records --evidence evidence --work "$HARNESS_WORK" || true
+          ciris-harness teardown --work "$HARNESS_WORK"
       - if: always()
         uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         with: {name: "harness-records-platform-${{ matrix.leg.platform }}", path: records/, retention-days: 14, if-no-files-found: ignore}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 15
+        with: {name: "harness-evidence-platform-${{ matrix.leg.platform }}", path: evidence/, retention-days: 14, if-no-files-found: ignore}
 
   verdict:
     needs: [resolve, gate, mesh, platform]
