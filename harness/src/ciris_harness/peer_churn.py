@@ -98,8 +98,8 @@ RETURN_S = 30.0
 MAX_CHURN = 5000
 #: Fewer than this fraction of the throwaways arrived: the seat was not loaded as asked.
 LOADED_FRACTION = 0.9
-NOT_COVERED = {"after_seat_drop": "a returning peer after the RUNNING seat dropped its kept state: no node route forces "
-                                  "the drop and no gauge says it happened (edge adds the gauges with its fix)"}
+NOT_COVERED = {"after_seat_drop": "a returning peer after the RUNNING seat dropped its kept state: no node route "
+                                  "forces the drop and no gauge says it happened (edge adds the gauges with its fix)"}
 #: A kept-session gauge, when the node has one (edge adds them with its fix). Not `mesh_node_verdict_kept*`: those
 #: count link verdicts, not sessions held.
 GAUGE = re.compile(r"(?:session|repl)s?_(?:kept|live|held)|(?:kept|held)_(?:session|repl)")
@@ -184,13 +184,21 @@ def fit_problems(s: dict, minutes: int) -> list:
 
 # ── known red ────────────────────────────────────────────────────────────────
 
-def known_red_entries(spec: dict, manifest_file: Optional[Path] = None) -> list:
-    """The `known_red` entries for this case: the spec's list, then the manifest's file (a list, or {known_red:
-    [...]}). Each is {case, issue, versions?}; a malformed entry is a ChurnError naming it."""
-    raw = list((spec or {}).get("known_red") or [])
-    if manifest_file is not None and Path(manifest_file).is_file():
+def known_red_entries(spec: dict, manifest_file: Optional[Path] = None, root: Optional[Path] = None) -> list:
+    """The `known_red` entries for this case: the spec's list (or the file it names, relative to `root`), then the
+    manifest's file. A file is a list, or {known_red: [...]}. Each entry is {case, issue, versions?}; a malformed
+    entry is a ChurnError naming it."""
+    own = (spec or {}).get("known_red") or []
+    files = [manifest_file] if manifest_file is not None else []
+    if isinstance(own, str):
+        files.insert(0, Path(root or ".") / own)
+        own = []
+    raw = list(own)
+    for f in files:
+        if not Path(f).is_file():
+            continue
         import yaml  # noqa: PLC0415
-        doc = yaml.safe_load(Path(manifest_file).read_text(encoding="utf-8")) or []
+        doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) or []
         raw += list(doc.get("known_red") or []) if isinstance(doc, dict) else list(doc)
     out = []
     for i, e in enumerate(raw):
@@ -314,6 +322,17 @@ def apply_known_red(step: dict, mark: Optional[dict], include_known_red: bool, s
             "why": f"FIXED (take the known_red mark off): {STEP} ({mark['issue']})"}
 
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def brief(e: BaseException) -> str:
+    """An error in one line: its first line, and the last log line in it that names an error (a boot's tail)."""
+    lines = [ANSI.sub("", x).strip() for x in str(e).splitlines() if x.strip()]
+    head = f"{type(e).__name__}: {lines[0] if lines else ''}"
+    said = next((x for x in reversed(lines[1:]) if re.search(r"error|Error|refused|denied", x)), "")
+    return (head + (f" ... {said}" if said else ""))[:500]
+
+
 def foreign_addresses(logs: list) -> list:
     """Every address a node's log names that is not loopback (or a wildcard bind): `host:port` and URLs."""
     seen: dict = {}
@@ -391,7 +410,7 @@ class Churn:
             row = self.arrive(n, env)
             row["ok"] = True
         except (native.NativeError, OSError, subprocess.SubprocessError) as e:
-            row = {"peer": name, "ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
+            row = {"peer": name, "ok": False, "error": brief(e)}
         finally:
             if n is not None:
                 n.signal(signal.SIGKILL)                       # no clean stop, as a CI runner ends
@@ -443,7 +462,7 @@ class Churn:
                 row.update(announce=st, key_id=who, arrived_s=round(time.monotonic() - t0, 1), **self.wait_quiet(n))
                 row["ok"] = True
             except (native.NativeError, OSError, subprocess.SubprocessError) as e:
-                row.update(ok=False, error=f"{type(e).__name__}: {e}"[:300])
+                row.update(ok=False, error=brief(e))
             finally:
                 n.signal(signal.SIGKILL)
                 self.mesh.ports.give_back(n.port)
@@ -506,10 +525,14 @@ def run(s: dict, mesh: native.NativeMesh, *, version: str = "", known_red: Optio
     if ch.kept:
         t2 = time.monotonic()
         rec["returning"] += ch.come_back("after_settle", mesh.node_env)
-        seat.signal(signal.SIGTERM)
-        seat.start(mesh.node_env(), mesh.state, mesh.health_timeout)
-        rec["readings"].append(sample(seat, "after_seat_restart", seen, clock, http))
-        rec["returning"] += ch.come_back("after_seat_restart", mesh.node_env)
+        try:                                   # a seat that cannot come back fails the leg, not the record
+            seat.signal(signal.SIGTERM)
+            seat.start(mesh.node_env(), mesh.state, mesh.health_timeout)
+            rec["readings"].append(sample(seat, "after_seat_restart", seen, clock, http))
+            rec["returning"] += ch.come_back("after_seat_restart", mesh.node_env)
+        except (native.NativeError, OSError) as e:
+            rec["returning"].append({"leg": "after_seat_restart", "peer": "seat", "ok": False,
+                                     "error": f"the seat did not restart on its home: {brief(e)}"})
         rec["durations_s"]["returning"] = round(time.monotonic() - t2, 1)
         for n in ch.kept.values():
             shutil.rmtree(n.home, ignore_errors=True)

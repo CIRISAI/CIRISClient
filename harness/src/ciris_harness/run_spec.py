@@ -149,9 +149,10 @@ def _engine_parts(where: str, doc: dict) -> None:
                 raise SpecError(f"{where}: `scenario` boots its own seat and peers; it takes no `topology`")
             pc.settings(doc["scenario"])
         if "known_red" in doc:
-            if not isinstance(doc["known_red"], list):
-                raise SpecError(f"{where}: `known_red` is a list of {{case, issue, versions}}")
-            pc.known_red_entries({"known_red": doc["known_red"]})
+            if isinstance(doc["known_red"], list):
+                pc.known_red_entries({"known_red": doc["known_red"]})
+            elif not isinstance(doc["known_red"], str):
+                raise SpecError(f"{where}: `known_red` is a list of {{case, issue, versions}} or a file of them")
     except (su.SuiteError, rl.RollError, native.TopologyError, comp.ResolveError, pc.ChurnError) as e:
         raise SpecError(f"{where}: {e}" if not str(e).startswith(where) else str(e)) from None
     bad = native.port_problems({s.name: s.port_range for s in suites})

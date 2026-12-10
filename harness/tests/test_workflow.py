@@ -287,6 +287,11 @@ def test_the_server_and_agent_examples_are_suite_and_roll_callers_whose_specs_th
               EXAMPLES / "agent" / "longjump.yaml"):
         spec = run_spec.load(p)
         assert spec.get("suites") or spec.get("roll"), p
+    native_case = run_spec.load(EXAMPLES / "server" / "seat-peer-memory.yaml")
+    assert native_case["scenario"]["name"] == "seat_peer_memory"
+    assert native_case["known_red"][0]["versions"] == ["0.6.7"]
+    via_suite = run_spec.load(EXAMPLES / "server" / "seat-peer-memory-suite.yaml")
+    assert "harness.native seat_peer_memory" in via_suite["suites"]["seat_peer_memory"]["cmd"]
     for p in (EXAMPLES / "server" / "longjump-caller.yml", EXAMPLES / "agent" / "harness-caller.yml"):
         (job,) = load(p)["jobs"].values()
         assert job["with"]["mode"] == "roll" and job["permissions"]["actions"] == "read"

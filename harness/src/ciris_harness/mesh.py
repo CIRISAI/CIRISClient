@@ -302,7 +302,7 @@ def run_case(case: dict, spec: dict, chunk: dict, clock: capped.MeshClock, work:
     except hc.HarnessError:
         manifest_red = None
     try:
-        marks = pc.known_red_entries(spec, manifest_red)
+        marks = pc.known_red_entries(spec, manifest_red, root)
     except pc.ChurnError as e:
         return {**out, "verdict": "error", "failure": f"ChurnError: {e}"}
     version = server.version or inst.version_of(server.bin)
