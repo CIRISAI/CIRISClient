@@ -107,6 +107,10 @@ object TestAutomationHandler {
                 when {
                     t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
                         !ta.hasClickHandler(t)
+                    // A slot of a Field (`input_x__reveal`, the Show/Hide control) is a control of that Field,
+                    // driven by a click: it needs a click handler, not a text sink.
+                    t.startsWith("input_") && t.contains("__") ->
+                        !ta.hasClickHandler(t) && !ta.hasInputSink(t)
                     t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
                         !ta.hasInputSink(t)
                     else -> false

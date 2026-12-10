@@ -784,7 +784,8 @@ def read_frozen(path: Path) -> tuple[list[dict], str]:
     if not side.exists():
         raise SystemExit(f"{path}: no {side.name} beside it; a case file is frozen with its digest")
     if side.read_text(encoding="utf-8").split()[0] != digest:
-        raise SystemExit(f"{path}: sha256 is {digest[:16]}…, {side.name} says {side.read_text(encoding="utf-8").split()[0][:16]}…: the file changed after it was frozen")
+        said = side.read_text(encoding="utf-8").split()[0]
+        raise SystemExit(f"{path}: sha256 is {digest[:16]}…, {side.name} says {said[:16]}…: the file changed after it was frozen")
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()], digest
 
 

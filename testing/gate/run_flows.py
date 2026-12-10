@@ -334,9 +334,10 @@ def summary(outcomes: Sequence[FlowOutcome]) -> str:
 
 
 def first_run_mode() -> str:
-    """Which first run this process makes: `card` when CIRIS_FIRST_RUN=card, otherwise `script` (the default).
+    """Which first run this process makes: `script` only when CIRIS_FIRST_RUN=script, otherwise `card` (the
+    default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone).
     The five-platform workflow's `first_run` input sets it for every leg and each leg's report records it."""
-    return "card" if os.environ.get("CIRIS_FIRST_RUN") == "card" else "script"
+    return "script" if os.environ.get("CIRIS_FIRST_RUN") == "script" else "card"
 
 
 def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optional[Path] = None) -> str:

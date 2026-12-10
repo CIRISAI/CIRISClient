@@ -759,8 +759,9 @@ class FivePlatformSwitch(unittest.TestCase):
     def test_the_switch_selects_the_card_run(self) -> None:
         self.assertEqual(self._sign_in("card"), ["card"])
 
-    def test_unset_keeps_the_fixture(self) -> None:
-        self.assertEqual(self._sign_in(None), ["fixture"])
+    def test_unset_is_the_card_runner(self) -> None:
+        # The default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone.
+        self.assertEqual(self._sign_in(None), ["card"])
 
     def test_script_is_the_fixture_too(self) -> None:
         self.assertEqual(self._sign_in("script"), ["fixture"])

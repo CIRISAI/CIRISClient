@@ -3904,11 +3904,15 @@ class Tla:
             # a read that carries nothing is answered one way: `[]` is no record type in TLA+
             body.append(f"Answers_{r} == {{a \\in [{fields}] : {where}}}" if carries else f"Answers_{r} == {{0}}")
             sets = ", ".join([f'!.{self.f(r)} = "ok"'] + [f"!.{self.f(f'{r}.{c}')} = a.{c}" for c in carries])
+            # Built outside the f-strings: a backslash inside an f-string's expression is a SyntaxError before
+            # Python 3.12, and the five-platform runners (3.10) import this module through the card runner.
+            failed_st = nk('[st EXCEPT !.' + self.f(r) + ' = "failed"]')
+            answered_st = nk('[st EXCEPT ' + sets + ']')
             body.append(
                 f"Answer_{r} ==\n"
                 f"    /\\ st.{self.f(r)} = \"pending\"\n"
-                f"    /\\ \\/ st' = {nk(f'[st EXCEPT !.{self.f(r)} = \"failed\"]')}\n"
-                f"       \\/ \\E a \\in Answers_{r} : st' = {nk(f'[st EXCEPT {sets}]')}")
+                f"    /\\ \\/ st' = {failed_st}\n"
+                f"       \\/ \\E a \\in Answers_{r} : st' = {answered_st}")
             actions.append(f"Answer_{r}")
         # writes in flight ended by the node
         for w in m.flights:

@@ -647,21 +647,21 @@ def test_the_gallery_waits_for_the_ios_ai_leg(wf):
 # ── which first run makes the session (CIRISClient#395) ──────────────────────
 
 #: The two values the harness reads (run_flows.first_run_mode), from the one input.
-FIRST_RUN_ENV = "${{ startsWith(inputs.first_run, 'card') && 'card' || 'script' }}"
+FIRST_RUN_ENV = "${{ inputs.first_run == 'script' && 'script' || 'card' }}"
 CARD_STRICT_ENV = "${{ inputs.first_run == 'card-lenient' && '0' || '1' }}"
 
 
-def test_the_first_run_input_offers_script_by_default_and_the_card_runner(wf):
+def test_the_first_run_input_offers_the_card_runner_by_default_and_the_script(wf):
     on = wf.get("on") or wf.get(True)
     fr = on["workflow_dispatch"]["inputs"]["first_run"]
-    assert fr["type"] == "choice" and fr["default"] == "script", fr
+    assert fr["type"] == "choice" and fr["default"] == "card", fr
     assert {"script", "card", "card-lenient"} == set(fr["options"]), fr
 
 
 def test_the_first_run_reaches_every_leg_from_the_workflow_env(wf):
     # Workflow-level, like CIRIS_TRACE_RUN_KIND: the mobile legs' harness (the
     # emulator-runner script, the iOS host) inherits it, and no leg can forget.
-    # `schedule` has no inputs, so both expressions fall to the script defaults.
+    # `schedule` has no inputs, so both expressions fall to the defaults: the card runner, strict.
     assert wf["env"].get("CIRIS_FIRST_RUN") == FIRST_RUN_ENV
     assert wf["env"].get("CIRIS_CARD_STRICT") == CARD_STRICT_ENV
 
@@ -694,7 +694,8 @@ def test_each_leg_s_report_records_which_first_run_made_its_session(monkeypatch)
     import os
 
     from testing.gate import run_platform as rp
-    for env, strict, want in (("card", "0", ("card", False)), (None, None, ("script", True))):
+    for env, strict, want in (("card", "0", ("card", False)), ("script", None, ("script", True)),
+                              (None, None, ("card", True))):
         for k, v in (("CIRIS_FIRST_RUN", env), ("CIRIS_CARD_STRICT", strict)):
             if v is None:
                 monkeypatch.delenv(k, raising=False)
@@ -705,4 +706,5 @@ def test_each_leg_s_report_records_which_first_run_made_its_session(monkeypatch)
         assert (rep.first_run, rep.first_run_strict) == want
         assert rp.asdict(rep)["first_run"] == want[0]
         line = rp.board_line("linux", rep)
-        assert ("first run card (not strict)" in line) == (want[0] == "card"), line
+        assert ("first run card" in line) == (want[0] == "card"), line
+        assert ("(not strict)" in line) == (want == ("card", False)), line

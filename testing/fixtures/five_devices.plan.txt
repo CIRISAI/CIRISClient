@@ -5,7 +5,7 @@
   5  a: CSD-083  you  type you_name <- name='qa-{run}-linux-a'  [input_setup_you_name]
   6  a: CSD-083  you  type you_username <- username='qaadmin'  [input_setup_you_username]
   7  a: CSD-083  you  type you_password <- password=***  [input_setup_you_password]
-  8  a: CSD-083  you  type you_confirm <- confirm='QaAdmin!2345'  [input_setup_you_confirm]
+  8  a: CSD-083  you  type you_confirm <- confirm=***  [input_setup_you_confirm]
   9  a: CSD-083  you  press you_next  [step_setup_you__next.you]
  10  a: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
  11  a: CSD-083  app  press open_options  [btn_setup_open_options]
@@ -178,25 +178,26 @@
 178  a: CSD-007  node drive answered (refused=false, rows=false, withheld=false, limited=false)
 179  a: CSD-007  you  press add  [btn_files_add]
 180  a: CSD-007  node add is done
-181  a: CSD-007  read     the key of file_row on a -> file_replicates.a.file_row
-182  b: CSD-007  navigate open Files in {'circle': 'self'} on b
-183  b: CSD-007  you  press refresh  [btn_files_refresh]
-184  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-185  b: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on b (within 600s)
-186  c: CSD-007  navigate open Files in {'circle': 'self'} on c
-187  c: CSD-007  you  press refresh  [btn_files_refresh]
-188  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-189  c: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on c (within 600s)
-190  d: CSD-007  navigate open Files in {'circle': 'self'} on d
-191  d: CSD-007  you  press refresh  [btn_files_refresh]
-192  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-193  d: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on d (within 600s)
-194  e: CSD-007  navigate open Files in {'circle': 'self'} on e
-195  e: CSD-007  you  press refresh  [btn_files_refresh]
-196  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-197  e: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on e (within 600s)
-198  a: -  signout  sign a out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-199  b: -  signout  sign b out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-200  c: -  signout  sign c out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-201  d: -  signout  sign d out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-202  e: -  signout  sign e out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+181  a: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+182  a: CSD-007  read     the key of file_row on a -> file_replicates.a.file_row
+183  b: CSD-007  navigate open Files in {'circle': 'self'} on b
+184  b: CSD-007  you  press refresh  [btn_files_refresh]
+185  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+186  b: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on b (within 600s)
+187  c: CSD-007  navigate open Files in {'circle': 'self'} on c
+188  c: CSD-007  you  press refresh  [btn_files_refresh]
+189  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+190  c: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on c (within 600s)
+191  d: CSD-007  navigate open Files in {'circle': 'self'} on d
+192  d: CSD-007  you  press refresh  [btn_files_refresh]
+193  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+194  d: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on d (within 600s)
+195  e: CSD-007  navigate open Files in {'circle': 'self'} on e
+196  e: CSD-007  you  press refresh  [btn_files_refresh]
+197  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+198  e: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on e (within 600s)
+199  a: -  signout  sign a out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+200  b: -  signout  sign b out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+201  c: -  signout  sign c out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+202  d: -  signout  sign d out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+203  e: -  signout  sign e out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py

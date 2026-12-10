@@ -538,11 +538,12 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
     peer_drv: Optional[TestAutomationServer] = None
     keep_peer = False
     try:
-        from testing.gate import session_fixture  # noqa: PLC0415
+        from testing.gate import first_run  # noqa: PLC0415
         node.start()
         peer_drv = client.start()
-        session_fixture.run_setup(peer_drv, username, password, device="gate-peer")
-        session_fixture.log_in(peer_drv, username, password)
+        # The peer's first run is the card's, like the leg's own (first_run.establish): the rebuilt wizard ends
+        # signed in with the session Apply returns, so there is no separate log-in after it.
+        first_run.establish(peer_drv, username, password, log=log, out_dir=work / "peer-first-run")
         remote = Party("peer", spec.read_url, two_node.login(spec.read_url, username, password))
         local = Party("local", node_url.rstrip("/"), two_node.login(node_url, username, password))
         try:

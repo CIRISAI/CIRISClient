@@ -147,9 +147,9 @@ on:
       # tags. Every leg reads it (workflow `env:` below) and records it in its
       # report and on its board line. `schedule` has no inputs: always script.
       first_run:
-        description: "How each leg makes its first session: script (session_fixture), card (the card runner, testing/gate/first_run.py), or card-lenient (card, missing tags a warning)"
+        description: "How each leg makes its first session: card (the card runner, testing/gate/first_run.py; the default since the first-run rebuild, which session_fixture cannot drive), card-lenient (card, missing tags a warning), or script (session_fixture, the old wizard)"
         required: false
-        default: "script"
+        default: "card"
         type: choice
         options: [script, card, card-lenient]
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
@@ -195,7 +195,7 @@ env:
   # and the iOS legs, and no leg can be the one that forgot. The app never
   # reads it. A card run writes its own record to
   # shots/flows-<leg>/first_run_card.{json,txt}, which the leg's upload takes.
-  CIRIS_FIRST_RUN: ${{ startsWith(inputs.first_run, 'card') && 'card' || 'script' }}
+  CIRIS_FIRST_RUN: ${{ inputs.first_run == 'script' && 'script' || 'card' }}
   CIRIS_CARD_STRICT: ${{ inputs.first_run == 'card-lenient' && '0' || '1' }}
 
 jobs:
