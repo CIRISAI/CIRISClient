@@ -1,0 +1,66 @@
+# The five-platform run through the harness: CIRISClient as the reusable workflow's first caller (H3, H11).
+#
+# BESIDE five-platform-live-qa.yml, NOT INSTEAD OF IT. That workflow stays the gate, untouched, until this caller has
+# been proven in CI; the steps it covers and the ones this does not yet cover are in testing/gate/EXTRACTION.md §10.
+# Dispatch only: no schedule, so nothing nightly depends on an unproven path.
+#
+# WHY `./.github/workflows/harness.yml` AND NOT `CIRISAI/CIRISHarness/...@v1`. CIRISHarness does not exist as a
+# repository yet; the harness lives in this tree under harness/. A reusable workflow must sit in a repository's
+# `.github/workflows/` (a `uses:` of `./harness/.github/workflows/harness.yml` is refused), so
+# `.github/workflows/harness.yml` is a GENERATED COPY of `harness/.github/workflows/harness.yml`, byte for byte.
+# `python3 packaging/check_harness_copy.py` fails on any drift (testing/test_harness_caller.py runs it, and a
+# planted drift, in CI); `--write` regenerates it. Edit only harness/.github/workflows/harness.yml.
+# DELETE THE COPY, its check and this paragraph WHEN CIRISHarness IS PUBLIC, and point `uses:` at
+# CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1.
+#
+# The harness's platform job installs the engine this tree carries (harness/), so a dispatch of this file runs this
+# commit's engine on this commit's app. The resolve, gate and verdict jobs install the released engine; until
+# CIRISHarness@v0.1.0 exists they cannot, and a dispatch is red at `resolve` for that reason (EXTRACTION.md §10).
+name: Five-Platform Live QA (harness)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Subset to run (space-separated: linux windows macos android ios), or 'all'"
+        required: false
+        default: "all"
+        type: string
+      server_version:
+        description: "CIRISServer release tag every leg runs against (vX.Y.Z or test-X.Y.Z-<8 hex>); empty = the compat pin"
+        required: false
+        default: ""
+        type: string
+      first_run:
+        description: "card (the card runner; missing tags fail) or card-lenient (missing tags a warning)"
+        required: false
+        default: "card"
+        type: choice
+        options: [card, card-lenient]
+      duration_minutes:
+        description: "Minutes each leg may hold its node (first run and flows); clamped to 60"
+        required: false
+        default: 50
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    uses: ./.github/workflows/harness.yml
+    # Nothing on the platform path writes: no rendezvous (the cross-runner dial, H10, will need issues: write), no
+    # attestation. No secrets: these legs are node-only (`model: mock`); the with-AI legs are not wired (§10).
+    permissions:
+      contents: read
+    with:
+      spec: five_platform
+      mode: run
+      target: new_id
+      platforms: ${{ inputs.platforms }}
+      server: ${{ inputs.server_version || 'pin' }}
+      client: pin
+      agent: none
+      model: mock
+      strictness: ${{ inputs.first_run == 'card-lenient' && 'lenient' || 'strict' }}
+      duration_minutes: ${{ inputs.duration_minutes }}

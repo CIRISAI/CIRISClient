@@ -10,5 +10,7 @@
   "cases": "packaging/csd5/cases.json",
   "dials": "testing/gate/dials",
   "source_root": "client",
-  "adapters": "testing.gate.host_adapters"
+  "adapters": "testing.gate.host_adapters",
+  "runs": "testing/gate/harness_runs",
+  "platform_legs": "testing/gate/harness_legs.yaml"
 }

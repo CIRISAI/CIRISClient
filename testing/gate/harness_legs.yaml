@@ -1,0 +1,28 @@
+# CIRISClient's platform legs for the harness (manifest member `platform_legs`; ciris_harness/platform_leg.py).
+#
+# Per platform, the command that builds the candidate. The harness runs it through `retry-on-fetch` (a repository
+# that does not answer is retried, at most twice more and said out loud; a compile error never is), the way
+# packaging/gradle_retry.sh runs it for five-platform-live-qa.yml. `${NAME}` is the job's environment: the
+# HARNESS_SERVER_* the harness exported from the run's one server, and what this repo's setup hook
+# (.github/actions/harness-platform) exported. The bring-up itself is testing/gate/platform_host.py.
+harness_legs: 1
+java: "17"
+legs:
+  linux:
+    build: "./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain"
+    cwd: client
+  macos:
+    build: "./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain"
+    cwd: client
+  # A process started without a shell cannot run `./gradlew` on Windows; cmd runs the wrapper's .bat.
+  windows:
+    build: "cmd.exe /c gradlew.bat :desktopApp:packageUberJarForCurrentOS --console=plain"
+    cwd: client
+  # -PcirisServerVersion: the APK's embedded `ciris-server==` is the run's release, not a hand-bumped literal
+  # (androidApp/build.gradle). The agent root and the Chaquopy Python come from the hook.
+  android:
+    build: "./gradlew :androidApp:assembleDebug -PcirisAgentRoot=${CIRIS_AGENT_ROOT} -PcirisServerVersion=${HARNESS_SERVER_PYPI} -PchaquopyBuildPython=${CIRIS_CHAQUOPY_PYTHON} --console=plain"
+    cwd: client
+  ios:
+    build: null
+    why: "the setup hook builds the simulator app with .github/actions/ios-sim-app (the agent's substrate, the simulator natives, the XCFramework, the app) and boots an iPhone"
