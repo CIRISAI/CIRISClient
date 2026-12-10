@@ -1,0 +1,17 @@
+# CIRISAgent: .github/workflows/upgrade-longjump.yml (first), then cross-nat-pair.yml. `mode: roll` needs H5;
+# until then the mesh job reports `unimplemented` by name.
+name: upgrade-longjump
+on:
+  workflow_dispatch:
+    inputs:
+      fixture: {type: string, required: true, description: "<run id>/<artifact> or <url>#sha256=<hex>"}
+  pull_request: {paths: ["ciris_engine/logic/persistence/**", "ciris_engine/logic/runtime/**", "requirements.txt"]}
+jobs:
+  longjump:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    permissions: {contents: read, actions: read}
+    with:
+      spec: tools/qa_runner/harness_runs/longjump.yaml
+      mode: roll
+      agent: build:${{ github.sha }}
+      record: ${{ inputs.fixture }}

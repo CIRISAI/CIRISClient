@@ -8,11 +8,14 @@ the function that needs it, so registering costs nothing and a part the run neve
   navigator    nav_map.build + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
   failure      session_fixture.SessionUnavailable: what run_flows.sign_in and the five-platform legs catch
   node_reader  the engine's own (card_drive.HttpNodeReader): the CIRIS node's routes need nothing of this repo's
+  pins()       what `pin` means here for the reusable workflow's `resolve` (ciris_harness.resolve.host_pins): the
+               server commit client/VENDORING.md §1 records, and this tree's own commit for the client
 """
 
 from __future__ import annotations
 
 import asyncio
+import os
 
 from testing.gate import harness_ports as ports
 
@@ -42,3 +45,16 @@ def _failure() -> type:
 
 def register_host() -> ports.Host:
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure())
+
+
+def pins() -> dict:
+    """{component: (label, commit)}: the server pin VENDORING.md §1 records (the one server_version.py resolves),
+    and the client this tree is (its VERSION and the commit the workflow checked out)."""
+    from pathlib import Path  # noqa: PLC0415
+    from testing.gate import server_version  # noqa: PLC0415
+    label, sha = server_version.pinned()
+    out = {"server": (label, sha)}
+    if os.environ.get("GITHUB_SHA"):
+        version = (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
+        out["client"] = (version, os.environ["GITHUB_SHA"])
+    return out

@@ -1,0 +1,256 @@
+# CIRIS harness: one reusable workflow for every consumer (CIRISClient, CIRISServer, CIRISAgent, CIRISEdge, RATCHET).
+#
+# A consumer commits a short caller (examples/<consumer>/harness-caller.yml) that `uses:` this file, and its
+# `ciris-harness.json` names its own cards, runs, topologies and bindings. A hand run from this repository's Actions
+# tab takes `consumer: CIRISAI/<repo>@<ref>`. Structured settings live in the consumer's run spec (input `spec`),
+# because workflow_dispatch takes at most 25 inputs: this file declares 24 for a dispatch, 23 for a call.
+#
+# THE CAP (Eric, 2026-12-10; ciris_harness/capped.py holds the arithmetic and its tests):
+#   * `duration_minutes` is the time the MESH IS HELD: default 20, clamped to 60 in `resolve` (a larger request is
+#     clamped and said so in the summary, not failed). The clock starts when the first node starts, so builds,
+#     downloads and emulator/simulator bring-up do not count; a watchdog in the run ends the mesh at the deadline
+#     and runs teardown, and the summary states the seconds held against the cap.
+#   * Every mesh-holding job's `timeout-minutes` is 120: bring-up (45) + the cap (60) + teardown (15). An expression
+#     cannot do arithmetic, so it is a literal, and a test holds it to capped.JOB_TIMEOUT_MIN.
+#   * CIRIS_NODE_IDENTITY_TTL_S is set in every node environment from the mesh duration plus a margin
+#     ((minutes + 15 + 10) x 60 s); the run re-derives it for a node started later (MeshClock.node_env).
+#   * Teardown runs under `if: always()` in the job that holds the mesh.
+#   * One mesh per repository: the concurrency group below is per repository and queued, never cancel-in-progress.
+#     It is at the workflow level, not on the matrix jobs: GitHub keeps one pending job per group, so a group on a
+#     matrix job would have the third leg cancel the second.
+#   * Records are kept 14 days.
+#
+# SECRETS are named one by one. Never `secrets: inherit`. No input is spliced into a shell line: each goes
+# through `env:` (an input is text a person typed).
+name: CIRIS harness
+
+on:
+  workflow_call:
+    inputs:
+      spec:              {type: string,  default: ""}
+      mode:              {type: string,  default: run}
+      target:            {type: string,  default: ""}
+      topology:          {type: string,  default: ""}
+      platforms:         {type: string,  default: none}
+      reach:             {type: string,  default: ""}
+      client:            {type: string,  default: pin}
+      server:            {type: string,  default: pin}
+      agent:             {type: string,  default: none}
+      edge:              {type: string,  default: pin}
+      model:             {type: string,  default: mock}
+      faults:            {type: string,  default: ""}
+      seed:              {type: string,  default: ""}
+      duration_minutes:  {type: number,  default: 20}
+      lanes:             {type: string,  default: "1"}
+      record:            {type: string,  default: ""}
+      strictness:        {type: string,  default: strict}
+      include_known_red: {type: boolean, default: false}
+      attest:            {type: boolean, default: false}
+      evidence:          {type: string,  default: logs}
+      capture:           {type: string,  default: none}
+      ab:                {type: string,  default: ""}
+      ab_variant:        {type: string,  default: ""}
+    secrets:
+      OPENROUTER_API_KEY: {required: false}
+      ANTHROPIC_API_KEY:  {required: false}
+      DEEPINFRA_API_KEY:  {required: false}
+      MEDIA_TOKEN:        {required: false}
+    outputs:
+      verdict:       {description: "pass | fail | unimplemented | error", value: "${{ jobs.verdict.outputs.verdict }}"}
+      record:        {description: "artifact name of the merged run record", value: "${{ jobs.verdict.outputs.record }}"}
+      record_sha256: {description: "sha256 of the merged run record", value: "${{ jobs.verdict.outputs.record_sha256 }}"}
+      known_red:     {description: "JSON: still red / fixed", value: "${{ jobs.verdict.outputs.known_red }}"}
+  workflow_dispatch:
+    inputs:
+      consumer:          {type: string,  required: true, description: "CIRISAI/<repo>@<ref> whose ciris-harness.json to run"}
+      spec:              {type: string,  default: "", description: "a run spec path in the consumer, or a name in its runs dir"}
+      mode:
+        type: choice
+        default: run
+        options: [gate, plan, run, cover, chaos, dial, scene, suite, roll, replay]
+      target:            {type: string,  default: "", description: "destination, dial, scene, scenario list or suite"}
+      topology:          {type: string,  default: "", description: "a built-in, a catalogue id or a file in the consumer"}
+      platforms:         {type: string,  default: none, description: "none | all | a subset of: linux windows macos android ios"}
+      reach:             {type: string,  default: "", description: "canonical | local | a registered provider"}
+      client:            {type: string,  default: pin, description: "pin | vX.Y.Z | preview-<tag> | sha:<commit> | none"}
+      server:            {type: string,  default: pin, description: "pin | vX.Y.Z | test-X.Y.Z-<8hex> | pypi:X.Y.Z | wheel:<url>#sha256=<hex> | build:<ref>"}
+      agent:             {type: string,  default: none, description: "as server, plus none"}
+      edge:              {type: string,  default: pin, description: "pin | <CIRISEdge rev>"}
+      model:             {type: string,  default: mock, description: "mock | <provider>:<model id>"}
+      faults:            {type: string,  default: "", description: "a schedule name in the spec, or an inline form"}
+      seed:              {type: string,  default: "", description: "empty: drawn and recorded"}
+      duration_minutes:  {type: number,  default: 20, description: "minutes the mesh is held; clamped to 60"}
+      lanes:             {type: string,  default: "1", description: "<n> | pool:<n>"}
+      record:            {type: string,  default: "", description: "replay source"}
+      strictness:
+        type: choice
+        default: strict
+        options: [strict, lenient, report]
+      include_known_red: {type: boolean, default: false}
+      attest:            {type: boolean, default: false}
+      evidence:
+        type: choice
+        default: logs
+        options: [minimal, logs, full]
+      capture:
+        type: choice
+        default: none
+        options: [none, stills, clips, marketing]
+      ab:                {type: string,  default: "", description: "A/B arm B for the client"}
+      ab_variant:        {type: string,  default: "", description: "CIRIS_VARIANT_<NAME>=<value> pairs for arm B"}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-mesh-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  # The engine this file runs. Held to ciris_harness.__version__ by a test; a release tags the two together.
+  HARNESS_VERSION: "0.1.0"
+  HARNESS_WORK: ${{ github.workspace }}/../harness-work
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      repository: ${{ steps.c.outputs.repository }}
+      ref: ${{ steps.c.outputs.ref }}
+      minutes: ${{ steps.r.outputs.minutes }}
+      ttl_s: ${{ steps.r.outputs.ttl_s }}
+      mesh: ${{ steps.r.outputs.mesh }}
+      platform: ${{ steps.r.outputs.platform }}
+      components: ${{ steps.r.outputs.components }}
+    env:
+      INPUTS: ${{ toJSON(inputs) }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the harness
+        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      - id: c
+        name: Which consumer
+        run: ciris-harness resolve consumer --github-output "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: {repository: "${{ steps.c.outputs.repository }}", ref: "${{ steps.c.outputs.ref }}"}
+      - id: r
+        name: Resolve inputs, spec, components and the cap
+        run: ciris-harness resolve --records records --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: harness-records-resolve, path: records/, retention-days: 14, if-no-files-found: warn}
+
+  gate:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HARNESS_COMPONENTS: ${{ needs.resolve.outputs.components }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: "${{ needs.resolve.outputs.repository }}", ref: "${{ needs.resolve.outputs.ref }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the harness
+        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      - name: The consumer's card gate
+        env: {TARGET: "${{ inputs.target }}"}
+        run: ciris-harness mesh --kind gate --records records --target "$TARGET"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: harness-records-gate, path: records/, retention-days: 14, if-no-files-found: ignore}
+
+  mesh:
+    needs: [resolve, gate]
+    if: always() && needs.resolve.result == 'success' && needs.resolve.outputs.mesh != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.resolve.outputs.mesh) }}
+    runs-on: ubuntu-latest
+    # bring-up (45) + the cap (60) + teardown (15): capped.JOB_TIMEOUT_MIN. The mesh's own deadline is the watchdog's.
+    timeout-minutes: 120
+    env:
+      HARNESS_MESH_MINUTES: ${{ needs.resolve.outputs.minutes }}
+      CIRIS_NODE_IDENTITY_TTL_S: ${{ needs.resolve.outputs.ttl_s }}
+      HARNESS_COMPONENTS: ${{ needs.resolve.outputs.components }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: "${{ needs.resolve.outputs.repository }}", ref: "${{ needs.resolve.outputs.ref }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the harness
+        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      - name: Hold the mesh (the clock starts at the first node)
+        env: {CHUNK: "${{ toJSON(matrix.chunk) }}"}
+        run: ciris-harness mesh --kind mesh --chunk "$CHUNK" --records records --work "$HARNESS_WORK"
+      - name: Teardown
+        if: always()
+        run: ciris-harness teardown --work "$HARNESS_WORK"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "harness-records-mesh-${{ strategy.job-index }}", path: records/, retention-days: 14, if-no-files-found: ignore}
+
+  platform:
+    needs: [resolve, gate]
+    if: always() && needs.resolve.result == 'success' && needs.resolve.outputs.platform != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.resolve.outputs.platform) }}
+    runs-on: ${{ matrix.leg.runs_on }}
+    # same budget as `mesh`: bring-up (emulator, simulator, app install) is before the mesh clock, inside this bound
+    timeout-minutes: 120
+    env:
+      HARNESS_MESH_MINUTES: ${{ needs.resolve.outputs.minutes }}
+      CIRIS_NODE_IDENTITY_TTL_S: ${{ needs.resolve.outputs.ttl_s }}
+      HARNESS_COMPONENTS: ${{ needs.resolve.outputs.components }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      DEEPINFRA_API_KEY: ${{ secrets.DEEPINFRA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: "${{ needs.resolve.outputs.repository }}", ref: "${{ needs.resolve.outputs.ref }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the harness
+        shell: bash
+        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      - name: Bring up and hold the mesh (the clock starts at the first node)
+        shell: bash
+        env: {CHUNK: "${{ toJSON(matrix.leg) }}"}
+        run: ciris-harness mesh --kind platform --chunk "$CHUNK" --records records --work "$HARNESS_WORK"
+      - name: Teardown
+        if: always()
+        shell: bash
+        run: ciris-harness teardown --work "$HARNESS_WORK"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "harness-records-platform-${{ matrix.leg.platform }}", path: records/, retention-days: 14, if-no-files-found: ignore}
+
+  verdict:
+    needs: [resolve, gate, mesh, platform]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      verdict: ${{ steps.v.outputs.verdict }}
+      record: ${{ steps.v.outputs.record }}
+      record_sha256: ${{ steps.v.outputs.sha }}
+      known_red: ${{ steps.v.outputs.known_red }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the harness
+        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      - uses: actions/download-artifact@v4
+        with: {pattern: "harness-records-*", path: records/}
+      - id: v
+        name: Merge the records into one verdict
+        run: ciris-harness verdict --merge records/ --out run-record.json --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: harness-record, path: run-record.json, retention-days: 14, if-no-files-found: error}

@@ -1,0 +1,31 @@
+# CIRISClient: .github/workflows/five-platform-live-qa.yml, as a caller of the harness (the dogfood consumer).
+#
+# Not wired in CIRISClient yet: its five-platform legs still run their own bring-up, because the platform lift
+# (H11) is not in the engine. Today this caller resolves, gates and records; the platform job reports
+# `unimplemented` (H11) and the verdict is at best `unimplemented`, never a pass it did not earn.
+name: five-platform-live-qa (harness)
+on:
+  workflow_dispatch:
+    inputs:
+      server_version: {type: string, default: "", description: "empty: the compat pin (VENDORING.md §1)"}
+      with_ai:        {type: boolean, default: false}
+      first_run:
+        type: choice
+        default: card
+        options: [card, card-lenient]
+  schedule: [{cron: "30 3 * * *"}]
+jobs:
+  qa:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    # issues: write is for the cross-runner dial's rendezvous (H10), which opens an issue in this repository.
+    permissions: {contents: read, issues: write}
+    with:
+      mode: run
+      target: new_id
+      platforms: all
+      server: ${{ inputs.server_version || 'pin' }}
+      model: ${{ inputs.with_ai && 'openrouter:qwen/qwen3.6-35b-a3b' || 'mock' }}
+      strictness: ${{ inputs.first_run == 'card-lenient' && 'lenient' || 'strict' }}
+      duration_minutes: 20
+    secrets:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

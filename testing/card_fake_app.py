@@ -59,6 +59,10 @@ class FakeApp:
         self.armed: dict | None = None
         self.added: list[str] = []
         self.injections: list[dict] = []
+        # /screenshot, as the desktop automation server answers it: the app writes a PNG at the path it is given.
+        # `shots` is what it photographed (the screen it was on); `camera` False makes it decline.
+        self.camera = True
+        self.shots: list[tuple[str, str]] = []
         self._open(card, context or {})
 
     def _open(self, card: str, ctx: dict) -> None:
@@ -269,6 +273,22 @@ class FakeApp:
             self._open(card, {**ctx, **{k: v for k, v in other.items() if k != "screen"}})
             return 200, {"success": True}
 
+    def screenshot(self, doc: dict) -> tuple[int, dict]:
+        """`/screenshot` as the desktop automation server answers it: a PNG written at the path it is given."""
+        if not self.camera:
+            return 503, {"success": False, "error": "window not available"}
+        with self.lock:
+            screen = self.g.id
+        from pathlib import Path  # noqa: PLC0415
+        Path(doc["path"]).write_bytes(png_of(screen))
+        self.shots.append((doc["path"], screen))
+        return 200, {"success": True, "path": doc["path"], "source": "fake"}
+
+
+def png_of(screen: str) -> bytes:
+    """A tiny deterministic stand-in for a PNG: the signature, then the card the app shows."""
+    return b"\x89PNG\r\n\x1a\n" + f"fake-app:{screen}".encode("utf-8")
+
 
 def serve(app: FakeApp) -> ThreadingHTTPServer:
     class H(BaseHTTPRequestHandler):
@@ -312,6 +332,8 @@ def serve(app: FakeApp) -> ThreadingHTTPServer:
                 self._send(*app.navigate(doc))
             elif self.path == "/inject-file":
                 self._send(*app.inject_file(doc))
+            elif self.path == "/screenshot":
+                self._send(*app.screenshot(doc))
             else:
                 self._send(404, {"error": "no route"})
 

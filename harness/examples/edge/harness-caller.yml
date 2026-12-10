@@ -1,0 +1,19 @@
+# CIRISEdge: a new .github/workflows/mesh.yml. Edge has no workflow to delete; this adds the lane it lacks.
+# `edge: <rev>` is resolved and recorded, and reported `unimplemented` until the server can be built with a Cargo
+# [patch] for that rev (H14).
+name: mesh
+on:
+  workflow_dispatch:
+    inputs:
+      target: {type: string, default: "call room_file link_flap"}
+  schedule: [{cron: "0 5 * * 1"}]
+jobs:
+  mesh:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    permissions: {contents: read}
+    with:
+      spec: edge-in-server
+      mode: suite
+      target: ${{ inputs.target || 'call room_file link_flap' }}
+      server: pin
+      edge: ${{ github.sha }}

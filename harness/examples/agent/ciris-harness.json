@@ -1,0 +1,12 @@
+{
+  "harness": 2,
+  "$comment": "CIRISAgent's manifest (requirements §2.7). The card members and destinations are needed only after CIRISClient#390.",
+  "host": "CIRISAgent",
+  "runs": "tools/qa_runner/harness_runs",
+  "log_gate": "tools/qa_runner/expected_incidents.json",
+  "adapters": "tools.qa_runner.harness_adapters",
+  "cards": "tools/qa_runner/cards",
+  "registry": "tools/qa_runner/cards/ui_primitives.json",
+  "card_model": "tools/qa_runner/cards/check_csd5.py",
+  "destinations": "tools/qa_runner/csd5/adapter_destinations.yaml"
+}

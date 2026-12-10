@@ -1,5 +1,5 @@
 {
-  "harness": 1,
+  "harness": 2,
   "$comment": "Where the card runner finds what it runs: testing/gate/harness_config.py, and testing/gate/EXTRACTION.md.",
   "host": "CIRISClient",
   "cards": "FSD/CSD",
