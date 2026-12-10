@@ -5062,7 +5062,10 @@
     "data_erase_partial_body": "Trate-os como ainda presentes e tente novamente.",
     "data_erase_not_on_this_node": "Este dispositivo ainda não consegue apagar traços.",
     "data_erase_title": "Apagar os traços de um agente neste dispositivo",
-    "data_erase_desc": "Este dispositivo mantém os traços que os agentes enviam a ele. Você pode apagar todos os traços que um agente registrou aqui. Esta é a única exclusão que este dispositivo pode fazer hoje, então leia o que ela alcança e o que não alcança."
+    "data_erase_desc": "Este dispositivo mantém os traços que os agentes enviam a ele. Você pode apagar todos os traços que um agente registrou aqui. Esta é a única exclusão que este dispositivo pode fazer hoje, então leia o que ela alcança e o que não alcança.",
+    "setup_you_minor_now": "Este pedido sai agora, antes da última etapa, porque o adulto responde no próprio dispositivo.",
+    "setup_you_minor_handoff": "Mostre isto ao adulto. Ele abre o link no próprio dispositivo e digita o PIN.",
+    "setup_you_minor_waiting": "Sua conta fica pausada até o adulto dizer sim. Você pode terminar a configuração agora."
   },
   "moderation": {
     "ladder": {

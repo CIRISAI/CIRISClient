@@ -5063,7 +5063,9 @@
     "call_reach_heard_hours": "L'ultimo contatto con {who} risale a {n} h fa.",
     "call_reach_heard_days": "L'ultimo contatto con {who} risale a {n} giorni fa.",
     "call_reach_not_now": "Al momento non è possibile raggiungere {who}.",
-    "call_reach_not_now_heard_just_now": "Al momento non è possibile raggiungere {who}. L'ultimo contatto risale a pochi istanti fa."
+    "call_reach_not_now_heard_just_now": "Al momento non è possibile raggiungere {who}. L'ultimo contatto risale a pochi istanti fa.",
+    "setup_review_traces_scored": "Sì, e valutate",
+    "setup_apply_not_served": "Questo dispositivo non lo supporta ancora."
   },
   "moderation": {
     "ladder": {

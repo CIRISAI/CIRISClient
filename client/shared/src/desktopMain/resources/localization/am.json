@@ -5059,7 +5059,13 @@
     "accord_coscrub_saved": "የጋራ ማጽዳት ክፍሉን ወደ {dir} አስቀምጧል።",
     "accord_ceremony_genesis_save_failed": "ወደ {dir} ማስቀመጥ አልተቻለም (ይህ መድረክ ፋይል መጻፍን ላይደግፍ ይችላል)።",
     "accord_coscrub_save_failed": "ወደ {dir} ማስቀመጥ አልተቻለም (ይህ መድረክ ፋይል መጻፍን ላይደግፍ ይችላል)።",
-    "call_audio_unavailable_here": "የጥሪ ድምፅ ለዚህ መሣሪያ ገና አልተዘጋጀም፤ ስለዚህ እዚህ ሌሎችን አይሰሙም፣ እርስዎም አይሰሙም።"
+    "call_audio_unavailable_here": "የጥሪ ድምፅ ለዚህ መሣሪያ ገና አልተዘጋጀም፤ ስለዚህ እዚህ ሌሎችን አይሰሙም፣ እርስዎም አይሰሙም።",
+    "signin_lock_desc": "ይህ ሲጠፋ የስልክዎ ቁልፍ መተግበሪያውን ይጠብቃል፤ ሲበራ ደግሞ በከፈቱት ቁጥር ይገባሉ።",
+    "signin_lock_fixed_desktop": "በኮምፒውተር ላይ መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።",
+    "signin_lock_fixed_web": "በአሳሽ ውስጥ መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።",
+    "signin_lock_fixed_remote": "ይህ መተግበሪያ በሌላ መሣሪያ ላይ ያለ ኖድ ይጠቀማል፤ ስለዚህ በከፈቱት ቁጥር ይገባሉ።",
+    "setup_review_every_time": "CIRISን በከፈቱ ቁጥር",
+    "setup_apply_refused": "ይህ ውድቅ ተደርጓል።"
   },
   "moderation": {
     "ladder": {

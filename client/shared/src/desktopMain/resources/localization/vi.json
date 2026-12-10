@@ -5059,7 +5059,13 @@
     "setup_traces_question": "Chia sẻ dấu vết suy luận?",
     "setup_traces_detail": "Giúp mọi người kiểm tra cách AI suy luận. Bạn có thể dừng bất cứ lúc nào.",
     "setup_traces_scored": "Cũng muốn chúng được chấm điểm?",
-    "setup_traces_scored_detail": "CIRIS kiểm tra các dấu vết để xem chúng suy luận tốt đến đâu và hiển thị điểm số cho bạn."
+    "setup_traces_scored_detail": "CIRIS kiểm tra các dấu vết để xem chúng suy luận tốt đến đâu và hiển thị điểm số cho bạn.",
+    "setup_agent_eyebrow": "Tác nhân của bạn · không bắt buộc",
+    "setup_agent_lead": "CIRIS có thể chạy một trợ lý cho bạn. Bạn cũng có thể thêm sau.",
+    "setup_agent_adapters_detail": "Mỗi mục cho phép trợ lý làm thêm việc. Bạn có thể thay đổi sau trong Cài đặt.",
+    "setup_apply_agent_plain": "Khởi động tác nhân của bạn",
+    "setup_apply_anchor": "Phê duyệt mẫu cho tác nhân của bạn",
+    "setup_apply_not_served": "Thiết bị này chưa hỗ trợ việc này."
   },
   "moderation": {
     "ladder": {
