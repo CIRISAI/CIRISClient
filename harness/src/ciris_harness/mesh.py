@@ -14,6 +14,8 @@ consumer without cards has nothing to gate, and writes no gate record). The mesh
   run, dial ... a topology booted by the native provider (native.py, H7), the `schedule:` run on it (H19 minimal),
                 a dial's `platform: api` devices driven on its nodes (api_device), then the suites, with `{nodes}`
                 naming what was started
+  run, case     the spec's `scenario:` (or the target `seat_peer_memory`): the native provider's built-in case,
+                peer_churn.py, on its own seat and throwaway peers; the record's `scenario` member
 
 What the chunk asks and the provider cannot do is `unimplemented` by name, never a pass.
 
@@ -41,6 +43,7 @@ from ciris_harness import components as comp
 from ciris_harness import harness_config as hc
 from ciris_harness import install as inst
 from ciris_harness import native
+from ciris_harness import peer_churn as pc
 from ciris_harness import roll as rl
 from ciris_harness import run_record as rr
 from ciris_harness import run_spec
@@ -175,6 +178,12 @@ def native_provider(chunk: dict, clock: capped.MeshClock, work: Path, *, root: O
         return out
 
     suites = su.from_spec(spec)
+    try:
+        case = pc.from_spec(spec, target) if mode != "suite" else None
+    except pc.ChurnError as e:
+        return {"verdict": "error", "failure": f"ChurnError: {e}"}
+    if case is not None:
+        return run_case(case, spec, chunk, clock, work, root, env, installer(idents, work, local=local), arm)
     topo_src = chunk.get("topology") or spec.get("topology")
     boots = mode != "suite" and bool(topo_src)
     if not suites and not boots:
@@ -275,6 +284,43 @@ def native_provider(chunk: dict, clock: capped.MeshClock, work: Path, *, root: O
                                    + ([f"dial: {out['dial'].get('failure')}"] if out.get("dial", {}).get("failure")
                                       else []) + out["unimplemented"]) or None
     return rr.scrub({**out, "verdict": v}, secrets)
+
+
+def run_case(case: dict, spec: dict, chunk: dict, clock: capped.MeshClock, work: Path, root: Path, env: dict,
+             installed: dict, arm: Callable[[], None]) -> dict:
+    """The native provider's built-in case (peer_churn.py): its own seat on loopback, its throwaway peers, its
+    readings, with the consumer's known-red marks (the spec's `known_red:` and the manifest's file)."""
+    out: dict = {"installed": {k: v.as_dict() for k, v in installed.items()}}
+    server = installed.get("server")
+    if server is None or not server.usable:
+        status = server.status if server else "missing"
+        return {**out, "verdict": "error" if status == inst.FAILED else "unimplemented",
+                "failure": f"{pc.NAME}: the server to boot is {status}" + (f": {server.note}" if server else "")}
+    try:
+        cfg = hc.HarnessConfig.resolve(cwd=root, env=dict(env))
+        manifest_red = cfg.known_red
+    except hc.HarnessError:
+        manifest_red = None
+    try:
+        marks = pc.known_red_entries(spec, manifest_red)
+    except pc.ChurnError as e:
+        return {**out, "verdict": "error", "failure": f"ChurnError: {e}"}
+    version = server.version or inst.version_of(server.bin)
+    mesh = native.NativeMesh(server.bin, work, clock, native.PortPlan(), state=work, env=env, on_first_start=arm)
+    secrets: list = []
+    try:
+        rec = pc.run(case, mesh, version=version, known_red=marks,
+                     include_known_red=bool(chunk.get("include_known_red")),
+                     strictness=chunk.get("strictness", "strict"))
+        out.update(scenario=rec, verdict=rec["verdict"], failure=rec["why"] or None)
+    except (native.NativeError, native.TopologyError, OSError) as e:
+        out.update(verdict="error", failure=f"{pc.NAME}: {type(e).__name__}: {e}")
+    finally:
+        secrets = [n.token for n in mesh.nodes.values() if n.token]
+        out["nodes"] = mesh.state_doc()
+        mesh.stop_all()
+        _evidence(work, [work / "nodes", work / "churn"], secrets)
+    return rr.scrub(out, secrets)
 
 
 def _evidence(work: Path, dirs: list, secrets) -> None:

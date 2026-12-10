@@ -13,9 +13,10 @@
 
 Validated strictly, like the manifest: an unknown key, a key of the wrong shape, or a still naming a device the spec
 does not have fails by name. Only what this engine USES is checked in depth (components, duration, schedule,
-devices, stills); the rest of the schema (§2.3 and §7-8 of the requirements: suites, faults, model, log_gate,
-budget, known_red, scene, content, media, pace, beats, capture, ab) is admitted by name so a spec written for a
-later engine is refused only for what is wrong, and a key this engine does not act on is listed in `unused()`.
+devices, stills, and peer_churn.py's `scenario` and `known_red`); the rest of the schema (§2.3 and §7-8 of the
+requirements: suites, faults, model, log_gate, budget, scene, content, media, pace, beats, capture, ab) is admitted
+by name so a spec written for a later engine is refused only for what is wrong, and a key this engine does not act
+on is listed in `unused()`.
 
 DISPLAY NAMES (Eric, 2026-12-10). A device may set `display_name`: the name the app shows for a marketing clip. The
 label that marks a device as a CI device on the network (`qa-<run>-<platform>-<device>`, card_reach.test_name) is
@@ -38,7 +39,8 @@ KEYS = {
     "harness_run": "check", "run": "check", "dial": "check", "scene": "check", "says": "check",
     "components": "check", "topology": "check", "reach": "check", "nodes": "admit", "devices": "check",
     "assert": "check", "texts": "check", "suites": "check", "roll": "check", "faults": "admit", "model": "admit",
-    "log_gate": "admit", "budget": "admit", "known_red": "admit", "duration_minutes": "check",
+    "log_gate": "admit", "budget": "admit", "known_red": "check", "scenario": "check",
+    "duration_minutes": "check",
     "schedule": "check", "repeat": "admit", "seed": "admit", "content": "admit", "media": "admit",
     "pace": "admit", "beats": "admit", "capture": "admit", "ab": "admit", "outputs": "admit", "stills": "check",
 }
@@ -130,6 +132,7 @@ def _engine_parts(where: str, doc: dict) -> None:
     (suite.py), `roll` (roll.py), `topology` (native.py, when it is inline), and the port plan across them."""
     from ciris_harness import components as comp  # noqa: PLC0415
     from ciris_harness import native  # noqa: PLC0415
+    from ciris_harness import peer_churn as pc  # noqa: PLC0415
     from ciris_harness import roll as rl  # noqa: PLC0415
     from ciris_harness import suite as su  # noqa: PLC0415
     try:
@@ -141,7 +144,15 @@ def _engine_parts(where: str, doc: dict) -> None:
             raise SpecError(f"{where}: `topology` is a built-in name, a file, or {{nodes: [...]}}")
         if isinstance(t, dict):
             native.load_topology(t)
-    except (su.SuiteError, rl.RollError, native.TopologyError, comp.ResolveError) as e:
+        if "scenario" in doc:
+            if t is not None:
+                raise SpecError(f"{where}: `scenario` boots its own seat and peers; it takes no `topology`")
+            pc.settings(doc["scenario"])
+        if "known_red" in doc:
+            if not isinstance(doc["known_red"], list):
+                raise SpecError(f"{where}: `known_red` is a list of {{case, issue, versions}}")
+            pc.known_red_entries({"known_red": doc["known_red"]})
+    except (su.SuiteError, rl.RollError, native.TopologyError, comp.ResolveError, pc.ChurnError) as e:
         raise SpecError(f"{where}: {e}" if not str(e).startswith(where) else str(e)) from None
     bad = native.port_problems({s.name: s.port_range for s in suites})
     if bad:

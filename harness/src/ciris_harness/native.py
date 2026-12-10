@@ -208,15 +208,22 @@ class PortPlan:
             raise TopologyError("; ".join(bad))
         self.lo, self.hi, self.free = lo, hi, free
         self.taken: set = set()
+        self._lock = threading.Lock()
 
     def take(self) -> int:
-        p = self.lo + (self.lo % 2)
-        while p + 1 <= self.hi:
-            if p not in self.taken and self.free(p):
-                self.taken.add(p)
-                return p
-            p += 2
+        with self._lock:                                   # nodes may be started from several threads (peer_churn)
+            p = self.lo + (self.lo % 2)
+            while p + 1 <= self.hi:
+                if p not in self.taken and self.free(p):
+                    self.taken.add(p)
+                    return p
+                p += 2
         raise NativeError(f"no free port pair in {self.lo}-{self.hi}")
+
+    def give_back(self, p: int) -> None:
+        """A pair whose node is gone for good (a throwaway peer), so a long churn does not run out of pairs."""
+        with self._lock:
+            self.taken.discard(p)
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────

@@ -468,10 +468,13 @@ def _tail(log: Path, secrets=()) -> list:
 
 
 def known_red(records: list) -> dict:
-    """{still_red: [...], fixed: [...]} over the suite members of job records: the workflow's `known_red` output."""
+    """{still_red: [...], fixed: [...]} over the suite members (and a native case's `scenario` member, peer_churn) of
+    job records: the workflow's `known_red` output."""
     still, fixed = [], []
     for r in records:
-        for s in (r or {}).get("suites") or []:
-            still += [{"suite": s.get("suite"), **k} for k in s.get("known_red") or []]
-            fixed += [{"suite": s.get("suite"), **k} for k in s.get("fixed") or []]
+        for s in ((r or {}).get("suites") or []) + ([r["scenario"]] if isinstance((r or {}).get("scenario"), dict)
+                                                     else []):
+            name = s.get("suite") or s.get("name")
+            still += [{"suite": name, **k} for k in s.get("known_red") or []]
+            fixed += [{"suite": name, **k} for k in s.get("fixed") or []]
     return {"still_red": still, "fixed": fixed}

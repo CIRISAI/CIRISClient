@@ -19,6 +19,7 @@ import json
 import os
 import shutil
 import signal
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,8 @@ from typing import Callable, Optional
 
 STATE = "harness-state.json"
 GRACE_S = 30.0
+#: The registry is read, changed and written; nodes may register from several threads (peer_churn).
+_LOCK = threading.RLock()
 
 
 def _state(work: Path) -> dict:
@@ -43,21 +46,24 @@ def _save(work: Path, doc: dict) -> None:
 
 
 def register_process(work: Path, pgid: int) -> None:
-    doc = _state(work)
-    doc["pgids"].append(int(pgid))
-    _save(work, doc)
+    with _LOCK:
+        doc = _state(work)
+        doc["pgids"].append(int(pgid))
+        _save(work, doc)
 
 
 def register_home(work: Path, home: Path) -> None:
-    doc = _state(work)
-    doc["homes"].append(str(Path(home).resolve()))
-    _save(work, doc)
+    with _LOCK:
+        doc = _state(work)
+        doc["homes"].append(str(Path(home).resolve()))
+        _save(work, doc)
 
 
 def register_session(work: Path, node_url: str, token: str) -> None:
-    doc = _state(work)
-    doc["sessions"].append({"node_url": node_url, "token": token})
-    _save(work, doc)
+    with _LOCK:
+        doc = _state(work)
+        doc["sessions"].append({"node_url": node_url, "token": token})
+        _save(work, doc)
 
 
 def _logout(node_url: str, token: str) -> str:
