@@ -101,6 +101,18 @@ node:
     households: {refused: false, picked: false}
     drive: {refused: false, rows: true, withheld: false, limited: false}
 
+# What the runner LOOKS AT before it plans, because the request cannot know it: whether this node offers this
+# platform's provider (the iOS simulator's embedded node offers Apple; a desktop offers nothing). The first row whose
+# tag is drawn gives the answers the plan starts from. Run 48584932652 planned "not offered" on a simulator that
+# drew the provider's button, and stopped at step 3. A CI run has no provider account, so it takes the local form.
+observe:
+  - drawn: btn_setup_you_signin
+    says: this node offers the platform's provider here; the run uses the local form
+    answers: {signin_read.offered: true, signin: local}
+  - drawn: input_setup_you_name
+    says: no provider is offered here; the local form is already drawn
+    answers: {}
+
 # What the case proxy answers for a non-default outcome. A refusal is a status with the member the card keys it on;
 # a read's carried valuation needs a body, and one with no body here cannot be armed (the planner says so).
 wire:

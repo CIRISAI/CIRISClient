@@ -496,6 +496,10 @@ jobs:
 
       - name: Android emulator
         if: ${{ !cancelled() && (steps.linux_desktop.outcome == 'success' || steps.linux_desktop.outcome == 'failure') }}
+        # A BOUND, SO A HANG LEAVES A LOG. Run 48584932652 sat in this step for 46 minutes and then the hosted
+        # runner "lost communication with the server": no log, no artifact, nothing to read. A step that ends at
+        # its own limit still uploads what it has. A good run of this step is under 30 minutes.
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -642,6 +646,7 @@ jobs:
       # LAST so a macOS desktop result exists either way.
       - name: iOS simulator
         if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        timeout-minutes: 45   # bounded for the same reason as the Android step
         run: |
           set -euo pipefail
           # `python3` is the 3.10 set up above now, not the 3.12 the macOS leg

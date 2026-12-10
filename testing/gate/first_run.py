@@ -152,6 +152,28 @@ OUT_JSON = "first_run_card.json"
 OUT_TEXT = "first_run_card.txt"
 
 
+def observe(j, drv, timeout: float = 45.0, poll: float = 0.5) -> dict:
+    """What the app shows before the run is planned: the first `observe:` row of the overlay whose tag is drawn.
+    Returns {drawn, says, answers}; with no rows, or none drawn in time, the answers are empty and the plan
+    keeps the overlay's defaults (and a run on a node that answers otherwise fails at that step, as before)."""
+    rows = j.ov.observations()
+    if not rows:
+        return {"drawn": None, "says": "the overlay observes nothing", "answers": {}}
+    end = time.monotonic() + timeout
+    while True:
+        try:
+            tags = {e.test_tag for e in drv.tree()}
+        except Exception:  # noqa: BLE001 — a tree read mid-transition is not an answer
+            tags = set()
+        for r in rows:
+            if r["drawn"] in tags:
+                return r
+        if time.monotonic() > end:
+            return {"drawn": None, "says": f"none of {[r['drawn'] for r in rows]} was drawn in {timeout:.0f}s",
+                    "answers": {}}
+        time.sleep(poll)
+
+
 def establish(drv, username: str, password: str, llm=None, log=print, out_dir: Path | str | None = None) -> str:
     """The five-platform runner's first run (CIRIS_FIRST_RUN=card): the card-driven run to `new_id`
     (`new_id_with_agent` when `llm` is given), then the node's post-condition. Raises the host's failure type
@@ -177,7 +199,12 @@ def establish(drv, username: str, password: str, llm=None, log=print, out_dir: P
         try:
             from testing.gate import card_drive as dr  # noqa: PLC0415
             j = cp.Journey()
-            t = cp.plan(j, dest, texts=texts, context=None if dest == "new_id_with_agent" else {"mode": mode})
+            seen = observe(j, drv)
+            record["observed"] = seen
+            if seen["drawn"]:
+                log(f"  first run (card): the app drew {seen['drawn']}: {seen['says']}")
+            t = cp.plan(j, dest, answers=dict(seen["answers"]) or None, texts=texts,
+                        context=None if dest == "new_id_with_agent" else {"mode": mode})
         except cp.PlanError as e:
             raise failure(f"first run (card): no plan to {dest}: {e}") from None
         except Exception as e:  # noqa: BLE001 — cards mid-rebuild can fail to load in any way; say which

@@ -320,6 +320,18 @@ class Overlay:
     def node_default(self, card_id: str) -> dict:
         return dict((self.doc.get("node") or {}).get(card_id) or {})
 
+    def observations(self) -> list[dict]:
+        """`observe:` rows, `{drawn: <tag>, answers: {...}, says}`: what the app shows before a run is planned, and
+        the answers that follow from it. A node's answer the request cannot know (does THIS node offer a provider
+        on THIS platform) is looked at, never assumed."""
+        rows = self.doc.get("observe") or []
+        for r in rows:
+            if not isinstance(r, dict) or not r.get("drawn") or not isinstance(r.get("answers", {}), dict):
+                raise PlanError(f"overlay: an `observe:` row is {{drawn: <tag>, answers: {{...}}}}, not {r!r}")
+        return [{"drawn": str(r["drawn"]), "says": str(r.get("says") or ""),
+                 "answers": {str(k): (v if isinstance(v, list) else _norm(v)) for k, v in (r.get("answers") or {}).items()}}
+                for r in rows]
+
 
 def load_overlay(path: Path | None = None, cfg: hc.HarnessConfig | None = None) -> Overlay:
     """The destinations overlay at `path`, else the configuration's `destinations`."""
