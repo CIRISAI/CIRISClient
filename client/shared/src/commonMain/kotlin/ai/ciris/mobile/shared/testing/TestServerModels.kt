@@ -182,6 +182,27 @@ data class InjectFileRequest(
     }
 }
 
+/**
+ * `POST /inject-media` — a runner's own clip or recording for this device's
+ * camera, microphone or screen share in a call (test mode only). The same shape
+ * on every platform's server.
+ *
+ * [kind] is `camera`, `microphone` or `screen`. Give ONE of [path] (a file the
+ * app can read where it is: on a phone, inside its own files) or [bytes]
+ * (base64; written into the app's test-media directory, at most
+ * [TestAutomationHandler.INJECT_MEDIA_MAX_BYTES]). [clear] forgets a named file
+ * for [kind], back to the test pattern or tone. Video is Y4M 4:2:0; audio is
+ * s16le mono 48 kHz, raw or WAV. The file is read and checked before the answer:
+ * a refusal names its reason, and nothing is supplied.
+ */
+@Serializable
+data class InjectMediaRequest(
+    val kind: String,
+    val path: String? = null,
+    val bytes: String? = null,
+    val clear: Boolean = false,
+)
+
 @Serializable
 data class ActionResponse(
     val success: Boolean,

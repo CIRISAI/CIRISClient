@@ -304,6 +304,13 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
                     val resp = TestAutomationHandler.handleInjectFile(req)
                     (if (resp.success) 200 else 409) to json.encodeToString(resp)
                 }
+                // A runner's own clip or recording for a call (H22): bytes are written
+                // into Documents/test-media; larger files go there by simctl and are named by path.
+                method == "POST" && path == "/inject-media" -> {
+                    val req = json.decodeFromString<InjectMediaRequest>(body)
+                    val resp = TestAutomationHandler.handleInjectMedia(req)
+                    (if (resp.success) 200 else 400) to json.encodeToString(resp)
+                }
                 method == "POST" && path == "/scroll" -> {
                     val req = json.decodeFromString<ScrollRequest>(body)
                     val resp = TestAutomationHandler.handleScroll(req)
