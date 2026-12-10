@@ -19,11 +19,23 @@ heading disagrees with its filename, and when a card lands on a reserved or
 retired number (adopting a reserved card means deleting its row in the same
 commit; a retired number is never reused).
 
+WHICH CARDS ARE MODELLED (CIRISClient#391). A card is gated under CSD/5 when it
+carries the three blocks `csd:inputs`, `csd:view` and `csd:acts`; `csd:model` is
+something else (the binding to CIRISConstitution's model). The roster says so
+per card, with the model's distinct states (`formal/csd5/<card>.join.json`) and
+its generated cases and how many a test covers (`packaging/csd5/cases.json`,
+`uncovered_cases_baseline.json`). It READS those committed files and never runs
+check_csd5.py, so regenerate the roster after `--write-tla` or `--cases`.
+`--check` also fails when a card's `**Standard**:` line and its blocks disagree
+about CSD/5, in either direction: six gated cards did not say so, and a reader
+who trusted the headers got the count wrong.
+
 Stdlib only, like every check in packaging/ (AGENTS.md).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import sys
@@ -42,6 +54,11 @@ FILE_RE = re.compile(r"^CSD-(\d{3})-[a-z0-9-]+\.md$")
 HEAD_RE = re.compile(r"^# CSD-(\d{3}) — (.+)$")
 STAGE_RE = re.compile(r"^```yaml csd:stage\s*\n(?:.*\n)*?stage:\s*([a-z]+)\s*$", re.M)
 FLOW_RE = re.compile(r"^\*\*Flow\*\*:\s*(.*)$", re.M)
+STANDARD_RE = re.compile(r"\*\*Standard\*\*:\s*([^\n·]*)")
+CSD5_BLOCKS = ("inputs", "view", "acts")
+JOIN_DIR = Path("formal/csd5")
+CASES = Path("packaging/csd5/cases.json")
+UNCOVERED = Path("packaging/csd5/uncovered_cases_baseline.json")
 STATUSES = ("reserved", "retired", "test")
 # Must match check_csd_v3.STAGES; cross-checked below rather than imported,
 # because check_csd_v3 needs PyYAML and this check must run before installs.
@@ -92,7 +109,20 @@ def read_cards(csd: Path) -> dict[int, dict]:
         if n in cards:
             problems.append(f"{f.name}: CSD-{n:03d} is also {cards[n]['file']}")
             continue
-        cards[n] = {"file": f.name, "title": h.group(2).strip(), "stage": s.group(1), "flow": flow}
+        blocks = [b for b in CSD5_BLOCKS if re.search(rf"^```yaml csd:{b}\s*$", text, re.M)]
+        gated = len(blocks) == len(CSD5_BLOCKS)
+        if blocks and not gated:
+            problems.append(f"{f.name}: carries csd:{', csd:'.join(blocks)} and not all of "
+                            f"csd:{', csd:'.join(CSD5_BLOCKS)} — a CSD/5 card has the three")
+        std = STANDARD_RE.search(text)
+        says5 = bool(std and "CSD/5" in std.group(1))
+        if gated and not says5:
+            problems.append(f"{f.name}: carries the CSD/5 blocks, and its **Standard**: line does not say CSD/5")
+        if says5 and not gated:
+            problems.append(f"{f.name}: its **Standard**: line says CSD/5, and it does not carry "
+                            f"csd:{', csd:'.join(CSD5_BLOCKS)}")
+        cards[n] = {"file": f.name, "title": h.group(2).strip(), "stage": s.group(1), "flow": flow,
+                    "gated": gated}
     gaps = code_gaps.count_by_card(csd)
     for c in cards.values():
         c["gaps"] = gaps.get(c["file"], 0)
@@ -101,6 +131,50 @@ def read_cards(csd: Path) -> dict[int, dict]:
     if problems:
         raise RosterError("\n".join(problems))
     return cards
+
+
+def read_models(root: Path, cards: dict[int, dict]) -> None:
+    """Per gated card: the model's distinct states, its cases, and the cases a test covers.
+
+    Read from the files check_csd5.py commits. A gated card with no join file, or a
+    cases file that names no gated card, is a broken reader or a missing generation
+    step, and fails here instead of printing a dash."""
+    gated = {n for n, c in cards.items() if c["gated"]}
+    for c in cards.values():
+        c["states"], c["parts"], c["cases"], c["covered"] = None, 0, None, None
+    if not gated:
+        return
+    problems = []
+    try:
+        doc = json.loads((root / CASES).read_text())
+        uncovered_doc = json.loads((root / UNCOVERED).read_text())
+    except (OSError, ValueError) as e:
+        raise RosterError(f"cannot read the case files ({e}) — run `python3 packaging/check_csd5.py --cases {CASES}`")
+    uncovered = {i for k, v in uncovered_doc.items() if isinstance(v, list) for i in v}
+    total: dict[str, int] = {}
+    cov: dict[str, int] = {}
+    for case in doc.get("cases", []):
+        card = case["card"]
+        total[card] = total.get(card, 0) + 1
+        cov[card] = cov.get(card, 0) + (case["id"] not in uncovered)
+    if not total:
+        raise RosterError(f"{CASES}: no cases parsed — a roster of nothing is a broken parser")
+    for n in sorted(gated):
+        c, key = cards[n], f"CSD-{n:03d}"
+        join = root / JOIN_DIR / f"CSD{n:03d}.join.json"
+        if not join.exists():
+            problems.append(f"{c['file']}: gated under CSD/5 and {JOIN_DIR}/CSD{n:03d}.join.json is missing — "
+                            f"run `python3 packaging/check_csd5.py --write-tla`")
+            continue
+        j = json.loads(join.read_text())
+        parts = j.get("parts") or []
+        c["states"] = j.get("distinct_states") or j.get("sum_of_part_states")
+        c["parts"] = len(parts)
+        if not isinstance(c["states"], int):
+            problems.append(f"{join.name}: no distinct_states and no sum_of_part_states")
+        c["cases"], c["covered"] = total.get(key, 0), cov.get(key, 0)
+    if problems:
+        raise RosterError("\n".join(problems))
 
 
 def read_numbers(csd: Path) -> list[dict]:
@@ -209,14 +283,30 @@ def render(cards: dict[int, dict], rows: list[dict]) -> str:
         f"ahead of, or behind, its code: **{sum(1 for c in cards.values() if c['gaps'])} cards, "
         f"{sum(max(c['gaps'], 0) for c in cards.values())} gaps** today.",
         "",
-        "| CSD | Card | Stage | Code gaps | Flow |",
-        "|---|---|---|---|---|",
+        "**CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and",
+        "`csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module",
+        "is generated in `formal/csd5/`. (`csd:model` is a different block: the binding to",
+        "CIRISConstitution's model.) **States** is the model's distinct states; a card checked",
+        "in independent parts shows their sum. **Cases** is one per member and outcome the card",
+        "declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card",
+        "that is not modelled has no cases, whatever its Flow column says.",
+        f"**{sum(1 for c in cards.values() if c['gated'])} of {len(cards)} cards are modelled**, with "
+        f"**{sum(c['cases'] or 0 for c in cards.values())} cases, "
+        f"{sum(c['covered'] or 0 for c in cards.values())} covered**.",
+        "",
+        "| CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for n in sorted(cards):
         c = cards[n]
         title = c["title"].replace("|", "\\|")
         g = {0: "—", -1: "unreadable"}.get(c["gaps"], f"**{c['gaps']}**")
-        L.append(f"| [CSD-{n:03d}]({c['file']}) | {title} | `{c['stage']}` | {g} | {c['flow']} |")
+        if c["gated"]:
+            states = f"{c['states']:,}" + (f" ({c['parts']} parts)" if c["parts"] else "")
+            m = f"yes | {states} | {c['cases']} | {c['covered']}"
+        else:
+            m = "— | — | — | —"
+        L.append(f"| [CSD-{n:03d}]({c['file']}) | {title} | `{c['stage']}` | {m} | {g} | {c['flow']} |")
     L += ["", "## Reserved", "",
           "Numbers held for cards that are drafted elsewhere or asked for in an issue, and not in",
           "this directory yet.", "",
@@ -241,6 +331,7 @@ def build(root: Path) -> str:
         raise RosterError(f"stage list drifted from check_csd_v3.py: {v3} != {STAGES}")
     csd = root / CSD_DIR
     cards, rows = read_cards(csd), read_numbers(csd)
+    read_models(root, cards)
     cross_check(cards, rows)
     return render(cards, rows)
 
@@ -267,12 +358,31 @@ def self_test() -> int:
         (d / "packaging").mkdir()
         shutil.copy(ROOT / "packaging/check_csd_v3.py", d / "packaging/check_csd_v3.py")
         shutil.copytree(ROOT / CSD_DIR, d / CSD_DIR)
+        (d / JOIN_DIR).mkdir(parents=True)
+        for j in (ROOT / JOIN_DIR).glob("*.join.json"):
+            shutil.copy(j, d / JOIN_DIR / j.name)
+        (d / CASES.parent).mkdir(parents=True)
+        shutil.copy(ROOT / CASES, d / CASES)
+        shutil.copy(ROOT / UNCOVERED, d / UNCOVERED)
         (d / CSD_DIR / README).write_text(build(d))
         return d
 
     def card(d: Path, name: str, num: str, stage: str = "envisioned") -> None:
         (d / CSD_DIR / name).write_text(
             f"# CSD-{num} — Planted\n\n```yaml csd:stage\nstage: {stage}\nowner: test\n```\n")
+
+    def edit(d: Path, name: str, f) -> None:
+        path = d / CSD_DIR / name
+        before = path.read_text()
+        after = f(before)
+        if after == before:
+            raise RosterError(f"self-test: the plant on {name} changed nothing")
+        path.write_text(after)
+
+    live = read_cards(ROOT / CSD_DIR)
+    GATED = next(c["file"] for c in live.values() if c["gated"])
+    UNGATED = next(c["file"] for c in live.values() if not c["gated"] and STANDARD_RE.search(
+        (ROOT / CSD_DIR / c["file"]).read_text()))
 
     plants = {
         "a card on a reserved number": lambda d: card(d, "CSD-120-planted.md", "120"),
@@ -283,6 +393,15 @@ def self_test() -> int:
         "a stale README": lambda d: card(d, "CSD-197-planted.md", "197"),
         "an overlapping numbers row": lambda d: (d / CSD_DIR / NUMBERS).write_text(
             (d / CSD_DIR / NUMBERS).read_text() + "111\treserved\tdup\t#0\tdup\n"),
+        "a modelled card whose header does not say CSD/5": lambda d: edit(d, GATED, lambda t: STANDARD_RE.sub(
+            "**Standard**: CSD/3 (`CSD.md`) ", t, count=1)),
+        "a header that says CSD/5 on a card with no model": lambda d: edit(d, UNGATED, lambda t: STANDARD_RE.sub(
+            "**Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`) ", t, count=1)),
+        "a card with two of the three CSD/5 blocks": lambda d: edit(d, GATED, lambda t: t.replace(
+            "```yaml csd:acts", "```yaml csd:acts_", 1)),
+        "a modelled card with no generated model": lambda d: next(
+            (d / JOIN_DIR).glob(GATED[:3] + GATED[4:7] + ".join.json")).unlink(),
+        "a case file with no cases": lambda d: (d / CASES).write_text('{"cases": []}'),
     }
     ok = True
     d = copy()

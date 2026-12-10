@@ -1,6 +1,6 @@
 # CSD-067 — Accord (Trust Root) — the kill switch, its roster, and the five kinds
 
-**CSD**: CSD-067 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**CSD**: CSD-067 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.5) · **Origin**: the Locked Spec, wave 1
 **Flow**: unwritten · **Splits from**: CSD-003 (this surface and the
 Constitutional card are two cards in one tab, with two different jobs) ·
 **Leaf**: CSD-105 (this node's trust root, `Screen.TrustRoot`), its own card

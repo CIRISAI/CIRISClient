@@ -1,6 +1,6 @@
 # CSD-065 — Moderation (the duty, the existence invariant, and the brake)
 
-**CSD**: CSD-065 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1 (S2/G1)
+**CSD**: CSD-065 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.0) · **Origin**: the Locked Spec, wave 1 (S2/G1)
 **Flow**: unwritten — every tag in §2.3 is real, so it can be written
 **Extended by**: CSD-108 (Steward purge). Tier 3 (Descend) is the key purge
 that exists today: a previewed selection hash, the quorum the node's catalogue states, and `evict_actor`

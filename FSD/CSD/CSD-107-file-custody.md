@@ -1,6 +1,6 @@
 # CSD-107 — Where is this file (file custody, one card from every file surface)
 
-**CSD**: CSD-107 · **Standard**: CSD/3 (`CSD.md`) + the CSD/4 `topology:` block (`FSD/CSD4_EVALUATION.md`; CIRISServer `FSD/TOPOLOGY.md`) · **Origin**: CIRISServer#704 — "every file a person can open shows which of their devices it is on"
+**CSD**: CSD-107 · **Standard**: CSD/3 (`CSD.md`) + the CSD/4 `topology:` block (`FSD/CSD4_EVALUATION.md`; CIRISServer `FSD/TOPOLOGY.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer#704 — "every file a person can open shows which of their devices it is on"
 **Pairs with**: CSD-007 (Files — the drive, and a chat room's files panel), CSD-008 (Notes to self), CSD-091 (a file in chat, and the room's files). Each of those surfaces reaches THIS card from its row's hamburger; none builds its own.
 **Flow**: `testing/flows/drafts/csd-107-file-custody.yaml` (floor `unreleased`)
 **Card**: built — `ui/screens/files/FileCustodySheet.kt` (the card, `CustodyTags`), `viewmodels/FileCustodyViewModel.kt` (the states), `models/drive/Custody.kt` (the provisional wire and every rendering decision as a pure function), `FileCustodyTest` / `FileCustodyViewModelTest` / `DriveWireTest`

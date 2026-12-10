@@ -102,7 +102,7 @@ change is listed here so a card is not written against something stale.
 
 | thing | owner | state |
 |---|---|---|
-| the registry, `manifests/ui_primitives.json` | CC | draft 4, **pinned** byte for byte in `packaging/csd5/PIN.tsv` (CC `92ebbf45`, on rc23). The gate fails on a local edit: change it in CC, then re-vendor with `check_csd5.py --vendor <full sha>`. Draft 4 added `write_outcomes`, L13 and a sentence each to L3, L6 and L12 for a write in flight. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
+| the registry, `manifests/ui_primitives.json` | CC | **pinned** byte for byte at the commit `packaging/csd5/PIN.tsv` names; the draft is `_meta.draft` in the pinned file. The gate fails on a local edit: change it in CC, then re-vendor with `check_csd5.py --vendor <full sha>`. Draft 4 added `write_outcomes`, L13 and a sentence each to L3, L6 and L12 for a write in flight. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
 | the `confirm` cell, `manifests/transitions.json` | CC | **pinned** in `packaging/model/` (`check_csd_model.py --vendor`). The gate holds each write's `confirm:` to its cell (`CSD5.md` §4) |
 | the families a `row:` may name, `manifests/namespace_registry.json` | CC | **pinned at rc22** in `client/ceg/namespace_registry.json` (187 families). rc19 folded families that differed only in their last segment (`capacity:{factor}`, `detection:{detector}`, `accord:lifecycle:{kind}`), so a `row:` names the folded family |
 | the block grammar (`csd:inputs`, `csd:view`, `csd:acts`, guards, effects) | this repo | unchanged |

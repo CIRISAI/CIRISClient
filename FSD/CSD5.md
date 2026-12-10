@@ -1,6 +1,6 @@
 # CSD/5 — the screen as a function of its inputs
 
-**Status**: registry draft 4, owned by CIRISConstitution. CC publishes the registry as
+**Status**: the registry is owned by CIRISConstitution; the draft this repo checks against is `_meta.draft` in the pinned copy, `packaging/csd5/ui_primitives.json` (do not read the number from this prose: it said 4 while the pin was 5). CC publishes the registry as
 `manifests/ui_primitives.json`, beside `namespace_registry.json` and
 `topology_vocabulary.json` (since CC `5ccba18a`, 2026-11-11; draft 3 at `181c48a0`; draft 4 at `92ebbf45`).
 This repo vendors it byte for byte at the commit `packaging/csd5/PIN.tsv` names, the
@@ -11,7 +11,7 @@ reading of the standard, and CC's registry wins where they differ. L6 is keyed o
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8); CSD-005 People (§2.1), CSD-007 Files (§2.1), CSD-008 Notes to self (§2.1), CSD-088 First run (§2.4, the upgrade notice only), CSD-110 The rooms you talk in (§2.1) and CSD-134 Calls (§2.2), on a 0.6 node. CSD-091 and CSD-010 carry drafts under a `yaml csd5-draft` fence, which the gate does not check; each card says why (`CSD5_GUIDE.md`, the draft fence). The list in `formal/csd5/README.md` is the one the gate holds.
+**Adopted by**: see the CSD/5 column of the roster, [`CSD/README.md`](CSD/README.md), which is generated and lists every gated card with its states and cases; `formal/csd5/README.md` is the list the gate holds. A list kept by hand here named 9 cards when 32 were gated. A card may carry a draft under a `yaml csd5-draft` fence, which the gate does not check; the card says why (`CSD5_GUIDE.md`, the draft fence). The first adoption, CSD-070 Commons, is §8.
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not

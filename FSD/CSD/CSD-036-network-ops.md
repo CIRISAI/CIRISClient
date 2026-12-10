@@ -1,6 +1,6 @@
 # CSD-036 — Network (My things › This node › Network)
 
-**CSD**: CSD-036 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**CSD**: CSD-036 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 1
 **Flow**: `testing/flows/drafts/csd-036-network-ops.yaml`
 **Reads with**: CSD-045 (This node › Own standing — tier S), CSD-051 (the hub this card opens), CSD-032 (the Identity tile, which shows the same signer key to the Everyone circle)
 
