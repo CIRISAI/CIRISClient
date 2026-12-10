@@ -275,15 +275,19 @@ def test_the_ios_leg_names_a_gradle_task_that_exists():
     # saying why the pin left 0.5.188, and a CIRIS_HOME guard passed on a
     # mention). Filter the comments out and assert on what actually executes.
     # The build moved into .github/actions/ios-sim-app (both iOS legs use it).
+    # Since 1f67d789 the leg links only the slice the Xcode project uses (`linkDebugFrameworkIosSimulatorArm64`,
+    # the path its "Link the correct shared.framework" phase reads), when neither the cache nor the prebuilt has it.
     commands = _action_commands(IOS_APP_ACTION)
-    gradle = [ln for ln in commands if "XCFramework" in ln]
-    assert gradle, "the iOS leg assembles no XCFramework at all"
-    assert any("assembleSharedDebugXCFramework" in ln for ln in gradle), (
-        f"the iOS leg names no valid XCFramework task: {gradle}"
+    gradle = [ln for ln in commands if ":shared:" in ln and ("Framework" in ln)]
+    assert gradle, "the iOS leg builds no shared framework at all"
+    assert any(":shared:linkDebugFrameworkIosSimulatorArm64" in ln for ln in gradle), (
+        f"the iOS leg names no valid simulator framework task: {gradle}"
     )
     assert not any(":shared:assembleDebugXCFramework" in ln for ln in gradle), (
         f"':shared:assembleDebugXCFramework' is ambiguous and does not exist: {gradle}"
     )
+    project = (WF.parents[2] / "client/iosApp/iosApp.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+    assert "iosSimulatorArm64/debugFramework" in project, "the Xcode project no longer links the slice this leg builds"
 
 
 def test_no_step_can_leak_its_working_directory():
