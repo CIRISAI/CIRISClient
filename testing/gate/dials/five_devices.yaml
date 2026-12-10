@@ -1,0 +1,26 @@
+# One CIRIS ID with five devices, one per platform: a new ID on Linux, then four devices added to it, then a file
+# added on the first device must be listed on the other four with nobody touching them.
+#
+#   python3 -m testing.gate.first_run dial plan testing/gate/dials/five_devices.yaml
+#
+# In the CSD/4 topology catalogue (CIRISServer harness/csd4/catalog) this is the one-person-N-devices shape: T1 is
+# its two-device case, and T10/T11 (three devices joined by approval) are the largest there today.
+#
+# `reach: canonical` (the default): the nodes start as a shipped install does and reach each other through the
+# canonical relay and facilitator, upgrading to a punched direct link where the NATs allow (card_reach.py).
+# `reach: local` runs all five on one machine through a relay on loopback, touching nothing outside it.
+#
+# Every device says whether it is visible; a test device is not (relaying, punching and the add-device code do not
+# need the announce, card_reach.py). Every device is named `qa-<run>-<platform>-<device>` by the runner.
+dial: five_devices
+says: "one person, five devices, one file everywhere"
+reach: canonical
+texts: {username: qaadmin, password: "QaAdmin!2345"}
+devices:
+  a: {platform: linux,   destination: new_id, answers: {name: QA Owner, age: adult, visible: false}}
+  b: {platform: android, destination: add_device, of: a, answers: {visible: false}}
+  c: {platform: ios,     destination: add_device, of: a, answers: {visible: false}}
+  d: {platform: macos,   destination: add_device, of: a, answers: {visible: false}}
+  e: {platform: windows, destination: add_device, of: a, answers: {visible: false}}
+assert:
+  - file_replicates: {from: a, to: [b, c, d, e]}

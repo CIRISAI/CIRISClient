@@ -2546,18 +2546,27 @@ class Explorer:
                 if of in m.previews and s[ix[of]] != "taken":
                     self.flag(f"L3 {card}: {prim} {iid} is drawn from the preview `{of}` while none is held", s)
 
+    def initial(self, values: dict | None = None) -> tuple:
+        """The start state with `values` (context keys and taken locals) set, normalised as `explore` starts.
+        `explore` starts from one of these per valuation; the QA runner (`testing/gate/card_plan.py`) starts from
+        the one valuation a run is given. A name or value the card does not declare is a CardError."""
+        m = self.m
+        s = [m.init[n] for n in m.slots]
+        for name, v in (values or {}).items():
+            v = str(v).lower() if isinstance(v, bool) else str(v)
+            if name not in self.ix or v not in m.domain.get(name, ()):
+                raise CardError(f"{m.card}: no start with `{name} = {v}`; the card declares "
+                                f"{m.domain.get(name, 'no such input')}")
+            s[self.ix[name]] = v
+        return self.norm(tuple(s))
+
     def explore(self, until: str | None = None):
         """Every reachable state. `until` stops at the first violation whose message
         starts with it; the self-test uses that, the gate never does."""
         m = self.m
         ctx_names = m.context
-        inits = []
         free = ctx_names + [t for t in m.takes if t not in ctx_names]
-        for vals in itertools.product(*[m.domain[c] for c in free]):
-            s = [m.init[n] for n in m.slots]
-            for c, v in zip(free, vals):
-                s[self.ix[c]] = v
-            inits.append(self.norm(tuple(s)))
+        inits = [self.initial(dict(zip(free, vals))) for vals in itertools.product(*[m.domain[c] for c in free])]
         queue = deque(inits)
         for s in inits:
             self.parent[s] = (None, "start")
