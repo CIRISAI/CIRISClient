@@ -317,7 +317,11 @@ def assertion(j: cp.Journey, name: str, src: str, targets: list[str]) -> list[cp
             s.device = dev
         return out + seg
 
-    steps += phase(src, a["on_source"], "source")
+    src_steps = phase(src, a["on_source"], "source")
+    for s in src_steps:
+        if s.kind == "press" and s.inst in file_acts(g):
+            s.other = {**s.other, "attach": attach_for(name, src)}
+    steps += src_steps
     key = a.get("agree_key")
     var = f"{name}.{src}.{key}"
     if key:
@@ -335,6 +339,26 @@ def assertion(j: cp.Journey, name: str, src: str, targets: list[str]) -> list[cp
                                  inst=key, tags=g.tags_of(key), device=t, text_ref=var, wait_by=refresh,
                                  wait_seconds=wait_s))
     return steps
+
+
+def file_acts(g) -> set[str]:
+    """The acts of a card whose press opens the platform picker: each issues a write of a `file:` row and is not
+    drawn per row (`pick_room` issues it too, but with the file the add's press already picked).
+
+    Read from the card's own `csd:acts` and `writes`, so a card that renames its add keeps its file."""
+    files = {w for w, body in (g.m.writes or {}).items()
+             if str(((body or {}).get("row") or {}).get("family", "")).startswith("file:")}
+    return {a["id"] for w in files for a in g.m.issued_by.get(w, []) if not a.get("per")}
+
+
+def attach_for(assertion_name: str, device: str) -> dict:
+    """The file a press of a file act takes, in place of the picker (CIRISClient#395).
+
+    The runner hands it to the app through `/inject-file` with `target: files`, which ARMS the Files screen's add,
+    then presses the add as a person would: the press takes the armed file and the upload is the screen's own
+    (`card_drive.DeviceDriver.do`). `{run}` is filled at run time, so every run adds a file no earlier run added."""
+    return {"target": "files", "name": f"qa-{{run}}-{device}.txt", "media_type": "text/plain",
+            "text": f"CIRIS QA {assertion_name}: added on device {device} in run {{run}}.\n"}
 
 
 def copy_plan(p: DialPlan) -> DialPlan:

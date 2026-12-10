@@ -119,6 +119,20 @@ def test_the_driver_posts_inject_file_in_the_servers_shape():
                             "dataBase64": base64.b64encode(b"%PDF-1").decode(), "sizeBytes": 6}
 
 
+def test_a_file_for_the_files_screen_says_its_target_and_the_chats_body_is_unchanged():
+    """CIRISClient#395: `target: files` arms the Files screen's add; chat sends no `target`, so an older app
+    (whose request has no such member) still reads it."""
+    from testing.driver import TestAutomationServer
+
+    seen = []
+    drv = TestAutomationServer()
+    drv._call = lambda method, route, body=None: seen.append(body) or {"success": True}
+    drv.inject_file("a.txt", "text/plain", b"hi", target="files")
+    drv.inject_file("a.txt", "text/plain", b"hi")
+    assert seen[0]["target"] == "files"
+    assert "target" not in seen[1]
+
+
 def test_the_with_ai_attachment_flow_asks_for_every_sentinel_in_the_reply():
     spec = FlowSpec.load(FLOW)
     attached = [a for s in spec.steps for a in s.do if a.kind == "attach"]

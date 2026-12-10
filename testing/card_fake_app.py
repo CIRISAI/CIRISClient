@@ -2,6 +2,7 @@
 
 It holds one card's model state (through `card_plan.CardGraph`, i.e. the gate's own explorer) and serves the
 automation routes the driver uses (`/health`, `/screen`, `/state`, `/tree`, `/element/<tag>`, `/click`, `/input`,
+`/inject-file`,
 and `/navigate` for the tests' navigation). `/tree` draws the derived tag of every instance the card says is
 present (a StateBlock's root carries its state as text, and its state's slot tag is drawn too), after letting the
 app do what it does by itself (the card's `auto` acts, a poll) and the node answer (an `oracle` picks the branch).
@@ -40,7 +41,8 @@ def default_oracle(app: "FakeApp", g: cp.CardGraph, s: tuple, edges: list[cp.Edg
 
 class FakeApp:
     def __init__(self, j: cp.Journey, card: str, context: dict | None = None, oracle=default_oracle,
-                 hide: set | None = None, texts: dict | None = None, screens: dict | None = None, on_input=None):
+                 hide: set | None = None, texts: dict | None = None, screens: dict | None = None, on_input=None,
+                 picker: bool = False):
         self.j, self.oracle, self.hide = j, oracle, set(hide or ())
         self.texts = dict(texts or {})          # instance -> the text it draws
         self.screens = dict(screens or {})      # screen name -> (card, context)
@@ -48,6 +50,13 @@ class FakeApp:
         self.lock = threading.RLock()
         self.values: dict[str, str] = {}        # Field instance -> what was typed
         self.polled = 0
+        # The platform picker (CIRISClient#395). With `picker`, a press of an act that opens it (card_dial.file_acts)
+        # takes the file armed by `/inject-file` target `files`, and with none armed is refused: the real app would
+        # sit in a native picker no runner can drive. `added` is what was taken, by name.
+        self.picker = picker
+        self.armed: dict | None = None
+        self.added: list[str] = []
+        self.injections: list[dict] = []
         self._open(card, context or {})
 
     def _open(self, card: str, ctx: dict) -> None:
@@ -160,9 +169,31 @@ class FakeApp:
                 return 200, {"success": True, "action": "click"}     # picking what is picked changes nothing
             if not cand:
                 return 409, {"success": False, "error": f"{tag} is disabled"}
+            if self.picker and iid in self._file_acts():
+                if self.armed is None:
+                    return 409, {"success": False, "error": f"{tag} opened the platform picker and nothing was picked"}
+                self.added.append(self.armed["filename"])
+                self.armed = None
             e = cand[0] if len(cand) == 1 else (self.oracle(self, self.g, self.s, cand) or cand[0])
             self.s = e.target
             return 200, {"success": True, "action": "click"}
+
+    def _file_acts(self) -> set[str]:
+        from testing.gate.card_dial import file_acts  # noqa: PLC0415
+        return file_acts(self.g)
+
+    def inject_file(self, doc: dict) -> tuple[int, dict]:
+        """`/inject-file`: `target: files` arms the add when one is drawn, as TestAutomationHandler does."""
+        self.tick()
+        with self.lock:
+            self.injections.append(dict(doc))
+            if doc.get("target", "chat") != "files":
+                return 409, {"success": False, "error": "nothing took it: is the chat screen open?"}
+            drawn = {e["testTag"] for e in self.elements()}
+            if not any(t in drawn for a in self._file_acts() for t in self.g.tags_of(a)):
+                return 409, {"success": False, "error": "the Files screen's add (btn_files_add) is not drawn"}
+            self.armed = dict(doc)
+            return 200, {"success": True, "action": "inject-file", "element": "btn_files_add"}
 
     def input(self, tag: str, text: str) -> tuple[int, dict]:
         self.tick()
@@ -229,6 +260,8 @@ def serve(app: FakeApp) -> ThreadingHTTPServer:
                 self._send(*app.input(doc["testTag"], doc.get("text", "")))
             elif self.path == "/navigate":
                 self._send(*app.navigate(doc))
+            elif self.path == "/inject-file":
+                self._send(*app.inject_file(doc))
             else:
                 self._send(404, {"error": "no route"})
 

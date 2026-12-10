@@ -162,6 +162,11 @@ data class ScrollOutcome(val from: Int, val to: Int, val max: Int)
 /**
  * `POST /inject-file` — a file handed to the chat paperclip as if picked
  * (CIRISClient#222). The same shape on every platform's server.
+ *
+ * [target] says which picker it stands in for: [TARGET_CHAT] (the default, and
+ * the only one before CIRISClient#395) is the chat paperclip, which takes it at
+ * once; [TARGET_FILES] arms the Files screen's add, whose next press takes it
+ * in place of the platform picker (CSD-007 `add`).
  */
 @Serializable
 data class InjectFileRequest(
@@ -169,7 +174,13 @@ data class InjectFileRequest(
     val mediaType: String,
     val dataBase64: String,
     val sizeBytes: Long,
-)
+    val target: String = TARGET_CHAT,
+) {
+    companion object {
+        const val TARGET_CHAT = "chat"
+        const val TARGET_FILES = "files"
+    }
+}
 
 @Serializable
 data class ActionResponse(

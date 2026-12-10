@@ -139,6 +139,19 @@ on:
         required: false
         default: ""
         type: string
+      # WHICH FIRST RUN MAKES THE SESSION (CIRISClient#395). `script` is
+      # session_fixture + setup_outcomes, as every run before this input.
+      # `card` drives the wizard from its cards to the destination and reads
+      # the node's post-condition (testing/gate/first_run.py); `card-lenient`
+      # is the same with CIRIS_CARD_STRICT=0, for while screens still draw old
+      # tags. Every leg reads it (workflow `env:` below) and records it in its
+      # report and on its board line. `schedule` has no inputs: always script.
+      first_run:
+        description: "How each leg makes its first session: script (session_fixture), card (the card runner, testing/gate/first_run.py), or card-lenient (card, missing tags a warning)"
+        required: false
+        default: "script"
+        type: choice
+        options: [script, card, card-lenient]
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
   # slow and too costly to gate every commit. A nightly failure lands before the
   # next tag, which is the moment that matters.
@@ -176,6 +189,14 @@ env:
   # cannot set the environment of the process it launches — see bringup.py's
   # ANDROID_TEST_SENTINEL), which is why that leg does not depend on this.
   CIRIS_TEST_MODE: "true"
+  # THE FIRST RUN, FOR EVERY LEG (the `first_run` input). Workflow-level for
+  # the reason CIRIS_TRACE_RUN_KIND is: the harness on each runner reads it
+  # (run_flows.sign_in), including the Android leg's emulator-runner script
+  # and the iOS legs, and no leg can be the one that forgot. The app never
+  # reads it. A card run writes its own record to
+  # shots/flows-<leg>/first_run_card.{json,txt}, which the leg's upload takes.
+  CIRIS_FIRST_RUN: ${{ startsWith(inputs.first_run, 'card') && 'card' || 'script' }}
+  CIRIS_CARD_STRICT: ${{ inputs.first_run == 'card-lenient' && '0' || '1' }}
 
 jobs:
   # THE ONE PLACE THE SERVER VERSION IS DECIDED. Every leg `needs:` this job

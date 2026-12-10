@@ -569,6 +569,87 @@ class Reach(unittest.TestCase):
         self.assertEqual(rep.observations["observe.b.direct_links"], 1)
 
 
+# ─── a file added through the Files screen (CIRISClient#395) ────────────────
+
+class FileThroughTheFilesScreen(unittest.TestCase):
+    """`file_replicates`: the add's press opens the platform picker, so the runner arms it with `/inject-file`
+    target `files` and presses; the fake's add refuses a press with nothing armed, as a native picker would hang."""
+
+    def setUp(self) -> None:
+        self.servers, self.apps = [], {}
+
+    def tearDown(self) -> None:
+        for s in self.servers:
+            s.shutdown()
+            s.server_close()
+
+    @staticmethod
+    def rows_once_added(holds: bool):
+        """The node's drive answer: rows once a file was added here, or from the start on a device that holds one."""
+        def oracle(app, g, s, edges):
+            want = "true" if holds or app.added else "false"
+            for e in edges:
+                if e.member == "drive" and dict(e.carries).get("rows") == want and \
+                        all(v == "false" for k, v in e.carries if k != "rows"):
+                    return e
+            return default_oracle(app, g, s, edges)
+        return oracle
+
+    def device(self, name: str, **kw) -> dr.DeviceDriver:
+        kw.setdefault("oracle", self.rows_once_added(holds=name != "a"))
+        app = FakeApp(J, "CSD-007", {"circle": "self"}, screens={"Files": ("CSD-007", {})}, picker=True, **kw)
+        srv = serve(app)
+        self.servers.append(srv)
+        self.apps[name] = app
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        return dr.DeviceDriver(drv, name=name, timeout=2.0, navigate=nav, run="run7")
+
+    def run_assertion(self, steps: list[cp.Step]) -> dict[str, dr.DeviceDriver]:
+        drivers = {d: self.device(d) for d in ("a", "b")}
+        values: dict = {}
+        for s in steps:
+            s.wait_seconds = min(s.wait_seconds, 2.0)
+            if s.kind == "read" and s.other.get("key"):
+                # FilesViewModel reads the listing again after its write; the fake's node answers only when asked
+                drivers[s.device].drv.click("btn_files_refresh")
+            values.update(drivers[s.device].do(s, values))
+        return drivers
+
+    def test_the_add_is_the_only_press_that_takes_a_file(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        armed = [s for s in steps if s.other.get("attach")]
+        self.assertEqual([(s.device, s.inst, s.tags[0]) for s in armed], [("a", "add", "btn_files_add")])
+        self.assertEqual(armed[0].other["attach"]["target"], "files")
+        self.assertEqual(cd.file_acts(J.graph("CSD-007")), {"add", "add_household", "add_room"})
+
+    def test_the_file_is_armed_then_the_add_pressed_and_the_row_is_waited_for_on_the_other(self) -> None:
+        drivers = self.run_assertion(cd.assertion(J, "file_replicates", "a", ["b"]))
+        a, b = self.apps["a"], self.apps["b"]
+        self.assertEqual(a.added, ["qa-run7-a.txt"])
+        self.assertEqual(len(a.injections), 1)
+        inj = a.injections[0]
+        self.assertEqual((inj["target"], inj["mediaType"], inj["sizeBytes"]), ("files", "text/plain", len(
+            "CIRIS QA file_replicates: added on device a in run run7.\n")))
+        self.assertEqual(b.injections, [], "the other device is only read")
+        self.assertTrue(any(st.get("read", {}).get("attached.a.add") == "qa-run7-a.txt"
+                            for st in drivers["a"].report.steps))
+
+    def test_without_the_arm_the_press_goes_red_naming_the_picker(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        for s in steps:
+            s.other.pop("attach", None)
+        with self.assertRaisesRegex(dr.DriveFailure, "platform picker"):
+            self.run_assertion(steps)
+
+    def test_an_app_that_refuses_the_file_goes_red_by_name(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        drivers = {d: self.device(d, hide={"btn_files_add"}) for d in ("a",)}
+        with self.assertRaisesRegex(dr.DriveFailure, "btn_files_add"):
+            for s in steps:
+                if s.device == "a":
+                    drivers["a"].do(s)
+
+
 # ─── covering and chaos ──────────────────────────────────────────────────────
 
 class CoverAndChaos(unittest.TestCase):
@@ -612,6 +693,113 @@ class FivePlatformSwitch(unittest.TestCase):
 
     def test_unset_keeps_the_fixture(self) -> None:
         self.assertEqual(self._sign_in(None), ["fixture"])
+
+    def test_script_is_the_fixture_too(self) -> None:
+        self.assertEqual(self._sign_in("script"), ["fixture"])
+
+
+class FivePlatformCardRecord(unittest.TestCase):
+    """CIRISClient#395: a card first run on a leg leaves its own record next to the flow reports, red or green, and a
+    destination that cannot be planned (cards mid-rebuild) is a SessionUnavailable naming it, never a traceback."""
+
+    def setUp(self) -> None:
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        self.servers = []
+
+    def tearDown(self) -> None:
+        import shutil
+        for s in self.servers:
+            s.shutdown()
+            s.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _env(self, **kw):
+        import os
+        from unittest import mock
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("CIRIS_FIRST_RUN", "CIRIS_CARD_", "CIRIS_CASE_"))}
+        return mock.patch.dict(os.environ, {**base, **kw}, clear=True)
+
+    def _record(self) -> dict:
+        from testing.gate import first_run
+        rec = json.loads((self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
+        self.assertTrue((self.tmp / first_run.OUT_TEXT).read_text(encoding="utf-8").startswith("first run: card"))
+        return rec
+
+    def test_a_card_run_that_reaches_the_destination_records_its_plan_steps_and_timings(self) -> None:
+        from testing.gate import first_run
+        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}))
+        self.servers.append(srv)
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        with self._env(CIRIS_FIRST_RUN="card"):
+            first_run.establish(drv, "qaadmin", "QaAdmin!2345", log=lambda *a: None, out_dir=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["destination"], rec["stage"]), (True, "new_id", "done"))
+        self.assertEqual(len(rec["plan_lines"]), len(GOLDEN_NEW_ID))
+        self.assertEqual(len(rec["report"]["steps"]), len(GOLDEN_NEW_ID))
+        self.assertTrue(all("seconds" in s for s in rec["report"]["steps"]))
+        self.assertNotIn("QaAdmin!2345", (self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
+
+    def test_a_red_drive_still_leaves_what_was_driven(self) -> None:
+        from testing.gate import first_run
+        from testing.gate.session_fixture import SessionUnavailable
+        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}, hide={"opt_setup_without_ai_age_choice.adult"}))
+        self.servers.append(srv)
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        with self._env(CIRIS_FIRST_RUN="card"), mock_drive_timeout(1.0):
+            with self.assertRaisesRegex(SessionUnavailable, "first run \\(card\\) to new_id"):
+                first_run.establish(drv, "qaadmin", "x", log=lambda *a: None, out_dir=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["stage"]), (False, "drive"))
+        self.assertIn("opt_setup_without_ai_age_choice.adult", rec["failure"])
+        self.assertIsNotNone(rec["report"])
+
+    def test_cards_that_cannot_be_planned_are_a_session_failure_by_name_through_sign_in(self) -> None:
+        from unittest import mock
+        from testing.gate import run_flows
+        from testing.gate.session_fixture import SessionUnavailable
+        drv = mock.Mock()
+        drv.screen.return_value = "Setup"
+        with self._env(CIRIS_FIRST_RUN="card"), \
+                mock.patch.object(cp, "Journey", side_effect=KeyError("csd:view")):
+            with self.assertRaisesRegex(SessionUnavailable, "the cards could not be planned to new_id \\(KeyError"):
+                run_flows.sign_in(drv, "u", "p", artifacts=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["stage"], rec["plan"]), (False, "plan", None))
+
+    def test_a_runner_that_cannot_be_imported_is_a_session_failure(self) -> None:
+        import sys
+        from unittest import mock
+        import testing.gate as pkg
+        from testing.gate import run_flows
+        from testing.gate.session_fixture import SessionUnavailable
+        drv = mock.Mock()
+        drv.screen.return_value = "Setup"
+        saved = pkg.__dict__.pop("first_run", None)
+        try:
+            with self._env(CIRIS_FIRST_RUN="card"), mock.patch.dict(sys.modules, {"testing.gate.first_run": None}):
+                with self.assertRaisesRegex(SessionUnavailable, "the card runner could not be loaded"):
+                    run_flows.sign_in(drv, "u", "p")
+        finally:
+            if saved is not None:
+                pkg.first_run = saved
+
+    def test_the_gallery_tile_says_a_card_run_and_its_verdict(self) -> None:
+        from testing.gate import build_qa_gallery as g
+        (self.tmp / "shots/flows-linux").mkdir(parents=True)
+        (self.tmp / "shots/flows-linux/first_run_card.json").write_text(json.dumps(
+            {"ok": False, "stage": "plan", "destination": "new_id", "seconds": 0.4}), encoding="utf-8")
+        line = g._first_run_line(self.tmp, "linux", {"first_run": "card", "first_run_strict": False})
+        self.assertEqual(line, "first run: card (not strict) to new_id FAIL at plan in 0.4s")
+        self.assertEqual(g._first_run_line(self.tmp, "linux", {"first_run": "script"}), "")
+
+
+def mock_drive_timeout(seconds: float):
+    """establish drives with a 60 s patience per control; a planted missing control need not wait that long."""
+    from unittest import mock
+    from testing.gate import first_run
+    real = first_run.drive_trace
+    return mock.patch.object(first_run, "drive_trace", lambda *a, **k: real(*a, **{**k, "timeout": seconds}))
 
 
 if __name__ == "__main__":

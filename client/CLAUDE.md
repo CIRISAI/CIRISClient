@@ -285,7 +285,7 @@ curl -X POST http://127.0.0.1:18080/v1/system/adapters/home_assistant/configure/
 | `/input` | POST | Text input to element |
 | `/wait` | POST | Wait for element to appear |
 | `/element/{tag}` | GET | Get element info |
-| `/inject-file` | POST | Hand a file to the chat paperclip as if picked (`{filename, mediaType, dataBase64, sizeBytes}`); answers once the chat screen has taken it |
+| `/inject-file` | POST | Hand a file to a picker as if picked (`{filename, mediaType, dataBase64, sizeBytes, target}`). `target: chat` (the default): the chat paperclip; answers once the chat screen has taken it. `target: files`: arms the Files screen's add, refused unless `btn_files_add` is drawn; the next press of `btn_files_add` uploads it in place of opening the picker |
 
 **Desktop-only endpoints:**
 

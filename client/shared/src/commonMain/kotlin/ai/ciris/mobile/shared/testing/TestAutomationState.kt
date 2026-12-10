@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.testing
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 
@@ -166,6 +167,26 @@ object TestAutomationState {
     fun clearFileInjectionRequest() {
         _fileInjectionRequests.value = null
     }
+
+    // The Files screen's add, armed (CIRISClient#395).
+    //
+    // The chat paperclip takes an injected file the moment it arrives; the
+    // Files screen's add does NOT, because on that screen the press is the act
+    // (CSD-007 `add`) and a card-driven runner presses it like a person. So an
+    // injected file for Files is ARMED here, and the next press of the add
+    // takes it in place of opening the platform picker, and hands it to the
+    // same `onPicked` the picker feeds: the node write is the real one. Taken
+    // at most once: two Files screens composed at once cannot both upload it.
+    private val _armedDriveFile = MutableStateFlow<ai.ciris.mobile.shared.platform.PickedFileStream?>(null)
+    val armedDriveFile: StateFlow<ai.ciris.mobile.shared.platform.PickedFileStream?> = _armedDriveFile
+
+    /** Arm the Files screen's add with [file]; a file armed and never pressed for is replaced. */
+    fun armDriveFile(file: ai.ciris.mobile.shared.platform.PickedFileStream) {
+        _armedDriveFile.value = file
+    }
+
+    /** The armed file, if any, and disarm: called by the add's press. */
+    fun takeArmedDriveFile(): ai.ciris.mobile.shared.platform.PickedFileStream? = _armedDriveFile.getAndUpdate { null }
 
     // Scroll requests
     //
