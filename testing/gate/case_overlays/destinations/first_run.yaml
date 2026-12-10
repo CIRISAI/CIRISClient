@@ -18,6 +18,11 @@ cards:
   CSD-083:
     # The state in which the wizard hands its answers to Review and apply (`hands_off:`, the card's `terminal:`).
     hands_off_when: "step = review"
+    # A card drawn INSIDE this one, and the state it is drawn in: step 1 on the add-a-device path draws CSD-093's
+    # section in place of the form. A run drives the section there and the wizard goes on where it was. Not a
+    # hand-off (that is the wizard's end); the section's `next` and `new_id` are this card's `you_next` and `you_new_id`.
+    embeds:
+      CSD-093: "step = you and path = existing"
     # The reads the wizard makes as a step opens, and the form chosen for the person where there is no provider sign-in
     # (the card: "Not controls").
     auto: [open_signin, open_options, open_disclosure, open_adapters, use_local]
@@ -61,14 +66,12 @@ cards:
       retry_traces: row_setup_apply__act.traces
       retry_agent: row_setup_apply__act.agent_setup
   CSD-093:
-    # "The wizard asks once when it opens ... Not a control"; "Not a press of this card's"; "Fired by the wizard".
-    auto: [probe, to_complete, collect]
-    # The rebuilt wizard (CSD-083) enters this path from a link on step 1 and leaves it with that link; its Next is the
-    # bar's. The rest of this card's shape (a last step that sends) is the old wizard's: gap `add-device-in-the-rebuilt-wizard`.
+    # "The wizard asks once when it opens ... Not a control".
+    auto: [probe]
+    # The section's two ways out are the wizard's own controls on step 1 (CSD-083 `you_next`, `you_new_id`).
     drawn_by:
-      choose_existing: btn_setup_you_add_device
-      choose_new: btn_setup_you_new_id
       next: step_setup_you__next.you
+      new_id: btn_setup_you_new_id
   CSD-094:
     # "The card's own 3 s read ... it is not a control": the app polls, and a poll never stands in the person's way.
     poll: [device_poll]
@@ -88,7 +91,7 @@ node:
     adapters: {any: true}
   CSD-093:
     # src/add_device.rs Progress on a fresh device: `idle` (resting) before anything is sent.
-    join: {kind: resting, phase: dialling, code: false, person: false, node: none, session: none}
+    join: {kind: resting, phase: dialling, code: false, person: false, node: none}
   CSD-094:
     requests: {kind: listed, any: false, open: false, phase: held}
   CSD-147:
@@ -116,6 +119,11 @@ wire:
       disclosure:                                             # wrapped in {"data": ...} (src/auth/bootstrap.rs)
         - {carries: {trace: true}, pass: true}
         - {carries: {trace: false}, status: 200, body: {data: {grants: []}}}
+    CSD-093:
+      # GET /v1/setup/add-device, Progress (src/add_device.rs `status`): the pairing code shown, the person named.
+      join:
+        - {carries: {kind: joined, phase: waiting, code: true, person: true, node: none}, status: 200,
+           body: {state: waiting_for_owner, digits: ["482", "913"], words: [harbor, lantern, quartz], person: case-proxy-person}}
 
 destinations:
   new_id:
@@ -152,14 +160,22 @@ destinations:
       - {read: GET /v1/setup/status, host: agent, pick: data.setup_required, is: false, says: "the agent is set up"}
     unreadable: *owned_unreadable
   add_device:
-    says: "this device joined a CIRIS ID the person already has (approved on a device of theirs), and its node is theirs"
-    from: {CSD-093: [{}]}
-    # Alone (no approving device), the node's answers are assumed: sent, then waiting with the code, then seated.
-    # In a dial the approving device answers for real (the `add_device` conversation below).
-    answers:
-      send: [done]
-      join: [{kind: resting}, {kind: joined, phase: waiting, code: true}, {kind: joined, phase: joined, node: bound, session: waiting}]
-    ends: "step = complete and join = ok and join.kind = joined and join.phase = joined and join.node in [bound, already_owned]"
+    says: "this device joined a CIRIS ID the person already has (approved on a device of theirs), its node is theirs,
+           and the wizard finished signed in as them"
+    # The wizard (CSD-083) on the add-a-device path: step 1 draws the section (CSD-093), where the request is sent
+    # and the code shown; then Next through the steps to Review, and Apply's join item finds the seat (CSD-147).
+    from: {CSD-083: [{mode: node}, {mode: agent}]}
+    answers: {path: existing}
+    # The section, driven where step 1 draws it, to the request sent and the code shown. Alone (no approving
+    # device), the node's answers are assumed; in a dial the approving device answers for real (the `add_device`
+    # conversation below), and confirms before this device goes on.
+    section:
+      card: CSD-093
+      until: "sent and joined and join.code and join.phase = waiting"
+      answers:
+        send: [done]
+        join: [{kind: resting}, {kind: joined, phase: waiting, code: true, person: true}]
+    ends: "path = existing and claim_result = done and session_result = done and (mode = node or agent_result = done)"
     takes_text: [contact, name]
     holds:
       - {read: GET /v1/setup/add-device, pick: state, is: seated, says: "the join seated"}
@@ -217,15 +233,13 @@ other_ends:
     ends: "claim_result = skipped and steward = unavailable"
     why: "under 18 on a node that cannot take a steward request yet (0.6: pending): nothing is claimed and nothing is
           waited for"
-  joined_through_the_wizard:
+  joined_not_finished:
     card: CSD-147
-    ends: "path = existing and started"
-    why: "the add-a-device path through the wizard: the join is one write here and its destination is add_device,
-          which CSD-093 drives with the approving device"
-  seated_not_theirs:
-    card: CSD-093
-    ends: "step = complete and join = ok and join.kind = joined and join.phase = joined and join.node in [owned_by_another, refused]"
-    why: "the join seated but this device's node is not the person's (owned by another, or the owner reading refused)"
+    ends: "path = existing and started and not (claim_result = done and session_result = done and (mode = node or agent_result = done))"
+    why: "the add-a-device path where the join did not seat (refused, failed, or a request that ended: Try again on
+          the join's line sends a new one), or it seated and no owner session came of it (the node is not the
+          person's, or the pickup was refused or lost: the person signs in with their key), or the agent's setup
+          did not land"
 
 # Two-device conversations: one destination reached by two running apps, each on its own card, in phases. A phase
 # drives one role until its guard holds; `take` reads a value one device DRAWS (by the instance's tags, from the
@@ -236,23 +250,25 @@ conversations:
     destination: add_device
     roles:
       approver: {card: CSD-094, needs: owned}         # a device of the ID, signed in, on its IdentityManagement screen
-      joiner:   {card: CSD-093, fresh: true}          # a device on its first run
+      # a device on its first run, taken to the destination: the wizard (CSD-083), its step-1 section (CSD-093), Apply (CSD-147)
+      joiner:   {destination: add_device, fresh: true}
     phases:
       - role: approver
         until: "code and listed and requests.open"
         answers: {open_window: [done], requests: [{open: false}, {open: true}]}
+      # The joiner's run as far as its section's end: step 1, the code typed, Send, the digits and words drawn.
       - role: joiner
         take: {contact: {from: approver, instance: device_contact_code}}
-        until: "shown and joined and join.code and join.phase = waiting"
+        until: section
         answers: {send: [done], join: [{kind: resting}, {kind: joined, phase: waiting, code: true, person: true}]}
       - agree: [{approver: device_match, joiner: match}]
         says: "both screens show the same number and words"
       - role: approver
         until: "result = confirmed"
         answers: {requests: [{open: true, any: true, phase: held}, {open: true, any: true, phase: confirmed}], approve: [done]}
+      # The rest of the joiner's run: Next through the wizard, Review, Apply; the join item finds the seat.
       - role: joiner
-        until: "step = complete and join = ok and join.kind = joined and join.phase = joined and join.node in [bound, already_owned]"
-        answers: {join: [{kind: joined, phase: joined, code: true, person: true, node: bound, session: waiting}]}
+        until: end
 
 # Assertions a dial can make across devices, each driven from a card the same way.
 assertions:

@@ -26,7 +26,6 @@ import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
 import ai.ciris.mobile.shared.viewmodels.CodeLine
 import ai.ciris.mobile.shared.viewmodels.DeviceRequestOutcome
 import ai.ciris.mobile.shared.viewmodels.DeviceRequestRefusal
-import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.shownSecsAgoAt
 import ai.ciris.mobile.shared.viewmodels.wordsText
 import ai.ciris.mobile.shared.viewmodels.formatCountdown
@@ -68,13 +67,7 @@ import kotlinx.datetime.Clock
  * so the CSDs, the flows and the screens cannot drift apart.
  */
 object AddDeviceTags {
-    // The wizard's first question.
-    const val PATH_CHOICE = "setup_identity_path"
-    const val PATH_NEW = "btn_setup_new_identity"
-    const val PATH_EXISTING = "btn_setup_add_this_device"
-    const val PATH_LOCKED = "txt_setup_identity_path_locked"
-
-    // The new device (Setup's YOU step on the add-device path, and COMPLETE).
+    // The new device: the section Setup's step 1 draws on the add-device path (CSD-093).
     const val CARD = "card_add_this_device"
     const val NAME = "input_add_device_name"
     const val CONTACT = "input_add_device_contact"
@@ -92,17 +85,12 @@ object AddDeviceTags {
     const val REFUSAL = "txt_add_this_device_refusal"
     const val NEW_REQUEST = "btn_add_device_new_request"
     const val CANCEL = "btn_add_device_cancel"
-    const val CANCEL_CONFIRM_PREFIX = "confirm_add_device_cancel"
     const val CANCEL_OUTCOME = "text_add_device_cancel_outcome"
     const val CANCEL_ERROR = "add_device_cancel_error"
-    /** The request goes out on the last step, not here. */
-    const val SEND_LAST = "txt_add_device_send_last"
     /** A send or a cancel got no answer; the wizard is reading where the request stands. */
     const val UNSURE = "txt_add_device_unsure"
     const val CANCEL_UNSURE = "txt_add_device_cancel_unsure"
     const val CANCEL_STILL_LIVE = "txt_add_device_cancel_still_live"
-    const val WAITING = "setup_add_device_waiting"
-    const val WAITING_RETRY = "btn_add_device_finish_retry"
 
     // The approving device (My Identity), CSD-094. A tag that existed before this card was brought to 0.6
     // keeps its name (the card's `was:`); the rest are the card's derived tags.
@@ -179,77 +167,10 @@ private fun MatchCode(code: String, tag: String) {
 // ════════════════════════════ THE NEW DEVICE ════════════════════════════
 
 /**
- * **The wizard's first question** (Eric's ruling, `FSD/ADD_DEVICE.md` §1.1):
- * a new CIRIS ID, or this device added to one the person already has. Neither
- * is preselected.
- */
-@Composable
-fun IdentityPathChoice(
-    path: IdentityPath?,
-    onChoose: (IdentityPath) -> Unit,
-    modifier: Modifier = Modifier,
-    /** A request is live: the other answer is disabled until it is cancelled (Codex, PR #189). */
-    locked: Boolean = false,
-) {
-    val t = CirisTheme.tokens
-    val type = CirisTheme.type
-    Column(modifier = modifier.fillMaxWidth().testable(AddDeviceTags.PATH_CHOICE, path?.name), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(localizedString("mobile.setup_path_title"), style = type.title, color = t.ink)
-        PathOption(
-            title = localizedString("mobile.setup_path_new"),
-            body = localizedString("mobile.setup_path_new_desc"),
-            selected = path == IdentityPath.NEW,
-            enabled = !locked || path == IdentityPath.NEW,
-            tag = AddDeviceTags.PATH_NEW,
-            onClick = { onChoose(IdentityPath.NEW) },
-        )
-        PathOption(
-            title = localizedString("mobile.setup_path_existing"),
-            body = localizedString("mobile.setup_path_existing_desc"),
-            selected = path == IdentityPath.EXISTING,
-            enabled = !locked || path == IdentityPath.EXISTING,
-            tag = AddDeviceTags.PATH_EXISTING,
-            onClick = { onChoose(IdentityPath.EXISTING) },
-        )
-        if (locked) {
-            val why = localizedString("mobile.setup_path_locked")
-            Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.PATH_LOCKED, why))
-        }
-    }
-}
-
-@Composable
-private fun PathOption(
-    title: String,
-    body: String,
-    selected: Boolean,
-    enabled: Boolean,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    val t = CirisTheme.tokens
-    val type = CirisTheme.type
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CirisShape.card)
-            .background(if (selected) t.sunken else t.raised)
-            .border(CirisShape.hairlineWidth, if (selected) t.brand else t.hairlineStrong, CirisShape.card)
-            .testableClickable(tag, enabled = enabled) { if (enabled) onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(title, style = type.body.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) t.ink else t.mute)
-        Spacer(Modifier.height(2.dp))
-        Text(body, style = type.label, color = if (enabled) t.dim else t.mute)
-    }
-}
-
-/**
- * **Add this device to an existing CIRIS ID** — the YOU step on that path
- * (CSD-093). Asks two things: this device's name (optional, the only naming
- * question) and the person's fedID the way *Share my ID* shows it (scan, long
- * form or short form). Then shows the match code big and where the request
- * stands. The rest of the wizard runs while the other device approves.
+ * **Add this device to an existing CIRIS ID**: the section step 1 draws on that path (CSD-093). Asks this
+ * device's name (optional) and the code the other device shows (typed, pasted or scanned), sends the request
+ * (the one early act of the wizard), then shows the match code and where the request stands. The rest of the
+ * wizard runs while the other device answers, and Apply's join item waits for the seat (CSD-147).
  */
 @Composable
 fun AddThisDeviceSection(
@@ -257,8 +178,7 @@ fun AddThisDeviceSection(
     deviceName: String,
     onDeviceName: (String) -> Unit,
     onContact: (String) -> Unit,
-    /** Null on the YOU step: the request is sent at the LAST step, not here (CSD-093). */
-    onSend: (() -> Unit)? = null,
+    onSend: () -> Unit,
     modifier: Modifier = Modifier,
     onAskCancel: () -> Unit = {},
     onConfirmCancel: () -> Unit = {},
@@ -325,24 +245,11 @@ fun AddThisDeviceSection(
 
         Spacer(Modifier.height(12.dp))
         when {
-            onSend == null && (phase == AddDevicePhase.IDLE || phase == AddDevicePhase.REFUSED) -> {
-                if (phase == AddDevicePhase.REFUSED) {
-                    RefusalBlock(
-                        reasonId = state.refusalReasonId,
-                        detail = state.detail,
-                        fallbackTitle = localizedString("mobile.add_device_refused"),
-                        tag = AddDeviceTags.REFUSAL,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                val line = localizedString("mobile.add_device_send_last")
-                Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.SEND_LAST, line))
-            }
             phase == AddDevicePhase.IDLE || phase == AddDevicePhase.SENDING -> CirisButton(
                 label = localizedString(if (phase == AddDevicePhase.SENDING) "mobile.add_device_sending" else "mobile.add_device_send"),
                 tag = AddDeviceTags.SEND,
                 enabled = phase == AddDevicePhase.IDLE && state.contact.isNotBlank(),
-                onClick = onSend ?: {},
+                onClick = onSend,
             )
             phase == AddDevicePhase.REFUSED -> {
                 RefusalBlock(
@@ -356,10 +263,10 @@ fun AddThisDeviceSection(
                     label = localizedString("mobile.add_device_retry"),
                     tag = AddDeviceTags.SEND,
                     enabled = state.contact.isNotBlank(),
-                    onClick = onSend ?: {},
+                    onClick = onSend,
                 )
             }
-            else -> AddDeviceProgressBlock(state = state, onNewRequest = onSend ?: {})
+            else -> AddDeviceProgressBlock(state = state, onNewRequest = onSend)
         }
         AddDeviceCancelLines(state, onAskCancel)
     }
@@ -514,45 +421,6 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
             onClick = onNewRequest,
         )
     }
-}
-
-/**
- * COMPLETE on the add-device path when `add-device/complete` answered 409
- * `add_device.not_approved`: the rest of the wizard is done, the other device
- * has not approved yet. No countdown here: once approved, the approval is held
- * on THIS node with no expiry, so the other device's window does not matter.
- */
-@Composable
-fun AddDeviceWaiting(
-    state: AddDeviceSetupState,
-    onRetry: () -> Unit,
-    onNewRequest: () -> Unit,
-    retryEnabled: Boolean,
-    modifier: Modifier = Modifier,
-    onAskCancel: () -> Unit = {},
-    onConfirmCancel: () -> Unit = {},
-    onDismissCancel: () -> Unit = {},
-) {
-    val t = CirisTheme.tokens
-    val type = CirisTheme.type
-    CardShell(modifier = modifier, tag = AddDeviceTags.WAITING) {
-        Text(localizedString("mobile.add_device_waiting_title"), style = type.title, color = t.ink)
-        Spacer(Modifier.height(4.dp))
-        Text(localizedString("mobile.add_device_waiting_body"), style = type.body, color = t.dim)
-        Spacer(Modifier.height(12.dp))
-        AddDeviceProgressBlock(state = state, onNewRequest = onNewRequest)
-        if (!state.phase.needsNewRequest) {
-            Spacer(Modifier.height(8.dp))
-            CirisTextButton(
-                label = localizedString("mobile.add_device_check_again"),
-                tag = AddDeviceTags.WAITING_RETRY,
-                enabled = retryEnabled,
-                onClick = onRetry,
-            )
-        }
-        AddDeviceCancelLines(state, onAskCancel)
-    }
-    AddDeviceCancelSheet(state, onConfirmCancel, onDismissCancel)
 }
 
 // ════════════════════════════ THE APPROVING DEVICE ════════════════════════════

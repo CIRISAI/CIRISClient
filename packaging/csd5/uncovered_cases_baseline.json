@@ -415,9 +415,6 @@
  ],
  "CSD-093": [
   "CSD-093 cancel_join=failed",
-  "CSD-093 collect_result=failed",
-  "CSD-093 collect_result=refused",
-  "CSD-093 collect_session=failed",
   "CSD-093 join.kind=joined",
   "CSD-093 join.kind=refused",
   "CSD-093 join.kind=resting",

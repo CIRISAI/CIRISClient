@@ -83,14 +83,14 @@ class Destinations(unittest.TestCase):
 
 
 class PlantedDestinations(unittest.TestCase):
-    """Each planted overlay goes red. Only CSD-093's and CSD-083 (node)'s destinations, so each runs in seconds."""
+    """Each planted overlay goes red. Only CSD-083 (node)'s destinations, so each runs in seconds."""
 
     def _small(self) -> dict:
         d = copy.deepcopy(J.ov.destinations)
         keep = {k: v for k, v in d.items() if k in ("add_device", "minor_waiting", "not_claimed", "new_id")}
         for v in keep.values():
             v.origins = {c: [x for x in xs if x.get("mode") in (None, "node")] for c, xs in v.origins.items()
-                         if c in ("CSD-093", "CSD-083")}
+                         if c == "CSD-083"}
         return keep
 
     def _others(self) -> dict:
@@ -109,18 +109,24 @@ class PlantedDestinations(unittest.TestCase):
 
     def test_an_unreachable_destination_goes_red(self) -> None:
         d = self._small()
-        d["add_device"].ends_src = "step = complete and join = ok and join.kind = resting and join.phase = joined"
+        d["add_device"].ends_src = "path = existing and claim_result = done and session_result = done and not started"
         probs = cp.check_exits(_overlay(destinations=d, other_ends=self._others())).problems
         self.assertTrue(any("`add_device` is reached by no run" in p for p in probs), probs)
 
     def test_an_end_nobody_names_goes_red(self) -> None:
-        others = {k: v for k, v in self._others().items() if k != "seated_not_theirs"}
+        others = {k: v for k, v in self._others().items() if k != "joined_not_finished"}
         probs = cp.check_exits(_overlay(destinations=self._small(), other_ends=others)).problems
-        self.assertTrue(any("no exit and no `other_ends` entry names" in p and "CSD-093" in p for p in probs), probs)
+        self.assertTrue(any("no exit and no `other_ends` entry names" in p and "path=existing" in p for p in probs), probs)
+
+    def test_a_section_that_cannot_be_reached_goes_red(self) -> None:
+        d = self._small()
+        d["add_device"].section = {**d["add_device"].section, "until": "sent and join = ok and join.kind = refused and join.code"}
+        probs = cp.check_exits(_overlay(destinations=d, other_ends=self._others())).problems
+        self.assertTrue(any("its section is not reached" in p for p in probs), probs)
 
     def test_a_stale_other_end_goes_red(self) -> None:
         others = self._others()
-        others["never"] = {"card": "CSD-093", "ends": "step = complete and path = new", "why": "planted"}
+        others["never"] = {"card": "CSD-147", "ends": "path = existing and not started and started", "why": "planted"}
         probs = cp.check_exits(_overlay(destinations=self._small(), other_ends=others)).problems
         self.assertTrue(any("`never` matches no reachable end" in p for p in probs), probs)
 
@@ -149,6 +155,29 @@ class Planner(unittest.TestCase):
             cp.plan(J, "new_id_with_agent", texts={})
         t = cp.plan(J, "new_id_with_agent", texts=TEXTS)
         self.assertEqual(t.text_keys, ["confirm", "name", "password", "username"])
+
+    def test_add_device_drives_the_section_on_step_1_then_the_wizard_then_the_join_at_apply(self) -> None:
+        t = cp.plan(J, "add_device", texts={**TEXTS, "contact": "CODE-7"}, context={"mode": "node"})
+        self.assertEqual(t.cards, ["CSD-083", "CSD-093", "CSD-147"])
+        short = _short(t)
+        self.assertLess(short.index("CSD-083 press you_add_device"), short.index("CSD-093 press send"))
+        self.assertLess(short.index("CSD-093 press send"), short.index("CSD-083 press you_next"))
+        self.assertLess(short.index("CSD-083 press you_next"), short.index("CSD-147 press run_join"))
+        self.assertEqual(t.steps[t.marks["section"] - 1].card, "CSD-093")
+        self.assertEqual(t.steps[t.marks["section"]].label, "press you_next")
+        # every person act is a tag the rebuilt screens draw (SetupTags, AddDeviceTags, the parts' Next)
+        drawn = {"btn_setup_you_add_device", "input_add_device_name", "input_add_device_contact", "btn_add_device_send",
+                 "step_setup_you__next.you", "step_setup_secure__next.secure", "step_setup_private__next.private",
+                 "step_setup_review__next.review"}
+        acts = [s.tags[0] for s in t.steps if s.kind in cp.PERSON]
+        self.assertTrue(acts and set(acts) <= drawn, acts)
+        self.assertEqual(t.handed["path"], "existing")
+        self.assertEqual(cp.classify_end(J, "CSD-083", {"mode": "node"}, t), "add_device")
+
+    def test_a_section_answer_the_card_cannot_give_is_refused_by_name(self) -> None:
+        with self.assertRaisesRegex(cp.PlanError, "CSD-093"):
+            cp.plan(J, "add_device", texts={**TEXTS, "contact": "x"}, context={"mode": "node"},
+                    section_answers={"collect_session": ["done"]})
 
     def test_an_answer_the_card_cannot_give_is_refused_by_name(self) -> None:
         with self.assertRaisesRegex(cp.PlanError, "visibility"):
@@ -289,23 +318,26 @@ class World:
                 return (e.outcome == cp.READ_OK and c["kind"] == "listed" and c["open"] == str(self.open).lower()
                         and c["any"] == str(self.sent).lower()
                         and c["phase"] == ("confirmed" if self.approved else "held"))
-            if e.member == "send":
+            if g.id == "CSD-093" and e.member == "send":
                 return e.outcome == (cp.W_DONE if app.values.get("contact") == self.code else cp.W_REFUSED)
-            if e.member == "join":
+            if g.id == "CSD-147" and e.member == "join":
+                # Apply's join item finds the seat only once the other device confirmed
+                return e.outcome == (cp.W_DONE if self.approved else cp.W_FAILED)
+            if g.id == "CSD-093" and e.member == "join":
                 if e.outcome != cp.READ_OK:
                     return False
                 c = dict(e.carries)
                 if not self.sent:
                     return c["kind"] == "resting" and c["phase"] == "dialling"
                 if not self.approved:
-                    return (c["kind"], c["phase"], c["code"], c["person"], c["node"], c["session"]) == (
-                        "joined", "waiting", "true", "true", "none", "none")
-                return (c["kind"], c["phase"], c["node"], c["session"], c["code"], c["person"]) == (
-                    "joined", "joined", "bound", "waiting", "true", "true")
+                    return (c["kind"], c["phase"], c["code"], c["person"], c["node"]) == (
+                        "joined", "waiting", "true", "true", "none")
+                return (c["kind"], c["phase"], c["node"], c["code"], c["person"]) == (
+                    "joined", "joined", "bound", "true", "true")
             return default_oracle(app, g, s, [e]) is e
         for e in edges:
             if want(e):
-                if e.member == "send" and e.outcome == cp.W_DONE:
+                if g.id == "CSD-093" and e.member == "send" and e.outcome == cp.W_DONE:
                     self.sent = True
                 if e.member == "open_window" or any(w == "open_window" for w, _ in e.instant):
                     self.open = True
@@ -325,12 +357,13 @@ class _PairBase(unittest.TestCase):
             s.server_close()
 
     def run_pair(self, world: World) -> cc.RunReport:
-        conv = cd.conversation(J, "add_device", {"approver": "a", "joiner": "b"}, {"name": "b"})
+        conv = cd.conversation(J, "add_device", {"approver": "a", "joiner": "b"}, {"name": "b"}, mode="node")
         texts_a = {"device_contact_code": world.drawn_code, "device_match": world.match_a}
         hide = set() if world.show_code else {"txt_identity_management_device_contact_code"}
         a = FakeApp(J, "CSD-094", oracle=world.oracle, texts=texts_a, hide=hide,
                     screens={"IdentityManagement": ("CSD-094", {})})
-        b = FakeApp(J, "CSD-093", oracle=world.oracle, texts={"match": world.match_b})
+        # the new device on its first run: the wizard, its step-1 section (CSD-093, embedded), then Apply
+        b = FakeApp(J, "CSD-083", {"mode": "node"}, oracle=world.oracle, texts={"match": world.match_b})
         ex = {}
         for name, app in (("a", a), ("b", b)):
             srv = serve(app)
@@ -350,6 +383,19 @@ class TwoDevices(_PairBase):
         self.assertTrue(w.approved)
         self.assertEqual(rep.values, {"add_device.a.device_contact_code": "CODE-7"})
         self.assertTrue(any(s.get("agree") == "42 river" for s in rep.steps))
+
+    def test_the_new_device_sends_from_step_1_and_finishes_at_apply(self) -> None:
+        conv = cd.conversation(J, "add_device", {"approver": "a", "joiner": "b"}, {"name": "b"}, mode="node")
+        mine = [s for s in conv["steps"] if s.device == "b"]
+        send = next(i for i, s in enumerate(conv["steps"]) if s.device == "b" and s.label == "press send")
+        confirm = next(i for i, s in enumerate(conv["steps"]) if s.device == "a" and s.kind == "confirm")
+        apply_join = next(i for i, s in enumerate(conv["steps"]) if s.device == "b" and s.label == "press run_join")
+        self.assertLess(send, confirm)
+        self.assertLess(confirm, apply_join)
+        typed = next(s for s in mine if s.text_key == "contact")
+        self.assertEqual((typed.card, typed.tags[0], typed.text_ref), ("CSD-093", "input_add_device_contact",
+                                                                       "add_device.a.device_contact_code"))
+        self.assertEqual(mine[-1].label, "press auto_open")
 
 
 class PlantedTwoDevices(_PairBase):

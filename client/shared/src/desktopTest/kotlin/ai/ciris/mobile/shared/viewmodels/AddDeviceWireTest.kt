@@ -122,8 +122,8 @@ class AddDeviceWireTest {
 
     @Test
     fun theSessionIsCollectedOnceWithThePickupAndNoBearer() = runBlocking {
-        // csd-case: CSD-093 collect_session=done
-        // csd-case: CSD-093 collect_session=refused
+        // The collect is Apply's owner-session item on the add-a-device path (CSD-147 `session`, after `run_join`);
+        // CSD-093's section no longer holds it, and this wire test does not drive Apply, so it claims no case.
         val node = Node(mutableMapOf(
             "POST /v1/setup/add-device/session" to {
                 200 to """{"access_token":"tok-owner","token_type":"Bearer","expires_in":86400,"role":"SYSTEM_ADMIN","user_id":"wa-root-1"}"""

@@ -432,7 +432,10 @@ destinations check passes with no entry for any of them in `other_ends`.
   modelled.
 * On the add-a-device path the missing answer is the other device's CIRIS ID, in CSD-093's field, so
   Next may mark it or move on (`you_next_contact`, `you_next`). "Make a new CIRIS ID instead" is
-  disabled in the code while a request is live; the model draws it always.
+  disabled in the code while a request is live; the model draws it always. CSD-093 models that
+  section (the request sent from it, the code, Cancel, the lock), and the card runner drives it where
+  this card draws it (`embeds:` in `testing/gate/case_overlays/destinations/first_run.yaml`); it is
+  not a hand-off, because the wizard goes on from step 1 afterwards.
 * `local` stands for every provider that needs no key and `openai` for every one that does; the
   chips under "Another provider" are drawn and not followed.
 

@@ -19,7 +19,7 @@
   "CSD-085": 24,
   "CSD-088": 0,
   "CSD-091": 11,
-  "CSD-093": 28,
+  "CSD-093": 23,
   "CSD-094": 38,
   "CSD-095": 16,
   "CSD-102": 41,
@@ -3301,26 +3301,8 @@
    "outcome": "refused",
    "confirm_before": null,
    "view_tags": [
-    "txt_add_this_device_refusal"
+    "txt_add_device_refusal"
    ]
-  },
-  {
-   "id": "CSD-093 collect_result=refused",
-   "card": "CSD-093",
-   "member": "collect_result",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": null,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-093 collect_result=failed",
-   "card": "CSD-093",
-   "member": "collect_result",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": null,
-   "view_tags": []
   },
   {
    "id": "CSD-093 join=ok",
@@ -3374,10 +3356,7 @@
    "kind": "read",
    "outcome": "dialling",
    "confirm_before": false,
-   "view_tags": [
-    "btn_add_this_device_finish_retry",
-    "txt_add_this_device_owner"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.phase=waiting",
@@ -3386,10 +3365,7 @@
    "kind": "read",
    "outcome": "waiting",
    "confirm_before": false,
-   "view_tags": [
-    "btn_add_this_device_finish_retry",
-    "txt_add_this_device_owner"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.phase=approved",
@@ -3398,10 +3374,7 @@
    "kind": "read",
    "outcome": "approved",
    "confirm_before": false,
-   "view_tags": [
-    "btn_add_this_device_finish_retry",
-    "txt_add_this_device_owner"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.phase=joined",
@@ -3411,9 +3384,7 @@
    "outcome": "joined",
    "confirm_before": false,
    "view_tags": [
-    "txt_add_this_device_node_owner",
-    "txt_add_this_device_owner",
-    "txt_add_this_device_session_unavailable"
+    "txt_add_device_node_owner"
    ]
   },
   {
@@ -3423,9 +3394,7 @@
    "kind": "read",
    "outcome": "denied",
    "confirm_before": false,
-   "view_tags": [
-    "txt_add_this_device_failure"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.phase=expired",
@@ -3434,9 +3403,7 @@
    "kind": "read",
    "outcome": "expired",
    "confirm_before": false,
-   "view_tags": [
-    "txt_add_this_device_failure"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.phase=failed",
@@ -3445,9 +3412,7 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": [
-    "txt_add_this_device_failure"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-093 join.node=bound",
@@ -3474,7 +3439,9 @@
    "kind": "read",
    "outcome": "owned_by_another",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_add_device_node_owner"
+   ]
   },
   {
    "id": "CSD-093 join.node=refused",
@@ -3483,7 +3450,9 @@
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_add_device_node_owner"
+   ]
   },
   {
    "id": "CSD-093 send=done",
@@ -3534,33 +3503,6 @@
    "id": "CSD-093 cancel_join=failed",
    "card": "CSD-093",
    "member": "cancel_join",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-093 collect_session=done",
-   "card": "CSD-093",
-   "member": "collect_session",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-093 collect_session=refused",
-   "card": "CSD-093",
-   "member": "collect_session",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-093 collect_session=failed",
-   "card": "CSD-093",
-   "member": "collect_session",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

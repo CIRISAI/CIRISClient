@@ -13,11 +13,13 @@ destinations are in `case_overlays/destinations/first_run.yaml`), and assertions
     assert:
       - {file_replicates: {from: a, to: [b]}}
 
-RESOLVING. A device going to `add_device` is a conversation between two running apps on two cards (CSD-093 on the
-new device, CSD-094 on the device that approves), in the phases the overlay's `conversations.add_device` gives:
-the approver opens the window and draws the code; the code is READ from the approver's screen (by the card's tags)
-and TYPED into the new device; both draw the same number and words, which are read on each and must agree; the
-approver confirms; the new device finishes. An assertion is the same kind of thing over its card (CSD-007 for a
+RESOLVING. A device going to `add_device` is a conversation between two running apps (CSD-094 on the device that
+approves; on the new device, its run to the destination: the wizard, CSD-083, whose step 1 draws the add-device
+section, CSD-093, then Review and apply, CSD-147), in the phases the overlay's `conversations.add_device` gives:
+the approver opens the window and draws the code; the new device goes to step 1's section, and the code is READ
+from the approver's screen (by the card's tags) and TYPED into it; it sends, and both draw the same number and
+words, which are read on each and must agree; the approver confirms; the new device goes on through the wizard,
+and Apply's join item finds the seat. An assertion is the same kind of thing over its card (CSD-007 for a
 file). Devices are planned in dependency order (a device is approved by one that already got there), ties broken
 by name, so the same dial gives the same plan, step for step.
 
@@ -197,13 +199,11 @@ def resolve(dial: Dial, j: cp.Journey | None = None) -> DialPlan:
         answers, texts = _answers_and_texts(dev, body, dial.texts)
         texts_by[dev] = texts
         if dest == "add_device":
-            visible = answers.pop("visibility", None)
-            new = conversation(j, "add_device", {"approver": body["of"], "joiner": dev}, texts, answers)
-            devices[dev] = {"platform": body["platform"], "destination": dest, "of": body["of"], "card": "CSD-093",
-                            "visible": visible,
-                            "visible_note": "CSD-093 asks no visibility: the joined node keeps the node's own setup "
-                                            "default (announce on, CIRISServer src/setup_options.rs:262), so the "
-                                            "dial's answer cannot be applied on this path"}
+            new = conversation(j, "add_device", {"approver": body["of"], "joiner": dev}, texts, answers,
+                               mode=body.get("mode"))
+            origin, ctx = _origin_ctx(ov, dest, body.get("mode"))
+            devices[dev] = {"platform": body["platform"], "destination": dest, "of": body["of"], "card": origin,
+                            "context": ctx, "section": (ov.destinations[dest].section or {}).get("card")}
             finals[dev] = new["finals"]
             steps += new["steps"]
             steps.append(cp.Step(0, "CSD-093", "observe",
@@ -232,16 +232,46 @@ def _screen(j: cp.Journey, card: str) -> str:
     return str((j.graph(card).m.blocks.get("surface") or {}).get("screen") or "")
 
 
-def conversation(j: cp.Journey, name: str, devices: dict[str, str], texts: dict, answers: dict | None = None) -> dict:
-    """The steps of a two-device conversation (`conversations.<name>` in the overlay), each on its device."""
+def _journey_role(j: cp.Journey, b: dict, mode: str | None) -> tuple[str, dict, list[str]]:
+    """A role taken to a destination: (origin, context, the cards it walks, section first)."""
+    dest = b["destination"]
+    if dest not in j.ov.destinations:
+        raise DialError(f"overlay: a role's destination `{dest}` is no destination")
+    origin, ctx = _origin_ctx(j.ov, dest, mode)
+    sec = j.ov.destinations[dest].section
+    ho = j.handoff(origin)
+    cards = ([sec["card"]] if sec else []) + [origin] + ([ho[0]] if ho else [])
+    return origin, ctx, cards
+
+
+def conversation(j: cp.Journey, name: str, devices: dict[str, str], texts: dict, answers: dict | None = None,
+                 mode: str | None = None) -> dict:
+    """The steps of a two-device conversation (`conversations.<name>` in the overlay), each on its device.
+
+    A role is on one card (`card:`), or is taken to a destination (`destination:`): its whole run is planned once,
+    from its phases' answers, and a phase drives it `until: section` (to the end of the section its wizard draws)
+    or `until: end` (the rest)."""
     conv = (j.ov.doc.get("conversations") or {}).get(name)
     if not conv:
         raise DialError(f"overlay: no conversation `{name}`")
     roles = conv["roles"]
-    graphs = {r: j.graph(b["card"]) for r, b in roles.items()}
-    state = {r: graphs[r].start({}) for r in roles}
+    graphs = {r: j.graph(b["card"]) for r, b in roles.items() if b.get("card")}
+    journeys = {r: _journey_role(j, b, mode) for r, b in roles.items() if b.get("destination")}
+    state = {r: graphs[r].start({}) for r in graphs}
+    runs: dict[str, cp.Trace] = {}
+    at: dict[str, int] = {r: 0 for r in journeys}
     steps: list[cp.Step] = []
     finals: dict = {}
+
+    def inst_graph(r: str, inst: str) -> cp.CardGraph:
+        if r in graphs:
+            return graphs[r]
+        for c in journeys[r][2]:
+            g = j.graph(c)
+            if inst in g.by_id:
+                return g
+        raise DialError(f"conversation {name}: no card the {r} walks has an instance `{inst}`")
+
     for r, b in roles.items():
         if b.get("needs"):
             g = graphs[r]
@@ -251,21 +281,31 @@ def conversation(j: cp.Journey, name: str, devices: dict[str, str], texts: dict,
         if "agree" in ph:
             for pair in ph["agree"]:
                 (ra, ia), (rb, ib) = list(pair.items())
-                ga, gb = graphs[ra], graphs[rb]
+                ga, gb = inst_graph(ra, ia), inst_graph(rb, ib)
                 steps.append(cp.Step(0, ga.id, "agree",
                                      f"{ia} on {devices[ra]} and {ib} on {devices[rb]} draw the same text ({ph.get('says', '')})",
                                      inst=ia, tags=ga.tags_of(ia), device=devices[ra],
                                      other={"device": devices[rb], "card": gb.id, "inst": ib, "tags": gb.tags_of(ib)}))
             continue
         r = ph["role"]
-        g = graphs[r]
         refs = {}
         for field_var, src in (ph.get("take") or {}).items():
-            sg = graphs[src["from"]]
+            sg = inst_graph(src["from"], src["instance"])
             var = f"{name}.{devices[src['from']]}.{src['instance']}"
             steps.append(cp.Step(0, sg.id, "read", f"{src['instance']} on {devices[src['from']]} -> {var}",
                                  inst=src["instance"], tags=sg.tags_of(src["instance"]), device=devices[src["from"]], var=var))
             refs[field_var] = var
+        if r in journeys:
+            seg = _journey_phase(j, name, i, ph, r, journeys[r], runs, at, answers, texts)
+            for s in seg:
+                s.device = devices[r]
+                if s.text_key in refs:
+                    s.text_ref = refs[s.text_key]
+            steps += seg
+            if ph["until"] == "end":
+                finals.update(runs[r].finals)
+            continue
+        g = graphs[r]
         want = dict(ph.get("answers") or {})
         if r == "joiner" and answers:
             want.update({k: v for k, v in answers.items() if k in g.m.locals or k in g.m.reads or k in g.m.writes})
@@ -290,6 +330,45 @@ def conversation(j: cp.Journey, name: str, devices: dict[str, str], texts: dict,
         finals[g.id] = g.values(state[r])
     cp.mark_settle(steps)
     return {"steps": steps, "finals": finals}
+
+
+def _journey_phase(j: cp.Journey, name: str, i: int, ph: dict, r: str, role: tuple, runs: dict, at: dict,
+                   answers: dict | None, texts: dict) -> list[cp.Step]:
+    """One phase of a role taken to a destination: plan its whole run the first time (the phase's answers are its
+    section's, the device's own answers are the wizard's), then hand out the part up to `until`."""
+    origin, ctx, _ = role
+    until = ph.get("until")
+    if until not in ("section", "end"):
+        raise DialError(f"conversation {name} phase {i}: a role taken to a destination runs `until: section` or "
+                        f"`until: end`, not {until!r}")
+    if r not in runs:
+        conv = j.ov.doc["conversations"][name]
+        dest = conv["roles"][r]["destination"]
+        # a Field typed with a value read on the other device: the planner asks for a text, and the read gives it
+        taken = {k: f"<{k}>" for p in conv["phases"] if p.get("role") == r for k in (p.get("take") or {})}
+        try:
+            t = cp.plan(j, dest, answers=dict(answers or {}), texts={**taken, **texts}, origin=origin, context=ctx,
+                        section_answers=dict(ph.get("answers") or {}), real=True)
+        except cp.PlanError as e:
+            raise DialError(f"conversation {name} phase {i}: the {r} cannot be planned to {dest}: {e}") from None
+        runs[r] = t
+    elif ph.get("answers"):
+        raise DialError(f"conversation {name} phase {i}: the {r}'s answers are given on its first phase")
+    t = runs[r]
+    if until == "section":
+        if "section" not in t.marks:
+            raise DialError(f"conversation {name} phase {i}: the {r}'s destination drives no section")
+        end = t.marks["section"]
+    else:
+        end = len(t.steps)
+    if end < at[r]:
+        raise DialError(f"conversation {name} phase {i}: the {r} is already past its section")
+    seg = t.steps[at[r]:end]
+    at[r] = end
+    for s in seg:
+        if s.text_key is not None and s.text_key not in texts and s.text_key not in (ph.get("take") or {}):
+            raise DialError(f"conversation {name}: the {r} types into `{s.text_key}`; give the device that text")
+    return seg
 
 
 def assertion(j: cp.Journey, name: str, src: str, targets: list[str]) -> list[cp.Step]:
