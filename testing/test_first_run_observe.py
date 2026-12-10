@@ -60,3 +60,22 @@ def test_a_malformed_row_is_refused(journey):
     ov = cp.Overlay(journey.ov.path, {"observe": [{"answers": {}}]}, None, {}, {})
     with pytest.raises(cp.PlanError, match="observe"):
         ov.observations()
+
+
+def test_a_caller_naming_its_app_mode_wins_over_the_legs_variable(journey, monkeypatch):
+    """The iOS leg sets CIRIS_CARD_MODE=agent for ITS app; the call check's desktop peer is a node-only client and
+    says `node`. Local iOS leg, 2026-12-10: the peer was planned with "Your agent" and failed at step 13."""
+    from testing.gate import harness_ports  # noqa: F401 — the failure type is the host's
+    seen_ctx = []
+
+    def plan(j, dest, answers=None, texts=None, context=None):
+        seen_ctx.append(context)
+        raise cp.PlanError("stop here")
+
+    monkeypatch.setenv("CIRIS_CARD_MODE", "agent")
+    monkeypatch.setattr(fr.cp, "plan", plan)
+    monkeypatch.setattr(fr, "observe", lambda j, drv: {"drawn": None, "says": "", "answers": {}})
+    for given, want in (("node", "node"), (None, "agent")):
+        with pytest.raises(Exception, match="no plan to new_id"):
+            fr.establish(_App([]), "qaadmin", "pw", log=lambda *_: None, mode=given)
+        assert seen_ctx[-1] == {"mode": want}

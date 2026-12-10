@@ -176,7 +176,8 @@ def observe(j, drv, timeout: float = 45.0, poll: float = 0.5) -> dict:
         time.sleep(poll)
 
 
-def establish(drv, username: str, password: str, llm=None, log=print, out_dir: Path | str | None = None) -> str:
+def establish(drv, username: str, password: str, llm=None, log=print, out_dir: Path | str | None = None,
+              mode: str | None = None) -> str:
     """The five-platform runner's first run (CIRIS_FIRST_RUN=card): the card-driven run to `new_id`
     (`new_id_with_agent` when `llm` is given), then the node's post-condition. Raises the host's failure type
     (here session_fixture.SessionUnavailable, through harness_ports).
@@ -184,10 +185,15 @@ def establish(drv, username: str, password: str, llm=None, log=print, out_dir: P
     `out_dir` (default `$CIRIS_FIRST_RUN_OUT`; neither, and nothing is written) receives `first_run_card.json` (the
     plan it followed, the destination, the node post-condition reads, timings, the verdict, the harness provenance)
     and `first_run_card.txt` (the same, to read), whether the run passed, went red, or could not be planned. Every
-    failure, including cards that do not load mid-rebuild, is that failure type naming it, never a traceback."""
+    failure, including cards that do not load mid-rebuild, is that failure type naming it, never a traceback.
+
+    `mode` is the app's own (`node` or `agent`): a caller that knows which app it drives says so. Without it,
+    `$CIRIS_CARD_MODE`, then `agent` with an `llm` and `node` without. The variable describes the LEG's app; a
+    second app the leg starts (the call check's desktop peer, a node-only client) passes its own, because the iOS
+    leg's `agent` planned that peer's wizard with a "Your agent" step it never draws (local iOS leg, 2026-12-10)."""
     failure = ports.failure_type()
     dest = "new_id_with_agent" if llm is not None else "new_id"
-    mode = os.environ.get("CIRIS_CARD_MODE") or ("agent" if llm is not None else "node")
+    mode = mode or os.environ.get("CIRIS_CARD_MODE") or ("agent" if llm is not None else "node")
     strict = os.environ.get("CIRIS_CARD_STRICT", "1") != "0"
     out = out_dir or os.environ.get("CIRIS_FIRST_RUN_OUT") or None
     texts = {**DEFAULT_TEXTS, "username": username, "password": password}

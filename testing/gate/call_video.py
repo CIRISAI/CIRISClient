@@ -543,7 +543,9 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
         peer_drv = client.start()
         # The peer's first run is the card's, like the leg's own (first_run.establish): the rebuilt wizard ends
         # signed in with the session Apply returns, so there is no separate log-in after it.
-        first_run.establish(peer_drv, username, password, log=log, out_dir=work / "peer-first-run")
+        # Its mode is its own: a desktop client run without AI (CIRIS_RUN_WITHOUT_AI above) draws no agent step,
+        # whatever the leg's app does ($CIRIS_CARD_MODE is `agent` on the iOS leg).
+        first_run.establish(peer_drv, username, password, log=log, out_dir=work / "peer-first-run", mode="node")
         remote = Party("peer", spec.read_url, two_node.login(spec.read_url, username, password))
         local = Party("local", node_url.rstrip("/"), two_node.login(node_url, username, password))
         try:
