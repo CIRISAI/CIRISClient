@@ -24,6 +24,8 @@ Python 3.10 or later. Dependencies: the standard library and PyYAML, and nothing
     ciris-harness components server=pin agent=none client=none
     ciris-harness resolve --github-output "$GITHUB_OUTPUT"    # the reusable workflow's resolve job
     ciris-harness verdict --merge records/ --github-output "$GITHUB_OUTPUT"
+    ciris-harness platform run --leg '{"platform": "android", "mode": "run", "target": "new_id"}'   # one platform leg
+    ciris-harness retry-on-fetch --cwd client -- ./gradlew assembleDebug   # a build retried only on a fetch failure
     ciris-harness --version
 
 `python -m ciris_harness ...` is the same entry.
@@ -43,6 +45,8 @@ Python 3.10 or later. Dependencies: the standard library and PyYAML, and nothing
 | `capped` | the cap: `duration_minutes` clamped to 60, job timeout, identity TTL, the run's deadline |
 | `resolve`, `mesh`, `teardown`, `verdict` | the bodies of the reusable workflow's jobs |
 | `stills` | stills at named moments, through the `Screen` seam, with a manifest |
+| `platform_leg` | the platform port (H11): one app up on one runner, in the engine's order and limits, then the mode |
+| `fetch_retry` | `retry-on-fetch`: a build retried only when its output names a fetch failure, never on a compile error |
 
 ## The reusable workflow
 
@@ -54,11 +58,37 @@ A mesh lives inside one run: `duration_minutes` defaults to 20 and is clamped to
 `timeout-minutes` is 75 (the cap plus 15 for teardown and upload), every node gets `CIRIS_NODE_IDENTITY_TTL_S`
 derived from the same duration, teardown runs under `if: always()`, and one mesh per repository runs at a time.
 
+## Platform legs (H11)
+
+The `platform` job runs one leg per requested platform (`linux`, `windows`, `macos`: a desktop app; `android`: an
+emulator on a Linux runner; `ios`: a simulator on a macOS runner). The consumer supplies three things:
+
+- **A declaration**, named by the manifest member `platform_legs`: per platform the build command (an argv, `${NAME}`
+  from the job's environment, run through `retry-on-fetch`), its working directory, and any step limit it changes
+  within the engine's ceilings. A platform it does not declare is `unimplemented` on that leg.
+- **A host adapter**, registered with `harness_ports.register(platform=<factory>)`: a `PlatformHost` per platform
+  with `boot`, `install`, `node`, `launch`, `health`, `entry` and `teardown`, each `(leg, timeout_s) -> str`.
+  CIRISClient's is `testing/gate/platform_host.py`; `examples/agent/five-platform-modular-caller.yml` lists what
+  CIRISAgent's would have to do, method by method.
+- **Optionally, a setup hook** at `.github/actions/harness-platform/action.yml` (a composite action, run only when
+  present) for what only an Action can do on the runner: another checkout, a second Python, an apt install, an app
+  built by the consumer's own action. It reads `HARNESS_PLATFORM` and `HARNESS_SERVER_VERSION` / `_PYPI` /
+  `_CANDIDATE`, and exports what its build line and adapter read through `$GITHUB_ENV`.
+
+The engine owns the order (boot and install before the mesh clock; the clock starts at the node, which gets the
+identity TTL; then launch, health, entry), each step's limit (a step that does not return is a TIMEOUT, by name),
+teardown whatever happened (and again under `always()`), a record after every step (a leg killed mid-step names the
+step it was in) and a board line per leg. After `entry`, mode `run` is the engine's card first run to the target,
+then the run spec's suites whose `legs` name the platform; mode `suite` is the suites alone. A suite is an argv with
+the leg's `{placeholders}` (`{name*}` for a word list, one argument each) and may `needs:` an earlier one. Every
+step of the job has its own `timeout-minutes`, so a hang ends in a step and the records and the evidence still
+upload (14 days).
+
 ## Verdicts
 
 Four, and no partial credit: `pass`, `fail`, `unimplemented`, `error`. `unimplemented` is never a pass. A job the
-harness cannot do yet (the native provider, platform bring-up, a Rust build for `edge:`) writes a record that says
-`unimplemented` and names why.
+harness cannot do yet (the native provider, a with-AI first run on a platform leg, a mode other than `run` or `suite`
+on a leg, a Rust build for `edge:`) writes a record that says `unimplemented` and names why.
 
 ## Licence
 
