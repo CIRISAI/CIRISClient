@@ -60,6 +60,7 @@ ENGINE_MODULES = (
     "install",            # the resolved components installed on a runner (venvs), checked against the decision
     "native",             # the native provider: ciris-server nodes on loopback from a topology; ports; the schedule
     "roll",               # mode roll: the long jump (a from-version's home booted by the to-version)
+    "peer_churn",         # the seat_peer_memory case: throwaway peers against one seat, its heap read (CIRISEdge#1117)
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"

@@ -1,0 +1,33 @@
+# CIRISServer harness/runs/seat-peer-memory.yaml: CIRISEdge#1117, run NATIVELY by the harness (peer_churn.py).
+#
+# One seat (a private root, --bootstrap none, claimed), then `churn` throwaway peers, `churn_wave` at a time, each
+# bootstrapped ONLY to the seat's loopback transport: claimed by a fresh person, announced, waited for until the seat
+# answers 200 on GET /v1/federation/peers/<its key> (60 s, every 2 s), SIGKILLed, its home deleted. The seat's heap
+# (mallinfo2.uordblks on /v1/node/diagnostics/memory) is read at the baseline, every `sample_every` peers, after the
+# last and after `settle`; FAIL when it still holds more than `peer_heap_kb` KiB per peer that has gone. Linux only:
+# on macOS the route has no mallinfo2 and the case is `unimplemented`. Then `returning` kept homes come back, after
+# the settle and after a seat restart, and must be in session with the seat again.
+#
+# Dispatch: mode `run`, spec `seat-peer-memory` (this file), or mode `run`, target `seat_peer_memory` with no spec
+# (the same defaults, no known-red mark). `resolve` refuses a `churn` that cannot fit `duration_minutes` and says how
+# many peers fit (at per_peer_s 1.0: 840 in 20 minutes; the server's bench measured 0.335 s per peer at wave 8).
+#
+# The same case through the server's own rig is seat-peer-memory-suite.yaml.
+harness_run: 1
+run: seat_peer_memory
+says: "the seat's heap does not grow with the number of peers that ever connected (CIRISEdge#1117)"
+components: {server: pin, client: none, agent: none}
+duration_minutes: 20
+scenario:
+  name: seat_peer_memory
+  churn: 200
+  churn_wave: 8
+  settle: 120
+  peer_heap_kb: 64
+  connected_heap_mb: 48
+  sample_every: 100
+  returning: 3
+known_red:
+  # Expected red on 0.6.7 (edge 47.2.3): listed still red, the run stays green; `include_known_red` makes it a fail.
+  # When it passes on a listed version it says FIXED, a fail under strict: take this mark off.
+  - {case: seat_peer_memory, issue: "CIRISEdge#1117", versions: ["0.6.7"]}

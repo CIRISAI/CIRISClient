@@ -32,6 +32,7 @@ from ciris_harness import capped
 from ciris_harness import components as comp
 from ciris_harness import harness_config as hc
 from ciris_harness import native
+from ciris_harness import peer_churn as pc
 from ciris_harness import roll as rl
 from ciris_harness import run_spec
 from ciris_harness import suite as su
@@ -174,6 +175,7 @@ def resolve(inputs: dict, root: Path, env: Optional[dict] = None, reads: Optiona
         raise ResolveFailure("; ".join(late))
     mode = inputs["mode"]
     engine = mesh_checks(inputs, spec, root)
+    case = case_checks(inputs, spec, cap.minutes)
     legs = platforms_of(inputs["platforms"])
     spec_comps = spec.get("components") or {}
     specs = {n: pick(inputs, spec, n, spec_comps.get(n)) for n in comp.COMPONENTS}
@@ -207,7 +209,7 @@ def resolve(inputs: dict, root: Path, env: Optional[dict] = None, reads: Optiona
         "components": comp.identities(resolved), "mesh": mesh, "platform": platform,
         "unused_spec_keys": run_spec.unused(spec), "display_names": run_spec.display_names(spec),
         "strictness": inputs["strictness"], "capture": inputs["capture"], "evidence": inputs["evidence"],
-        "roll_from": roll_from,
+        "roll_from": roll_from, "case": case,
         "unimplemented": not_yet(inputs) + (engine["unimplemented"] if holds_mesh and not legs else [])
         + [f"component {c.name}: {c.note}" for c in resolved.values() if c.status == comp.UNIMPLEMENTED],
     }
@@ -245,6 +247,26 @@ def mesh_checks(inputs: dict, spec: dict, root: Path) -> dict:
     return out
 
 
+def case_checks(inputs: dict, spec: dict, minutes: int) -> Optional[dict]:
+    """The native provider's built-in case (peer_churn.py), when the spec's `scenario:` or the target asks for it:
+    its settings checked, and refused here when it cannot fit the mesh's minutes (naming how many peers fit)."""
+    if inputs["mode"] not in MESH_MODES or inputs["mode"] in ("suite", "roll"):
+        return None
+    try:
+        s = pc.from_spec(spec, inputs["target"])
+    except pc.ChurnError as e:
+        raise ResolveFailure(str(e)) from None
+    if s is None:
+        return None
+    if inputs["topology"] or spec.get("topology"):
+        raise ResolveFailure(f"{pc.NAME} boots its own seat and peers; it takes no topology")
+    bad = pc.fit_problems(s, minutes)
+    if bad:
+        raise ResolveFailure("; ".join(bad))
+    return {"name": pc.NAME, "churn": s["churn"], "churn_wave": s["churn_wave"], "estimate_s": pc.estimate_s(s),
+            "max_churn_in_cap": pc.max_churn(s, minutes)}
+
+
 def write_outputs(path: Path, out: dict) -> None:
     with Path(path).open("a", encoding="utf-8") as fh:
         for k in ("minutes", "ttl_s", "mode", "reach", "host"):
@@ -262,6 +284,10 @@ def summary(out: dict) -> str:
                      + (f" ({c['note']})" if c["note"] else ""))
     for d, v in out["display_names"].items():
         lines.append(f"- device {d} display name {v['display_name']!r}: {v['status']} ({v['why']})")
+    if out.get("case"):
+        c = out["case"]
+        lines.append(f"- case `{c['name']}`: {c['churn']} peers, {c['churn_wave']} at a time, about "
+                     f"{c['estimate_s']:.0f} s of mesh time; at most {c['max_churn_in_cap']} peers fit the cap")
     for u in out["unimplemented"]:
         lines.append(f"- {u}")
     if out["unused_spec_keys"]:
