@@ -81,7 +81,7 @@ there, and why, is in `drafts/README.md`.
 | file | CSD | first screen | fixture | floor | Linux desktop, local, 2026-09-29 |
 |---|---|---|---|---|---|
 | `people.yaml` | CSD-005 | Contacts (bare node: the add card instead of an empty block) | — | `>=0.5.224` | pass 3/3 |
-| `csd-005-people.yaml` | CSD-005 | Contacts (a seeded contact: row, chip, hamburger, receipt) | `two_node` | `>=0.5.225` | pass 11/12, 1 skipped (no camera) |
+| `csd-005-people.yaml` | CSD-005 | Contacts (a seeded contact: row, hamburger, no trust chip the node did not send, receipt) | `two_node` | `>=0.5.225` | pass 11/12, 1 skipped (no camera) |
 | `csd-006-receipt.yaml` | CSD-006 | Contacts (the five facts, off the wire) | `two_node` | `>=0.5.225` | pass 5/6, 1 skipped (the node sends the grant) |
 | `csd-008-notes-to-self.yaml` | CSD-008 | Notes | — | `>=0.5.225` | pass 2/2 |
 | `csd-047-network-content.yaml` | CSD-047 | LayerGlobalCommons → `tile_federation_content` | `two_node` | `>=0.5.225` | pass 4/4 |

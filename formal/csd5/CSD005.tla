@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 210252 distinct states with this model; TLC
+   The Python explorer reaches 385356 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_refused = "-", !.c_contacts_rows = "-", !.c_contacts_keys_missing = "-", !.c_contacts_held = "-", !.c_contacts_flagged = "-"]
+Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_refused = "-", !.c_contacts_rows = "-", !.c_contacts_keys_missing = "-", !.c_contacts_held = "-", !.c_contacts_flagged = "-", !.c_contacts_trust_sent = "-"]
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_waiting = "-"]
 Ask_scanner(s) == [s EXCEPT !.r_scanner = "pending", !.c_scanner_camera = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
@@ -64,6 +64,7 @@ Init == st \in {
          c_contacts_keys_missing |-> "-",
          c_contacts_held |-> "-",
          c_contacts_flagged |-> "-",
+         c_contacts_trust_sent |-> "-",
          r_invites |-> "idle",
          c_invites_waiting |-> "-",
          r_scanner |-> "idle",
@@ -71,12 +72,12 @@ Init == st \in {
          sheet |-> "none"] :
         window0 \in {"compact", "wide"}}
 
-Answers_contacts == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, keys_missing : {"false", "true"}, held : {"false", "true"}, flagged : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.keys_missing = "true"))) /\ ((a.rows = "true") \/ (~(a.flagged = "true"))) /\ ((~(a.refused = "true")) \/ (~(a.held = "true")))}
+Answers_contacts == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, keys_missing : {"false", "true"}, held : {"false", "true"}, flagged : {"false", "true"}, trust_sent : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.keys_missing = "true"))) /\ ((a.rows = "true") \/ (~(a.flagged = "true"))) /\ ((~(a.refused = "true")) \/ (~(a.held = "true"))) /\ ((a.rows = "true") \/ (~(a.trust_sent = "true")))}
 
 Answer_contacts ==
     /\ st.r_contacts = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_contacts = "failed"])
-       \/ \E a \in Answers_contacts : st' = Norm([st EXCEPT !.r_contacts = "ok", !.c_contacts_refused = a.refused, !.c_contacts_rows = a.rows, !.c_contacts_keys_missing = a.keys_missing, !.c_contacts_held = a.held, !.c_contacts_flagged = a.flagged])
+       \/ \E a \in Answers_contacts : st' = Norm([st EXCEPT !.r_contacts = "ok", !.c_contacts_refused = a.refused, !.c_contacts_rows = a.rows, !.c_contacts_keys_missing = a.keys_missing, !.c_contacts_held = a.held, !.c_contacts_flagged = a.flagged, !.c_contacts_trust_sent = a.trust_sent])
 
 Answers_invites == {a \in [waiting : {"false", "true"}] : TRUE}
 
@@ -282,7 +283,7 @@ Inv_L3_list_honest_zero ==
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))) => st.r_contacts = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))) => st.r_contacts = "ok")
-    /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) => st.r_contacts = "ok")
+    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_trust_sent = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
