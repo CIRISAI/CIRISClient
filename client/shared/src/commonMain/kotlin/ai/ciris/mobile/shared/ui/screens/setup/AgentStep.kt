@@ -57,7 +57,7 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val agent = s.changes.agent
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_AGENT,
         eyebrow = localizedString("mobile.setup_agent_eyebrow"),
         title = localizedString("mobile.setup_agent_title"),
         lead = localizedString("mobile.setup_agent_lead"),

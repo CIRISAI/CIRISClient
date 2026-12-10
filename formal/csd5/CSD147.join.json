@@ -5,19 +5,28 @@
   "format": 1
  },
  "card": "CSD-147",
- "surface": "setup_completion",
+ "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 545748,
+ "distinct_states": 404972,
  "context": [
   "mode"
  ],
  "locals": {
-  "band": {
+  "path": {
    "type": "enum",
    "values": [
-    "none",
+    "new",
+    "existing"
+   ],
+   "lives_while": null
+  },
+  "age": {
+   "type": "enum",
+   "values": [
+    "unanswered",
     "adult",
-    "other"
+    "minor",
+    "declined"
    ],
    "lives_while": null
   },
@@ -28,33 +37,82 @@
     "requested",
     "unavailable"
    ],
-   "lives_while": "band = other"
+   "lives_while": "path = new and age in [minor, declined]"
   },
-  "fedid": {
-   "type": "bool",
-   "lives_while": null
-  },
-  "audience": {
+  "visibility": {
    "type": "enum",
    "values": [
-    "federation",
-    "self"
+    "visible",
+    "only_added"
    ],
-   "lives_while": null
-  },
-  "scored": {
-   "type": "bool",
-   "lives_while": "traces"
+   "lives_while": "age in [unanswered, adult]"
   },
   "traces": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "not (path = new and age in [minor, declined])"
+  },
+  "scored": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "traces = yes and not (path = new and age in [minor, declined])"
+  },
+  "hardware": {
+   "type": "enum",
+   "values": [
+    "no",
+    "yes"
+   ],
+   "lives_while": "not started"
+  },
+  "want": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "mode = agent"
+  },
+  "started": {
    "type": "bool",
    "lives_while": null
   },
-  "mint_result": {
+  "backend": {
    "type": "enum",
    "values": [
-    "none",
-    "made",
+    "default",
+    "pkcs11",
+    "platform_sealed",
+    "software"
+   ],
+   "lives_while": "not started and hardware = yes"
+  },
+  "second_factor": {
+   "type": "enum",
+   "values": [
+    "no",
+    "yes"
+   ],
+   "lives_while": "not started and hardware = yes"
+  },
+  "import_dir": {
+   "type": "text",
+   "lives_while": "not started and hardware = yes"
+  },
+  "identity_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
     "refused",
     "failed"
    ],
@@ -63,7 +121,7 @@
   "claim_result": {
    "type": "enum",
    "values": [
-    "none",
+    "waiting",
     "done",
     "refused",
     "failed",
@@ -71,65 +129,77 @@
    ],
    "lives_while": null
   },
-  "age_result": {
+  "session_result": {
    "type": "enum",
    "values": [
-    "none",
-    "recorded",
-    "not_served",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "announce_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "announced",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "options_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "sent",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "grant_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "granted",
-    "not_served",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "complete_result": {
-   "type": "enum",
-   "values": [
-    "none",
+    "waiting",
     "done",
     "refused",
     "failed"
    ],
    "lives_while": null
   },
-  "capture_result": {
+  "not_sent": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "age_result": {
    "type": "enum",
    "values": [
-    "none",
-    "applied",
+    "waiting",
+    "done",
     "refused",
-    "not_served",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "visibility_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "privacy_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "scoring_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "traces_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
+    "refused",
+    "failed",
+    "skipped"
+   ],
+   "lives_while": null
+  },
+  "agent_result": {
+   "type": "enum",
+   "values": [
+    "waiting",
+    "done",
+    "refused",
     "failed"
    ],
    "lives_while": null
@@ -137,11 +207,16 @@
   "anchor_result": {
    "type": "enum",
    "values": [
-    "none",
-    "anchored",
+    "waiting",
+    "done",
     "refused",
-    "not_known"
+    "failed",
+    "none"
    ],
+   "lives_while": null
+  },
+  "unclaimed_finish": {
+   "type": "bool",
    "lives_while": null
   }
  },
@@ -154,7 +229,6 @@
      "values": [
       "fresh",
       "owned",
-      "legacy",
       "too_old"
      ]
     }
@@ -165,21 +239,37 @@
     "path": "/v1/setup/owned-nodes"
    }
   },
-  "age_seen": {
+  "keyset": {
+   "of": [
+    "import_dir"
+   ],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/identity/inspect"
+   }
+  },
+  "join_seen": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/add-device"
+   }
+  },
+  "session_seen": {
    "of": [],
    "carries": {},
    "where": [],
    "tracked": false
   },
-  "grant_seen": {
+  "age_seen": {
    "of": [],
    "carries": {},
    "where": [],
-   "tracked": false,
-   "via": {
-    "verb": "GET",
-    "path": "/v1/self/consent/capacity-analysis"
-   }
+   "tracked": false
   },
   "announce_seen": {
    "of": [],
@@ -197,14 +287,28 @@
     "path": "/v1/setup/options"
    }
   },
+  "grant_seen": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/consent/capacity-analysis"
+   }
+  },
+  "capture_seen": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "tracked": false,
+   "via": {
+    "verb": "GET",
+    "path": "/v1/config/traces.capture"
+   }
+  },
   "setup_seen": {
    "of": [],
-   "carries": {
-    "set_up": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
+   "carries": {},
    "where": [],
    "via": {
     "verb": "GET",
@@ -217,13 +321,8 @@
     "kind": {
      "type": "enum",
      "values": [
-      "waiting",
       "waiting_stopped",
-      "terminal",
-      "needs_owner",
       "needs_steward",
-      "stopped",
-      "held",
       "other"
      ]
     }
@@ -231,35 +330,9 @@
    "where": [],
    "via": "local"
   },
-  "capture_seen": {
-   "of": [],
-   "carries": {},
-   "where": [],
-   "tracked": false,
-   "via": {
-    "verb": "GET",
-    "path": "/v1/config/traces.capture"
-   }
-  },
-  "held_key": {
-   "of": [],
-   "carries": {
-    "chosen": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [],
-   "via": "local"
-  },
   "deferrals_seen": {
    "of": [],
-   "carries": {
-    "pending": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
+   "carries": {},
    "where": [],
    "via": {
     "verb": "GET",
@@ -269,13 +342,45 @@
  },
  "previews": {},
  "defs": {
-  "mint_held": "mint_result = refused and held_key = ok and held_key.chosen",
-  "read_needed": "claim_result in [done, skipped] and ((mint_result in [refused, failed] and not mint_held) or age_result in [not_served, refused, failed] or announce_result in [refused, failed] or grant_result in [not_served, refused, failed] or capture_result in [not_served, refused, failed] or anchor_result in [refused, not_known])",
-  "settled": "claim_result in [done, skipped] and not read_needed and (mode = node or complete_result = done)",
-  "owned": "owner_probe = ok and owner_probe.kind in [owned, legacy]"
+  "newminor": "path = new and age in [minor, declined]",
+  "has_identity": "path = new and age in [unanswered, adult]",
+  "has_session": "not newminor and not unclaimed_finish",
+  "has_age": "path = new and age = adult and not unclaimed_finish",
+  "has_visibility": "age in [unanswered, adult] and visibility = visible and not unclaimed_finish",
+  "has_privacy": "not newminor and not unclaimed_finish",
+  "has_scoring": "not newminor and traces = yes and scored = yes and not unclaimed_finish",
+  "has_traces": "not newminor and traces = yes and not unclaimed_finish",
+  "has_anchor": "mode = agent and not newminor and not unclaimed_finish and anchor_result != none",
+  "owned": "owner_probe = ok and owner_probe.kind = owned",
+  "claimed": "claim_result = done",
+  "st_age": "not has_age or age_result != waiting or not_sent",
+  "st_vis": "not has_visibility or visibility_result != waiting or not_sent",
+  "st_priv": "not has_privacy or privacy_result != waiting or not_sent",
+  "st_score": "not has_scoring or scoring_result != waiting or not_sent",
+  "st_traces": "not has_traces or traces_result != waiting or not_sent",
+  "answers_settled": "st_age and st_vis and st_priv and st_score and st_traces",
+  "answering": "started and claimed and session_result = done and not owned",
+  "r_identity": "started and has_identity and identity_result = waiting and identity != pending and not owned",
+  "r_claim": "started and has_identity and claim_result = waiting and identity_result = done and claim != pending and not owned",
+  "r_skip": "started and newminor and claim_result = waiting",
+  "r_join": "started and path = existing and claim_result = waiting and join != pending",
+  "r_session": "started and has_session and claimed and session_result = waiting and session != pending and not owned",
+  "r_not_sent": "started and has_session and claimed and session_result in [refused, failed] and not not_sent",
+  "r_age": "answering and has_age and age_result = waiting and record_age != pending",
+  "r_vis": "answering and has_visibility and visibility_result = waiting and announce != pending and st_age",
+  "r_priv": "answering and has_privacy and privacy_result = waiting and options != pending and st_age and st_vis",
+  "r_score": "answering and has_scoring and scoring_result = waiting and grant != pending and st_age and st_vis and st_priv",
+  "r_traces": "answering and has_traces and traces_result = waiting and capture != pending and st_age and st_vis and st_priv and st_score",
+  "r_agent": "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result in [done, skipped] and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)",
+  "r_anchor": "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending",
+  "running": "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_skip or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))",
+  "settled_all": "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)",
+  "finished": "started and not running and not owned and settled_all",
+  "stopped": "started and not running and not owned and not settled_all",
+  "all_done": "(not has_identity or identity_result = done) and claim_result = done and (not has_session or session_result = done) and not not_sent and (not has_age or age_result = done) and (not has_visibility or visibility_result = done) and (not has_privacy or privacy_result = done) and (not has_scoring or scoring_result = done) and (not has_traces or traces_result = done) and (mode = node or agent_result = done) and (not has_anchor or anchor_result = done)"
  },
  "writes": {
-  "mint": {
+  "identity": {
    "family": "key:record",
    "verb": "attest",
    "scope": "self",
@@ -287,14 +392,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "mint_act",
+     "id": "run_identity",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_mint_act"
+      "root": "btn_setup_run_identity"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "band = adult and not fedid and mint_result = none and claim != pending",
+     "present": "r_identity",
      "enabled": null,
      "per": null
     }
@@ -304,6 +409,37 @@
    "via": {
     "verb": "POST",
     "path": "/v1/self/identity"
+   },
+   "in_flight": true
+  },
+  "join": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "run_join",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_run_join"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "r_join",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "join_seen",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/add-device"
    },
    "in_flight": true
   },
@@ -319,14 +455,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "claim_act",
+     "id": "run_claim",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_claim_act"
+      "root": "btn_setup_run_claim"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "band = adult and claim_result = none and claim != pending and (fedid or mint_result = made or mint_held)",
+     "present": "r_claim",
      "enabled": null,
      "per": null
     }
@@ -339,7 +475,7 @@
    },
    "in_flight": true
   },
-  "options": {
+  "session": {
    "family": null,
    "verb": null,
    "scope": null,
@@ -351,26 +487,26 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "options_act",
+     "id": "run_session",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_options_act"
+      "root": "btn_setup_run_session"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "claim_result = done and age_result != none and options_result = none and options != pending",
+     "present": "r_session",
      "enabled": null,
      "per": null
     }
    ],
-   "observed_by": "options_seen",
+   "observed_by": "session_seen",
    "via": {
     "verb": "POST",
-    "path": "/v1/setup/options"
+    "path": "/v1/auth/login"
    },
    "in_flight": true
   },
-  "age": {
+  "record_age": {
    "family": "age_self_declared:band:{band}:{version}",
    "verb": "attest",
    "scope": "self",
@@ -382,14 +518,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "age_act",
+     "id": "run_age",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_age_act"
+      "root": "btn_setup_run_age"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "claim_result = done and age_result = none and band = adult and age != pending",
+     "present": "r_age",
      "enabled": null,
      "per": null
     }
@@ -409,21 +545,21 @@
    "confirm": true,
    "confirm_mode": "held",
    "sends": [
-    "audience"
+    "visibility"
    ],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
    "senders": [
     {
-     "id": "announce_act",
+     "id": "run_visibility",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_announce_act"
+      "root": "btn_setup_run_visibility"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "claim_result = done and options_result != none and audience = federation and announce_result = none and announce != pending",
+     "present": "r_vis",
      "enabled": null,
      "per": null
     }
@@ -433,6 +569,37 @@
    "via": {
     "verb": "POST",
     "path": "/v1/federation/announce"
+   },
+   "in_flight": true
+  },
+  "options": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "run_privacy",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_run_privacy"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "r_priv",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "options_seen",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/options"
    },
    "in_flight": true
   },
@@ -450,14 +617,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "grant_act",
+     "id": "run_scoring",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_grant_act"
+      "root": "btn_setup_run_scoring"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "claim_result = done and options_result != none and (audience = self or announce_result != none) and scored and grant_result = none and grant != pending",
+     "present": "r_score",
      "enabled": null,
      "per": null
     }
@@ -484,14 +651,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "capture_act",
+     "id": "run_traces",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_capture_act"
+      "root": "btn_setup_run_traces"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "mode = agent and traces and claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and complete_result = none and capture_result = none and capture != pending",
+     "present": "mode = agent and r_traces",
      "enabled": null,
      "per": null
     }
@@ -515,38 +682,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "complete_act",
+     "id": "run_agent",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_complete_act"
+      "root": "btn_setup_run_agent"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and (not traces or capture_result != none)))",
-     "enabled": null,
-     "per": null
-    },
-    {
-     "id": "check_again",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_setup_completion_check_again"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "mode = agent and complete_result = refused and completion = ok and completion.kind = waiting_stopped and complete != pending",
-     "enabled": null,
-     "per": null
-    },
-    {
-     "id": "finish_unclaimed_agent",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_setup_completion_finish_unclaimed_agent"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "mode = agent and (claim_result in [refused, failed] or (claim_result = none and mint_result in [refused, failed] and not (mint_result = refused and held_key = ok and held_key.chosen))) and not owned and claim != pending and complete != pending",
+     "present": "r_agent",
      "enabled": null,
      "per": null
     }
@@ -570,14 +713,14 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "anchor_act",
+     "id": "run_anchor",
      "primitive": "Action",
      "tags": {
-      "root": "btn_setup_completion_anchor_act"
+      "root": "btn_setup_run_anchor"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "mode = agent and claim_result = done and complete_result = done and anchor_result = none and anchor != pending",
+     "present": "r_anchor",
      "enabled": null,
      "per": null
     }
@@ -593,349 +736,114 @@
  },
  "drawn": [
   {
-   "id": "you_facts",
-   "primitive": "FieldRow",
+   "id": "review",
+   "primitive": "StepFlow",
    "bound_to": null,
-   "per": null,
-   "present": "not fedid and mint_result = none",
+   "per": "step",
+   "present": null,
    "tags": {
-    "root": "txt_setup_completion_you_facts"
+    "root": "step_setup_review.<step>",
+    "next": "step_setup_review__next.<step>",
+    "back": "step_setup_review__back.<step>"
    }
   },
   {
-   "id": "announce_cost",
-   "primitive": "FieldRow",
+   "id": "review_answer",
+   "primitive": "ItemRow",
    "bound_to": null,
-   "per": null,
-   "present": "audience = federation",
+   "per": "answer",
+   "present": "not started",
    "tags": {
-    "root": "txt_setup_completion_announce_cost"
+    "root": "row_setup_review_answer.<answer>",
+    "act": "row_setup_review_answer__act.<answer>"
    }
   },
   {
-   "id": "announce_off_cost",
-   "primitive": "FieldRow",
+   "id": "apply",
+   "primitive": "ItemRow",
    "bound_to": null,
-   "per": null,
-   "present": "audience = self",
+   "per": "item",
+   "present": null,
    "tags": {
-    "root": "txt_setup_completion_announce_off_cost"
+    "root": "row_setup_apply.<item>",
+    "flag": "row_setup_apply__flag.<item>",
+    "act": "row_setup_apply__act.<item>"
    }
   },
   {
-   "id": "scored_cost",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "scored",
-   "tags": {
-    "root": "txt_setup_completion_scored_cost"
-   }
-  },
-  {
-   "id": "claiming",
-   "primitive": "FieldRow",
+   "id": "review_backend",
+   "primitive": "Choice",
    "bound_to": {
-    "read": "claim"
+    "local": "backend"
    },
    "per": null,
-   "present": "claim = pending",
+   "present": "not started and hardware = yes",
    "tags": {
-    "root": "txt_setup_completion_claiming"
+    "root": "opt_setup_review_backend.software"
    }
   },
   {
-   "id": "claimed",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = done",
-   "tags": {
-    "root": "txt_setup_completion_claimed"
-   }
-  },
-  {
-   "id": "owned_line",
-   "primitive": "FieldRow",
+   "id": "review_second_factor",
+   "primitive": "Choice",
    "bound_to": {
-    "read": "owner_probe"
+    "local": "second_factor"
    },
    "per": null,
-   "present": "owned",
+   "present": "not started and hardware = yes",
    "tags": {
-    "root": "txt_setup_completion_owned_line"
+    "root": "opt_setup_review_second_factor.yes"
    }
   },
   {
-   "id": "claim_refused",
-   "primitive": "FieldRow",
+   "id": "review_link_key",
+   "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": "claim_result = refused",
+   "present": "not started and hardware = yes",
    "tags": {
-    "root": "txt_setup_completion_claim_refused"
+    "root": "input_setup_review_link_key"
    }
   },
   {
-   "id": "claim_not_known",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = failed and not owner_probe = ok",
-   "tags": {
-    "root": "txt_setup_completion_claim_not_known"
-   }
-  },
-  {
-   "id": "claim_failed",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = failed and owner_probe = ok and owner_probe.kind in [fresh, too_old]",
-   "tags": {
-    "root": "txt_setup_completion_claim_failed"
-   }
-  },
-  {
-   "id": "skipped_requested",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = skipped and steward = requested",
-   "tags": {
-    "root": "txt_setup_completion_skipped_requested"
-   }
-  },
-  {
-   "id": "skipped_unavailable",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = skipped and steward = unavailable",
-   "tags": {
-    "root": "txt_setup_completion_skipped_unavailable"
-   }
-  },
-  {
-   "id": "skipped_not_asked",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "claim_result = skipped and steward = not_asked",
-   "tags": {
-    "root": "txt_setup_completion_skipped_not_asked"
-   }
-  },
-  {
-   "id": "mint_held",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mint_held",
-   "tags": {
-    "root": "txt_setup_completion_mint_held"
-   }
-  },
-  {
-   "id": "mint_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mint_result in [refused, failed] and not mint_held",
-   "tags": {
-    "root": "txt_setup_completion_mint_note"
-   }
-  },
-  {
-   "id": "age_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "age_result in [not_served, refused, failed]",
-   "tags": {
-    "root": "txt_setup_completion_age_note"
-   }
-  },
-  {
-   "id": "announce_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "announce_result in [refused, failed]",
-   "tags": {
-    "root": "txt_setup_completion_announce_note"
-   }
-  },
-  {
-   "id": "capture_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "capture_result in [refused, not_served, failed]",
-   "tags": {
-    "root": "txt_setup_completion_capture_note"
-   }
-  },
-  {
-   "id": "grant_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "grant_result in [not_served, refused, failed]",
-   "tags": {
-    "root": "txt_setup_completion_grant_note"
-   }
-  },
-  {
-   "id": "anchor_cost",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mode = agent and claim_result = done and complete_result = done and anchor_result = none",
-   "tags": {
-    "root": "txt_setup_completion_anchor_cost"
-   }
-  },
-  {
-   "id": "anchor_line",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = done and (anchor_result in [anchored, refused] or (anchor_result = not_known and not (deferrals_seen = ok and deferrals_seen.pending)))",
-   "tags": {
-    "root": "txt_setup_completion_anchor_line"
-   }
-  },
-  {
-   "id": "anchor_still_pending",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = done and anchor_result = not_known and deferrals_seen = ok and deferrals_seen.pending",
-   "tags": {
-    "root": "txt_setup_completion_anchor_still_pending"
-   }
-  },
-  {
-   "id": "options_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "options_result in [refused, failed]",
-   "tags": {
-    "root": "txt_setup_completion_options_note"
-   }
-  },
-  {
-   "id": "completing",
-   "primitive": "FieldRow",
+   "id": "review_import_dir",
+   "primitive": "Field",
    "bound_to": {
-    "read": "complete"
+    "local": "import_dir"
    },
    "per": null,
-   "present": "complete = pending",
+   "present": "not started and hardware = yes",
    "tags": {
-    "root": "txt_setup_completion_completing"
+    "root": "input_setup_review_import_dir"
    }
   },
   {
-   "id": "complete_waiting",
+   "id": "review_keyset",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = waiting",
+   "present": "not started and hardware = yes and keyset in [ok, failed]",
    "tags": {
-    "root": "txt_setup_completion_complete_waiting"
+    "root": "txt_setup_review_keyset"
    }
   },
   {
-   "id": "complete_waiting_stopped",
-   "primitive": "FieldRow",
+   "id": "review_owned",
+   "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = waiting_stopped",
+   "present": "started and owned",
    "tags": {
-    "root": "txt_setup_completion_complete_waiting_stopped"
+    "root": "card_setup_review_owned"
    }
   },
   {
-   "id": "complete_terminal",
+   "id": "review_apply_note",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = terminal",
+   "present": "started and running",
    "tags": {
-    "root": "txt_setup_completion_complete_terminal"
-   }
-  },
-  {
-   "id": "complete_needs_owner",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = needs_owner",
-   "tags": {
-    "root": "txt_setup_completion_complete_needs_owner"
-   }
-  },
-  {
-   "id": "complete_needs_steward",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = needs_steward",
-   "tags": {
-    "root": "txt_setup_completion_complete_needs_steward"
-   }
-  },
-  {
-   "id": "complete_stopped",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = stopped",
-   "tags": {
-    "root": "txt_setup_completion_complete_stopped"
-   }
-  },
-  {
-   "id": "complete_held",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = refused and completion = ok and completion.kind = held",
-   "tags": {
-    "root": "txt_setup_completion_complete_held"
-   }
-  },
-  {
-   "id": "complete_not_known",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = failed and not setup_seen = ok",
-   "tags": {
-    "root": "txt_setup_completion_complete_not_known"
-   }
-  },
-  {
-   "id": "complete_set_up",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "complete_result = failed and setup_seen = ok and setup_seen.set_up",
-   "tags": {
-    "root": "txt_setup_completion_complete_set_up"
-   }
-  },
-  {
-   "id": "complete_failed",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "(complete_result = failed and setup_seen = ok and not setup_seen.set_up) or (complete_result = refused and completion = ok and completion.kind = other)",
-   "tags": {
-    "root": "txt_setup_completion_complete_failed"
+    "root": "txt_setup_review_apply_note"
    }
   }
  ]

@@ -5,59 +5,70 @@
   "format": 1
  },
  "card": "CSD-083",
- "surface": "setup_without_ai",
+ "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 630,
+ "distinct_states": 1028500,
  "context": [
   "mode"
  ],
  "locals": {
-  "ai": {
-   "type": "enum",
-   "values": [
-    "with",
-    "without"
-   ],
-   "lives_while": null
-  },
   "step": {
    "type": "enum",
    "values": [
     "you",
-    "join",
-    "other",
-    "complete"
+    "secure",
+    "private",
+    "agent",
+    "review"
    ],
    "lives_while": null
   },
-  "audience": {
+  "path": {
    "type": "enum",
    "values": [
-    "federation",
-    "self"
+    "new",
+    "existing"
    ],
    "lives_while": null
   },
-  "traces": {
-   "type": "bool",
-   "lives_while": "disclosure = ok and disclosure.replication"
-  },
-  "traced": {
-   "type": "bool",
-   "lives_while": "disclosure = ok and disclosure.replication"
-  },
-  "scored": {
-   "type": "bool",
-   "lives_while": "disclosure = ok and disclosure.analyze_grant and traced and traces"
-  },
-  "band": {
+  "signin": {
    "type": "enum",
    "values": [
     "none",
-    "adult",
-    "other"
+    "provider",
+    "local"
    ],
-   "lives_while": null
+   "lives_while": "path = new"
+  },
+  "signin_error": {
+   "type": "bool",
+   "lives_while": "step = you and signin = none"
+  },
+  "name": {
+   "type": "text",
+   "lives_while": "path = new"
+  },
+  "username": {
+   "type": "text",
+   "lives_while": "path = new and signin = local"
+  },
+  "password": {
+   "type": "text",
+   "lives_while": "path = new and signin = local"
+  },
+  "confirm": {
+   "type": "text",
+   "lives_while": "path = new and signin = local"
+  },
+  "age": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "adult",
+    "minor",
+    "declined"
+   ],
+   "lives_while": "path = new"
   },
   "steward": {
    "type": "enum",
@@ -66,177 +77,757 @@
     "requested",
     "unavailable"
    ],
-   "lives_while": "band = other"
+   "lives_while": "age in [minor, declined]"
   },
-  "fedid": {
+  "steward_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": "age in [minor, declined]"
+  },
+  "mark": {
+   "type": "enum",
+   "values": [
+    "none",
+    "steward",
+    "signin",
+    "contact"
+   ],
+   "lives_while": "step = you"
+  },
+  "secure_open": {
    "type": "bool",
+   "lives_while": "step = secure"
+  },
+  "require_signin": {
+   "type": "enum",
+   "values": [
+    "no",
+    "yes"
+   ],
+   "lives_while": "step = secure"
+  },
+  "hardware": {
+   "type": "enum",
+   "values": [
+    "no",
+    "yes"
+   ],
    "lives_while": null
+  },
+  "visibility": {
+   "type": "enum",
+   "values": [
+    "visible",
+    "only_added"
+   ],
+   "lives_while": null
+  },
+  "private_open": {
+   "type": "bool",
+   "lives_while": "step = private"
+  },
+  "shaping": {
+   "type": "enum",
+   "values": [
+    "none",
+    "False",
+    "offering",
+    "shaped_only"
+   ],
+   "lives_while": "step = private and private_open and options = ok"
+  },
+  "location": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "step = private and private_open"
+  },
+  "relay": {
+   "type": "enum",
+   "values": [
+    "yes",
+    "no"
+   ],
+   "lives_while": "step = private and private_open and options = ok"
+  },
+  "traces": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": null
+  },
+  "scored": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "traces = yes"
+  },
+  "want": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": "step in [agent, review]"
+  },
+  "llm": {
+   "type": "enum",
+   "values": [
+    "none",
+    "hosted",
+    "own"
+   ],
+   "lives_while": "step in [agent, review] and (signin = provider or llm != hosted)"
+  },
+  "provider": {
+   "type": "enum",
+   "values": [
+    "none",
+    "local",
+    "openai",
+    "other_provider"
+   ],
+   "lives_while": "step in [agent, review]"
+  },
+  "api_key": {
+   "type": "text",
+   "lives_while": "step in [agent, review] and provider = openai"
+  },
+  "agent_open": {
+   "type": "bool",
+   "lives_while": "step = agent"
   }
  },
  "reads": {
-  "disclosure": {
+  "signin_read": {
    "of": [],
    "carries": {
-    "replication": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "analyze_grant": {
+    "offered": {
      "type": "bool",
      "facet": "data"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/auth/signin-state"
+   }
+  },
+  "options": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/options"
+   }
+  },
+  "disclosure": {
+   "of": [],
+   "carries": {
+    "trace": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/consent-disclosure"
+   }
+  },
+  "adapters": {
+   "of": [],
+   "carries": {
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/adapters"
+   }
+  },
+  "edition": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "test": {
+   "of": [
+    "provider",
+    "api_key"
+   ],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/validate-llm"
+   }
   }
  },
  "previews": {},
- "defs": {},
- "writes": {},
+ "defs": {
+  "minor_path": "age in [minor, declined]",
+  "offered": "signin_read = ok and signin_read.offered",
+  "need_age": "age = unanswered",
+  "need_steward": "minor_path and steward = not_asked",
+  "need_signin": "signin = none",
+  "need_account": "signin = local and (username = blank or password = blank or confirm = blank)",
+  "you_ready": "path = existing or (not need_age and not need_steward and not need_signin and name != blank and not need_account)",
+  "first_steward": "path = new and not need_age and need_steward",
+  "first_signin": "path = new and not need_age and not need_steward and need_signin",
+  "trace_asked": "not (disclosure = ok and not disclosure.trace)",
+  "own_drawn": "want = yes and (llm = own or (signin != provider and llm = none))",
+  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
+ },
+ "writes": {
+  "signin_flow": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "you_signin",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_you_signin"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "step = you and path = new and signin = none and offered",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": "local"
+  },
+  "delegate": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "you_steward",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_you_steward"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "step = you and path = new and need_steward",
+     "enabled": "edition != pending",
+     "per": null
+    }
+   ],
+   "observed_by": "edition",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/delegate"
+   }
+  }
+ },
  "drawn": [
   {
-   "id": "rail",
+   "id": "you",
    "primitive": "StepFlow",
    "bound_to": null,
    "per": "step",
-   "present": null,
-   "tags": {
-    "root": "step_setup_without_ai_rail.<step>"
-   }
-  },
-  {
-   "id": "age_choice",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "band"
-   },
-   "per": null,
    "present": "step = you",
    "tags": {
-    "root": "opt_setup_without_ai_age_choice.other"
+    "root": "step_setup_you.<step>",
+    "next": "step_setup_you__next.<step>",
+    "back": "step_setup_you__back.<step>"
    }
   },
   {
-   "id": "steward_choice",
+   "id": "secure",
+   "primitive": "StepFlow",
+   "bound_to": null,
+   "per": "step",
+   "present": "step = secure",
+   "tags": {
+    "root": "step_setup_secure.<step>",
+    "next": "step_setup_secure__next.<step>",
+    "back": "step_setup_secure__back.<step>"
+   }
+  },
+  {
+   "id": "private",
+   "primitive": "StepFlow",
+   "bound_to": null,
+   "per": "step",
+   "present": "step = private",
+   "tags": {
+    "root": "step_setup_private.<step>",
+    "next": "step_setup_private__next.<step>",
+    "back": "step_setup_private__back.<step>"
+   }
+  },
+  {
+   "id": "agent",
+   "primitive": "StepFlow",
+   "bound_to": null,
+   "per": "step",
+   "present": "mode = agent and step = agent",
+   "tags": {
+    "root": "step_setup_agent.<step>",
+    "next": "step_setup_agent__next.<step>",
+    "back": "step_setup_agent__back.<step>"
+   }
+  },
+  {
+   "id": "you_age",
    "primitive": "Choice",
    "bound_to": {
-    "local": "steward"
+    "local": "age"
    },
    "per": null,
-   "present": "step = you and band = other",
+   "present": "step = you and path = new",
    "tags": {
-    "root": "opt_setup_without_ai_steward_choice.unavailable"
+    "root": "opt_setup_you_age.declined",
+    "cost": "opt_setup_you_age__cost.declined"
    }
   },
   {
-   "id": "ai_choice",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "ai"
-   },
+   "id": "you_minor",
+   "primitive": "CardShell",
+   "bound_to": null,
    "per": null,
-   "present": "mode = agent and step = you",
+   "present": "step = you and path = new and minor_path",
    "tags": {
-    "root": "opt_setup_without_ai_ai_choice.without"
+    "root": "card_setup_you_minor"
    }
   },
   {
-   "id": "consent",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "disclosure"
-   },
-   "per": null,
-   "present": "step = join",
-   "tags": {
-    "root": "state_setup_without_ai_consent",
-    "loading": "state_setup_without_ai_consent__loading",
-    "error": "state_setup_without_ai_consent__error",
-    "empty": "state_setup_without_ai_consent__empty",
-    "populated": "state_setup_without_ai_consent__populated"
-   },
-   "states": {
-    "loading": "disclosure = pending",
-    "error": "disclosure = failed",
-    "empty": "disclosure = ok and not disclosure.replication",
-    "populated": "disclosure = ok and disclosure.replication"
-   }
-  },
-  {
-   "id": "announce_cost",
+   "id": "you_minor_pin",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "step = join and disclosure = ok",
+   "present": "step = you and path = new and minor_path and steward = requested",
    "tags": {
-    "root": "txt_setup_without_ai_announce_cost"
+    "root": "txt_setup_you_minor_pin"
    }
   },
   {
-   "id": "announce_off_cost",
+   "id": "you_minor_url",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "step = join and disclosure = ok",
+   "present": "step = you and path = new and minor_path and steward = requested",
    "tags": {
-    "root": "txt_setup_without_ai_announce_off_cost"
+    "root": "txt_setup_you_minor_url"
    }
   },
   {
-   "id": "announce_choice",
-   "primitive": "Choice",
+   "id": "you_minor_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = new and minor_path and steward = unavailable",
+   "tags": {
+    "root": "txt_setup_you_minor_unavailable"
+   }
+  },
+  {
+   "id": "you_minor_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = new and need_steward and steward_result in [refused, failed]",
+   "tags": {
+    "root": "txt_setup_you_minor_error"
+   }
+  },
+  {
+   "id": "you_steward_missing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and mark = steward and first_steward",
+   "tags": {
+    "root": "txt_setup_you_steward_missing"
+   }
+  },
+  {
+   "id": "you_signed_in",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = new and signin = provider",
+   "tags": {
+    "root": "txt_setup_you_signed_in"
+   }
+  },
+  {
+   "id": "you_signin_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = new and signin = none and offered and signin_error",
+   "tags": {
+    "root": "txt_setup_you_signin_error"
+   }
+  },
+  {
+   "id": "you_signin_missing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and mark = signin and first_signin and offered",
+   "tags": {
+    "root": "txt_setup_you_signin_missing"
+   }
+  },
+  {
+   "id": "you_name",
+   "primitive": "Field",
    "bound_to": {
-    "local": "audience"
+    "local": "name"
    },
    "per": null,
-   "present": "step = join and disclosure = ok",
+   "present": "step = you and path = new and signin in [provider, local]",
    "tags": {
-    "root": "opt_setup_without_ai_announce_choice.self"
+    "root": "input_setup_you_name"
    }
   },
   {
-   "id": "trace",
+   "id": "you_username",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "username"
+   },
+   "per": null,
+   "present": "step = you and path = new and signin = local",
+   "tags": {
+    "root": "input_setup_you_username"
+   }
+  },
+  {
+   "id": "you_password",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "password"
+   },
+   "per": null,
+   "present": "step = you and path = new and signin = local",
+   "tags": {
+    "root": "input_setup_you_password"
+   }
+  },
+  {
+   "id": "you_confirm",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "confirm"
+   },
+   "per": null,
+   "present": "step = you and path = new and signin = local",
+   "tags": {
+    "root": "input_setup_you_confirm"
+   }
+  },
+  {
+   "id": "you_contact",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = existing",
+   "tags": {
+    "root": "input_setup_you_contact"
+   }
+  },
+  {
+   "id": "you_contact_missing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "step = you and path = existing and mark = contact",
+   "tags": {
+    "root": "txt_setup_you_contact_missing"
+   }
+  },
+  {
+   "id": "secure_signin",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "require_signin"
+   },
+   "per": null,
+   "present": "step = secure",
+   "tags": {
+    "root": "opt_setup_secure_signin.yes"
+   }
+  },
+  {
+   "id": "secure_device_name",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "step = secure and secure_open",
+   "tags": {
+    "root": "input_setup_secure_device_name"
+   }
+  },
+  {
+   "id": "secure_hardware",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "hardware"
+   },
+   "per": null,
+   "present": "step = secure and secure_open",
+   "tags": {
+    "root": "opt_setup_secure_hardware.yes"
+   }
+  },
+  {
+   "id": "private_visibility",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "visibility"
+   },
+   "per": null,
+   "present": "step = private and not minor_path",
+   "tags": {
+    "root": "opt_setup_private_visibility.only_added",
+    "cost": "opt_setup_private_visibility__cost.only_added"
+   }
+  },
+  {
+   "id": "private_shaping",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "shaping"
+   },
+   "per": null,
+   "present": "step = private and private_open and options = ok",
+   "tags": {
+    "root": "opt_setup_private_shaping.shaped_only"
+   }
+  },
+  {
+   "id": "private_location",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "location"
+   },
+   "per": null,
+   "present": "step = private and private_open",
+   "tags": {
+    "root": "opt_setup_private_location.no"
+   }
+  },
+  {
+   "id": "private_relay",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "relay"
+   },
+   "per": null,
+   "present": "step = private and private_open and options = ok",
+   "tags": {
+    "root": "opt_setup_private_relay.no"
+   }
+  },
+  {
+   "id": "private_traces",
    "primitive": "Choice",
    "bound_to": {
     "local": "traces"
    },
    "per": null,
-   "present": "step = join and disclosure = ok and disclosure.replication",
+   "present": "mode = node and step = private and private_open and trace_asked",
    "tags": {
-    "root": "opt_setup_without_ai_trace.true"
+    "root": "opt_setup_private_traces.no"
    }
   },
   {
-   "id": "trace_unanswered",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "disclosure"
-   },
-   "per": null,
-   "present": "step = join and disclosure = ok and disclosure.replication and not traced",
-   "tags": {
-    "root": "txt_setup_without_ai_trace_unanswered"
-   }
-  },
-  {
-   "id": "scored_cost",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = join and disclosure = ok and disclosure.analyze_grant and traced and traces and scored",
-   "tags": {
-    "root": "txt_setup_without_ai_scored_cost"
-   }
-  },
-  {
-   "id": "scored_choice",
+   "id": "private_scored",
    "primitive": "Choice",
    "bound_to": {
     "local": "scored"
    },
    "per": null,
-   "present": "step = join and disclosure = ok and disclosure.analyze_grant and traced and traces",
+   "present": "mode = node and step = private and private_open and trace_asked and traces = yes",
    "tags": {
-    "root": "opt_setup_without_ai_scored_choice.true"
+    "root": "opt_setup_private_scored.no"
+   }
+  },
+  {
+   "id": "agent_want",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "want"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent",
+   "tags": {
+    "root": "opt_setup_agent_want.no"
+   }
+  },
+  {
+   "id": "agent_mode",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "llm"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and want = yes and signin = provider",
+   "tags": {
+    "root": "opt_setup_agent_mode.own"
+   }
+  },
+  {
+   "id": "agent_hosted_absent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and step = agent and want = yes and signin != provider",
+   "tags": {
+    "root": "txt_setup_agent_hosted_absent"
+   }
+  },
+  {
+   "id": "agent_provider",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "provider"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn",
+   "tags": {
+    "root": "opt_setup_agent_provider.other_provider"
+   }
+  },
+  {
+   "id": "agent_providers",
+   "primitive": "Chip",
+   "bound_to": null,
+   "per": "provider",
+   "present": "mode = agent and step = agent and own_drawn and provider = other_provider",
+   "tags": {
+    "root": "chip_setup_agent_providers.<provider>"
+   }
+  },
+  {
+   "id": "agent_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "api_key"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and provider = openai",
+   "tags": {
+    "root": "input_setup_agent_key"
+   }
+  },
+  {
+   "id": "agent_base_url",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and provider = local",
+   "tags": {
+    "root": "input_setup_agent_base_url"
+   }
+  },
+  {
+   "id": "agent_model",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and provider in [local, openai]",
+   "tags": {
+    "root": "input_setup_agent_model"
+   }
+  },
+  {
+   "id": "agent_test_result",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "test"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and test = ok",
+   "tags": {
+    "root": "txt_setup_agent_test_result"
+   }
+  },
+  {
+   "id": "agent_traces",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "traces"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and trace_asked",
+   "tags": {
+    "root": "opt_setup_agent_traces.no"
+   }
+  },
+  {
+   "id": "agent_scored",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "scored"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and trace_asked and traces = yes",
+   "tags": {
+    "root": "opt_setup_agent_scored.no"
+   }
+  },
+  {
+   "id": "agent_adapters",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": "adapter",
+   "present": "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
+   "tags": {
+    "root": "chip_setup_agent_adapters.<adapter>"
    }
   }
  ]

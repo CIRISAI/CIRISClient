@@ -36,9 +36,9 @@ from testing.gate import card_plan as cp
 PLATFORMS = ("linux", "windows", "macos", "android", "ios")
 #: The friendly words a dial may use for a card's own answers, and the card names they stand for.
 ALIASES = {
-    "age": ("band", {"adult": "adult", "minor": "other", "under_18": "other", "other": "other"}),
-    "visible": ("audience", {True: "federation", False: "self", "true": "federation", "false": "self",
-                             "federation": "federation", "self": "self"}),
+    "age": ("age", {"adult": "adult", "minor": "minor", "under_18": "minor", "declined": "declined"}),
+    "visible": ("visibility", {True: "visible", False: "only_added", "true": "visible", "false": "only_added",
+                               "visible": "visible", "only_added": "only_added"}),
     "steward": ("steward", None),
 }
 #: Words that are texts the model does not hold. A device's own name (the label typed on YOU, the name typed when
@@ -197,7 +197,7 @@ def resolve(dial: Dial, j: cp.Journey | None = None) -> DialPlan:
         answers, texts = _answers_and_texts(dev, body, dial.texts)
         texts_by[dev] = texts
         if dest == "add_device":
-            visible = answers.pop("audience", None)
+            visible = answers.pop("visibility", None)
             new = conversation(j, "add_device", {"approver": body["of"], "joiner": dev}, texts, answers)
             devices[dev] = {"platform": body["platform"], "destination": dest, "of": body["of"], "card": "CSD-093",
                             "visible": visible,

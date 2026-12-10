@@ -20,7 +20,7 @@ internal fun SecureStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val c = s.changes
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_SECURE,
         eyebrow = localizedString("mobile.setup_secure_eyebrow"),
         title = localizedString("mobile.setup_secure_title"),
         lead = localizedString("mobile.setup_secure_lead"),

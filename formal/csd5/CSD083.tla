@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 630 distinct states with this model; TLC
+   The Python explorer reaches 1028500 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,156 +14,570 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_replication = "-", !.c_disclosure_analyze_grant = "-"]
-Set_step_complete(s) == [s EXCEPT !.l_step = "complete"]
-Set_step_join(s) == [s EXCEPT !.l_step = "join"]
-Set_step_other(s) == [s EXCEPT !.l_step = "other"]
+Ask_adapters(s) == [s EXCEPT !.r_adapters = "pending", !.c_adapters_any = "-"]
+Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_trace = "-"]
+Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_kind = "-"]
+Ask_options(s) == [s EXCEPT !.r_options = "pending"]
+Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-"]
+Ask_test(s) == [s EXCEPT !.r_test = "pending", !.q_test_provider = s.l_provider, !.q_test_api_key = IF s.l_api_key = "blank" THEN "blank" ELSE "same"]
+Set_mark_contact(s) == [s EXCEPT !.l_mark = "contact"]
+Set_mark_none(s) == [s EXCEPT !.l_mark = "none"]
+Set_mark_signin(s) == [s EXCEPT !.l_mark = "signin"]
+Set_mark_steward(s) == [s EXCEPT !.l_mark = "steward"]
+Set_path_existing(s) == [s EXCEPT !.l_path = "existing"]
+Set_path_new(s) == [s EXCEPT !.l_path = "new"]
+Set_signin_local(s) == [s EXCEPT !.l_signin = "local"]
+Set_signin_none(s) == [s EXCEPT !.l_signin = "none"]
+Set_signin_provider(s) == [s EXCEPT !.l_signin = "provider"]
+Set_signin_error_false(s) == [s EXCEPT !.l_signin_error = "false"]
+Set_signin_error_true(s) == [s EXCEPT !.l_signin_error = "true"]
+Set_step_agent(s) == [s EXCEPT !.l_step = "agent"]
+Set_step_private(s) == [s EXCEPT !.l_step = "private"]
+Set_step_review(s) == [s EXCEPT !.l_step = "review"]
+Set_step_secure(s) == [s EXCEPT !.l_step = "secure"]
 Set_step_you(s) == [s EXCEPT !.l_step = "you"]
-Set_traced_true(s) == [s EXCEPT !.l_traced = "true"]
-Drop_disclosure(s) == [s EXCEPT !.r_disclosure = "idle", !.c_disclosure_replication = "-", !.c_disclosure_analyze_grant = "-"]
-Drop_scored(s) == [s EXCEPT !.l_scored = "false"]
+Set_steward_requested(s) == [s EXCEPT !.l_steward = "requested"]
+Set_steward_unavailable(s) == [s EXCEPT !.l_steward = "unavailable"]
+Set_steward_result_failed(s) == [s EXCEPT !.l_steward_result = "failed"]
+Set_steward_result_none(s) == [s EXCEPT !.l_steward_result = "none"]
+Set_steward_result_refused(s) == [s EXCEPT !.l_steward_result = "refused"]
+Toggle_agent_open(s) == [s EXCEPT !.l_agent_open = IF @ = "true" THEN "false" ELSE "true"]
+Toggle_private_open(s) == [s EXCEPT !.l_private_open = IF @ = "true" THEN "false" ELSE "true"]
+Toggle_secure_open(s) == [s EXCEPT !.l_secure_open = IF @ = "true" THEN "false" ELSE "true"]
+Drop_adapters(s) == [s EXCEPT !.r_adapters = "idle", !.c_adapters_any = "-"]
+Drop_age(s) == [s EXCEPT !.l_age = "unanswered"]
+Drop_agent_open(s) == [s EXCEPT !.l_agent_open = "false"]
+Drop_api_key(s) == [s EXCEPT !.l_api_key = "blank", !.q_test_api_key = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
+Drop_confirm(s) == [s EXCEPT !.l_confirm = "blank"]
+Drop_disclosure(s) == [s EXCEPT !.r_disclosure = "idle", !.c_disclosure_trace = "-"]
+Drop_edition(s) == [s EXCEPT !.r_edition = "idle", !.c_edition_kind = "-"]
+Drop_llm(s) == [s EXCEPT !.l_llm = "none"]
+Drop_location(s) == [s EXCEPT !.l_location = "unanswered"]
+Drop_mark(s) == [s EXCEPT !.l_mark = "none"]
+Drop_name(s) == [s EXCEPT !.l_name = "blank"]
+Drop_options(s) == [s EXCEPT !.r_options = "idle"]
+Drop_password(s) == [s EXCEPT !.l_password = "blank"]
+Drop_private_open(s) == [s EXCEPT !.l_private_open = "false"]
+Drop_provider(s) == [s EXCEPT !.l_provider = "none"]
+Drop_relay(s) == [s EXCEPT !.l_relay = "yes"]
+Drop_require_signin(s) == [s EXCEPT !.l_require_signin = "no"]
+Drop_scored(s) == [s EXCEPT !.l_scored = "unanswered"]
+Drop_secure_open(s) == [s EXCEPT !.l_secure_open = "false"]
+Drop_shaping(s) == [s EXCEPT !.l_shaping = "none"]
+Drop_signin(s) == [s EXCEPT !.l_signin = "none"]
+Drop_signin_error(s) == [s EXCEPT !.l_signin_error = "false"]
+Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-"]
 Drop_steward(s) == [s EXCEPT !.l_steward = "not_asked"]
-Drop_traced(s) == [s EXCEPT !.l_traced = "false"]
-Drop_traces(s) == [s EXCEPT !.l_traces = "false"]
+Drop_steward_result(s) == [s EXCEPT !.l_steward_result = "none"]
+Drop_test(s) == [s EXCEPT !.r_test = "idle", !.q_test_provider = "-", !.q_test_api_key = "-"]
+Drop_username(s) == [s EXCEPT !.l_username = "blank"]
+Drop_want(s) == [s EXCEPT !.l_want = "unanswered"]
+Match_signin_read(s) == TRUE
+Match_options(s) == TRUE
 Match_disclosure(s) == TRUE
+Match_adapters(s) == TRUE
+Match_edition(s) == TRUE
+Match_test(s) == (s.q_test_provider = s.l_provider) /\ ((s.q_test_api_key = "blank" /\ s.l_api_key = "blank") \/ s.q_test_api_key = "same")
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF ((s.r_disclosure = "ok") /\ (s.c_disclosure_replication = "true")) THEN s ELSE Drop_traces(s)
-        n2 == IF ((n1.r_disclosure = "ok") /\ (n1.c_disclosure_replication = "true")) THEN n1 ELSE Drop_traced(n1)
-        n3 == IF ((((n2.r_disclosure = "ok") /\ (n2.c_disclosure_analyze_grant = "true")) /\ (n2.l_traced = "true")) /\ (n2.l_traces = "true")) THEN n2 ELSE Drop_scored(n2)
-        n4 == IF (n3.l_band = "other") THEN n3 ELSE Drop_steward(n3)
-    IN  n4
+    LET n1 == IF (s.l_path = "new") THEN s ELSE Drop_signin(s)
+        n2 == IF ((n1.l_step = "you") /\ (n1.l_signin = "none")) THEN n1 ELSE Drop_signin_error(n1)
+        n3 == IF (n2.l_path = "new") THEN n2 ELSE Drop_name(n2)
+        n4 == IF ((n3.l_path = "new") /\ (n3.l_signin = "local")) THEN n3 ELSE Drop_username(n3)
+        n5 == IF ((n4.l_path = "new") /\ (n4.l_signin = "local")) THEN n4 ELSE Drop_password(n4)
+        n6 == IF ((n5.l_path = "new") /\ (n5.l_signin = "local")) THEN n5 ELSE Drop_confirm(n5)
+        n7 == IF (n6.l_path = "new") THEN n6 ELSE Drop_age(n6)
+        n8 == IF (n7.l_age \in {"minor", "declined"}) THEN n7 ELSE Drop_steward(n7)
+        n9 == IF (n8.l_age \in {"minor", "declined"}) THEN n8 ELSE Drop_steward_result(n8)
+        n10 == IF (n9.l_step = "you") THEN n9 ELSE Drop_mark(n9)
+        n11 == IF (n10.l_step = "secure") THEN n10 ELSE Drop_secure_open(n10)
+        n12 == IF (n11.l_step = "secure") THEN n11 ELSE Drop_require_signin(n11)
+        n13 == IF (n12.l_step = "private") THEN n12 ELSE Drop_private_open(n12)
+        n14 == IF (((n13.l_step = "private") /\ (n13.l_private_open = "true")) /\ (n13.r_options = "ok")) THEN n13 ELSE Drop_shaping(n13)
+        n15 == IF ((n14.l_step = "private") /\ (n14.l_private_open = "true")) THEN n14 ELSE Drop_location(n14)
+        n16 == IF (((n15.l_step = "private") /\ (n15.l_private_open = "true")) /\ (n15.r_options = "ok")) THEN n15 ELSE Drop_relay(n15)
+        n17 == IF (n16.l_traces = "yes") THEN n16 ELSE Drop_scored(n16)
+        n18 == IF (n17.l_step \in {"agent", "review"}) THEN n17 ELSE Drop_want(n17)
+        n19 == IF ((n18.l_step \in {"agent", "review"}) /\ ((n18.l_signin = "provider") \/ (n18.l_llm # "hosted"))) THEN n18 ELSE Drop_llm(n18)
+        n20 == IF (n19.l_step \in {"agent", "review"}) THEN n19 ELSE Drop_provider(n19)
+        n21 == IF ((n20.l_step \in {"agent", "review"}) /\ (n20.l_provider = "openai")) THEN n20 ELSE Drop_api_key(n20)
+        n22 == IF (n21.l_step = "agent") THEN n21 ELSE Drop_agent_open(n21)
+    IN  n22
 
 Init == st \in {
         [x_mode |-> mode0,
-         l_ai |-> "with",
          l_step |-> "you",
-         l_audience |-> "federation",
-         l_traces |-> "false",
-         l_traced |-> "false",
-         l_scored |-> "false",
-         l_band |-> "none",
+         l_path |-> "new",
+         l_signin |-> "none",
+         l_signin_error |-> "false",
+         l_name |-> "blank",
+         l_username |-> "blank",
+         l_password |-> "blank",
+         l_confirm |-> "blank",
+         l_age |-> "unanswered",
          l_steward |-> "not_asked",
-         l_fedid |-> "false",
+         l_steward_result |-> "none",
+         l_mark |-> "none",
+         l_secure_open |-> "false",
+         l_require_signin |-> "no",
+         l_hardware |-> "no",
+         l_visibility |-> "visible",
+         l_private_open |-> "false",
+         l_shaping |-> "none",
+         l_location |-> "unanswered",
+         l_relay |-> "yes",
+         l_traces |-> "unanswered",
+         l_scored |-> "unanswered",
+         l_want |-> "unanswered",
+         l_llm |-> "none",
+         l_provider |-> "none",
+         l_api_key |-> "blank",
+         l_agent_open |-> "false",
+         r_signin_read |-> "idle",
+         c_signin_read_offered |-> "-",
+         r_options |-> "idle",
          r_disclosure |-> "idle",
-         c_disclosure_replication |-> "-",
-         c_disclosure_analyze_grant |-> "-",
+         c_disclosure_trace |-> "-",
+         r_adapters |-> "idle",
+         c_adapters_any |-> "-",
+         r_edition |-> "idle",
+         c_edition_kind |-> "-",
+         r_test |-> "idle",
+         q_test_provider |-> "-",
+         q_test_api_key |-> "-",
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_disclosure == {a \in [replication : {"false", "true"}, analyze_grant : {"false", "true"}] : TRUE}
+Answers_signin_read == {a \in [offered : {"false", "true"}] : TRUE}
+
+Answer_signin_read ==
+    /\ st.r_signin_read = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_signin_read = "failed"])
+       \/ \E a \in Answers_signin_read : st' = Norm([st EXCEPT !.r_signin_read = "ok", !.c_signin_read_offered = a.offered])
+
+Answers_options == {0}
+
+Answer_options ==
+    /\ st.r_options = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_options = "failed"])
+       \/ \E a \in Answers_options : st' = Norm([st EXCEPT !.r_options = "ok"])
+
+Answers_disclosure == {a \in [trace : {"false", "true"}] : TRUE}
 
 Answer_disclosure ==
     /\ st.r_disclosure = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_disclosure = "failed"])
-       \/ \E a \in Answers_disclosure : st' = Norm([st EXCEPT !.r_disclosure = "ok", !.c_disclosure_replication = a.replication, !.c_disclosure_analyze_grant = a.analyze_grant])
+       \/ \E a \in Answers_disclosure : st' = Norm([st EXCEPT !.r_disclosure = "ok", !.c_disclosure_trace = a.trace])
 
-Pick_age_choice ==
-    /\ st.sheet = "none"
-    /\ (st.l_step = "you")
-    /\ TRUE
-    /\ \E v \in {"none", "adult", "other"} \ {st.l_band} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_band = v]}}
+Answers_adapters == {a \in [any : {"false", "true"}] : TRUE}
 
-Pick_steward_choice ==
-    /\ st.sheet = "none"
-    /\ ((st.l_step = "you") /\ (st.l_band = "other"))
-    /\ TRUE
-    /\ \E v \in {"not_asked", "requested", "unavailable"} \ {st.l_steward} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_steward = v]}}
+Answer_adapters ==
+    /\ st.r_adapters = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_adapters = "failed"])
+       \/ \E a \in Answers_adapters : st' = Norm([st EXCEPT !.r_adapters = "ok", !.c_adapters_any = a.any])
 
-Pick_ai_choice ==
-    /\ st.sheet = "none"
-    /\ ((st.x_mode = "agent") /\ (st.l_step = "you"))
-    /\ TRUE
-    /\ \E v \in {"with", "without"} \ {st.l_ai} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_ai = v]}}
+Answers_edition == {a \in [kind : {"one", "two"}] : TRUE}
 
-Pick_announce_choice ==
-    /\ st.sheet = "none"
-    /\ ((st.l_step = "join") /\ (st.r_disclosure = "ok"))
-    /\ TRUE
-    /\ \E v \in {"federation", "self"} \ {st.l_audience} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_audience = v]}}
+Answer_edition ==
+    /\ st.r_edition = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_edition = "failed"])
+       \/ \E a \in Answers_edition : st' = Norm([st EXCEPT !.r_edition = "ok", !.c_edition_kind = a.kind])
 
-Pick_trace ==
-    /\ st.sheet = "none"
-    /\ (((st.l_step = "join") /\ (st.r_disclosure = "ok")) /\ (st.c_disclosure_replication = "true"))
-    /\ TRUE
-    /\ \E v \in {"false", "true"} \ {st.l_traces} :
-         st' \in {Norm(t) : t \in {Set_traced_true([st EXCEPT !.l_traces = v])}}
+Answers_test == {0}
 
-Pick_scored_choice ==
+Answer_test ==
+    /\ st.r_test = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_test = "failed"])
+       \/ \E a \in Answers_test : st' = Norm([st EXCEPT !.r_test = "ok"])
+
+Pick_you_age ==
     /\ st.sheet = "none"
-    /\ (((((st.l_step = "join") /\ (st.r_disclosure = "ok")) /\ (st.c_disclosure_analyze_grant = "true")) /\ (st.l_traced = "true")) /\ (st.l_traces = "true"))
+    /\ ((st.l_step = "you") /\ (st.l_path = "new"))
     /\ TRUE
-    /\ \E v \in {"false", "true"} \ {st.l_scored} :
+    /\ \E v \in {"unanswered", "adult", "minor", "declined"} \ {st.l_age} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_age = v]}}
+
+Edit_you_name ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin \in {"provider", "local"}))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_name /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_name = c]}}
+
+Edit_you_username ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_username /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_username = c]}}
+
+Edit_you_password ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_password /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_password = c]}}
+
+Edit_you_confirm ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_confirm /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_confirm = c]}}
+
+Pick_secure_signin ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "secure")
+    /\ TRUE
+    /\ \E v \in {"no", "yes"} \ {st.l_require_signin} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_require_signin = v]}}
+
+Pick_secure_hardware ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "secure") /\ (st.l_secure_open = "true"))
+    /\ TRUE
+    /\ \E v \in {"no", "yes"} \ {st.l_hardware} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_hardware = v]}}
+
+Pick_private_visibility ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "private") /\ (~(st.l_age \in {"minor", "declined"})))
+    /\ TRUE
+    /\ \E v \in {"visible", "only_added"} \ {st.l_visibility} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_visibility = v]}}
+
+Pick_private_shaping ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok"))
+    /\ TRUE
+    /\ \E v \in {"none", "False", "offering", "shaped_only"} \ {st.l_shaping} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_shaping = v]}}
+
+Pick_private_location ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "private") /\ (st.l_private_open = "true"))
+    /\ TRUE
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_location} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_location = v]}}
+
+Pick_private_relay ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok"))
+    /\ TRUE
+    /\ \E v \in {"yes", "no"} \ {st.l_relay} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_relay = v]}}
+
+Pick_private_traces ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "node") /\ (st.l_step = "private")) /\ (st.l_private_open = "true")) /\ (~((st.r_disclosure = "ok") /\ (~(st.c_disclosure_trace = "true")))))
+    /\ TRUE
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_traces} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_traces = v]}}
+
+Pick_private_scored ==
+    /\ st.sheet = "none"
+    /\ (((((st.x_mode = "node") /\ (st.l_step = "private")) /\ (st.l_private_open = "true")) /\ (~((st.r_disclosure = "ok") /\ (~(st.c_disclosure_trace = "true"))))) /\ (st.l_traces = "yes"))
+    /\ TRUE
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_scored} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_scored = v]}}
 
-Press_next ==
+Pick_agent_want ==
     /\ st.sheet = "none"
-    /\ (st.l_step = "you")
+    /\ ((st.x_mode = "agent") /\ (st.l_step = "agent"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_disclosure(Set_step_join(st))}}
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_want} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_want = v]}}
 
-Press_consent_retry ==
+Pick_agent_mode ==
     /\ st.sheet = "none"
-    /\ ((st.l_step = "join") /\ (st.r_disclosure = "failed"))
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_want = "yes")) /\ (st.l_signin = "provider"))
+    /\ TRUE
+    /\ \E v \in {"none", "hosted", "own"} \ {st.l_llm} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_llm = v]}}
+
+Pick_agent_provider ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))
+    /\ TRUE
+    /\ \E v \in {"none", "local", "openai", "other_provider"} \ {st.l_provider} :
+         st' \in {Norm(t) : t \in {Drop_test([st EXCEPT !.l_provider = v])}}
+
+Edit_agent_key ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider = "openai"))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_test_api_key, c) :
+         /\ ~(c = st.l_api_key /\ (c = "blank" \/ (r0 = st.q_test_api_key /\ "same" \in {r0})))
+         /\ st' \in {Norm(t) : t \in {Drop_test([st EXCEPT !.l_api_key = c, !.q_test_api_key = r0])}}
+
+Pick_agent_traces ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.r_disclosure = "ok") /\ (~(st.c_disclosure_trace = "true")))))
+    /\ TRUE
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_traces} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_traces = v]}}
+
+Pick_agent_scored ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.r_disclosure = "ok") /\ (~(st.c_disclosure_trace = "true"))))) /\ (st.l_traces = "yes"))
+    /\ TRUE
+    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_scored} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_scored = v]}}
+
+Press_open_signin ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ (st.r_signin_read = "idle"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_signin_read(st)}}
+
+Press_open_options ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "private") /\ (st.r_options = "idle"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_options(st)}}
+
+Press_open_disclosure ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "node") /\ (st.l_step = "private")) \/ ((st.x_mode = "agent") /\ (st.l_step = "agent"))) /\ (st.r_disclosure = "idle"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_disclosure(st)}}
 
-Press_back ==
+Press_open_adapters ==
     /\ st.sheet = "none"
-    /\ (st.l_step = "join")
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_disclosure(Set_step_you(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_adapters(st)}}
 
-Press_next_other ==
+Press_use_local ==
     /\ st.sheet = "none"
-    /\ ((((st.x_mode = "agent") /\ (st.l_ai = "with")) /\ (st.l_step = "join")) /\ (st.r_disclosure = "ok"))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "failed") \/ ((st.r_signin_read = "ok") /\ (~(st.c_signin_read_offered = "true")))))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_step_other(st)}}
+    /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
 
-Press_finish ==
+Press_you_signin ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "join") /\ (st.r_disclosure = "ok")) /\ ((st.x_mode = "node") \/ (st.l_ai = "without")))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_step_complete(st)}}
+    /\ st' \in {Norm(t) : t \in ({Set_signin_error_true(Set_signin_error_false(st))} \cup {Set_signin_provider(Set_signin_error_false(st))} \cup {Set_signin_error_false(Set_signin_error_false(st))})}
+
+Press_you_signin_other ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "provider"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_signin_none(st)}}
+
+Press_you_local ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
+
+Press_you_provider ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_signin_none(st)}}
+
+Press_you_add_device ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ (st.l_path = "new"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_path_existing(st)}}
+
+Press_you_new_id ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ (st.l_path = "existing"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_path_new(st)}}
+
+Press_you_steward ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))
+    /\ (st.r_edition # "pending")
+    /\ st' \in {Norm(t) : t \in ({Ask_edition(Set_steward_result_failed(Drop_edition(st)))} \cup {Set_steward_result_none(Set_steward_requested(Drop_edition(st)))} \cup {Set_steward_result_none(Set_steward_unavailable(Drop_edition(st)))} \cup {Set_steward_result_refused(Drop_edition(st))})}
+
+Press_you_next ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ ((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_edition(Drop_signin_read(Set_step_secure(st)))}}
+
+Press_you_next_steward ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ (((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_mark_steward(st)}}
+
+Press_you_next_signin ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ ((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (st.l_signin = "none")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_mark_signin(st)}}
+
+Press_you_next_other ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ (~(((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked"))))) /\ (~((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (st.l_signin = "none"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_mark_none(st)}}
+
+Press_you_next_contact ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ (st.l_path = "existing"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_mark_contact(st)}}
+
+Press_secure_advanced ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "secure")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Toggle_secure_open(st)}}
+
+Press_secure_next ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "secure")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_step_private(st)}}
+
+Press_secure_back ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "secure")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_step_you(st)}}
+
+Press_private_advanced ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "private")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Toggle_private_open(st)}}
+
+Press_private_retry ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "failed"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_options(st)}}
+
+Press_private_next ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "private") /\ (st.x_mode = "agent"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_disclosure(Drop_options(Set_step_agent(st)))}}
+
+Press_private_next_review ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "private") /\ (st.x_mode = "node"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_disclosure(Drop_options(Set_step_review(st)))}}
+
+Press_private_back ==
+    /\ st.sheet = "none"
+    /\ (st.l_step = "private")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_disclosure(Drop_options(Set_step_secure(st)))}}
+
+Press_agent_advanced ==
+    /\ st.sheet = "none"
+    /\ ((st.x_mode = "agent") /\ (st.l_step = "agent"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_adapters(Toggle_agent_open(st))}}
+
+Press_agent_test ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"local", "openai"}))
+    /\ (st.r_test # "pending")
+    /\ st' \in {Norm(t) : t \in {Ask_test(st)}}
+
+Press_agent_next ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider = "local") \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank"))))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st))))}}
+
+Press_agent_next_missing ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider = "local") \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank")))))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_agent_back ==
+    /\ st.sheet = "none"
+    /\ ((st.x_mode = "agent") /\ (st.l_step = "agent"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_test(Drop_adapters(Drop_disclosure(Set_step_private(st))))}}
 
 Next ==
+    \/ Answer_signin_read
+    \/ Answer_options
     \/ Answer_disclosure
-    \/ Pick_age_choice
-    \/ Pick_steward_choice
-    \/ Pick_ai_choice
-    \/ Pick_announce_choice
-    \/ Pick_trace
-    \/ Pick_scored_choice
-    \/ Press_next
-    \/ Press_consent_retry
-    \/ Press_back
-    \/ Press_next_other
-    \/ Press_finish
+    \/ Answer_adapters
+    \/ Answer_edition
+    \/ Answer_test
+    \/ Pick_you_age
+    \/ Edit_you_name
+    \/ Edit_you_username
+    \/ Edit_you_password
+    \/ Edit_you_confirm
+    \/ Pick_secure_signin
+    \/ Pick_secure_hardware
+    \/ Pick_private_visibility
+    \/ Pick_private_shaping
+    \/ Pick_private_location
+    \/ Pick_private_relay
+    \/ Pick_private_traces
+    \/ Pick_private_scored
+    \/ Pick_agent_want
+    \/ Pick_agent_mode
+    \/ Pick_agent_provider
+    \/ Edit_agent_key
+    \/ Pick_agent_traces
+    \/ Pick_agent_scored
+    \/ Press_open_signin
+    \/ Press_open_options
+    \/ Press_open_disclosure
+    \/ Press_open_adapters
+    \/ Press_use_local
+    \/ Press_you_signin
+    \/ Press_you_signin_other
+    \/ Press_you_local
+    \/ Press_you_provider
+    \/ Press_you_add_device
+    \/ Press_you_new_id
+    \/ Press_you_steward
+    \/ Press_you_next
+    \/ Press_you_next_steward
+    \/ Press_you_next_signin
+    \/ Press_you_next_other
+    \/ Press_you_next_contact
+    \/ Press_secure_advanced
+    \/ Press_secure_next
+    \/ Press_secure_back
+    \/ Press_private_advanced
+    \/ Press_private_retry
+    \/ Press_private_next
+    \/ Press_private_next_review
+    \/ Press_private_back
+    \/ Press_agent_advanced
+    \/ Press_agent_test
+    \/ Press_agent_next
+    \/ Press_agent_next_missing
+    \/ Press_agent_back
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
-    (st.r_disclosure # "idle" => Match_disclosure(st))
-Inv_L2_consent_exactly_one_state ==
-    (st.l_step = "join") =>
-    /\ ((st.r_disclosure = "pending") \/ (st.r_disclosure = "failed") \/ ((st.r_disclosure = "ok") /\ (~(st.c_disclosure_replication = "true"))) \/ ((st.r_disclosure = "ok") /\ (st.c_disclosure_replication = "true")))
-    /\ ~((st.r_disclosure = "pending") /\ (st.r_disclosure = "failed"))
-    /\ ~((st.r_disclosure = "pending") /\ ((st.r_disclosure = "ok") /\ (~(st.c_disclosure_replication = "true"))))
-    /\ ~((st.r_disclosure = "pending") /\ ((st.r_disclosure = "ok") /\ (st.c_disclosure_replication = "true")))
-    /\ ~((st.r_disclosure = "failed") /\ ((st.r_disclosure = "ok") /\ (~(st.c_disclosure_replication = "true"))))
-    /\ ~((st.r_disclosure = "failed") /\ ((st.r_disclosure = "ok") /\ (st.c_disclosure_replication = "true")))
-    /\ ~(((st.r_disclosure = "ok") /\ (~(st.c_disclosure_replication = "true"))) /\ ((st.r_disclosure = "ok") /\ (st.c_disclosure_replication = "true")))
-Inv_L3_consent_honest_zero ==
-    (st.l_step = "join") =>
-    /\ ((st.r_disclosure = "pending") => st.r_disclosure = "pending")
-    /\ ((st.r_disclosure = "failed") => st.r_disclosure = "failed")
-    /\ (((st.r_disclosure = "ok") /\ (~(st.c_disclosure_replication = "true"))) => st.r_disclosure = "ok")
-    /\ (((st.r_disclosure = "ok") /\ (st.c_disclosure_replication = "true")) => st.r_disclosure = "ok")
+    (st.r_signin_read # "idle" => Match_signin_read(st))
+    /\ (st.r_options # "idle" => Match_options(st))
+    /\ (st.r_disclosure # "idle" => Match_disclosure(st))
+    /\ (st.r_adapters # "idle" => Match_adapters(st))
+    /\ (st.r_edition # "idle" => Match_edition(st))
+    /\ (st.r_test # "idle" => Match_test(st))
 Inv_L3_drawn_only_when_answered ==
-    (((((st.l_step = "join") /\ (st.r_disclosure = "ok")) /\ (st.c_disclosure_replication = "true")) /\ (~(st.l_traced = "true"))) => st.r_disclosure = "ok")
+    ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")
+    /\ ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")
+    /\ (((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) => st.r_test = "ok")
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
 ================================================================

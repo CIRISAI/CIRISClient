@@ -71,7 +71,7 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
     val providerWord = providerName(env.providerSignIn?.provider)
     val local = surface == SignInSurface.LOCAL
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_YOU,
         eyebrow = localizedString("mobile.setup_you_eyebrow"),
         title = localizedString(if (local) "mobile.setup_you_title_local" else "mobile.setup_you_title"),
         lead = localizedString("mobile.setup_you_lead"),
@@ -177,7 +177,7 @@ private fun MinorCard(s: SetupUiState, env: SetupEnv) {
                     )
                 }
             }
-            if (mark != null) ErrorLine(mark, tag = "${SetupTags.STEWARD}__error")
+            if (mark != null) ErrorLine(mark, tag = SetupTags.STEWARD_MISSING)
         }
     }
 }
@@ -234,7 +234,7 @@ private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) 
             )
         }
         error?.let { ErrorLine(it, tag = SetupTags.SIGNIN_ERROR) }
-        if (mark != null) ErrorLine(mark, tag = "${SetupTags.PROVIDER_SIGNIN}__error")
+        if (mark != null) ErrorLine(mark, tag = SetupTags.SIGNIN_MISSING)
     }
 }
 
@@ -291,7 +291,7 @@ private fun AddDeviceStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val a = s.addDevice
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_YOU,
         eyebrow = localizedString("mobile.setup_you_eyebrow"),
         title = localizedString("mobile.setup_join_title"),
         lead = localizedString("mobile.setup_join_lead"),
@@ -299,7 +299,7 @@ private fun AddDeviceStep(s: SetupUiState, env: SetupEnv) {
         hero = true,
     ) {
         val mark = rememberStepMark(SetupTags.CONTACT)
-        Column(Modifier.fillMaxWidth().stepAnswer(SetupTags.CONTACT), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().stepAnswer(SetupTags.CONTACT).testable(SetupTags.CONTACT), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AddThisDeviceSection(
                 state = a,
                 deviceName = s.changes.deviceName,
@@ -310,7 +310,7 @@ private fun AddDeviceStep(s: SetupUiState, env: SetupEnv) {
                 onConfirmCancel = { vm.confirmCancelAddDevice() },
                 onDismissCancel = { vm.dismissCancelAddDevice() },
             )
-            if (mark != null) ErrorLine(mark, tag = "${SetupTags.CONTACT}__error")
+            if (mark != null) ErrorLine(mark, tag = SetupTags.CONTACT_MISSING)
         }
         Note(localizedString("mobile.setup_join_now"))
         Column {

@@ -281,6 +281,7 @@ class SetupApplyRunner(
                 when (gate(item)) {
                     Gate.RUN -> runItem(item)
                     Gate.NO_SESSION -> set(item, NOT_SENT)
+                    Gate.DROP -> host.updateApply { s -> s.copy(items = s.items - item, outcomes = s.outcomes - item) }
                     Gate.BLOCKED -> Unit
                 }
             }
@@ -289,7 +290,8 @@ class SetupApplyRunner(
         }
     }
 
-    private enum class Gate { RUN, BLOCKED, NO_SESSION }
+    /** DROP: the item can no longer run and leaves the list (its line goes), as the base link does when there is none to approve. */
+    private enum class Gate { RUN, BLOCKED, NO_SESSION, DROP }
 
     private fun gate(item: ApplyItem): Gate {
         val s = host.apply()
@@ -313,8 +315,18 @@ class SetupApplyRunner(
                 val before = s.items.takeWhile { it != ApplyItem.AGENT_SETUP }
                 if (claimSettled && before.all { s.outcome(it).terminal }) Gate.RUN else Gate.BLOCKED
             }
-            ApplyItem.ANCHOR ->
-                if (s.outcome(ApplyItem.AGENT_SETUP) is ItemOutcome.Done && sessionDone) Gate.RUN else Gate.BLOCKED
+            ApplyItem.ANCHOR -> {
+                val agent = s.outcome(ApplyItem.AGENT_SETUP)
+                val session = s.outcome(ApplyItem.OWNER_SESSION)
+                when {
+                    agent is ItemOutcome.Done && sessionDone -> Gate.RUN
+                    // The assistant's setup or the owner session ended without landing: the approval cannot be sent, and an
+                    // item left waiting would keep Apply from finishing with nothing to press (CSD-147 drop_anchor). The
+                    // deferral stays the Wise Authority card's.
+                    agent.terminal || (present(ApplyItem.OWNER_SESSION) && session.terminal && !sessionDone) -> Gate.DROP
+                    else -> Gate.BLOCKED
+                }
+            }
         }
     }
 

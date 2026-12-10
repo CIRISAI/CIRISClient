@@ -1,7 +1,7 @@
-# CSD-147 — Setup completion (the page both wizards end on)
+# CSD-147 — First run: Review and apply
 
-**CSD**: CSD-147 · **Standard**: CSD/5 (`CSD5.md`) · **Origin**: split out of CSD-082 and CSD-083, which ended on this page and each carried the whole chain
-**Cited by**: CSD-082 (the with-AI pass, `mode: agent`) and CSD-083 (the run-without-AI pass, `mode: node`); CSD-088 for the order of the choices
+**CSD**: CSD-147 · **Standard**: CSD/5 (`CSD5.md`) · **Origin**: split out of CSD-082 and CSD-083, which each carried the whole chain; rebuilt for CIRISClient#384 (2026-12-10) as the wizard's last step
+**Cited by**: CSD-083 (the first-run wizard, `mode: node` and `mode: agent`), which hands its answers to this page; CSD-088 for the order of the choices
 
 ```yaml csd:stage
 stage: building
@@ -10,20 +10,18 @@ owner: CIRISClient
 
 ## 1. Mission (why)
 
-**Nothing the person said is sent until the claim has landed, and the page says
-what became of each thing.** The two wizards ask the questions: who the person
-is, their age band, whether to join the federation, whether to send traces and
-be scored. They hold the answers. This page is where the answers become acts: the
-fed-ID is made when there is none, the node is claimed, and only then are the held
-answers applied (announce, the traces choice, Be-scored), the age answer is
-recorded, the agent's completion is sent and the signed template's base link is
-approved. Serves **CC 4.5.13** (a held answer is not applied before the node is
-claimed and lapses if the claim never comes) and **CC 3.2** (the owner signs
-their own binding).
+**Nothing the person said reaches the node until they press Apply, and then each thing says
+what became of it.** The wizard (CSD-083) holds every answer in one change set. This page shows
+them, one line each with Change, and lists what Apply will do. Apply is the one press that writes:
+the CIRIS ID is made (or loaded, or this device joins one), the node is claimed, the owner signs in,
+and only then are the held answers sent (the age, being visible, the privacy options, scoring and
+traces), then the assistant's setup and the approval of its template's base link. Every item gets
+its own line with the node's outcome; an item that did not land is tried again on its own; the app
+opens on the node's answer, never on a timer (CIRISClient#269), and nothing says done that the node
+did not confirm (CIRISClient#365).
 
-The chain is one page of `SetupScreen` that both wizards share. It was written
-twice, once in each wizard, and the with-AI wizard no longer fits the gate's
-state budget with it: splitting it out is the sound way to keep both inside.
+It serves **CC 4.5.13** (a held answer is applied only after the node is claimed, and lapses if the
+claim never comes) and **CC 3.2** (the owner signs their own binding).
 
 ## 2. Surface (what)
 
@@ -31,523 +29,549 @@ state budget with it: splitting it out is the sound way to keep both inside.
 surface: null
 screen: Setup
 flow_only: true
-entry: "the wizards' Finish (CSD-082, CSD-083): the step becomes COMPLETE and the chain starts at once"
-exit: "Continue, or by itself after a claim that needs nothing read (CSD-082, CSD-083)"
+entry: "Next on the wizard's last step (CSD-083): Private on a node client, Your agent on a build that can run one"
+exit: "Open once every item has settled (or by itself when every item is done); 'Sign in as the owner' when the node already had one; Back or Change returns to the wizard"
 ```
 
-**What the wizards hand over.** The questions stay in the wizards and the answers
-come here (`takes:` in the block below): the age band, what became of the steward
-step, the announce answer, the traces answer, Be-scored and whether a fed-ID
-already exists. A held question's asking instance and its cost are drawn by the
-wizard that asks it (the announce toggle, the traces question); the write that
-applies the answer is here and names the question it is confirmed by.
+What the person can do here:
 
-**Which holds what.**
+* **Before Apply.** Read each answer and press Change to go back to its step, or Back. If they
+  ticked "Use a hardware key or load an existing identity from storage" on Secure, the hardware
+  controls are here and only here: the key backend, a hardware second factor, an existing key to
+  link, and a folder to load an identity from, which they can look in first (a read). Under "When
+  you press Apply" each item Apply will run is listed, waiting.
+* **Apply.** One press. While it runs the bar keeps no Back, and one sentence asks them to keep the
+  app open.
+* **While and after it runs.** Each line says waiting, working, done, skipped or failed with the
+  node's reason. A failed line that can be tried again has Try again, for that item alone; what
+  landed is not redone. If the CIRIS ID or the claim did not land, they can finish without the
+  claim. If the node turns out to have an owner already, they are offered sign-in as that owner.
+  Open appears once every item has settled; when every item is done the app opens by itself.
 
-| write | confirmed by | placed |
+**Which writes hold which confirmation.**
+
+| item | confirmed by | placed |
 |---|---|---|
-| make the fed-ID, if there is none | the YOU step: the step shows what is created and Next is the signing act (CC 4.5.13); gap `mint-no-confirm` for the four facts the step does not show | `key:record` attest, `self` |
-| claim this node | none (cell: it does not widen at `self`) | `ownership` authorize, `self` |
-| record the age answer | none | `age_self_declared` attest, `self` |
-| announce | the announce answer HELD from the JOIN step; ON and recommended: CC 4.5.13 "Announcing starts on, its cost on screen" | `ownership` supersede, `federation` |
-| Be-scored grant | CC's cell asks no confirmation (`consent:state` attest at `self`). CC 4.5.13 would have the choice start unanswered and never preselected ("A choice whose answer sends the person's content or their agent's traces beyond their own circle ..."); the wizard draws one checkbox that starts off, so gap `scored-is-a-toggle` | `consent:state` attest, `self` |
-| the base link's approval | installing the app IS the approval; held, signed at the claim (Eric 2026-12-05) | `deferral:response:{outcome}` attest, outcome approved, placed at `federation` from the owner's own space (`self`): it widens by scope, so the pinned cell says confirm (§2.2) |
-
-```yaml csd:inputs
-context: [mode]
-# What the wizards hand over, and who cites this card. CSD-083 runs on two builds: the node client (`finishNodeClientSetup`: no agent completion,
-# no approval, no capture) and the agent build run without an assistant (`finishAgentSetup`: the completion and the approval too), so it
-# cites both, each explored once.
-takes: [band, steward, fedid, audience, scored, traces]
-terminal: "band = none"
-terminal_why: "the `takes` line above: the wizards hand the page over only once the age question is answered, so `band = none` (the wizards' unanswered value, which `passes` must repeat) is a valuation the page is never opened with; nothing is sent in it"
-cited_by: {CSD-082: {mode: agent}, CSD-083: [{mode: node}, {mode: agent}]}
-local:
-  # What the wizards hand over. They are final when the page opens.
-  band:     {type: enum, values: [none, adult, other]}
-  steward:  {type: enum, values: [not_asked, requested, unavailable], lives_while: "band = other"}
-  fedid:    {type: bool}
-  # Announce is asked on JOIN, ON and recommended (CC 4.5.13 "Announcing starts on"); held and applied after the claim.
-  audience: {type: enum, values: [federation, self]}
-  # Be-scored is asked on JOIN once traces are being sent; it is a checkbox that starts off (gap `scored-is-a-toggle`).
-  scored:   {type: bool, lives_while: "traces"}
-  # Send traces: Yes turns on capture on this node (the node's `traces.capture`); asked on JOIN, starts unanswered, never preselected.
-  traces:   {type: bool}
-  # How each step ended. `refused` is an answer with a reason id; `failed` is no answer.
-  # A refusal or no answer ends the attempt before the claim (SetupViewModel `mintFailed` returns). The one exception is the node's
-  # NOTE: `held_key` is asked after EVERY refusal because the grammar cannot key a read on the reason id; the code reads it only for alias_held,
-  # so the model is more generous: a refusal of another id could be answered `chosen` here. The card claims it only for alias_held.
-  # alias_held (409 `self_identity.alias_held`): the refusal's `held` member names the key this home already holds, and the claim goes on
-  # only when that is the active key and the kind the person chose (any active held key, when none was chosen), with its own line (`txt_setup_note_mint_held`). That is a refusal by
-  # id plus a fact in its body, so it is `refused` here and `held_key` below carries the fact; `mint_held` (defs) is the continue.
-  mint_result:     {type: enum, values: [none, made, refused, failed], keyed_on: reason_id}
-  claim_result:    {type: enum, values: [none, done, refused, failed, skipped], keyed_on: reason_id}
-  age_result:      {type: enum, values: [none, recorded, not_served, refused, failed], keyed_on: reason_id}
-  announce_result: {type: enum, values: [none, announced, refused, failed], keyed_on: reason_id}
-  # The write is non-fatal (`sendHeldPrivacyChoices`): the code draws nothing of how it ended (gap `options-outcome-not-drawn`).
-  options_result:  {type: enum, values: [none, sent, refused, failed], keyed_on: reason_id}
-  grant_result:    {type: enum, values: [none, granted, not_served, refused, failed], keyed_on: reason_id}
-  complete_result: {type: enum, values: [none, done, refused, failed], keyed_on: error}
-  capture_result:  {type: enum, values: [none, applied, refused, not_served, failed], keyed_on: reason_id}
-  # The owner's approval of the signed template's base link (CC 2.7.11; the code is `ClaimAnchor`). Asked once after the agent's
-  # completion answered 200, with the owner session; `anchored` only when the profile was read again as anchored; `refused` is
-  # the agent's reason id; `not_known` is no answer or a profile not yet shown anchored, and is never re-sent.
-  anchor_result:   {type: enum, values: [none, anchored, refused, not_known], keyed_on: reason_id, reasons: [identity_amendment_unauthorized, amendment_digest_mismatch, profile_digest_mismatch, profile_contested]}
-reads:
-  # The node's own word on who owns it, asked after a claim that could not go ahead (SetupViewModel.settleOnOwnedNode).
-  # `too_old` is a bare 404 on owned-nodes: a node older than the route.
-  owner_probe:
-    via: {verb: GET, path: /v1/setup/owned-nodes}
-    of: []
-    carries:
-      kind: {type: enum, values: [fresh, owned, legacy, too_old]}
-  # The node's own record of the age answer. 0.6: next wheel (CIRISServer), not yet served (CIRISPersist#1307). No `via:` on purpose: the
-  # route is GET /v1/self/age, which the client never calls (gap `age-no-reread`), and the gate refuses a `via` the route map does not make.
-  age_seen:
-    via: none
-    gap: age-no-reread
-    of: []
-  # GET /v1/self/consent/capacity-analysis, read once after a grant that got no answer (`readCapacityAnalysis`); the client builds the path
-  # from CAPACITY_ANALYSIS_PATH (CapacityConsent.kt) and the route scan is being taught to read it.
-  grant_seen:
-    via: {verb: GET, path: /v1/self/consent/capacity-analysis}
-    of: []
-  # The node's own record of the announce (the owner's ownership statement at federation). No `via:` on purpose: the client reads nothing back
-  # after an announce that got no answer (gap `announce-no-reread`); owner_probe cannot say whether the announce was recorded.
-  announce_seen:
-    via: none
-    gap: announce-no-reread
-    of: []
-  # GET /v1/setup/options on the node: what it holds of the privacy answers, read once after a write that got no answer.
-  options_seen:
-    via: {verb: GET, path: /v1/setup/options}
-    of: []
-  # GET /v1/setup/status on the agent: `setup_required` tells whether a completion that got no answer was applied.
-  setup_seen:
-    via: {verb: GET, path: /v1/setup/status}
-    of: []
-    carries:
-      set_up: {type: bool, facet: data}
-  # The agent's refusal of setup completion, read by member (`waiting`, `waiting_stopped`, `terminal`, `needs_owner`,
-  # `needs_steward`, `stopped`, `held`, `other`). Unverified (CIRISAgent, provisional).
-  completion:
-    via: local
-    of: []
-    carries:
-      kind: {type: enum, values: [waiting, waiting_stopped, terminal, needs_owner, needs_steward, stopped, held, other]}
-  # GET /v1/config/traces.capture on the node (a 404 is off): the read after a capture write that got no answer.
-  capture_seen:
-    via: {verb: GET, path: /v1/config/traces.capture}
-    of: []
-  # The `held` member of a mint refused as alias_held: no request of its own, read from the refusal's body (`heldKeyOf`). `chosen` is that
-  # the held key is the active one and the kind the person chose (`heldKeyVerdict` is null); any other fact ends the attempt.
-  held_key:
-    via: local
-    of: []
-    carries:
-      chosen: {type: bool, facet: data}
-  # The agent's list of identity deferrals: read to find the base-link approval, and once more when it got no answer.
-  deferrals_seen:
-    via: {verb: GET, path: /v1/wa/deferrals}
-    of: []
-    carries:
-      pending: {type: bool, facet: data}
-writes:
-  # POST /v1/self/identity, only when there is no fed-ID yet. Entered and placed at self. The ruling puts the confirmation on the YOU step's
-  # Next with the four facts beside it; the code mints here, at Finish, by itself, with no facts drawn: gap `mint-at-finish-unconfirmed`.
-  mint:     {via: {verb: POST, path: /v1/self/identity}, sends: [], row: {family: "key:record", verb: attest, scope: self}, entered_at: self, in_flight: true, observed_by: owner_probe,
-             confirm: step, confirmed_at: {instance: mint_act, cost: you_facts, ruling: "CC 4.5.13: the YOU step is the confirm; Next is the signing act"}}
-  # POST /v1/setup/claim-remote, cohort `self` always.
-  claim:    {via: {verb: POST, path: /v1/setup/claim-remote}, sends: [], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: owner_probe}
-  # POST /v1/setup/options {announce, shaping, relay, anonymous}, owner session, after the claim: the answers held from the PRIVACY step (CSD-088; a remote client holds them
-  # until the claim). The model sends it whenever the claim landed: whether an answer was held is not a local here (it would multiply the chain past the state budget). It puts no row of the CC families on the node (it sets the node's options).
-  options:  {via: {verb: POST, path: /v1/setup/options}, sends: [], row: null, confirm: false, in_flight: true, observed_by: options_seen}
-  # POST /v1/self/age, at `self`. Not mounted today (0.6: next wheel, CIRISServer).
-  age:      {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
-  # POST /v1/federation/announce: the owner's ownership statement re-stated at `federation`. Widens, so the cell confirms it:
-  # the held answer to "Join the federation?", signed at the claim.
-  announce: {via: {verb: POST, path: /v1/federation/announce}, sends: [audience], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: supersede, scope: federation}, entered_at: self, in_flight: true, observed_by: announce_seen,
-             confirm: held, confirmed_at: {instance: announce_choice, card: CSD-083, local: audience, cost: announce_cost, after: {local: claim_result, value: done},
-                                           ruling: "CC 4.5.13: the held-answer rule", preselected: {ruling: "CC 4.5.13: Announcing starts on, its cost on screen", off_text: announce_off_cost}}}
-  # POST /v1/self/consent/capacity-analysis {}: the one 0.6 grant, with the owner session, after the claim. `consent:state` attest at the
-  # owner's own circle does not widen, so CC's cell asks no confirmation; CC 4.5.13 still has the CHOICE start unanswered and never
-  # preselected. The wizard does not do that for Be scored: it is one checkbox that starts off (gap `scored-is-a-toggle`); `scored` starts false.
-  grant:    {via: {verb: POST, path: /v1/self/consent/capacity-analysis}, sends: [scored], row: {family: "consent:state:{stance}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: grant_seen}
-  # PUT /v1/config/traces.capture on the node, owner session, once, after the claim's follow-ups and BEFORE the completion (CIRISClient#366:
-  # a run-without-AI agent replaces itself with the node about 250 ms after completing, so a write sent after the completion found no one).
-  # Row config:{scope} at self (the registry name for self_collective), signed by the node (CSD-039 owns the same write on the Data screen).
-  capture:  {via: {verb: PUT, path: /v1/config/traces.capture}, sends: [traces], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, in_flight: true, observed_by: capture_seen}
-  # POST /v1/setup/complete on the agent's own port (agent build only). It puts no row on the node.
-  complete: {via: {verb: POST, path: /v1/setup/complete}, sends: [], row: null, confirm: false, in_flight: true, observed_by: setup_seen}
-  # POST /v1/wa/deferrals/{id}/resolve at the agent: approve the one pending base-link deferral whose digest the line drew.
-  # The owner's act is `deferral:response:{outcome}`, attest, outcome approved, `amendment_digest` the template's manifest digest (CC 2.7.11, 3.1.5; pinned
-  # transitions.json). It widens by scope, so the cell says confirm. CC 4.5.13's held-answer rule: installing the template's app answers it before
-  # the claim, it is HELD, signed at the claim, and lapses if no claim comes. The held answer covers that template's digest only.
-  anchor:   {via: {verb: POST, path: '/v1/wa/deferrals/{id}/resolve'}, sends: [], row: {family: "deferral:response:{outcome}", verb: attest, scope: federation}, entered_at: self, in_flight: true, observed_by: deferrals_seen,
-             confirm: step, confirmed_at: {instance: anchor_act, cost: anchor_cost, ruling: "CC 4.5.13: the held-answer rule; installing the template's app is the answer, signed at the claim (L6 has no held answer without a Choice; gap L6-held-without-choice)"}}
-defs:
-  # A mint refused as alias_held whose held key is the one chosen: the claim goes on with it.
-  mint_held: "mint_result = refused and held_key = ok and held_key.chosen"
-  # A line COMPLETE asks the person to read before leaving (`hasPendingStepNote`: any step that did not end well).
-  read_needed: "claim_result in [done, skipped] and ((mint_result in [refused, failed] and not mint_held) or age_result in [not_served, refused, failed] or announce_result in [refused, failed] or grant_result in [not_served, refused, failed] or capture_result in [not_served, refused, failed] or anchor_result in [refused, not_known])"
-  # Nothing is left to read and every step asked of the node has answered: COMPLETE leaves by itself (`shouldAutoFinishSetup`).
-  settled: "claim_result in [done, skipped] and not read_needed and (mode = node or complete_result = done)"
-  owned: "owner_probe = ok and owner_probe.kind in [owned, legacy]"
-```
+| the CIRIS ID (`POST /v1/self/identity`) | this page lists it before Apply and the press starts it (CC 4.5.13); gap `mint-no-confirm` for the four facts it does not show | `key:record` attest, `self` |
+| this device joins (`POST /v1/setup/add-device`) | none (no row) | none |
+| the claim | none (the cell does not widen at `self`) | `ownership` authorize, `self` |
+| the age answer | none | `age_self_declared` attest, `self` |
+| visible to the network (announce) | the answer HELD from Private, on and recommended, with its cost on screen (CC 4.5.13) | `ownership` supersede, `federation` |
+| be scored | none (`consent:state` attest at `self` does not widen) | `consent:state` attest, `self` |
+| share traces (capture) | none | `config:{scope}` attest, `self` |
+| the base link's approval | installing the template's app is the answer, held and signed after the claim (Eric 2026-12-05; §2.2) | `deferral:response:{outcome}` attest at `federation` from `self` |
 
 ```yaml csd:shows
 registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: x_private:setup_claim_result
     use: display-only
-    type: "enum[none,done,refused,failed,skipped]"
+    type: "enum[waiting,done,refused,failed,skipped]"
     example: done
-    renders: "the claim's outcome on the page: claiming, claimed, the node's own refusal by reason id, not known (the owner is read again before it says so), or skipped with the steward answer that ended it"
-    tag: txt_setup_completion_claimed
-  - ceg: x_private:setup_complete_result
+    renders: "the claim's line (or, on the add-a-device path, the join's): waiting, working, done, the node's refusal by reason id, not known, or skipped under 18"
+    tag: row_setup_apply
+  - ceg: "ownership:{relation}:{target_kind}:{version}"
+    bind: {relation: responsible_party, target_kind: node, version: v1}
     use: display-only
-    type: "enum[none,done,refused,failed]"
-    example: refused
-    renders: "how the agent's completion ended: waiting, stopped, held, needs the owner or the steward, set up already, or not known; the line is chosen by the completion's own kind, never by guess"
-    tag: txt_setup_completion_complete_waiting
+    type: string
+    example: "SYSTEM_ADMIN"
+    renders: "the claim lands as the node's own signature on the owner binding; the client hands over the PIN and the node signs (CC 3.4.5)"
+    tag: row_setup_apply
   - ceg: x_private:setup_owner_probe
     use: read
-    type: "enum[fresh,owned,legacy,too_old]"
+    type: "enum[fresh,owned,too_old]"
     example: owned
-    renders: "the node's own word on who owns it, asked after a claim that could not go ahead; an owner found is the owned-node outcome (sign in as the owner)"
-    tag: txt_setup_completion_owned_line
-  - ceg: x_private:setup_anchor_result
-    use: display-only
-    type: "enum[none,anchored,refused,not_known]"
-    example: anchored
-    renders: "the owner's approval of the signed template's base link: what it covers before it is sent, then anchored, refused with the agent's reason id, or not known"
-    tag: txt_setup_completion_anchor_line
-  - ceg: x_private:setup_announce_result
-    use: display-only
-    type: "enum[none,announced,refused,failed]"
-    example: announced
-    renders: "whether the held announce answer landed; a refusal or no answer is said in the card"
-    tag: txt_setup_completion_announce_note
-  - ceg: x_private:setup_options_result
-    use: display-only
-    type: "enum[none,sent,refused,failed]"
-    example: failed
-    renders: "whether the privacy answers handed over landed; said on completion (the code draws nothing yet: gap `options-outcome-not-drawn`)"
-    tag: txt_setup_completion_options_note
+    renders: "the node's own word on who owns it, asked after an identity or a claim that could not go ahead; an owner found is 'sign in as the owner'"
+    tag: btn_setup_review_owner_sign_in
 ```
 
 ```yaml csd:states
-populated: {tag: setup_ownership_claimed, renders: "the claim landed: the page says what became of each thing the person said"}
-empty:     {tag: proposed:txt_setup_completion_skipped_not_asked, renders: "nothing was claimed (the claim was skipped): the page says so, with the steward answer that ended it"}
-loading:   {tag: setup_ownership_claiming, renders: "the claim is in flight: no continue control until the node answers"}
-error:     {tag: setup_ownership_error, renders: "the node refused the claim: its reason, and what the person can do next"}
+populated: {tag: row_setup_review_answer, renders: "one line per answer with Change, then what Apply will do"}
+empty:     {tag: "proposed:txt_setup_review_nothing_to_send", renders: "an item the answers do not need is not listed at all (untagged: there is nothing to draw)"}
+loading:   {tag: txt_setup_review_apply_note, renders: "Apply is running: each line says where it stands, and one sentence asks the person to keep the app open"}
+error:     {tag: btn_setup_review_finish_unclaimed, renders: "the CIRIS ID or the claim did not land: its line says why, Try again where another try can change the answer, and 'Finish without the claim'"}
+```
+
+### 2.1 The page as a function of its inputs (CSD/5)
+
+The flow id is `setup`, shared with CSD-083 (`CSD5_GUIDE.md`, shared surfaces): each card declares
+only what it draws, so this card's instances are the Review page's (`review`, `review_*`, `apply`) and the
+wizard's are the four steps'. The page is explored for every valuation of what the wizard hands
+over (`takes`), and once per citing context.
+
+**The run.** Apply starts the items in a fixed order, one at a time (`SetupApplyRunner.run`): the
+CIRIS ID, the claim (or the join), the owner session, then the age, being visible, the privacy
+options, scoring and traces, then the assistant's setup and the base link. Each `run_*` act is the
+app doing that item by itself; it is present when the items before it have settled and the item
+it needs has landed (the CIRIS ID before the claim, the claim before the session, the session
+before the answers). An item the answers do not need is not in the list (`has_*`). When the owner
+session did not land, the answers after it are not sent and say so (`not_sent`). Phases are named
+in `defs`: `running` while any item is in flight or can start, `finished` once every listed item
+has settled, `stopped` otherwise.
+
+```yaml csd:inputs
+context: [mode]
+takes: [path, age, steward, visibility, traces, scored, hardware, want]
+cited_by: {CSD-083: [{mode: node}, {mode: agent}]}
+local:
+  # What the wizard hands over (CSD-083). Each lives only where the code still reads it.
+  path:       {type: enum, values: [new, existing]}
+  age:        {type: enum, values: [unanswered, adult, minor, declined]}
+  steward:    {type: enum, values: [not_asked, requested, unavailable], lives_while: "path = new and age in [minor, declined]"}
+  visibility: {type: enum, values: [visible, only_added], lives_while: "age in [unanswered, adult]"}
+  traces:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "not (path = new and age in [minor, declined])"}
+  scored:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes and not (path = new and age in [minor, declined])"}
+  # The hardware box from Secure: its controls are drawn here before Apply and nowhere after.
+  hardware:   {type: enum, values: ["no", "yes"], lives_while: "not started"}
+  # "Want an AI assistant?" from Your agent: the assistant's setup is sent either way (No runs the agent without AI), and its
+  # line says which.
+  want:       {type: enum, values: [unanswered, "yes", "no"], lives_while: "mode = agent"}
+  started:    {type: bool}
+  backend:    {type: enum, values: [default, pkcs11, platform_sealed, software], lives_while: "not started and hardware = yes"}
+  second_factor: {type: enum, values: ["no", "yes"], lives_while: "not started and hardware = yes"}
+  import_dir: {type: text, lives_while: "not started and hardware = yes"}
+  # One outcome per item. `waiting` is not started (or blocked behind an item that did not land); `refused` is the node's answer by
+  # reason id; `failed` is no answer, or not sent. `claim_result` is the spine: the claim, or on the add-a-device path the join.
+  identity_result:   {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  claim_result:      {type: enum, values: [waiting, done, refused, failed, skipped], keyed_on: reason_id}
+  session_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  # The owner session did not land: the answers after it were not sent (`NOT_SENT`), and say so.
+  not_sent:          {type: bool}
+  age_result:        {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  visibility_result: {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  privacy_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  scoring_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  # `skipped`: a node client has no agent traces to capture, and the line says so.
+  traces_result:     {type: enum, values: [waiting, done, refused, failed, skipped], keyed_on: reason_id}
+  agent_result:      {type: enum, values: [waiting, done, refused, failed], keyed_on: error}
+  # `none`: there was no pre-approved base link to approve, and the line goes.
+  anchor_result:     {type: enum, values: [waiting, done, refused, failed, none], keyed_on: reason_id, reasons: [identity_amendment_unauthorized, amendment_digest_mismatch, profile_digest_mismatch, profile_contested]}
+  # "Finish without the claim", chosen after the CIRIS ID or the claim did not land: only the assistant's setup is still sent.
+  unclaimed_finish:  {type: bool}
+reads:
+  # The node's own word on who owns it (SetupApplyRunner.probe: GET /v1/setup/owned-nodes, then GET /v1/setup/status).
+  # `too_old` is a bare 404 on owned-nodes: a node older than the route.
+  owner_probe:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
+    of: []
+    carries:
+      kind: {type: enum, values: [fresh, owned, too_old]}
+  # POST /v1/self/identity/inspect: what is in the folder, without importing it. A read.
+  keyset:
+    via: {verb: POST, path: /v1/self/identity/inspect}
+    of: [import_dir]
+  # GET /v1/setup/add-device: where the join stands, polled while it waits (AddDeviceFlow.awaitSettled).
+  join_seen:
+    via: {verb: GET, path: /v1/setup/add-device}
+    of: []
+  # Reads the client does not make after a write that got no answer (each a gap below).
+  session_seen:
+    via: none
+    gap: session-no-reread
+    of: []
+  age_seen:
+    via: none
+    gap: age-no-reread
+    of: []
+  announce_seen:
+    via: none
+    gap: announce-no-reread
+    of: []
+  options_seen:
+    via: {verb: GET, path: /v1/setup/options}
+    of: []
+  # GET /v1/self/consent/capacity-analysis, read once after a grant that got no answer; the grant is never re-sent.
+  grant_seen:
+    via: {verb: GET, path: /v1/self/consent/capacity-analysis}
+    of: []
+  capture_seen:
+    via: {verb: GET, path: /v1/config/traces.capture}
+    of: []
+  # GET /v1/setup/status on the agent: whether a completion that got no answer was applied (never re-sent, CIRISAgent#1193).
+  setup_seen:
+    via: {verb: GET, path: /v1/setup/status}
+    of: []
+  # The agent's refusal of its setup, read by member (SetupCompletePhase): the wait ran out, it needs a steward, or another.
+  completion:
+    via: local
+    of: []
+    carries:
+      kind: {type: enum, values: [waiting_stopped, needs_steward, other]}
+  # GET /v1/wa/deferrals: read once after an approval that got no answer.
+  deferrals_seen:
+    via: {verb: GET, path: /v1/wa/deferrals}
+    of: []
+writes:
+  # Make the CIRIS ID (or read an existing key off a token, or load one from a folder: POST /v1/self/associate). Entered and placed
+  # at `self`. This page lists the item before Apply and the press starts it; the step that shows what is created is the confirm.
+  identity: {via: {verb: POST, path: /v1/self/identity}, sends: [], row: {family: "key:record", verb: attest, scope: self}, entered_at: self, in_flight: true, observed_by: owner_probe,
+             confirm: step, confirmed_at: {instance: run_identity, cost: apply, ruling: "CC 4.5.13: the step that shows what is created is the confirm; Review lists the item and Apply starts it"}}
+  # Add-a-device path: the request to the other device (sent here if step 1 did not send it), its answer, the seat. CSD-093's write.
+  join:     {via: {verb: POST, path: /v1/setup/add-device}, sends: [], row: null, confirm: false, in_flight: true, observed_by: join_seen}
+  # POST /v1/setup/claim-remote, cohort `self`, with the account or the provider pair the wizard holds.
+  claim:    {via: {verb: POST, path: /v1/setup/claim-remote}, sends: [], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: owner_probe}
+  # The owner session: the claim's own, else POST /v1/auth/login with the password, else the held provider token exchanged.
+  session:  {via: {verb: POST, path: /v1/auth/login}, sends: [], row: null, confirm: false, in_flight: true, observed_by: session_seen}
+  # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
+  record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
+  # POST /v1/federation/announce: the owner binding re-stated at `federation`. Widens, so the cell confirms it: the answer held from Private.
+  announce: {via: {verb: POST, path: /v1/federation/announce}, sends: [visibility], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: supersede, scope: federation}, entered_at: self, in_flight: true, observed_by: announce_seen,
+             confirm: held, confirmed_at: {instance: private_visibility, card: CSD-083, local: visibility, cost: private_visibility, after: {local: claim_result, value: done},
+                                           ruling: "CC 4.5.13: the held-answer rule", preselected: {ruling: "Eric 2026-12-05, CC 4.5.13: visible starts on, its cost on screen", off_text: private_visibility}}}
+  # POST /v1/setup/options with the owner session. It sets the node's options and puts no row of the CC families.
+  options:  {via: {verb: POST, path: /v1/setup/options}, sends: [], row: null, confirm: false, in_flight: true, observed_by: options_seen}
+  # POST /v1/self/consent/capacity-analysis {}: the one 0.6 grant, only when "Have them scored too?" was answered yes.
+  grant:    {via: {verb: POST, path: /v1/self/consent/capacity-analysis}, sends: [scored], row: {family: "consent:state:{stance}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: grant_seen}
+  # PUT /v1/config/traces.capture on the node, before the assistant's setup (CIRISClient#366). Agent builds.
+  capture:  {via: {verb: PUT, path: /v1/config/traces.capture}, sends: [traces], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, in_flight: true, observed_by: capture_seen}
+  # POST /v1/setup/complete on the agent. It puts no row on the node.
+  complete: {via: {verb: POST, path: /v1/setup/complete}, sends: [], row: null, confirm: false, in_flight: true, observed_by: setup_seen}
+  # POST /v1/wa/deferrals/{id}/resolve on the agent (§2.2). Its answer has two kinds: approved, or nothing to approve (no pre-approved
+  # base-link deferral, or more than one), when no line is drawn.
+  anchor:   {via: {verb: POST, path: '/v1/wa/deferrals/{id}/resolve'}, sends: [], row: {family: "deferral:response:{outcome}", verb: attest, scope: federation}, entered_at: self, in_flight: true, observed_by: deferrals_seen,
+             answers: [anchored, nothing],
+             confirm: step, confirmed_at: {instance: run_anchor, cost: apply, ruling: "CC 4.5.13: the held-answer rule; installing the template's app is the answer, signed after the claim (L6 has no held answer without a Choice; gap L6-held-without-choice)"}}
+defs:
+  newminor:       "path = new and age in [minor, declined]"
+  has_identity:   "path = new and age in [unanswered, adult]"
+  has_session:    "not newminor and not unclaimed_finish"
+  has_age:        "path = new and age = adult and not unclaimed_finish"
+  has_visibility: "age in [unanswered, adult] and visibility = visible and not unclaimed_finish"
+  has_privacy:    "not newminor and not unclaimed_finish"
+  has_scoring:    "not newminor and traces = yes and scored = yes and not unclaimed_finish"
+  has_traces:     "not newminor and traces = yes and not unclaimed_finish"
+  has_anchor:     "mode = agent and not newminor and not unclaimed_finish and anchor_result != none"
+  owned:          "owner_probe = ok and owner_probe.kind = owned"
+  claimed:        "claim_result = done"
+  st_age:    "not has_age or age_result != waiting or not_sent"
+  st_vis:    "not has_visibility or visibility_result != waiting or not_sent"
+  st_priv:   "not has_privacy or privacy_result != waiting or not_sent"
+  st_score:  "not has_scoring or scoring_result != waiting or not_sent"
+  st_traces: "not has_traces or traces_result != waiting or not_sent"
+  answers_settled: "st_age and st_vis and st_priv and st_score and st_traces"
+  answering: "started and claimed and session_result = done and not owned"
+  r_identity: "started and has_identity and identity_result = waiting and identity != pending and not owned"
+  r_claim:    "started and has_identity and claim_result = waiting and identity_result = done and claim != pending and not owned"
+  r_skip:     "started and newminor and claim_result = waiting"
+  r_join:     "started and path = existing and claim_result = waiting and join != pending"
+  r_session:  "started and has_session and claimed and session_result = waiting and session != pending and not owned"
+  r_not_sent: "started and has_session and claimed and session_result in [refused, failed] and not not_sent"
+  r_age:      "answering and has_age and age_result = waiting and record_age != pending"
+  r_vis:      "answering and has_visibility and visibility_result = waiting and announce != pending and st_age"
+  r_priv:     "answering and has_privacy and privacy_result = waiting and options != pending and st_age and st_vis"
+  r_score:    "answering and has_scoring and scoring_result = waiting and grant != pending and st_age and st_vis and st_priv"
+  r_traces:   "answering and has_traces and traces_result = waiting and capture != pending and st_age and st_vis and st_priv and st_score"
+  r_agent:    "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result in [done, skipped] and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)"
+  r_anchor:   "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending"
+  # Apply is running: an item is in flight (or a read it waits on), or one can start.
+  running: "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_skip or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
+  # Every listed item has settled. "Finish without the claim" leaves the CIRIS ID and the claim as they stand.
+  settled_all: "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)"
+  finished: "started and not running and not owned and settled_all"
+  stopped:  "started and not running and not owned and not settled_all"
+  all_done: "(not has_identity or identity_result = done) and claim_result = done and (not has_session or session_result = done) and not not_sent and (not has_age or age_result = done) and (not has_visibility or visibility_result = done) and (not has_privacy or privacy_result = done) and (not has_scoring or scoring_result = done) and (not has_traces or traces_result = done) and (mode = node or agent_result = done) and (not has_anchor or anchor_result = done)"
 ```
 
 ```yaml csd:view
 kotlin:
-  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-flow: setup_completion
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/HardwareControls.kt
+flow: setup
 instances:
-  - {id: you_facts, primitive: FieldRow, present: "not fedid and mint_result = none"}
-  - {id: announce_cost, primitive: FieldRow, present: "audience = federation"}
-  - {id: announce_off_cost, primitive: FieldRow, present: "audience = self"}
-  - {id: scored_cost, primitive: FieldRow, present: "scored"}
-  - {id: claiming, primitive: FieldRow, of: claim, present: "claim = pending", was: setup_ownership_claiming}
-  - {id: claimed, primitive: FieldRow, present: "claim_result = done", was: setup_ownership_claimed}
-  - {id: owned_line, primitive: FieldRow, of: owner_probe, present: owned, was: setup_ownership_owned}
-  - {id: claim_refused, primitive: FieldRow, present: "claim_result = refused", was: setup_ownership_error}
-  # No answer to the claim: "not known" while the owner is read again; an owner found is the owned-node outcome (sign in as the owner, no
-  # Retry); no owner is "could not claim" with Retry; the read unanswered stays "not known", no Retry.
-  - {id: claim_not_known, primitive: FieldRow, present: "claim_result = failed and not owner_probe = ok"}
-  - {id: claim_failed, primitive: FieldRow, present: "claim_result = failed and owner_probe = ok and owner_probe.kind in [fresh, too_old]"}
-  - {id: skipped_requested, primitive: FieldRow, present: "claim_result = skipped and steward = requested"}
-  - {id: skipped_unavailable, primitive: FieldRow, present: "claim_result = skipped and steward = unavailable"}
-  - {id: skipped_not_asked, primitive: FieldRow, present: "claim_result = skipped and steward = not_asked"}
-  - {id: mint_held, primitive: FieldRow, present: mint_held, was: txt_setup_note_mint_held}
-  - {id: mint_note, primitive: FieldRow, present: "mint_result in [refused, failed] and not mint_held"}
-  - {id: age_note, primitive: FieldRow, present: "age_result in [not_served, refused, failed]"}
-  - {id: announce_note, primitive: FieldRow, present: "announce_result in [refused, failed]"}
-  - {id: capture_note, primitive: FieldRow, present: "capture_result in [refused, not_served, failed]", was: txt_setup_note_capture}
-  - {id: grant_note, primitive: FieldRow, present: "grant_result in [not_served, refused, failed]", was: txt_setup_note_analysis}
-  # What the approval covers, drawn before it is sent: the template's name and version and its short digest, the full digest one tap away and
-  # copyable (CC 2.7.11, never the bytes): `txt_setup_anchor_digest_full` behind `txt_setup_anchor_digest_full_toggle`, Copy `..._copy`.
-  - {id: anchor_cost, primitive: FieldRow, present: "mode = agent and claim_result = done and complete_result = done and anchor_result = none"}
-  - {id: anchor_line, primitive: FieldRow, present: "complete_result = done and (anchor_result in [anchored, refused] or (anchor_result = not_known and not (deferrals_seen = ok and deferrals_seen.pending)))", was: txt_setup_note_anchor}
-  # The approval was sent, got no answer, and the deferral is still listed: `still_pending` in the code (ClaimAnchorResult.StillPending).
-  - {id: anchor_still_pending, primitive: FieldRow, present: "complete_result = done and anchor_result = not_known and deferrals_seen = ok and deferrals_seen.pending"}
-  # The privacy answers that did not land: said on COMPLETE, in the card; the code draws nothing (gap `options-outcome-not-drawn`).
-  - {id: options_note, primitive: FieldRow, present: "options_result in [refused, failed]"}
-  - {id: completing, primitive: FieldRow, of: complete, present: "complete = pending"}
-  - {id: complete_waiting, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = waiting"}
-  - {id: complete_waiting_stopped, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = waiting_stopped"}
-  - {id: complete_terminal, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = terminal"}
-  - {id: complete_needs_owner, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = needs_owner"}
-  - {id: complete_needs_steward, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = needs_steward"}
-  - {id: complete_stopped, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = stopped"}
-  - {id: complete_held, primitive: FieldRow, present: "complete_result = refused and completion = ok and completion.kind = held"}
-  - {id: complete_not_known, primitive: FieldRow, present: "complete_result = failed and not setup_seen = ok"}
-  - {id: complete_set_up, primitive: FieldRow, present: "complete_result = failed and setup_seen = ok and setup_seen.set_up"}
-  - {id: complete_failed, primitive: FieldRow, present: "(complete_result = failed and setup_seen = ok and not setup_seen.set_up) or (complete_result = refused and completion = ok and completion.kind = other)"}
+  # The bar: Back and Apply before the press; no Back while it runs; Open once every item has settled.
+  - {id: review, primitive: StepFlow, per: step, slots: [next, back], was: step_setup_review}
+  # One line per answer, with Change (`row_setup_review_answer.<answer>`, `row_setup_review_answer__act.<answer>`).
+  - {id: review_answer, primitive: ItemRow, per: answer, slots: [act], present: "not started", was: row_setup_review_answer}
+  # One line per item Apply runs: waiting before the press, then the node's outcome (`__flag`), and Try again (`__act`).
+  - {id: apply, primitive: ItemRow, per: item, slots: [flag, act], was: row_setup_apply}
+  # The hardware controls: here and only here, before Apply, when the box on Secure was ticked.
+  - {id: review_backend, primitive: Choice, var: backend, present: "not started and hardware = yes", was: opt_setup_review_backend}
+  - {id: review_second_factor, primitive: Choice, var: second_factor, present: "not started and hardware = yes", was: opt_setup_review_second_factor}
+  - {id: review_link_key, primitive: Field, untracked: true, present: "not started and hardware = yes"}
+  - {id: review_import_dir, primitive: Field, var: import_dir, present: "not started and hardware = yes", on_change: [{drop: [keyset]}]}
+  - {id: review_keyset, primitive: FieldRow, present: "not started and hardware = yes and keyset in [ok, failed]"}
+  # The node already has an owner: sign in as that owner (the sign-in card's door, CSD-081), with no second claim.
+  - {id: review_owned, primitive: CardShell, present: "started and owned"}
+  - {id: review_apply_note, primitive: FieldRow, present: "started and running"}
 ```
 
 ```yaml csd:acts
 acts:
-  # The chain starts by itself when the page opens. Not controls: the model has no timer, so each is present once the
-  # outcome it follows stands, and each is issued once.
-  - id: mint_act
-    present: "band = adult and not fedid and mint_result = none and claim != pending"
+  # ── before Apply
+  - {id: review_apply, present: "not started", effect: [{set: {started: true}}, {drop: [keyset]}]}
+  - {id: review_back, present: "not started", effect: [{leave: true}]}
+  - {id: review_change, per: answer, present: "not started", effect: [{leave: true}]}
+  - id: review_inspect
+    present: "not started and hardware = yes and import_dir != blank"
+    enabled: "keyset != pending"
+    reason: mobile.setup_hw_inspecting
+    effect: [{ask: keyset}]
+
+  # ── the run: the app does each item by itself, in order. Not controls.
+  - id: run_identity
+    present: r_identity
     effect:
-      - issue: mint
-        on_ok:      [{set: {mint_result: made}}]
-        on_refused: [{set: {mint_result: refused}}, {ask: held_key}, {ask: owner_probe}]
-        on_fail:    [{set: {mint_result: failed}}, {ask: owner_probe}]
-  - id: claim_act
-    present: "band = adult and claim_result = none and claim != pending and (fedid or mint_result = made or mint_held)"
+      - issue: identity
+        on_ok:      [{set: {identity_result: done}}]
+        on_refused: [{set: {identity_result: refused}}, {ask: owner_probe}]
+        on_fail:    [{set: {identity_result: failed}}, {ask: owner_probe}]
+  - id: run_claim
+    present: r_claim
     effect:
       - issue: claim
-        # A claim that landed lets go of the owner read a refused mint asked for (the code settles on an owned node only before the claim).
         on_ok:      [{set: {claim_result: done}}, {drop: [owner_probe]}]
         on_refused: [{set: {claim_result: refused}}]
         on_fail:    [{set: {claim_result: failed}}, {ask: owner_probe}]
-  # An answer for which the wizard sends no claim (issue #357): nothing is sent, and the page names the skip.
-  - {id: claim_skip, present: "band = other and claim_result = none", effect: [{set: {claim_result: skipped}}]}
-  # The code's order after the claim: the age answer, the held privacy answers, the announce, the grant, then the agent's completion (`claimLocalNodeOwnership`).
-  - id: options_act
-    present: "claim_result = done and age_result != none and options_result = none and options != pending"
+  # Under 18, or not said: nothing is made and nothing is claimed (CC 0.5.1 §2580); the line says it waits for an adult.
+  - {id: skip_claim, present: r_skip, effect: [{set: {claim_result: skipped}}]}
+  - id: run_join
+    present: r_join
     effect:
-      - issue: options
-        on_ok:      [{set: {options_result: sent}}]
-        on_refused: [{set: {options_result: refused}}]
-        on_fail:    [{set: {options_result: failed}}, {ask: options_seen}]
-  - id: age_act
-    present: "claim_result = done and age_result = none and band = adult and age != pending"
+      - issue: join
+        on_ok:      [{set: {claim_result: done}}]
+        on_refused: [{set: {claim_result: refused}}]
+        on_fail:    [{set: {claim_result: failed}}, {ask: join_seen}]
+  - id: run_session
+    present: r_session
     effect:
-      - issue: age
-        on_ok:      [{set: {age_result: recorded}}]
+      - issue: session
+        on_ok:      [{set: {session_result: done}}]
+        on_refused: [{set: {session_result: refused}}]
+        on_fail:    [{set: {session_result: failed}}, {ask: session_seen}]
+  - {id: skip_answers, present: r_not_sent, effect: [{set: {not_sent: true}}]}
+  - id: run_age
+    present: r_age
+    effect:
+      - issue: record_age
+        on_ok:      [{set: {age_result: done}}]
         on_refused: [{set: {age_result: refused}}]
         on_fail:    [{set: {age_result: failed}}, {ask: age_seen}]
-  - id: announce_act
-    present: "claim_result = done and options_result != none and audience = federation and announce_result = none and announce != pending"
+  - id: run_visibility
+    present: r_vis
     effect:
       - issue: announce
-        on_ok:      [{set: {announce_result: announced}}]
-        on_refused: [{set: {announce_result: refused}}]
-        on_fail:    [{set: {announce_result: failed}}, {ask: announce_seen}]
-  - id: grant_act
-    present: "claim_result = done and options_result != none and (audience = self or announce_result != none) and scored and grant_result = none and grant != pending"
+        on_ok:      [{set: {visibility_result: done}}]
+        on_refused: [{set: {visibility_result: refused}}]
+        on_fail:    [{set: {visibility_result: failed}}, {ask: announce_seen}]
+  - id: run_privacy
+    present: r_priv
+    effect:
+      - issue: options
+        on_ok:      [{set: {privacy_result: done}}]
+        on_refused: [{set: {privacy_result: refused}}]
+        on_fail:    [{set: {privacy_result: failed}}, {ask: options_seen}]
+  - id: run_scoring
+    present: r_score
     effect:
       - issue: grant
-        on_ok:      [{set: {grant_result: granted}}]
-        on_refused: [{set: {grant_result: refused}}]
-        on_fail:    [{set: {grant_result: failed}}, {ask: grant_seen}]
-  - id: capture_act
-    present: "mode = agent and traces and claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and complete_result = none and capture_result = none and capture != pending"
+        on_ok:      [{set: {scoring_result: done}}]
+        on_refused: [{set: {scoring_result: refused}}]
+        on_fail:    [{set: {scoring_result: failed}}, {ask: grant_seen}]
+  - id: run_traces
+    present: "mode = agent and r_traces"
     effect:
       - issue: capture
-        on_ok:      [{set: {capture_result: applied}}]
-        on_refused: [{set: {capture_result: refused}}]
-        on_fail:    [{set: {capture_result: failed}}, {ask: capture_seen}]
-  - id: complete_act
-    present: "mode = agent and claim != pending and complete_result = none and complete != pending and (claim_result = skipped or (claim_result = done and options_result != none and (audience = self or announce_result != none) and (not scored or grant_result != none) and (not traces or capture_result != none)))"
+        on_ok:      [{set: {traces_result: done}}]
+        on_refused: [{set: {traces_result: refused}}]
+        on_fail:    [{set: {traces_result: failed}}, {ask: capture_seen}]
+  - {id: skip_traces, present: "mode = node and r_traces", effect: [{set: {traces_result: skipped}}]}
+  - id: run_agent
+    present: r_agent
     effect:
       - issue: complete
-        on_ok:      [{set: {complete_result: done}}]
-        on_refused: [{set: {complete_result: refused}}, {ask: completion}]
-        on_fail:    [{set: {complete_result: failed}}, {ask: setup_seen}]
-  # The one re-send of the agent's completion: only after its wait ran out, never after a timeout or no answer.
-  - id: check_again
-    present: "mode = agent and complete_result = refused and completion = ok and completion.kind = waiting_stopped and complete != pending"
-    effect:
-      - issue: complete
-        on_ok:      [{set: {complete_result: done}}]
-        on_refused: [{set: {complete_result: refused}}, {ask: completion}]
-        on_fail:    [{set: {complete_result: failed}}, {ask: setup_seen}]
-    was: btn_setup_complete_check_again
-  - id: anchor_act
-    present: "mode = agent and claim_result = done and complete_result = done and anchor_result = none and anchor != pending"
+        on_ok:      [{set: {agent_result: done}}]
+        on_refused: [{set: {agent_result: refused}}, {ask: completion}]
+        on_fail:    [{set: {agent_result: failed}}, {ask: setup_seen}]
+  - id: run_anchor
+    present: r_anchor
     effect:
       - issue: anchor
-        on_ok:      [{set: {anchor_result: anchored}}]
+        on_ok:      {anchored: [{set: {anchor_result: done}}], nothing: [{set: {anchor_result: none}}]}
         on_refused: [{set: {anchor_result: refused}}]
-        on_fail:    [{set: {anchor_result: not_known}}, {ask: deferrals_seen}]
-  - {id: continue, present: "claim != pending and complete != pending and ((claim_result in [done, skipped] and read_needed) or complete_result in [refused, failed])", effect: [{leave: true}], was: btn_setup_continue}
-  # A completed chain with nothing to read leaves by itself. Not a control.
-  - {id: auto_leave, present: "claim != pending and complete != pending and settled", effect: [{leave: true}]}
-  # The claim again, after a refusal, or a failure whose probe found a fresh node: the same press (claim, then the chain follows). The code
-  # draws Retry only when `errorRecoverable` (decided by message text, gap `claim-retry-by-message`); the model draws it on every refusal, which is wider.
-  - id: retry_claim
-    present: "claim != pending and complete != pending and (claim_result = refused or (claim_result = failed and owner_probe = ok and owner_probe.kind = fresh))"
-    effect:
-      # The press starts the chain again (`retryClaim` through `claimLocalNodeOwnership`), so every outcome after the mint and every read it left is
-      # let go. The mint outcome stays: a made mint (or the held key's continue) sets `minted`, and the retry skips the mint when it is set.
-      - set: {claim_result: none}
-      - set: {age_result: none}
-      - set: {announce_result: none}
-      - set: {grant_result: none}
-      - set: {capture_result: none}
-      - set: {complete_result: none}
-      - set: {anchor_result: none}
-      - drop: [owner_probe, age_seen, announce_seen, grant_seen, capture_seen, completion, setup_seen, deferrals_seen]
-    was: btn_setup_complete_retry
-  # The same Retry after the attempt stopped at the mint: nothing was made, so the mint is tried again.
-  - id: retry_mint
-    present: "claim != pending and complete != pending and (claim_result = none and mint_result in [refused, failed] and not (mint_result = refused and held_key = ok and held_key.chosen)) and not owned"
-    effect:
-      - set: {mint_result: none}
-      - drop: [held_key, owner_probe]
-    was: btn_setup_complete_retry
-  # Finish without the claim, by choice. The node client only leaves; on the agent build the agent's completion alone is sent first
-  # (`SetupScreen` `onFinishUnclaimed`), and the page holds until then (`claimThenComplete` never sends it by itself after a failed claim).
-  - {id: finish_unclaimed, present: "mode = node and (claim_result in [refused, failed] or (claim_result = none and mint_result in [refused, failed] and not (mint_result = refused and held_key = ok and held_key.chosen))) and not owned", effect: [{leave: true}], was: btn_setup_finish_unclaimed}
-  - id: finish_unclaimed_agent
-    present: "mode = agent and (claim_result in [refused, failed] or (claim_result = none and mint_result in [refused, failed] and not (mint_result = refused and held_key = ok and held_key.chosen))) and not owned and claim != pending and complete != pending"
-    effect:
-      # The press lets go of what the failed attempt read (the page is on its way out).
-      - drop: [held_key, owner_probe]
-      - issue: complete
-        on_ok:      [{set: {complete_result: done}}]
-        on_refused: [{set: {complete_result: refused}}, {ask: completion}]
-        on_fail:    [{set: {complete_result: failed}}, {ask: setup_seen}]
-      - leave: true
-    was: btn_setup_finish_unclaimed
-  - {id: owner_sign_in, present: owned, effect: [{leave: true}], was: btn_setup_owner_sign_in}
+        on_fail:    [{set: {anchor_result: failed}}, {ask: deferrals_seen}]
+
+  # The base link is approved only after the assistant's setup landed, with the owner session. When either ended without landing,
+  # the item leaves the list, as it does when there is nothing to approve: waiting for it would leave Apply with nothing to press.
+  - {id: drop_anchor, present: "started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed]))", effect: [{set: {anchor_result: none}}]}
+
+  # ── Try again, on one item (`row_setup_apply__act.<item>`), only where another try can change the answer, never while it runs
+  - {id: retry_identity, present: "started and not running and not owned and has_identity and identity_result in [refused, failed]", effect: [{set: {identity_result: waiting}}, {drop: [owner_probe]}]}
+  - {id: retry_claim, present: "started and not running and not owned and has_identity and (claim_result = refused or (claim_result = failed and owner_probe = ok and owner_probe.kind in [fresh, too_old]))", effect: [{set: {claim_result: waiting}}, {drop: [owner_probe]}]}
+  - {id: retry_join, present: "started and not running and path = existing and claim_result in [refused, failed]", effect: [{set: {claim_result: waiting}}, {drop: [join_seen]}]}
+  - {id: retry_session, present: "started and not running and not owned and has_session and session_result in [refused, failed]", effect: [{set: {session_result: waiting}}, {set: {not_sent: false}}, {drop: [session_seen]}]}
+  - {id: retry_age, present: "started and not running and has_age and age_result in [refused, failed]", effect: [{set: {age_result: waiting}}, {drop: [age_seen]}]}
+  - {id: retry_visibility, present: "started and not running and has_visibility and visibility_result in [refused, failed]", effect: [{set: {visibility_result: waiting}}, {drop: [announce_seen]}]}
+  - {id: retry_privacy, present: "started and not running and has_privacy and privacy_result in [refused, failed]", effect: [{set: {privacy_result: waiting}}, {drop: [options_seen]}]}
+  # Scoring and traces: a refusal may be tried again; no answer is read once and never re-sent.
+  - {id: retry_scoring, present: "started and not running and has_scoring and scoring_result = refused", effect: [{set: {scoring_result: waiting}}]}
+  - {id: retry_traces, present: "started and not running and has_traces and traces_result = refused", effect: [{set: {traces_result: waiting}}]}
+  # The assistant's setup: only after its wait ran out (`Check again`), never after no answer (CIRISAgent#1193).
+  - {id: retry_agent, present: "started and not running and mode = agent and agent_result = refused and completion = ok and completion.kind = waiting_stopped", effect: [{set: {agent_result: waiting}}, {drop: [completion]}]}
+
+  # ── the ends
+  - {id: review_finish_unclaimed, present: "stopped and not claimed", effect: [{set: {unclaimed_finish: true}}, {drop: [owner_probe]}]}
+  - {id: review_owner_sign_in, present: "started and owned", effect: [{leave: true}]}
+  - {id: review_open, present: finished, effect: [{leave: true}]}
+  # Every item done: the app opens by itself, on the node's answer (never on a timer). Not a control.
+  - {id: auto_open, present: "finished and all_done", effect: [{leave: true}]}
 ```
 
 ```yaml csd:code_gaps
 - id: mint-no-confirm
-  card: 'the YOU step shows the four facts for key:record attest read from the impact lookup in transitions.json (what moves, where it goes, whether it widens, whether it can be undone), beside the typed label and the custody choice; Next is the signing act and nothing signs before it'
-  code: 'Next on YOU mints, and the step shows no impact facts'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-  open_until: 'txt_setup_without_ai_mint_impact'
+  card: 'the Review page shows the four facts for key:record attest read from the impact lookup in transitions.json (what moves, where it goes, whether it widens, whether it can be undone) before Apply; Apply is the press that signs'
+  code: 'the item''s line names the act ("Make your CIRIS ID") and shows no impact facts'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  open_until: 'txt_setup_review_mint_impact'
 - id: age-not-served
-  card: 'POST /v1/self/age is served on a 0.6 node and a bare 404 is a defect, not a state of the model (CIRISServer, next wheel); this is the not_served member of `age_result`'
-  code: 'the node answers 501 self.age_awaits_persist until persist 62.0.5 and the wizard draws it as "not recorded yet" (not served)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'AGE_AWAITS_PERSIST'
+  card: 'POST /v1/self/age is served on a 0.6 node; a 501 `self.age_awaits_persist` is a refusal by id and a bare 404 is a defect, so the model has no not-served outcome for the age (`age_result`)'
+  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet")'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'AGE_AWAITS_PERSIST -> ItemOutcome\.NotServed'
 - id: capture-not-served
-  card: 'PUT /v1/config/traces.capture is served by the node and a bare 404 is a defect; this is the not_served member of `capture_result`'
-  code: 'a bare 404 on the capture write is drawn as not served, never as a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
+  card: 'PUT /v1/config/traces.capture is served by the node; a bare 404 is a defect, so the model has no not-served outcome for traces (`traces_result`)'
+  code: 'CaptureWrite.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'CaptureWrite\.NotServed'
 - id: grant-not-served
-  card: 'POST /v1/self/consent/capacity-analysis is served by the node and a bare 404 is a defect; this is the not_served member of `grant_result`'
-  code: 'a bare 404 on the grant is drawn as not served (CapacityAnswer.NotServed), never as a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
+  card: 'POST /v1/self/consent/capacity-analysis is served by the node; a bare 404 is a defect, so the model has no not-served outcome for scoring (`scoring_result`)'
+  code: 'CapacityAnswer.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'CapacityAnswer\.NotServed'
-- id: mint-at-finish-unconfirmed
-  card: 'the fed-ID is made only by the YOU step''s Next, with the four impact facts beside it and nothing signed before it (CC 4.5.13); a mint at Finish is never a second, unconfirmed mint'
-  code: 'Finish makes the fed-ID by itself when there is none (the claim job''s mint-if-absent), with no facts drawn'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
-  open_while: 'fedid_mint begin \(session=setup'
 - id: announce-no-reread
   card: 'an announce that got no answer asks the node whether it was recorded (the owner''s ownership statement at federation), and says what it found'
-  code: 'on an exception the announce sets its outcome and reads nothing; it is also not sent, and says so, when there is no owner session (NO_OWNER_SESSION)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  code: 'no answer sets the item to failed and reads nothing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAnnounce'
 - id: claim-held-as-failure
   card: 'a claim the node answers with a wait token (auth.claim.waits_on_*, auth.claim.held) is a wait, not a failure'
-  code: 'claim-remote hands those back as claim.target_refused with the target reason in target_reason_id; the wizard shows one failure and Retry'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  code: 'claim-remote hands those back as claim.target_refused with the target reason in target_reason_id; the item is refused, with Try again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'auth\.claim\.waits_on'
 - id: age-no-reread
-  card: 'when the age write gets no answer the wizard asks the node what it recorded, and says what it found'
-  code: 'a write with no answer is worded "not recorded, the node did not answer" and nothing is asked'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  card: 'when the age write gets no answer, Apply asks the node what it recorded and says what it found'
+  code: 'no answer sets the item to failed and nothing is asked'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAge'
   blocked_on: 'CIRISPersist#1307'
+- id: session-no-reread
+  card: 'an owner sign-in that got no answer is asked again before the answers after it are marked not sent'
+  code: 'no answer sets the owner session to failed, and every answer after it is not sent (NOT_SENT) until the person presses Try again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_until: 'readBackSession'
+- id: options-no-reread
+  card: 'privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land'
+  code: 'SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'SetupOptionsWrite\.NoAnswer -> set\(ApplyItem\.PRIVACY, ItemOutcome\.Failed'
+- id: capture-no-reread
+  card: 'a capture write that got no answer is read back (GET /v1/config/traces.capture) once, and never re-sent'
+  code: 'CaptureWrite.NoAnswer sets the item to failed, not retryable, and reads nothing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'CaptureWrite\.NoAnswer -> ItemOutcome\.Failed'
+- id: anchor-digest-not-drawn
+  card: 'before the base link is approved its line shows the template''s name and version and its short digest, the full digest one tap away and copyable (CC 2.7.11, §2.2)'
+  code: 'the item''s line names the act only; the template and digest are kept in ApplyState and not drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  open_until: 'anchorDigest'
+- id: skipped-words
+  card: 'a skipped item says why it was skipped: under 18 the claim waits for an adult; on a node client there are no agent traces to capture'
+  code: 'every ItemOutcome.Skipped is drawn with the under-18 sentence (mobile.setup_apply_skipped_minor), including traces skipped on a node client'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ApplyWords.kt
+  open_while: 'is ItemOutcome.Skipped -> ApplyStatus.Skipped\(localizedString\("mobile.setup_apply_skipped_minor"\)\)'
 - id: edition-1-trace-consent
-  card: 'there is no edition 1 on the setup page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is ticked, the one grant'
-  code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes, and `txt_setup_note_trace` draws its outcome'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
-  open_while: 'authorFederationConsent\('
+  card: 'there is no edition 1 on this page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is answered yes, the one grant'
+  code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'federationConsent\('
 ```
 
-### 2.1 What COMPLETE says, and where the model is coarser
+### 2.2 What each line says, and where the model is coarser
 
-The claim comes first, then one line for every step after it that was asked of the node and did not end well (the age answer, the announce, the grant, the
-capture, the base link), each with the node's reason id or "the node did not answer". A step the person did not ask for has no line (announce off,
-traces unanswered or No, Be scored unticked, an identity already made). "You now own this node" is said only of the claim. COMPLETE does not leave the
-screen while an outcome line is drawn, while the completion waits, or after a claim that was refused, until the person presses Continue. The age step is
-separable: a refusal leaves the claim and the other steps as they are.
+Every line is drawn by `ApplyLine` (`row_setup_apply.<item>`, its status `__flag.<item>` valued
+`waiting`, `pending`, `done`, `failed` or `skipped`, and Try again `__act.<item>`). A refusal is drawn
+by the node's reason id from `en.json`, never from the wire's text, and an id the bundle has no
+sentence for is drawn as "the node said no" (`ApplyWords.kt`). Only a node's confirmation is drawn
+as done (#365).
 
-**A write that got no answer is re-read, never taken as refused.** A claim that got no answer (or a 5xx) says "not known" while the node is asked who owns
-it (`owner_probe`: `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status`). A node that has an owner turns COMPLETE into "sign in as the owner"
-(`setup_ownership_owned`, the sign-in card's door, CSD-081), with no second claim; a node with none says it could not be claimed, with Retry; and when that
-read is unanswered too, the line stays "not known" with no Retry. The agent's completion that got no answer (or a 5xx) is "not known" while the agent is
-asked whether it is set up (`setup_seen`: `GET /v1/setup/status` on the agent's port, `setup_required`): set up is done, still required is a failure, and
-no answer stays "not known" with Continue. It is never sent again after no answer (CIRISAgent#1193).
+**A write that got no answer is re-read, never taken as refused.** A CIRIS ID or a claim that got
+no answer asks the node who owns it (`owner_probe`). An owner found ends Apply on "sign in as the
+owner" (CSD-081's door), with no second claim. No owner means the item did not land, with Try
+again; the read unanswered too stays "not known", with no Try again. The assistant's setup that got
+no answer is read back once (`setup_seen`) and never sent again (CIRISAgent#1193). A grant that got
+no answer is read once (`grant_seen`) and never sent again.
 
-**The wait.** The agent can answer the completion with a refusal that means "not yet" (`waiting`). The wizard sends it again by itself, 2 s apart and
-doubling to 30 s, for at most five minutes, while `complete_waiting` is drawn. The model has no timer: it has the line, and then `check_again` once the window
-has run out (`complete_waiting_stopped`), the one re-send there is. A failure with no named cause (`complete_failed`) has Continue and nothing else.
-
-**If the wizard meets a 423.** While the owner's stop stands, the agent answers 423 `stopped_by_owner` to a request WITH a valid session on every route outside
-a short allowlist (unverified, CIRISAgent, provisional; the ruling is relayed as CC 7.5.5 and is not yet in the pinned text). The setup routes are not on the
-allowlist. The session the wizard holds at `POST /v1/setup/complete` is the owner's, taken with the claim, so a 423 can meet it there: COMPLETE says the agent is
-stopped by its owner, by id (`complete_stopped`), offers no control and does not wait. A request with no session gets the ordinary 401 with nothing about the stop,
-and `PUT /v1/setup/config`, which can give the same 409, is not called by this wizard. Clearing the stop is shown to the owner alone, in the stop notice
-(CSD-146). `GET /v1/setup/status` keeps answering while stopped.
-
-**The grant and the age answer on 0.6, as built.** All on the node URL (`LOCAL_NODE_URL`), with the owner session the claim returned. A Yes is the traces
-answer (capture, the node's `traces.capture`); only when "Be scored on what you send" is ticked as well does the wizard send
-`POST /v1/self/consent/capacity-analysis` with body `{}` once, after the claim. It names no recipient: the owner grants analysis of their agent's traces to
-their own node, which scores them. COMPLETE says one of: scoring not asked for (box not ticked, nothing sent); granted (2xx, or the one re-read says `stance:
-granted`); refused, by reason id; not known; not on this node (an empty 404). The refusals, each worded from `en.json` by id: `consent.consent_signer_not_owner`
-(403), `consent.single_key_node` (409, a node with no separate agent: a key never scores itself), `consent.agent_binding_held` (409),
-`consent.agent_binding_failed` (503), `consent.consent_row_invalid` and `consent.consent_put_refused` (409), any other `consent.*` 503. A 5xx with no id, a
-timeout or a dropped connection is no answer: "not known", then ONE `GET /v1/self/consent/capacity-analysis`; the write is never re-sent. An edition that
-cannot be read sends nothing and says "not known". Withdrawing is `DELETE` on the same route (CSD-039's switch). The empty canonical list on a fresh mesh is a
-state, not a refusal, and nothing in consent depends on it. **Age, 0.6:** until the node's producer lands, `POST /v1/self/age` answers **501**
-`self.age_awaits_persist` (today a bare 404, which stays "this node does not take it"). COMPLETE says the age answer is not recorded yet and setup goes on to
-the claim and the completion; the wizard does not ask again, and the person can state their band from the Safety card.
+**The wait.** The assistant's setup can be refused with "not yet" (the owner's standing is not
+verifiable yet). The app asks again by itself, 2 s apart and doubling to 30 s, for at most five
+minutes, with the line working. The model has no timer: it has the refusal when the window ran out
+(`completion.kind = waiting_stopped`), and Try again (`retry_agent`), the one re-send there is.
 
 **Where the model is coarser than the code.**
 
-* The code holds the AI step (Next as a spinner, Back disabled) while the claim runs; the model has no such state.
-* `retry_claim` and `retry_mint` are drawn on every refusal or failure; the code draws Retry only when `errorRecoverable` (gap `claim-retry-by-message`).
-* `held_key` is asked after every refused mint, the code reads the held key only for alias_held (see the `mint_result` comment).
-* The code records an alias_held continue as DONE with the reason id and draws `txt_setup_note_mint_held`; the model has `refused` plus `mint_held`. Equivalent on screen.
-* `complete_failed` is one line for a refusal the wizard cannot name and for no answer; `claim_refused` and `claim_failed` are one tag in the code
-  (`setup_ownership_error`; gap `claim-refusal-and-failure-folded`).
-* A setup that makes no claim and waits for a steward (`NEEDS_STEWARD`): COMPLETE offers Continue only, and its line follows the steward state:
-  `state_setup_minor_pending` when a request was made, `txt_setup_minor_not_asked` when none was. On edition 2 the request sends nothing.
-* `claim.sends` is `[]`: the account and the age answer were given in the wizard, which draws them (CSD-082's summary line, gap `answers-summary`).
-* The node client's final step runs once; the agent build's `finish_unclaimed` leaves by itself after the completion succeeds.
+* The claim's refusals `auth.claim.pin_invalid`, `already_claimed` and `wrong_node` have no Try
+  again in the code (`CLAIM_FINAL_REFUSALS`); the model offers it on every refusal, which is wider.
+* The owner session that failed because there was no password or token to sign in with
+  (`NO_OWNER_SESSION`) has no Try again in the code; the model offers it on every failure.
+* A grant whose one re-read finds it granted is drawn done in the code; the model keeps it failed.
+* `PRIVACY` is listed whenever the answers are not a minor's; the code lists it only when there is
+  something to send or keep (the node's options, rough location, a device name).
+* The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
+* The add-a-device path's request, its match code and its seat are CSD-093's; here the join is one
+  write with one outcome, and its owner session is the `session` item.
+* Under 18 the agent's setup is still sent and answers that it needs a steward
+  (`completion.kind = needs_steward`); nothing else is sent.
 
-### 2.2 The base link, once, at the end of the claim
+**A bare 404 is not an outcome in the model** (`CSD5.md` §5.1: a route the node should serve and does
+not is a defect, never a state). The code draws one as "not on this node yet" for the age, scoring
+and traces; each is a gap above (`age-not-served`, `grant-not-served`, `capture-not-served`).
 
-A 3.0 agent opens a base-link identity deferral at first boot. When its `context.proposed_base_link` has `pre_approved: true` (the template is the root-signed
-manifest's, CC 2.7.11), the owner's claim carries the approval: after the completion's 200, the wizard reads `GET /v1/wa/deferrals` and, if exactly one pending
-base-link deferral is pre-approved, posts `POST /v1/wa/deferrals/{id}/resolve` with `resolution: approve` and the deferral's own `manifest_digest` as
-`base_link_digest` (CIRISAgent `routes/wa.py`; a mismatch is `wa.base_link_digest_mismatch`). It runs once per node and template digest in this process, never at
-launch, and only with the owner session the claim returned. COMPLETE draws one line: anchored, naming the template, said only after a re-read shows the profile
-anchored (polled for at most 5 seconds); not anchored with the agent's reason id; or not known (no answer, or the profile did not show anchored in time; ONE
-re-read of the list after no answer, and the write is never re-sent). `pre_approved` false or absent, no deferral, or more than one pre-approved deferral:
-nothing is approved and no line is drawn; the deferral stays the normal Wise Authority card. A remote claim does the same only when this client is attached to
-the claimed node and its session is the claiming identity's; otherwise it holds no session there and leaves the card (CSD-085).
+### 2.3 The base link, once, after the claim
 
-**What the model says (CIRISConstitution at 92ebbf45; a reading by CC on 2026-12-05 of CC 2.7.11 and CC 3.1.5).** The owner's act is
-`deferral:response:{outcome}`, verb attest, outcome `approved`, `amendment_digest` the template's manifest digest. It widens by scope, and its confirm is
-`if_widens` (`packaging/model/transitions.json`), so the model asks for a confirmation showing the template's name, version and digest. The link itself is
-`identity_amendment`, verb attest, signed by the agent's node and never an item the owner signs. "Anchored" is a reading of the fold, not a state. Refusal ids:
-`identity_amendment_unauthorized` and `amendment_digest_mismatch` on the held link; `profile_digest_mismatch` and `profile_contested` at the agent; the line is
-"not known" while `profile_unanchored`.
+A 3.0 agent opens a base-link identity deferral at first boot. When its `context.proposed_base_link`
+has `pre_approved: true` (the template is the root-signed manifest's, CC 2.7.11), the owner's claim
+carries the approval: after the assistant's setup answered 200, Apply reads `GET /v1/wa/deferrals`
+and, if exactly one pending base-link deferral is pre-approved, posts
+`POST /v1/wa/deferrals/{id}/resolve` with `resolution: approve` and the deferral's own
+`manifest_digest` as `base_link_digest` (CIRISAgent `routes/wa.py`; a mismatch is
+`wa.base_link_digest_mismatch`). It runs once, only with the owner session Apply obtained. The line
+says done only after a re-read shows the profile anchored (polled for at most 5 seconds), refused with
+the agent's reason id, or not known (one re-read of the list, and the write is never re-sent). With
+`pre_approved` false or absent, no deferral, or more than one, nothing is approved and the line goes;
+the deferral stays the normal Wise Authority card.
 
-**How the confirm is met.** CC 4.5.13's held-answer rule reconciles Eric's ruling with that confirm (CC, 2026-12-05, a reading of the ruling, not a new rule): "An
-item whose writes leave the node (a grant, a binding, a consent), if answered before the node is claimed, is held and not applied, since no owner key exists to
-sign it. Such an item lapses if the claim never comes." Choosing and installing the template's app answers the base-link approval item before the claim, so the
-cell's confirm is met at install, not skipped. The answer is held; at the claim the owner's key signs `deferral:response` approved with `amendment_digest` the
-template's manifest digest, and if no claim comes it lapses. Two conditions: (a) the line drawn after the claim shows the template's name, version and digest
-(never the bytes, CC 2.7.11) before or as the row is signed (`anchor_cost`); (b) the held answer covers that template's digest only, a different digest being a
-new item (the wizard approves only the deferral whose digest it drew, and never computes one). The short digest meets (a) only if the full digest is one tap or
-long-press away from the line and copyable (CC, 2026-12-05); the held answer records the full digest, which the code already sends. The setup line has it as
-`txt_setup_anchor_digest_full` behind `txt_setup_anchor_digest_full_toggle` (Copy: `txt_setup_anchor_digest_full_copy`); the claim-node line has
-`txt_claim_anchor_digest_full`. The checker's L6 binds a held answer to a Choice of the card, and installing the app is no Choice here, so the block says `confirm: step` with the signing act as `anchor_act` and the cost line `anchor_cost`: the nearest
-mode the gate has (checker gap: no held answer without a Choice).
+**What the model says (CIRISConstitution at 92ebbf45; CC's reading of CC 2.7.11 and CC 3.1.5 on
+2026-12-05).** The owner's act is `deferral:response:{outcome}`, verb attest, outcome `approved`,
+`amendment_digest` the template's manifest digest. It widens by scope and its confirm is `if_widens`,
+so the model asks for a confirmation showing the template's name, version and digest. CC 4.5.13's
+held-answer rule reconciles that with Eric's ruling: choosing and installing the template's app
+answers the approval before the claim; the answer is held, signed after the claim, and lapses if no
+claim comes. Two conditions: the line shows the template's name, version and digest before or as the
+row is signed (gap `anchor-digest-not-drawn`), and the held answer covers that digest only. The
+checker binds a held answer to a Choice of the card, and installing the app is no Choice here, so the
+block says `confirm: step` with the signing act `run_anchor` and the item's line as its cost.
 
-### 2.3 Old tag to derived tag
+## 3. Contracts (who)
 
-The completion lines the code draws (`state_setup_complete_*`, `txt_setup_note_*`) are set through a tag built in a variable or a `testTag =` argument, so the
-tag scan cannot read them and they carry no `was:` of their own; the derived tag is what a flow uses once the code carries it. The rest keep their `was:`
-(`btn_setup_complete_retry`, `btn_setup_complete_check_again`, `btn_setup_continue`, `btn_setup_finish_unclaimed`, `btn_setup_owner_sign_in`,
-`setup_ownership_*`, `txt_setup_note_mint_held`, `_analysis`, `_capture`, `_anchor`). The wizards' own tags are in CSD-082 and CSD-083.
+| value | endpoint | owner | state |
+|---|---|---|---|
+| make the CIRIS ID | `POST /v1/self/identity` | CIRISServer (`src/identity.rs`) | live |
+| load one from a folder, after looking | `POST /v1/self/identity/inspect`, then `POST /v1/self/associate` | CIRISServer `src/identity.rs` | live |
+| this device joins a CIRIS ID | `POST /v1/setup/add-device`, `GET /v1/setup/add-device` | CIRISServer `src/add_device.rs` | CSD-093's; cited |
+| the claim PIN | the node's 0600 `claim_pin` file, never a route or a log (CIRISClient#184) | CIRISServer | read from the file only (`ClaimPinFile`) |
+| claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
+| who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
+| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged | CIRISServer | live |
+| the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
+| visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
+| the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
+| be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |
+| share traces | `PUT /v1/config/traces.capture` | CIRISServer | live; the full contract is CSD-039's |
+| the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
+| the base link | `GET /v1/wa/deferrals`, `POST /v1/wa/deferrals/{id}/resolve` | CIRISAgent `routes/wa.py` | live |
+
+## 4. QA
+
+Read from source, not observed on a node: every `where:` and branch above. The card-driven runner
+(`python3 -m testing.gate.first_run`) plans and drives this page from the model; the destinations
+`new_id`, `new_id_with_agent`, `minor_waiting` and `not_claimed` end here. The view model is covered
+by `SetupWizardTest`, the screens by `SetupScreensTest` (each names the cases it covers with
+`csd-case:`).

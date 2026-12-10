@@ -24,7 +24,7 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val c = s.changes
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_PRIVATE,
         eyebrow = localizedString("mobile.setup_private_eyebrow"),
         title = localizedString("mobile.setup_private_title"),
         lead = localizedString(if (s.visibilityOffered) "mobile.setup_private_lead" else "mobile.setup_private_lead_minor"),
@@ -134,7 +134,7 @@ private fun privateSummary(s: SetupUiState): String {
 internal fun TracesQuestions(s: SetupUiState, env: SetupEnv, onAgent: Boolean) {
     val t = s.changes.traces
     ChoiceYesNo(
-        tag = SetupTags.traces(onAgent),
+        tag = if (onAgent) SetupTags.AGENT_TRACES else SetupTags.PRIVATE_TRACES,
         question = localizedString("mobile.setup_traces_question"),
         value = t.share,
         onChange = { v -> env.vm.edit { it.copy(traces = TraceAnswers(share = v, beScored = if (v) it.traces.beScored else null)) } },
@@ -142,7 +142,7 @@ internal fun TracesQuestions(s: SetupUiState, env: SetupEnv, onAgent: Boolean) {
     )
     if (t.share == true) {
         ChoiceYesNo(
-            tag = SetupTags.scored(onAgent),
+            tag = if (onAgent) SetupTags.AGENT_SCORED else SetupTags.PRIVATE_SCORED,
             question = localizedString("mobile.setup_traces_scored"),
             value = t.beScored,
             onChange = { v -> env.vm.edit { it.copy(traces = it.traces.copy(beScored = v)) } },
