@@ -99,6 +99,13 @@ class CardGraph:
         self.poll = set(extra.get("poll") or [])
         self.wait_by = list(extra.get("wait_by") or [])
         self.agent_host = set(extra.get("agent_host") or [])
+        #: act -> the tags the screen draws it by, where the act is a slot of a part (a StepFlow's Next, an ItemRow's
+        #: Change or Try again) and so derives no tag of its own (CSD/5 gives an Action only `btn_<surface>_<id>`)
+        self.drawn_by: dict[str, list[str]] = {
+            a: ([t] if isinstance(t, str) else list(t)) for a, t in (extra.get("drawn_by") or {}).items()}
+        for a in self.drawn_by:
+            if a not in self.by_id or self.by_id[a]["primitive"] != "Action":
+                raise PlanError(f"overlay: {card_id} `drawn_by` names `{a}`, which is no Action of the card")
         for a in self.auto | self.poll | set(self.wait_by):
             if a not in self.by_id or self.by_id[a]["primitive"] != "Action":
                 raise PlanError(f"overlay: {card_id} `auto` names `{a}`, which is no Action of the card")
@@ -259,6 +266,8 @@ class CardGraph:
             olds = [was] if isinstance(was, str) else list(was or []) if not isinstance(was, dict) else []
             out += [o for o in olds if option is None or csd5._option_owns(o, option)]
             return out
+        if iid in self.drawn_by and not state:
+            return list(self.drawn_by[iid])
         slot = state or ""
         out = [derived[slot]] if slot in derived else []
         if isinstance(was, dict):
@@ -801,6 +810,9 @@ def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_a
                       handed=handed, unarmable=unarm1 + unarm2)
     keys = sorted({s.text_key for s in trace.steps if s.text_key})
     trace.text_keys = keys
+    # "Type it again" (CSD-083 `confirm`) is the password typed a second time: given the password, it is given.
+    if "confirm" in keys and "confirm" not in texts and "password" in texts:
+        texts["confirm"] = texts["password"]
     missing = [k for k in keys if k not in texts]
     if missing:
         raise PlanError(f"the trace types into {missing}, texts the model does not hold; give them "

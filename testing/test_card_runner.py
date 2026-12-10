@@ -25,21 +25,39 @@ from testing.gate import card_plan as cp
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "testing/fixtures"
 J = cp.Journey()
-TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "name": "gate"}
+TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "name": "gate", "import_dir": "/media/usb"}
 
-#: The no-AI destination on the node client, as the cards in this tree give it. When CSD-083 or CSD-147 changes,
+#: The new-ID destination on the node client, as the cards in this tree give it. When CSD-083 or CSD-147 changes,
 #: this changes: re-read it with `python3 -m testing.gate.first_run plan new_id --mode node` and update it here.
 GOLDEN_NEW_ID = [
-    "CSD-083 pick age_choice.adult",
-    "CSD-083 press next",
-    "CSD-083 disclosure answered (replication=true, analyze_grant=true)",
-    "CSD-083 press finish",
+    "CSD-083 press open_signin",
+    "CSD-083 signin_read answered (offered=false)",
+    "CSD-083 press use_local",
+    "CSD-083 pick you_age.adult",
+    "CSD-083 type you_name",
+    "CSD-083 type you_username",
+    "CSD-083 type you_password",
+    "CSD-083 type you_confirm",
+    "CSD-083 press you_next",
+    "CSD-083 press secure_next",
+    "CSD-083 press open_options",
+    "CSD-083 press open_disclosure",
+    "CSD-083 press private_next_review",
     "CSD-147 handoff",
-    "CSD-147 press mint_act",
-    "CSD-147 mint is done",
-    "CSD-147 press claim_act",
+    "CSD-147 press review_apply",
+    "CSD-147 press run_identity",
+    "CSD-147 identity is done",
+    "CSD-147 press run_claim",
     "CSD-147 claim is done",
-    "CSD-147 press auto_leave",
+    "CSD-147 press run_session",
+    "CSD-147 session is done",
+    "CSD-147 press run_age",
+    "CSD-147 record_age is done",
+    "CSD-147 press run_visibility",
+    "CSD-147 announce is done",
+    "CSD-147 press run_privacy",
+    "CSD-147 options is done",
+    "CSD-147 press auto_open",
 ]
 
 
@@ -77,7 +95,7 @@ class PlantedDestinations(unittest.TestCase):
 
     def _others(self) -> dict:
         """The other ends that occur without the agent build's runs."""
-        agent_only = {"owned_agent_not_set_up", "owned_left_before_completion", "minor_with_ai_at_you"}
+        agent_only = {"owned_agent_not_set_up"}
         return {k: v for k, v in J.ov.other_ends.items() if k not in agent_only}
 
     def test_the_small_overlay_is_green(self) -> None:
@@ -85,7 +103,7 @@ class PlantedDestinations(unittest.TestCase):
 
     def test_two_destinations_that_hold_together_go_red(self) -> None:
         d = self._small()
-        d["not_claimed"].ends_src = "band = adult"
+        d["not_claimed"].ends_src = "age = adult"
         probs = cp.check_exits(_overlay(destinations=d, other_ends=self._others())).problems
         self.assertTrue(any("both hold" in p for p in probs), probs)
 
@@ -113,7 +131,7 @@ class Planner(unittest.TestCase):
     def test_the_golden_trace_for_the_no_ai_destination(self) -> None:
         t = cp.plan(J, "new_id", texts=TEXTS, context={"mode": "node"})
         self.assertEqual(_short(t), GOLDEN_NEW_ID)
-        self.assertEqual(t.handed["band"], "adult")
+        self.assertEqual(t.handed["age"], "adult")
         self.assertEqual(cp.classify_end(J, "CSD-083", {"mode": "node"}, t), "new_id")
 
     def test_the_same_request_gives_the_same_trace(self) -> None:
@@ -130,11 +148,11 @@ class Planner(unittest.TestCase):
         with self.assertRaisesRegex(cp.PlanError, "texts the model does not hold"):
             cp.plan(J, "new_id_with_agent", texts={})
         t = cp.plan(J, "new_id_with_agent", texts=TEXTS)
-        self.assertEqual(t.text_keys, ["label", "password", "username"])
+        self.assertEqual(t.text_keys, ["confirm", "name", "password", "username"])
 
     def test_an_answer_the_card_cannot_give_is_refused_by_name(self) -> None:
-        with self.assertRaisesRegex(cp.PlanError, "audience"):
-            cp.plan(J, "new_id", answers={"audience": "nowhere"}, texts=TEXTS, context={"mode": "node"})
+        with self.assertRaisesRegex(cp.PlanError, "visibility"):
+            cp.plan(J, "new_id", answers={"visibility": "nowhere"}, texts=TEXTS, context={"mode": "node"})
         with self.assertRaisesRegex(cp.PlanError, "no path"):
             cp.plan(J, "not_claimed", answers={"claim": ["failed", "done"]}, texts=TEXTS, context={"mode": "node"})
 
@@ -169,6 +187,7 @@ class _Node(BaseHTTPRequestHandler):
 def _node(owned: bool = True) -> ThreadingHTTPServer:
     class N(_Node):
         docs = {"/v1/setup/status": {"data": {"setup_required": not owned}},
+                "/v1/self/age": {"band": "adult"},
                 "/v1/setup/owned-nodes": {"owner": "k1" if owned else None, "nodes": [{"key_id": "n", "is_self": True, "announced": True}]}}
     srv = ThreadingHTTPServer(("127.0.0.1", 0), N)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
@@ -211,28 +230,31 @@ class Driver(_DriverBase):
         results = {h["read"] + " " + str(h.get("pick")): h["result"] for h in holds if h["read"]}
         self.assertEqual(results["GET /v1/setup/status data.setup_required"], "pass")
         self.assertEqual(results["GET /v1/setup/owned-nodes owner"], "pass")
-        self.assertEqual(results["GET /v1/self/age band"], "skip")     # the card's path never recorded an age
+        self.assertEqual(results["GET /v1/self/age band"], "pass")     # the card's path recorded the age at Apply
+        self.assertEqual(results["GET /v1/self/consent/capacity-analysis stance"], "skip")   # nobody asked to be scored
         self.assertTrue(any(h["result"] == "unreadable" for h in holds))
 
 
 class PlantedDriver(_DriverBase):
-    def test_a_claim_the_node_refused_drawn_where_the_card_says_claimed_goes_red(self) -> None:
-        def refuse_claim(app, g, s, edges):
+    def test_a_claim_that_landed_where_the_card_says_refused_goes_red(self) -> None:
+        # The run plans a refused claim (finish without it); the app's node says yes instead, so Apply keeps running
+        # (its note stays) where the card says it stopped and offers "Finish without the claim".
+        def accept_claim(app, g, s, edges):
             for e in edges:
-                if e.member == "claim" and e.outcome == "refused":
+                if e.member == "claim" and e.outcome == "done":
                     return e
             return default_oracle(app, g, s, edges)
+        t = cp.plan(J, "not_claimed", texts=TEXTS, context={"mode": "node"})
+        d = dr.DeviceDriver(self.app(oracle=accept_claim), timeout=2.0, texts=TEXTS)
         with self.assertRaises(dr.DriveFailure) as cm:
-            self.run_new_id(oracle=refuse_claim)
+            d.run(t.steps)
         msg = str(cm.exception)
         self.assertIn("the card says", msg)
-        self.assertIn("claimed", msg)
         self.assertIn("the app drew:", msg)
-        self.assertIn("txt_setup_completion_claim_refused", msg)
 
     def test_a_control_the_app_does_not_draw_goes_red(self) -> None:
-        with self.assertRaisesRegex(dr.DriveFailure, "opt_setup_without_ai_age_choice.adult"):
-            self.run_new_id(hide={"opt_setup_without_ai_age_choice.adult"})
+        with self.assertRaisesRegex(dr.DriveFailure, "opt_setup_you_age.adult"):
+            self.run_new_id(hide={"opt_setup_you_age.adult"})
 
     def test_a_node_without_the_owner_goes_red(self) -> None:
         t = cp.plan(J, "new_id", texts=TEXTS, context={"mode": "node"})

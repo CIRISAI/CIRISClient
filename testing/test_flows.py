@@ -315,11 +315,11 @@ def client_carries(tag: str, literals: set[str], prefixes: set[str]) -> bool:
 
 
 @pytest.mark.parametrize("tag,carried", [
-    ("age_band_adult", True),        # "age_band_$token"      SetupScreen.kt
-    ("trace_consent_yes", True),     # "trace_consent_$token" SetupScreen.kt
+    ("approve_device_request_abc", True),  # "approve_device_request_$id" AddDeviceScreens.kt
+    ("btn_approve_device_abc", True),      # "btn_approve_device_$id"     AddDeviceScreens.kt
     ("radio_cohort_family", True),   # "radio_cohort_$value"  ClaimNodeScreen.kt
     ("chk_duty_box_accept", True),   # "chk_duty_box_$verb"   DutyConferralScreen.kt
-    ("opt_run_with_ai", True),       # a whole literal still matches
+    ("opt_setup_you_age", True),     # a whole literal (a `const val` of SetupTags) still matches
     ("contacts_no_such_tag", False),
     ("btn_no_such_button", False),   # a one-segment prefix vouches for nothing
     ("btn_receipt_${PEER_KEY_ID}", True),    # "btn_receipt_$keyId"  PeopleSupport.kt

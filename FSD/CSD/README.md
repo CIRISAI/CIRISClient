@@ -13,14 +13,14 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**107 cards** — 9 envisioned · 18 sketched · 72 building · 8 testable. **13 reserved**, **2 retired**.
+**105 cards** — 9 envisioned · 18 sketched · 70 building · 8 testable. **13 reserved**, **4 retired**.
 
 ## Cards
 
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **33 cards, 189 gaps** today.
+ahead of, or behind, its code: **31 cards, 191 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -29,7 +29,7 @@ CIRISConstitution's model.) **States** is the model's distinct states; a card ch
 in independent parts shows their sum. **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**32 of 107 cards are modelled**, with **842 cases, 203 covered**.
+**30 of 105 cards are modelled**, with **782 cases, 217 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -92,17 +92,16 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | — | — | — | — | — | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | — | — | — | — | — | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-082](CSD-082-setup-with-ai.md) | Setup, the with-AI pass (You → Join the federation → AI → Complete) | `building` | yes | 77,616 | 14 | 0 | **4** | `testing/flows/drafts/csd-082-setup-with-ai.yaml` |
-| [CSD-083](CSD-083-setup-without-ai.md) | Setup, the run-without-AI pass (You → Join the federation → Complete) | `building` | yes | 630 | 2 | 0 | **1** | `testing/flows/drafts/csd-083-setup-without-ai.yaml` |
+| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 1,028,500 | 21 | 5 | **4** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | — | — | — | — | — | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 2,499 | 24 | 5 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | — | — | — | — | — | none yet |
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-087-verify-agent.yaml` |
-| [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | `testing/flows/drafts/csd-148-setup-privacy.yaml` |
+| [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
 | [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
 | [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 2,564 | 11 | 2 | **12** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | — | — | — | — | — | `testing/flows/csd-092-share-contact-code.yaml` |
-| [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 119,000 | 28 | 14 | **1** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
+| [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 119,000 | 28 | 11 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 38 | 38 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |
 | [CSD-095](CSD-095-self-key-roster.md) | Changes to your devices (the self-key roster's held changes) | `sketched` | yes | 572 | 16 | 0 | **6** | none yet |
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-100-household.yaml` |
@@ -138,8 +137,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | Setup completion (the page both wizards end on) | `building` | yes | 545,748 | 246 | 41 | **9** | — |
-| [CSD-148](CSD-148-setup-privacy.md) | Setup privacy (the wizard's PRIVACY step) | `building` | yes | 77,665 | 27 | 25 | **2** | `testing/flows/drafts/csd-148-setup-privacy.yaml` |
+| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 404,972 | 208 | 78 | **13** | — |
 
 ## Reserved
 
@@ -168,6 +166,8 @@ this directory yet.
 |---|---|---|---|
 | CSD-001 | Delegation (read-only preamble) | CSD-055 §6 | Folded into CSD-055 on 2026-09-27; the canonical CSD-001 is CIRISAgent's. |
 | CSD-034 | Network map | CSD-046 | Folded into CSD-046: the map called the same routes and drew the same peer set. A geo map is a new card with a new route. |
+| CSD-082 | Setup, the with-AI pass | CSD-083 | Folded into CSD-083 on 2026-12-10: the first-run screens are one screen now, and whether Your agent is present is the `mode` context. |
+| CSD-148 | Setup, the privacy step | CSD-083 | Folded into CSD-083 on 2026-12-10: Private is one step of the wizard, its read is made when the wizard opens, and its tags are the wizard surface. |
 
 ## Kept for tests
 

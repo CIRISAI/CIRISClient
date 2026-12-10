@@ -542,6 +542,11 @@ owner's half is CSD-094 §3.
   code: 'they are disabled while the fedID is blank and draw no reason; the only text is the hint above the field, which is always drawn'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddDeviceScreens.kt
   open_until: 'mobile\.add_device_send_needs_code'
+- id: add-device-in-the-rebuilt-wizard
+  card: 'the path is its own first question (choose_existing / choose_new), Next on YOU moves to a last step, and the request is sent there before COMPLETE'
+  code: 'the first-run wizard (CSD-083) draws this section on step 1 from "Already use CIRIS on another device?" (btn_setup_you_add_device), Send is on step 1, Next goes on to Secure, Private and Review, and Apply''s join item sends the request if it was not sent and waits for the seat (CSD-147)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
+  open_while: 'onSend = \{ vm\.sendAddDeviceRequest\(\) \}'
 ```
 
 ## 3. Contracts (who)

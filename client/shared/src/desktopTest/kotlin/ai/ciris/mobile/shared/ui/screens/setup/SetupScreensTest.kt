@@ -47,6 +47,8 @@ class SetupScreensTest {
         assertTrue(b.h > 0 && b.y >= 0 && b.y + b.h <= s.heightPx, "$tag is not in view: $b (window ${s.heightPx})")
     }
 
+    // csd-case: CSD-083 signin_read=ok
+    // csd-case: CSD-083 signin_flow=done
     @Test
     fun one_phone_no_account_reaches_apply_without_scrolling_blind_and_nothing_is_written_before_apply() {
         SetupRig(hasAgent = true).use { r ->
@@ -183,6 +185,10 @@ class SetupScreensTest {
         }
     }
 
+    // csd-case: CSD-147 announce=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 visibility_result=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 announce=done @CSD-083(mode=node)
+    // csd-case: CSD-147 visibility_result=done @CSD-083(mode=node)
     @Test
     fun a_failed_apply_item_is_tried_again_alone() {
         var announces = 0

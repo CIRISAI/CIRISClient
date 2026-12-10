@@ -82,12 +82,9 @@ class ClaimAnchorTest {
     private val pending get() = list(IdentityProfileStatus.UNANCHORED, baseLink("d-base", digestA))
     private val anchored get() = list(IdentityProfileStatus.ANCHORED)
 
-    // csd-case: CSD-147 anchor=done @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor=done @CSD-083(mode=agent)
-    // csd-case: CSD-147 deferrals_seen=ok @CSD-082(mode=agent)
+    // csd-case: CSD-147 anchor=done:anchored @CSD-083(mode=agent)
     // csd-case: CSD-147 deferrals_seen=ok @CSD-083(mode=agent)
-    // csd-case: CSD-147 anchor_result=anchored @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=anchored @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=done @CSD-083(mode=agent)
     @Test
     fun theTemplateBaseLinkIsApprovedOnceWithItsOwnDigestAndAnchoredOnlyOnceTheProfileShowsIt() = runBlocking<Unit> {
         val api = api(pending, anchored)
@@ -95,8 +92,7 @@ class ClaimAnchorTest {
         assertEquals(listOf<List<Any?>>(listOf("d-base", "approve", "", ResolveSubject.BaseLinkDigest(digestA))), api.resolves)
     }
 
-    // csd-case: CSD-147 anchor_result=not_known @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=not_known @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=failed @CSD-083(mode=agent)
     @Test
     fun approvedButNeverShownAnchoredIsNotKnown() = runBlocking<Unit> {
         val api = api(pending, pending) // success:true, profile still unanchored
@@ -104,8 +100,7 @@ class ClaimAnchorTest {
         assertEquals(1, api.resolves.size)
     }
 
-    // csd-case: CSD-147 anchor_result=anchored @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=anchored @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=done @CSD-083(mode=agent)
     @Test
     fun theProfileMayTakeAFewReadsToShowAnchored() = runBlocking<Unit> {
         val api = api(pending, pending, pending, anchored)
@@ -192,9 +187,7 @@ class ClaimAnchorTest {
         assertTrue(api.resolves.isEmpty())
     }
 
-    // csd-case: CSD-147 anchor=refused @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 anchor_result=refused @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor_result=refused @CSD-083(mode=agent)
     @Test
     fun aRefusalIsNamedByItsReasonId() = runBlocking<Unit> {
@@ -204,9 +197,7 @@ class ClaimAnchorTest {
         assertEquals(1, api.reads, "a refusal is an answer: no re-read")
     }
 
-    // csd-case: CSD-147 anchor_result=refused:identity_amendment_unauthorized @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor_result=refused:identity_amendment_unauthorized @CSD-083(mode=agent)
-    // csd-case: CSD-147 anchor_result=refused:amendment_digest_mismatch @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor_result=refused:amendment_digest_mismatch @CSD-083(mode=agent)
     @Test
     fun theAgentsReasonIdsOnTheHeldLinkAreNamed() = runBlocking<Unit> {
@@ -219,9 +210,7 @@ class ClaimAnchorTest {
         }
     }
 
-    // csd-case: CSD-147 anchor_result=refused:profile_digest_mismatch @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor_result=refused:profile_digest_mismatch @CSD-083(mode=agent)
-    // csd-case: CSD-147 anchor_result=refused:profile_contested @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor_result=refused:profile_contested @CSD-083(mode=agent)
     @Test
     fun aProfileThatShowsMismatchOrContestedAfterTheApprovalIsRefusedByItsId() = runBlocking<Unit> {
@@ -234,8 +223,7 @@ class ClaimAnchorTest {
         }
     }
 
-    // csd-case: CSD-147 anchor_result=not_known @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=not_known @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=failed @CSD-083(mode=agent)
     @Test
     fun aProfileStillUnanchoredAfterThePollIsNotKnown() = runBlocking<Unit> {
         val api = api(pending, pending)
@@ -248,8 +236,7 @@ class ClaimAnchorTest {
         assertNull(ClaimAnchor.reasonKey(null))
     }
 
-    // csd-case: CSD-147 anchor_result=anchored @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=anchored @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=done @CSD-083(mode=agent)
     @Test
     fun theLineNamesTemplateVersionAndShortDigestBeforeTheWriteAndTheWriteSendsThatDigest() = runBlocking<Unit> {
         val api = api(pending, anchored)
@@ -278,12 +265,9 @@ class ClaimAnchorTest {
         assertNull(drawn)
     }
 
-    // csd-case: CSD-147 anchor=failed @CSD-082(mode=agent)
     // csd-case: CSD-147 anchor=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 deferrals_seen=failed @CSD-082(mode=agent)
     // csd-case: CSD-147 deferrals_seen=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 anchor_result=not_known @CSD-082(mode=agent)
-    // csd-case: CSD-147 anchor_result=not_known @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=failed @CSD-083(mode=agent)
     @Test
     fun noAnswerReadsOnceAndNeverResends() = runBlocking<Unit> {
         // still listed after: not anchored

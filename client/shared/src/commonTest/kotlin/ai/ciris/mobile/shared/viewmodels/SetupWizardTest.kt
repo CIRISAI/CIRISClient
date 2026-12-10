@@ -250,6 +250,8 @@ class SetupWizardTest {
         assertEquals(Visibility.VISIBLE, vm.state.value.changes.visibility, "visible is on and recommended")
     }
 
+    // csd-case: CSD-083 delegate=done:unavailable
+    // csd-case: CSD-083 edition=ok
     @Test
     fun aNodeThatCannotTakeAStewardRequestDoesNotTrapStepOne() = runBlocking {
         val r = rig()
@@ -339,6 +341,24 @@ class SetupWizardTest {
 
     // ── Apply: order and gating ────────────────────────────────────────────────────────────────
 
+    // csd-case: CSD-147 identity=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 identity_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 session=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 session_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 record_age=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 age_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 announce=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 visibility_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 options=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 privacy_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 grant=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 scoring_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 capture=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 traces_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 complete=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 agent_result=done @CSD-083(mode=agent)
     @Test
     fun applyRunsTheItemsInOrderAndFinishesOnTheNodesAnswersAlone() = runBlocking {
         val r = rig()
@@ -473,6 +493,11 @@ class SetupWizardTest {
 
     // ── Apply: every outcome of every item reaches state ─────────────────────────────────────
 
+    // csd-case: CSD-147 identity=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 identity=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 identity_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 identity_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 owner_probe=ok @CSD-083(mode=agent)
     @Test
     fun identityOutcomes() = runBlocking {
         // Made, loaded from a folder, linked from a token.
@@ -537,6 +562,10 @@ class SetupWizardTest {
         }
     }
 
+    // csd-case: CSD-147 claim=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim_result=failed @CSD-083(mode=agent)
     @Test
     fun claimOutcomes() = runBlocking {
         suspend fun claimWith(setup: RecordingSetupNode.() -> Unit, pin: String? = "PIN"): Pair<ApplyState, RecordingSetupNode> {
@@ -583,6 +612,9 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Failed(SetupViewModel.CLAIM_SETTLE_TIMEOUT, retryable = true), a.outcome(ApplyItem.CLAIM))
     }
 
+    // csd-case: CSD-147 session=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 session_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 session_result=failed @CSD-083(mode=agent)
     @Test
     fun ownerSessionOutcomes() = runBlocking {
         // A provider owner: the claim carries the pair; with no session from the claim the held token is exchanged.
@@ -619,6 +651,18 @@ class SetupWizardTest {
         }
     }
 
+    // csd-case: CSD-147 record_age=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 record_age=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 age_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 age_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 announce=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 announce=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 visibility_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 visibility_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 options=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 options=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 privacy_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 privacy_result=failed @CSD-083(mode=agent)
     @Test
     fun ageVisibilityAndPrivacyOutcomes() = runBlocking {
         for ((thrown, expected) in listOf(
@@ -667,6 +711,16 @@ class SetupWizardTest {
         }
     }
 
+    // csd-case: CSD-147 grant=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 grant=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 grant_seen=ok @CSD-083(mode=agent)
+    // csd-case: CSD-147 scoring_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 scoring_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 capture=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 capture=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 traces_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 traces_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 traces_result=skipped @CSD-083(mode=node)
     @Test
     fun scoringAndTracesOutcomes() = runBlocking {
         suspend fun applyWith(hasAgent: Boolean = true, setup: RecordingSetupNode.() -> Unit): Pair<ApplyState, List<String>> {
@@ -708,6 +762,13 @@ class SetupWizardTest {
         }
     }
 
+    // csd-case: CSD-147 complete=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 complete=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 agent_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 agent_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 completion=ok @CSD-083(mode=agent)
+    // csd-case: CSD-147 setup_seen=ok @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim_result=skipped @CSD-083(mode=agent)
     @Test
     fun agentSetupOutcomes() = runBlocking {
         suspend fun applyWith(answers: List<SetupCompletionResult>, read: Boolean? = false, minor: Boolean = false): Pair<ApplyState, List<String>> {
@@ -765,6 +826,11 @@ class SetupWizardTest {
         }
     }
 
+    // csd-case: CSD-147 anchor=done:anchored @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor=done:nothing @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 anchor_result=failed @CSD-083(mode=agent)
     @Test
     fun anchorOutcomes() = runBlocking {
         suspend fun applyWith(result: ClaimAnchorResult): ApplyState {
@@ -787,6 +853,24 @@ class SetupWizardTest {
         }
     }
 
+    /**
+     * The assistant's setup ended without landing (no answer, read back as still required): the base link cannot be
+     * approved, so its item leaves the list and Apply finishes. It used to wait forever with nothing to press (a dead
+     * end CSD-147's model found: `drop_anchor`).
+     */
+    // csd-case: CSD-147 complete=failed @CSD-083(mode=agent)
+    @Test
+    fun aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes() = runBlocking {
+        val r = rig()
+        r.node.complete = { SetupCompletionResult(false, "", status = 503) }
+        r.node.setupRequiredAnswer = { true }
+        r.vm.answerLocalAdult(traces = false)
+        val a = r.applied()
+        assertEquals(ItemOutcome.Failed(SetupApplyRunner.COMPLETE_STILL_REQUIRED, retryable = false), a.outcome(ApplyItem.AGENT_SETUP))
+        assertFalse(ApplyItem.ANCHOR in a.items, "the approval cannot run: no line waits for it")
+        assertEquals(ApplyPhase.FINISHED, a.phase, "Open is offered: the person is not left with nothing to press")
+    }
+
     @Test
     fun finishingWithoutTheClaimSendsOnlyTheAgentsSetup() = runBlocking {
         val r = rig()
@@ -803,6 +887,7 @@ class SetupWizardTest {
 
     // ── Adding this device ─────────────────────────────────────────────────────────────────────
 
+    // csd-case: CSD-147 join=done @CSD-083(mode=agent)
     @Test
     fun theJoinPathSendsAtApplyWhenStepOneDidNotAndTakesTheSeatsSession() = runBlocking {
         val r = rig(hasAgent = false)
@@ -820,6 +905,7 @@ class SetupWizardTest {
         assertEquals("tok-joined", r.vm.takeCollectedSession()?.accessToken)
     }
 
+    // csd-case: CSD-147 join=refused @CSD-083(mode=agent)
     @Test
     fun aJoinThatEndsUnapprovedIsRefusedAndRetryable() = runBlocking {
         val r = rig(hasAgent = false)

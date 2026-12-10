@@ -53,7 +53,7 @@ class SetupPrivacyTest {
 
     @Test
     fun theLiveBodyIsReadAsServed() {
-        // csd-case: CSD-148 options=ok
+        // csd-case: CSD-083 options=ok
         val o = assertNotNull(options())
         val sh = assertNotNull(o.shaping)
         assertEquals("home", sh.nodeClass)

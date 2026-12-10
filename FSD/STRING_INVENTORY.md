@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6694 keys in 29 languages.**
+**6711 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5307 |
+| client | 5294 |
 | server | 378 |
 | agent | 216 |
-| unclaimed | 793 |
+| unclaimed | 823 |
 
 ## Held in the app
 
@@ -30,12 +30,12 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-394 English strings sit under 1084 keys.
+394 English strings sit under 1077 keys.
 
-- **Same in every language:** 95 groups, 202 keys.
+- **Same in every language:** 90 groups, 190 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 285 groups, 851 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 14 groups, 31 keys.
+- **Short, and differ in at least one language:** 288 groups, 852 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 16 groups, 35 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 131 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -46,6 +46,8 @@ Sentences that differ, most languages first:
 |---|---|---|
 | This device has no owner yet. | 2 | 28 |
 | This isn't available on this device yet. | 3 | 28 |
+| Use a different account | 2 | 28 |
+| Signed in with {provider} | 2 | 28 |
 | Households aren't available on this device yet. | 2 | 27 |
 | Your age range is set. Protective defaults are active. | 2 | 25 |
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
@@ -72,8 +74,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `prompts` | 65 |
 | `operator` | 64 |
 | `commons_surface` | 58 |
+| `setup` | 57 |
 | `admin` | 56 |
-| `setup` | 45 |
 | `drive` | 37 |
 | `mesh_config` | 34 |
 | `network` | 34 |
@@ -86,8 +88,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `errors` | 20 |
 | `moderation` | 19 |
 | `membership` | 14 |
+| `add_device` | 11 |
 | `agent` | 11 |
-| `add_device` | 10 |
 | `community` | 10 |
 | `contacts` | 10 |
 | `notes` | 9 |
@@ -111,7 +113,24 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh_shape_file_too_large` | 1 |
 | `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
+| `onion_tier_unavailable_floor` | 1 |
+| `onion_tier_unavailable_liveness` | 1 |
+| `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
+| `setup_seat_must_relay` | 1 |
+| `setup_validation_age_required` | 1 |
+| `setup_validation_api_key_required` | 1 |
+| `setup_validation_fedid_label_generic` | 1 |
+| `setup_validation_fedid_label_required` | 1 |
+| `setup_validation_google_required` | 1 |
+| `setup_validation_minor_steward_required` | 1 |
+| `setup_validation_password_length` | 1 |
+| `setup_validation_password_mismatch` | 1 |
+| `setup_validation_password_required` | 1 |
+| `setup_validation_proxy_needs_token` | 1 |
+| `setup_validation_select_provider` | 1 |
 | `setup_validation_trace_consent_required` | 1 |
+| `setup_validation_username_required` | 1 |
+| `setup_validation_username_reserved` | 1 |
 | `write_author_has_no_wrap_target` | 1 |

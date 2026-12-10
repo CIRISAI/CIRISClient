@@ -182,7 +182,7 @@ fun SignInSheet(
  * Bound to [ai.ciris.mobile.shared.auth.SignInLock]: [state] is its state,
  * [onChange] asks it to turn on or off (off takes one sign-in, which the
  * caller opens). Where the setting is fixed it shows ON, cannot be changed,
- * and says why in one sentence. Tags: `switch_require_sign_in`,
+ * and says why in one sentence. Tags: `opt_require_sign_in` (value `true`/`false`),
  * `txt_require_sign_in_desc`.
  */
 @Composable
@@ -220,7 +220,7 @@ fun RequireSignInRow(state: SignInLockState, onChange: (Boolean) -> Unit, modifi
                     disabledUncheckedTrackColor = t.sunken,
                     disabledUncheckedBorderColor = t.hairline,
                 ),
-                modifier = Modifier.testableClickable("switch_require_sign_in", text = state.required.toString(), enabled = changeable) {
+                modifier = Modifier.testableClickable("opt_require_sign_in", text = state.required.toString(), enabled = changeable) {
                     if (changeable) onChange(!state.required)
                 },
             )

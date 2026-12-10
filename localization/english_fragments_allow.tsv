@@ -30,7 +30,6 @@ my	mobile.final_genesis_clock_note	System clock synchronized	literal timedatectl
 my	mobile.manage_nodes_add_by_url_note	identity pin	operator or ceremony term of art kept by drafter and a different-family judge in three passes
 my	mobile.manage_nodes_add_by_url_note	node code	operator or ceremony term of art kept by drafter and a different-family judge in three passes
 my	mobile.trust_root_layer_unchecked	vendor root pin	operator or ceremony term of art kept by drafter and a different-family judge in three passes
-my	mobile.trace_consent_decline_note	capacity score	kept by drafter and a different-family judge in three passes
 my	network.content.fetch.content_id_placeholder	hex digest	operator or ceremony term of art kept by drafter and a different-family judge in three passes
 my	operator.drill.no_root_walked	drill subject	operator or ceremony term of art kept by drafter and a different-family judge in three passes
 my	operator.source.node_state.unavailable	key standing	operator or ceremony term of art kept by drafter and a different-family judge in three passes
@@ -96,18 +95,6 @@ ta	mobile.settings_data_management_desc	in traces	Tamil glossary: spoken Tamil f
 ta	mobile.settings_level_2_desc	basic attestation	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
 ta	mobile.settings_level_2_desc	standard verification	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
 ta	mobile.settings_level_5_desc	full chain verification	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_alignment_desc	AI alignment research	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_alignment_desc	anonymous reasoning traces	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_alignment_desc	alignment patterns	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_free_desc	web search	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_google_desc	protecting providers	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_google_desc	web search	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_nav_weather_desc	free public APIs	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_nav_weather_desc	based tools	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_nav_weather_desc	usage policies	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_nav_weather_desc	contact email	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_oauth_desc	random password	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
-ta	mobile.setup_register_desc	custody keys	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
 ta	mobile.skill_req_env_hint	secret values	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
 ta	mobile.system_processor_note	cognitive states	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
 ta	mobile.system_processor_note	main processor	Tamil glossary: spoken Tamil for UI with established English technical loanwords; kept by drafter and judge in three passes; Eric ruled 2026-11-09 to keep it as is
@@ -142,9 +129,6 @@ my	mobile.accord_key_label_label	key label	Burmese bundle keeps this technical t
 my	mobile.accord_key_label_needed	key label	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
 my	mobile.delegations_never_delegated	accord halt	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
 my	mobile.identity_portable_desc	federation identity	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
-my	mobile.setup_step_mint_refused	federation identity	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
-my	mobile.setup_step_mint_failed	federation identity	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
-my	mobile.setup_step_mint_not_served	federation identity	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
 my	mobile.anchor_reason_profile_contested	identity chain	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
 my	mobile.files_policy_builtin	render policy	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06
 my	network_ops.reader.read_needs_subject	subject key id	Burmese bundle keeps this technical term in Latin script, as its shipped corpus does for node and device; kept by the drafter and a different-family judge in two passes on 2026-12-06

@@ -2,8 +2,8 @@
 
 **CSD**: CSD-088 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.4) · **Origin**: steward 2026-11-04, "make sure the first run wizard choices are clear - with benefit and downside"
 **Spec**: CIRISEdge `FSD/PRIVACY_MODES.md` (locked at 0f3a33da; not yet on its main)
-**Pairs with**: CSD-148 (the PRIVACY step), CSD-082 and CSD-083 (the with-AI and without-AI passes, which keep their own exits), CSD-147 (the chain after the last step, which sends what PRIVACY could not), CSD-093 (add this device), CSD-032 (changing a choice later), CSD-095 (held changes)
-**Flow**: the PRIVACY step's flow is CSD-148's (`testing/flows/drafts/csd-148-setup-privacy.yaml`). The server half is built on 0.6 (`GET` and `POST /v1/setup/options`, §3.1, measured 2026-12-05); this card cites the route contract and CSD-148 draws it
+**Pairs with**: CSD-083 (the first-run wizard: You, Secure, Private, Your agent; it folds in the retired CSD-082 and CSD-148), CSD-147 (Review and apply, the one place first run writes), CSD-093 (add this device), CSD-032 (changing a choice later), CSD-095 (held changes)
+**Flow**: the card-driven first run (`python3 -m testing.gate.first_run`, CSD-083 and CSD-147). The server half is built on 0.6 (`GET` and `POST /v1/setup/options`, §3.1, measured 2026-12-05); this card cites the route contract and CSD-083's Private step draws it
 
 ```yaml csd:stage
 stage: sketched
@@ -43,13 +43,17 @@ exit: "As the pass: Login for CSD-082 and CSD-083; the claimed session for CSD-0
 
 ### 2.1 The order
 
-| Path | Steps |
-|---|---|
-| New identity, with AI | `YOU → JOIN_FEDERATION → PRIVACY → AI → COMPLETE` |
-| New identity, without AI | `YOU → JOIN_FEDERATION → PRIVACY → COMPLETE` |
-| Add this device | `YOU (existing) → the join → PRIVACY after the join` |
+Rebuilt for CIRISClient#384 (2026-12-10); the screens are CSD-083's and CSD-147's.
 
-The step rail counts only the steps this path will show.
+| Build | Steps |
+|---|---|
+| Can run an agent | You · Secure · Private · Your agent · Review and apply |
+| Node client | You · Secure · Private · Review and apply |
+
+Adding this device to a CIRIS ID the person has is a link on You ("Already use CIRIS on another
+device?", CSD-093's section); the rest of the steps follow, and Apply sends the join. The bar counts
+only the steps present. The rows below still name the old wizard's tags where they say where a
+choice was drawn; CSD-083 §2 says where each one is now.
 
 ### 2.2 Every choice
 
@@ -74,9 +78,9 @@ meaning, not the final string.
 | PRIVACY | Everything on (position `off`) | The node's `shaping.default_position` where that is `off`: observed on a `home` node 2026-12-05. A phone's two networks default alike (§3.1) | Messages go out as you write them: nothing is added to how long one takes | A watcher can see when you are active | Yes |
 | PRIVACY | Hide when I talk (`offering`) | The node's `default_position` where that is `offering`: the serve-seat class, read from the server's doc (FSD/SERVER_0_6_SETUP_API.md §1 at e06b8e71), not observed | A watcher can't see when or how much you send to people who also chose this | Each message waits about {latency} (`mean_latency_ms`), at about {speed} (`bytes_per_s`). Uses about {data} a month each way (`monthly_cover_bytes_each_way`) whether you send or not. Calls and files can still be seen. The figures are the row of the node's class for THIS device | Yes |
 | PRIVACY | Always hide when I talk (`shaped_only`) | Selectable: the node accepts all three positions and serves no availability member (answered, CIRISServer ebed33ab) | No call or file shows a watcher what you are doing | The same wait and data as the line above. No calls or streams. Files by `files_max_bytes.shaped_only`: 0 reads "Files can't be sent or received in this mode.", N reads "Only files up to {limit} can be sent or received.", null says nothing. People who didn't choose this can't be reached | Yes |
-| PRIVACY | Help others connect | On, from `relay.default` at the chosen position (CC ruling 2026-11-30: relay is independent of the privacy option; on at every position, observed). Absent with anonymous, and for a minor or an undeclared age. A serve seat (`relay.is_fact`): a fact line, no control. A phone (`relay.phone_wifi_charging_only`): the line says Wi-Fi while charging; the override is not built (CSD-148 gap `phone-device-state-not-reported`) | Others can reach people through you. With announce on it carries for everyone; with announce off for your contacts only (`relay.reach`, both served: the screen draws the one for the announce answer, never infers it) | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic (`relay.carries.shaped_only`): no unhidden traffic, no calls, and files only up to the limit above. Off: "You can connect through others, but others can't connect through you." | Yes |
+| PRIVACY | Help others connect | On, from `relay.default` at the chosen position (CC ruling 2026-11-30: relay is independent of the privacy option; on at every position, observed). Absent with anonymous, and for a minor or an undeclared age. A serve seat (`relay.is_fact`): a fact line, no control. A phone (`relay.phone_wifi_charging_only`): the line says Wi-Fi while charging; the override is not built (CSD-083 gap `phone-device-state-not-reported`) | Others can reach people through you. With announce on it carries for everyone; with announce off for your contacts only (`relay.reach`, both served: the screen draws the one for the announce answer, never infers it) | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic (`relay.carries.shaped_only`): no unhidden traffic, no calls, and files only up to the limit above. Off: "You can connect through others, but others can't connect through you." | Yes |
 | PRIVACY | Anonymous identity | Not chosen; shown and selectable (§2.2.1). Absent for a minor, an undeclared age, add-device, an existing install, a remote client and a serve seat | Nobody can tell which device is yours | You can only choose this when you first set up a device, and it can't be undone. Needs a device that has not joined the network (`setup_anonymous_requires_unannounced`). Until the network is large enough the node refuses it by name (`onion_tier_unavailable_floor`) and the screen says so with the per-layer counts it serves (§2.2.1) | No |
-| PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Not built (CSD-148 gap `phone-networks-not-drawn`). Today a phone draws the three positions once, sends the one position (the node accepts a single position for both networks, §3.1), and states the mobile-data row of the table beside it | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved. Today one choice covers both, with the mobile-data cost stated | Yes |
+| PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Not built (CSD-083 gap `phone-networks-not-drawn`). Today a phone draws the three positions once, sends the one position (the node accepts a single position for both networks, §3.1), and states the mobile-data row of the table beside it | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved. Today one choice covers both, with the mobile-data cost stated | Yes |
 | PRIVACY, phone | "Always hide when I talk", once offered | One setting for the device: both networks on, no network controls | Hidden on every network, so "always" stays true | The option states the mobile data figures | Yes; leaving it for rung 2 keeps both on until changed |
 | AI | Agent template (`btn_setup_advanced`) | Ally | As CSD-082 | Chosen once, at setup | No |
 | AI | Free AI (`btn_use_free_ai`), or provider and model | As CSD-082 | As CSD-082 | As CSD-082 | Yes, CSD-021 |
@@ -241,9 +245,10 @@ would take when its flow is written; nothing is renamed now.
 
 ### 2.5 The PRIVACY step
 
-The step is its own card, **CSD-148** (flow `setup_privacy`): its CSD/5 model, its flow, its QA
-plan and its code gaps are there. This card keeps the order of the whole first run, every choice's
-benefit and cost (§2.2) and the route contract the step reads and writes (§3.1), which CSD-148 cites.
+The step is **Private**, step 3 of CSD-083 (CSD-148, which modelled it as its own card, is retired):
+its model and its code gaps are there, and Apply sends what it holds (CSD-147). This card keeps the
+order of the whole first run, every choice's benefit and cost (§2.2) and the route contract the
+step reads and writes (§3.1).
 
 ## 3. Contracts (who)
 
@@ -428,9 +433,9 @@ In this tree the client reads none of the V4 members (gap `self-node-code`, §6.
 0. **An upgraded home:** on a first run, the client reads `prior_mesh` from the
    node. If it is there, §2.3's screen shows first, and its button continues to the
    first-run route. Any failure reading it shows nothing extra.
-1. **PRIVACY** is CSD-148's flow (§4 there): it reads `GET /v1/setup/options` when it opens, draws the node's own
-   figures, writes `POST /v1/setup/options` once on Next, and never holds Next up. What it could not send reaches
-   CSD-147. On add-this-device it comes after the join (§2.1) with `adult` false.
+1. **Private** is CSD-083's step: the wizard reads `GET /v1/setup/options` when it opens and draws the node's own
+   choices under Advanced; nothing is written until Apply, which sends `POST /v1/setup/options` once (CSD-147).
+   On add-this-device it is the same step, with `adult` false.
 
 **Existing installs never see this step.** Nothing flips on upgrade. An operator
 notice states the cost and the choice. The canonical stays off until measured, on
@@ -443,7 +448,7 @@ upgraded to 0.6, the first run shows `screen_mesh_upgraded`, and
 `btn_mesh_upgraded_continue` reaches Login. On a new 0.6 home, the first run goes
 straight to Login. `PriorMeshTest` covers the parse.
 
-The PRIVACY step's QA plan and unit tests are CSD-148's. What was observed on a node and what was read from server source is §3.1.1.
+The Private step's unit tests are `SetupPrivacyTest` and `SetupWizardTest`. What was observed on a node and what was read from server source is §3.1.1.
 
 ## 6. Delta — card vs API vs CC
 

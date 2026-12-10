@@ -40,7 +40,7 @@ internal fun ReviewStep(s: SetupUiState, env: SetupEnv) {
 @Composable
 private fun Review(s: SetupUiState, env: SetupEnv) {
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_REVIEW,
         eyebrow = localizedString("mobile.setup_review_eyebrow"),
         title = localizedString("mobile.setup_review_title"),
         lead = localizedString("mobile.setup_review_lead"),
@@ -167,7 +167,7 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
     }
     val finished = a.phase == ApplyPhase.FINISHED
     SetupStep(
-        s = s, env = env,
+        s = s, env = env, tag = SetupTags.STEP_REVIEW,
         eyebrow = localizedString("mobile.setup_review_eyebrow"),
         title = localizedString(
             when {

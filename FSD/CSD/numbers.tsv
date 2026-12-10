@@ -1,6 +1,7 @@
 number	status	title	source	note
 001	retired	Delegation (read-only preamble)	CSD-055 §6	Folded into CSD-055 on 2026-09-27; the canonical CSD-001 is CIRISAgent's.
 034	retired	Network map	CSD-046	Folded into CSD-046: the map called the same routes and drew the same peer set. A geo map is a new card with a new route.
+082	retired	Setup, the with-AI pass	CSD-083	Folded into CSD-083 on 2026-12-10: the first-run screens are one screen now, and whether Your agent is present is the `mode` context.
 096	reserved	Session claims: one handler per exchange	CIRISServer#802	server catalogue-v1 placeholder moved off 095; no client card yet
 111	reserved	Steward shutdown dialogue	#179	agent / decisions
 112	reserved	Identity record and drift review	#179	agent / rules
@@ -14,4 +15,5 @@ number	status	title	source	note
 127	reserved	First contact, and leaving a root	#179	global-commons
 128	reserved	The protected reporter channel	#179	local-community / safety
 129	reserved	Drill, halt, announce: end to end	CIRISServer FSD/CONSTITUTIONAL_HALT.md	used by the server's CSD/4 catalogue (T8, T19; packaging/csd4/requirements.yaml); no client card yet
+148	retired	Setup, the privacy step	CSD-083	Folded into CSD-083 on 2026-12-10: Private is one step of the wizard, its read is made when the wizard opens, and its tags are the wizard surface.
 900-999	test	Test fixtures	testing/	Used by testing/test_flows.py and test_flow_fixtures.py; never a real card.

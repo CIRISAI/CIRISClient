@@ -55,6 +55,10 @@ object SetupTags {
     const val CONTACT = "input_setup_you_contact"
     const val SIGNED_IN = "txt_setup_you_signed_in"
     const val SIGNIN_ERROR = "txt_setup_you_signin_error"
+    /** The line Next draws beside an answer the parts do not mark themselves (a Choice or Field draws its own `__error`). */
+    const val SIGNIN_MISSING = "txt_setup_you_signin_missing"
+    const val STEWARD_MISSING = "txt_setup_you_steward_missing"
+    const val CONTACT_MISSING = "txt_setup_you_contact_missing"
 
     // Secure
     const val REQUIRE_SIGNIN = "opt_setup_secure_signin"
@@ -85,11 +89,15 @@ object SetupTags {
     const val ADAPTERS = "chip_setup_agent_adapters"
 
     /** Traces and scoring, on the agent step or (no agent) under Private's Advanced. */
-    fun traces(onAgent: Boolean) = if (onAgent) "opt_setup_agent_traces" else "opt_setup_private_traces"
-    fun scored(onAgent: Boolean) = if (onAgent) "opt_setup_agent_scored" else "opt_setup_private_scored"
+    const val AGENT_TRACES = "opt_setup_agent_traces"
+    const val PRIVATE_TRACES = "opt_setup_private_traces"
+    const val AGENT_SCORED = "opt_setup_agent_scored"
+    const val PRIVATE_SCORED = "opt_setup_private_scored"
+    fun traces(onAgent: Boolean) = if (onAgent) AGENT_TRACES else PRIVATE_TRACES
+    fun scored(onAgent: Boolean) = if (onAgent) AGENT_SCORED else PRIVATE_SCORED
 
     // Review and apply
-    const val REVIEW = "row_setup_review"
+    const val REVIEW = "row_setup_review_answer"
     const val APPLY = "row_setup_apply"
     const val BACKEND = "opt_setup_review_backend"
     const val SECOND_FACTOR = "opt_setup_review_second_factor"
@@ -166,6 +174,8 @@ internal class SetupEnv(
 internal fun SetupStep(
     s: SetupUiState,
     env: SetupEnv,
+    /** The step's own tag, one of [SetupTags]' `STEP_*` (each step file passes its constant, so the tag scan reads it). */
+    tag: String,
     title: String,
     eyebrow: String,
     lead: String?,
@@ -178,7 +188,7 @@ internal fun SetupStep(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     StepFlow(
-        tag = SetupTags.step(s.step),
+        tag = tag,
         steps = s.steps.map { it.key },
         current = s.step.key,
         title = title,
