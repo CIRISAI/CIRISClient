@@ -144,3 +144,34 @@ def test_the_engine_s_limits_fit_inside_the_leg_step(job):
     for kind, lim in pl.LIMITS_S.items():
         assert (lim["boot"] + lim["install"]) / 60 + capped.CAP_MINUTES + lim[pl.TEARDOWN] / 60 \
             <= leg["timeout-minutes"], kind
+
+
+# ── the agent's five-platform modular QA, as a caller ────────────────────────
+
+AGENT = ROOT / "examples" / "agent"
+
+
+def test_the_agent_s_modular_caller_uses_the_platform_job_with_known_inputs(text):
+    wf = load(text)
+    doc = load((AGENT / "five-platform-modular-caller.yml").read_text(encoding="utf-8"))
+    (job,) = doc["jobs"].values()
+    assert job["uses"] == "CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1"
+    assert set(job["with"]) <= set(wf["on"]["workflow_call"]["inputs"])
+    assert set(job["secrets"]) <= set(wf["on"]["workflow_call"]["secrets"]) and job["permissions"] == {"contents": "read"}
+    assert (job["with"]["mode"], job["with"]["target"]) == ("suite", "${{ inputs.modules }}")
+    raw = (AGENT / "five-platform-modular-caller.yml").read_text(encoding="utf-8")
+    for method in (*pl.STEPS, pl.TEARDOWN):
+        assert re.search(rf"^#\s+{method}\(leg, t\)", raw, re.M), f"the caller does not say what {method} must do"
+
+
+def test_the_agent_s_spec_and_declaration_are_ones_the_engine_takes():
+    from ciris_harness import run_spec
+    spec = run_spec.load(AGENT / "five_platform_modular.yaml")
+    for p in pl.PLATFORMS:
+        suites = pl.platform_suites(spec, p)
+        assert list(suites) == ["setup", "modular"] and suites["modular"]["needs"] == ["setup"]
+    argv = pl.expand(spec["suites"]["modular"]["cmd"], {"python": "py", "target": "auth agent", "evidence": "e",
+                                                         "incidents_log": "i.log"})
+    assert argv[3:5] == ["auth", "agent"]
+    decl = pl.load_declaration(AGENT / "legs" / "harness_legs.yaml")
+    assert set(decl["legs"]) == set(pl.PLATFORMS)

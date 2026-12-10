@@ -8,5 +8,6 @@
   "cards": "tools/qa_runner/cards",
   "registry": "tools/qa_runner/cards/ui_primitives.json",
   "card_model": "tools/qa_runner/cards/check_csd5.py",
-  "destinations": "tools/qa_runner/csd5/adapter_destinations.yaml"
+  "destinations": "tools/qa_runner/csd5/adapter_destinations.yaml",
+  "platform_legs": "tools/qa_runner/harness_legs.yaml"
 }
