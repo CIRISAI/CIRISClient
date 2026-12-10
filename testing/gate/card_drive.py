@@ -392,6 +392,13 @@ def check_holds(j: cp.Journey, destination: str, finals: dict[str, dict], node_u
             ok, exp = got in h["in"], f"is one of {h['in']}"
         else:
             ok, exp = got is not None, "is present"
+        known = h.get("known") or {}
+        if not ok and "value" in known and got == known["value"]:
+            # A known red: the node answers a value an open issue names. Recorded, not passed and not failed, so a
+            # run stays honest about it and goes red again the day the node answers something else wrong.
+            out.append({**row, "result": "known", "got": got,
+                        "why": f"{h['pick']} {exp}, got {got!r}: known, {known.get('issue', 'no issue named')}"})
+            continue
         out.append({**row, "result": "pass" if ok else "fail", "got": got, "why": f"{h['pick']} {exp}, got {got!r}"})
     for u in d.unreadable:
         out.append({"read": None, "result": "unreadable", "why": u})

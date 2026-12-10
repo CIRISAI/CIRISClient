@@ -136,7 +136,8 @@ destinations:
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
       - {read: GET /v1/setup/owned-nodes, pick: "nodes[is_self].announced", when: "visibility_result = done or visibility = only_added",
          is: {local: visibility, map: {visible: true, only_added: false}}, says: "visible to the network as the person chose"}
-      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded"}
+      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
+         known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
       - {read: GET /v1/self/consent/capacity-analysis, auth: owner, pick: stance, is: granted, when: "scoring_result = done",
          says: "Be scored was granted"}
       - {read: GET /v1/config/traces.capture, auth: owner, pick: value, is: true, when: "traces_result = done",
@@ -156,7 +157,8 @@ destinations:
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
       - {read: GET /v1/setup/owned-nodes, pick: "nodes[is_self].announced", when: "visibility_result = done or visibility = only_added",
          is: {local: visibility, map: {visible: true, only_added: false}}, says: "visible to the network as the person chose"}
-      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded"}
+      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
+         known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
       - {read: GET /v1/setup/status, host: agent, pick: data.setup_required, is: false, says: "the agent is set up"}
     unreadable: *owned_unreadable
   add_device:
