@@ -190,7 +190,7 @@ def test_the_deadline_tears_the_leg_down(tmp_path):
 
 @pytest.mark.parametrize("req, want", [
     (pl.Request(mode="cover", target="new_id"), "mode `cover` on a platform leg is not wired"),
-    (pl.Request(mode="run", target="new_id", model="openrouter:qwen/x"), "a with-AI leg needs the agent"),
+    (pl.Request(mode="run", target="new_id", model="openrouter:qwen/x"), "a with-AI first run needs the agent"),
     (pl.Request(mode="run", target=""), "needs `target`"),
     (pl.Request(mode="suite"), "declares no suite for this leg"),
 ])
@@ -367,3 +367,26 @@ def test_the_engine_never_waits_on_an_abandoned_thread(tmp_path):
     before = threading.active_count()
     outcome, _ = pl.bounded(lambda: time.sleep(2), 0.1)
     assert outcome == "timeout" and threading.active_count() >= before
+
+
+def test_a_suite_runs_only_when_what_it_needs_passed_and_a_word_list_is_one_argument_each(tmp_path):
+    spec = {"suites": {"setup": {"legs": "all", "cmd": "{python} -m tools.qa_runner.modules.web_ui desktop-setup "
+                                                      "--model {model}"},
+                       "modular": {"legs": "all", "needs": ["setup"],
+                                   "cmd": "{python} -m tools.qa_runner {target*} --no-auto-start"}}}
+    suites = pl.platform_suites(spec, "linux")
+    cmd = FakeCommand()
+    _, doc = _run(tmp_path, FakeHost(), pl.Request(mode="suite", target="auth agent system", model="openrouter:q/x",
+                                                   suites=suites), command=cmd)
+    assert doc["verdict"] == "pass", doc["failure"]
+    setup, modular = cmd.argvs
+    assert setup[-2:] == ["--model", "openrouter:q/x"]
+    assert modular[3:6] == ["auth", "agent", "system"] and modular[-1] == "--no-auto-start"
+    cmd = FakeCommand({"desktop-setup": 1})
+    _, doc = _run(tmp_path, FakeHost(), pl.Request(mode="suite", target="auth", suites=suites), command=cmd)
+    assert len(cmd.argvs) == 1 and doc["mode"][1]["detail"] == "not run: it needs ['setup'], which did not pass"
+    with pytest.raises(pl.DeclarationError, match="needs lists suites declared before it"):
+        pl.platform_suites({"suites": {"a": {"legs": "all", "cmd": "x", "needs": ["b"]},
+                                       "b": {"legs": "all", "cmd": "y"}}}, "linux")
+    with pytest.raises(pl.DeclarationError, match=r"names \{modules\*\}"):
+        pl.expand("x {modules*}", {})

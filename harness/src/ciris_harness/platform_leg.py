@@ -38,9 +38,11 @@ THE MODE, after `entry`. `run`: the engine's own first run to the destination `t
 (`ciris-harness run <target> --test-url ...`, its record beside this one), then the consumer's declared suites.
 `suite`: the suites only. A suite is the run spec's `suites.<name>` with `legs: all` or a list of platforms; its
 `cmd` is an argv (never a shell line) whose `{placeholders}` are this leg's: `{python}`, `{platform}`, `{kind}`,
-`{test_url}`, `{node_url}`, `{work}`, `{evidence}`, `{records}`, `{target}`, plus whatever the host put in
-`leg.vars`. Exit 0 is pass, anything else fail, its limit a TIMEOUT. Any other mode, or a model other than `mock`
-(the with-AI legs need the agent installed: the `ai` job), is `unimplemented` by name, never a pass.
+`{test_url}`, `{node_url}`, `{work}`, `{evidence}`, `{records}`, `{target}`, `{model}`, plus whatever the host put
+in `leg.vars`; a token that is exactly `{name*}` becomes the value's words, one argument each (a module list).
+`needs: [<suite>]` runs a suite only when those passed. Exit 0 is pass, anything else fail, its limit a TIMEOUT.
+Any other mode is `unimplemented` by name, never a pass, and so is `run` with a model other than `mock`: the
+engine's card first run drives the node-only wizard, and the with-AI one needs the agent installed (the `ai` job).
 
 THE RECORD is written after every step, so a leg killed mid-step (the job's limit, a lost runner) still leaves a
 record that names the step it was in, as an `error`. The board line is one line a reader scans five of.
@@ -113,7 +115,7 @@ LEG_MODES = ("run", "suite")
 DECLARATION_VERSION = 1
 DECLARATION_KEYS = {"harness_legs", "java", "legs"}
 LEG_KEYS = {"build", "cwd", "why", "limits"}
-SUITE_KEYS = {"cmd", "legs", "report", "timeout_minutes", "says", "format", "redact"}
+SUITE_KEYS = {"cmd", "legs", "report", "timeout_minutes", "says", "format", "redact", "needs"}
 
 PASS, FAIL, TIMEOUT, UNIMPLEMENTED, ERROR = "pass", "fail", "timeout", "unimplemented", "error"
 #: A step's outcome as one of the four statuses: a timeout is the harness not getting an answer, an error.
@@ -278,6 +280,10 @@ def platform_suites(spec: Optional[dict], platform: str) -> dict:
             raise DeclarationError(f"suites.{name}.legs is `all` or a list of {list(PLATFORMS)}, not {legs!r}")
         if not isinstance(s.get("cmd"), str) or not s["cmd"].strip():
             raise DeclarationError(f"suites.{name}.cmd is a command line")
+        needs = s.get("needs") or []
+        known = list((spec or {}).get("suites") or {})
+        if not isinstance(needs, list) or not set(needs) <= set(known[:known.index(name)]):
+            raise DeclarationError(f"suites.{name}.needs lists suites declared before it, not {needs!r}")
         if legs == "all" or platform in legs:
             out[name] = s
     return out
@@ -318,6 +324,12 @@ def expand(cmd: str, values: dict) -> list:
     `{placeholders}` filled. A placeholder the leg does not provide is a DeclarationError naming it."""
     out = []
     for tok in shlex.split(cmd):
+        if tok.startswith("{") and tok.endswith("*}") and tok[1:-2].isidentifier():
+            if tok[1:-2] not in values:
+                raise DeclarationError(f"the command names {tok}, which this leg does not provide "
+                                       f"(it provides {sorted(values)})")
+            out.extend(str(values[tok[1:-2]]).split())
+            continue
         try:
             out.append(tok.format_map(values))
         except KeyError as e:
@@ -455,7 +467,7 @@ class LegRun:
         return {"python": sys.executable, "platform": self.leg.platform, "kind": self.leg.kind,
                 "test_url": self.leg.test_url, "node_url": self.leg.node_url, "work": str(self.leg.work),
                 "evidence": str(self.leg.evidence), "records": str(self.records), "target": self.req.target,
-                **{k: str(v) for k, v in self.leg.vars.items()}}
+                "model": self.req.model, **{k: str(v) for k, v in self.leg.vars.items()}}
 
     def _run(self, name: str, argv: list, limit: float, log: Path) -> dict:
         self.current = name
@@ -480,10 +492,11 @@ class LegRun:
                               "detail": f"mode `{r.mode}` on a platform leg is not wired; a leg runs "
                                         f"{list(LEG_MODES)}"})
             return
-        if r.model != "mock":
+        if r.mode == "run" and r.model != "mock":
             self.mode.append({"name": "model", "verdict": "unimplemented", "seconds": 0,
-                              "detail": f"model {r.model!r}: a with-AI leg needs the agent installed and the "
-                                        "wizard's AI step (the `ai` job, requirements §2.4 item 6), not in the engine"})
+                              "detail": f"model {r.model!r}: the card first run drives the node-only wizard; a "
+                                        "with-AI first run needs the agent installed and the wizard's AI step (the "
+                                        "`ai` job, requirements §2.4 item 6), not in the engine"})
             return
         if r.mode == "run":
             if not r.target:
@@ -508,7 +521,13 @@ class LegRun:
                                                 "is no session to run it in"})
                 return
         values = self._values()
+        passed: set = set()
         for name, s in r.suites.items():
+            unmet = [n for n in s.get("needs") or [] if n not in passed]
+            if unmet:
+                self.mode.append({"name": f"suite {name}", "verdict": "fail", "seconds": 0,
+                                  "detail": f"not run: it needs {unmet}, which did not pass"})
+                continue
             try:
                 argv = expand(s["cmd"], values)
             except DeclarationError as e:
@@ -524,6 +543,8 @@ class LegRun:
                     res["report"] = None
                     res["detail"] += f"; report: {e}"
             self.mode.append(res)
+            if res["verdict"] == "pass":
+                passed.add(name)
             self.write()
         if not r.suites and r.mode == "suite":
             self.mode.append({"name": "suites", "verdict": "error", "seconds": 0,
