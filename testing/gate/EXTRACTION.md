@@ -1,17 +1,23 @@
 # Lifting the card runner into CIRISHarness
 
-This is what moving the card-driven QA runner into its own repository, CIRISHarness, would take. Nothing has moved
-yet. The seams it depends on are in this tree and tested here; this file says what moves, what stays, and what each
-consumer would write.
+This is what moving the card-driven QA runner into its own repository, CIRISHarness, takes, and how far it has
+gone. The engine is now a package, `ciris-harness` (import name `ciris_harness`), laid out in `harness/` exactly as
+the CIRISHarness repository will be: `pyproject.toml`, `src/ciris_harness/`, `tests/`, `examples/`,
+`.github/workflows/harness.yml`, `README.md` and the AGPL `LICENSE` this repo carries. Lifting it is copying
+`harness/` to a new repository. This file says what moved, what stays, and what each consumer writes.
 
 The rule for the split (Eric): definitions stay with their owners. The cards, overlays and dials stay here, the
 adapter manifests in CIRISAgent, the topology catalogue in CIRISServer. The harness holds only the engine, pinned
 versions and dials.
 
-## 1. What moves: the engine
+## 1. What moved: the engine
 
-The list is `ENGINE_MODULES` in `testing/gate/harness_config.py`. That tuple is the future package and is the only
-list; this table explains it.
+The list is `ENGINE_MODULES` in `harness/src/ciris_harness/harness_config.py`, and the package is exactly that list
+(the layering tests fail otherwise). `harness/src/ciris_harness/` is the engine's only source here: each old name,
+`testing/gate/<module>.py`, is a shim that binds `testing.gate.<module>` to `ciris_harness.<module>` (the same module
+object, so a patch of one is a patch of the other) and defines nothing. `testing/__init__.py` puts `harness/src`
+first on the import path, so `python3 -m testing.gate.first_run`, the workflows and the tests run this tree's engine
+with nothing installed, and an older `ciris-harness` in the interpreter cannot stand in for it.
 
 | module | what it is |
 |---|---|
@@ -27,17 +33,25 @@ list; this table explains it.
 | `api_device` | an executor for a device that is a bare HTTP API, not an app |
 | `run_record` | the run record, digests, redaction, replay comparison |
 | `first_run` | the CLI (`plan`, `run`, `cover`, `chaos`, `dial`, `worker`, `relay`, `reach`, `replay`) and the five-platform entry `establish` |
+| `components` | every component (server, agent, client, edge) to one identity, lifted from `server_version.py` / `agent_version.py` (H2) |
+| `run_spec` | the versioned run spec (`harness_run: 1`), a dial extended; `devices[].display_name`, `stills` |
+| `capped` | the cap on the time a mesh is held, the mesh clock and watchdog, the identity TTL, the job literal (H18) |
+| `resolve`, `mesh`, `teardown`, `verdict` | the bodies of the reusable workflow's jobs (H3) |
+| `stills` | stills at named moments through the `Screen` seam, with a manifest beside the record (H20) |
 
-`testing/test_harness_layering.py` keeps this list liftable. It reads every import in these modules with `ast`,
+The console entry is `ciris-harness` (`python -m ciris_harness`): the card runner's commands, plus `resolve`,
+`components`, `mesh`, `teardown` and `verdict`.
+`testing/test_harness_layering.py` keeps the package liftable. It reads every import in the package with `ast`,
 including imports inside functions, and fails on anything that is not the standard library, PyYAML or another
-module on the list. It also fails on any use of `sys.path`. It was shown red with an import of `nav_map` planted in
-`card_drive.py` (`card_drive.py:444 imports testing.gate.nav_map, which is not an engine module`), and its own
-test plants six kinds of import (`test_a_planted_host_import_is_named`).
+module on the list, on a relative import and on any use of `sys.path`; it fails when the package and the list
+differ, and when a shim carries code of its own. Its plants: eight kinds of import, a shim with a `def`, a shim
+that does not bind itself. The package carries its own copy, `harness/tests/test_layering.py`, for when it stands
+alone.
 
-When the modules move, the only edit inside them is the package name: `from testing.gate import card_plan` becomes
-`from ciris_harness import card_plan` (`ENGINE_PACKAGE` in `harness_config`). Their tests go with them:
-`test_card_runner.py`, `test_case_proxy.py`, `test_case_proxy_queue.py`, `test_harness.py`,
-`test_harness_layering.py` and the fake app `card_fake_app.py`. Those tests plan from this repo's cards, so in
+The move's only edit inside the modules was the package name (`from testing.gate import card_plan` became
+`from ciris_harness import card_plan`). The package's own tests are in `harness/tests/` and need nothing of this
+repo. The tests that plan from this repo's cards stay here (`test_card_runner.py`, `test_case_proxy.py`,
+`test_case_proxy_queue.py`, `test_harness.py`, `test_harness_stills.py`, the fake app `card_fake_app.py`); in
 CIRISHarness they need a pinned copy of the cards as a fixture (section 5).
 
 ## 2. What stays here, and why
@@ -90,7 +104,7 @@ Each consumer commits `ciris-harness.json` at its root. This repo's:
 
 ```json
 {
-  "harness": 1,
+  "harness": 2,
   "host": "CIRISClient",
   "cards": "FSD/CSD",
   "registry": "packaging/csd5/ui_primitives.json",
@@ -104,21 +118,28 @@ Each consumer commits `ciris-harness.json` at its root. This repo's:
 }
 ```
 
-`host`, `cards`, `registry` and `card_model` are required. A member that a command needs but the manifest does not
-set fails by name (`this run needs the harness member destinations`). Each member is resolved from an argument
+In version 2 only `host` is required. `cards`, `registry` and `card_model` are needed only by a command that plans
+cards, which names every one missing (`this command plans cards and needs the harness members ...`), so the
+server, edge and RATCHET load a configuration without the client's cards. Version 2 adds flat path members:
+`runs`, `topologies`, `bindings`, `known_red`, `log_gate`, `baselines`, `strings`, `namespaces`, `transitions`,
+`formal`, `csd4_catalog`, `csd4_requirements`. Version 1 is still read exactly as before (the card members
+required, the version-2 members refused by name with "make it `harness: 2`"). A member that a command needs but
+the manifest does not set fails by name (`this run needs the harness member destinations`). Each member is resolved from an argument
 (`first_run --manifest/--cards/--destinations/--cases`), then the manifest, then `CIRIS_HARNESS_<MEMBER>`. Paths in
 the manifest are relative to the manifest's directory. The manifest is found from `--manifest`, then
 `$CIRIS_HARNESS_MANIFEST`, then the first `ciris-harness.json` in the working directory or one of its parents. Nothing
 is worked out from where the code sits. An unknown member, a member of the wrong type, a path that does not exist,
-or a `harness` version other than 1 fails loudly, naming the member.
+or a `harness` version other than 1 or 2 fails loudly, naming the member.
 
 ## 5. Pinning: how a consumer names the cards' commit
 
 The engine and the definitions are pinned separately, as RATCHET pins its cases and its engine:
 
-- **The engine by version.** A consumer pins `ciris-harness==X.Y.Z`, or a git URL at a commit until it is published.
-  `run_record` writes `git describe` of the tree the manifest sits in. Once the engine is a package it should also
-  write the package's own version (open question 5).
+- **The engine by version.** A consumer pins `ciris-harness==X.Y.Z`, or a git URL at a tag until it is published.
+  `run_record.engine_version` writes the installed distribution's version (`importlib.metadata`) when it is the
+  package that is running, else `git describe` of the tree the package sits in (as here, in-tree), else the
+  declared `__version__`, and says which; the consumer's `git describe` is written beside it. The reusable workflow
+  installs the version in its `HARNESS_VERSION`, which a test holds to `__version__`.
 - **The cards by commit, checked by digest.** A consumer that does not own the cards (the server, the agent,
   RATCHET) vendors them at a CIRISClient commit into a directory its manifest names. It records that commit next
   to them, for example in a `PIN` file, the way `packaging/csd5/PIN.tsv` pins the registry here. Every run record
@@ -217,15 +238,43 @@ Edge has no such binary today (open question 4).
    default first run. Not decided here.
 4. **Edge's provider** needs a one-process, N-node binary with an HTTP API per node. Is that edge's to build, or is
    the in-process layer only for edge's own Rust tests? For Edge to decide.
-5. **The harness version in a record** is `git describe` of the consumer's tree, which is right while the engine is
-   vendored here. A packaged engine should also record `importlib.metadata.version("ciris-harness")`.
+5. **The harness version in a record**: settled. The record names the engine from `importlib.metadata` (with a
+   `git describe` fallback) and the consumer by its `git describe` (section 5).
 6. **Bindings for API devices** are per-consumer JSON. The server's topology could generate them, and the cards could
    carry them (a `via:` already names the route; the `pick` path does not exist on a card). Whether `pick` belongs on
    the card is a CSD/5 question for CIRISConstitution, not for the harness.
 7. **Replay of a `dial run` and of `cover`** checks the plan but does not re-drive. Re-driving a dial needs the
    devices again (devices.json, workers), so `replay --test-url` drives only `run` and `chaos` records.
 
-## 8. What only a live run can show
+## 8. The reusable workflow, the cap and the components
+
+`harness/.github/workflows/harness.yml` is the one workflow a consumer calls (`workflow_call`, 23 inputs, four
+secrets named one by one) or runs by hand against any consumer (`workflow_dispatch`, the same plus `consumer`, 24
+of 25). Jobs: `resolve` (inputs, manifest, run spec, components and the cap, once), `gate` (the destinations check
+and the target's plan, when the consumer has cards), `mesh` and `platform` (the mesh-holding jobs), and `verdict`
+(`if: always()`, the worst of the four statuses, outputs `verdict`, `record`, `record_sha256`, `known_red`).
+`harness/examples/` holds the caller, manifest and run spec for this repo, the server, the agent and edge;
+`harness/tests/test_workflow.py` checks them all statically.
+
+**The cap is the time the mesh is held** (Eric, 2026-12-10). `duration_minutes` defaults to 20 and is clamped to 60
+(clamped and said so, never refused). The mesh clock starts when the first node starts, so builds, downloads and
+emulator or simulator bring-up do not count; a watchdog ends the mesh at the deadline and runs teardown; the record
+and the summary state the seconds held against the cap. `CIRIS_NODE_IDENTITY_TTL_S` is set in every node's
+environment from the mesh time left when it starts, plus teardown and a margin ((minutes + 15 + 10) x 60 s, floor
+600). The mesh-holding jobs' `timeout-minutes` is a separate literal, 120, bounding bring-up (45) + the cap (60) +
+teardown (15); a test holds the jobs to it. One mesh per repository: a per-repository, queued concurrency group at
+the workflow level (on a matrix job, a group would have the third pending leg cancel the second).
+
+**What runs, and what reports `unimplemented` by name.** Resolve, the gate and the verdict run. The `mesh` job needs
+the native provider (H7) and the `platform` job the platform lift (H11); until then each writes an `unimplemented`
+record naming the item, and the verdict is at best `unimplemented`. An input that asks for what the engine cannot
+do yet (attest, clips, faults, A/B, lanes, a topology, known red) is named `unimplemented` in `resolve`, as is an
+`edge:` rev (it needs the server built with a Cargo `[patch]`, H14). A display name (`devices[].display_name`) is
+validated and recorded, and `unimplemented` in the app until the client has a test-mode switch for it; the test
+label on the network is unchanged. This repo's five-platform workflow is not yet a caller
+(`harness/examples/client/harness-caller.yml` is what it becomes), because its legs need H11.
+
+## 9. What only a live run can show
 
 Everything above was proven against fakes: the fake app (`card_fake_app.py`), in-memory nodes and a local HTTP
 stub. None of it shows that a real node answers a binding's route with the shape the binding picks, that the five
