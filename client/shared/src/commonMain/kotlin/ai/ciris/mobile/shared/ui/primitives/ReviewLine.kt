@@ -77,6 +77,8 @@ sealed interface ApplyStatus {
     data object Working : ApplyStatus
     data object Done : ApplyStatus
     data class Failed(val reason: String) : ApplyStatus
+    /** Not done, on purpose or because the node does not take it yet; [reason] says which. Not a failure: no Try again. */
+    data class Skipped(val reason: String) : ApplyStatus
 
     /** The value `/tree` carries for the line and its flag. */
     val wire: String
@@ -85,6 +87,7 @@ sealed interface ApplyStatus {
             Working -> "pending"
             Done -> "done"
             is Failed -> "failed"
+            is Skipped -> "skipped"
         }
 }
 
@@ -94,7 +97,7 @@ sealed interface ApplyStatus {
  * word; a failure's reason under it and a "Try again" for that item alone.
  *
  * Tags, from [tag] and [key]: the line `tag.key` and the status
- * `tag__flag.key` (both valued `waiting` · `pending` · `done` · `failed`), and
+ * `tag__flag.key` (both valued `waiting` · `pending` · `done` · `failed` · `skipped`), and
  * Try again `tag__act.key`.
  */
 @Composable
@@ -113,12 +116,13 @@ fun ApplyLine(
         ApplyStatus.Working -> localizedString("mobile.files_act_working")
         ApplyStatus.Done -> localizedString("mobile.common_done")
         is ApplyStatus.Failed -> localizedString("status.failed")
+        is ApplyStatus.Skipped -> localizedString("mobile.apply_skipped")
     }
     Column(modifier.fillMaxWidth().testable("$tag.$key", status.wire).padding(vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 when (status) {
-                    ApplyStatus.Waiting -> Canvas(Modifier.size(14.dp)) {
+                    ApplyStatus.Waiting, is ApplyStatus.Skipped -> Canvas(Modifier.size(14.dp)) {
                         drawCircle(t.hairlineStrong, radius = size.minDimension / 2 - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
                     }
                     ApplyStatus.Working -> CircularProgressIndicator(color = t.brand, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
@@ -141,10 +145,13 @@ fun ApplyLine(
                     ApplyStatus.Done -> t.ok
                     is ApplyStatus.Failed -> t.danger
                     ApplyStatus.Working -> t.brand
-                    ApplyStatus.Waiting -> t.mute
+                    ApplyStatus.Waiting, is ApplyStatus.Skipped -> t.mute
                 },
                 modifier = Modifier.testable("${tag}__flag.$key", status.wire),
             )
+        }
+        if (status is ApplyStatus.Skipped) {
+            Text(status.reason, style = type.body, color = t.dim, modifier = Modifier.padding(start = 34.dp, top = 6.dp))
         }
         if (status is ApplyStatus.Failed) {
             Column(Modifier.padding(start = 34.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

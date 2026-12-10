@@ -1,0 +1,215 @@
+package ai.ciris.mobile.shared.ui.screens.setup
+
+import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.viewmodels.ApplyItem
+import ai.ciris.mobile.shared.viewmodels.ApplyPhase
+import ai.ciris.mobile.shared.viewmodels.ItemOutcome
+import ai.ciris.mobile.shared.viewmodels.SignInChoice
+import ai.ciris.mobile.shared.viewmodels.WizardStep
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * THE FIRST-RUN SCREENS, driven by tag through the headless scene the way `/click` and `/input` drive the
+ * app ([TestAutomation.triggerClick], [TestAutomation.requestTextInput]), over the real [SetupWizard] and a
+ * real view model whose node records every call.
+ */
+class SetupScreensTest {
+
+    @BeforeTest fun arm() { Dispatchers.setMain(Dispatchers.Unconfined); FirstRunKit.arm() }
+    @AfterTest fun disarm() { FirstRunKit.disarm(); Dispatchers.resetMain() }
+
+    private val seen get() = FirstRunKit.registered
+
+    private fun next(step: String) = "step_setup_${step}__next.$step"
+
+    private fun click(s: FirstRunKit.Scene, tag: String, frames: Int = 20) {
+        assertTrue(TestAutomation.triggerClick(tag), "no handler for $tag; registered: ${seen.keys.sorted()}")
+        s.frames(frames)
+    }
+
+    private fun type(s: FirstRunKit.Scene, tag: String, text: String) {
+        TestAutomation.requestTextInput(tag, text, clearFirst = true)
+        s.frames(10)
+    }
+
+    private fun inView(s: FirstRunKit.Scene, tag: String) {
+        val b = assertNotNull(seen[tag], "$tag is not on screen: ${seen.keys.sorted()}")
+        assertTrue(b.h > 0 && b.y >= 0 && b.y + b.h <= s.heightPx, "$tag is not in view: $b (window ${s.heightPx})")
+    }
+
+    @Test
+    fun one_phone_no_account_reaches_apply_without_scrolling_blind_and_nothing_is_written_before_apply() {
+        SetupRig(hasAgent = true).use { r ->
+            r.scene().use { s ->
+                s.frames(30)
+                assertNotNull(seen["step_setup_you.you"], "the wizard opens on step 1")
+                // The Play reviewer's path: Next with the age unanswered scrolls to it and marks it.
+                click(s, next("you"), 60)
+                assertEquals(WizardStep.YOU, r.vm.state.value.step, "Next with a missing answer stays")
+                inView(s, SetupTags.AGE)
+                inView(s, "${SetupTags.AGE}__error")
+                click(s, "${SetupTags.AGE}.adult")
+                assertNull(seen["${SetupTags.AGE}__error"], "answering clears the mark")
+
+                // Sign in with the provider: held, and the name comes from it, editable.
+                click(s, SetupTags.PROVIDER_SIGNIN)
+                assertTrue(r.vm.state.value.changes.signIn is SignInChoice.Provider)
+                assertEquals("Ada Lovelace", seen[SetupTags.NAME]?.text)
+
+                click(s, next("you"))
+                assertNotNull(seen["step_setup_secure.secure"])
+                click(s, next("secure"))
+                assertNotNull(seen["step_setup_private.private"])
+                assertEquals("visible", seen[SetupTags.VISIBILITY]?.text, "visible is the default")
+                click(s, next("private"))
+                assertNotNull(seen["step_setup_agent.agent"])
+                click(s, next("agent"), 40)
+                inView(s, "${SetupTags.WANT}__error")
+                click(s, "${SetupTags.WANT}.no")
+                click(s, next("agent"))
+                assertNotNull(seen["step_setup_review.review"])
+                assertNotNull(seen["${SetupTags.REVIEW}.name"])
+
+                assertEquals(emptyList(), r.node.writes, "no write reaches the node before Apply")
+                assertTrue(r.options.writes.isEmpty(), "no privacy write before Apply")
+                assertEquals(listOf("status"), r.join.calls.distinct(), "the add-device path was only read, never sent")
+
+                click(s, next("review"), 60)
+                assertTrue(r.node.calls.contains("claim"), "Apply writes: ${r.node.calls}")
+            }
+        }
+    }
+
+    @Test
+    fun back_and_change_keep_every_answer() {
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            r.scene().use { s ->
+                s.frames(30)
+                click(s, "${SetupTags.AGE}.adult")
+                type(s, SetupTags.NAME, "Grace Hopper")
+                type(s, SetupTags.USERNAME, "grace")
+                type(s, SetupTags.PASSWORD, "correct-horse")
+                type(s, SetupTags.CONFIRM, "correct-horse")
+                click(s, next("you"))
+                click(s, "${SetupTags.REQUIRE_SIGNIN}.yes")
+                click(s, "step_setup_secure__back.secure")
+                assertEquals("Grace Hopper", seen[SetupTags.NAME]?.text)
+                assertEquals("grace", seen[SetupTags.USERNAME]?.text)
+                assertEquals("adult", seen[SetupTags.AGE]?.text)
+                click(s, next("you"))
+                assertEquals("yes", seen[SetupTags.REQUIRE_SIGNIN]?.text, "Back and Next keep the Secure answer")
+                click(s, next("secure"))
+                click(s, "${SetupTags.VISIBILITY}.only_added")
+                click(s, next("private"))
+                assertNotNull(seen["step_setup_review.review"])
+
+                // Change goes to the step that holds the answer, with the answer in place.
+                click(s, "${SetupTags.REVIEW}__act.visibility")
+                assertEquals("only_added", seen[SetupTags.VISIBILITY]?.text)
+                click(s, next("private"))
+                click(s, "${SetupTags.REVIEW}__act.name")
+                assertEquals("Grace Hopper", seen[SetupTags.NAME]?.text)
+                assertEquals(emptyList(), r.node.writes)
+            }
+        }
+    }
+
+    @Test
+    fun an_absent_step_is_not_counted_or_shown() {
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            assertEquals(listOf(WizardStep.YOU, WizardStep.SECURE, WizardStep.PRIVATE, WizardStep.REVIEW), r.vm.state.value.steps)
+            r.scene().use { s ->
+                s.frames(30)
+                click(s, "${SetupTags.AGE}.adult")
+                type(s, SetupTags.NAME, "Grace Hopper")
+                type(s, SetupTags.USERNAME, "grace")
+                type(s, SetupTags.PASSWORD, "correct-horse")
+                type(s, SetupTags.CONFIRM, "correct-horse")
+                click(s, next("you"))
+                click(s, next("secure"))
+                // Without an agent step the traces question lives under Private's Advanced.
+                click(s, SetupTags.PRIVATE_ADVANCED)
+                assertNotNull(seen[SetupTags.traces(onAgent = false)])
+                click(s, next("private"))
+                assertNotNull(seen["step_setup_review.review"], "Private leads straight to Review")
+                assertNull(seen["step_setup_agent.agent"])
+                assertEquals(4, r.vm.state.value.position)
+                assertEquals(4, r.vm.state.value.count)
+            }
+        }
+    }
+
+    @Test
+    fun a_local_login_is_not_offered_hosted_ai_and_is_told_why() {
+        SetupRig(hasAgent = true, nativeProvider = false).use { r ->
+            r.vm.useLocalSignIn()
+            r.vm.goTo(WizardStep.AGENT)
+            r.scene().use { s ->
+                s.frames(30)
+                click(s, "${SetupTags.WANT}.yes")
+                assertNotNull(seen[SetupTags.HOSTED_ABSENT])
+                assertNull(seen["${SetupTags.MODE}.hosted"], "hosted AI is absent, not greyed")
+                assertNotNull(seen["${SetupTags.LLM_PROVIDER}.openai"])
+            }
+        }
+    }
+
+    @Test
+    fun hardware_controls_are_only_on_review_and_only_when_ticked() {
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            r.scene().use { s ->
+                s.frames(20)
+                r.vm.goTo(WizardStep.SECURE); s.frames(20)
+                click(s, SetupTags.SECURE_ADVANCED)
+                assertNull(seen[SetupTags.BACKEND], "no hardware control on Secure")
+                r.vm.goTo(WizardStep.REVIEW); s.frames(20)
+                assertNull(seen[SetupTags.BACKEND], "not on Review while the box is unticked")
+                r.vm.goTo(WizardStep.SECURE); s.frames(20)
+                click(s, SetupTags.SECURE_ADVANCED) // Advanced is closed again on a return to the step
+                click(s, "${SetupTags.HARDWARE}.yes")
+                r.vm.goTo(WizardStep.REVIEW); s.frames(30)
+                assertNotNull(seen[SetupTags.BACKEND])
+            }
+        }
+    }
+
+    @Test
+    fun a_failed_apply_item_is_tried_again_alone() {
+        var announces = 0
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            r.node.announceAnswer = { if (++announces == 1) throw RuntimeException("no answer") }
+            r.vm.useLocalSignIn()
+            r.vm.setName("Grace Hopper")
+            r.vm.setAge(ai.ciris.mobile.shared.viewmodels.AgeAnswer.ADULT)
+            r.vm.edit { it.copy(signIn = SignInChoice.Local("grace", "correct-horse", "correct-horse")) }
+            r.vm.goTo(WizardStep.REVIEW)
+            r.scene().use { s ->
+                s.frames(30)
+                click(s, next("review"), 80)
+                val a = r.vm.state.value.apply
+                assertEquals(ApplyPhase.FINISHED, a.phase, "apply: $a")
+                assertTrue(a.outcome(ApplyItem.VISIBILITY) is ItemOutcome.Failed)
+                assertEquals("failed", seen["${SetupTags.APPLY}.visibility"]?.text)
+                assertEquals(0, r.finishedCalls, "with an item not done, the app waits for the person")
+                val claims = r.node.calls.count { it == "claim" }
+                click(s, "${SetupTags.APPLY}__act.visibility", 60)
+                assertEquals(2, announces, "only that item is sent again")
+                assertEquals(claims, r.node.calls.count { it == "claim" }, "nothing that landed is redone")
+                assertEquals("done", seen["${SetupTags.APPLY}.visibility"]?.text)
+                s.frames(20)
+                assertEquals(1, r.finishedCalls, "once every item is done, the app opens on that answer")
+                assertNotNull(r.finished, "with the owner session Apply obtained")
+            }
+        }
+    }
+}
