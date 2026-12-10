@@ -46,6 +46,7 @@ import argparse
 import asyncio
 import re
 import json
+import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -340,6 +341,15 @@ def sign_in(drv, username: str, password: str, llm: Any = None) -> str:
     screen = drv.screen()
     if screen not in SIGNED_OUT:
         return screen
+    if os.environ.get("CIRIS_FIRST_RUN") == "card":
+        # The card-driven first run (testing/gate/first_run.py): the wizard and the completion chain driven from
+        # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition, in place of
+        # session_fixture.run_setup and setup_outcomes. Raises SessionUnavailable like the fixture.
+        from testing.gate import first_run  # noqa: PLC0415
+        first_run.establish(drv, username, password, llm=llm)
+        if drv.screen() not in SIGNED_OUT:
+            return drv.screen()
+        return session_fixture.log_in(drv, username, password)
     session_fixture.run_setup(drv, username, password, llm=llm)
     if llm is not None:
         # CONFIGURED, THE BRAIN IS THE AGENT. Before the wizard ClientMode

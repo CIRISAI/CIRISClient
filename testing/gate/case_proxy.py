@@ -27,8 +27,21 @@ THE CONTROL ENDPOINT is a second listener, on 127.0.0.1 only, on its own port
 
     GET  /health            {"ok": true, "upstream": ..., "armed": <case id or null>}
     POST /arm               {"id", "verb", "path", "answer": {...}, "times": n|null}
-    POST /disarm            -> what was armed and what it answered
+    POST /queue             {"id", "steps": [{"verb", "path", "answer", "times": n (default 1), "after": k}, ...]}
+    POST /disarm            -> what was armed (or queued) and what it answered
     GET  /seen              every request since the last arm (or since start)
+
+A QUEUE is an ordered schedule of armed answers, for a path that carries more than one: "the third write gets no
+answer, then the read after it says owned" is
+
+    [{"verb": "POST", "path": "/v1/setup/claim-remote", "after": 2, "answer": {"kind": "drop"}},
+     {"verb": "GET",  "path": "/v1/setup/owned-nodes", "answer": {"kind": "status", "status": 200, "body": {...}}}]
+
+Only the HEAD of the queue is armed. `after: k` lets the first k requests that match it through to the node; the
+next `times` matching requests get its answer, and then the next entry becomes the head. A request that does not
+match the head passes through, so an entry never fires before the one in front of it. A single `/arm` and a queue
+are one or the other: arming replaces a queue, queueing replaces an arm, and `/disarm` clears both. `/seen` and
+`/health` carry `queue: {"at": i, "of": n}` while a queue is set.
 
 Stdlib only. The proxy holds no credentials and logs no header values: `seen`
 records the verb, the path WITHOUT its query, and what was done with it.
@@ -100,6 +113,8 @@ class Armed:
     times: int | None = None      # None: every matching request while armed
     hits: int = 0
     rx: re.Pattern = field(default=None, repr=False)  # type: ignore[assignment]
+    after: int = 0                # matching requests let through before this one answers (a queue entry)
+    passed: int = 0
 
     @classmethod
     def of(cls, d: dict) -> "Armed":
@@ -112,8 +127,11 @@ class Armed:
         times = d.get("times")
         if times is not None and (not isinstance(times, int) or times < 1):
             raise ArmError("arm: `times` is a positive integer or null")
+        after = d.get("after", 0)
+        if not isinstance(after, int) or after < 0:
+            raise ArmError("arm: `after` is a non-negative integer")
         return cls(id=str(d["id"]), verb=verb, path=str(d["path"]), answer=Answer.of(d["answer"]),
-                   times=times, rx=path_regex(str(d["path"])))
+                   times=times, rx=path_regex(str(d["path"])), after=after)
 
     def matches(self, verb: str, path: str) -> bool:
         return verb == self.verb and self.rx.fullmatch(path) is not None and (self.times is None or self.hits < self.times)
@@ -130,6 +148,9 @@ class CaseState:
         self.host, self.port = u.hostname, u.port
         self.lock = threading.Lock()
         self.armed: Armed | None = None
+        self.queue: list[Armed] = []
+        self.queue_id: str | None = None
+        self.at = 0
         self.seen: list[dict] = []
         self.last: dict | None = None
 
@@ -137,17 +158,56 @@ class CaseState:
         a = Armed.of(d)
         with self.lock:
             self.armed, self.seen = a, []
+            self.queue, self.queue_id, self.at = [], None, 0
         return {"armed": a.id, "verb": a.verb, "path": a.path, "answer": a.answer.kind}
+
+    def enqueue(self, d: dict) -> dict:
+        """An ordered schedule of armed answers (see the module docstring)."""
+        if not isinstance(d, dict) or "id" not in d or not isinstance(d.get("steps"), list) or not d["steps"]:
+            raise ArmError("queue: `id` and a non-empty `steps` list are needed")
+        steps = []
+        for i, st in enumerate(d["steps"]):
+            if not isinstance(st, dict):
+                raise ArmError(f"queue: step {i} is not a mapping")
+            st = {"id": f"{d['id']}#{i}", "times": 1, **st}
+            try:
+                steps.append(Armed.of(st))
+            except ArmError as e:
+                raise ArmError(f"queue step {i}: {e}") from None
+        with self.lock:
+            self.armed, self.seen = None, []
+            self.queue, self.queue_id, self.at = steps, str(d["id"]), 0
+        return {"queued": str(d["id"]), "steps": len(steps)}
 
     def disarm(self) -> dict:
         with self.lock:
             a, self.armed = self.armed, None
+            q, self.queue = self.queue, []
+            qid, self.queue_id = self.queue_id, None
+            at, self.at = self.at, 0
             self.last = None if a is None else {"id": a.id, "hits": a.hits}
-            return {"disarmed": a.id if a else None, "hits": a.hits if a else 0, "seen": list(self.seen)}
+            out = {"disarmed": a.id if a else qid, "hits": a.hits if a else sum(x.hits for x in q),
+                   "seen": list(self.seen)}
+            if q:
+                out["queue"] = {"at": at, "of": len(q), "hits": [x.hits for x in q]}
+            return out
 
     def take(self, verb: str, path: str) -> Answer | None:
         """The answer the proxy gives itself, or None to pass through. Counts the hit."""
         with self.lock:
+            if self.queue:
+                if self.at >= len(self.queue):
+                    return None
+                head = self.queue[self.at]
+                if not head.matches(verb, path):
+                    return None
+                if head.passed < head.after:
+                    head.passed += 1
+                    return None
+                head.hits += 1
+                if head.times is not None and head.hits >= head.times:
+                    self.at += 1
+                return head.answer
             a = self.armed
             if a is None or not a.matches(verb, path):
                 return None
@@ -161,7 +221,11 @@ class CaseState:
     def snapshot(self) -> dict:
         with self.lock:
             a = self.armed
-            return {"armed": a.id if a else None, "hits": a.hits if a else 0, "seen": list(self.seen)}
+            out = {"armed": a.id if a else self.queue_id, "hits": a.hits if a else sum(x.hits for x in self.queue),
+                   "seen": list(self.seen)}
+            if self.queue:
+                out["queue"] = {"at": self.at, "of": len(self.queue)}
+            return out
 
 
 def _pipe(a: socket.socket, b: socket.socket, idle: float = 3600.0) -> None:
@@ -333,11 +397,12 @@ def control_for(state: CaseState):
             if self.path == "/disarm":
                 self._send(200, state.disarm())
                 return
-            if self.path != "/arm":
+            if self.path not in ("/arm", "/queue"):
                 self._send(404, {"error": "case_proxy.no_such_control_route"})
                 return
             try:
-                self._send(200, state.arm(json.loads(raw)))
+                doc = json.loads(raw)
+                self._send(200, state.arm(doc) if self.path == "/arm" else state.enqueue(doc))
             except (ArmError, json.JSONDecodeError, TypeError, ValueError) as e:
                 self._send(400, {"error": "case_proxy.bad_arm", "detail": str(e)})
 
@@ -401,6 +466,10 @@ class Control:
 
     def arm(self, case_id: str, verb: str, path: str, answer: dict, times: int | None = None) -> dict:
         return self._call("POST", "/arm", {"id": case_id, "verb": verb, "path": path, "answer": answer, "times": times})
+
+    def queue(self, queue_id: str, steps: list[dict]) -> dict:
+        """Arm an ordered schedule: each step {verb, path, answer, times=1, after=0}; see the module docstring."""
+        return self._call("POST", "/queue", {"id": queue_id, "steps": steps})
 
     def disarm(self) -> dict:
         return self._call("POST", "/disarm", {})
