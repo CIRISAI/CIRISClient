@@ -1,0 +1,196 @@
+package ai.ciris.mobile.shared.viewmodels
+
+import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
+import ai.ciris.mobile.shared.api.CapacityAnswer
+import ai.ciris.mobile.shared.api.CaptureWrite
+import ai.ciris.mobile.shared.api.LocationResultData
+import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
+import ai.ciris.mobile.shared.models.CompleteSetupRequest
+import ai.ciris.mobile.shared.models.NodeOwnershipProbe
+import ai.ciris.mobile.shared.models.SigninState
+import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AssociateResponse
+import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
+import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
+import ai.ciris.mobile.shared.models.federation.KeysetInspection
+import ai.ciris.mobile.shared.models.federation.MintedIdentity
+
+/**
+ * **Every call first run makes to this device's node and agent, in one place.**
+ *
+ * Reads may be made while the steps are open. Writes are made only by the apply chain ([SetupApplyRunner]),
+ * and by the two acts allowed earlier ([requestSteward], and the add-device request, which has its own port,
+ * [ai.ciris.mobile.shared.api.AddDeviceSetupApi]). A test hands the wizard a fake that records each call, which
+ * is how "no edit or Next reaches the node" is checked. The real one is [ClientSetupNode].
+ *
+ * Every non-2xx answer the node explained is an [ai.ciris.mobile.shared.api.NodeRefusal]; any other exception
+ * is no answer.
+ */
+interface SetupNode {
+    // ── Reads ───────────────────────────────────────────────────────────────────────────────────
+    /** `GET /v1/auth/signin-state`: which providers the node offers, and what a new identity would get. Null = no answer. */
+    suspend fun signinState(): SigninState?
+    /** `GET /v1/federation/conformance`: the node's edition. Unreadable is [NodeEdition.UNKNOWN]. */
+    suspend fun edition(): NodeEdition
+    /** `GET /v1/setup/owned-nodes` (+ status): does this node already have an owner? */
+    suspend fun ownerProbe(): NodeOwnershipProbe
+    /** `POST /v1/self/identity/inspect`: what is in a keyset folder, WITHOUT importing it. Null = the node could not be asked. */
+    suspend fun inspectKeyset(dir: String): KeysetInspection?
+    /** `GET /v1/setup/status` on the agent: is setup still required? Null = no answer. */
+    suspend fun setupRequired(): Boolean?
+
+    // ── Allowed before Apply, and said so on the step ───────────────────────────────────────────
+    /** The under-18 steward request (interim transport: a delegation offer with a `steward:*` scope). */
+    suspend fun requestSteward(label: String): CreateDelegationResponse
+
+    // ── Apply only ──────────────────────────────────────────────────────────────────────────────
+    /** `POST /v1/self/identity`: make the CIRIS ID (or, with `provision=false`, read an existing key off a token). */
+    suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity
+    /** `POST /v1/self/associate`: load an identity from a keyset folder (it replaces this home's active one). */
+    suspend fun importIdentity(dir: String): AssociateResponse
+    /** `GET /v1/federation/node-code`: this node's own code, for the self-claim. */
+    suspend fun nodeCode(): String
+    /** `POST /v1/setup/claim-remote`, the self-claim. */
+    suspend fun claim(
+        nodeCode: String,
+        claimPin: String,
+        cohortScope: String,
+        ownerUsername: String?,
+        ownerPassword: String?,
+        ownerOauthProvider: String?,
+        ownerOauthSubject: String?,
+    ): ClaimRemoteResponse
+    /** `POST /v1/auth/login` at the node with the owner's password: an owner session token. */
+    suspend fun loginOwner(username: String, password: String): String
+    /** The held provider ID token exchanged for a session (`/v1/auth/native/{provider}`): an owner session token. */
+    suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String
+    /** Use [token] for every later call (the owner session). */
+    fun useSession(token: String)
+    /** `POST /v1/self/age`. */
+    suspend fun setAge(band: String)
+    /** `POST /v1/federation/announce`. */
+    suspend fun announce()
+    /** Edition 1 only: `POST /v1/federation/consent`, with the person's scoring answer. */
+    suspend fun federationConsent(analyze: Boolean)
+    /** Edition 2: `POST /v1/self/consent/capacity-analysis {}`. */
+    suspend fun grantScoring(): CapacityAnswer
+    /** Edition 2: `GET /v1/self/consent/capacity-analysis`, the one re-read after a grant that got no answer. */
+    suspend fun readScoring(): CapacityAnswer
+    /** `PUT /v1/config/traces.capture {"value": true}` on the node. */
+    suspend fun putCapture(): CaptureWrite
+    /** `POST /v1/setup/complete` on the agent. */
+    suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult
+    /** The owner's approval of the signed template's base link (CC 2.7.11), once per node and digest. */
+    suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult
+    /** After the agent's setup: keep the picked place on the agent. Best effort; no outcome line. */
+    suspend fun persistLocation(location: LocationSearchResult)
+}
+
+/** [SetupNode] over the real client, on the LOCAL node (`CIRISApiClient.LOCAL_NODE_URL`). */
+class ClientSetupNode(
+    private val api: CIRISApiClientProtocol,
+    private val editionReader: (suspend () -> NodeEdition)? = null,
+) : SetupNode {
+    private val client: CIRISApiClient?
+        get() = api as? CIRISApiClient
+
+    private fun need(): CIRISApiClient =
+        client ?: throw IllegalStateException("Local node unavailable: API client does not support it")
+
+    private val node = CIRISApiClient.LOCAL_NODE_URL
+
+    private var anchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null
+
+    override suspend fun signinState(): SigninState? = client?.getSigninState(node)
+
+    override suspend fun edition(): NodeEdition = editionReader?.invoke() ?: NodeEdition.UNKNOWN
+
+    override suspend fun ownerProbe(): NodeOwnershipProbe =
+        client?.probeNodeOwnershipForClaim(node) ?: NodeOwnershipProbe.Unknown("no client")
+
+    override suspend fun inspectKeyset(dir: String): KeysetInspection? = client?.inspectKeysetFolder(dir = dir)
+
+    override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
+
+    override suspend fun requestSteward(label: String): CreateDelegationResponse =
+        need().createDelegation(label = label, mode = "create", scope = listOf(SetupViewModel.STEWARD_SCOPE), nodeUrl = node)
+
+    override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity =
+        need().mintUserIdentity(label = label, backend = backend, provision = provision, localNodeUrl = node)
+
+    override suspend fun importIdentity(dir: String): AssociateResponse = need().associateFedId(sourceDir = dir)
+
+    override suspend fun nodeCode(): String = need().getNodeCode(node).code
+
+    override suspend fun claim(
+        nodeCode: String,
+        claimPin: String,
+        cohortScope: String,
+        ownerUsername: String?,
+        ownerPassword: String?,
+        ownerOauthProvider: String?,
+        ownerOauthSubject: String?,
+    ): ClaimRemoteResponse = need().claimRemote(
+        nodeCode = nodeCode,
+        claimPin = claimPin,
+        cohortScope = cohortScope,
+        localNodeUrl = node,
+        ownerPassword = ownerPassword,
+        ownerUsername = ownerUsername,
+        ownerOauthProvider = ownerOauthProvider,
+        ownerOauthExternalId = ownerOauthSubject,
+    )
+
+    override suspend fun loginOwner(username: String, password: String): String = need().loginToNode(username, password, node)
+
+    override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String =
+        api.nativeAuth(idToken, subject, provider).access_token
+
+    override fun useSession(token: String) {
+        api.setAccessToken(token)
+    }
+
+    override suspend fun setAge(band: String) {
+        need().setAgeSelf(band = band, localNodeUrl = node)
+    }
+
+    override suspend fun announce() {
+        need().announceOwnership(localNodeUrl = node)
+    }
+
+    override suspend fun federationConsent(analyze: Boolean) {
+        need().authorFederationConsent(analyze = analyze, localNodeUrl = node)
+    }
+
+    override suspend fun grantScoring(): CapacityAnswer = need().grantCapacityAnalysis(node)
+
+    override suspend fun readScoring(): CapacityAnswer = need().readCapacityAnalysis(node)
+
+    override suspend fun putCapture(): CaptureWrite = need().putTraceCapture(true, nodeUrl = node)
+
+    override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult = api.completeSetup(request)
+
+    override suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
+        val real = client ?: return ClaimAnchorResult.None
+        val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
+            .also { anchor = it }
+        return a.run(real.baseUrl.trim().trimEnd('/'), onApproving)
+    }
+
+    override suspend fun persistLocation(location: LocationSearchResult) {
+        api.updateUserLocation(
+            LocationResultData(
+                city = location.city,
+                region = location.region,
+                country = location.country,
+                countryCode = location.countryCode,
+                latitude = location.latitude,
+                longitude = location.longitude,
+                population = location.population,
+                timezone = location.timezone,
+                displayName = location.displayName,
+            )
+        )
+    }
+}

@@ -90,51 +90,6 @@ class ClaimPinFileTest {
         Dispatchers.resetMain()
     }
 
-    @Test
-    fun theClaimNamesAPinFileThatNeverAppearedAndSaysNothingAboutAConsole() = runBlocking {
-        // A node that mints the fed-ID (so the claim reaches the PIN wait) and
-        // never writes claim_pin.
-        val node = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { ex ->
-                ex.requestBody.use { it.readBytes() }
-                // An UNCLAIMED node (CIRISClient#184 item 3 asks it): no
-                // owner-binding, no ROOT. An owned node is OwnedNodeClaimTest's.
-                val (status, body) = when (ex.requestURI.path) {
-                    "/v1/self/identity" ->
-                        200 to """{"key_id":"owner-abc123","fedcode":"CIRIS-V2-TEST","identity_type":"user"}"""
-                    "/v1/setup/owned-nodes" -> 200 to """{"owner":null,"nodes":[]}"""
-                    "/v1/setup/status" -> 200 to """{"data":{"is_first_run":true,"setup_required":true,"config_exists":false}}"""
-                    else -> 404 to ""
-                }
-                val bytes = body.toByteArray()
-                ex.responseHeaders.add("Content-Type", "application/json")
-                ex.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-                if (bytes.isNotEmpty()) ex.responseBody.use { it.write(bytes) } else ex.close()
-            }
-            start()
-        }
-        val dir = Files.createTempDirectory("claimpin").toFile()
-        try {
-            val url = "http://127.0.0.1:${node.address.port}"
-            CIRISApiClient.setLocalNodeUrl(url)
-            val vm = SetupViewModel(CIRISApiClient(url, "setup-tok"), hasAgent = false).also { viewModels += it }
-            vm.claimLocalNodeOwnership(claimPinProvider = {
-                ClaimPinFile.await(timeoutMs = 300, pollMs = 100, read = readOf(File(dir, "claim_pin")))
-            })
-            withContext(Dispatchers.Default) {
-                withTimeout(15_000) { vm.state.first { !it.ownershipClaim.inProgress } }
-            }
-            val claim = vm.state.value.ownershipClaim
-            assertEquals(ClaimPinFile.PIN_FILE_ABSENT, claim.errorId)
-            assertEquals(false, claim.claimed)
-            assertTrue(claim.errorRecoverable, "the node can be claimed later; not a dead end")
-            assertTrue(!(claim.error ?: "").contains("console", ignoreCase = true), "no console carries the PIN: ${claim.error}")
-        } finally {
-            node.stop(0)
-            dir.deleteRecursively()
-        }
-    }
-
     /**
      * NO BANNER PARSING REMAINS. Every main source set of the client is read
      * for the shape of a claim PIN (`XXXX-XXXX` Crockford base32) and for the

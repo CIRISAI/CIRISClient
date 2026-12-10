@@ -112,43 +112,38 @@ class AddDeviceSetupTest {
             ),
         )
 
-    private suspend fun SetupViewModel.until(what: String, pred: (SetupFormState) -> Boolean): SetupFormState =
+    private suspend fun SetupViewModel.until(what: String, pred: (SetupUiState) -> Boolean): SetupUiState =
         withContext(Dispatchers.Default) {
             try {
                 withTimeout(10_000) { state.first(pred) }
             } catch (e: Exception) {
-                throw AssertionError("never reached: $what (state: ${state.value.addDevice} ${state.value.ownershipClaim})", e)
+                throw AssertionError("never reached: $what (state: ${state.value.addDevice} ${state.value.apply})", e)
             }
         }
 
     private fun SetupViewModel.asked(contact: String = "  CIRIS-V3-EXAMPLE-LONG-FORM  ", name: String = "S23 Phone") {
         chooseIdentityPath(IdentityPath.EXISTING)
-        setDeviceName(name)
+        edit { it.copy(deviceName = name) }
         setAddDeviceContact(contact)
         sendAddDeviceRequest()
     }
 
     // ── The first question ───────────────────────────────────────────────────
 
-    private suspend fun SetupViewModel.cancelled(): SetupFormState {
+    private suspend fun SetupViewModel.cancelled(): SetupUiState {
         askCancelAddDevice() // one step: no sheet asks first
         return until("cancel settled") { !it.addDevice.cancelling && it.addDevice.cancelOutcome != null }
     }
 
     @Test
-    fun theFirstStepIsAChoiceAndNeitherAnswerIsPreselected() {
+    fun theFirstStepOpensOnANewIdAndAddingADeviceIsTheSecondaryPath() {
         val vm = vm(ScriptedNode())
-        val fresh = vm.state.value
-        assertNull(fresh.identityPath, "no default: a default would mint a second identity for someone who has one")
-        assertFalse(fresh.canProceedFromCurrentStep())
-        assertNotNull(fresh.getStepValidationError())
-
+        assertEquals(IdentityPath.NEW, vm.state.value.changes.path, "step 1 opens on the new-person path (the Play review)")
         vm.chooseIdentityPath(IdentityPath.EXISTING)
-        assertEquals(IdentityPath.EXISTING, vm.state.value.identityPath)
-        assertFalse(vm.state.value.canProceedFromCurrentStep(), "the add-device path needs the fedID first")
-
+        assertEquals(IdentityPath.EXISTING, vm.state.value.changes.path)
+        assertEquals(listOf(SetupAnswer.ADD_DEVICE_CONTACT), vm.state.value.missing, "the add-device path needs the other device's CIRIS ID first")
         vm.chooseIdentityPath(IdentityPath.NEW)
-        assertEquals(IdentityPath.NEW, vm.state.value.identityPath)
+        assertEquals(IdentityPath.NEW, vm.state.value.changes.path)
     }
 
     @Test
@@ -157,10 +152,9 @@ class AddDeviceSetupTest {
         val vm = vm(node)
         vm.asked()
         val s = vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
-        assertEquals("", s.federationIdentity.label)
-        assertNull(s.ageRange.selectedBandToken)
-        assertTrue(s.canProceedFromCurrentStep(), "the fedID is all the YOU step needs on this path")
-        assertNull(s.getStepValidationError())
+        assertEquals("", s.changes.name)
+        assertNull(s.changes.age)
+        assertTrue(s.missing.isEmpty(), "the other device's CIRIS ID is all step 1 needs on this path")
     }
 
     @Test
@@ -191,7 +185,7 @@ class AddDeviceSetupTest {
             assertEquals(id, s.addDevice.refusalReasonId)
             assertEquals(status, s.addDevice.refusalStatus)
             assertEquals("english for $id", s.addDevice.detail, "the node's English rides beside the id")
-            assertTrue(s.canProceedFromCurrentStep(), "$id: the request goes out on the last step, so a refusal here does not shut Next")
+            assertTrue(s.missing.isEmpty(), "$id: a refusal does not shut Next; Apply sends the request again")
         }
     }
 
@@ -222,7 +216,7 @@ class AddDeviceSetupTest {
             vm.asked()
             val s = vm.until(state) { it.addDevice.phase == phase }
             assertTrue(s.addDevice.phase.needsNewRequest, "$state needs a new request")
-            assertTrue(s.canProceedFromCurrentStep(), "$state: the name and the fedID are what the YOU step needs; the request is sent at the last step")
+            assertTrue(s.missing.isEmpty(), "$state: the other device's CIRIS ID is what step 1 needs; Apply sends a new request")
             if (state == "failed") assertEquals("the owner-binding does not verify", s.addDevice.detail)
         }
     }
@@ -241,7 +235,7 @@ class AddDeviceSetupTest {
 
         val s = vm.until("requested again") { it.addDevice.phase == AddDevicePhase.REQUESTED && it.addDevice.matchCode == "777888" }
         assertEquals(2, node.calls.count { it == "start" }, "a NEW request: the node mints fresh device keys for each")
-        assertTrue(s.canProceedFromCurrentStep())
+        assertTrue(s.missing.isEmpty())
     }
 
     @Test
@@ -294,7 +288,7 @@ class AddDeviceSetupTest {
         vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
 
         vm.chooseIdentityPath(IdentityPath.NEW)
-        assertEquals(IdentityPath.EXISTING, vm.state.value.identityPath, "refused while requested")
+        assertEquals(IdentityPath.EXISTING, vm.state.value.changes.path, "refused while requested")
         assertTrue(vm.state.value.addDevice.pathLocked)
 
         vm.askCancelAddDevice() // one step, no sheet
@@ -307,7 +301,7 @@ class AddDeviceSetupTest {
         assertEquals(polls, node.calls.count { it == "status" }, "cancelling stops the poll")
 
         vm.chooseIdentityPath(IdentityPath.NEW)
-        assertEquals(IdentityPath.NEW, vm.state.value.identityPath, "allowed once cancelled")
+        assertEquals(IdentityPath.NEW, vm.state.value.changes.path, "allowed once cancelled")
     }
 
     @Test
@@ -449,7 +443,7 @@ class AddDeviceSetupTest {
         val vm = vm(node)
         vm.probeAddDevice()
         val s = vm.until("available") { it.addDevice.availability == AddDeviceAvailability.AVAILABLE }
-        assertNull(s.identityPath)
+        assertEquals(IdentityPath.NEW, s.changes.path)
         assertEquals(AddDevicePhase.IDLE, s.addDevice.phase)
     }
 
@@ -462,10 +456,10 @@ class AddDeviceSetupTest {
         vm.probeAddDevice()
 
         vm.chooseIdentityPath(IdentityPath.EXISTING)
-        val s = vm.until("existing") { it.identityPath == IdentityPath.EXISTING }
+        val s = vm.until("existing") { it.changes.path == IdentityPath.EXISTING }
         assertEquals(AddDeviceAvailability.UNKNOWN, s.addDevice.availability, "nothing is concluded about this device")
         vm.chooseIdentityPath(IdentityPath.NEW)
-        assertEquals(IdentityPath.NEW, vm.state.value.identityPath)
+        assertEquals(IdentityPath.NEW, vm.state.value.changes.path)
     }
 
     @Test
@@ -482,11 +476,6 @@ class AddDeviceSetupTest {
     // ── 0.6: the live join, the words, the seat and the session ─────────────
 
     private val words = listOf("amber", "otter", "lantern")
-
-    private suspend fun SetupViewModel.finish(): SetupFormState {
-        claimLocalNodeOwnership(claimPinProvider = { null })
-        return until("settled") { it.ownershipClaim.claimed && !it.ownershipClaim.inProgress }
-    }
 
     @Test
     fun theDigitsAndTheWordsAreShownTogetherAndTheDeviceClassGoesWithTheRequest(): Unit = runBlocking {
@@ -517,102 +506,11 @@ class AddDeviceSetupTest {
     }
 
     @Test
-    fun seatedWithAWaitingSessionCollectsItOnceWithThePickupAndHandsItToTheApp() = runBlocking {
-        // csd-case: CSD-093 join.phase=joined
-        // csd-case: CSD-093 join.node=bound
-        // csd-case: CSD-093 collect_session=done
-        val saved = CIRISApiClient.LOCAL_NODE_URL
-        CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:1")
-        try {
-            val api = CIRISApiClient("http://127.0.0.1:1", null)
-            val node = ScriptedNode().apply {
-                startAnswer = { progress("requested", code = "482913", pickup = "pickup-held-in-memory") }
-                statusFallback = { progress("applied", owner = "eric-moore-v1", session = "waiting", nodeOwner = "bound") }
-            }
-            val vm = track(SetupViewModel(api, hasAgent = false, addDeviceApiOverride = node, addDevicePollMs = 5))
-            vm.setAnnounceOwnership(false)
-            vm.asked()
-            vm.until("seated") { it.addDevice.phase == AddDevicePhase.APPLIED }
-
-            val s = vm.finish()
-
-            assertEquals(1, node.calls.count { it == "claimed-session" }, "the one collect is made once")
-            assertEquals("pickup-held-in-memory", node.lastPickup)
-            assertEquals("SYSTEM_ADMIN", s.ownershipClaim.role)
-            assertNull(s.ownershipClaim.error)
-            assertEquals(ClaimedSessionState.Collected("SYSTEM_ADMIN"), vm.claimedSession.value)
-            assertEquals("tok-owner", api.getAccessToken())
-            assertEquals("tok-owner", vm.takeCollectedSession()?.accessToken)
-            assertNull(vm.takeCollectedSession(), "taken once: a credential is not left lying in the model")
-        } finally {
-            CIRISApiClient.setLocalNodeUrl(saved)
-        }
-    }
-
-    @Test
-    fun aSeatWithNoSessionToCollectSaysSoAndNeverTellsThePersonToSetUpAgain() = runBlocking {
-        // csd-case: CSD-093 join.phase=joined
-        // csd-case: CSD-093 join.node=owned_by_another
-        for (session in listOf("unavailable", "collected", null)) {
-            val node = ScriptedNode().apply {
-                startAnswer = { progress("requested", code = "482913", pickup = "pickup-held-in-memory") }
-                statusFallback = { progress("applied", owner = "eric-moore-v1", session = session, nodeOwner = "owned_by_another") }
-            }
-            val vm = vm(node)
-            vm.asked()
-            vm.until("seated") { it.addDevice.phase == AddDevicePhase.APPLIED }
-
-            val s = vm.finish()
-
-            assertFalse("claimed-session" in node.calls, "nothing is collected when the node does not say waiting ($session)")
-            assertNotNull(s.ownershipClaim.errorReasonId)
-            assertFalse(s.ownershipClaim.errorRecoverable)
-            assertNull(vm.takeCollectedSession())
-        }
-    }
-
-    @Test
-    fun aRefusedCollectLeavesTheDeviceSeatedAndNamesTheId() = runBlocking {
-        // csd-case: CSD-093 collect_session=refused
-        val node = ScriptedNode().apply {
-            startAnswer = { progress("requested", code = "482913", pickup = "pickup-held-in-memory") }
-            statusFallback = { progress("applied", owner = "eric-moore-v1", session = "waiting", nodeOwner = "bound") }
-            sessionAnswer = { throw refusal(404, "auth.claim.no_pending_session") }
-        }
-        val vm = vm(node)
-        vm.asked()
-        vm.until("seated") { it.addDevice.phase == AddDevicePhase.APPLIED }
-
-        val s = vm.finish()
-
-        assertEquals(AddDevicePhase.APPLIED, s.addDevice.phase)
-        assertTrue(vm.claimedSession.value is ClaimedSessionState.Refused)
-        assertNull(vm.takeCollectedSession())
-    }
-
-    @Test
-    fun theLiveJoinHoldsTheLastStepUntilItIsSeated() = runBlocking {
-        // csd-case: CSD-093 join.phase=waiting
-        val node = ScriptedNode()
-        val vm = vm(node)
-        vm.asked()
-        vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
-
-        vm.claimLocalNodeOwnership(claimPinProvider = { null })
-
-        val s = vm.until("waiting") { it.ownershipClaim.awaitingApproval }
-        assertFalse(s.ownershipClaim.claimed)
-        assertNull(s.ownershipClaim.error, "waiting is not an error")
-        assertFalse("claimed-session" in node.calls)
-    }
-
-    @Test
     fun theAddDevicePathAsksForNoLocalAccount() = runBlocking {
         val vm = vm(ScriptedNode(), hasAgent = true)
         vm.asked()
         val s = vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
-        assertTrue(s.canProceedFromCurrentStep(), "the join writes the account on this device: none is asked")
-        assertNull(s.getStepValidationError())
+        assertTrue(s.missing.isEmpty(), "the join writes the account on this device: none is asked")
     }
 
     @Test
@@ -641,7 +539,7 @@ class AddDeviceSetupTest {
         assertEquals(1, node.calls.count { it == "cancel" })
         assertFalse(s.addDevice.pathLocked)
         vm.chooseIdentityPath(IdentityPath.NEW)
-        assertEquals(IdentityPath.NEW, vm.state.value.identityPath)
+        assertEquals(IdentityPath.NEW, vm.state.value.changes.path)
     }
 
     @Test
@@ -679,7 +577,7 @@ class AddDeviceSetupTest {
         vm.probeAddDevice()
 
         val s = vm.until("resumed") { it.addDevice.serverState == "seating" }
-        assertEquals(IdentityPath.EXISTING, s.identityPath, "resume the add-device path, do not start over")
+        assertEquals(IdentityPath.EXISTING, s.changes.path, "resume the add-device path, do not start over")
         assertEquals("eric-moore-v1", s.addDevice.ownerKeyId)
         assertEquals(AddDeviceAvailability.AVAILABLE, s.addDevice.availability)
     }
@@ -695,6 +593,6 @@ class AddDeviceSetupTest {
         vm.probeAddDevice()
 
         val s = vm.until("seated after resume") { it.addDevice.phase == AddDevicePhase.APPLIED }
-        assertEquals(IdentityPath.EXISTING, s.identityPath)
+        assertEquals(IdentityPath.EXISTING, s.changes.path)
     }
 }

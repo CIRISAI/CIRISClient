@@ -72,99 +72,6 @@ class OwnedNodeClaimTest {
         Dispatchers.resetMain()
     }
 
-    /** A node that mints the fed-ID and answers the two ownership reads as given (null = bare 404). */
-    private fun claimWithNoPinFile(
-        ownedNodes: String?,
-        setupStatus: String?,
-        mintRefused: Boolean = false,
-    ): Pair<NodeOwnershipClaimState, List<String>> = runBlocking {
-        val asked = CopyOnWriteArrayList<String>()
-        val node = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { ex ->
-                ex.requestBody.use { it.readBytes() }
-                asked += "${ex.requestMethod} ${ex.requestURI.path}"
-                val (status, body) = when (ex.requestURI.path) {
-                    "/v1/self/identity" -> if (mintRefused) {
-                        401 to """{"error":"owner session required"}"""
-                    } else {
-                        200 to """{"key_id":"owner-abc123","fedcode":"CIRIS-V2-TEST","identity_type":"user"}"""
-                    }
-                    "/v1/setup/owned-nodes" -> if (ownedNodes != null) 200 to ownedNodes else 404 to ""
-                    "/v1/setup/status" -> if (setupStatus != null) 200 to setupStatus else 404 to ""
-                    else -> 404 to ""
-                }
-                val bytes = body.toByteArray()
-                ex.responseHeaders.add("Content-Type", "application/json")
-                ex.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-                if (bytes.isNotEmpty()) ex.responseBody.use { it.write(bytes) } else ex.close()
-            }
-            start()
-        }
-        try {
-            val url = "http://127.0.0.1:${node.address.port}"
-            CIRISApiClient.setLocalNodeUrl(url)
-            val vm = SetupViewModel(CIRISApiClient(url, "setup-tok"), hasAgent = false).also { viewModels += it }
-            vm.claimLocalNodeOwnership(claimPinProvider = { null })
-            withContext(Dispatchers.Default) {
-                withTimeout(15_000) { vm.state.first { !it.ownershipClaim.inProgress } }
-            }
-            vm.state.value.ownershipClaim to asked.toList()
-        } finally {
-            node.stop(0)
-        }
-    }
-
-    private fun assertNoConsole(claim: NodeOwnershipClaimState) {
-        assertFalse((claim.error ?: "").contains("console", ignoreCase = true), "no console carries the PIN: ${claim.error}")
-    }
-
-    @Test
-    fun anAlreadyClaimedNodeIsNamedAndRoutesToOwnerSignIn() {
-        val (claim, asked) = claimWithNoPinFile(
-            ownedNodes = """{"owner":"owner-xyz789","nodes":[{"key_id":"node-1","is_self":true}]}""",
-            setupStatus = """{"data":{"is_first_run":false,"setup_required":false,"config_exists":true}}""",
-        )
-        assertEquals("claim.node_already_claimed", claim.errorId, "asked: $asked")
-        assertTrue(claim.ownerSignIn, "an owned node is entered by signing in as its owner")
-        assertFalse(claim.claimed)
-        assertFalse(claim.errorRecoverable, "retrying a claim on a claimed node repeats a request that cannot succeed")
-        assertFalse(asked.any { it.endsWith("/v1/setup/claim-remote") }, "no claim is attempted without a PIN: $asked")
-        assertNoConsole(claim)
-    }
-
-    @Test
-    fun aLegacyOwnedNodeRoutesToOwnerSignInForTheUpgrade() {
-        val (claim, asked) = claimWithNoPinFile(
-            ownedNodes = """{"owner":null,"nodes":[]}""",
-            setupStatus = """{"data":{"is_first_run":false,"setup_required":false,"config_exists":true}}""",
-        )
-        assertEquals("claim.node_owner_upgrade", claim.errorId, "asked: $asked")
-        assertTrue(claim.ownerSignIn, "the upgrade is owner-gated: sign in first")
-        assertFalse(claim.claimed)
-        assertNoConsole(claim)
-    }
-
-    @Test
-    fun anUnclaimedNodeKeepsThePinFileAbsentOutcome() {
-        val (claim, asked) = claimWithNoPinFile(
-            ownedNodes = """{"owner":null,"nodes":[]}""",
-            setupStatus = """{"data":{"is_first_run":true,"setup_required":true,"config_exists":false}}""",
-        )
-        assertEquals("claim.pin_file_absent", claim.errorId, "asked: $asked")
-        assertFalse(claim.ownerSignIn, "nobody owns this node yet; there is no owner to sign in as")
-        assertTrue(claim.errorRecoverable)
-        assertTrue(asked.contains("GET /v1/setup/owned-nodes"), "the node was asked, not guessed: $asked")
-        assertNoConsole(claim)
-    }
-
-    @Test
-    fun aNodeOlderThanTheOwnershipRouteIsNamedTooOld() {
-        val (claim, asked) = claimWithNoPinFile(ownedNodes = null, setupStatus = null)
-        assertEquals("claim.node_too_old", claim.errorId, "asked: $asked")
-        assertFalse(claim.ownerSignIn)
-        assertNoConsole(claim)
-    }
-
     /**
      * The ids are looked up through [OwnedNodeClaim.messageKey], not a literal
      * `localizedString("…")`, so check_localization_sync cannot see them. This
@@ -187,15 +94,4 @@ class OwnedNodeClaimTest {
         }
     }
 
-    @Test
-    fun aMintRefusedByAnOwnedNodeIsNamedNotAFedIdFailure() {
-        val (claim, asked) = claimWithNoPinFile(
-            ownedNodes = """{"owner":"owner-xyz789","nodes":[{"key_id":"node-1","is_self":true}]}""",
-            setupStatus = """{"data":{"is_first_run":false,"setup_required":false,"config_exists":true}}""",
-            mintRefused = true,
-        )
-        assertEquals("claim.node_already_claimed", claim.errorId, "asked: $asked")
-        assertTrue(claim.ownerSignIn, "an owned node is entered by signing in as its owner")
-        assertNoConsole(claim)
-    }
 }

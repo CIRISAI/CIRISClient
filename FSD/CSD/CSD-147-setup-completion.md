@@ -427,22 +427,17 @@ acts:
 - id: capture-not-served
   card: 'PUT /v1/config/traces.capture is served by the node and a bare 404 is a defect; this is the not_served member of `capture_result`'
   code: 'a bare 404 on the capture write is drawn as not served, never as a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
   open_while: 'CaptureWrite\.NotServed'
 - id: grant-not-served
   card: 'POST /v1/self/consent/capacity-analysis is served by the node and a bare 404 is a defect; this is the not_served member of `grant_result`'
   code: 'a bare 404 on the grant is drawn as not served (CapacityAnswer.NotServed), never as a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
   open_while: 'CapacityAnswer\.NotServed'
-- id: scored-is-a-toggle
-  card: 'Be scored is a choice that starts unanswered and is never preselected, as the traces question is (CC 4.5.13: "A choice whose answer sends the person''s content or their agent''s traces beyond their own circle starts unanswered and is never preselected")'
-  code: 'Be scored is one checkbox that starts off (ConsentGrantRow, `toggle_trace_analyze`); No is effectively preselected'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-  open_while: 'checked = state\.traceAnalyze'
 - id: mint-at-finish-unconfirmed
   card: 'the fed-ID is made only by the YOU step''s Next, with the four impact facts beside it and nothing signed before it (CC 4.5.13); a mint at Finish is never a second, unconfirmed mint'
   code: 'Finish makes the fed-ID by itself when there is none (the claim job''s mint-if-absent), with no facts drawn'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
   open_while: 'fedid_mint begin \(session=setup'
 - id: announce-no-reread
   card: 'an announce that got no answer asks the node whether it was recorded (the owner''s ownership statement at federation), and says what it found'
@@ -454,42 +449,17 @@ acts:
   code: 'claim-remote hands those back as claim.target_refused with the target reason in target_reason_id; the wizard shows one failure and Retry'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_until: 'auth\.claim\.waits_on'
-- id: claim-refusal-and-failure-folded
-  card: 'a claim the node refused (a reason id, drawn from en.json by id) and a claim that got no answer are two different lines on COMPLETE'
-  code: 'every thrown error becomes one sentence made from the exception text, and a PIN rejection is found by searching that text'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'val isPinRejection = msg\.contains'
-- id: claim-refusal-by-id
-  card: 'a refused claim is worded from the node''s reason id (section 3.2 lists every id); the node''s English is the fallback'
-  code: 'the claim''s failure is worded "Couldn''t claim ownership of this device''s local node: " plus the exception message; the reason id is not read'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'Couldn.t claim ownership of this device.s local node: '
-- id: claim-retry-by-message
-  card: 'Try again is offered unless the node''s reason id says another try cannot change the answer (auth.claim.pin_invalid, auth.claim.already_claimed, auth.claim.wrong_node)'
-  code: 'errorRecoverable is decided by searching the exception message for claim_pin, claim pin and invalid pin'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'msg\.contains\("claim_pin", ignoreCase = true\)'
 - id: age-no-reread
   card: 'when the age write gets no answer the wizard asks the node what it recorded, and says what it found'
   code: 'a write with no answer is worded "not recorded, the node did not answer" and nothing is asked'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_until: 'readBackAge'
   blocked_on: 'CIRISPersist#1307'
-- id: claim-words-not-localized
-  card: 'the claim line, the owned line and the failure title are strings of the 29 locales'
-  code: 'CompleteStep writes "Claiming ownership of this node…", "You now own this node (…)" and "This node could not be claimed" as English literals'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-  open_while: 'Claiming ownership of this node…|You now own this node|This node could not be claimed'
-- id: options-outcome-not-drawn
-  card: 'a privacy answer the node refused (reason id and field) or that got no answer is said on COMPLETE, and the write is non-fatal'
-  code: 'sendHeldPrivacyChoices sends once after the claim and draws nothing of how it ended'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'sendHeldPrivacyChoices'
 - id: edition-1-trace-consent
   card: 'there is no edition 1 on the setup page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is ticked, the one grant'
   code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes, and `txt_setup_note_trace` draws its outcome'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'client\.authorFederationConsent\('
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/Setup*.kt
+  open_while: 'authorFederationConsent\('
 ```
 
 ### 2.1 What COMPLETE says, and where the model is coarser

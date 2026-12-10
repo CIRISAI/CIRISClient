@@ -18,11 +18,6 @@ owner: CIRISClient
   code: 'the JOIN step words the two questions the same on every node and says nothing of what each does on edition 2; the grant itself is built (applyCapacityAnalysis, sent only when Be scored is chosen)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
   open_until: 'txt_setup_with_ai_trace_owner_choice'
-- id: steward-refusal-by-text
-  card: 'a refused steward request is worded from the node''s reason id, every id, from en.json'
-  code: 'only auth.delegation_unavailable is read by id; every other refusal is worded from the exception text'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'Couldn.t create your stewardship request yet: '
 - id: announce-decline-costs
   card: 'the JOIN step asks "Join the federation?" with the toggle ON and recommended (Eric, 2026-12-05) and says on screen what each answer does: ON says what joining lets the person do, OFF says what is lost (nobody can reach them through the mesh, no public groups, a private room needs both of them announced: CC 5.4.6), in `announce_decision_body_on` and `announce_decision_body_off`'
   code: 'the JOIN step draws the toggle with the substrate''s requirement text above it; the ON and OFF lines (announce_decision_body_on and announce_decision_body_off, which state the loss) are drawn only by AnnounceDecisionCard, not by the wizard'
@@ -33,16 +28,6 @@ owner: CIRISClient
   code: 'nothing on the AI step lists them'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
   open_until: 'txt_setup_with_ai_summary'
-- id: join-next-sticky
-  card: 'Next on the JOIN step is disabled whenever the disclosure is not on screen, including on a second visit'
-  code: 'Next reads consentDisclosureShown, which is set once and never cleared, so Back then Next draws the step loading with Next enabled'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupState.kt
-  open_while: 'SetupStep\.JOIN_FEDERATION -> consentDisclosureShown'
-- id: test-connection-no-reason
-  card: 'Test Connection disabled says why, using setup_validation_api_key_required, only while it is disabled'
-  code: 'the button is disabled without a line'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-  open_while: 'enabled = !isTesting && \(isLocalProvider'
 - id: loading-key-missing
   card: 'the Loading line on the Join step, and the reason a disabled Next on it names, is a key in en.json'
   code: 'the screen asks l10nOr for mobile.status_loading, which en.json does not have; the fallback English is drawn in every language'

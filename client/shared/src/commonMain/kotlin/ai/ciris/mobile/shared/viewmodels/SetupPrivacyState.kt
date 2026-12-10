@@ -9,14 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The PRIVACY step's state (CSD-088 §2.5, the typed draft). The step reads `GET /v1/setup/options`,
- * draws what the node serves for THIS device's class, and writes `POST /v1/setup/options` once, on Next.
- * Selecting writes nothing.
+ * The Private step's view of the node's options (CSD-088 §2.5). The step reads `GET /v1/setup/options` and
+ * draws what the node serves for THIS device's class. It writes nothing: the answers live in
+ * [SetupChanges.privacy] and are sent once, at Apply ([ApplyItem.PRIVACY]).
  */
 enum class PrivacyRead { IDLE, LOADING, OK, FAILED }
-
-/** How the one write ended. `KEPT` is "the node keeps it and applies it at its next start" (`effective: next_start`). */
-enum class PrivacyResult { NONE, KEPT, REFUSED, FAILED }
 
 /** A refusal the node explained: drawn by [reasonId], with its [field]; [text] is only the English fallback. */
 data class PrivacyRefusal(
@@ -37,17 +34,6 @@ data class SetupPrivacyState(
     val anonymousPick: Boolean = false,
     /** The person tapped the anonymous line while the node refuses it: the refusal is drawn, nothing is selected. */
     val anonymousAsked: Boolean = false,
-    val result: PrivacyResult = PrivacyResult.NONE,
-    val refusal: PrivacyRefusal? = null,
-    /** The write is in flight: Next waits. */
-    val writing: Boolean = false,
-    /**
-     * The node holds these answers (a 200 on this step, or the chain's re-send). False means the chain must
-     * send them once after the claim: a remote client, no answer, or Continue without choosing.
-     */
-    val sent: Boolean = false,
-    /** What the person answered, held for the chain while [sent] is false. */
-    val held: SetupOptionsBody? = null,
 ) {
     /** The position in force: the pick, else the node's default. Null = nothing preselected (two networks that differ). */
     val shapingPosition: String? get() = shapingPick ?: options?.shaping?.defaultPosition
@@ -87,12 +73,6 @@ data class SetupPrivacyState(
             relay = relay,
             anonymous = anonymousPick && anonymousSelectable(adult),
         )
-    }
-
-    /** Next is not held up by an unanswered or failed read; it waits only for a read in flight or a write in flight. Two networks whose defaults differ (a phone) with nothing picked send nothing: the node's defaults stand. */
-    fun canProceed(): Boolean = when {
-        writing || read == PrivacyRead.LOADING -> false
-        else -> true
     }
 }
 
