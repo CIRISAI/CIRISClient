@@ -1,0 +1,125 @@
+package ai.ciris.mobile.shared.viewmodels
+
+import ai.ciris.mobile.shared.api.AddDeviceSetupApi
+import ai.ciris.mobile.shared.api.CapacityAnswer
+import ai.ciris.mobile.shared.api.CaptureWrite
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.SetupOptionsApi
+import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
+import ai.ciris.mobile.shared.models.CompleteSetupRequest
+import ai.ciris.mobile.shared.models.NodeOwnership
+import ai.ciris.mobile.shared.models.NodeOwnershipProbe
+import ai.ciris.mobile.shared.models.SetupOptions
+import ai.ciris.mobile.shared.models.SetupOptionsBody
+import ai.ciris.mobile.shared.models.SetupOptionsWrite
+import ai.ciris.mobile.shared.models.SigninState
+import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
+import ai.ciris.mobile.shared.models.federation.AssociateResponse
+import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
+import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
+import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
+import ai.ciris.mobile.shared.models.federation.KeysetInspection
+import ai.ciris.mobile.shared.models.federation.MintedIdentity
+
+/**
+ * A node (and agent) for the first-run tests that records every call, in order, and answers from a script.
+ * Each answer is a lambda so a test can make it refuse ([NodeRefusal]), not answer (any other exception) or
+ * suspend.
+ */
+class RecordingSetupNode : SetupNode {
+    val calls = mutableListOf<String>()
+    /** The writes only: what "nothing reaches the node before Apply" is checked against. */
+    val writes: List<String> get() = calls.filter { it !in READS }
+
+    var signin: () -> SigninState? = { SigninState(claimed = false, providers = listOf("google")) }
+    var editionAnswer: () -> NodeEdition = { NodeEdition.EDITION_2 }
+    var probe: () -> NodeOwnershipProbe = { NodeOwnershipProbe.Known(NodeOwnership.FRESH) }
+    var setupRequiredAnswer: () -> Boolean? = { false }
+    var mint: (String?, String?, Boolean?) -> MintedIdentity = { _, _, _ -> MintedIdentity(keyId = "k-1", fedcode = "CIRIS-V2-X") }
+    var claimAnswer: () -> ClaimRemoteResponse = {
+        ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner")
+    }
+    var lastClaim: Map<String, String?> = emptyMap()
+    var login: () -> String = { "tok-password" }
+    var exchange: () -> String = { "tok-provider" }
+    var age: () -> Unit = {}
+    var announceAnswer: () -> Unit = {}
+    var consent: () -> Unit = {}
+    var grant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", "row-1") }
+    var readGrant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", null) }
+    var capture: () -> CaptureWrite = { CaptureWrite.Done(true) }
+    var complete: () -> SetupCompletionResult = { SetupCompletionResult(success = true, message = "ok") }
+    var lastRequest: CompleteSetupRequest? = null
+    var anchor: ((String, String) -> Unit) -> ClaimAnchorResult = { draw ->
+        draw("default 3.0", "digest-full"); ClaimAnchorResult.Anchored("default", "3.0", "digest-full")
+    }
+    var sessions = mutableListOf<String>()
+
+    override suspend fun signinState(): SigninState? { calls += "signin-state"; return signin() }
+    override suspend fun edition(): NodeEdition { calls += "edition"; return editionAnswer() }
+    override suspend fun ownerProbe(): NodeOwnershipProbe { calls += "owner-probe"; return probe() }
+    override suspend fun inspectKeyset(dir: String): KeysetInspection? { calls += "inspect"; return null }
+    override suspend fun setupRequired(): Boolean? { calls += "setup-status"; return setupRequiredAnswer() }
+    override suspend fun requestSteward(label: String): CreateDelegationResponse {
+        calls += "steward"
+        return CreateDelegationResponse(claimUrl = "https://x/claim", pin = "1234", clientId = "c")
+    }
+    override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity {
+        calls += "mint"; return mint(label, backend, provision)
+    }
+    override suspend fun importIdentity(dir: String): AssociateResponse { calls += "import"; return AssociateResponse(associatedKeyId = "k-imported") }
+    override suspend fun nodeCode(): String { calls += "node-code"; return "NODE-CODE" }
+    override suspend fun claim(
+        nodeCode: String, claimPin: String, cohortScope: String, ownerUsername: String?, ownerPassword: String?,
+        ownerOauthProvider: String?, ownerOauthSubject: String?,
+    ): ClaimRemoteResponse {
+        calls += "claim"
+        lastClaim = mapOf("username" to ownerUsername, "password" to ownerPassword, "provider" to ownerOauthProvider, "subject" to ownerOauthSubject, "pin" to claimPin)
+        return claimAnswer()
+    }
+    override suspend fun loginOwner(username: String, password: String): String { calls += "login"; return login() }
+    override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String { calls += "exchange"; return exchange() }
+    override fun useSession(token: String) { sessions += token }
+    override suspend fun setAge(band: String) { calls += "age:$band"; age() }
+    override suspend fun announce() { calls += "announce"; announceAnswer() }
+    override suspend fun federationConsent(analyze: Boolean) { calls += "consent:$analyze"; consent() }
+    override suspend fun grantScoring(): CapacityAnswer { calls += "grant"; return grant() }
+    override suspend fun readScoring(): CapacityAnswer { calls += "read-grant"; return readGrant() }
+    override suspend fun putCapture(): CaptureWrite { calls += "capture"; return capture() }
+    override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult {
+        calls += "complete"; lastRequest = request; return complete()
+    }
+    override suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
+        calls += "anchor"; return anchor(onApproving)
+    }
+    override suspend fun persistLocation(location: LocationSearchResult) { calls += "location" }
+
+    companion object {
+        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code")
+        fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
+            NodeRefusal(id, id?.let { "english for $it" }, status, body)
+    }
+}
+
+/** The privacy options' two calls, recorded. */
+class RecordingOptions(var options: SetupOptions? = null) : SetupOptionsApi {
+    val writes = mutableListOf<SetupOptionsBody>()
+    var reads = 0
+    var onWrite: (SetupOptionsBody) -> SetupOptionsWrite = { SetupOptionsWrite.Kept("next_start") }
+    override suspend fun read(): SetupOptions? { reads++; return options }
+    override suspend fun write(body: SetupOptionsBody): SetupOptionsWrite { writes += body; return onWrite(body) }
+    override val isThisDevice: Boolean = true
+}
+
+/** The add-device calls, recorded. */
+class RecordingAddDevice : AddDeviceSetupApi {
+    val calls = mutableListOf<String>()
+    var startAnswer: () -> AddDeviceProgress = { AddDeviceProgress(state = "waiting_for_owner", digits = "482913", sessionPickup = "pickup") }
+    var statusAnswer: () -> AddDeviceProgress = { AddDeviceProgress(state = "seated", person = "eric-v1", nodeOwner = "bound", session = "waiting") }
+    var sessionAnswer: () -> ClaimedSessionGrant = { ClaimedSessionGrant(accessToken = "tok-joined", role = "SYSTEM_ADMIN") }
+    override suspend fun startSix(code: String, label: String?, deviceClass: String): AddDeviceProgress { calls += "start"; return startAnswer() }
+    override suspend fun status(): AddDeviceProgress { calls += "status"; return statusAnswer() }
+    override suspend fun collectAddDeviceSession(pickup: String): ClaimedSessionGrant { calls += "session"; return sessionAnswer() }
+    override suspend fun cancel(): AddDeviceProgress { calls += "cancel"; return AddDeviceProgress(state = "cancelled") }
+}

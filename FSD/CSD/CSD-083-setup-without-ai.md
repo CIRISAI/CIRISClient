@@ -13,21 +13,11 @@ owner: CIRISClient
 **Code gaps.** Where this card and the client code disagree today, each proven against the tree by `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: ai-choice-preselected
-  card: 'neither answer to the AI question is selected until the person gives one (this card''s own rule, not CC''s: CC 4.5.13 governs what starts unanswered only for a choice whose answer sends content or traces beyond the person''s circle, and the AI choice sends nothing; whether the rule stays is the card owner''s to decide)'
-  code: 'runWithoutAi starts false, so With an AI assistant is selected when the screen opens'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
-  open_while: 'val selected = state\.runWithoutAi == without'
 - id: announce-decline-costs
   card: 'the JOIN step asks "Join the federation?" with the toggle ON and recommended (Eric, 2026-12-05) and says on screen what each answer does: ON says what joining lets the person do, OFF says what is lost (nobody can reach them through the mesh, no public groups, a private room needs both of them announced: CC 5.4.6), in `announce_decision_body_on` and `announce_decision_body_off`'
   code: 'the JOIN step draws the toggle with the substrate''s requirement text above it; the ON and OFF lines (announce_decision_body_on and announce_decision_body_off, which state the loss) are drawn only by AnnounceDecisionCard, not by the wizard'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt
   open_until: 'announce_decision_body_off'
-- id: consent-disclosure-sticky
-  card: 'Finish waits for the disclosure to be read each time the last step is drawn, as the model says (Back lets it go)'
-  code: 'consentDisclosureShown is set once and never reset, so Finish stays live while the disclosure loads again'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'consentDisclosureShown = _state\.value\.consentDisclosureShown \|\| answered'
 ```
 
 ## 1. Mission (why)

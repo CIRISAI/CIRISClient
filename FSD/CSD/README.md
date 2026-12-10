@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **33 cards, 200 gaps** today.
+ahead of, or behind, its code: **33 cards, 189 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -92,8 +92,8 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | — | — | — | — | — | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | — | — | — | — | — | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-082](CSD-082-setup-with-ai.md) | Setup, the with-AI pass (You → Join the federation → AI → Complete) | `building` | yes | 77,616 | 14 | 0 | **7** | `testing/flows/drafts/csd-082-setup-with-ai.yaml` |
-| [CSD-083](CSD-083-setup-without-ai.md) | Setup, the run-without-AI pass (You → Join the federation → Complete) | `building` | yes | 630 | 2 | 0 | **3** | `testing/flows/drafts/csd-083-setup-without-ai.yaml` |
+| [CSD-082](CSD-082-setup-with-ai.md) | Setup, the with-AI pass (You → Join the federation → AI → Complete) | `building` | yes | 77,616 | 14 | 0 | **4** | `testing/flows/drafts/csd-082-setup-with-ai.yaml` |
+| [CSD-083](CSD-083-setup-without-ai.md) | Setup, the run-without-AI pass (You → Join the federation → Complete) | `building` | yes | 630 | 2 | 0 | **1** | `testing/flows/drafts/csd-083-setup-without-ai.yaml` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | — | — | — | — | — | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 2,499 | 24 | 5 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | — | — | — | — | — | none yet |
@@ -138,7 +138,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | Setup completion (the page both wizards end on) | `building` | yes | 545,748 | 246 | 41 | **15** | — |
+| [CSD-147](CSD-147-setup-completion.md) | Setup completion (the page both wizards end on) | `building` | yes | 545,748 | 246 | 41 | **9** | — |
 | [CSD-148](CSD-148-setup-privacy.md) | Setup privacy (the wizard's PRIVACY step) | `building` | yes | 77,665 | 27 | 25 | **2** | `testing/flows/drafts/csd-148-setup-privacy.yaml` |
 
 ## Reserved

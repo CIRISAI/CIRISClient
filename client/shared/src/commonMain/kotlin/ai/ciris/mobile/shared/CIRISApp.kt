@@ -3151,9 +3151,9 @@ fun CIRISApp(
                                 } else {
                                     PlatformLogger.i(TAG, " No pending OAuth token, using local auth")
                                     // For local login, authenticate with the admin credentials from setup
-                                    val setupState = setupViewModel.state.value
-                                    val username = setupState.username.ifEmpty { "admin" }
-                                    val password = setupState.userPassword
+                                    val setupLocal = setupViewModel.state.value.changes.signIn as? ai.ciris.mobile.shared.viewmodels.SignInChoice.Local
+                                    val username = setupLocal?.username.orEmpty().ifEmpty { "admin" }
+                                    val password = setupLocal?.password.orEmpty()
 
                                     if (password.isNotEmpty()) {
                                         PlatformLogger.i(TAG, " Logging in with local credentials: $username")
@@ -3240,7 +3240,7 @@ fun CIRISApp(
                     // Federation ID, which mints (POST /v1/self/identity) and
                     // re-roots (POST /v1/self/upgrade-owner) on the owner session.
                     onOwnerSignIn = {
-                        val outcome = setupViewModel.state.value.ownershipClaim.errorId
+                        val outcome = setupViewModel.state.value.apply.ownerSignIn
                         platformLog(TAG, "[INFO] Setup → owner sign-in ($outcome): the node already has an owner")
                         setupViewModel.resetState()
                         currentAccessToken = null
