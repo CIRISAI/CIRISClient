@@ -160,9 +160,6 @@
     "switch_force_classic_viz",
     "switch_live_background"
   ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SetupScreen.kt": [
-    "input_federation_associate_keyid"
-  ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt": [
     "btn_cancel_import",
     "btn_confirm_import",
