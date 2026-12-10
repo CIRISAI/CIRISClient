@@ -1,0 +1,14 @@
+# CIRISAgent tools/qa_runner/harness_runs/longjump.yaml: a from-version boots a home, the to-version boots the same
+# home, and the agent's own state check is the oracle (H5).
+harness_run: 1
+run: longjump
+says: "the agent upgrades across a long jump without losing state"
+components: {agent: "build:.", server: pin, client: none}
+reach: local
+suites:
+  longjump:
+    cmd: "python3 tools/qa_runner/check_longjump_state.py --home {work}/home"
+    report: "{work}/longjump.json"
+    format: agent
+log_gate: {deny: [ERROR, CRITICAL], allow_file: tools/qa_runner/expected_incidents.json, required: true}
+duration_minutes: 20

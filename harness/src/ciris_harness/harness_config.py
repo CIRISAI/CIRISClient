@@ -47,6 +47,12 @@ ENGINE_MODULES = (
     "run_record",         # the seeded, replayable run record
     "first_run",          # the CLI, and the five-platform entry `establish`
     "components",         # components to exact identities (server, agent, client, edge), for the record
+    "run_spec",           # the versioned run spec: a dial, extended (display names, stills)
+    "capped",             # the cap: mesh time clamped to 60, the mesh clock and watchdog, identity TTL, job timeout
+    "resolve",            # the reusable workflow's `resolve` job
+    "mesh",               # the bodies of the `gate`, `mesh` and `platform` jobs, each writing a record
+    "teardown",           # the `if: always()` teardown: sign out, stop process groups, delete homes
+    "verdict",            # the `verdict` job: merge records into one of the four statuses
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"

@@ -1,0 +1,14 @@
+{
+  "harness": 2,
+  "$comment": "Where the card runner finds what it runs: testing/gate/harness_config.py, and testing/gate/EXTRACTION.md.",
+  "host": "CIRISClient",
+  "cards": "FSD/CSD",
+  "registry": "packaging/csd5/ui_primitives.json",
+  "card_model": "packaging/check_csd5.py",
+  "overlays": "testing/gate/case_overlays",
+  "destinations": "testing/gate/case_overlays/destinations/first_run.yaml",
+  "cases": "packaging/csd5/cases.json",
+  "dials": "testing/gate/dials",
+  "source_root": "client",
+  "adapters": "testing.gate.host_adapters"
+}

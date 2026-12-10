@@ -1,0 +1,20 @@
+# CIRISServer harness/runs/native.yaml: the server's 39 scenarios on its own build (requirements §2.3).
+harness_run: 1
+run: native_nightly
+says: "the server's 39 scenarios on its own build"
+components: {server: "build:.", client: none, agent: none}
+topology: pair
+reach: local
+nodes:
+  bob: {droppable: true, runtime: binary, version: from}
+suites:
+  native:
+    cmd: "python3 -m harness.native {target} --binary {server_bin} --topology {topology} --work {work} {known_red_flag}"
+    report: "{work}/report.json"
+    format: native
+    redact: [token]
+faults:
+  flap: [{kind: link_drop, node: bob, holds_s: [10, 20, 30, 45], during: "stage:link_flap"}]
+known_red: harness/known_red.yaml
+duration_minutes: 20
+schedule: []

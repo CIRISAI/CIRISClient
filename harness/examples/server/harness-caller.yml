@@ -1,0 +1,21 @@
+# CIRISServer: .github/workflows/mesh-harness.yml, replacing the current one and the `harness.native call` step in
+# ci.yml once the suite port (H4) and the native provider (H7) exist. Until then the mesh job reports
+# `unimplemented` (H7) by name.
+name: mesh-harness
+on:
+  workflow_dispatch:
+    inputs:
+      include_known_red: {type: boolean, default: false}
+      target:            {type: string, default: all}
+  schedule: [{cron: "20 4 * * *"}]
+  pull_request: {paths: ["Cargo.toml", "Cargo.lock", "src/**", "harness/native/**"]}
+jobs:
+  native:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    permissions: {contents: read, actions: read}
+    with:
+      spec: harness/runs/native.yaml
+      mode: suite
+      target: ${{ inputs.target || 'all' }}
+      server: build:${{ github.sha }}
+      include_known_red: ${{ inputs.include_known_red == true }}
