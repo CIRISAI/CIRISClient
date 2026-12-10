@@ -7,7 +7,8 @@ description: >-
   card and the removal all go to the active node's URL, never the agent's base
   URL (CIRISAgent#1213) — the list read was the last one to move there, and
   ContactCodeViewModelTest pins it. The flow drives the list, the search, the
-  add card, the receipt with its five facts, and the trust chip on every row.
+  add card, the receipt with its five facts, and the row with no trust chip,
+  because a 0.6 node sends no trust state for a contact (CIRISClient#372).
 # Floor: contacts_list, input_contacts_search, card_contacts_add,
 # input_contacts_add_key, btn_contacts_add_submit, btn_contacts_add_open,
 # contacts_add_refusal, contacts_add_already, contacts_empty, contacts_loading,
@@ -62,26 +63,26 @@ steps:
     expect:
       visible: [contacts_list, input_contacts_search]
 
-  - step_id: a_row_carries_its_trust_and_its_hamburger
-    title: The seeded contact's row shows a trust chip and a hamburger
+  - step_id: a_row_carries_its_hamburger_and_no_invented_trust
+    title: The seeded contact's row has a hamburger, and no trust chip the node did not send
     description: >-
       The fixture's contact, by its key id. A row without a hamburger would be
-      furniture (CSD-006 §1); a row without a trust chip would hide the one
-      x_private:trust_state fact the list carries.
+      furniture (CSD-006 §1). The trust chip is drawn only when the node's row
+      carries a `trust` member (CSD-005 §2.1, `contacts.trust_sent`), and a 0.6
+      row carries none (CIRISServer v0.6.7 src/contacts_chat.rs `list_contacts`),
+      so on the fixture's 0.6 nodes the chip is absent. A chip here would be
+      "Key not decided" beside a working chat: a stance nobody took
+      (CIRISClient#372). The absence is asserted against the row, which must be
+      on screen, so an app that drew nothing cannot pass it. A node that starts
+      sending `trust` makes this step fail, and the card says the chip is then
+      drawn: change the flow with the card.
     requires:
       screen: Contacts
       visible: [contacts_list]
     expect:
       state: populated
-      visible: ["contacts_row_${PEER_KEY_ID}", "contacts_row_trust_${PEER_KEY_ID}",
-                "btn_receipt_${PEER_KEY_ID}"]
-
-  - step_id: every_row_has_a_trust_chip
-    title: Every contact row shows its trust state as a chip
-    requires:
-      visible: [contacts_list]
-    expect:
-      count: {of: "contacts_row_trust_*", min: 1}
+      visible: ["contacts_row_${PEER_KEY_ID}", "btn_receipt_${PEER_KEY_ID}"]
+      absent: ["contacts_row_trust_${PEER_KEY_ID}"]
 
   - step_id: every_row_has_a_hamburger
     title: Every contact row carries a hamburger, because it is a claim

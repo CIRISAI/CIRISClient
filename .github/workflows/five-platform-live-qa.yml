@@ -377,6 +377,7 @@ jobs:
       # said, below it). On the with-AI legs it probes the agent's forwarding of
       # the call WebSocket: an expected failure (403) until ciris-agent 2.23.2.
       - name: Linux desktop
+        id: linux_desktop
         run: |
           python3 -m testing.gate.run_platform --platform desktop --xvfb \
             --jar "${{ steps.art.outputs.jar }}" \
@@ -391,6 +392,14 @@ jobs:
       # contacts yet") would then fail for the desktop's reason. So when the
       # fixture ran (it writes values.json), the Android leg gets a fresh node
       # on a fresh home, and claims it through its own wizard like any first run.
+      #
+      # `if`, NEVER `[ test ] && { … }` AS A STATEMENT. Under the runner's
+      # `bash -e`, a false test in an && list does not stop the script, but
+      # when it is the LAST command its 1 is the step's exit. The old last line
+      # was `[ -n "$busy" ] && { …kill -9… }`, so the step went green only when
+      # the node held its ports past 30 s and was killed, and RED whenever it
+      # let go in time: run 48472153659 (v0.6.4) printed "stopping the seeded
+      # node on :4242" and exited 1 six seconds later, with nothing wrong.
       - name: Was the node seeded by the two-node fixture?
         id: seeded
         if: always()
@@ -400,23 +409,41 @@ jobs:
             echo "seeded=true" >> "$GITHUB_OUTPUT"
             for port in 4242 4243; do
               pids=$(sudo lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)
-              [ -n "$pids" ] && { echo "stopping the seeded node on :$port ($pids)"; sudo kill $pids || true; }
+              if [ -n "$pids" ]; then
+                echo "stopping the seeded node on :$port ($pids)"
+                sudo kill $pids || true
+              fi
             done
             # Wait until the ports are FREE, not a fixed 2 s: a 0.5.255 node (edge 45.3.1)
             # took longer to let go, and the Android leg's fresh node then failed with
             # "Address already in use" (run 46221630919). After 30 s, it is killed.
+            busy=""
             for _ in $(seq 1 30); do
               busy=$(sudo lsof -ti tcp:4242 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti tcp:4243 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti udp:4242 2>/dev/null || true)
-              [ -z "$busy" ] && break
+              if [ -z "$busy" ]; then
+                echo "the node ports are free"
+                break
+              fi
               sleep 1
             done
-            [ -n "$busy" ] && { echo "still holding the node ports after 30 s: $busy; killing"; sudo kill -9 $busy || true; sleep 2; }
+            if [ -n "$busy" ]; then
+              echo "still holding the node ports after 30 s: $busy; killing"
+              sudo kill -9 $busy || true
+              sleep 2
+            fi
           else
             echo "seeded=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # THE PHONE RUNS WHATEVER THE DESKTOP'S VERDICT. Without the `if:`s below
+      # every step after a red "Linux desktop" was skipped, so one failing
+      # desktop flow took the Android leg with it: run 48472153659 never booted
+      # the emulator, and the five-way comparison this workflow exists for
+      # (fail-fast is OFF for exactly this) had four columns. The condition is
+      # "the desktop step RAN" (its outcome is success or failure), so a build
+      # or bring-up that failed still stops the leg, and a cancel still cancels.
       - name: A fresh node for the Android leg
-        if: steps.seeded.outputs.seeded == 'true'
+        if: ${{ !cancelled() && steps.seeded.outputs.seeded == 'true' }}
         uses: ./.github/actions/ciris-node
         with:
           home: ${{ runner.temp }}/ciris-home-android
@@ -439,6 +466,7 @@ jobs:
       # client. The udev rule is what reactivecircus/android-emulator-runner
       # documents for ubuntu runners.
       - name: Enable KVM
+        if: ${{ !cancelled() && (steps.linux_desktop.outcome == 'success' || steps.linux_desktop.outcome == 'failure') }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -446,6 +474,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Android emulator
+        if: ${{ !cancelled() && (steps.linux_desktop.outcome == 'success' || steps.linux_desktop.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -562,6 +591,7 @@ jobs:
         uses: ./.github/actions/ciris-node
 
       - name: macOS desktop
+        id: macos_desktop
         run: |
           python3 -m testing.gate.run_platform --platform desktop \
             --jar "$(python3 -m testing.gate.candidate_artifacts --kind desktop | tail -1)" \
@@ -574,8 +604,11 @@ jobs:
       # agent's substrate, the simulator natives, the XCFramework and the app,
       # then :4242/:4243/:8080 freed (this job's desktop node held them) and an
       # iPhone booted. The node-only leg embeds the agent's default branch.
+      # WHATEVER THE macOS DESKTOP'S VERDICT, as the Android leg above: run
+      # 48472153659 skipped the whole iOS leg because one macOS flow failed.
       - name: Build the iOS simulator app
         id: ios
+        if: ${{ !cancelled() && (steps.macos_desktop.outcome == 'success' || steps.macos_desktop.outcome == 'failure') }}
         uses: ./.github/actions/ios-sim-app
         with:
           # Empty = the agent's default branch. An unreleased agent's branch tests the node
@@ -587,6 +620,7 @@ jobs:
       # iOS is the leg most likely to be red for reasons of its own, and it runs
       # LAST so a macOS desktop result exists either way.
       - name: iOS simulator
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
         run: |
           set -euo pipefail
           # `python3` is the 3.10 set up above now, not the 3.12 the macOS leg

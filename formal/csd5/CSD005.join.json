@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 5,
- "distinct_states": 210252,
+ "distinct_states": 385356,
  "context": [
   "window"
  ],
@@ -81,13 +81,18 @@
     "flagged": {
      "type": "bool",
      "facet": "data"
+    },
+    "trust_sent": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "not contacts.refused or not contacts.rows",
     "contacts.rows or not contacts.keys_missing",
     "contacts.rows or not contacts.flagged",
-    "not contacts.refused or not contacts.held"
+    "not contacts.refused or not contacts.held",
+    "contacts.rows or not contacts.trust_sent"
    ],
    "via": {
     "verb": "GET",
@@ -470,7 +475,7 @@
     "read": "contacts"
    },
    "per": "contact",
-   "present": "has_rows",
+   "present": "has_rows and contacts.trust_sent",
    "tags": {
     "root": "chip_contacts_trust.<contact>"
    }
