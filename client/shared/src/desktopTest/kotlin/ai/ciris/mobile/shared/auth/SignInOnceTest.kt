@@ -288,9 +288,11 @@ class SignInOnceTest {
     }
 
     @Test
-    fun an_existing_install_whose_sign_in_was_never_recorded_migrates_to_on() = runTest {
+    fun an_existing_install_whose_sign_in_was_never_recorded_migrates_to_off() = runTest {
+        // Eric, 2026-12-10: reverses the conservative default (it was ON).
         val store = MapStore()
-        assertTrue(phoneLock(store = store, firstRun = false).state.value.required)
+        assertFalse(phoneLock(store = store, firstRun = false).state.value.required)
+        assertEquals("false", store.map[SignInLock.KEY], "stored, so the answer does not change at the next launch")
     }
 
     @Test

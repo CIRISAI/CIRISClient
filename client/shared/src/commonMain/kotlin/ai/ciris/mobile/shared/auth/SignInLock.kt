@@ -149,9 +149,11 @@ class SignInLock(
      * - None, and this is a first run: a new install. Store the phone default,
      *   OFF, so the next launch does not mistake it for an old install.
      * - None, and the node is already owned: an install from before this
-     *   setting existed. ON unless it is known that this device signed in with
-     *   Google or Apple — a password install, or one whose sign-in was never
-     *   recorded, keeps asking, so updating never makes anything weaker.
+     *   setting existed. ON only when this device is known to have signed in
+     *   with a local password, so a password install keeps asking after the
+     *   update. OFF for a Google or Apple install, and OFF for one whose
+     *   sign-in method was never recorded. That last case was ON (the
+     *   conservative default) until Eric's decision of 2026-12-10 reversed it.
      */
     suspend fun load(isFirstRun: Boolean) {
         val value = store.read(KEY)?.trim()?.lowercase()?.toBooleanStrictOrNull()
@@ -160,8 +162,7 @@ class SignInLock(
             isFirstRun -> false.also { if (isPhone) store.write(KEY, "false") }
             else -> {
                 val method = SignInMethod.fromStored(store.read(SignInMethod.STORAGE_KEY))
-                val provider = method == SignInMethod.GOOGLE || method == SignInMethod.APPLE
-                (!provider).also { if (isPhone) store.write(KEY, it.toString()) }
+                (method == SignInMethod.PASSWORD).also { if (isPhone) store.write(KEY, it.toString()) }
             }
         }
         publish(loaded = true)
