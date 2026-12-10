@@ -269,9 +269,11 @@ teardown (15); a test holds the jobs to it. One mesh per repository: a per-repos
 the workflow level (on a matrix job, a group would have the third pending leg cancel the second).
 
 **What runs, and what reports `unimplemented` by name.** Resolve, the gate and the verdict run, and the `platform`
-job brings each leg up through the consumer's adapter (section 10). The `mesh` job needs the native provider (H7);
-until then it writes an `unimplemented` record naming the item, and the verdict is at best `unimplemented`. An input that asks for what the engine cannot
-do yet (attest, clips, faults, A/B, lanes, a topology, known red) is named `unimplemented` in `resolve`, as is an
+job brings each leg up through the consumer's adapter (section 10). The `mesh` job runs the engine's own provider
+(section 11): a consumer's suites, the native provider's topology with its schedule and `platform: api` dial, or the
+long jump. An input that asks for what the engine cannot do yet (attest, clips, faults, A/B, lanes, known red with
+no suite to carry it, a droppable or fold node, a schedule op other than add/kill/restart) is named `unimplemented`
+in `resolve`, as is an
 `edge:` rev (it needs the server built with a Cargo `[patch]`, H14). A display name (`devices[].display_name`) is
 validated and recorded, and `unimplemented` in the app until the client has a test-mode switch for it; the test
 label on the network is unchanged. This repo's first caller is `.github/workflows/harness-five-platform.yml`
@@ -346,3 +348,24 @@ the engine's process-group teardown; that the flows suite finds the session the 
 `timeout-minutes` leaves the `always()` steps time to upload. The `resolve`, `gate` and `verdict` jobs install
 `ciris-harness` from CIRISHarness@v0.1.0, which does not exist yet, so a dispatch of the caller is red at `resolve`
 until those jobs install the consumer's own `harness/` as the `platform` job does, or the release exists.
+
+## 11. The mesh job: the suite port (H4), the native provider (H7), the long jump (H5), the schedule (H19)
+
+All engine (`suite`, `install`, `native`, `roll`; `mesh.native_provider` ties them), so nothing of this repository
+is involved: CIRISClient's own runs keep to the platform job. What a peer gets, and how it is proven:
+
+| item | in the engine | proven by |
+|---|---|---|
+| H4 suite port | `suite.py`: the command, the slots, the window, the formats (native, agent qa_runner, junit, json), redaction by key and value | `harness/tests/test_suite.py` with a fake suite and a planted bearer; and CIRISServer-067's own `harness/native` scenarios run through it against a real 0.6.7 binary on this desktop (below) |
+| component install | `install.py`: tag, candidate, `pypi:` (sha256 against resolve's), `wheel:` (sha256), checked by `--version`; `build:`/`edge:` unimplemented | `harness/tests/test_install.py` (fake processes; no network) |
+| H7 native provider | `native.py`: topology (the server's built-ins and format), port plan 5100-5299, boot, console claim, teardown registration, TTL per node from the clock | `harness/tests/test_native.py` on a stub node; `harness/tests/test_native_real.py` on a real 0.6.7 (`HARNESS_REAL_SERVER_BIN`): a pair booted, claimed, `mesh_started`, restarted on its home with the same node key, killed and restarted, torn down |
+| H19 minimal | `native.Scheduler`: add, kill, restart at `t+<n>`; refusals in `resolve` | stub tests; the real test's restart and kill |
+| H5 roll | `roll.py`: from-version or fixture, baseline, deny, ready, the consumer's check | `harness/tests/test_roll.py` on stubs; a real 0.6.7 -> 0.6.7 jump with CIRISServer's `check_longjump_state.py` as the oracle |
+| `platform: api` dial | `card_dial` takes `api`; `mesh.run_dial` plans from the consumer's cards, one `ApiDevice` per node with its owner session | planned from this repository's cards with a recording coordinator; NOT driven on a node: the server's route bindings for the cards (H9) do not exist |
+
+**What was run against a real binary, and what was not.** On this desktop (macOS), with
+`ciris-server 0.6.7` from a local venv (not a pinned install): the native provider's pair (boot, claim, restart,
+kill), the long jump 0.6.7 -> 0.6.7, and CIRISServer-067 `harness/native` scenarios through the suite port (results
+in the report of the change that added this section). Not run anywhere: the mesh job on a GitHub runner, an install
+from PyPI or a candidate's assets, a roll from a 0.5.x release (the 0.5.255 binary here starts a node on `--help`,
+so it was not used), a fixture download, and any `platform: api` dial step on a node.

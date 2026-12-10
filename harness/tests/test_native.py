@@ -178,9 +178,9 @@ def test_resolve_refuses_a_schedule_on_a_node_the_topology_lacks_and_after_the_d
 def test_the_mesh_job_boots_a_topology_runs_its_schedule_and_a_suite_that_reads_the_nodes(binary, tmp_path,
                                                                                             monkeypatch):
     (tmp_path / "reads.py").write_text(
-        "import json, sys\nd = json.load(open(sys.argv[1]))\n"
+        "import json, sys\nd = json.load(open(sys.argv[1], encoding='utf-8'))\n"
         "json.dump({'tests': [{'name': n, 'status': 'pass' if v['claimed'] else 'fail'} for n, v in d['nodes'].items()]},"
-        " open(sys.argv[2], 'w'))\n", encoding="utf-8")
+        " open(sys.argv[2], 'w', encoding='utf-8'))\n", encoding="utf-8")
     (tmp_path / "spec.yaml").write_text(
         "harness_run: 1\nrun: smoke\ntopology: pair-direct\nduration_minutes: 5\n"
         "schedule: [{at: t+1s, op: restart, node: bob}]\n"

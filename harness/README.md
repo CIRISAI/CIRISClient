@@ -24,6 +24,8 @@ Python 3.10 or later. Dependencies: the standard library and PyYAML, and nothing
     ciris-harness components server=pin agent=none client=none
     ciris-harness resolve --github-output "$GITHUB_OUTPUT"    # the reusable workflow's resolve job
     ciris-harness verdict --merge records/ --github-output "$GITHUB_OUTPUT"
+    ciris-harness mesh --kind mesh --chunk '{"mode": "suite", "spec": "harness/runs/native.yaml", "target": "all"}'
+    ciris-harness install --work "$W"                         # the components resolve decided, each in a venv
     ciris-harness platform run --leg '{"platform": "android", "mode": "run", "target": "new_id"}'   # one platform leg
     ciris-harness retry-on-fetch --cwd client -- ./gradlew assembleDebug   # a build retried only on a fetch failure
     ciris-harness --version
@@ -46,6 +48,10 @@ Python 3.10 or later. Dependencies: the standard library and PyYAML, and nothing
 | `resolve`, `mesh`, `teardown`, `verdict` | the bodies of the reusable workflow's jobs |
 | `stills` | stills at named moments, through the `Screen` seam, with a manifest |
 | `platform_leg` | the platform port (H11): one app up on one runner, in the engine's order and limits, then the mode |
+| `suite` | the suite port (H4): a consumer's command against the pinned components, its report ingested and redacted |
+| `install` | the components `resolve` decided, installed in venvs on the runner and checked (`build:` unimplemented) |
+| `native` | the native provider (H7): `ciris-server` nodes on loopback from a topology, the port plan, the schedule (H19) |
+| `roll` | mode `roll` (H5): the long jump, a from-version's home booted by the to-version, the consumer's check the oracle |
 | `fetch_retry` | `retry-on-fetch`: a build retried only when its output names a fetch failure, never on a compile error |
 
 ## The reusable workflow
@@ -55,8 +61,37 @@ against any consumer (`workflow_dispatch`, input `consumer`). `examples/` holds 
 run spec for CIRISClient, CIRISServer, CIRISAgent and CIRISEdge.
 
 A mesh lives inside one run: `duration_minutes` defaults to 20 and is clamped to 60, each mesh-holding job's
-`timeout-minutes` is 75 (the cap plus 15 for teardown and upload), every node gets `CIRIS_NODE_IDENTITY_TTL_S`
+`timeout-minutes` is 120 (bring-up 45, the cap 60, teardown and upload 15), every node gets `CIRIS_NODE_IDENTITY_TTL_S`
 derived from the same duration, teardown runs under `if: always()`, and one mesh per repository runs at a time.
+
+## The mesh job: suites, the native provider, the long jump
+
+The `mesh` job installs what `resolve` decided (`install`: `pin`, tags, candidates, `pypi:`, `wheel:`, each in its
+own venv, its `--version` or sha256 checked; `build:` and `edge:` are `unimplemented` by name, as the harness runs
+no Rust or wheel build), then by mode:
+
+- **`suite`**: the run spec's `suites:` without `legs:`. Each is a command (`{server_bin}`, `{target}`,
+  `{known_red_flag}`, `{work}`, ...; `{{`/`}}` for a literal brace), run in the consumer's checkout in its own process
+  group with `CIRIS_NODE_IDENTITY_TTL_S`, stopped at the mesh deadline or its own `timeout_minutes`. Its report is
+  ingested by `format`: `native` (CIRISServer's report.json: PASS, SKIPPED unimplemented, FAIL, BROKEN/CRASH/
+  UNREALIZABLE error, FIXED a fail under strict, KNOWN_RED listed in the `known_red` output), `agent` (the
+  qa_runner's `--json`: PASS, SKIP unimplemented, the incidents gate's CANNOT CERTIFY an error), `junit`, `json`.
+  The record is redacted by key (token, secret, password, authorization, api key, the suite's `redact:`) and by
+  value (every such string, and every secret-named environment value, wherever it appears; CIRISServer#977).
+- **`run`/`dial`** with a `topology`: the native provider boots it (canonical first, a bootstrap per node, the console
+  claim per person, `hidden`; `droppable` and `fold` unimplemented), ports 5100-5299 (never a suite's or
+  card_reach's), every home under the runner temp, registered with its process group and owner session for
+  teardown; the clock starts at the first node and the watchdog runs teardown at the deadline. `schedule:` entries
+  `add` (a `late` node or a new one), `kill` (`signal`, `restart_after_s`) and `restart` run at `t+<n>m|s`; one at or
+  after the deadline is refused in `resolve`, and `flap`, `cut`, `upgrade`, `roll`, `wait` and `after:` timings are
+  unimplemented by name. A dial whose devices are `platform: api` is planned from the consumer's cards and driven on
+  the nodes (`api_device`, each with its node's owner session); then the suites run with `{nodes}`.
+- **`roll`**: the spec's `roll:` (a from-version from PyPI, or a fixture artifact picked by the consumer's script),
+  booted until ready and stopped; `baseline`; the to-version on the same home, a `deny` line in its log a fail; the
+  consumer's `check` is the oracle. The `target` input is the from-version (or the fixture's `<run id>/<name>`).
+
+`examples/server/` (mesh-harness and upgrade-longjump) and `examples/agent/` (upgrade-longjump) are callers, each
+saying line by line what of the workflow it replaces is covered and what is not.
 
 ## Platform legs (H11)
 
@@ -87,7 +122,7 @@ upload (14 days).
 ## Verdicts
 
 Four, and no partial credit: `pass`, `fail`, `unimplemented`, `error`. `unimplemented` is never a pass. A job the
-harness cannot do yet (the native provider, a with-AI first run on a platform leg, a mode other than `run` or `suite`
+harness cannot do yet (a `build:` component, a droppable link, a with-AI first run on a platform leg, a mode other than `run` or `suite`
 on a leg, a Rust build for `edge:`) writes a record that says `unimplemented` and names why.
 
 ## Licence

@@ -28,9 +28,9 @@ CHECK = """import json, sys
 from pathlib import Path
 home = Path(sys.argv[1])
 if sys.argv[2] == "--emit-baseline":
-    print("BASELINE=" + (home / "data.db").read_text())
+    print("BASELINE=" + (home / "data.db").read_text(encoding="utf-8"))
     raise SystemExit(0)
-boots = [json.loads(x) for x in (home / "boots.jsonl").read_text().splitlines()]
+boots = [json.loads(x) for x in (home / "boots.jsonl").read_text(encoding="utf-8").splitlines()]
 ok = sys.argv[2] == "rows" and [b["version"] for b in boots] == ["0.5.240", "0.6.7"]
 print("owner survived" if ok else f"lost: baseline {sys.argv[2]!r}, boots {[b['version'] for b in boots]}")
 raise SystemExit(0 if ok else 1)
@@ -79,7 +79,7 @@ def test_the_long_jump_passes_when_the_home_survives_and_the_clock_starts_at_the
     sides = [p["side"] for p in out["roll"]["phases"]]
     assert sides == ["from", "baseline", "to", "check"] and out["roll"]["baseline"] == "rows"
     assert clock.started is not None and out["installed"]["from"]["status"] == "local"
-    boots = [json.loads(x) for x in (consumer / "w" / "roll" / "home" / "boots.jsonl").read_text().splitlines()]
+    boots = [json.loads(x) for x in (consumer / "w" / "roll" / "home" / "boots.jsonl").read_text(encoding="utf-8").splitlines()]
     assert all(int(b["ttl"]) > 0 for b in boots)                 # both boots carried the identity TTL
     assert "owner survived" in out["roll"]["phases"][-1]["out"]
 
@@ -156,7 +156,7 @@ def test_a_fixture_is_picked_by_the_consumers_script_from_the_artifact_listing(t
             return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
         return subprocess.CompletedProcess(args, 0, "", "")
     pick = tmp_path / "pick.py"
-    pick.write_text("import json, sys\nrows = json.load(open(sys.argv[1]))\nprint(sorted(r['name'] for r in rows)[0])\n",
+    pick.write_text("import json, sys\nrows = json.load(open(sys.argv[1], encoding='utf-8'))\nprint(sorted(r['name'] for r in rows)[0])\n",
                     encoding="utf-8")
     got = rl.fetch_fixture({"pick": f"{sys.executable} {pick} {{artifacts}}"}, tmp_path / "home", tmp_path,
                            repo="CIRISAI/CIRISAgent", gh=gh, root=tmp_path)
