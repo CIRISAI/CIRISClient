@@ -195,6 +195,8 @@ internal fun SetupStep(
         eyebrow = eyebrow,
         lead = lead,
         missing = missing,
+        // The view model's answers as they are now, not as last drawn (StepFlow's `stillMissing`).
+        stillMissing = { env.vm.state.value.missing.isNotEmpty() },
         onNext = onNext,
         onBack = if (s.isFirst || !backEnabled) null else ({ env.vm.back() }),
         nextLabel = nextLabel,

@@ -108,6 +108,39 @@ class FirstRunPartsTest {
     }
 
     @Test
+    fun next_pressed_before_the_frame_that_draws_an_answer_given_decides_on_the_answer() {
+        // The drawn `missing` is a frame behind: the answer was given, the frame that clears the mark has not run.
+        // The press asks `stillMissing` and advances (the iOS card first run, local leg 2026-12-10).
+        var advanced = 0
+        var given = false
+        val q = "opt_test_flow_q"
+        FirstRunKit.Scene(360, 640, 2f) {
+            FirstRunKit.Themed {
+                StepFlow(
+                    tag = "step_test_flow", steps = listOf("a", "b"), current = "a", title = "A step",
+                    onNext = { advanced++ }, onBack = null,
+                    missing = StepMissing(q, "Choose one to continue."),
+                    stillMissing = { !given },
+                ) {
+                    Choice(
+                        tag = q, question = "The question",
+                        options = listOf(ChoiceOption("x", "X")), selected = null, onSelect = {},
+                    )
+                }
+            }
+        }.use { s ->
+            s.frames(10)
+            assertTrue(TestAutomation.triggerClick("step_test_flow__next.a"))
+            s.frames(5)
+            assertEquals(0, advanced, "still missing at the press: Next marks and stays")
+            given = true
+            assertTrue(TestAutomation.triggerClick("step_test_flow__next.a"))
+            s.frames(5)
+            assertEquals(1, advanced, "given before the press, though not yet drawn: Next advances")
+        }
+    }
+
+    @Test
     fun the_first_step_has_no_back_and_the_slots_derive_from_the_tag() {
         FirstRunKit.Scene(390, 844, 2f) { FirstRunKit.Themed { SampleWizard(start = "you", prefill = true) } }.use { s ->
             s.frames(20)

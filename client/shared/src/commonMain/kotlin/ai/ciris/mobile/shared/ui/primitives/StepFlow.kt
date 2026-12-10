@@ -151,6 +151,14 @@ fun StepFlow(
     eyebrow: String? = null,
     lead: String? = null,
     missing: StepMissing? = null,
+    /**
+     * Whether an answer is still missing AT THE PRESS, read from the source [missing] was drawn from. [missing] is
+     * what the last frame drew; an answer given since (the last character of a password confirm, typed within the
+     * frame before the press) is not in it yet, and a press decided on it marked an answer that was already given
+     * and did not advance: the iOS card first run stopped at "Next" on the first step every time (local iOS leg,
+     * 2026-12-10), and a second press a frame later moved. The default trusts the drawn [missing].
+     */
+    stillMissing: () -> Boolean = { true },
     nextLabel: String = localizedString("mobile.common_next"),
     showNext: Boolean = true,
     hero: (@Composable () -> Unit)? = null,
@@ -174,7 +182,7 @@ fun StepFlow(
 
         val pressNext: () -> Unit = {
             val m = missing
-            if (m == null) {
+            if (m == null || !stillMissing()) {
                 onNext()
             } else {
                 registry.pressed = m.tag
