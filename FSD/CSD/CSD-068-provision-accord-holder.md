@@ -137,7 +137,7 @@ wizard that is offered only when no family exists. CSD-069 §3 says the same
 from its side.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: "hardware_custody:{platform}"
     bind: {platform: yubikey_5_fips}
@@ -201,6 +201,15 @@ empty:     {tag: txt_provision_holder_start, renders: "the three steps, none of 
 loading:   {tag: spinner_provision_holder, renders: "the button carries the progress affordance; the token is waiting for a touch"}
 error:     {tag: provision_holder_error, renders: "the plain-language reason, in the error tone"}
 ```
+
+**On a 0.6 (edition 2) node none of the four is drawn.** The node's trust root is
+made offline with the ceremony tool, so the screen draws the edition note in place
+of the form (`note_accord_edition_screen`, declared in CSD-067 §2.5; en
+`accord_edition2_offline_ceremony`, or `accord_edition_unknown` when the node has
+not said its edition) and the form's tags are absent (`AccordEditionGate`). Back
+leaves the screen. The flow `testing/flows/csd-068-provision-accord-holder.yaml`
+asserts exactly that. The note's tag exposes no text to the automation tree, so the
+flow cannot assert the sentence.
 
 **All four are real, tagged and visually distinct** — success is a
 `primaryContainer` block with a check glyph, failure an `errorContainer` text,

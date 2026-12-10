@@ -1,6 +1,9 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AccordEditionGate
 import ai.ciris.mobile.shared.models.federation.AccordEventDto
 import ai.ciris.mobile.shared.models.federation.AccordFamilyDto
 import ai.ciris.mobile.shared.models.federation.AccordHolderDto
@@ -11,6 +14,7 @@ import ai.ciris.mobile.shared.models.federation.GenesisSeedState
 import ai.ciris.mobile.shared.models.federation.PendingCoscrubDto
 import ai.ciris.mobile.shared.models.federation.RemintSourceDto
 import ai.ciris.mobile.shared.models.federation.genesisSeedDisplay
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,6 +24,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+
+/**
+ * How one read of the card went. "None" is drawn only for [ANSWERED]: a read the
+ * node refused (an HTTP answer that is not a list), one that failed, one this
+ * node does not serve, or a roster the node has not judged yet ([NOT_JUDGED], 0.6),
+ * is never drawn as an empty answer.
+ */
+enum class AccordRead { ASKING, ANSWERED, NOT_ON_NODE, NOT_JUDGED, REFUSED, FAILED }
 
 /**
  * Drives the **Accord** screen — the HUMANITY_ACCORD constitutional surface
@@ -34,11 +46,44 @@ import kotlinx.serialization.json.JsonElement
  */
 class AccordViewModel(
     private val apiClient: CIRISApiClient,
+    /** The node's edition, read when a load needs it (the capability probe may land after construction). */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "AccordVM"
     }
+
+    private val _haltRead = MutableStateFlow(AccordRead.ASKING)
+    /** How the halt-status read went. Never "answered" for a read that failed. */
+    val haltRead: StateFlow<AccordRead> = _haltRead.asStateFlow()
+
+    private val _familyRead = MutableStateFlow(AccordRead.ASKING)
+    val familyRead: StateFlow<AccordRead> = _familyRead.asStateFlow()
+
+    private val _rosterRead = MutableStateFlow(AccordRead.ASKING)
+    val rosterRead: StateFlow<AccordRead> = _rosterRead.asStateFlow()
+
+    private val _pendingRead = MutableStateFlow(AccordRead.ASKING)
+    val pendingRead: StateFlow<AccordRead> = _pendingRead.asStateFlow()
+
+    private val _holderKeyLabel = MutableStateFlow("")
+    /**
+     * The holder's label on the token (`A1`), which a 0.6 halt or drill names beside the
+     * `identity_ref` picked from the roster. Kept for the session only; never written down.
+     */
+    val holderKeyLabel: StateFlow<String> = _holderKeyLabel.asStateFlow()
+
+    fun setHolderKeyLabel(label: String) {
+        _holderKeyLabel.value = label
+    }
+
+    private val _haltOutcomeUnknown = MutableStateFlow(false)
+    /**
+     * True from a halt or drill that got no answer until the halt read answers.
+     * While true no halt or drill is offered again: it may already have been recorded.
+     */
+    val haltOutcomeUnknown: StateFlow<Boolean> = _haltOutcomeUnknown.asStateFlow()
 
     private val _family = MutableStateFlow<AccordFamilyDto?>(null)
     val family: StateFlow<AccordFamilyDto?> = _family.asStateFlow()
@@ -131,29 +176,32 @@ class AccordViewModel(
         }
     }
 
-    /** One read of the card's surfaces; the family/holders/invocations reads throw. */
+    /**
+     * One read of the card's surfaces. The halt is asked first and alone: no other
+     * read may stop it, and a failed read never keeps the last answer drawn. Each
+     * of family, roster and invocations is its own read with its own [AccordRead];
+     * the first failure is rethrown at the end so the error banner still draws.
+     */
     private suspend fun loadOnce() {
+        var failure: Exception? = readHalt()
+        _familyRead.value = AccordRead.ASKING
+        _family.value = null
+        try {
+            _family.value = apiClient.getAccordFamily()
+            _familyRead.value = AccordRead.ANSWERED
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] family: ${e.message}")
+            _familyRead.value = if (e is NodeRefusal) AccordRead.REFUSED else AccordRead.FAILED
+            failure = failure ?: e
+        }
+        // Always read: an earlier failure must not skip the roster and pending reads.
+        val rosterFailure = readRosterAndPending()
+        failure = failure ?: rosterFailure
         run {
             run {
-                _family.value = apiClient.getAccordFamily()
-                val holders = apiClient.getAccordHolders()
-                _holders.value = holders.holders
-                _holderThreshold.value = holders.threshold.takeIf { it > 0 }
-                _invocations.value = apiClient.getAccordInvocations()
-                // The enforceable kill-switch state + the surfaced non-binding events.
-                _haltStatus.value = try {
-                    apiClient.getAccordHaltStatus()
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] halt-status: ${e.message}")
-                    _haltStatus.value
-                }
-                try {
-                    val events = apiClient.listAccordEvents()
-                    _drills.value = events.drills
-                    _announcements.value = events.announcements
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] events: ${e.message}")
-                }
+                readEvents()
                 // The owner's nodes — the admit-node target picker selects from these.
                 _ownedNodes.value = try {
                     apiClient.getOwnedNodes().nodes.map { it.keyId }.filter { it.isNotBlank() }
@@ -161,25 +209,145 @@ class AccordViewModel(
                     PlatformLogger.w(TAG, "[refresh] owned-nodes: ${e.message}")
                     emptyList()
                 }
-                _canonicalServers.value = try {
-                    apiClient.listCanonicalServers().servers
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] canonical-servers: ${e.message}")
-                    emptyList()
-                }
-                _canonicalWithdrawals.value = try {
-                    apiClient.listCanonicalWithdrawals().withdrawals
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${e.message}")
-                    emptyList()
-                }
-                _pendingCoscrubs.value = try {
-                    apiClient.listPendingCoscrubs()
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${e.message}")
-                    emptyList()
-                }
+                loadEarlierMeshLists()
             }
+        }
+        failure?.let { throw it }
+    }
+
+    /** The halt-status read, alone. Clears "outcome unknown" only when the node answers. */
+    private suspend fun readHalt(): Exception? {
+        _haltRead.value = AccordRead.ASKING
+        _haltStatus.value = null
+        return try {
+            _haltStatus.value = apiClient.getAccordHaltStatus()
+            _haltRead.value = AccordRead.ANSWERED
+            _haltOutcomeUnknown.value = false
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] halt-status: ${e.message}")
+            _haltRead.value = AccordRead.FAILED
+            e
+        }
+    }
+
+    /** The drills and announcements. A failure keeps the lists as they were (an ordinary gap). */
+    private suspend fun readEvents() {
+        try {
+            val events = apiClient.listAccordEvents()
+            _drills.value = events.drills
+            _announcements.value = events.announcements
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] events: ${e.message}")
+        }
+    }
+
+    /**
+     * Read the roster again, for a holder picker that opens on a roster the node did not
+     * answer (a failed, refused or not-yet-judged read is not "no holders").
+     */
+    fun rereadRoster() {
+        if (_rosterRead.value == AccordRead.ASKING || _rosterRead.value == AccordRead.ANSWERED ||
+            _rosterRead.value == AccordRead.NOT_ON_NODE
+        ) return
+        viewModelScope.launch { readRosterAndPending() }
+    }
+
+    /** The holder roster and the pending invocations, each with its own [AccordRead]; the first failure is returned. */
+    private suspend fun readRosterAndPending(): Exception? {
+        var failure: Exception? = null
+        _rosterRead.value = AccordRead.ASKING
+        _holders.value = emptyList()
+        _holderThreshold.value = null
+        try {
+            val roster = if (edition() == NodeEdition.EDITION_2) {
+                // 0.6: the roster is `GET /v1/accord/holders`, each holder its `identity_ref`.
+                apiClient.getAccordHoldersV62()?.let { r ->
+                    ai.ciris.mobile.shared.models.federation.AccordHoldersResponse(
+                        holders = r.holders.map { it.asHolder() },
+                    )
+                }
+            } else {
+                apiClient.getAccordHolders()
+            }
+            if (roster == null) {
+                _rosterRead.value = AccordRead.NOT_ON_NODE
+            } else {
+                _holders.value = roster.holders
+                _holderThreshold.value = roster.threshold.takeIf { it > 0 }
+                _rosterRead.value = AccordRead.ANSWERED
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] holders: ${e.message}")
+            _rosterRead.value = when {
+                e is NodeRefusal && e.reasonId == "accord.holders_not_judged" -> AccordRead.NOT_JUDGED
+                e is NodeRefusal -> AccordRead.REFUSED
+                else -> AccordRead.FAILED
+            }
+            failure = failure ?: e
+        }
+        _pendingRead.value = AccordRead.ASKING
+        _invocations.value = emptyList()
+        try {
+            val pending = apiClient.getAccordInvocations()
+            if (pending == null) {
+                _pendingRead.value = AccordRead.NOT_ON_NODE
+            } else {
+                _invocations.value = pending
+                _pendingRead.value = AccordRead.ANSWERED
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] invocations: ${e.message}")
+            _pendingRead.value = if (e is NodeRefusal) AccordRead.REFUSED else AccordRead.FAILED
+            failure = failure ?: e
+        }
+        return failure
+    }
+
+    /**
+     * The earlier mesh's lists (canonical servers, withdrawals, gossiped co-scrubs),
+     * read on edition 1 only: a v62 node has none of them, and its in-memory pending
+     * list takes any peer's post. Also called when the screen learns the edition
+     * after the first load.
+     */
+    suspend fun loadEarlierMeshLists() {
+        if (!AccordEditionGate.readsEarlierMeshRoster(edition())) {
+            _canonicalServers.value = emptyList()
+            _canonicalWithdrawals.value = emptyList()
+            _pendingCoscrubs.value = emptyList()
+            return
+        }
+        _canonicalServers.value = try {
+            apiClient.listCanonicalServers().servers
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] canonical-servers: ${e.message}")
+            emptyList()
+        }
+        _canonicalWithdrawals.value = try {
+            apiClient.listCanonicalWithdrawals().withdrawals
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${e.message}")
+            emptyList()
+        }
+        _pendingCoscrubs.value = try {
+            apiClient.listPendingCoscrubs()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${e.message}")
+            emptyList()
         }
     }
 
@@ -216,8 +384,7 @@ class AccordViewModel(
                 }
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[concur] ${e.message}")
-                _error.value = holderActionError(e, "concur")
+                handleHolderFailure(e, "concur", "mobile.accord_concur_no_answer", Reread.ROSTER)
             } finally {
                 _busy.value = false
             }
@@ -242,16 +409,66 @@ class AccordViewModel(
         return true
     }
 
-    /** Shared holder-action error mapping (owner-gate, missing pkcs11, YubiKey open). */
-    private fun holderActionError(e: Exception, verb: String): String {
-        val msg = e.message.orEmpty()
-        return when {
-            msg.contains("401") -> "Sign in as the owner first, then $verb."
-            msg.contains("403") -> "This node isn't a current accord holder."
-            msg.contains("501") || msg.contains("NotSupported", ignoreCase = true) ->
-                "This build lacks pkcs11 — signing needs the YubiKey."
-            else -> "Couldn't $verb: ${e.message}"
+    private enum class Reread { HALT, EVENTS, ROSTER }
+
+    /**
+     * A holder act that did not succeed. A refusal the node typed with an id (or any
+     * 4xx, or 501) is a refusal: nothing was recorded, and it is drawn as such. No
+     * answer at all (a timeout, a dropped connection, a 5xx with no id) is NOT a
+     * refusal: whether the row was recorded is not known, so say that and ask the
+     * node what it holds now. A halt or drill stays blocked until that read answers.
+     */
+    private suspend fun handleHolderFailure(e: Exception, verb: String, noAnswerKey: String, reread: Reread) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        // A refusal's detail can name the holder's token label: log its status and id only.
+        PlatformLogger.w(
+            TAG,
+            if (e is NodeRefusal) "[$verb] refused status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}"
+            else "[$verb] ${e.message}",
+        )
+        if (!isNoAnswer(e)) {
+            _error.value = holderActionError(e, verb)
+            return
         }
+        val said = LocalizationHelper.getString(noAnswerKey)
+        _error.value = said
+        when (reread) {
+            Reread.HALT -> {
+                _haltOutcomeUnknown.value = true
+                readHalt()
+            }
+            Reread.EVENTS -> {
+                readEvents()
+                loadEarlierMeshLists()
+            }
+            Reread.ROSTER -> readRosterAndPending()
+        }
+        // The re-read does not take the sentence away: it stays until the person acts again.
+        _error.value = said
+    }
+
+    private fun isNoAnswer(e: Exception): Boolean = when {
+        e is NodeRefusal -> e.reasonId == null && e.statusCode >= 500 && e.statusCode != 501
+        e.message.orEmpty().contains("NotSupported", ignoreCase = true) -> false
+        else -> true
+    }
+
+    /** Shared holder-action refusal mapping: the node's id first, then the status. */
+    private fun holderActionError(e: Exception, verb: String): String {
+        if (e is NodeRefusal) {
+            e.reasonId?.let { id ->
+                val text = LocalizationHelper.getString(id)
+                if (text != id) return text
+            }
+            e.detail?.let { return it }
+            return when (e.statusCode) {
+                401 -> "Sign in as the owner first, then $verb."
+                403 -> "This node isn't a current accord holder."
+                501 -> "This build lacks pkcs11 — signing needs the YubiKey."
+                else -> "Couldn't $verb (${e.statusCode})."
+            }
+        }
+        return "This build lacks pkcs11 — signing needs the YubiKey."
     }
 
     /**
@@ -268,7 +485,11 @@ class AccordViewModel(
         userPin: String?,
         modulePath: String? = null,
     ) {
-        if (_busy.value) return
+        if (_busy.value || _haltOutcomeUnknown.value) return
+        if (edition() != NodeEdition.EDITION_1) {
+            invokeFrom0Point6("drill", holderKeyId, mldsaUsbPath, userPin, modulePath)
+            return
+        }
         val id = invocationId.trim()
         if (id.isBlank()) {
             _error.value = "Enter a drill id first."
@@ -281,15 +502,14 @@ class AccordViewModel(
         viewModelScope.launch {
             try {
                 val res = apiClient.initiateDrill(id, holderKeyId, mldsaUsbPath, userPin, modulePath = modulePath)
-                _notice.value = if (res.quorumMet) {
-                    "Drill $id complete — quorum met (${res.validSigners.size} signers)."
-                } else {
-                    "Drill $id opened — ${res.validSigners.size} signer(s) so far. Concur to reach quorum."
+                _notice.value = when {
+                    res == null -> LocalizationHelper.getString("mobile.accord_drill_sent_notice", mapOf("id" to id))
+                    res.quorumMet -> "Drill $id complete — quorum met (${res.validSigners.size} signers)."
+                    else -> "Drill $id opened — ${res.validSigners.size} signer(s) so far. Concur to reach quorum."
                 }
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[initiateDrill] ${e.message}")
-                _error.value = holderActionError(e, "run a drill")
+                handleHolderFailure(e, "run a drill", "mobile.accord_drill_no_answer", Reread.HALT)
             } finally {
                 _busy.value = false
             }
@@ -297,11 +517,11 @@ class AccordViewModel(
     }
 
     /**
-     * **Raise a halt** — RAISE a 2-of-3 CONSTITUTIONAL kill-switch (holder action, owner
+     * **Raise a halt** — RAISE a CONSTITUTIONAL kill-switch (holder action, owner
      * session). The node synthesizes the constitutional invocation and signs THIS holder's
-     * initiating cosignature with the resolved local holder signer (mirrors [initiateDrill]);
-     * the app sends no crypto. That single signature is **sub-quorum** — the halt does NOT
-     * take effect until the other holders concur to 2-of-3. The binding twin of a drill.
+     * initiating signature with the resolved local holder signer (mirrors [initiateDrill]);
+     * the app sends no crypto. One holder's signature takes effect; a strict majority of
+     * the holders then confirms the halt or resumes it. The binding twin of a drill.
      */
     fun initiateHalt(
         holderKeyId: String,
@@ -310,7 +530,11 @@ class AccordViewModel(
         modulePath: String? = null,
         invocationId: String = "",
     ) {
-        if (_busy.value) return
+        if (_busy.value || _haltOutcomeUnknown.value) return
+        if (edition() != NodeEdition.EDITION_1) {
+            invokeFrom0Point6("halt", holderKeyId, mldsaUsbPath, userPin, modulePath)
+            return
+        }
         if (!requireHolderInputs(holderKeyId, mldsaUsbPath, userPin)) return
         val id = invocationId.trim().ifBlank { "halt-${kotlin.random.Random.nextInt(100000, 1000000)}" }
         _busy.value = true
@@ -319,15 +543,87 @@ class AccordViewModel(
         viewModelScope.launch {
             try {
                 val res = apiClient.initiateHalt(id, holderKeyId, mldsaUsbPath, userPin, modulePath = modulePath)
+                if (res == null) {
+                    haltAcceptedUnreadable()
+                    return@launch
+                }
                 _notice.value = if (res.quorumMet) {
-                    "HALT $id LATCHED — quorum met (${res.validSigners.size} signers). The mesh is halting."
+                    LocalizationHelper.getString("mobile.accord_halt_confirmed_notice", mapOf("id" to id))
                 } else {
-                    "Halt $id RAISED — ${res.validSigners.size} signer(s). It does NOT take effect until 2-of-3 holders concur."
+                    LocalizationHelper.getString("mobile.accord_halt_raised_notice", mapOf("id" to id))
                 }
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[initiateHalt] ${e.message}")
-                _error.value = holderActionError(e, "raise a halt")
+                handleHolderFailure(e, "raise a halt", "mobile.accord_halt_no_answer", Reread.HALT)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    /**
+     * The node answered 200 but the answer could not be read (or did not say whether the
+     * halt is in force): it accepted the halt, and whether it stands is unknown. Lock halt
+     * and drill and read the halt; they unlock when the read answers. One rule on every edition.
+     */
+    private suspend fun haltAcceptedUnreadable() {
+        _haltOutcomeUnknown.value = true
+        _notice.value = LocalizationHelper.getString("mobile.accord_halt_accepted_reading")
+        readHalt()
+    }
+
+    /**
+     * A halt or drill on a 0.6 node: `POST /v1/accord/{halt,drill}` with the holder's
+     * token label, the USB key directory and the `identity_ref` picked from the roster.
+     * The node mints the invocation id. Anything but 200 is a refusal the node typed,
+     * unless it gave no answer (see [handleHolderFailure]). A node whose edition is not
+     * known is not asked: the edition is read first.
+     */
+    private fun invokeFrom0Point6(
+        kind: String,
+        identityRef: String,
+        mldsaUsbPath: String,
+        userPin: String?,
+        modulePath: String?,
+    ) {
+        if (edition() != NodeEdition.EDITION_2) {
+            _error.value = LocalizationHelper.getString("mobile.accord_edition_unknown")
+            return
+        }
+        val label = _holderKeyLabel.value.trim()
+        if (label.isBlank() || !requireHolderInputs(identityRef, mldsaUsbPath, userPin)) {
+            if (label.isBlank()) _error.value = LocalizationHelper.getString("mobile.accord_key_label_needed")
+            return
+        }
+        val verb = if (kind == "halt") "raise a halt" else "run a drill"
+        _busy.value = true
+        _error.value = null
+        _notice.value = null
+        viewModelScope.launch {
+            try {
+                val res = apiClient.invokeAccordV62(
+                    kind, label, mldsaUsbPath, identityRef = identityRef, userPin = userPin, modulePath = modulePath,
+                )
+                val id = res.invocationId.orEmpty()
+                if (kind == "halt") {
+                    when (res.latched) {
+                        true -> _notice.value = LocalizationHelper.getString("mobile.accord_halt_raised_notice", mapOf("id" to id))
+                        false -> _notice.value = LocalizationHelper.getString("mobile.accord_halt_recorded_not_in_force", mapOf("id" to id))
+                        null -> {
+                            haltAcceptedUnreadable()
+                            return@launch
+                        }
+                    }
+                } else {
+                    _notice.value = LocalizationHelper.getString("mobile.accord_drill_sent_notice", mapOf("id" to id))
+                }
+                refresh()
+            } catch (e: Exception) {
+                handleHolderFailure(
+                    e, verb,
+                    if (kind == "halt") "mobile.accord_halt_no_answer" else "mobile.accord_drill_no_answer",
+                    Reread.HALT,
+                )
             } finally {
                 _busy.value = false
             }
@@ -367,8 +663,7 @@ class AccordViewModel(
                 }
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[initiateAnnounce] ${e.message}")
-                _error.value = holderActionError(e, "announce")
+                handleHolderFailure(e, "announce", "mobile.accord_announce_no_answer", Reread.EVENTS)
             } finally {
                 _busy.value = false
             }

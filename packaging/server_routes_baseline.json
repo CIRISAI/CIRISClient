@@ -1,0 +1,516 @@
+{
+  "_note": "Ratchet for packaging/check_server_routes.py: client routes the server's route list does not serve, per edition. A NEW missing route fails; so does an entry now served. `note` is hand-written: say which look like real day-one gaps. Re-record with --baseline.",
+  "edition2": {
+    "DELETE /v1/communities/{}/invites/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.withdrawCommunityInvite"
+      ],
+      "note": "Likely real gap: /v1/communities/{id}/invites is served but not invites/{proposal}; withdraw may be another route (CSD-106)."
+    },
+    "GET /v1/accord/canonical/withdrawals": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.listCanonicalWithdrawals"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "GET /v1/accord/events": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.listAccordEvents"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/family": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getAccordFamily"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "GET /v1/accord/family/history": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getAccordFamilyHistory"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisStatus"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis/amend": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisAmendStatus"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis/recovery-keys": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisRecoveryKeys"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/genesis/remint-source": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getGenesisRemintSource"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/invocations": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.getAccordInvocations"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/admin/self": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getSelfStanding"
+      ]
+    },
+    "GET /v1/calls/ringing": {
+      "category": "ungated",
+      "methods": [
+        "NodeRingTransport.ringingNow"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "GET /v1/commons/standing": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getCommonsStanding"
+      ]
+    },
+    "GET /v1/federation/peers/{}/sas": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFederationPeerSAS"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "GET /v1/media/policy": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.readMediaPolicy"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "GET /v1/mesh-config/history": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getMeshConfigHistory"
+      ]
+    },
+    "GET /v1/registry/lookup": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.lookupAgentHash"
+      ]
+    },
+    "GET /v1/safety/age-assurance/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getAgeAssurance"
+      ],
+      "note": "Likely real day-one gap: the binary has /v1/safety and /v1/safety/watchlist/{} only. Age-assurance read/write are not mounted."
+    },
+    "GET /v1/safety/named-moderator/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getNamedModerator"
+      ],
+      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+    },
+    "GET /v1/safety/status/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getSafetyStatus"
+      ],
+      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+    },
+    "GET /v1/self/decisions": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.listMyDecisions"
+      ],
+      "note": "Likely real gap: no /v1/self/decisions in the binary (decisions inbox)."
+    },
+    "GET /v1/self/device-requests": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.listDeviceRequests"
+      ],
+      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+    },
+    "GET /v1/self/invites": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.listMyInvites"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/accord/announce": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.initiateAnnounce"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/finish": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.finishFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/plan": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.planFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/sign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.signFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/finish": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.finishFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/plan": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.planFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/recovery-key": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.verifyFinalGenesisRecoveryKey"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/sign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.signFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/genesis/assemble": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.genesisAssemble"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/genesis/envelope": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.genesisEnvelope"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/accord/holder": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.registerAccordHolder"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/accord/invocation/concur": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.concurInvocation"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/admin/accept-writes": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.adminLadderCommit"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/admin/descend": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.adminLadderCommit"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/admin/re-admit": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.adminLadderCommit"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/admin/reader/decline": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.readerDecline"
+      ]
+    },
+    "POST /v1/admin/reader/fold": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.readerFold"
+      ]
+    },
+    "POST /v1/admin/reader/honour": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.readerHonour"
+      ]
+    },
+    "POST /v1/admin/self/compelled": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfDeclareCompelled"
+      ]
+    },
+    "POST /v1/admin/self/compulsion-lifted": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfCompulsionLifted"
+      ]
+    },
+    "POST /v1/admin/self/resume-accepting": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfResumeAccepting"
+      ]
+    },
+    "POST /v1/admin/self/resume-load": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfResumeLoad"
+      ]
+    },
+    "POST /v1/admin/self/shed": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfShedLoad"
+      ]
+    },
+    "POST /v1/admin/self/stop-accepting": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.selfStopAccepting"
+      ]
+    },
+    "POST /v1/admin/un-quarantine": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.adminLadderCommit"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/admin/un-throttle": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.adminLadderCommit"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/chat/{}/items/{}/clear": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.moderateRoomItem"
+      ],
+      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+    },
+    "POST /v1/chat/{}/items/{}/flag": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.moderateRoomItem"
+      ],
+      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+    },
+    "POST /v1/chat/{}/items/{}/reconsider": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.appealRoomItem"
+      ],
+      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+    },
+    "POST /v1/chat/{}/items/{}/reveal": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.revealRoomItem"
+      ],
+      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+    },
+    "POST /v1/chat/{}/items/{}/rule": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.appealRoomItem"
+      ],
+      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+    },
+    "POST /v1/commons/ballots": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.postCommonsBallot"
+      ]
+    },
+    "POST /v1/commons/dismissals": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.postCommonsDismissal"
+      ]
+    },
+    "POST /v1/commons/objections": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.postCommonsObjection"
+      ]
+    },
+    "POST /v1/communities/{}/changes/assemble": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.assembleCommunityChange"
+      ]
+    },
+    "POST /v1/communities/{}/changes/cosign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.cosignCommunityChange"
+      ]
+    },
+    "POST /v1/communities/{}/members/{}/role": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.changeCommunityRole"
+      ],
+      "note": "Likely real gap: the binary has families/{id}/members/{key_id}/role but no communities/.../role."
+    },
+    "POST /v1/families/{}/changes/cosign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.cosignFamilyChange"
+      ]
+    },
+    "POST /v1/mesh-config/durable": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.postMeshConfigDurable"
+      ]
+    },
+    "POST /v1/mesh-config/relief": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.postMeshConfigRelief"
+      ]
+    },
+    "POST /v1/mesh/relay": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.meshRelay"
+      ]
+    },
+    "POST /v1/safety/age-assurance": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.setAgeAssurance"
+      ],
+      "note": "Likely real day-one gap: the binary has /v1/safety and /v1/safety/watchlist/{} only. Age-assurance read/write are not mounted."
+    },
+    "POST /v1/safety/flag": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.flagSubject"
+      ],
+      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+    },
+    "POST /v1/safety/moderation": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.fileModeration"
+      ],
+      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+    },
+    "POST /v1/safety/reports": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.proposeModeration"
+      ],
+      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+    },
+    "POST /v1/safety/watchlist": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.setWatchlist"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    },
+    "POST /v1/self/age": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.setAgeSelf"
+      ],
+      "note": "REAL DAY-ONE GAP, verified by hand: /v1/self/age occurs 0 times in the 0.6 wheel 5e85048f binary. The setup age step 404s with no reason_id. See CSD-082/083."
+    },
+    "POST /v1/self/decisions/{}/answer": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.answerDecision"
+      ],
+      "note": "Likely real gap: no /v1/self/decisions in the binary (decisions inbox)."
+    },
+    "POST /v1/self/device-requests/open": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.openDeviceRequests"
+      ],
+      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+    },
+    "POST /v1/self/device-requests/{}/approve": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.approveDeviceRequest"
+      ],
+      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+    },
+    "POST /v1/self/device-requests/{}/deny": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.denyDeviceRequest"
+      ],
+      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+    },
+    "POST /v1/setup/add-device/complete": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.addDeviceComplete"
+      ],
+      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+    },
+    "PUT /v1/federation/peers/{}/sas": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.setFederationPeerSASVerified"
+      ],
+      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+    }
+  },
+  "edition2_source": "binary _native.abi3.so (strings scan)"
+}

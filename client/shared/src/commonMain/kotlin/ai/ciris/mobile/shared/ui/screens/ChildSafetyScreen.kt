@@ -14,6 +14,7 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.viewmodels.AgeRestate
+import ai.ciris.mobile.shared.viewmodels.SafetyState
 import ai.ciris.mobile.shared.viewmodels.SafetyViewModel
 import ai.ciris.mobile.shared.viewmodels.WatchlistRead
 import ai.ciris.mobile.shared.viewmodels.WatchlistWriteRefusal
@@ -149,6 +150,11 @@ fun ChildSafetyScreen(
                     PostureSubject(state.subjectKeyId, state.subjectIsOwner, state.identityProbed)
                     Spacer(Modifier.height(8.dp))
                     when {
+                        // Nothing answered yet: not "no identity", which the node never says.
+                        !state.identityProbed -> CircularProgressIndicator(
+                            Modifier.width(20.dp).height(20.dp).testable("state_posture_subject_loading"),
+                            strokeWidth = 2.dp,
+                        )
                         // Whose posture this is could not be resolved: its own
                         // state, never the node key's posture drawn as the owner's.
                         state.subjectFailure != null -> Column {
@@ -191,9 +197,6 @@ fun ChildSafetyScreen(
                                 }
                             }
                         }
-                        else -> Text(localizedString("mobile.child_safety_posture_no_identity"),
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_posture_no_identity"))
                     }
 
                     // (Re)state the band — the owner-session route, for the owner.
@@ -221,9 +224,18 @@ fun ChildSafetyScreen(
                             AgeRestate.Idle -> Unit
                             is AgeRestate.Working -> StateBlock(ListState.Loading, tag = "spinner_age_state", inline = true)
                             is AgeRestate.Recorded -> Text(
-                                localizedString("mobile.age_range_saved"),
+                                localizedString(r.messageKey()),
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 6.dp).testable("txt_age_state_recorded"),
+                            )
+                            is AgeRestate.Unanswered -> StateBlock(
+                                ListState.Error(
+                                    title = localizedString("mobile.child_safety_no_answer_title"),
+                                    body = localizedString("mobile.child_safety_restate_unanswered"),
+                                    detail = r.detail,
+                                ),
+                                tag = "txt_age_state_unanswered",
+                                inline = true,
                             )
                             is AgeRestate.Failed -> StateBlock(
                                 ListState.Error(
@@ -234,7 +246,7 @@ fun ChildSafetyScreen(
                                 inline = true,
                             )
                         }
-                    } else {
+                    } else if (state.needsOwnerLine()) {
                         Text(localizedString("mobile.child_safety_restate_needs_owner"),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp).testable("txt_age_state_needs_owner"))
@@ -380,7 +392,7 @@ fun ChildSafetyScreen(
         ConfirmSheet(
             title = localizedString("mobile.child_safety_restate_confirm_title"),
             facts = listOf(
-                ConfirmFact(localizedString("mobile.child_safety_fact_who"), state.subjectKeyId.orEmpty(), mono = true),
+                ConfirmFact(localizedString("mobile.child_safety_fact_who"), state.subjectKeyId?.let { ai.ciris.mobile.shared.ceg.personName(it) }.orEmpty()),
                 ConfirmFact(
                     localizedString("mobile.child_safety_fact_changes"),
                     localizedString(
@@ -411,7 +423,8 @@ private fun PostureSubject(subjectKeyId: String?, subjectIsOwner: Boolean, probe
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            subjectKeyId, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+            // The name, never the URN (the full id is the tag's value, for audit and tests).
+            ai.ciris.mobile.shared.ceg.personName(subjectKeyId), fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testable("txt_posture_subject", subjectKeyId),
         )
@@ -513,9 +526,20 @@ private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
             inline = true,
         )
         is WatchlistWriteRefusal.Failed -> StateBlock(
-            ListState.Error(title = localizedString("mobile.state_read_failed"), detail = r.detail),
+            ListState.Error(
+                title = localizedString("mobile.child_safety_no_answer_title"),
+                body = localizedString("mobile.child_safety_write_unanswered"),
+                detail = r.detail,
+            ),
             tag = "watchlist_write_error",
             inline = true,
         )
     }
 }
+
+/** The "this node has no owner yet" line is true only once the owner lookup answered with no owner. */
+internal fun SafetyState.needsOwnerLine(): Boolean = !subjectIsOwner && identityProbed && subjectFailure == null
+
+/** The line after a recorded band: protective defaults are named only for a minor. */
+internal fun AgeRestate.Recorded.messageKey(): String =
+    if (band == AgeBand.MINOR) "mobile.child_safety_restate_recorded_minor" else "mobile.child_safety_restate_recorded_adult"

@@ -286,3 +286,71 @@ private fun JsonObject.int(key: String): Int? = prim(key)?.takeIf { !it.isString
 private fun JsonObject.long(key: String): Long? = prim(key)?.takeIf { !it.isString }?.longOrNull
 private fun JsonObject.countOrInt(key: String): Int? = (this[key] as? JsonArray)?.size ?: int(key)
 private fun JsonElement.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+/**
+ * What `readCustody` answers, by node edition (CSD-107). The two shapes are
+ * different facts and are NEVER mapped onto each other: a 0.6 entry is a
+ * report a device filed, not the 0.5 `holds` of one of the person's devices.
+ */
+sealed interface CustodyAnswer {
+    data class V5(val custody: FileCustody) : CustodyAnswer
+    data class V62(val custody: FileCustodyV62) : CustodyAnswer
+}
+
+/**
+ * 0.6 `GET /v1/files/{attestation_id}/custody` (CIRISServer `src/communities.rs`
+ * `file_custody_by_row`): `{attestation_id, sha256, size, devices[...], copies_here,
+ * receipts_consulted}`. Every member is optional; a renamed or retyped one reads
+ * as absent, never as a crash or as zero.
+ */
+data class FileCustodyV62(
+    val attestationId: String? = null,
+    val sha256: String? = null,
+    val size: Long? = null,
+    /** How many reporting devices are live and said `here`, as the node counted. Null when not sent. */
+    val copiesHere: Int? = null,
+    val receiptsConsulted: Boolean? = null,
+    val devices: List<ReportingDevice> = emptyList(),
+) {
+    companion object {
+        fun fromWire(body: JsonObject): FileCustodyV62 = FileCustodyV62(
+            attestationId = body.str("attestation_id"),
+            sha256 = body.str("sha256"),
+            size = body.long("size"),
+            copiesHere = body.int("copies_here"),
+            receiptsConsulted = body.bool("receipts_consulted"),
+            devices = (body["devices"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(ReportingDevice::fromWire) },
+        )
+    }
+}
+
+/** One device's report about the file (0.6). [state] is `here` | `none` | `stale`; any other token is unknown. */
+data class ReportingDevice(
+    val deviceKeyId: String? = null,
+    val state: String? = null,
+    val reported: String? = null,
+    val size: Long? = null,
+    val at: String? = null,
+    val live: Boolean? = null,
+) {
+    companion object {
+        fun fromWire(o: JsonObject): ReportingDevice = ReportingDevice(
+            deviceKeyId = o.str("device_key_id")?.takeIf { it.isNotBlank() },
+            state = o.str("state"),
+            reported = o.str("reported"),
+            size = o.long("size"),
+            at = o.str("at")?.takeIf { it.isNotBlank() },
+            live = o.bool("live"),
+        )
+    }
+}
+
+/** What a 0.6 report row says. [Unknown] is a token this client does not know or none: never "not on". */
+enum class ReportState { HERE, NONE, STALE, UNKNOWN }
+
+fun reportState(device: ReportingDevice): ReportState = when (device.state) {
+    "here" -> ReportState.HERE
+    "none" -> ReportState.NONE
+    "stale" -> ReportState.STALE
+    else -> ReportState.UNKNOWN
+}

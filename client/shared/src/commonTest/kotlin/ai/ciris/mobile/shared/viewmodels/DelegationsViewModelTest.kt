@@ -33,17 +33,26 @@ private class FakeGrants(
 ) : DelegationsApi {
     val denied = mutableListOf<String>()
     val revoked = mutableListOf<String>()
+    /** Every call that reached the node, by verb. */
+    val sent = mutableListOf<String>()
     override suspend fun list(): List<DelegationDto> {
+        sent += "list"
         listError?.let { throw it }
         return grants
     }
-    override suspend fun create(label: String, mode: String, existingKeyId: String?, constraints: DelegationConstraints?) =
-        CreateDelegationResponse(claimUrl = "/v1/auth/device/claim", pin = "ABCD-1234", clientId = label)
-    override suspend fun approve(userCode: String, constraints: DelegationConstraints?) = Unit
+    var createError: NodeRefusal? = null
+    override suspend fun create(label: String, mode: String, existingKeyId: String?, constraints: DelegationConstraints?): CreateDelegationResponse {
+        sent += "create"
+        createError?.let { throw it }
+        return CreateDelegationResponse(claimUrl = "/v1/auth/device/claim", pin = "ABCD-1234", clientId = label)
+    }
+    override suspend fun approve(userCode: String, constraints: DelegationConstraints?) { sent += "approve" }
     override suspend fun deny(userCode: String) {
+        sent += "deny"
         denied += userCode
     }
     override suspend fun revoke(clientId: String) {
+        sent += "revoke"
         revoked += clientId
         grants = grants.filterNot { it.clientId == clientId }
     }
@@ -56,7 +65,53 @@ class DelegationsViewModelTest {
     @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
-    private fun vm(api: FakeGrants) = DelegationsViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), api).also { made += it }
+    private fun vm(api: FakeGrants, edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1) =
+        DelegationsViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), api, edition = { edition }).also { made += it }
+
+    /** Every act the screen can start, in one go. */
+    private fun DelegationsViewModel.everyAct() {
+        refresh()
+        createDelegation("my-agent", "create", null)
+        approve("ABCD-1234")
+        deny("ABCD-1234")
+        askRevoke(DelegationDto(clientId = "wa-agent-7c31", scope = "owner:act-on-behalf", attestationId = "att-1"))
+        confirmRevoke()
+    }
+
+    @Test
+    fun edition2AndUnknownSendNothingAndEdition1IsTheControl() {
+        val e = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+        val one = FakeGrants()
+        vm(one, e).everyAct()
+        assertEquals(setOf("list", "create", "approve", "deny", "revoke"), one.sent.toSet(), "the 0.5 path sends all five")
+        for ((ed, offer) in listOf(
+            ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 to DelegationsViewModel.Offer.NOT_YET,
+            ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN to DelegationsViewModel.Offer.UNREAD,
+        )) {
+            val api = FakeGrants()
+            val m = vm(api, ed)
+            m.everyAct()
+            assertTrue(api.sent.isEmpty(), "$ed: nothing goes to /v1/auth/device/*")
+            assertEquals(offer, m.offer())
+        }
+        assertEquals(DelegationsViewModel.Offer.OFFERED, vm(FakeGrants()).offer())
+    }
+
+    @Test
+    fun a501WithEachIdIsDrawnAsAnAnsweredRefusalByThatId() {
+        for ((id, key) in listOf(
+            "auth.delegation_unavailable" to "mobile.delegation_unavailable",
+            "auth.attestation_unavailable" to "mobile.attestation_unavailable",
+        )) {
+            val api = FakeGrants().apply { createError = NodeRefusal(id, "english from the node", 501) }
+            val m = vm(api)
+            m.createDelegation("my-agent", "create", null)
+            assertEquals(
+                ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key), m.error.value,
+                "$id is a refusal in its own words, not 'Couldn't create: ...'",
+            )
+        }
+    }
     private val grant = DelegationDto(clientId = "wa-agent-7c31", scope = "owner:act-on-behalf", attestationId = "att-1")
 
     @Test

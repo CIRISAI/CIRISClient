@@ -29,8 +29,8 @@ import kotlin.test.assertTrue
 
 /**
  * **Files in rooms, and moderation under the item menu** (CSD-007, CSD-091,
- * CSD-065). A room's panel lists exactly that room; an author's rename, move
- * and withdraw reach the node as asked; a message's moderation items act on the
+ * CSD-065). A room's panel lists exactly that room; an author's withdraw
+ * reaches the node as asked; a message's moderation items act on the
  * AUTHOR and are unavailable, with a reason, to a non-moderator; reporting has
  * no route yet and says so.
  */
@@ -48,14 +48,8 @@ private class RoomDrive(private val refuse: NodeRefusal? = null) : DriveApi {
     override suspend fun writeNote(body: String) = error("unused")
     override suspend fun readMediaPolicy(): MediaPolicy = throw NodeRefusal(null, null, 404)
     override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?) = error("unused")
-    override suspend fun renameFile(attestationId: String, cohort: String, roomId: String?, filename: String) {
-        refuse?.let { throw it }; acts += "rename $attestationId $cohort $roomId $filename"
-    }
-    override suspend fun moveFile(attestationId: String, cohort: String, roomId: String?, toCohort: String, toRoomId: String?, keepSource: Boolean) {
-        acts += "move $attestationId $toCohort $toRoomId $keepSource"
-    }
     override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) {
-        acts += "withdraw $attestationId $cohort $roomId"
+        refuse?.let { throw it }; acts += "withdraw $attestationId $cohort $roomId"
     }
     companion object {
         val ENTRY = DriveEntry("community", "room-7", "att-f", "alice-key", "2026-10-30T10:00:00Z", "plan.pdf", "application/pdf", "here", "")
@@ -80,29 +74,18 @@ class RoomFilesAndModerationTest {
     fun theAuthorsActsReachTheNodeAsAsked() {
         val drive = RoomDrive()
         val vm = FilesViewModel(drive, FilesCohort.COMMUNITY, room = "room-7").also { made += it }
-        vm.renameFile(RoomDrive.ENTRY, "plan-v2.pdf")
-        assertIs<FileActState.Done>(vm.act.value)
-        vm.dismissAct()
-        vm.moveFile(RoomDrive.ENTRY, "self", null)
-        vm.dismissAct()
         vm.withdrawFile(RoomDrive.ENTRY)
-        assertEquals(
-            listOf(
-                "rename att-f community room-7 plan-v2.pdf",
-                "move att-f self null false",
-                "withdraw att-f community room-7",
-            ),
-            drive.acts,
-        )
+        assertIs<FileActState.Done>(vm.act.value)
+        assertEquals(listOf("withdraw att-f community room-7"), drive.acts)
     }
 
     @Test
     fun aRefusedActIsShownByNameNeverAsDone() {
-        val vm = FilesViewModel(RoomDrive(refuse = NodeRefusal("drive.not_author", "not yours", 403)), FilesCohort.COMMUNITY, room = "room-7")
+        val vm = FilesViewModel(RoomDrive(refuse = NodeRefusal("files.not_yours", "not yours", 403)), FilesCohort.COMMUNITY, room = "room-7")
             .also { made += it }
-        vm.renameFile(RoomDrive.ENTRY, "x")
+        vm.withdrawFile(RoomDrive.ENTRY)
         val s = assertIs<FileActState.Refused>(vm.act.value)
-        assertEquals("drive.not_author", s.refusal.reasonId)
+        assertEquals("files.not_yours", s.refusal.reasonId)
     }
 
     private val labels = ModerationLabels(

@@ -3,14 +3,14 @@
 // Re-run `python3 client/tools/gen_dimension_table.py --write` after changing any of them.
 package ai.ciris.mobile.shared.ceg
 
-const val REGISTRY_CC_VERSION = "1.0-rc22"
-const val REGISTRY_FAMILY_COUNT = 187
+const val REGISTRY_CC_VERSION = "1.0-rc23"
+const val REGISTRY_FAMILY_COUNT = 194
 /** `_meta.registry_sha256` — the grammar hash (CIRISConstitution#112); what every CSD `registry_sha256:` pins. */
-const val REGISTRY_SHA256 = "5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69"
+const val REGISTRY_SHA256 = "0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04"
 /** `_meta.source_sha256` — hash of the CC Part 3 prose; moves on a wording edit, so nothing pins it. */
-const val REGISTRY_SOURCE_SHA256 = "b7d87df89be792d6dce014aa22c64b724cafb9657a0eb6b07683782988cc67d7"
+const val REGISTRY_SOURCE_SHA256 = "d359e487b4452a3c57fa5b4350f708bd9d567a4db317aa16633cbd554c3d1b69"
 /** sha256 of client/ceg/namespace_registry.json itself; the currency gate compares this. */
-const val REGISTRY_FILE_SHA256 = "1886df7fb71d91bc00b8faea6ae453b21bc189cf404467bd5e63aa57c01e556a"
+const val REGISTRY_FILE_SHA256 = "fca88dbbfa3f9c7961243f40a9b08400e15a05fb0a09fa92b69c1ad1075205f7"
 
 /** Every CEG family in the pinned registry, one `val` each. A screen names these; it never builds a Dimension. */
 object Dim {
@@ -20,7 +20,7 @@ object Dim {
         renderer = Renderer.SIGNED_SCORE, owningComponent = "registry", reserved = true, reservedRule = "accord_holder-only",
         segments = listOf(Segment("accord", SegmentClass.LITERAL), Segment("*", SegmentClass.WILDCARD)),
         labelKey = null, glossKey = null,
-        description = "Reserved — only identity_type=accord_holder may emit.",
+        description = "Reserved — only a key that holds the accord's roster slot may emit (CC 3.4.1); identity_type opens it to no key.",
     )
     val accordHumanDignity: Dimension = Dimension(
         prefix = "accord:human_dignity", slug = "accord_human_dignity", ccSection = "3.1.1",
@@ -198,6 +198,14 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "\"Uphold the informed agency and dignity of sentient beings.\"",
     )
+    val ballotModerationAction: Dimension = Dimension(
+        prefix = "ballot:moderation_action", slug = "ballot_moderation_action", ccSection = "3.1.3",
+        polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
+        renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "a member of the roster the proposal names, one ballot a person; never a substrate self-report",
+        segments = listOf(Segment("ballot", SegmentClass.LITERAL), Segment("moderation_action", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "A member's vote on a moderation action where no moderator acts (CC 4.5.13): community_id, the proposal it answers, and a choice of for (keep the item) or against (gate it behind consent).",
+    )
     val ballotModerator: Dimension = Dimension(
         prefix = "ballot:moderator", slug = "ballot_moderator", ccSection = "3.1.3",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -356,7 +364,7 @@ object Dim {
         renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "the returning node's key (rooted owner binding); addressed: for_key_id = one of the period's two serve seats; reach is that seat only",
         segments = listOf(Segment("census", SegmentClass.LITERAL), Segment("share", SegmentClass.LITERAL), Segment("{class}", SegmentClass.VOCAB)),
         labelKey = null, glossKey = null,
-        description = "A node's census return, one share of two (CC 6.1.9): an addressed row whose signed for_key_id is one of the period's two serve seats, carrying period, return_token, share_index ∈ {0, 1}, expires_at = the period's end, and an opaque body (th",
+        description = "A node's census return, one share of two (CC 6.1.9): an addressed row whose signed for_key_id names a serve seat.",
     )
     val certValidityAuthority: Dimension = Dimension(
         prefix = "cert_validity:{authority}", slug = "cert_validity_authority", ccSection = "3.1.2",
@@ -404,7 +412,7 @@ object Dim {
         renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "registry", reserved = true, reservedRule = "moderate-holder-signed for the community it names; one live row per community; federation scope",
         segments = listOf(Segment("community", SegmentClass.LITERAL), Segment("listing", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "A public community's own discovery row (CC 3.2 public): a federation-scoped scores row by a moderate-holder of the room, carrying the room's name, description, cohort_subkind, admission policy, named moderator and community_key_id, ranked b",
+        description = "A public community's own discovery row (CC 3.2 public): a federation-scoped scores row by a moderate-holder of the room, carrying the room's name, description, cohort_subkind, admission policy, named moderator and community_key_id.",
     )
     val configScope: Dimension = Dimension(
         prefix = "config:{scope}", slug = "config_scope", ccSection = "3.1.9",
@@ -844,7 +852,15 @@ object Dim {
         renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "holon", reserved = false, reservedRule = null,
         segments = listOf(Segment("holon", SegmentClass.LITERAL), Segment("claim", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "A signer's statement that the checks of a holon declaration's spec held for one claim over the digests the row cites.",
+        description = "A signer's statement that the checks of the Holon Situation Language held for one claim over the digests the row cites.",
+    )
+    val holonStake: Dimension = Dimension(
+        prefix = "holon:stake", slug = "holon_stake", ccSection = "3.1.11",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "holon", reserved = false, reservedRule = null,
+        segments = listOf(Segment("holon", SegmentClass.LITERAL), Segment("stake", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "A signer's statement that the checks of the Holon Situation Language held for one stake statement over the digests the row cites.",
     )
     val identityCanonicalBindingCanonicalHash: Dimension = Dimension(
         prefix = "identity:canonical_binding:{canonical_hash}", slug = "identity_canonical_binding_canonical_hash", ccSection = "3.1.2",
@@ -924,7 +940,7 @@ object Dim {
         renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "persist", reserved = true, reservedRule = "self only (attesting_key_id == attested_key_id == the key), admitted by proof of possession",
         segments = listOf(Segment("key", SegmentClass.LITERAL), Segment("record", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "A key's claim of itself: attesting_key_id = attested_key_id = the key, envelope carrying pubkey_ed25519_base64, pubkey_ml_dsa_65_base64, identity_type and roles.",
+        description = "A key's claim of itself: attesting_key_id = attested_key_id = the key, payload carrying the one composite key (CC 2.6.1.7), identity_type and roles.",
     )
     val keyRevocation: Dimension = Dimension(
         prefix = "key:revocation", slug = "key_revocation", ccSection = "3.1.3",
@@ -932,7 +948,7 @@ object Dim {
         renderer = Renderer.VIOLATION_MARKER, owningComponent = "persist", reserved = true, reservedRule = "revoker-signed, judged without the subject's record; never withdrawn",
         segments = listOf(Segment("key", SegmentClass.LITERAL), Segment("revocation", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "A key-plane revocation (CC 2.4.1.1): subject revoked_key_sha256_ed25519_raw, revoked_after only ever lowering across versions.",
+        description = "A key-plane revocation (CC 2.4.1.1): subject the revoked key's identity reference, the thumbprint of its whole composite key (CC 2.6.1.7), revoked_after only ever lowering across versions.",
     )
     val keyBoundaryScope: Dimension = Dimension(
         prefix = "key_boundary:{scope}", slug = "key_boundary_scope", ccSection = "3.1.4",
@@ -945,7 +961,7 @@ object Dim {
     val keyGrantAxis: Dimension = Dimension(
         prefix = "key_grant:{axis}", slug = "key_grant_axis", ccSection = "3.1.3",
         polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
-        renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "persist", reserved = true, reservedRule = "sealer-only: attesting_key_id speaks for the content/stream owner (content, stream) or is the epoch's minter (epoch); attested_key_id = the recipient occurrence; never withdrawn",
+        renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "persist", reserved = true, reservedRule = "sealer-only: attesting_key_id speaks for the content/stream owner (content, stream) or is the epoch's minter (epoch); attested_key_id = the recipient voice, recipient_key the one key of it the wrap is made to; never withdrawn",
         segments = listOf(Segment("key_grant", SegmentClass.LITERAL), Segment("{axis}", SegmentClass.VOCAB, values = listOf("content", "epoch", "stream"))),
         labelKey = null, glossKey = null,
         description = "One wrap of one data-encryption key to one recipient (CC 3.3.2): {axis} ∈ content | epoch | stream — closed; wire key_grant:{axis}:v1.",
@@ -1038,6 +1054,22 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "Concrete operational practice.",
     )
+    val mlsCommit: Dimension = Dimension(
+        prefix = "mls:commit", slug = "mls_commit", ccSection = "3.1.4",
+        polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
+        renderer = Renderer.CONFIG_RECORD, owningComponent = "transport-delivery", reserved = true, reservedRule = "substrate-self-report",
+        segments = listOf(Segment("mls", SegmentClass.LITERAL), Segment("commit", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "One member's MLS Commit in a room's group (CC 5.1).",
+    )
+    val mlsKeyPackage: Dimension = Dimension(
+        prefix = "mls:key_package", slug = "mls_key_package", ccSection = "3.1.4",
+        polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
+        renderer = Renderer.CONFIG_RECORD, owningComponent = "transport-delivery", reserved = true, reservedRule = "substrate-self-report",
+        segments = listOf(Segment("mls", SegmentClass.LITERAL), Segment("key_package", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "A member's KeyPackage for the MLS leaf of one of its devices (CC 5.1).",
+    )
     val mlsLeafVouch: Dimension = Dimension(
         prefix = "mls:leaf_vouch", slug = "mls_leaf_vouch", ccSection = "3.1.4",
         polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
@@ -1045,6 +1077,14 @@ object Dim {
         segments = listOf(Segment("mls", SegmentClass.LITERAL), Segment("leaf_vouch", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
         description = "A member's vouch for the MLS leaf key of one of its devices (CC 5.1).",
+    )
+    val mlsWelcome: Dimension = Dimension(
+        prefix = "mls:welcome", slug = "mls_welcome", ccSection = "3.1.4",
+        polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
+        renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "transport-delivery", reserved = true, reservedRule = "the committer of the standing Commit it follows, under its own key on the device; sub is the one joiner; never a substrate self-report",
+        segments = listOf(Segment("mls", SegmentClass.LITERAL), Segment("welcome", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "The committer's MLS Welcome to one joiner (CC 5.1).",
     )
     val model3d: Dimension = Dimension(
         prefix = "model_3d:*", slug = "model_3d_any", ccSection = "3.1.9",
@@ -1278,6 +1318,14 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "new_evidence / procedural_error / quorum_compromise.",
     )
+    val regardSubjectKind: Dimension = Dimension(
+        prefix = "regard:{subject_kind}", slug = "regard_subject_kind", ccSection = "3.1.9.3",
+        polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
+        renderer = Renderer.SIGNED_SCORE, owningComponent = "node", reserved = false, reservedRule = null,
+        segments = listOf(Segment("regard", SegmentClass.LITERAL), Segment("{subject_kind}", SegmentClass.VOCAB, values = listOf("key", "room", "publisher", "topic", "kind", "class", "rating"))),
+        labelKey = null, glossKey = null,
+        description = "A signer's regard for one subject, more or less of it relative to the rest (registered under CC 3.1.7 R2(a); CC 4.4.3.13): a scores row whose signed score is the regard, positive for more and negative for less.",
+    )
     val regimeArtifactVersion: Dimension = Dimension(
         prefix = "regime:{artifact}:{version}", slug = "regime_artifact_version", ccSection = "3.1.9.2",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -1462,6 +1510,14 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "Catalogue row (CC 3.1.7 R1); video-content claims per external_content:video, semantics at CC 3.3.12.",
     )
+    val viewConsentClass: Dimension = Dimension(
+        prefix = "view_consent:{class}", slug = "view_consent_class", ccSection = "3.1.9.2",
+        polarity = Polarity.POSITIVE_ONLY, polarityRaw = "positive-only", indeterminateAllowed = false,
+        renderer = Renderer.POSITIVE_ONLY_ACCRUAL, owningComponent = "node", reserved = true, reservedRule = "self: attester == subject == the viewer; nobody signs one for another; placed where the item is placed",
+        segments = listOf(Segment("view_consent", SegmentClass.LITERAL), Segment("{class}", SegmentClass.VOCAB)),
+        labelKey = null, glossKey = null,
+        description = "A viewer's consent to view an item behind the interstitial (CC 4.5.13): {class} is the flag it answers, canonical reported and infohazard.",
+    )
     val voteContributionId: Dimension = Dimension(
         prefix = "vote:{contribution_id}", slug = "vote_contribution_id", ccSection = "3.1.9.3",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -1535,6 +1591,7 @@ object Dim {
         audio,
         auditChainHashContinuity,
         autonomyAspect,
+        ballotModerationAction,
         ballotModerator,
         ballotModeratorAcceptance,
         ballotTallyPollId,
@@ -1616,6 +1673,7 @@ object Dim {
         hardwareCustodyPlatform,
         healthLivenessVersion,
         holonClaim,
+        holonStake,
         identityCanonicalBindingCanonicalHash,
         identityOccurrence,
         identityOccurrenceRevocation,
@@ -1640,7 +1698,10 @@ object Dim {
         membershipStage,
         meshConfigKey,
         methodApproachIdSubstrateRung,
+        mlsCommit,
+        mlsKeyPackage,
         mlsLeafVouch,
+        mlsWelcome,
         model3d,
         moderationAllegationType,
         moderationTrackRecordCommunityKeyId,
@@ -1670,6 +1731,7 @@ object Dim {
         ratchetFlagHarassmentPattern,
         ratchetFlagOutOfDistributionVoting,
         reconsiderationGrounds,
+        regardSubjectKind,
         regimeArtifactVersion,
         rendezvousRoute,
         retirementState,
@@ -1693,6 +1755,7 @@ object Dim {
         trustJobVersion,
         truthGroundingSubject,
         video,
+        viewConsentClass,
         voteContributionId,
         waAdjudicationState,
         watchlistId,

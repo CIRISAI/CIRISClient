@@ -1,0 +1,66 @@
+# Declared divergences between en.json and the text the server emits (check_localization_sync.py, server-id-text).
+# A row passes only while its hash equals sha256 of the server's CURRENT text; generate rows with --print-divergence.
+# A truncated (prefix) value can never be declared.
+id	server_text_sha256	reason
+accord.duty.assemble	e15e65dd426a8fd8acbd8c19019dc457f3101fe0c016f64e6c457219054fde36	person word: device for node (the sentence is otherwise the server's)
+accord.invoke.bad_request	8a4fe8a8efdc5b2700e4ead78ff01c2afa0f091b11424b203ffaff50db79e714	the server's field names (key_id, usb / mldsa_seed) in a person's words: a holder key and one key location, a USB key or a seed
+accord.invoke.sign_failed	a27f59988a3d10256bceeee78fb508552c95dcb30d882ee8822fdf223279ab76	the server's fact (nothing was drafted) with its cause stated first: the token did not sign
+add_device.denied	8767adc82bce9446c496a8ccaffc37de82ae57a8a28ff3d86ab03a579c3fafd2	the server's two causes kept (codes didn't match, declined) plus the closed window, which the node also answers with this id (live pass 2026-12-06), and the way forward
+add_device.owner_pen_unavailable	305565be43f8c4935bfc7a8f82b29d746162e7d27c1dce7d8392fc6eee0fbd60	the server's sentence with device for node, plus the way forward (approve from the device that holds the key)
+auth.attestation_unavailable	82ef55b375e8c4ba767efb849e0eb30d11809344c46a66b3e983d8b8cd764f47	person word: device for node (the sentence is otherwise the server's)
+auth.delegation_unavailable	01ef80f7d7f0f269517507af98333a0df5129c9e2f9b3b8635f87b8e0a9a4456	person word: device for node (the sentence is otherwise the server's)
+auth.not_signed_in	3d20f0ce648569f9d8f219d77c833e44b1994af23cad40748f55266a267fbe37	person word: device for node (the sentence is otherwise the server's)
+auth.oauth_link.node_unowned	ad627014168b301e2e274a5abee1ce3207107500d147992990967834757d0083	person word: device for node; 'Claim it first' for 'Claim the node first'
+auth.owner_gate.node_unowned	9ad3cc6c7548813376cc4b5b7f9c10adad1a70580a26d24c52f2f68a9b7f0388	remedy stated for a person; the server names the route (POST /v1/setup/root) and CC citations
+auth.owner_login.no_key_record	d94fdf8e6dd387b83b1ac17270d0458d2da97794ec4bdbc0cc44c93160414280	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.no_owner_account	cc85c0aa9646edafbd64a5de1014132d6fe6d036d5cd3107bd18c89942ddbc3d	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.node_unresolved	06d94155666603101f29c94f8e3acb0bd09c3d7fa885a24fb1908adea789242b	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.not_the_owner	e668a427ae0119427f7452ccca9280d232abde6f6ff054ef3bdd42bf4d757711	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.owner_unreadable	15d968740f24e4a264dea1b748f07c45667b610a0c779bfef303bc121fd7654c	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.store_unavailable	fbbfa58cb7bb312b1972e4288760e632fde34c874c61ace6f24eec64dbde0b89	person word: device for node (the sentence is otherwise the server's)
+auth.owner_login.unowned	b403cea81dd389750e1e344beca3a649f4ac8da8bb850db388124bcd69f09692	person word: device for node (the sentence is otherwise the server's)
+auth.self_login_awaits_persist	7015314d223cb43ee74d2e70ed4047e1f5101de1eb5ab171ebe1e4496f02358b	person word: device for node (the sentence is otherwise the server's)
+auth.signed_request_awaits_persist	ff64405b932a17f9c940b63f2868e0699da6892af1cea2d58e6830566aac3eb7	person word: device for node (the sentence is otherwise the server's)
+call.share_unavailable	7cf80f019f616e21f9155c89f8055c1d887887e6a9fc4a5c421c8a1141b8dde5	person word: device for node (the sentence is otherwise the server's)
+chat.room_keys_unavailable	95d584f1704f01aa504668465a4fe6afd00b6b9bab58c1b5de04c9bdc5083fc6	person word: device for node (the sentence is otherwise the server's)
+chat.with_self	348e51b144447740d0f131d5cf798017d1d9b28381c7ce27e8e9427a16d33e27	same rule in a person's words: a chat needs another person (the server says another person's key)
+community.changes_not_in_0_6	0e674f330f2acd3b4fe6af92d7370a455400416889f78ccfd082c1fc2b741138	person word: device for node (the sentence is otherwise the server's)
+community.invite_withdraw_not_in_0_6	ecb03dff63a3d28d6c7de197961ed1a807e3f8682853cf9dda5476198c8802a8	person word: device for node; 'taken back' for 'withdrawn', 'ends on its own' for 'lapses on its own'
+community.private_room	c5e52087e4b8317f323a7def78b5b7d320f7ac48398b7ef2e3928eabb8297884	same rule (invitation only) with the accept step spelled out for a person
+config.set_awaits_persist	ce83f4ef6ec976eef790863f4722c1a0bfa07b4eb28ad63984914e739783434d	person word: device for node (the sentence is otherwise the server's)
+config.write_failed	8bf5ae530d84bb865709702e113755b1aef470b2d06b5436600b4a83b8b0020a	person word: device for node (the sentence is otherwise the server's)
+consent.grant_not_owner_authored	ed516e73f5e8b7304791f87b1ad3659a037bed020786fbd328dc9bb4da6b4e7f	person word: device for node, twice
+contacts.no_contact_record	6062d2987e5b4c80fe207112b3196be33bb1b23d50b83df5160251c755291ad5	person word: device for node (the sentence is otherwise the server's)
+contacts.store_unavailable	0eeaa70fc9d270188408e2692ad88d696865c8e6e6229c9d0e30bbcd9e379b4f	person word: device for node; 'try again shortly' for 'once the node is healthy'
+families.awaits_persist_family_scope	16fc490495e440e39aa7ffda1e56fe6321e25572ba0b0703fae8fc97ea2400a0	person word: device for node (the sentence is otherwise the server's)
+families.not_in_0_6	87dacb20f89348c2a898623ac0bee10582adaea20514fd472500fb5dac5e65db	person word: device for node (the sentence is otherwise the server's)
+family.bad_request	4b30d6377bbb785a7e5365c4f67e4f2ffbc158d127393c378a70bb28615fdccb	person word: 'That request couldn't be read' for 'The node couldn't read that request'
+family.owner_session_required	c5ac12cdcd624d0f6a2fbf217491e21dc49d84c2a8b2dfe9ee92332d4cd82d3c	person word: device for node (the sentence is otherwise the server's)
+family.store_unavailable	b5332677d036775c274d274014c736221366aba52da22036a9142ddecd216815	person word: device for node (the sentence is otherwise the server's)
+family.unknown_member_key	204bde55f2360878d0cae745bf2a2a1d6b49465e73dbb6f8b92e4b87726057a1	person word: device for node (the sentence is otherwise the server's)
+federation.peering_not_in_0_6	18952ce287c6b858e4d42ea4b9c05018d40e710fa6347a4356fe9c52def7c212	person word: device for node, twice (the sentence is otherwise the server's)
+federation.people_nodes_not_in_62	c9b7f8b92eb8e82281a3482bbdf023e9429352d2f6f8bcaf43f7a27fb1510c23	person word: device for node (the sentence is otherwise the server's)
+federation.people_nodes_unavailable	5445150d7fb5dab293f109bd4106f3d41007f58d1006671cff29678404a9f8ae	person word: device for node (the sentence is otherwise the server's)
+files.blob_plane_failed	0d45813eaab6a3be424ff5d8e9b514f8e376483830f2845d2571db369089025d	person word: device for node (the sentence is otherwise the server's)
+files.bytes_not_held	a2603308fb3014b88297f8284f494b2c2cc9c1ac266b762f07f72e019c44a576	the server's fact (the message carries no file bytes) as its consequence for a person: the contents did not come with the file, so it cannot be opened here
+files.custody_awaits_persist	78822af6630e90c70ca286803a7d26427994bfdae84b7fd1360e4e9d13ca26cc	person word: device for node (the sentence is otherwise the server's)
+files.custody_read_failed	a26dea5441d3a6bf7d3dad237c47afc549e179c7cf618412d23db4f362719126	person word: device for node (the sentence is otherwise the server's)
+membership.author_signer_unavailable	9a1fd86d93996bffad75d1e274898cc206d24545e295c563e307c3e7cdbe3213	person word: device for node (the sentence is otherwise the server's)
+membership.join_by_vouch_only	3016e7f4dc825e7e3de51bfdffa19ce8fe20b579143d1bd73418b4be1655c261	the server's rule (a member has to vouch first) with the consequence stated first: you cannot join on your own
+membership.no_mesh	f40309fb2125da4d8c96754fa97bb3c6000bdccf63111ca83c741ab8d27b2c9e	person word: device for node (the sentence is otherwise the server's)
+memory.no_graph_backend	dac1a6cd26d7a9513465796fdb9eb6bd26d619bf7578ba0bf3a50fdd89206e02	person word: device for node (the sentence is otherwise the server's)
+memory.node_not_found	9d19ff1201e8314cecc500c736f8fb3db0917d4920d3ab30854b12340e4931dc	person word: device for node (the sentence is otherwise the server's)
+memory.visualize_not_on_node	47490f0fcc2b9206d0043d26829e8f70594b9bb9adae33037a66fbe16b7794db	person word: device for node (the sentence is otherwise the server's)
+memory.write_not_on_node	2ce552db06dc4796b1375ba45032f29153be6a7215e6ea72f9fa11b30824fdbc	person word: device for node (the sentence is otherwise the server's)
+owner_requests.unowned	a2e215ef6942dfd725522fc5f63c5df494ff09a8ad1f9640b8b4fe75a2a9f980	person word: device for node
+self.age_put_refused	5c510055796c5235e2365596a4c372cc4d4940da4c559a7cf962ed34ccafd07d	person word: device for node (the sentence is otherwise the server's)
+self.age_unreadable	4e8e2f30edd1c1c6a895c9b4d9cdefd5236fc62494b7136432dfce591876f192	person word: device for node (the sentence is otherwise the server's)
+self.bad_request	1134258c83df96a512918a0c8e5e30f39ada81fd8d957ffe6f9523a84940fb0e	person word: 'device request' for 'node ... device request'
+self.contact_code_unencodable	173d16fa347273d5f82b9c04d1b6e0e1f2084d77d6c0558504086552cfea1e05	person word: device for node (the sentence is otherwise the server's)
+self.decisions_not_in_0_6	5b0230ffcd636ce92d5411edbb60868033481c37336f4a454dd59f8aad6ef769	person word: 'things waiting for you' for 'decisions'; 'on this node' dropped, the rest is the server's
+self.owner_session_required	ba5b7b6ccdb94728b8daf751f9d40e129bc5d3c58efb40d6a389161007aa33f3	person word: 'for the owner to manage' for 'the owner's own surface'; device for node
+self.portable_occurrence.not_the_owner	149fea62e823612044669d7cf36403d827748b13a3667dd5aa4495fa8b737697	same fact in a person's words (the key is not the owner's); device for node
+self.portable_occurrence_failed	02781ce107beed02973f236a55df4890709b088a22022d30f499c21202950ae7	person word: device for node (the sentence is otherwise the server's)
+self.sessions_unavailable	7b5f34c98826ab0164dd35824c5f1c816540f25d922ebebba3b9ca0e4080cb8b	person word order: the same fact, 'the node' left out
+self.store_unavailable	35ebeee1740a5c5c6aeed30272041a9e864197516c480a8bbccba02fe7266d23	person word: device for node (the sentence is otherwise the server's)
+traces.owner_session_required	aa621b779e78d06a6061d41cca8437d78bac56500407c65dca357830f167eb4f	person word: device for node (the sentence is otherwise the server's)

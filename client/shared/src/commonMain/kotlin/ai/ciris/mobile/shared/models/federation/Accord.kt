@@ -51,12 +51,63 @@ data class AccordFamilyDto(
  */
 @Serializable
 data class AccordHolderDto(
+    /** The holder's key id on 0.5.x; its `identity_ref` on 0.6 (see [AccordHoldersV62Response]). */
     @SerialName("key_id")
     val keyId: String,
     @SerialName("pubkey_ed25519_base64")
-    val pubkeyEd25519Base64: String,
+    val pubkeyEd25519Base64: String = "",
     @SerialName("pubkey_ml_dsa_65_base64")
     val pubkeyMlDsa65Base64: String? = null,
+    /** 0.6 only: the holder's hardware class, as the genesis bundle seats it. */
+    @SerialName("hardware_class")
+    val hardwareClass: String? = null,
+    /** 0.6 only: how the holder's post-quantum key is kept. */
+    @SerialName("pq_custody")
+    val pqCustody: String? = null,
+)
+
+/**
+ * ``GET /v1/accord/holders`` (0.6, open): the holders in force as the node reads the
+ * genesis bundle. A holder is its `identity_ref`; 0.6 has no holder labels and no
+ * threshold on this route. 503 `accord.holders_not_judged` when the node cannot read
+ * the root lane: never an empty list for that.
+ */
+@Serializable
+data class AccordHoldersV62Response(
+    /** Required: a 200 without it is not an answered empty roster. */
+    val holders: List<AccordHolderV62Dto>,
+)
+
+@Serializable
+data class AccordHolderV62Dto(
+    @SerialName("identity_ref")
+    val identityRef: String,
+    @SerialName("hardware_class")
+    val hardwareClass: String? = null,
+    @SerialName("pq_custody")
+    val pqCustody: String? = null,
+    /** The holder's record, hex. Not read by the client. */
+    val record: String? = null,
+) {
+    /** The shape the sheets and cards draw: the holder keyed by its `identity_ref`. */
+    fun asHolder() = AccordHolderDto(keyId = identityRef, hardwareClass = hardwareClass, pqCustody = pqCustody)
+}
+
+/**
+ * ``POST /v1/accord/halt`` and ``/drill`` 200 on 0.6: what `/v1/accord/rows` answers
+ * for an invocation plus `kind`, `holder`, `invocation_id` and `statement_hex`. Every
+ * member is optional: a 200 is a success whatever it carries.
+ */
+@Serializable
+data class AccordInvokeV62Response(
+    val kind: String? = null,
+    val holder: String? = null,
+    @SerialName("invocation_id")
+    val invocationId: String? = null,
+    @SerialName("statement_hex")
+    val statementHex: String? = null,
+    val latched: Boolean? = null,
+    val held: Boolean? = null,
 )
 
 /** ``GET /v1/accord-holders`` response. */
@@ -226,7 +277,8 @@ data class AccordHaltRecordDto(
  */
 @Serializable
 data class AccordHaltStatusResponse(
-    val halted: Boolean? = false,
+    /** A body without the member is unknown, never "not halted". */
+    val halted: Boolean? = null,
     val lapsed: Boolean = false,
     val halt: kotlinx.serialization.json.JsonObject? = null,
     @SerialName("latch_path")

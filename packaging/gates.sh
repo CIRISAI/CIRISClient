@@ -67,6 +67,27 @@ python3 packaging/check_csd_code_gaps.py
 python3 packaging/check_csd_model.py --self-test
 python3 packaging/check_csd_model.py --verify-pin
 python3 packaging/check_csd_model.py
+# Every route the client calls is SERVED by the server, for the edition it is called on
+# (check_csd_routes joins card <-> code only; a route both agree on and the server lacks
+# slipped through: POST /v1/self/age on 0.6). The self-test always runs. The check itself
+# needs a route list, and gates.sh has none: set CIRIS_SERVER_WHEEL_DIR (preferred: a site-packages
+# or unpacked wheel holding ciris_server/routes.tsv, exact), CIRIS_SERVER_ROUTES (a `VERB /path` file),
+# CIRIS_SERVER_OPENAPI, or, as a HEURISTIC strings scan, CIRIS_SERVER_BINARY (a native .so),
+# and CIRIS_NODE_EDITION_ROUTES=1|2 (default 2).
+# TODO(undecided): which CI step supplies that route list (the 0.6 wheel's binary, a
+# CIRISServer-published routes file, or a served openapi) is still to be decided, so
+# until then CI runs the self-test only.
+python3 packaging/check_server_routes.py --self-test
+ed="${CIRIS_NODE_EDITION_ROUTES:-2}"
+if [ -n "${CIRIS_SERVER_WHEEL_DIR:-}" ]; then
+    python3 packaging/check_server_routes.py --wheel-dir "$CIRIS_SERVER_WHEEL_DIR" ${CIRIS_SERVER_BINARY:+--binary "$CIRIS_SERVER_BINARY"} --edition "$ed"
+elif [ -n "${CIRIS_SERVER_ROUTES:-}" ]; then
+    python3 packaging/check_server_routes.py --routes "$CIRIS_SERVER_ROUTES" --edition "$ed"
+elif [ -n "${CIRIS_SERVER_OPENAPI:-}" ]; then
+    python3 packaging/check_server_routes.py --openapi "$CIRIS_SERVER_OPENAPI" --edition "$ed"
+elif [ -n "${CIRIS_SERVER_BINARY:-}" ]; then
+    python3 packaging/check_server_routes.py --binary "$CIRIS_SERVER_BINARY" --edition "$ed"
+fi
 # Every route a screen calls is cited in a CSD on that screen, and no two
 # screens newly share a mutating route (the same card under two names).
 python3 packaging/check_csd_routes.py --self-test
@@ -83,4 +104,10 @@ python3 client/tools/check_ui_drivable.py
 # CSD/5 without TLC: the model check needs a JVM and a jar, and stays build.yml's.
 python3 packaging/check_csd5.py --self-test
 python3 packaging/check_csd5.py
+# The card -> test join. cases.json is what the gated cards generate (drift fails, like the TLA
+# modules); every `csd-case:` marker in a test names a case a card declares (a test for something
+# no card says is a card failure); cases no test covers are a ratchet (uncovered_cases_baseline.json).
+python3 packaging/check_csd5.py --cases-check
+python3 packaging/check_csd_cases.py --self-test
+python3 packaging/check_csd_cases.py
 echo "[OK] every release gate passed (emitters: CIRISServer@$ref)"

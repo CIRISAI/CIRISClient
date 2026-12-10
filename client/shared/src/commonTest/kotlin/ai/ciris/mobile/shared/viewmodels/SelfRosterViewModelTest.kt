@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.SelfRosterApi
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.RosterAnswerResponse
 import ai.ciris.mobile.shared.models.federation.RosterDecision
 import ai.ciris.mobile.shared.models.federation.RosterProposal
@@ -230,6 +231,121 @@ class SelfRosterViewModelTest {
         vm.refreshNow()
         assertTrue(vm.state.value.nodeTooOld)
         assertNull(vm.state.value.refusal)
+    }
+
+    @Test
+    fun anAnsweredChangeOffersNoSecondAnswer() = runBlocking {
+        val node = Node()
+        node.listing = node.listing.copy(proposals = listOf(standing("p1")))
+        val vm = SelfRosterViewModel(node).also { made += it }
+        vm.refreshNow()
+        val s0 = vm.state.value.proposals.single()
+        assertTrue(vm.state.value.canAnswer(s0))
+        vm.askAssent(s0)
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.confirm().join() } }
+        assertEquals(true, vm.state.value.answered["p1"])
+        val again = vm.state.value.proposals.single()
+        assertFalse(vm.state.value.canAnswer(again))
+        // A second answer, by either button, is never sent.
+        vm.askObject(again)
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.confirm().join() } }
+        vm.askAssent(again)
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.confirm().join() } }
+        assertEquals(1, node.calls.count { it.startsWith("assent:") || it.startsWith("object:") })
+        assertEquals(true, vm.state.value.answered["p1"])
+    }
+
+    @Test
+    fun aFailedAnswerIsNotRecordedAsAnswered() = runBlocking {
+        val node = Node()
+        node.listing = node.listing.copy(proposals = listOf(standing("p1")))
+        val vm = SelfRosterViewModel(node).also { made += it }
+        vm.refreshNow()
+        node.refuse = NodeRefusal("self.store_unavailable", null, 503)
+        vm.askAssent(vm.state.value.proposals.single())
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.confirm().join() } }
+        assertTrue(vm.state.value.answered.isEmpty())
+        assertTrue(vm.state.value.canAnswer(vm.state.value.proposals.single()))
+    }
+
+    @Test
+    fun aListThatFailsAfterAnOkReadSetsTheRefusalAndKeepsWhatItHolds() = runBlocking {
+        var fail = false
+        var listing = RosterProposalsResponse(identityKeyId = "owner", roster = listOf("owner", "key-a"), proposals = listOf(standing("p1"), standing("p2", target = "key-d")))
+        val api = object : SelfRosterApi {
+            override suspend fun proposals(): RosterProposalsResponse =
+                if (fail) throw NodeRefusal("self.store_unavailable", null, 503) else listing
+            override suspend fun assent(proposalId: String): RosterAnswerResponse = error("unreachable")
+            override suspend fun objectTo(proposalId: String): RosterAnswerResponse = error("unreachable")
+        }
+        val vm = SelfRosterViewModel(api).also { made += it }
+        vm.refreshNow()
+        assertNull(vm.state.value.refusal)
+        listing = listing.copy(proposals = listOf(standing("p2", target = "key-d")))
+        vm.refreshNow()
+        assertEquals(1, vm.state.value.history.size)
+        fail = true
+        vm.refreshNow()
+        assertEquals(503, vm.state.value.refusal?.status)
+        // The card draws neither rows nor history while refusal is set; the model keeps both.
+        assertEquals(1, vm.state.value.proposals.size)
+        assertEquals(1, vm.state.value.history.size)
+        fail = false
+        vm.refreshNow()
+        assertNull(vm.state.value.refusal)
+        assertEquals(1, vm.state.value.proposals.size)
+        assertEquals(1, vm.state.value.history.size)
+    }
+
+    private suspend fun answerWith(fail: Throwable): SelfRosterViewModel {
+        val listing = RosterProposalsResponse(identityKeyId = "owner", roster = listOf("owner", "key-a"), proposals = listOf(standing("p1")))
+        val api = object : SelfRosterApi {
+            override suspend fun proposals() = listing
+            override suspend fun assent(proposalId: String): RosterAnswerResponse = throw fail
+            override suspend fun objectTo(proposalId: String): RosterAnswerResponse = throw fail
+        }
+        val vm = SelfRosterViewModel(api).also { made += it }
+        vm.refreshNow()
+        vm.askAssent(vm.state.value.proposals.single())
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.confirm().join() } }
+        return vm
+    }
+
+    @Test
+    fun anAnswerWithNoReplyIsUnknownAndLocksNothing() = runBlocking {
+        val vm = answerWith(IllegalStateException("timed out"))
+        assertTrue(vm.state.value.answerUnknown)
+        assertNull(vm.state.value.answerRefusal)
+        assertTrue(vm.state.value.answered.isEmpty())
+        assertTrue(vm.state.value.canAnswer(vm.state.value.proposals.single()))
+    }
+
+    @Test
+    fun aStoreUnavailableAnswerIsUnknown() = runBlocking {
+        val vm = answerWith(NodeRefusal("self.store_unavailable", null, 503))
+        assertTrue(vm.state.value.answerUnknown)
+        assertNull(vm.state.value.answerRefusal)
+        assertTrue(vm.state.value.answered.isEmpty())
+    }
+
+    @Test
+    fun aRefusalWithAnotherIdStaysARefusal() = runBlocking {
+        val vm = answerWith(NodeRefusal("self.not_owner", "no", 403))
+        assertFalse(vm.state.value.answerUnknown)
+        assertEquals("self.not_owner", vm.state.value.answerRefusal?.reasonId)
+        assertTrue(vm.state.value.answered.isEmpty())
+    }
+
+    @Test
+    fun onEditionTwoNoRosterRouteIsCalled() = runBlocking {
+        val node = Node()
+        node.listing = node.listing.copy(proposals = listOf(standing("p1")))
+        val vm = SelfRosterViewModel(node, edition = { NodeEdition.EDITION_2 }).also { made += it }
+        assertTrue(vm.notOnV62)
+        vm.refreshNow()
+        withContext(Dispatchers.Default) { withTimeout(10_000) { vm.refresh().join() } }
+        assertTrue(node.calls.isEmpty())
+        assertEquals(0, vm.state.value.awaitingThisDevice)
     }
 
     @Test

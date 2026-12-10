@@ -5,7 +5,14 @@ import ai.ciris.mobile.shared.models.federation.ownedDevices
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.viewmodels.DevicesListBody
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
+import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
+import ai.ciris.mobile.shared.viewmodels.devicesListBody
 import ai.ciris.mobile.shared.viewmodels.ReleaseState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,15 +53,14 @@ fun MyDevicesScreen(
     /** Approving a new device lives on My keys, because it adds a key to that roster. */
     onAddDevice: () -> Unit,
     onClaim: () -> Unit,
-    /** Open another owned node as a relayed snapshot; null where the local node cannot relay. */
-    onViewNode: ((keyId: String, label: String?) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
     val nodes by viewModel.ownedNodes.collectAsState()
+    val read by viewModel.ownedNodesRead.collectAsState()
     val release by viewModel.release.collectAsState()
-    val devicesUnsupported by viewModel.devicesUnsupported.collectAsState()
     val rows = ownedDevices(nodes)
+    val body = devicesListBody(read, rows.size)
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -83,14 +89,23 @@ fun MyDevicesScreen(
                 ) { Text(localizedString("mobile.my_devices_claim")) }
             }
 
-            if (rows.isEmpty()) {
+            OwnedNodesReadBlock(
+                body = body,
+                read = read,
+                loadingTag = MyDevicesTags.LOADING,
+                errorTag = MyDevicesTags.ERROR,
+                refusedTag = MyDevicesTags.REFUSED,
+                retryTag = MyDevicesTags.RETRY,
+                onRetry = { viewModel.load() },
+            )
+            if (body == DevicesListBody.EMPTY) {
                 Text(
                     localizedString("mobile.identity_nodes_empty"),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("identity_nodes_empty"),
                 )
-            } else {
+            } else if (body == DevicesListBody.LIST) {
                 Column(
                     modifier = Modifier.fillMaxWidth().testable("identity_node_list"),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -107,24 +122,13 @@ fun MyDevicesScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                if (!node.isSelf && onViewNode != null) {
-                                    OutlinedButton(
-                                        onClick = { onViewNode(node.keyId, node.label) },
-                                        modifier = Modifier.testableClickable("btn_identity_view_${node.keyId}") {
-                                            onViewNode(node.keyId, node.label)
-                                        },
-                                    ) { Text(localizedString("mobile.remote_node_view")) }
-                                }
-                                // A node too old for the device routes has no release to offer.
-                                if (!devicesUnsupported) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.askRelease(node.keyId) },
-                                        enabled = release !is ReleaseState.Working,
-                                        modifier = Modifier.testableClickable("btn_identity_release_${node.keyId}") {
-                                            viewModel.askRelease(node.keyId)
-                                        },
-                                    ) { Text(localizedString("mobile.identity_release_button")) }
-                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.askRelease(node.keyId) },
+                                    enabled = release !is ReleaseState.Working,
+                                    modifier = Modifier.testableClickable("btn_identity_release_${node.keyId}") {
+                                        viewModel.askRelease(node.keyId)
+                                    },
+                                ) { Text(localizedString("mobile.identity_release_button")) }
                             }
                         }
                     }
@@ -140,4 +144,60 @@ fun MyDevicesScreen(
     }
 
     NodeReleaseSheets(viewModel, release)
+}
+
+/**
+ * The owned-nodes read when it is not a list (CSD-133 / CSD-132). Each state is its own block with its own
+ * literal tag, so a flow can tell them apart without reading copy. Draws nothing for EMPTY and LIST: those
+ * are the screen's own.
+ */
+@Composable
+internal fun OwnedNodesReadBlock(
+    body: DevicesListBody,
+    read: OwnedNodesRead?,
+    loadingTag: String,
+    errorTag: String,
+    refusedTag: String,
+    /** Ask the read again, offered under a read that failed. Null draws no retry. */
+    retryTag: String? = null,
+    onRetry: (() -> Unit)? = null,
+) {
+    when (body) {
+        DevicesListBody.LOADING -> StateBlock(state = ListState.Loading, tag = loadingTag)
+        DevicesListBody.FAILED -> StateBlock(
+            state = ListState.Error(
+                title = localizedString("mobile.owned_nodes_read_failed"),
+                body = localizedString("mobile.owned_nodes_read_failed_body"),
+                detail = (read as? OwnedNodesRead.Failed)?.failure?.detail,
+            ),
+            tag = errorTag,
+            action = if (retryTag != null && onRetry != null) {
+                { CirisTextButton(localizedString("mobile.common_retry"), tag = retryTag, onClick = onRetry) }
+            } else null,
+        )
+        DevicesListBody.REFUSED -> StateBlock(
+            state = ListState.Error(
+                title = localizedString("mobile.owned_nodes_read_refused"),
+                body = (read as? OwnedNodesRead.Refused)?.refusal?.let { refusalText(it) },
+            ),
+            tag = refusedTag,
+        )
+        DevicesListBody.EMPTY, DevicesListBody.LIST -> Unit
+    }
+}
+
+/** The owned-nodes read's state tags, as constants so the card gate reads them (CSD-133). */
+internal object MyDevicesTags {
+    const val LOADING = "state_my_devices_list__loading"
+    const val ERROR = "state_my_devices_list__error"
+    const val REFUSED = "state_my_devices_list__refused"
+    /** Ask the owned devices again, under a read that failed. */
+    const val RETRY = "btn_my_devices_list_retry"
+}
+
+/** The same three for Agents you own (CSD-132). */
+internal object OwnedAgentsTags {
+    const val LOADING = "state_owned_agents_list__loading"
+    const val ERROR = "state_owned_agents_list__error"
+    const val REFUSED = "state_owned_agents_list__refused"
 }

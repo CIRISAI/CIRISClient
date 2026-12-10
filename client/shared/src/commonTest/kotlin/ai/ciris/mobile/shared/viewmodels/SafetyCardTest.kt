@@ -7,6 +7,10 @@ import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.safety.AgeAssurance
 import ai.ciris.mobile.shared.models.safety.AgeBand
 import ai.ciris.mobile.shared.models.safety.AssuranceLevel
+import ai.ciris.mobile.shared.models.safety.ExistenceVerdict
+import ai.ciris.mobile.shared.models.safety.ModerationDuty
+import ai.ciris.mobile.shared.models.safety.ModerationResponse
+import ai.ciris.mobile.shared.models.safety.NamedModeratorResponse
 import ai.ciris.mobile.shared.models.safety.SafetyStatusResponse
 import ai.ciris.mobile.shared.models.safety.WatchlistClass
 import ai.ciris.mobile.shared.models.safety.WatchlistEnable
@@ -14,7 +18,10 @@ import ai.ciris.mobile.shared.models.safety.WatchlistListResponse
 import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.models.safety.WatchlistResponse
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.messageKey
+import ai.ciris.mobile.shared.ui.screens.needsOwnerLine
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,9 +42,16 @@ private const val GROUP = "wa-grp-4f19c2"
 private class FakeSafety(
     var owner: String? = OWNER,
     var ownedNodesFails: Boolean = false,
+    var selfKeyFails: Boolean = false,
     var status: (String) -> SafetyStatusResponse = { SafetyStatusResponse(it, null, null) },
-    var enables: () -> WatchlistListResponse = { WatchlistListResponse(GROUP) },
-    var write: () -> WatchlistResponse = { WatchlistResponse("att-1", true, "watchlist:x") },
+    var enables: suspend () -> WatchlistListResponse = { WatchlistListResponse(GROUP) },
+    var write: suspend () -> WatchlistResponse = { WatchlistResponse("att-1", true, "watchlist:x") },
+    var ageWrite: () -> Unit = {},
+    var file: () -> ModerationResponse = { ModerationResponse("att-m", ModerationDuty.entries.first()) },
+    var flag: () -> String = { "flag-1" },
+    var named: suspend (String) -> NamedModeratorResponse = {
+        NamedModeratorResponse(it, ExistenceVerdict("operate", moderatorPresent = true))
+    },
 ) : SafetyApi {
     val statusAskedFor = mutableListOf<String>()
     val bandsRecorded = mutableListOf<AgeBand>()
@@ -46,7 +60,10 @@ private class FakeSafety(
         if (ownedNodesFails) throw RuntimeException("owned-nodes: 503")
         return OwnedNodesDto(owner = owner, nodes = listOf(OwnedNodeDto(NODE_KEY, isSelf = true)))
     }
-    override suspend fun selfKeyId(): String = NODE_KEY
+    override suspend fun selfKeyId(): String {
+        if (selfKeyFails) throw RuntimeException("self-key-record: 503")
+        return NODE_KEY
+    }
     override suspend fun safetyStatus(keyId: String): SafetyStatusResponse {
         statusAskedFor += keyId
         return status(keyId)
@@ -61,8 +78,26 @@ private class FakeSafety(
         mode: WatchlistMode,
         routeToModerator: String?,
     ): WatchlistResponse = write()
+    override suspend fun fileModeration(
+        signerKeyId: String,
+        communityKeyId: String,
+        duty: ModerationDuty,
+        allegationType: String,
+        targetKeyIds: List<String>,
+        note: String?,
+    ): ModerationResponse = file()
+    override suspend fun flagSubject(
+        signerKeyId: String,
+        communityKeyId: String,
+        subjectKeyId: String,
+        contentClass: String,
+        action: String,
+    ): String = flag()
+    var namedAsked = 0
+    override suspend fun namedModerator(communityKeyId: String): NamedModeratorResponse { namedAsked += 1; return named(communityKeyId) }
     override suspend fun setAgeSelf(band: AgeBand): String {
         bandsRecorded += band
+        ageWrite()
         return """{"attestation_id":"att-age-1"}"""
     }
 }
@@ -228,5 +263,235 @@ class SafetyCardTest {
         assertEquals(AgeRestate.Recorded(AgeBand.MINOR), vm.state.value.ageRestate)
         assertEquals(listOf(OWNER, OWNER), fake.statusAskedFor, "the posture is re-read from the node after the write")
         assertEquals(AgeBand.MINOR, vm.state.value.ageAssurance?.band)
+    }
+
+    // ── A late existence verdict never lands under an edited key ───────────
+
+    @Test
+    fun aLateVerdictForAnEditedCommunityKeyIsDroppedAndLoadingClears() {
+        val slow = CompletableDeferred<NamedModeratorResponse>()
+        val vm = vm(FakeSafety(named = { slow.await() }))
+        vm.setCommunityKeyId("community-a")
+        vm.loadNamedModerator()
+        assertTrue(vm.state.value.namedModeratorLoading)
+        vm.setCommunityKeyId("community-b")
+        assertEquals(false, vm.state.value.namedModeratorLoading, "an edit clears loading")
+        slow.complete(NamedModeratorResponse("community-a", ExistenceVerdict("operate", moderatorPresent = true)))
+        val s = vm.state.value
+        assertNull(s.namedModeratorVerdict, "a verdict about community-a is never drawn under community-b")
+        assertNull(s.namedModeratorFailure)
+        assertEquals("community-b", s.communityKeyId)
+    }
+
+    @Test
+    fun aLateFailureForAnEditedCommunityKeyIsDroppedToo() {
+        val slow = CompletableDeferred<NamedModeratorResponse>()
+        val vm = vm(FakeSafety(named = { slow.await() }))
+        vm.setCommunityKeyId("community-a")
+        vm.loadNamedModerator()
+        vm.setCommunityKeyId("community-b")
+        slow.completeExceptionally(RuntimeException("503"))
+        assertNull(vm.state.value.namedModeratorFailure)
+        assertEquals(false, vm.state.value.namedModeratorLoading)
+    }
+
+    @Test
+    fun theAnswerForTheKeyStillInTheFieldIsKept() {
+        val slow = CompletableDeferred<NamedModeratorResponse>()
+        val vm = vm(FakeSafety(named = { slow.await() }))
+        vm.setCommunityKeyId("community-a")
+        vm.loadNamedModerator()
+        vm.setCommunityKeyId("community-a ")
+        slow.complete(NamedModeratorResponse("community-a", ExistenceVerdict("quiesce", hardCase = "none")))
+        assertEquals("quiesce", vm.state.value.namedModeratorVerdict?.verdict)
+        assertEquals(false, vm.state.value.namedModeratorLoading)
+    }
+
+    // ── Batch C: what is drawn is what is known ────────────────────────────
+
+    @Test
+    fun aDifferentGroupKeyDropsTheLastGroupsAnswer() {
+        val vm = vm(FakeSafety())
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.loadWatchlist()
+        assertIs<WatchlistRead.Loaded>(vm.state.value.watchlistRead)
+        vm.setWatchlistGroupKeyId("wa-grp-other")
+        assertEquals(WatchlistRead.NotAsked, vm.state.value.watchlistRead, "the answer was about another group")
+        assertTrue(vm.state.value.watchlistEnables.isEmpty())
+    }
+
+    @Test
+    fun aLateAnswerForAnOldGroupKeyIsNotDrawn() {
+        val gate = CompletableDeferred<Unit>()
+        val vm = vm(FakeSafety(enables = { gate.await(); WatchlistListResponse(GROUP) }))
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.loadWatchlist()
+        vm.setWatchlistGroupKeyId("wa-grp-other")
+        gate.complete(Unit)
+        assertEquals(WatchlistRead.NotAsked, vm.state.value.watchlistRead)
+    }
+
+    @Test
+    fun aBandStatementWithNoAnswerIsUnanswered() {
+        val fake = FakeSafety(ageWrite = { throw RuntimeException("timeout") })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.restateAgeBand(AgeBand.ADULT)
+        assertIs<AgeRestate.Unanswered>(vm.state.value.ageRestate)
+        assertEquals(listOf(OWNER, OWNER), fake.statusAskedFor, "the posture is read again")
+    }
+
+    @Test
+    fun aRefusedBandStatementIsFailedAndNotReRead() {
+        val fake = FakeSafety(ageWrite = { throw NodeRefusal(null, "already stated", 409) })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.restateAgeBand(AgeBand.MINOR)
+        assertIs<AgeRestate.Failed>(vm.state.value.ageRestate)
+        assertEquals(listOf(OWNER), fake.statusAskedFor)
+    }
+
+    @Test
+    fun aWatchlistWriteWithNoAnswerReReadsTheList() {
+        var reads = 0
+        val fake = FakeSafety(
+            enables = { reads += 1; WatchlistListResponse(GROUP) },
+            write = { throw RuntimeException("timeout") },
+        )
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        vm.setWatchlistEnabled(true)
+        assertIs<WatchlistWriteRefusal.Failed>(vm.state.value.watchlistWriteRefusal)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun aFailedOwnerLookupDoesNotDrawTheNoOwnerLine() {
+        val vm = vm(FakeSafety(ownedNodesFails = true))
+        assertTrue(!vm.state.value.needsOwnerLine(), "before the answer")
+        vm.probeIdentityAndStatus()
+        assertTrue(!vm.state.value.needsOwnerLine(), "the lookup failed: not known to be ownerless")
+        val unclaimed = vm(FakeSafety(owner = null))
+        unclaimed.probeIdentityAndStatus()
+        assertTrue(unclaimed.state.value.needsOwnerLine())
+    }
+
+    @Test
+    fun aFailedSelfKeyReadWithNoOwnerIsAFailureNotNoIdentity() {
+        val vm = vm(FakeSafety(owner = null, selfKeyFails = true))
+        assertTrue(!vm.state.value.identityProbed)
+        vm.probeIdentityAndStatus()
+        val s = vm.state.value
+        assertTrue(s.identityProbed)
+        assertNull(s.subjectKeyId)
+        assertIs<ReadFailure.Failed>(s.subjectFailure)
+    }
+
+    @Test
+    fun aServerErrorOnTheBandWriteIsUnknownNotUnrecorded() {
+        val fake = FakeSafety(ageWrite = { throw NodeRefusal(null, null, 503) })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.restateAgeBand(AgeBand.ADULT)
+        assertIs<AgeRestate.Unanswered>(vm.state.value.ageRestate)
+        assertEquals(listOf(OWNER, OWNER), fake.statusAskedFor, "the posture is read again to settle it")
+    }
+
+    @Test
+    fun aWriteRefusalForAnEditedGroupIsNotDrawnUnderTheNewKey() {
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        val fake = FakeSafety(
+            enables = { reads += 1; WatchlistListResponse(GROUP) },
+            write = { gate.await(); throw RuntimeException("timeout") },
+        )
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        vm.setWatchlistEnabled(true)
+        vm.setWatchlistGroupKeyId("wa-grp-other")
+        gate.complete(Unit)
+        assertNull(vm.state.value.watchlistWriteRefusal)
+        assertEquals(0, reads, "the new key's list is not read on the old key's behalf")
+        assertTrue(!vm.state.value.watchlistMutating)
+    }
+
+    @Test
+    fun aForbiddenWriteIsNotReRead() {
+        var reads = 0
+        val fake = FakeSafety(enables = { reads += 1; WatchlistListResponse(GROUP) }, write = { throw NodeRefusal(null, "no duty", 403) })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        vm.setWatchlistEnabled(true)
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun protectiveDefaultsAreNamedOnlyForAMinor() {
+        assertEquals("mobile.child_safety_restate_recorded_adult", AgeRestate.Recorded(AgeBand.ADULT).messageKey())
+        assertEquals("mobile.child_safety_restate_recorded_minor", AgeRestate.Recorded(AgeBand.MINOR).messageKey())
+    }
+
+    // ── A write that got no answer is "not known", and the community is read again ──
+
+    private fun filled(fake: FakeSafety): SafetyViewModel {
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.setCommunityKeyId(GROUP)
+        vm.setAllegationType("harassment")
+        vm.setFlagSubject("someone-key")
+        fake.namedAsked = 0
+        return vm
+    }
+
+    @Test
+    fun aReportThatGetsNoAnswerSaysSoAndReadsTheCommunityAgain() {
+        val fake = FakeSafety(file = { throw RuntimeException("timeout") })
+        val vm = filled(fake)
+        vm.fileModeration()
+        val s = vm.state.value
+        assertTrue(s.noAnswer, "the no-answer line (key mobile.safety_no_answer) survives the re-read")
+        assertNull(s.error)
+        assertNull(s.lastModerationAttestationId)
+        assertEquals(1, fake.namedAsked)
+        assertEquals("operate", s.namedModeratorVerdict?.verdict)
+    }
+
+    @Test
+    fun aFlagThatGetsNoAnswerSaysSoAndReadsTheCommunityAgain() {
+        val fake = FakeSafety(flag = { throw RuntimeException("502") })
+        val vm = filled(fake)
+        vm.flagSubject()
+        assertTrue(vm.state.value.noAnswer)
+        assertEquals(1, fake.namedAsked)
+    }
+
+    @Test
+    fun aRefusalWithAnIdStaysARefusalAndReadsNothing() {
+        val refusal = { NodeRefusal("moderation.not_a_holder", null, 403) }
+        val a = FakeSafety(file = { throw refusal() })
+        val vmA = filled(a)
+        vmA.fileModeration()
+        assertTrue(vmA.state.value.error?.contains("moderation.not_a_holder") == true)
+        assertEquals(0, a.namedAsked)
+        val b = FakeSafety(flag = { throw refusal() })
+        val vmB = filled(b)
+        vmB.flagSubject()
+        assertEquals("moderation.not_a_holder", vmB.state.value.error)
+        assertEquals(0, b.namedAsked)
+    }
+
+    @Test
+    fun aRefusalWithNoIdIsNoAnswer() {
+        val fake = FakeSafety(flag = { throw NodeRefusal(null, null, 502) })
+        val vm = filled(fake)
+        vm.flagSubject()
+        assertTrue(vm.state.value.noAnswer)
+        assertEquals(1, fake.namedAsked)
     }
 }

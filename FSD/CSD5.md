@@ -1,6 +1,6 @@
 # CSD/5 — the screen as a function of its inputs
 
-**Status**: registry draft 4, owned by CIRISConstitution. CC publishes the registry as
+**Status**: the registry is owned by CIRISConstitution; the draft this repo checks against is `_meta.draft` in the pinned copy, `packaging/csd5/ui_primitives.json` (do not read the number from this prose: it said 4 while the pin was 5). CC publishes the registry as
 `manifests/ui_primitives.json`, beside `namespace_registry.json` and
 `topology_vocabulary.json` (since CC `5ccba18a`, 2026-11-11; draft 3 at `181c48a0`; draft 4 at `92ebbf45`).
 This repo vendors it byte for byte at the commit `packaging/csd5/PIN.tsv` names, the
@@ -11,7 +11,7 @@ reading of the standard, and CC's registry wins where they differ. L6 is keyed o
 **To write, update or review a card**: [`CSD5_GUIDE.md`](CSD5_GUIDE.md).
 **Builds on**: CSD/3 (`CSD.md`: stage, surface, shows, states) and CSD/4
 (`FSD/CSD4_EVALUATION.md`, `packaging/csd4/`: what the node holds at one instant).
-**Adopted by**: CSD-070 Commons (`FSD/CSD/CSD-070-commons.md` §2.3), a 0.5 surface that 0.6.0 is rebuilding (§8); CSD-005 People (§2.1), CSD-007 Files (§2.1), CSD-088 First run (§2.4, the upgrade notice only), CSD-110 The rooms you talk in (§2.1) and CSD-134 Calls (§2.2), on a 0.6 node. CSD-091 and CSD-010 carry drafts under a `yaml csd5-draft` fence, which the gate does not check; each card says why (`CSD5_GUIDE.md`, the draft fence). The list in `formal/csd5/README.md` is the one the gate holds.
+**Adopted by**: see the CSD/5 column of the roster, [`CSD/README.md`](CSD/README.md), which is generated and lists every gated card with its states and cases; `formal/csd5/README.md` is the list the gate holds. A list kept by hand here named 9 cards when 32 were gated. A card may carry a draft under a `yaml csd5-draft` fence, which the gate does not check; the card says why (`CSD5_GUIDE.md`, the draft fence). The first adoption, CSD-070 Commons, is §8.
 **Checked by**: `packaging/check_csd5.py`. **Model**: `formal/csd5/`.
 
 ## 0. What this is and what it is not
@@ -137,6 +137,12 @@ Where the Kotlin still carries an older tag, the card records it under `was:`.
 `python3 packaging/check_csd5.py --tags CSD-070` prints old → derived. The
 Kotlin is renamed card by card, with the flows and the other repos that drive
 those tags; a card's `was:` entries are the list of what that rename touches.
+One instance's `was:` may name several old tags for one derived tag only when the
+instance also carries `was_why:`, a sentence saying why they became one (a `Choice`
+or a `per:` instance is a family and needs none): a long `was:` list is otherwise a
+way to clear tags the instance does not model. `--tags` prints each such merge.
+
+Two more things a `was:` may not claim, because three writers invented `btn_...__reason` and the gate found nothing wrong with it: a `btn_` tag as the root tag of an instance that is only shown (a FieldRow, an ItemRow, a Chip, a Metric, a StateBlock, a CardShell, a ScopePill, a Document, a Transcript, a ReceiptSheet, Media, a LineageChain, a GraphView or a PolicyLens; `btn_` is the prefix of an Action, and a button inside a sheet or a code is a slot of it); and a `__` anywhere but between a root and one of the instance's own slots (the text after `__` must be the slot's name, and a root has none). An id with `__` in it was already refused as not a lower-case id.
 
 ## 4. The thirteen laws
 
@@ -354,6 +360,31 @@ defs:
   has_objections: "standing = ok and not standing.refused and standing.objections"
 ```
 
+A read or a write may say which server route it is, with `via:`:
+
+```yaml
+reads:
+  standing:
+    via: {verb: GET, path: /v1/commons/standing}   # the server's route template; any `{name}` matches
+writes:
+  raise:
+    via: {verb: POST, path: /v1/commons/objections}
+```
+
+`via` is optional (`via: local` says a read is no route, a keystore or a setting on
+this device; nothing checks that the read really calls no route). When it is there,
+the path is written `/v1/a/{name}/b` (no trailing slash, no query, no `$name`;
+`{name}` is lower snake case), and the pair must be one the client's route
+map has (the map `packaging/check_csd_routes.py` builds from the client; there is
+no second one). `--write-tla` carries it into the card's `.join.json`
+(`reads.<name>.via`, `writes.<name>.via`) with the path as the route map writes
+it, every `{name}` as `{}`. Reads and writes that say nothing are counted per card
+by a ratchet, `inputs_without_via` in the baseline, which records the NAMES per
+card (`read standing`, `write raise`), not a count: a name the baseline does not
+list for the card fails, so one cannot be swapped for another; a card the baseline
+does not list may carry none; a baseline without the key, or one that records a
+count, fails the gate.
+
 `lives_while` is how a value held by a part of the screen that is not drawn is
 written down: when the guard is false the value returns to its initial value.
 `adds:` names values a write carries that the preview did not need to cover,
@@ -382,6 +413,53 @@ A guard may name a write in flight and compare it with `idle`, `pending`,
 `failed` or `done`. `observed_by:` names the read, or the value one carries, in
 which the written row's state shows afterwards; it is exported for the join
 (§7.0) and checks nothing.
+
+**Three outcomes (L3).** Every write whose `via:` is not a GET or `local` (a write with no `via:` is held to it too: it is a write) says what happens when it is applied, refused and unknown. Each `issue:` of it carries all three branches: `on_ok` (applied), `on_refused` (the node answered no, drawn with its id) and `on_fail` (unknown: no answer, a 5xx, a timeout, which is never drawn as a refusal). The `on_fail` branch must `ask:` a read again, so the screen re-reads what it may or may not have written; when the write names `observed_by:`, it is that read. A write no act or sheet issues fails too, since its outcomes are drawn nowhere. The failure is `L3 CSD-NNN: write `x` ...`, naming the act and what is missing. Cards not yet uplifted are ratcheted by NAME: `writes_without_outcomes` in the baseline lists, per card, the writes allowed to lack it, and may only shrink; a card the baseline does not list may carry none, and a baseline without the key fails the gate.
+
+**A write confirmed by the step, or by a held answer (`confirm: step`, `confirm: held`).** L6 says a write that widens or has no way back is confirmed. Usually a ConfirmSheet confirms it (`confirm: true`); some writes are confirmed another way by a ruling, and the card says which. `confirm: step` is a write whose Action IS the signing act and which draws what it does beside it (the YOU step's Next, for the mint); `confirm: held` is an answer given on an earlier step, held, and signed by a later Action once an outcome stands (announce, asked on JOIN and signed at the claim; it lapses without the claim). Both need `confirmed_at:` and CC's cell must still say confirm (`confirm: false` against it still fails):
+
+```yaml
+mint:     {row: {...}, confirm: step,
+           confirmed_at: {instance: next_you, cost: you_facts, ruling: "CC 4.5.13: the YOU step is the confirm"}}
+announce: {row: {...}, confirm: held,
+           confirmed_at: {instance: announce_choice, local: announce, cost: announce_cost,
+                          after: {local: claim_result, value: done}, ruling: "CC 4.5.13 held-answer rule",
+                          preselected: {ruling: "Eric 2026-12-05, ON and recommended", off_text: announce_off_cost}}}
+```
+
+`instance` is the signing Action (step) or the Choice that asks (held); `cost` is the instance that draws what the write does; `ruling` is a citation and may not be blank; `local` (held) is what the Choice binds; `after` (held) is the outcome that must stand before the write is sent. The gate fails when: `instance`, `cost` or `off_text` is not an instance of the card; a `step` write is issued by anything but its named Action; a ConfirmSheet is also put in front of it; in any reachable state its cost is not drawn where the write can be sent (`step`), or the question of a held write is drawn without its cost; a held write can be sent while `after` does not hold or while its local is still unanswered; or the held local STARTS answered (an enum whose init is not `unanswered`/`none`/`unset`/`blank`, or a bool that starts true) and `preselected` does not give a `ruling` and an `off_text` instance (the instance that draws what the other answer costs, drawn wherever the question is). Both modes are checked on a card explored whole; a card split into `csd:parts` is not yet checked for them. A card with neither mode is not affected.
+
+**A read the client never makes (`via: none` + `gap:`).** A read declares `via: {verb, path}` (or `via: local`). One the client does not make today, because the route is not built on the client side, says `via: none` and `gap: <id>`, the id of an entry in the same card's `csd:code_gaps`. The gate fails: `via: none` with no `gap:`; a `gap:` that is not in the card's code gaps (the gap closed, so the read has a route now and `via:` must name it); a member that has a real `via:` and still names a `gap:`; a write with `via: none` (a write is a call). The member leaves the `inputs without via` count.
+
+**A write that signs no row is confirmed when it cannot be undone (L6, `rowless_irreversible_unconfirmed`, `rowless_confirm_unruled`, `rowless_way_back_on_row`).** A write with `row: null` that cannot be undone says `way_back: none` and MUST be confirmed (`confirm: true`); taking one step fails as `rowless_irreversible_unconfirmed`. A write with `row: null` and no `way_back: none` that carries any confirm (`true`, `step`, `held`) fails as `rowless_confirm_unruled`, except the one the steward ruled: the shutdown of the assistant on this device, CSD-145 `stop`, which a restart undoes. The exception is a named entry in the registry (`rowless_confirm_allowed: [{card, write}]`), not a word search. `way_back:` on a write that signs a row fails as `rowless_way_back_on_row` (the transition table's cell decides there), and its only value is `none`. A confirmed rowless write that is under question rather than ruled may still be recorded, with its reason, in `packaging/csd5/rowless_confirm_baseline.json` (`{card: {write: reason}}`): the entry may only be deleted, and one the card no longer needs is stale and fails (today the file is empty). A write that signs no row is confirmed when it cannot be undone, as an erasure of the person's own data cannot. One write that signs no row and can be undone is confirmed by the steward's ruling: the shutdown of the assistant on this device, which a restart undoes. No other write without a row is confirmed. The registry pinned in this repo is CC's byte for byte and predates the entry, so until CC takes the proposed copy (`packaging/csd5/ui_primitives.proposed.json`: L6 text, `breaks.rowless_*`, `rowless_confirm_allowed`) and the pin moves, the checker reads the allowance from `ROWLESS_ALLOW_PINNED`; when the registry carries the key, the registry wins and the constant is deleted.
+
+**Day-one cards (`day_one: true`).** A card that is on the day-one screen says so in its `csd:stage` block: `day_one: true` (or `false`; any other value is an error). `check_csd_code_gaps.py` and `check_csd_cases.py` take the day-one set from these markers (until a card carries one, the `DAY_ONE` tuple stands); a day-one card's open gaps need a tracked `blocked_on` or `decides:`/`asked:`, and the gate prints `day-one open gaps: N on M card(s)` so a declared gap there is visible and not silently green.
+
+**Served routes no client reaches (`packaging/check_server_routes.py`, reverse direction).** Every route in the server's exact list (`routes.tsv` / openapi) must have a caller a Screen reaches, or be accounted for in exactly one way: a card cites it AND an open `csd:code_gaps` entry of that card names its path; or a row in `packaging/server_routes_not_client.tsv` (`VERB<TAB>/path<TAB>class<TAB>reason`, class one of operator, agent, probe, device-to-device, not-client: a human decision per row). A row the client now reaches, or the server stopped serving, is stale and fails; both ways at once fails.
+
+**Dead ends (L14, a ratchet).** A reachable state is a dead end when no act changes anything in it, no Action that leaves is present, and it does not match the card's `terminal:` guard (an optional key of `csd:inputs`, always with `terminal_why:` naming the card line that says the end is meant; a bare `terminal:` is refused; for a state the card ends in on purpose: a circle that has nothing to show, a finished wizard that the shell takes over). The generated `.cfg` runs TLC with `CHECK_DEADLOCK FALSE`, so TLC cannot see them; the explorer counts them. The count per card may only fall, in both directions, against `packaging/csd5/dead_ends_baseline.json` (re-record with `--write-baseline`); a card that gains a dead end fails with one example state, and a card that loses one must re-record. Cards explored in parts are not counted. A dead end the card should not have (after a refused mint with nothing to press) is a code-versus-card mismatch to fix, not to baseline; one the card means is declared with `terminal:`.
+
+**The kinds of a write's answer (`answers:`).** A 2xx that the card draws as different lines, by what the node says it was (`POST /v1/contacts` answers `kind: user` or `kind: node`), is declared on the write: `answers: [user, node]`. Its `on_ok` is then a mapping with exactly one entry per kind, `on_ok: {user: [...], node: [...]}`; a plain list, a missing kind, an extra kind, or a mapping on a write that declares no `answers:` is an error. The explorer takes each kind as its own branch (the TLA has one branch per kind), so a row drawn for one kind is reached by it, and `--cases` emits `add=done:user` and `add=done:node` in place of `add=done`; the marker repeats the id as written. `refused` and `failed` are not kinds. A read has no such member: what a read's answer tells apart is a `carries:` enum, which the card already types; the case overlays' per-read `answers:` is the wire shape the proxy sends for one carried valuation, and stays an overlay.
+
+**A completion several wizards share (`hands_off:`, `takes:`, `cited_by:`).** When two cards end in the same chain (the with-AI and node wizards both finish in claim, owner session, age, announce, grants, anchor), the chain is its own card, explored for every valuation of what it takes; a wizard hands off one such valuation, so what holds in the chain holds for each wizard, and neither card carries the product of the other's states. The interface is declared on both sides in `csd:inputs`:
+
+```yaml
+hands_off: {card: CSD-147, context: {mode: agent}, passes: [band, announce, traced, trace, scored]}   # the wizard
+takes: [band, announce, traced, trace, scored]                                                          # the chain
+cited_by: {CSD-082: {mode: agent}, CSD-083: {mode: node}}                                               # the chain
+```
+
+The gate fails when a hand-off names a card that is not gated or that does not cite it back with the same context; a context key or value is not the registry's; `passes` and `takes` differ, or a passed name is not a local of the wizard, or has other values than the chain's; the chain cites a card that does not hand off to it. A held write that lives in the chain and whose question is asked in the wizard says `confirmed_at: {card: CSD-082, instance, local, cost, after, ruling, ...}`; the gate then requires, on the wizard, that the asking instance, its cost and its off text exist and the Choice binds the local, that the wizard passes that local, that a preselected local has its ruling and off text, and, in every reachable state of the wizard where the question is drawn, that the cost (and off text) is drawn too. In the chain, a local it `takes` starts FREE: the explorer starts from every valuation of the taken locals (as it does from every context value), so a row or Action that exists only for one valuation is reachable (L9), and a write that sends a taken local needs no binder in the chain (L12: the wizard drew it, and the gate requires the wizard to bind each passed local). A taken local with `lives_while` starts normalized, and the TLA `Init` normalizes the same way. `takes` naming something that is not a local of the card is an error. The state count is the sum over valuations, so it is judged against `MAX_STATES`, not against what one part may have. NOT checked: that a passed local is final at the hand-off. `--cases` emits every case of a chain card once per citing card with the context in the id (`CSD-147 anchor=done @CSD-082(mode=agent)`), and counts it toward that citing card's coverage; the `csd-case:` marker repeats the id as written.
+
+**A bare 404 (`served_by:`).** `refused` is an answer keyed on a reason id; the gate refuses a `refused` whose description says it includes a bare 404, an unmounted route or no reason. A bare 404 is its own enum value (`not_served`, `not_here`, `NOT_SERVED`), and the gate requires that value to be backed by one of two things, read from the block and not from prose: a `csd:code_gaps` entry that names the member (the route is expected and missing), or `served_by: <host>[@<edition>]` on the member (`kind: {type: enum, values: [loaded, refused, not_here], served_by: agent}`: the route is another host's, so this host's 404 is the right answer). A route the node should serve and does not is a defect, never a state of the model.
+
+**A bool that means "the route is absent" (`facet:` / `absent_route:`).** A read's outcome enum cannot see a second answer hidden in a carried bool, as CSD-005's `contacts.mounted` ("a bare 404 is a node without the route", drawn as "needs ciris-server 0.5.185 or newer" on a 0.6 node). The checker cannot tell `any` (a property of the list) from `mounted` (a statement about the route), so it does not guess: every carried bool of a read that appears in a guard together with `R = ok` must say which it is, in its own mapping. `facet: data` says it is a property of what the node sent; such a bool may not gate the read's own `refused` (`R = ok and R.b and R.refused` is a route-absent flag in disguise, and fails). `absent_route: true` says the answer means the route is absent; it is the `not_served` outcome in a bool, and owes `served_by:` or a `csd:code_gaps` entry naming the member, like any bare-404 outcome. An unclassified bool fails (`bool:<read>.<carry>` in `packaging/csd5/unmounted_outcomes_baseline.json` for those not yet classified; the ratchet runs both ways). The classification is the author's claim; the check is that none is left unsaid and that the one structural tell, the mask over `refused`, is refused.
+
+**`refused` is keyed on a reason id (`keyed_on:`).** Every enum member with a `refused` value must name the member of the node's answer that carries its machine-readable id: `keyed_on: reason_id` inside the member (`kind: {type: enum, values: [loaded, refused], keyed_on: reason_id}`), or `keyed_on: error` where the answer is `{error: "<id>", reason: ...}` (the agent's setup/complete). The value is one identifier; `keyed_on:` with no value, or with prose, fails, and so does a comment that says "reason id". That the named member is a STABLE id and not prose is the author's claim: the checker cannot verify it from the card. A refusal worded from exception text, with no id member, stays non-compliant. Members that predate the rule are listed per card in `packaging/csd5/refused_reason_baseline.json` (a ratchet both ways: no new entry, and an entry that becomes compliant is removed). The members are read from the block as flow mappings, which may span lines; a `type: enum` the parse cannot read (block style, an unclosed brace) fails loudly as `unparsed`, never skipped.
+
+**Cases, and the tests that cover them (`csd-case:`).** `check_csd5.py --cases packaging/csd5/cases.json` writes one case for every (member, outcome) a gated card declares: each outcome value of a local named `result`/`*_result`, a read's `ok` and `failed`, each value of a carried enum that holds an outcome word, and a write's `done`, `refused` and `failed`; a member may list `reasons: [id, ...]`, which adds `member=refused:<id>` per id. A case is `CSD-082 claim_result=refused`; its entry says the kind, whether a confirm comes first, and the view tags a `present:`/`shown:` guard draws for it (syntactic, so it may over-approximate and is empty where no guard names the outcome). `--cases-check` fails when the committed file is not what the cards generate. A test covers a case by ONE comment line naming it, `// csd-case: CSD-082 claim_result=refused` in Kotlin, `# csd-case: ...` in Python and YAML (`packaging/check_csd_cases.py` scans `*Test.kt`, `testing/**/*.py`, `testing/flows/**/*.yaml`).
+
+**A test with no case is a card failure.** A marker that names a case no card declares fails the gate: the test claims something the card does not say, so either the card is missing a member or the test is about to rot. A malformed marker fails, and so does a file where `csd-case:` occurs and nothing parses. A declared case with no marker is debt, held by `packaging/csd5/uncovered_cases_baseline.json`: a ratchet in both directions (a new uncovered case fails; a case that gets a marker must be removed from the baseline). The gate prints the uncovered count per day-one card first.
 
 ### 5.2 `csd:view`
 
@@ -465,10 +543,43 @@ card that passes says nothing about them:
    it the model also keeps whether the text still equals what was asked, which
    is what two distinct non-blank values would show, and no more.
 5. **Layout, colour, wording, translation.**
-6. **The Kotlin.** The check ties the card to the code only through tags: every
-   tag literal in the files the card names is accounted for by the model, and
-   every old tag the model names exists there. Behaviour is tied by unit tests
-   on the view model and by the five-platform flows, which drive the same tags.
+6. **The Kotlin.** The check ties the card to the code only through tags. A
+   tag is read from a literal at a tag position, from a `const val` or a
+   one-line builder of an object (`Obj.NAME`, `Obj.f(x)`), from a literal,
+   constant or `if` of them passed to a helper whose `String` parameter is a
+   tag (by name or by position), from a template such a helper names (`"btn_${op}_x"`)
+   filled by the literal a call passes, from the default of such a parameter, from
+   a `tagPrefix` expanded by what its callee draws (`PREFIX_CALLEES`, checked
+   against the Kotlin on every run; `tagPrefix = if (c) "a" else "b"` expands
+   both), and from any other tag-shaped member of an object whose name ends in
+   `Tags` that the file mentions (the second sweep; a reason id, a setting key or an
+   environment name in some other object is not a tag, and the sweep counts a member
+   in the ratchet only where the argument's name contains `tag`, such as
+   `loadingTag = Obj.X`). A template slot is filled when it is bare (`$p`, `${p}`) or
+   `${p.lowercase()}` / `${p.uppercase()}`, which apply the transform; any other
+   transformed slot (`${p.take(3)}`) is not a fill. A value that carries a `$x` of
+   its own goes in as `${x}` where a word character follows. A helper's call binds
+   by Kotlin's rule: a parameter with no default must be given, except a trailing
+   function-type parameter when a lambda follows the call. A template over the
+   function's own `String` parameters that every call of the function fills (a
+   literal for each slot, or a default) is the function's construction, not a tag
+   of its file: only the fills are tags and counted. If some call passes something
+   the scan cannot fill (a local, an expression) or no call exists, the template
+   stays a tag, counted once. A call outside any function body is not seen.
+   `testableVerticalScroll(name)` is not a tag position: its name is a scroll
+   container for `/scroll`.
+   What is demanded: every tag in a file the card names that carries the card's
+   surface word is accounted for by the model, and every old tag the model names
+   exists there. What is not: any other tag in those files that no card accounts for
+   is not asked of any card; it is recorded per file by name (`unclaimed_tags`) and
+   the set may only shrink, so a tag the baseline does not list fails even when
+   another was claimed in the same change, and it closes as cards claim tags with
+   `was:` rows or derive them (any card's derived tags count, a card that does not
+   name the file included). `python3 packaging/check_csd5.py --unclaimed CSD-NNN` prints, per Kotlin file the card names, each tag no card accounts for with its file:line (a tag a constant, a template or a prefix callee makes has no line of its own and is marked), so a card writer sees what there is to claim. A card that does not load (half-written, a block of the wrong shape) is a `FAIL` line for that card and is left out; it never stops the gate or `--unclaimed`. A builder is read when its body is one expression string or one `return "...$x"`; a concatenation, an elvis or more than one statement (`CustodyTags.why`) stays loud. An expression
+   in a tag position the check cannot read (a `+`, a `when`, a `${...}` slot that is
+   not a bare name, a call of one or a property chain of one) is counted per file
+   (`unreadable_tags`) and may only fall. Behaviour is tied by unit tests on the
+   view model and by the five-platform flows, which drive the same tags.
 7. **The node.** `where:` and the three branches are the card's reading of the
    server's source. A card says which of them were observed on a node.
 8. **Whether the scope is right.** `confirm:` is compared with CC's cell (§4),
@@ -506,8 +617,9 @@ card that passes says nothing about them:
 python3 packaging/check_csd5.py                 # registry, every CSD/5 card, Kotlin tags, baseline, TLA+ drift
 python3 packaging/check_csd5.py FSD/CSD/CSD-070-commons.md
 python3 packaging/check_csd5.py --tags CSD-070  # old tag -> derived tag
+python3 packaging/check_csd5.py --parts CSD-065 # derive a csd:parts block for a card that is over the budget
 python3 packaging/check_csd5.py --write-tla     # regenerate formal/csd5/<card>.tla, .cfg and .join.json
-python3 packaging/check_csd5.py --write-baseline
+python3 packaging/check_csd5.py --write-baseline  # refuses if a card is in error or has a law problem; --debts also re-records L5
 python3 packaging/check_csd5.py --self-test     # plant defects; each must go red
 python3 packaging/check_csd5.py --tlc tla2tools.jar              # also run TLC on each committed module
 python3 packaging/check_csd5.py --self-test --tlc tla2tools.jar  # and plant defects TLC must find
@@ -528,21 +640,34 @@ What the gate fails on:
   local whose values are circles, or a `stage:` the table does not name;
 * a CSD/5 card breaks any law in any reachable state. The failure prints the
   shortest sequence of edits, presses and answers that reaches it;
-* a tag literal in the card's Kotlin files that the model does not account for,
-  or a `was:` tag the Kotlin does not have;
+* a tag in the card's Kotlin files that carries its surface word and that the model does not account for, a reference to a
+  constant or builder the scan cannot read, a `tagPrefix` handed to a callee the
+  gate has no row for, or a `was:` tag the Kotlin does not have;
 * `formal/csd5/<card>.tla`, `.cfg` or `.join.json` differs from what the card
   generates;
 * with `--tlc`: TLC does not finish the search, finds an invariant violated, or
   counts a different number of distinct states than the explorer did;
 * **the ratchet.** `packaging/csd5/baseline.json` records, for the whole
-  client, the tag literals whose first word no primitive owns (recorded at
-  adoption: 669 tags under 114 prefixes) and the disabled Actions that draw no
-  reason (6, all on CSD-070). A new unowned prefix, one more tag under an
-  existing one, or one more silent Action fails. Both counts may only fall;
-  when one has, the gate says how many can be lowered and `--write-baseline`
-  re-records them.
+  client: the tags (one per use site, written or through a constant, a builder or
+  a helper; a `tagPrefix` expansion and a helper's own filled template are not
+  counted, only what they draw is) whose first word no primitive owns, as a count
+  per prefix (recorded at adoption: 669 tags under 114 prefixes; the scan has
+  since learned to read constants, helpers and prefix callees, which made
+  committed tags visible, and later stopped counting expansions twice, so the
+  number to read is the file's); the tags of the named files no card claims, as
+  the NAMES per file; the expressions the scan cannot read, as a count per file;
+  the reads and writes with no `via`, as the NAMES per card; and the disabled
+  Actions that draw no reason (6, all on CSD-070). A new unowned prefix, one
+  more tag under an existing one, a name in either list the baseline does not
+  hold (even when another was claimed in the same change), or one more silent
+  Action fails. Nothing recorded may grow; when something has fallen, the gate
+  says how many can be lowered. `--write-baseline` re-records, from a clean
+  checkout of the commit that is measured, prints every entry that rises against
+  the old file, keeps `undrawn_reasons` as recorded unless `--debts` is given, and
+  refuses (rc 1, nothing written) when any card does not load or has a law
+  problem, or when it is given one card.
 
-`--self-test` plants 54 defects, one or more per law plus the Kotlin, TLA+ and
+`--self-test` plants 170 defects, one or more per law plus the Kotlin, TLA+ and
 ratchet checks, a `confirm:` that disagrees with CC's table, and a registry
 edited here instead of re-vendored. It fails unless every one goes red. Twenty-two
 of them are draft 4's, planted on a small card written inside the self-test (a
@@ -599,6 +724,49 @@ agreement is the cross-check between two independent readings of the card: the
 explorer walks the card's blocks directly, and TLC walks the module generated
 from them. On CSD-070 TLC reports 134,928 distinct states and no error. CI runs
 both on every push. See `formal/csd5/README.md` for the output.
+
+### 7.2 Independent parts (`csd:parts`)
+
+The search visits the product of everything a screen can vary at once. A screen that holds several things sharing no variable (a ladder, a form, a verdict line) pays for the product of them when the sum is what matters. A card that is over the budget may declare the split:
+
+```yaml csd:parts
+crossings: [group_key, rung]        # inputs more than one part reads
+parts:
+  ladder: {inputs: [rung, sheet, ...], instances: [review_deadmit, ...]}
+  form:   {inputs: [group_key, ...],   instances: [file, ...]}
+```
+
+What the gate does. Each part is the card cut down to its inputs, view instances and acts, and is explored on its own; every law is checked in each part, and a problem found there is reported with `(part <id>)`. The gate prints the per-part sum and the product, and the budget (`PART_BUDGET`, 300,000) applies to the **largest part**, not to the sum or the product. A card with no `csd:parts` is bound only by the 3,000,000 ceiling, and one that is over the budget is told to run `--parts`.
+
+Why the split is sound, and what fails. A part sees every other part only through a crossing, and a crossing must be a local, a context key or a read. Where something outside the part changes a crossing, the part gets a free step standing for it (`free_<name>`, a Field for text and a Choice otherwise, for a local; `free_ask_<name>` and `free_drop_<name>` for a read), so the part sees it change at any time. A free step is no binder of the value, so L12 is never satisfied by one. The gate FAILS, naming the part and the name, when:
+
+- a part, an input or an instance is unknown;
+- an input or an instance is in no part;
+- an input is in two parts and is not a declared crossing (a hidden shared variable);
+- a crossing is not a local, context key or read (a write, a preview, an instance);
+- a part reads a crossing and does not list it, or reads anything that lives in another part, or in none. A read is any name in a guard, an effect, a `set:` key, an `open:` or `stop.by:` target or an `of:`, with a def expanded; the values a guard compares with do not count, except that a value compared with `sheet` names the sheet instance. A crossing's own `lives_while` and `where` are such references too;
+- a write is not in the part of the Fields and Choices that draw what it `sends` or `adds` (L12 asks whether they are drawn), or of `circle` when it says `entered_at` (L6 compares the circle by name);
+- an answer (a read or a preview) taken over a local crossing is not listed in the part of every element that changes that local (a Field or Choice on it, or a `set:`, `toggle:`, `drop:` of it), because the part that drops the answer and the part that holds it must be one (L11);
+- a part reaches an item (L9: present, enabled, opened, issued) only through a free step. L9 is "somewhere reached", and a free step lets a part reach states the whole cannot, so each part is explored a second time without its free steps, and an item that is missing there and present with them fails with "without a free step". The cure is to list the elements that change the crossing in the part, or to drop the split. The one exception is a read another part really asks (an `ask:` of it in an element of that part): the node's answer is not another part's input, so that part's free ask stays when the free steps are taken away;
+- a part is over the budget.
+
+The open-sheet slot is a variable like any other. Every instance whose guard reads `sheet`, and every act that opens a sheet, shares it, so `sheet` is listed as an input of exactly one part and all of them go there.
+
+What a pass means: the safety laws (L1 to L8, L10 to L13) hold in the whole if they hold in every part, with the crossings free. L9 holds in the whole if it holds in every part without free steps. The split does not compute the whole card's reachable states and does not claim to.
+
+`--parts CSD-NNN` (or a path) derives the finest split that needs no free step: it cuts only the inputs nothing changes (a context key, a local no editor or effect sets), takes the connected components of what is left (a read, a local an act or a Field changes, and a write with what it sends all stay together), merges components whose states multiply to no more than 20,000, and prints the states of each part, the sum, the product and a ready `csd:parts` block. Part names are taken from the first read or instance in the part; rename them. A card that does not load is not derived.
+
+`--write-tla` writes one module per part, `<CARD>_<part>.tla` and `.cfg`, and one `<CARD>.join.json` that adds `parts` (id to distinct states) and `crossings`. In it `distinct_states` is `null` and `sum_of_part_states` is the sum of the parts: the card's reachable states are not computed. TLC runs on each module and must agree with its count. The modules embed the free steps, so TLC agreeing with each part's count checks the generator against the explorer, not the split.
+
+### 7.3 A read nothing observes
+
+A read carries a status (`idle`, `pending`, `failed`, `ok`), and the search multiplies every state by it. A read that nothing observes only costs states. The gate does not give it a status, in the explorer or in the TLA, when ALL of these hold: it carries no values, it is taken over no input (`of:`, so L11 does not apply), it has no `where:`, and nothing in the card says its name except an `ask:` or a `drop:` of it (a guard, a def, a view instance's `of:`, a `states:`, a preview, a write's `sends`, prose) and a write's `observed_by:`, which is exported for the join and checks nothing. The `ask:` stays in the card and L3 still demands it, syntactically: the reduction only means the `ask:` changes nothing.
+
+Why it is sound. The status is read by three things: a guard or a `states:` (which would name the read), an instance drawn from it (an `of:`), and a law (L3, L9, L11, which look at reads through those, or through `of:`). A read none of them names has a status no transition, guard, effect or law reads, so forgetting it maps every run of the full model onto a run of the reduced one and every run of the reduced one back; the two have the same states once that variable is removed. The self-test checks it on a small card: the reduced explorer has exactly the states of the full one with that variable projected away (10 against 40), and with `--tlc` TLC agrees with the explorer on both the reduced and the full module. The gate also re-checks every card it reduces, and every part of a split card, from the PARSED model and not from the text the reduction scanned: a read in the collapsed set that carries or is taken over a value, that appears in any compiled guard (a `present`, `enabled`, `while`, `shown`, `states`, `lives_while` or `where`, defs inlined), or that a view instance is `of` or a write sends or is previewed by, is an `L9` failure ("is not tracked and something does"). The join export says `tracked: false` on such a read, and keeps `observed_by` as written. Planted: a read a `FieldRow` depends on, forced into the set, and a collapsed read an Action needs to be present (L9 then reports it never present); and one accepted case, where the reduced and full state counts match and a read a line depends on is kept.
+
+**A re-read of a read nothing draws is not a re-read (L3).** §5.1's three outcomes ask the unknown branch to `ask:` a read again so the screen re-reads what it may have written. If every read that branch asks is one of these (nothing in the card draws or guards on it), the re-read tells the person nothing, so it does not count: the same `on_fail` must also `set:` a local that a line of the view (a non-Action instance's `present`, `shown`, `while` or `states`) shows, the "not known" or "not confirmed" line. The failure reads "re-reads only `r`, which nothing on the screen draws". Planted both ways: a ghost read re-read alone is red, a ghost read re-read with a local no line shows is red, and the same with a local a line shows is accepted. This is a ruling on L3's wording, not a result of the reduction; the reduction only makes the case decidable.
+
+What is reduced shows in the state count only: a read nothing observes is a constant `idle` slot in the TLA module and has no answer action.
 
 ## 8. What adoption found on its first card
 

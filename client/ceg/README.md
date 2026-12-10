@@ -1,20 +1,20 @@
 # `client/ceg/` — the namespace is the design system
 
 `namespace_registry.json` and `namespace_match_vectors.json` are byte copies of
-`manifests/` in CIRISAI/CIRISConstitution at tag **`v1.0-rc22`**
-(commit `f4671933f2b22b33d2db868d4654036162104123`), re-vendored from rc6
-(`3c3e63f`, CIRISClient#150) on 2026-11-25. Vendored from the TAG, not a branch: `~/CIRISConstitution`
+`manifests/` in CIRISAI/CIRISConstitution at tag **`v1.0-rc23`**
+(commit `c9e0360c94a27dc1b71b18c2c97bdef8c1e09bd6`), re-vendored from rc22
+(`f4671933`) on 2026-12-07 (rc6 -> rc22 was 2026-11-25, CIRISClient#150). Vendored from the TAG, not a branch: `~/CIRISConstitution`
 `main` is already past it.
 
 | pin | value |
 |---|---|
-| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc22` / `f4671933f2b22b33d2db868d4654036162104123` |
-| `cc_version` | `1.0-rc22` |
-| families | 187 (rc6 had 158; rc22 retires 16 and folds 11 of them into rows with a closed final segment) |
-| `_meta.registry_sha256` — **what every CSD `registry_sha256:` pins** (CIRISConstitution#112: sha256 of the grammar, i.e. canonical JSON of `families` + `_meta` minus the two hashes and `cc_version`; a Part 3 wording edit does not move it) | `5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69` |
-| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `b7d87df89be792d6dce014aa22c64b724cafb9657a0eb6b07683782988cc67d7` |
-| sha256 of `namespace_registry.json` | `1886df7fb71d91bc00b8faea6ae453b21bc189cf404467bd5e63aa57c01e556a` |
-| sha256 of `namespace_match_vectors.json` (1334 dimension vectors, 296 admitted; `_meta.registry_sha256` = the above) | `74b1cef61ddea817febd583ef9492c1b0b66f922853287cedbd82c2abdadd7ee` |
+| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc23` / `c9e0360c94a27dc1b71b18c2c97bdef8c1e09bd6` |
+| `cc_version` | `1.0-rc23` |
+| families | 194 (rc22 had 187; rc23 adds 7 and retires none. rc6 had 158; rc22 retired 16 and folded 11 of them into rows with a closed final segment) |
+| `_meta.registry_sha256` — **what every CSD `registry_sha256:` pins** (CIRISConstitution#112: sha256 of the grammar, i.e. canonical JSON of `families` + `_meta` minus the two hashes and `cc_version`; a Part 3 wording edit does not move it) | `0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04` |
+| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `d359e487b4452a3c57fa5b4350f708bd9d567a4db317aa16633cbd554c3d1b69` |
+| sha256 of `namespace_registry.json` | `fca88dbbfa3f9c7961243f40a9b08400e15a05fb0a09fa92b69c1ad1075205f7` |
+| sha256 of `namespace_match_vectors.json` (1385 dimension vectors, 309 admitted; `_meta.registry_sha256` = the above) | `a8a997faf49232cd58192ba39f669c6100fe7751070f06e271f830e74b38a6b1` |
 
 `gen_dimension_table.py` and `packaging/check_csd_v3.py` both RECOMPUTE
 `registry_sha256` from the file and refuse a registry that misstates it.

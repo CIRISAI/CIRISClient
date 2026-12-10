@@ -1,11 +1,14 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.models.federation.withServedName
+import ai.ciris.mobile.shared.models.federation.memberNames
 import io.ktor.client.plugins.timeout
 import io.ktor.utils.io.readUTF8Line
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.request.prepareGet
 import ai.ciris.mobile.shared.models.drive.DriveListing
 import ai.ciris.mobile.shared.models.drive.FileCustody
+import ai.ciris.mobile.shared.models.drive.FileCustodyV62
 import ai.ciris.mobile.shared.models.drive.FileWrite
 import ai.ciris.mobile.shared.models.drive.FileWritten
 import ai.ciris.mobile.shared.models.drive.MediaPolicy
@@ -97,7 +100,6 @@ import ai.ciris.api.models.StateTransitionRequest as SdkStateTransitionRequest
 import ai.ciris.api.models.ConfigUpdate as SdkConfigUpdate
 import ai.ciris.api.models.ConsentRequest as SdkConsentRequest
 import ai.ciris.api.models.ConfigValue
-import ai.ciris.api.models.SuccessResponseDictStrStr
 import ai.ciris.api.models.AdapterActionRequest
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -635,6 +637,11 @@ class CIRISApiClient internal constructor(
     private val jsonConfig = Json {
         ignoreUnknownKeys = true
         isLenient = true
+        // A null where a member has a default is read as that default. Server
+        // 0.6.7 sends `"chat_community_id": null` on a contact with no chat yet,
+        // and one such row made the whole contacts list unreadable ("No answer
+        // came back for your contacts", Mac + iPhone, 2026-12-09).
+        coerceInputValues = true
         prettyPrint = true
     }
 
@@ -851,6 +858,13 @@ class CIRISApiClient internal constructor(
                     logWarn(method, "429 from the agent's rate limiter; retry after ${seconds}s")
                     throw AgentRateLimitedException(seconds)
                 }
+                if (response.status == 423) {
+                    val kind = runCatching {
+                        Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["detail"]
+                            ?.jsonObject?.get("kind")?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    throw ai.ciris.mobile.shared.api.AgentHeldException(kind)
+                }
                 logError(method, "API returned non-success status: ${response.status}")
                 throw RuntimeException("API error: HTTP ${response.status}")
             }
@@ -1003,6 +1017,77 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             null
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `GET {nodeUrl}/v1/setup/options` (CSD-088 §3.1): what the PRIVACY step can offer. Open before
+     * the claim; the owner session after. Null on no answer, a non-2xx, or a body that is not an
+     * object: the step draws a failed read with Try again (0.5 is retired: there is no too-old state).
+     */
+    suspend fun setupOptionsRead(
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.SetupOptions? {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/setup/options") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            if (response.status.value !in 200..299) null
+            else ai.ciris.mobile.shared.models.SetupOptions.fromBody(Json.parseToJsonElement(response.bodyAsText()))
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/setup/options {announce, shaping, relay, anonymous}` (CSD-088 §3.1). Loopback
+     * only before the claim, the owner session after. A refusal carries `{reason_id, field, text}` and
+     * keeps nothing; a plain-text 403, a 5xx or a body that is not JSON is [SetupOptionsWrite.NoAnswer].
+     */
+    suspend fun setupOptionsWrite(
+        body: ai.ciris.mobile.shared.models.SetupOptionsBody,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.SetupOptionsWrite {
+        val client = federationHttpClient()
+        return try {
+            val response = client.post("$nodeUrl/v1/setup/options") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(body.toJson().toString())
+            }
+            val raw = response.bodyAsText()
+            val status = response.status.value
+            val obj = try { Json.parseToJsonElement(raw) as? JsonObject } catch (e: Exception) { null }
+            fun str(k: String) = (obj?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            if (status in 200..299) {
+                if (obj == null) ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer
+                else ai.ciris.mobile.shared.models.SetupOptionsWrite.Kept(str("effective"))
+            } else if (status in 400..499 && obj != null && str("reason_id") != null) {
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.Refused(
+                    status = status,
+                    reasonId = str("reason_id"),
+                    field = str("field"),
+                    text = str("text"),
+                    relaysPerLayer = (obj["relays_per_layer"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+                        .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> !p.isString }?.content?.toLongOrNull() },
+                )
+            } else if (status == 503 && obj != null && str("reason_id") != null) {
+                // `setup_options_store_unavailable`: the node answered and kept nothing, so it is a refusal.
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.Refused(status, str("reason_id"), str("field"), str("text"), emptyList())
+            } else {
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer
         } finally {
             client.close()
         }
@@ -1834,9 +1919,16 @@ class CIRISApiClient internal constructor(
      * 401): [NodeRefusal.reasonId] is then null and the caller falls back to the
      * status, which is still a better answer than a parse exception.
      */
-    private fun nodeRefusal(method: String, status: HttpStatusCode, raw: String, retryAfter: String? = null): NodeRefusal {
+    private fun nodeRefusal(
+        method: String,
+        status: HttpStatusCode,
+        raw: String,
+        retryAfter: String? = null,
+        logBody: Boolean = true,
+    ): NodeRefusal {
         val refusal = NodeRefusal.fromBody(status.value, raw, NodeRefusal.retryAfterSeconds(retryAfter))
-        logError(method, "status=$status reason_id=${refusal.reasonId ?: "<none>"} body=${raw.take(200)}")
+        // A holder act's refusal detail can name the holder's token label: status and id only.
+        logError(method, "status=$status reason_id=${refusal.reasonId ?: "<none>"}" + if (logBody) " body=${raw.take(200)}" else "")
         return refusal
     }
 
@@ -1875,7 +1967,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             val decoded = jsonConfig.decodeFromString(ContactListResponse.serializer(), raw)
             logInfo(method, "${decoded.contacts.size} contact(s) of ${decoded.total}")
-            decoded
+            decoded.copy(contacts = decoded.contacts.map { it.withServedName() })
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e
@@ -1946,34 +2038,25 @@ class CIRISApiClient internal constructor(
      * names no room: the room IS the owner, and the node ignores one.
      */
     /**
-     * The author's file acts (CSD-007, CSD-107; ciris-server 0.5.242):
-     * `POST /v1/files/{id}/rename {filename}` (a new row over the same bytes, the
-     * old withdrawn), `POST /v1/files/{id}/move {cohort, room_id?, keep_source}`
-     * (resealed at the target, the source withdrawn unless kept) and
-     * `DELETE /v1/files/{id}?cohort&room_id` (withdraw). Author only; refusals
-     * come back as [NodeRefusal] with the node's id.
+     * `DELETE /v1/files/{id}`: the author's withdraw (CSD-007 §3.2). The node reads no
+     * query; the one sent is ignored. Author only; a refusal comes back as a
+     * [NodeRefusal] with the node's id.
+     *
+     * Rename, move and replace are not here: the node answers 501
+     * `files.revision_awaits_persist` to all three, so the client calls none of them.
      */
-    suspend fun fileAct(
+    suspend fun withdrawFile(
         attestationId: String,
-        act: String,
         cohort: String,
         roomId: String?,
-        body: kotlinx.serialization.json.JsonObject?,
         nodeUrl: String,
     ) {
-        val method = "fileAct:$act"
+        val method = "withdrawFile"
         val base = "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}"
         val client = federationHttpClient()
         try {
-            val response = when (act) {
-                "withdraw" -> client.delete("$base?${fileQuery(cohort, roomId)}") {
-                    authHeader()?.let { header("Authorization", it) }
-                }
-                else -> client.post("$base/$act?${fileQuery(cohort, roomId)}") {
-                    authHeader()?.let { header("Authorization", it) }
-                    contentType(ContentType.Application.Json)
-                    setBody((body ?: buildJsonObject {}).toString())
-                }
+            val response = client.delete("$base?${fileQuery(cohort, roomId)}") {
+                authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
             logInfo(method, "ok ${attestationId.take(16)}…")
@@ -2035,6 +2118,14 @@ class CIRISApiClient internal constructor(
     suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
         getV62("readFileV62", "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}",
             ai.ciris.mobile.shared.models.drive.V62FileBytes.serializer())
+
+    /**
+     * `GET /v1/files/{row}/meta`: the file's row without its bytes, found in any room
+     * the person is in. The same members as a row of the listing (CSD-007 §3.2).
+     */
+    suspend fun readFileMetaV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileRow =
+        getV62("readFileMetaV62", "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}/meta",
+            ai.ciris.mobile.shared.models.drive.V62FileRow.serializer())
 
     /**
      * `POST /v1/chat/{room}/files {name, format, data_base64}` → 201, or, with
@@ -2113,6 +2204,31 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             FileCustody.fromWire(jsonConfig.parseToJsonElement(raw).jsonObject).also {
                 logInfo(method, "devices=${it.devices.size}/${it.devicesTotal} held_here=${it.heldHere} receipts=${it.receiptsSupported}")
+            }
+        } catch (e: Exception) {
+            logException(method, e, "attestation=$attestationId")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * 0.6 `GET /v1/files/{id}/custody` (CSD-107 §3.1): no query (the node reads
+     * none), owner bearer, the node's own route. A refusal is [nodeRefusal]; an
+     * empty 404 is the caller's "not served", a 404 with a body is a refusal.
+     */
+    suspend fun readFileCustodyV62(attestationId: String, nodeUrl: String): FileCustodyV62 {
+        val method = "readFileCustodyV62"
+        val url = "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}/custody"
+        logInfo(method, "GET $url")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get(url) { authHeader()?.let { header("Authorization", it) } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            FileCustodyV62.fromWire(jsonConfig.parseToJsonElement(raw).jsonObject).also {
+                logInfo(method, "devices=${it.devices.size} copies_here=${it.copiesHere}")
             }
         } catch (e: Exception) {
             logException(method, e, "attestation=$attestationId")
@@ -2543,7 +2659,17 @@ class CIRISApiClient internal constructor(
         override suspend fun stopShare(room: String) {
             val client = federationHttpClient()
             try {
-                client.delete("$nodeUrl${callPath(room)}/share") { authHeader()?.let { header("Authorization", it) } }
+                val response = client.delete("$nodeUrl${callPath(room)}/share") { authHeader()?.let { header("Authorization", it) } }
+                if (response.status.isSuccess()) return
+                val r = NodeRefusal.fromBody(response.status.value, response.bodyAsText())
+                // `call.no_share`: the node has no share from this device, which is what a stop
+                // asks for. 0.6 ends the share when its frames socket closes, and this device
+                // closes that socket first, so the DELETE arrives after (live5 calls-2d, 409 at
+                // 03:51:21.096Z, 5 ms after the node ended the track). Stopped, not an error.
+                if (r.reasonId == ai.ciris.mobile.shared.calls.CallTransport.NO_SHARE) return
+                logInfo("stopShare", "refused ${response.status.value} reason_id=${r.reasonId ?: "-"}")
+                // Any other answer is not a confirmed stop: CallShare says "not confirmed".
+                throw ai.ciris.mobile.shared.calls.CallRefusal(r.reasonId ?: "call.share_stop_failed", r.detail)
             } finally {
                 client.close()
             }
@@ -2645,6 +2771,49 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `PUT /v1/notes/{id} {body}`: the author's edit of a note, a new row over the
+     * same note (CSD-008 §3). A refusal comes back as a [NodeRefusal] with the node's id.
+     */
+    suspend fun editNote(attestationId: String, body: String, nodeUrl: String) {
+        val method = "editNote"
+        val url = "$nodeUrl/v1/notes/${attestationId.encodeURLPathPart()}"
+        logInfo(method, "PUT $url (${body.length} chars)")
+        val client = federationHttpClient()
+        try {
+            val response = client.put(url) {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(jsonConfig.encodeToString(NoteWrite.serializer(), NoteWrite(body)))
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+        } catch (e: Exception) {
+            logException(method, e, "url=$url")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** `DELETE /v1/notes/{id}`: the author's withdraw of a note (CSD-008 §3). No body. */
+    suspend fun deleteNote(attestationId: String, nodeUrl: String) {
+        val method = "deleteNote"
+        val url = "$nodeUrl/v1/notes/${attestationId.encodeURLPathPart()}"
+        logInfo(method, "DELETE $url")
+        val client = federationHttpClient()
+        try {
+            val response = client.delete(url) { authHeader()?.let { header("Authorization", it) } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+        } catch (e: Exception) {
+            logException(method, e, "url=$url")
             throw e
         } finally {
             client.close()
@@ -2857,35 +3026,6 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
             throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /**
-     * Is `POST /v1/federation/peering/revoke` mounted on [nodeUrl]? Asked with a
-     * GET, which writes nothing: a mounted POST-only route answers 405, an
-     * unmounted one a 404 with no `reason_id`. Anything else (an SPA fallback's
-     * 200, a proxy's 502, no answer) is `null` — not known, so the control
-     * stays live and the POST itself decides.
-     */
-    suspend fun isPeeringRevokeMounted(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): Boolean? {
-        val method = "isPeeringRevokeMounted"
-        val client = federationHttpClient()
-        return try {
-            val response = client.get("$nodeUrl/v1/federation/peering/revoke") {
-                token?.let { header("Authorization", "Bearer $it") }
-            }
-            val raw = response.bodyAsText()
-            when {
-                response.status == HttpStatusCode.MethodNotAllowed -> true
-                response.status == HttpStatusCode.NotFound &&
-                    NodeRefusal.fromBody(404, raw).reasonId == null -> false
-                else -> null
-            }.also { logInfo(method, "status=${response.status} → mounted=$it") }
-        } catch (e: Exception) {
-            logWarn(method, "probe failed (${e.message}) — not known")
-            null
         } finally {
             client.close()
         }
@@ -3838,8 +3978,9 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("mint identity failed: ${response.status}: ${raw.take(200)}")
+                // Typed, so a caller branches on the id (self_identity.alias_held:
+                // this home already holds that key) instead of scraping a message.
+                throw nodeRefusal(method, response.status, raw)
             }
             // The node returns a FLAT JSON object (no `{"data": …}` envelope);
             // decodeFederationEnvelope tolerates the unwrapped shape.
@@ -4013,7 +4154,7 @@ class CIRISApiClient internal constructor(
         return try {
             val response = client.get("$nodeUrl/v1/setup/owned-nodes")
             if (!response.status.isSuccess()) {
-                throw RuntimeException("owned-nodes fetch failed: ${response.status} for $nodeUrl")
+                throw nodeRefusal(method, response.status, runCatching { response.bodyAsText() }.getOrDefault(""))
             }
             jsonConfig.decodeFromString(OwnedNodesDto.serializer(), response.bodyAsText())
         } catch (e: Exception) {
@@ -4263,23 +4404,25 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `POST /v1/setup/add-device {contact, label}` on THIS device's own node —
-     * ask the person's other device to add this one (loopback, first run, no
-     * session). 202 → `{state: "requested", match_code, target_node, …}`.
+     * `POST /v1/setup/add-device {code, label, device_class}` on a 0.6 node
+     * (edition 2): the new device's request, 202 `{state: "dialling", ...}`.
+     * The 0.5 body ([addDeviceStart]) is refused there `add_device.malformed_body`.
      */
-    suspend fun addDeviceStart(
-        contact: String,
+    suspend fun addDeviceStartSix(
+        code: String,
         label: String?,
+        deviceClass: String,
         nodeUrl: String = LOCAL_NODE_URL,
     ): ai.ciris.mobile.shared.models.federation.AddDeviceProgress {
         val body = jsonConfig.encodeToString(
-            ai.ciris.mobile.shared.models.federation.AddDeviceStartRequest.serializer(),
-            ai.ciris.mobile.shared.models.federation.AddDeviceStartRequest(
-                contact = contact.trim(),
+            ai.ciris.mobile.shared.models.federation.AddDeviceStartRequestSix.serializer(),
+            ai.ciris.mobile.shared.models.federation.AddDeviceStartRequestSix(
+                code = code.trim(),
                 label = label?.trim()?.ifBlank { null },
+                deviceClass = deviceClass,
             ),
         )
-        val raw = addDeviceCall("addDeviceStart", HttpMethod.Post, nodeUrl, "/v1/setup/add-device", body, withSession = false)
+        val raw = addDeviceCall("addDeviceStartSix", HttpMethod.Post, nodeUrl, "/v1/setup/add-device", body, withSession = false)
         return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AddDeviceProgress.serializer())
     }
 
@@ -4292,33 +4435,28 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `POST /v1/setup/add-device/complete` — apply the held, verified approval
-     * at the end of first run. 409 `add_device.not_approved`, 502
-     * `add_device.apply_failed`.
+     * `POST /v1/setup/add-device/session {pickup}` on THIS device's own node (loopback, no bearer): collect
+     * the owner session the join earned, once, within 15 minutes of the seat and only while the progress
+     * says `session: "waiting"`. [pickup] is the `session_pickup` the start answered with: a credential,
+     * never logged. 401 `add_device.session_pickup_invalid`, 409 `add_device.session_not_ready`, 404
+     * `add_device.session_collected`.
      */
-    suspend fun addDeviceComplete(
+    suspend fun collectAddDeviceSession(
+        pickup: String,
         nodeUrl: String = LOCAL_NODE_URL,
-        ownerUsername: String? = null,
-        ownerPassword: String? = null,
-    ): ai.ciris.mobile.shared.models.federation.AddDeviceProgress {
-        val body = if (ownerUsername.isNullOrBlank() || ownerPassword.isNullOrEmpty()) "{}" else {
-            jsonConfig.encodeToString(
-                ai.ciris.mobile.shared.models.federation.AddDeviceCompleteRequest.serializer(),
-                ai.ciris.mobile.shared.models.federation.AddDeviceCompleteRequest(
-                    ownerUsername = ownerUsername.trim(),
-                    ownerPassword = ownerPassword,
-                ),
-            )
-        }
-        val raw = addDeviceCall("addDeviceComplete", HttpMethod.Post, nodeUrl, "/v1/setup/add-device/complete", body, withSession = false)
-        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AddDeviceProgress.serializer())
+    ): ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant {
+        val body = jsonConfig.encodeToString(
+            ai.ciris.mobile.shared.models.federation.AddDeviceSessionRequest.serializer(),
+            ai.ciris.mobile.shared.models.federation.AddDeviceSessionRequest(pickup = pickup),
+        )
+        // Never the pickup in the log line: addDeviceCall logs only the verb and the path.
+        val raw = addDeviceCall("collectAddDeviceSession", HttpMethod.Post, nodeUrl, "/v1/setup/add-device/session", body, withSession = false)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant.serializer())
     }
 
     /**
      * `DELETE /v1/setup/add-device` — cancel this device's request: the node
-     * withdraws it from the other device (which drops a pending one, or undoes
-     * an approval it gave) and discards anything it held. A node at 0.5.231 or
-     * older has no such method: a bare 404 (or 405) with no `reason_id`.
+     * stops it here. It sends nothing to the other device (`cancel_join`).
      */
     suspend fun addDeviceCancel(
         nodeUrl: String = LOCAL_NODE_URL,
@@ -4327,43 +4465,55 @@ class CIRISApiClient internal constructor(
         return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AddDeviceProgress.serializer())
     }
 
-    /** `POST /v1/self/device-requests/open {seconds?}` — the owner opens "Add a device". */
-    suspend fun openDeviceRequests(
+    /**
+     * `POST /v1/self/add-device {seconds?}` — the owner opens "Add a device" and gets the person's contact
+     * code (CSD-094; CIRISServer `e06b8e71` `src/add_device.rs:1350`). A second press while the window is
+     * open re-issues the code and restarts the window. The answer carries the code: never log it.
+     */
+    suspend fun openAddDevice(
         seconds: Long? = null,
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.OpenDeviceRequestsResponse {
+    ): ai.ciris.mobile.shared.models.federation.OpenAddDeviceResponse {
         val body = jsonConfig.encodeToString(
-            ai.ciris.mobile.shared.models.federation.OpenDeviceRequestsBody.serializer(),
-            ai.ciris.mobile.shared.models.federation.OpenDeviceRequestsBody(seconds),
+            ai.ciris.mobile.shared.models.federation.OpenAddDeviceBody.serializer(),
+            ai.ciris.mobile.shared.models.federation.OpenAddDeviceBody(seconds),
         )
-        val raw = addDeviceCall("openDeviceRequests", HttpMethod.Post, nodeUrl, "/v1/self/device-requests/open", body, withSession = true)
-        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.OpenDeviceRequestsResponse.serializer())
+        val raw = addDeviceCall("openAddDevice", HttpMethod.Post, nodeUrl, "/v1/self/add-device", body, withSession = true)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.OpenAddDeviceResponse.serializer())
     }
 
-    /** `GET /v1/self/device-requests` — the requests waiting for the owner, and the window. */
-    suspend fun listDeviceRequests(
+    /** `GET /v1/self/add-device` — the codes on screen, newest first, and the window. */
+    suspend fun listAddDevice(
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.DeviceJoinRequests {
-        val raw = addDeviceCall("listDeviceRequests", HttpMethod.Get, nodeUrl, "/v1/self/device-requests", null, withSession = true)
-        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.DeviceJoinRequests.serializer())
+    ): ai.ciris.mobile.shared.models.federation.AddDeviceList {
+        val raw = addDeviceCall("listAddDevice", HttpMethod.Get, nodeUrl, "/v1/self/add-device", null, withSession = true)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AddDeviceList.serializer())
     }
 
-    /** `POST /v1/self/device-requests/{id}/approve` — the owner's consent. */
-    suspend fun approveDeviceRequest(
-        requestId: String,
+    /** `DELETE /v1/self/add-device` — stop accepting; codes already held stay. */
+    suspend fun closeAddDevice(
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.ApproveDeviceResponse {
-        val raw = addDeviceCall("approveDeviceRequest", HttpMethod.Post, nodeUrl, "/v1/self/device-requests/${requestId.encodeURLPathPart()}/approve", "{}", withSession = true)
-        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.ApproveDeviceResponse.serializer())
+    ): ai.ciris.mobile.shared.models.federation.CloseAddDeviceResponse {
+        val raw = addDeviceCall("closeAddDevice", HttpMethod.Delete, nodeUrl, "/v1/self/add-device", null, withSession = true)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.CloseAddDeviceResponse.serializer())
     }
 
-    /** `POST /v1/self/device-requests/{id}/deny` — refuse; frees the slot. */
-    suspend fun denyDeviceRequest(
-        requestId: String,
+    /** `POST /v1/self/add-device/{link}/confirm` — the two screens match. Releases the join; it is not "added". */
+    suspend fun confirmAddDevice(
+        link: Long,
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.DenyDeviceResponse {
-        val raw = addDeviceCall("denyDeviceRequest", HttpMethod.Post, nodeUrl, "/v1/self/device-requests/${requestId.encodeURLPathPart()}/deny", "{}", withSession = true)
-        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.DenyDeviceResponse.serializer())
+    ): ai.ciris.mobile.shared.models.federation.ConfirmAddDeviceResponse {
+        val raw = addDeviceCall("confirmAddDevice", HttpMethod.Post, nodeUrl, "/v1/self/add-device/${link}/confirm", "{}", withSession = true)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.ConfirmAddDeviceResponse.serializer())
+    }
+
+    /** `POST /v1/self/add-device/{link}/deny` — no; nothing is written about the device. */
+    suspend fun denyAddDevice(
+        link: Long,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.models.federation.DenyAddDeviceResponse {
+        val raw = addDeviceCall("denyAddDevice", HttpMethod.Post, nodeUrl, "/v1/self/add-device/${link}/deny", "{}", withSession = true)
+        return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.DenyAddDeviceResponse.serializer())
     }
 
     /**
@@ -4439,7 +4589,7 @@ class CIRISApiClient internal constructor(
      * The wizard-time, loopback + owner-session path (the app does NO crypto): the
      * LOCAL node records the self-declared age for its bound owner fed-ID in its
      * substrate. Run AFTER the claim (the owner must exist) with the owner session.
-     * [band] is `"minor"` | `"adult"`. Returns the raw JSON.
+     * [band] is one of `minor`, `under_13`, `13_15`, `16_17`, `adult`; anything else is refused here, unsent. Returns the raw JSON.
      */
     suspend fun setAgeSelf(
         band: String,
@@ -4447,7 +4597,9 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): String {
         val method = "setAgeSelf"
-        logInfo(method, "POST $localNodeUrl/v1/self/age band=$band")
+        // Nothing outside the node's set is ever sent (the band is not logged: it is the person's answer).
+        require(ai.ciris.mobile.shared.viewmodels.AgeBandWire.sendable(band)) { "age band outside the set the node takes" }
+        logInfo(method, "POST $localNodeUrl/v1/self/age")
         val client = federationHttpClient()
         return try {
             val response = client.post("$localNodeUrl/v1/self/age") {
@@ -4457,13 +4609,90 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("set-age failed: ${response.status}: ${raw.take(200)}")
+                // A NodeRefusal, so a caller can tell a refusal by id from a node
+                // that does not take the write (a bare 404 on 0.6) without
+                // reading a message. The body is not logged: it may echo the band.
+                throw NodeRefusal.fromBody(response.status.value, raw)
             }
             raw
         } catch (e: Exception) {
-            logException(method, e, "localNodeUrl=$localNodeUrl")
+            // Never the node's own text: it may echo the band. Status and id only.
+            logException(
+                method,
+                RuntimeException(if (e is NodeRefusal) "status=${e.statusCode} reason=${e.reasonId}" else e::class.simpleName ?: "error"),
+                "localNodeUrl=$localNodeUrl",
+            )
             throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * **Read the owner's own recorded age band** — `GET {localNodeUrl}/v1/self/age`
+     * (0.6.4+, owner session). Answers `{band, of, source}`. The band is the
+     * node's READING of the stored statement, not an echo of what was sent: a
+     * self-declared `adult` raises nothing and reads `unknown`, and an expired
+     * statement reads `unknown` too. Returns the band string as the node gave
+     * it. The band is not logged: it is the person's answer.
+     */
+    suspend fun getAgeSelf(
+        localNodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): String {
+        val method = "getAgeSelf"
+        logDebug(method, "GET $localNodeUrl/v1/self/age")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$localNodeUrl/v1/self/age") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
+            (kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)
+                ?.get("band")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                ?: throw RuntimeException("self age answer carries no band")
+        } catch (e: Exception) {
+            logException(
+                method,
+                RuntimeException(if (e is NodeRefusal) "status=${e.statusCode} reason=${e.reasonId}" else e::class.simpleName ?: "error"),
+                "localNodeUrl=$localNodeUrl",
+            )
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * **The owner's own name** — `GET {localNodeUrl}/v1/self/name` (server 0.6.7,
+     * CIRISServer#964). Answers `{display_name, source, of}`; the name is null
+     * when none is stated. Returns (key id, name). A 0.6.6 node answers 404.
+     */
+    suspend fun getSelfName(localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): Pair<String?, String?> {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$localNodeUrl/v1/self/name") { token?.let { header("Authorization", "Bearer $it") } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
+            val o = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
+            fun s(k: String) = (o?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            s("of") to s("display_name")
+        } finally {
+            client.close()
+        }
+    }
+
+    /** **State the owner's own name** — `PUT {localNodeUrl}/v1/self/name {"display_name"}` (server 0.6.7). */
+    suspend fun putSelfName(name: String, localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken) {
+        val client = federationHttpClient()
+        try {
+            val response = client.put("$localNodeUrl/v1/self/name") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(kotlinx.serialization.json.buildJsonObject { put("display_name", kotlinx.serialization.json.JsonPrimitive(name)) }.toString())
+            }
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
         } finally {
             client.close()
         }
@@ -4493,7 +4722,9 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("announce failed: ${response.status}: ${raw.take(200)}")
+                // A NodeRefusal so the wizard can keep the node's reason id (or "not
+                // served" on a bare 404) instead of an exception sentence.
+                throw NodeRefusal.fromBody(response.status.value, raw)
             }
             decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AnnounceOwnershipResponse.serializer())
         } catch (e: Exception) {
@@ -4720,10 +4951,8 @@ class CIRISApiClient internal constructor(
      * without a session. The session is SENT anyway: since 0.5.216 the owner's
      * own session also gets each device's `label`, which is not public.
      *
-     * [includeRevoked] asks a 0.5.216+ node for the revoked devices too (each
-     * `revoked: true`, after the active ones). An older node ignores the query
-     * and its rows carry no `revoked` at all — see
-     * [ai.ciris.mobile.shared.models.federation.nodeReportsRevocation].
+     * [includeRevoked] asks for the revoked devices too (each `revoked: true`,
+     * after the active ones).
      *
      * Throws [NodeRefusal] on a non-2xx answer.
      */
@@ -5513,7 +5742,7 @@ class CIRISApiClient internal constructor(
                 return null
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("get accord family failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordFamilyDto.serializer(),
@@ -5531,7 +5760,7 @@ class CIRISApiClient internal constructor(
     suspend fun getAccordHolders(
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordHoldersResponse {
+    ): ai.ciris.mobile.shared.models.federation.AccordHoldersResponse? {
         val method = "getAccordHolders"
         val client = federationHttpClient()
         return try {
@@ -5539,8 +5768,10 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             val raw = response.bodyAsText()
+            // A bare 404 is "this node does not serve the roster" (0.6), not a failure.
+            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
             if (!response.status.isSuccess()) {
-                throw RuntimeException("get accord holders failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordHoldersResponse.serializer(),
@@ -5558,7 +5789,7 @@ class CIRISApiClient internal constructor(
     suspend fun getAccordInvocations(
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): List<ai.ciris.mobile.shared.models.federation.AccordInvocationDto> {
+    ): List<ai.ciris.mobile.shared.models.federation.AccordInvocationDto>? {
         val method = "getAccordInvocations"
         val client = federationHttpClient()
         return try {
@@ -5566,8 +5797,10 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             val raw = response.bodyAsText()
+            // A bare 404 is "this node does not serve the list" (0.6), not a failure.
+            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
             if (!response.status.isSuccess()) {
-                throw RuntimeException("get accord invocations failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordInvocationsResponse.serializer(),
@@ -5624,7 +5857,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("concur failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw, logBody = false)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordConcurResponse.serializer(),
@@ -5717,7 +5950,7 @@ class CIRISApiClient internal constructor(
         modulePath: String? = null,
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse {
+    ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse? {
         val method = "initiateDrill"
         logInfo(method, "POST $nodeUrl/v1/accord/drill id=$invocationId holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
@@ -5744,12 +5977,15 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("initiate drill failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw, logBody = false)
             }
-            jsonConfig.decodeFromString(
-                ai.ciris.mobile.shared.models.federation.AccordConcurResponse.serializer(),
-                raw,
-            )
+            // A 200 whose body cannot be read was accepted: null, never a failure.
+            runCatching {
+                jsonConfig.decodeFromString(
+                    ai.ciris.mobile.shared.models.federation.AccordConcurResponse.serializer(),
+                    raw,
+                )
+            }.getOrNull()
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
             throw e
@@ -5776,7 +6012,7 @@ class CIRISApiClient internal constructor(
         modulePath: String? = null,
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse {
+    ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse? {
         val method = "initiateHalt"
         logInfo(method, "POST $nodeUrl/v1/accord/halt id=$invocationId holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
@@ -5800,12 +6036,107 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("raise halt failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw, logBody = false)
             }
+            // A 200 whose body cannot be read was accepted: null, never a failure.
+            runCatching {
+                jsonConfig.decodeFromString(
+                    ai.ciris.mobile.shared.models.federation.AccordConcurResponse.serializer(),
+                    raw,
+                )
+            }.getOrNull()
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The 0.6 holder roster — `GET {nodeUrl}/v1/accord/holders` (open). Every non-2xx
+     * is a [NodeRefusal]; 503 `accord.holders_not_judged` means the node could not
+     * read its root lane, which is not an empty roster.
+     */
+    suspend fun getAccordHoldersV62(
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.federation.AccordHoldersV62Response? {
+        val method = "getAccordHoldersV62"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/accord/holders") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            val raw = response.bodyAsText()
+            // A bare 404 is "this node does not serve the roster", not a failure.
+            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             jsonConfig.decodeFromString(
-                ai.ciris.mobile.shared.models.federation.AccordConcurResponse.serializer(),
+                ai.ciris.mobile.shared.models.federation.AccordHoldersV62Response.serializer(),
                 raw,
             )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * A holder invokes from the node their hardware is on (0.6) —
+     * `POST {nodeUrl}/v1/accord/halt` or `/drill` (loopback). Body
+     * `{key_id, usb, identity_ref?, pkcs11?}`: [keyLabel] is the holder's label on the
+     * token (`A1`), [usbPath] the USB-wrapped ML-DSA key directory, [identityRef] the
+     * key the token must turn out to be. The client holds no `mldsa_seed` path, so it
+     * sends `usb` only. The node mints the invocation id; none is sent. The PIN is in
+     * the request body for this one call and is never logged or kept.
+     *
+     * A 200 is a success whatever its body: an unreadable body is an empty response,
+     * never a failure. Every non-2xx is a [NodeRefusal].
+     */
+    suspend fun invokeAccordV62(
+        kind: String,
+        keyLabel: String,
+        usbPath: String,
+        identityRef: String? = null,
+        userPin: String? = null,
+        pivSlot: String? = null,
+        modulePath: String? = null,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.federation.AccordInvokeV62Response {
+        require(kind == "halt" || kind == "drill") { "kind" }
+        val method = "invokeAccordV62"
+        logInfo(method, "POST $nodeUrl/v1/accord/$kind")
+        // Touch-gated: the call blocks until the holder taps.
+        val client = federationHttpClient(ceremonyTimeoutMillis)
+        return try {
+            val pkcs11 = buildJsonObject {
+                userPin?.takeIf { it.isNotBlank() }?.let { put("user_pin", JsonPrimitive(it)) }
+                pivSlot?.takeIf { it.isNotBlank() }?.let { put("piv_slot", JsonPrimitive(it)) }
+                modulePath?.takeIf { it.isNotBlank() }?.let { put("module_path", JsonPrimitive(it)) }
+            }
+            val bodyJson = buildJsonObject {
+                put("key_id", JsonPrimitive(keyLabel.trim()))
+                put("usb", JsonPrimitive(usbPath.trim()))
+                identityRef?.takeIf { it.isNotBlank() }?.let { put("identity_ref", JsonPrimitive(it.trim())) }
+                put("pkcs11", pkcs11)
+            }
+            val response = client.post("$nodeUrl/v1/accord/$kind") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(bodyJson.toString())
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
+            runCatching {
+                jsonConfig.decodeFromString(
+                    ai.ciris.mobile.shared.models.federation.AccordInvokeV62Response.serializer(),
+                    raw,
+                )
+            }.getOrDefault(ai.ciris.mobile.shared.models.federation.AccordInvokeV62Response())
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
             throw e
@@ -5857,7 +6188,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("initiate announce failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw, logBody = false)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordAnnounceResponse.serializer(),
@@ -7177,6 +7508,30 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * Who the current session is on [nodeUrl]: `GET /v1/auth/me`, the `wa_id` (else `user_id`) of
+     * the answer, with or without a `data` wrapper. Null when it cannot be read.
+     */
+    suspend fun getSessionUserId(nodeUrl: String = baseUrl, token: String? = accessToken): String? {
+        val method = "getSessionUserId"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/auth/me") { token?.let { header("Authorization", "Bearer $it") } }
+            if (!response.status.isSuccess()) return null
+            val root = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+            val data = (root["data"] as? JsonObject) ?: root
+            fun k(n: String) = (data[n] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+            k("wa_id") ?: k("user_id")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logInfo(method, "session user not read (${e::class.simpleName})")
+            null
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * Is [token] a LIVE user-account session on the node? Probes `GET /v1/auth/me`
      * (HTTP 200 ⇒ the opaque `sess:` token resolves to an active `wa_cert` row;
      * 401 ⇒ unknown/expired/revoked). This is the gate behind "sign in as <fedID>":
@@ -7763,7 +8118,7 @@ class CIRISApiClient internal constructor(
                 }
                 val raw = resp.bodyAsText()
                 if (!resp.status.isSuccess()) {
-                    throw RuntimeException("canonical/servers failed: ${resp.status}: ${raw.take(200)}")
+                    throw NodeRefusal.fromBody(resp.status.value, raw)
                 }
                 // Envelope-tolerant first-key extraction: [{"key_id": ...}] or {"data":[...]}
                 Regex("\"key_id\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
@@ -7783,7 +8138,8 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("federation consent failed: ${response.status}: ${raw.take(200)}")
+                // A NodeRefusal, so setup keeps the node's reason id for the trace answer.
+                throw NodeRefusal.fromBody(response.status.value, raw)
             }
             raw
         } catch (e: Exception) {
@@ -8132,7 +8488,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): SetAgeResponse {
         val method = "setAgeAssurance"
-        logInfo(method, "POST $localNodeUrl/v1/safety/age-assurance subject=${subjectKeyId.take(16)}… band=$band")
+        logInfo(method, "POST $localNodeUrl/v1/safety/age-assurance subject=${subjectKeyId.take(16)}…")
         val client = federationHttpClient()
         return try {
             val request = SetAgeRequest(subjectKeyId = subjectKeyId, band = band, level = level)
@@ -8845,7 +9201,12 @@ class CIRISApiClient internal constructor(
                 reason = "User requested shutdown",
                 confirm = true
             )
-            systemApi.shutdownSystemV1SystemShutdownPost(request, authHeader())
+            val resp = systemApi.shutdownSystemV1SystemShutdownPost(request, authHeader())
+            // The generated client returns a non-2xx instead of throwing; a refused
+            // shutdown must not read as one that was taken.
+            if (!resp.success) {
+                throw NodeRefusal.fromBody(resp.status, runCatching { resp.response.bodyAsText() }.getOrDefault(""))
+            }
             logInfo(method, "Shutdown initiated successfully")
         } catch (e: Exception) {
             logException(method, e)
@@ -8863,7 +9224,12 @@ class CIRISApiClient internal constructor(
                 confirm = true,
                 force = true
             )
-            systemApi.shutdownSystemV1SystemShutdownPost(request, authHeader())
+            val resp = systemApi.shutdownSystemV1SystemShutdownPost(request, authHeader())
+            // The generated client returns a non-2xx instead of throwing; a refused
+            // shutdown must not read as one that was taken.
+            if (!resp.success) {
+                throw NodeRefusal.fromBody(resp.status, runCatching { resp.response.bodyAsText() }.getOrDefault(""))
+            }
             logInfo(method, "Emergency shutdown initiated successfully")
         } catch (e: Exception) {
             logException(method, e)
@@ -9055,7 +9421,7 @@ class CIRISApiClient internal constructor(
             logInfo(
                 method,
                 "Fetched consent disclosure: ${disclosure.grants.size} grants, " +
-                    "location max_resolution=${disclosure.location.maxResolution}, " +
+                    "location max_resolution=${disclosure.location?.maxResolution}, " +
                     "locale=${disclosure.sourceLocale}",
             )
             disclosure
@@ -9890,9 +10256,28 @@ class CIRISApiClient internal constructor(
 
                 val statusCode = httpResponse.status.value
                 val responseBody = httpResponse.bodyAsText()
-                logDebug(method, "Response: status=$statusCode, body=${responseBody.take(500)}")
+                // A 409/423 body can carry the claim PIN file's path: status only, never the body.
+                logDebug(method, if (statusCode == 409 || statusCode == 423) "Response: status=$statusCode" else "Response: status=$statusCode, body=${responseBody.take(500)}")
 
                 when {
+                    statusCode == 409 || statusCode == 423 -> {
+                        // The agent's NAMED refusals (provisional, CIRISAgent 0.6 branch):
+                        //   409 {error: owner_not_verifiable | node_unclaimed, reason, checked, ...}
+                        //   423 {detail: {kind: stopped_by_owner, message, since}}
+                        // Read by member, never by the sentence; `message` is for logs
+                        // and is not kept. Anything else falls back to the generic text.
+                        val named = readSetupCompleteRefusal(statusCode, responseBody)
+                        logInfo(method, "setup/complete refused: status=$statusCode refusal=${named?.refusal} reason=${named?.reason} checked=${named?.checked}")
+                        SetupCompletionResult(
+                            success = false,
+                            message = "Setup failed",
+                            error = if (named == null) "HTTP $statusCode" else null,
+                            status = statusCode,
+                            refusal = named?.refusal,
+                            refusalReason = named?.reason,
+                            refusalChecked = named?.checked,
+                        )
+                    }
                     statusCode == 422 -> {
                         // FastAPI validation error
                         logError(method, "FastAPI validation failure (422): $responseBody")
@@ -9941,18 +10326,26 @@ class CIRISApiClient internal constructor(
                         )
                     }
                     statusCode in 200..299 -> {
-                        // Success - parse the response
-                        val successResponse = Json.decodeFromString<SuccessResponseDictStrStr>(responseBody)
-                        val data = successResponse.`data`
-                        val success = data["status"] == "completed"
-                        val message = data["message"] ?: "Setup completed"
-                        logInfo(method, "Setup complete: success=$success, message=$message")
+                        // Success - parse the response. `data` is read by member, not as a
+                        // string map: on 0.6 it can carry `trace_capture_not_applied`, an
+                        // object, which a Map<String,String> decode would refuse.
+                        val dataObj = runCatching {
+                            (Json.parseToJsonElement(responseBody) as? kotlinx.serialization.json.JsonObject)
+                                ?.get("data") as? kotlinx.serialization.json.JsonObject
+                        }.getOrNull() ?: throw RuntimeException("setup/complete answered 200 without a data object")
+                        fun member(key: String): String? =
+                            (dataObj[key] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+                        val success = member("status") == "completed"
+                        val message = member("message") ?: "Setup completed"
+                        val notApplied = TraceCaptureWire.readNotApplied(dataObj)
+                        logInfo(method, "Setup complete: success=$success trace_capture_not_applied=${notApplied != null}")
                         SetupCompletionResult(
                             success = success,
                             message = message,
                             agentId = null,
-                            adminUserId = data["username"],
-                            error = null
+                            adminUserId = member("username"),
+                            error = null,
+                            traceCaptureNotApplied = notApplied,
                         )
                     }
                     else -> {
@@ -12189,7 +12582,7 @@ class CIRISApiClient internal constructor(
             val data = json["data"]?.jsonObject ?: throw RuntimeException("API returned null data")
 
             val status = data["status"]?.jsonPrimitive?.content ?: "unknown"
-            val cognitiveState = data["cognitive_state"]?.jsonPrimitive?.content ?: "UNKNOWN"
+            val cognitiveState = data["cognitive_state"]?.jsonPrimitive?.contentOrNull
 
             val warnings = parseWarnings(data)
 
@@ -15313,7 +15706,9 @@ class CIRISApiClient internal constructor(
                 consentTimestamp = data.consentTimestamp,
                 traceLevel = data.traceLevel,
                 tracesSent = data.tracesSent ?: 0,
-                endpointUrl = data.endpointUrl
+                endpointUrl = data.endpointUrl,
+                captureOnAgent = data.federationConsents?.capture,
+                federationConsentsPresent = data.federationConsents != null,
             )
         } catch (e: Exception) {
             logException(method, e)
@@ -15351,13 +15746,16 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}")
+                val refusal = NodeRefusal.fromBody(response.status.value, errorBody)
                 return LensDeletionResult(
                     success = false,
                     agentIdHash = null,
                     status = "error",
                     message = "API error: HTTP ${response.status}",
                     lensRequestAccepted = false,
-                    localConsentRevoked = false
+                    localConsentRevoked = false,
+                    noAnswer = noAnswerFor(response.status.value, refusal.reasonId),
+                    reasonId = refusal.reasonId,
                 )
             }
 
@@ -15373,15 +15771,19 @@ class CIRISApiClient internal constructor(
                 lensRequestAccepted = data?.lensRequestAccepted ?: false,
                 localConsentRevoked = data?.localConsentRevoked ?: false
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
+            // Nothing came back: the request may have been filed.
             LensDeletionResult(
                 success = false,
                 agentIdHash = null,
                 status = "error",
-                message = "Error: ${e.message}",
+                message = "No answer",
                 lensRequestAccepted = false,
-                localConsentRevoked = false
+                localConsentRevoked = false,
+                noAnswer = true,
             )
         } finally {
             client.close()
@@ -15550,10 +15952,19 @@ class CIRISApiClient internal constructor(
      */
     suspend fun updateAccordSettings(
         consentGiven: Boolean? = null,
-        traceLevel: String? = null
+        traceLevel: String? = null,
+        edition: ai.ciris.mobile.shared.models.capability.NodeEdition =
+            ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
     ): AccordSettingsUpdateResult {
         val method = "updateAccordSettings"
-        logInfo(method, "Updating accord settings: consent=$consentGiven, level=$traceLevel")
+        // On edition 2 the capture switch is the node's: consent_given is not sent
+        // (the agent answers 409 to it) and trace_level goes alone.
+        val requestBody = accordSettingsBody(edition, consentGiven, traceLevel)
+        if (requestBody == null) {
+            logInfo(method, "Nothing to send for edition=$edition")
+            return AccordSettingsUpdateResult(success = true, message = "Nothing to send", changes = emptyList(), nothingToSend = true)
+        }
+        logInfo(method, "Updating accord settings: consent=${requestBody.consentGiven}, level=$traceLevel")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -15567,10 +15978,7 @@ class CIRISApiClient internal constructor(
             val response = client.put("$baseUrl/v1/my-data/accord-settings") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
-                setBody(AccordSettingsUpdateRequest(
-                    consentGiven = consentGiven,
-                    traceLevel = traceLevel
-                ))
+                setBody(requestBody)
             }
 
             logDebug(method, "Response: status=${response.status}")
@@ -15578,10 +15986,14 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}")
+                // 409 capture_switch_is_node_config is an ANSWER (the setting is the
+                // node's), read by member; the agent's message is not kept.
+                val refusal = TraceCaptureWire.readSwitchRefusal(response.status.value, errorBody)
                 return AccordSettingsUpdateResult(
                     success = false,
                     message = "API error: HTTP ${response.status}",
-                    changes = emptyList()
+                    changes = emptyList(),
+                    captureRefusal = refusal,
                 )
             }
 
@@ -15593,6 +16005,8 @@ class CIRISApiClient internal constructor(
                 message = apiResponse.message ?: "Settings updated",
                 changes = apiResponse.data?.changes ?: emptyList()
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
             AccordSettingsUpdateResult(
@@ -15604,6 +16018,123 @@ class CIRISApiClient internal constructor(
             client.close()
         }
     }
+
+    /**
+     * Read the capture switch on the NODE: `GET {nodeUrl}/v1/config/traces.capture`
+     * with the owner session. 200 entry is its value; 404 is OFF (unset); anything
+     * else, or no answer, is NOT_KNOWN. Logs the status only.
+     */
+    suspend fun getTraceCapture(
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): CaptureSetting {
+        val method = "getTraceCapture"
+        val client = federationHttpClient(requestTimeoutMillis = 15_000)
+        return try {
+            val response = client.get("$nodeUrl/v1/config/traces.capture") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            val raw = response.bodyAsText()
+            logInfo(method, "GET v1/config/traces.capture -> ${response.status.value}")
+            TraceCaptureWire.readNodeEntry(response.status.value, raw)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logInfo(method, "GET v1/config/traces.capture -> no answer (${e::class.simpleName})")
+            CaptureSetting.NOT_KNOWN
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * Write the capture switch on the NODE: `PUT {nodeUrl}/v1/config/traces.capture
+     * {"value": true|false}` with the owner session. 200 is done; a refusal keeps its
+     * status and `reason_id` (the node's sentence is not kept); no answer is no answer.
+     * Logs status and reason id only.
+     */
+    suspend fun putTraceCapture(
+        value: Boolean,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): CaptureWrite {
+        val method = "putTraceCapture"
+        val client = federationHttpClient(requestTimeoutMillis = 20_000)
+        return try {
+            val response = client.put("$nodeUrl/v1/config/traces.capture") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody("{\"value\":$value}")
+            }
+            val raw = response.bodyAsText()
+            val status = response.status.value
+            if (response.status.isSuccess()) {
+                logInfo(method, "PUT v1/config/traces.capture -> $status")
+                CaptureWrite.Done(value)
+            } else {
+                val refusal = NodeRefusal.fromBody(status, raw)
+                logInfo(method, "PUT v1/config/traces.capture -> $status reason=${refusal.reasonId}")
+                // A bare 404 (empty body) is a node without the route; a GET 404 is a different
+                // thing (the key is unset = off) and is read as such by getTraceCapture.
+                if (status == 404 && raw.isBlank()) CaptureWrite.NotServed else CaptureWrite.Refused(status, refusal.reasonId)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logInfo(method, "PUT v1/config/traces.capture -> no answer (${e::class.simpleName})")
+            CaptureWrite.NoAnswer
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The owner's consent to analysis of their agent's traces on a 0.6 node
+     * ([CAPACITY_ANALYSIS_PATH]): [verb] is GET, POST or DELETE. The POST sends `{}` and no
+     * recipient key. Logs status and reason id only; never resends: a caller that gets
+     * [CapacityAnswer.NoAnswer] reads once with GET and says "not known" if that fails too.
+     */
+    private suspend fun capacityCall(
+        verb: io.ktor.http.HttpMethod,
+        nodeUrl: String,
+        token: String?,
+    ): CapacityAnswer {
+        val method = "capacityAnalysis"
+        val client = federationHttpClient(requestTimeoutMillis = 20_000)
+        return try {
+            val response = client.request("$nodeUrl$CAPACITY_ANALYSIS_PATH") {
+                this.method = verb
+                token?.let { header("Authorization", "Bearer $it") }
+                if (verb == io.ktor.http.HttpMethod.Post) {
+                    contentType(ContentType.Application.Json)
+                    setBody("{}")
+                }
+            }
+            val status = response.status.value
+            val answer = capacityAnswerOf(status, response.bodyAsText())
+            logInfo(method, "${verb.value} $CAPACITY_ANALYSIS_PATH -> $status" + ((answer as? CapacityAnswer.Refused)?.let { " reason=${it.reasonId}" } ?: ""))
+            answer
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logInfo(method, "${verb.value} $CAPACITY_ANALYSIS_PATH -> no answer (${e::class.simpleName})")
+            CapacityAnswer.NoAnswer
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Grant analysis of this agent's traces: POST to [CAPACITY_ANALYSIS_PATH] with `{}`. */
+    suspend fun grantCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+        capacityCall(io.ktor.http.HttpMethod.Post, nodeUrl, token)
+
+    /** Withdraw it: DELETE on [CAPACITY_ANALYSIS_PATH]. */
+    suspend fun withdrawCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+        capacityCall(io.ktor.http.HttpMethod.Delete, nodeUrl, token)
+
+    /** Read the stance: GET on [CAPACITY_ANALYSIS_PATH]. */
+    suspend fun readCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+        capacityCall(io.ktor.http.HttpMethod.Get, nodeUrl, token)
 
     // ===== Data Management API (Admin-protected) =====
 
@@ -15646,11 +16177,14 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
+                logError(method, "API returned non-success status: ${response.status}")
+                val refusal = NodeRefusal.fromBody(response.status.value, errorBody)
                 return ResetAccountResult(
                     success = false,
                     message = "API error: HTTP ${response.status}",
-                    signingKeyPreserved = false
+                    signingKeyPreserved = false,
+                    noAnswer = noAnswerFor(response.status.value, refusal.reasonId),
+                    reasonId = refusal.reasonId,
                 )
             }
 
@@ -15664,12 +16198,16 @@ class CIRISApiClient internal constructor(
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
+            // Nothing came back: the node may have cleared its home.
             ResetAccountResult(
                 success = false,
-                message = "Error: ${e.message}",
-                signingKeyPreserved = false
+                message = "No answer",
+                signingKeyPreserved = false,
+                noAnswer = true,
             )
         } finally {
             client.close()
@@ -15720,11 +16258,14 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
+                logError(method, "API returned non-success status: ${response.status}")
+                val refusal = NodeRefusal.fromBody(response.status.value, errorBody)
                 return WipeSigningKeyResult(
                     success = false,
                     message = "API error: HTTP ${response.status}",
-                    walletAccessDestroyed = false
+                    walletAccessDestroyed = false,
+                    noAnswer = noAnswerFor(response.status.value, refusal.reasonId),
+                    reasonId = refusal.reasonId,
                 )
             }
 
@@ -15738,12 +16279,16 @@ class CIRISApiClient internal constructor(
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
+            // Nothing came back: the key may be gone.
             WipeSigningKeyResult(
                 success = false,
-                message = "Error: ${e.message}",
-                walletAccessDestroyed = false
+                message = "No answer",
+                walletAccessDestroyed = false,
+                noAnswer = true,
             )
         } finally {
             client.close()
@@ -16815,7 +17360,8 @@ class CIRISApiClient internal constructor(
         return communityCall(method, url) { client ->
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }.let { raw ->
-            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoomList.serializer(), raw)
+            val list = jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoomList.serializer(), raw)
+            list.copy(communities = list.communities.map { room -> room.withServedName() })
         }
     }
 
@@ -16830,7 +17376,7 @@ class CIRISApiClient internal constructor(
         val raw = communityCall(method, url) { client ->
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }
-        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
     }
 
     /**
@@ -16865,7 +17411,7 @@ class CIRISApiClient internal constructor(
                 setBody(body.toString())
             }
         }
-        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
     }
 
     /** `POST {nodeUrl}/v1/communities/{id}/members` `{key_id, role?}` — widen the roster by one. */
@@ -17166,6 +17712,42 @@ class CIRISApiClient internal constructor(
             }
         }
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.DecisionAnswered.serializer(), raw)
+    }
+
+    /**
+     * `GET {nodeUrl}/v1/chat/{room}/pending` — a room's held widenings and removals (0.6; CSD-106 R7).
+     * On 0.6 this is where a person's waiting seats are, in place of `/v1/self/decisions`.
+     */
+    suspend fun listRoomPending(
+        communityId: String,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.models.federation.RoomPendingList {
+        val method = "listRoomPending"
+        val url = "$nodeUrl/v1/chat/${communityId.encodeURLPathPart()}/pending"
+        logInfo(method, "GET $url")
+        val raw = communityCall(method, url) { client ->
+            client.get(url) { authHeader()?.let { header("Authorization", it) } }
+        }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.RoomPendingList.serializer(), raw)
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/chat/{room}/pending/{row}/voice` (no body) — this person's voice on a held
+     * widening or removal (0.6; CSD-106 R8). 200 `concluded` true means the change took effect; the
+     * caller reads the room and the pending list again.
+     */
+    suspend fun voiceRoomPending(
+        communityId: String,
+        row: String,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.models.federation.RoomVoiced {
+        val method = "voiceRoomPending"
+        val url = "$nodeUrl/v1/chat/${communityId.encodeURLPathPart()}/pending/${row.encodeURLPathPart()}/voice"
+        logInfo(method, "POST $url")
+        val raw = communityCall(method, url) { client ->
+            client.post(url) { authHeader()?.let { header("Authorization", it) } }
+        }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.RoomVoiced.serializer(), raw)
     }
     // ─── end Communities and affiliations ────────────────────────────────────
 
@@ -17568,7 +18150,8 @@ internal fun keyIdFromActionUrl(actionUrl: String?): String? {
 
 data class SystemHealthData(
     val status: String,
-    val cognitiveState: String,
+    /** Null is no state (e.g. while the owner's stop holds the agent); never a made-up word. */
+    val cognitiveState: String?,
     val warnings: List<SystemWarning> = emptyList(),
     val degradedMode: Boolean = false  // True when no working LLM provider
 )
@@ -17965,7 +18548,16 @@ data class MyDataPayload(
     @SerialName("endpoint_url")
     val endpointUrl: String? = null,
     @SerialName("events_sent")
-    val eventsSent: Int? = null
+    val eventsSent: Int? = null,
+    /** The agent's read of the node's capture switch (0.6): `capture` is true | false | null (could not be read). */
+    @SerialName("federation_consents")
+    val federationConsents: FederationConsentsPayload? = null,
+)
+
+/** `/v1/my-data` `federation_consents`. Only `capture` is read here; null is not known. */
+@Serializable
+data class FederationConsentsPayload(
+    val capture: Boolean? = null,
 )
 
 /**
@@ -17978,7 +18570,11 @@ data class LensIdentifierData(
     val consentTimestamp: String?,
     val traceLevel: String?,
     val tracesSent: Int,
-    val endpointUrl: String?
+    val endpointUrl: String?,
+    /** `federation_consents.capture` (true | false), or null when the agent could not read the switch or did not say. */
+    val captureOnAgent: Boolean? = null,
+    /** The agent sent a `federation_consents` member at all (a 0.6 agent), whatever its `capture` said. */
+    val federationConsentsPresent: Boolean = false,
 )
 
 /**
@@ -18021,7 +18617,11 @@ data class LensDeletionResult(
     val status: String,
     val message: String,
     val lensRequestAccepted: Boolean,
-    val localConsentRevoked: Boolean
+    val localConsentRevoked: Boolean,
+    /** No answer (timeout, dropped connection, 5xx with no reason id): whether the request was filed is NOT known. */
+    val noAnswer: Boolean = false,
+    /** The agent's reason id when it refused with one. */
+    val reasonId: String? = null,
 )
 
 /**
@@ -18100,7 +18700,11 @@ data class AccordUpdatePayload(
 data class AccordSettingsUpdateResult(
     val success: Boolean,
     val message: String,
-    val changes: List<String>
+    val changes: List<String>,
+    /** The agent answered 409 `capture_switch_is_node_config`: this setting is the node's, so the write goes there. Not a failure. */
+    val captureRefusal: CaptureSwitchRefusal? = null,
+    /** Nothing was sent because nothing was left to send (edition 2 with `consent_given` dropped). */
+    val nothingToSend: Boolean = false,
 )
 
 // ===== CIRIS Capacity (Ratchet) Models =====
@@ -18202,7 +18806,11 @@ data class CapacityData(
 data class ResetAccountResult(
     val success: Boolean,
     val message: String,
-    val signingKeyPreserved: Boolean
+    val signingKeyPreserved: Boolean,
+    /** No answer (timeout, dropped connection, 5xx with no reason id): whether it was done is NOT known. */
+    val noAnswer: Boolean = false,
+    /** The node's reason id when it refused with one. */
+    val reasonId: String? = null,
 )
 
 /**
@@ -18229,7 +18837,11 @@ data class ResetAccountApiData(
 data class WipeSigningKeyResult(
     val success: Boolean,
     val message: String,
-    val walletAccessDestroyed: Boolean
+    val walletAccessDestroyed: Boolean,
+    /** No answer (timeout, dropped connection, 5xx with no reason id): whether the key was wiped is NOT known. */
+    val noAnswer: Boolean = false,
+    /** The node's reason id when it refused with one. */
+    val reasonId: String? = null,
 )
 
 /**

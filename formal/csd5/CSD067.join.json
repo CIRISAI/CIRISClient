@@ -1,0 +1,825 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-067",
+ "surface": "accord",
+ "registry_draft": 5,
+ "distinct_states": 227950,
+ "context": [],
+ "locals": {
+  "edition": {
+   "type": "enum",
+   "values": [
+    "one",
+    "other"
+   ],
+   "lives_while": null
+  },
+  "menu": {
+   "type": "bool",
+   "lives_while": "dialog = none"
+  },
+  "dialog": {
+   "type": "enum",
+   "values": [
+    "none",
+    "drill",
+    "announce",
+    "halt",
+    "cosign",
+    "earlier",
+    "details"
+   ],
+   "lives_while": null
+  },
+  "drill_id": {
+   "type": "text",
+   "lives_while": "dialog = drill and edition = one"
+  },
+  "announce_text": {
+   "type": "text",
+   "lives_while": "dialog = announce"
+  },
+  "holder": {
+   "type": "enum",
+   "values": [
+    "none",
+    "picked"
+   ],
+   "lives_while": "dialog in [drill, announce, halt, cosign] and has_holders"
+  },
+  "usb_folder": {
+   "type": "text",
+   "lives_while": "dialog in [drill, announce, halt, cosign]"
+  },
+  "key_label": {
+   "type": "text",
+   "lives_while": "dialog in [drill, halt]"
+  },
+  "write_outcome": {
+   "type": "enum",
+   "values": [
+    "none",
+    "notice",
+    "halt_sent",
+    "error"
+   ],
+   "lives_while": null
+  },
+  "export_held": {
+   "type": "bool",
+   "lives_while": "edition = one"
+  },
+  "target_keys": {
+   "type": "bool",
+   "lives_while": "dialog = earlier"
+  }
+ },
+ "reads": {
+  "family": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "live",
+      "absent",
+      "refused"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/family"
+   }
+  },
+  "roster": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "not_mounted",
+      "not_judged"
+     ]
+    },
+    "holders": {
+     "type": "bool"
+    },
+    "pending": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "roster.kind = listed or (not roster.holders and not roster.pending)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord-holders"
+   }
+  },
+  "halt": {
+   "of": [],
+   "carries": {
+    "standing": {
+     "type": "enum",
+     "values": [
+      "clear",
+      "in_force",
+      "unreadable"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/halt-status"
+   }
+  },
+  "lists": {
+   "of": [],
+   "carries": {
+    "any": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/events"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and (roster.holders or roster.pending)) or (lists = ok and lists.any)",
+  "roster_listed": "roster = ok and roster.kind = listed",
+  "has_holders": "roster = ok and roster.kind = listed and roster.holders",
+  "has_pending": "roster = ok and roster.kind = listed and roster.pending",
+  "drill_ready": "dialog = drill and edition = one and has_holders and holder = picked and key_label != blank and usb_folder != blank and drill_id != blank",
+  "drill_node_ready": "dialog = drill and edition = other and has_holders and holder = picked and key_label != blank and usb_folder != blank",
+  "announce_ready": "dialog = announce and has_holders and holder = picked and usb_folder != blank and announce_text != blank",
+  "halt_ready": "dialog = halt and has_holders and holder = picked and key_label != blank and usb_folder != blank",
+  "cosign_ready": "dialog = cosign and has_holders and holder = picked and usb_folder != blank",
+  "halt_standing_known": "not (write_outcome = halt_sent and halt != ok)",
+  "edition_one": "edition = one",
+  "any_failed": "family = failed or roster = failed or halt = failed or (edition = one and lists = failed)"
+ },
+ "writes": {
+  "drill": {
+   "family": "accord:invoke:drill:{drill_id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "drill_id",
+    "holder",
+    "key_label",
+    "usb_folder"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "drill",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_accord_drill",
+      "fact_1": "sheet_accord_drill__fact_1",
+      "fact_2": "sheet_accord_drill__fact_2",
+      "fact_3": "sheet_accord_drill__fact_3",
+      "note": "sheet_accord_drill__note",
+      "confirm": "sheet_accord_drill__confirm",
+      "cancel": "sheet_accord_drill__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "dialog = drill and edition = one",
+     "opened_by": [
+      {
+       "id": "drill_submit",
+       "present": "dialog = drill and edition = one and has_holders",
+       "enabled": "drill_ready",
+       "per": null,
+       "tags": {
+        "root": "btn_accord_drill_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/accord/drill"
+   }
+  },
+  "drill_node": {
+   "family": "accord:invoke:drill:{drill_id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "holder",
+    "key_label",
+    "usb_folder"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "drill_node",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_accord_drill_node",
+      "fact_1": "sheet_accord_drill_node__fact_1",
+      "fact_2": "sheet_accord_drill_node__fact_2",
+      "fact_3": "sheet_accord_drill_node__fact_3",
+      "note": "sheet_accord_drill_node__note",
+      "confirm": "sheet_accord_drill_node__confirm",
+      "cancel": "sheet_accord_drill_node__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "dialog = drill and edition = other",
+     "opened_by": [
+      {
+       "id": "drill_node_submit",
+       "present": "dialog = drill and edition = other and has_holders",
+       "enabled": "drill_node_ready",
+       "per": null,
+       "tags": {
+        "root": "btn_accord_drill_node_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/accord/drill"
+   }
+  },
+  "announce": {
+   "family": "accord:invoke:notify:{notify_id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "announce_text",
+    "holder",
+    "usb_folder"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "announce",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_accord_announce",
+      "fact_1": "sheet_accord_announce__fact_1",
+      "fact_2": "sheet_accord_announce__fact_2",
+      "fact_3": "sheet_accord_announce__fact_3",
+      "note": "sheet_accord_announce__note",
+      "confirm": "sheet_accord_announce__confirm",
+      "cancel": "sheet_accord_announce__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "dialog = announce",
+     "opened_by": [
+      {
+       "id": "announce_submit",
+       "present": "dialog = announce and has_holders",
+       "enabled": "announce_ready",
+       "per": null,
+       "tags": {
+        "root": "btn_accord_announce_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/accord/announce"
+   }
+  },
+  "halt": {
+   "family": "accord:invoke:constitutional:{halt_id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "holder",
+    "key_label",
+    "usb_folder"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "halt_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_accord_halt_sheet",
+      "fact_1": "sheet_accord_halt_sheet__fact_1",
+      "fact_2": "sheet_accord_halt_sheet__fact_2",
+      "fact_3": "sheet_accord_halt_sheet__fact_3",
+      "note": "sheet_accord_halt_sheet__note",
+      "confirm": "sheet_accord_halt_sheet__confirm",
+      "cancel": "sheet_accord_halt_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "dialog = halt",
+     "opened_by": [
+      {
+       "id": "halt_submit",
+       "present": "dialog = halt and has_holders",
+       "enabled": "halt_ready",
+       "per": null,
+       "tags": {
+        "root": "btn_accord_halt_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/accord/halt"
+   }
+  },
+  "concur": {
+   "family": "accord:invoke:constitutional:{halt_id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "holder",
+    "usb_folder"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "cosign",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_accord_cosign",
+      "fact_1": "sheet_accord_cosign__fact_1",
+      "fact_2": "sheet_accord_cosign__fact_2",
+      "fact_3": "sheet_accord_cosign__fact_3",
+      "note": "sheet_accord_cosign__note",
+      "confirm": "sheet_accord_cosign__confirm",
+      "cancel": "sheet_accord_cosign__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "dialog = cosign",
+     "opened_by": [
+      {
+       "id": "cosign_submit",
+       "present": "dialog = cosign and has_holders",
+       "enabled": "cosign_ready",
+       "per": null,
+       "tags": {
+        "root": "btn_accord_cosign_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/accord/invocation/concur"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "edition_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not edition_one",
+   "tags": {
+    "root": "txt_accord_edition_note"
+   }
+  },
+  {
+   "id": "notice",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_outcome = notice",
+   "tags": {
+    "root": "txt_accord_notice"
+   }
+  },
+  {
+   "id": "halt_in_force",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_outcome = halt_sent and halt = ok and halt.standing = in_force",
+   "tags": {
+    "root": "txt_accord_halt_in_force"
+   }
+  },
+  {
+   "id": "halt_recorded",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_outcome = halt_sent and halt = ok and halt.standing = clear",
+   "tags": {
+    "root": "txt_accord_halt_recorded"
+   }
+  },
+  {
+   "id": "halt_reading",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_outcome = halt_sent and (halt = pending or halt = failed or (halt = ok and halt.standing = unreadable))",
+   "tags": {
+    "root": "txt_accord_halt_reading"
+   }
+  },
+  {
+   "id": "error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_outcome = error or any_failed",
+   "tags": {
+    "root": "txt_accord_error"
+   }
+  },
+  {
+   "id": "halt",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_accord_halt",
+    "idle": "state_accord_halt__idle",
+    "loading": "state_accord_halt__loading",
+    "error": "state_accord_halt__error",
+    "unknown": "state_accord_halt__unknown",
+    "empty": "state_accord_halt__empty",
+    "populated": "state_accord_halt__populated"
+   },
+   "states": {
+    "idle": "halt = idle",
+    "loading": "halt = pending",
+    "error": "halt = failed",
+    "unknown": "halt = ok and halt.standing = unreadable",
+    "empty": "halt = ok and halt.standing = clear",
+    "populated": "halt = ok and halt.standing = in_force"
+   }
+  },
+  {
+   "id": "halt_standing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.standing = in_force",
+   "tags": {
+    "root": "txt_accord_halt_standing"
+   }
+  },
+  {
+   "id": "family",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "family"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_accord_family",
+    "idle": "state_accord_family__idle",
+    "loading": "state_accord_family__loading",
+    "error": "state_accord_family__error",
+    "refused": "state_accord_family__refused",
+    "empty": "state_accord_family__empty",
+    "not_on_this_node": "state_accord_family__not_on_this_node",
+    "populated": "state_accord_family__populated"
+   },
+   "states": {
+    "idle": "family = idle",
+    "loading": "family = pending",
+    "error": "family = failed",
+    "refused": "family = ok and family.kind = refused",
+    "empty": "family = ok and family.kind = absent and edition_one",
+    "not_on_this_node": "family = ok and family.kind = absent and not edition_one",
+    "populated": "family = ok and family.kind = live"
+   }
+  },
+  {
+   "id": "holders",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_accord_holders",
+    "idle": "state_accord_holders__idle",
+    "loading": "state_accord_holders__loading",
+    "error": "state_accord_holders__error",
+    "not_on_this_node": "state_accord_holders__not_on_this_node",
+    "unknown": "state_accord_holders__unknown",
+    "empty": "state_accord_holders__empty",
+    "populated": "state_accord_holders__populated"
+   },
+   "states": {
+    "idle": "roster = idle",
+    "loading": "roster = pending",
+    "error": "roster = failed",
+    "not_on_this_node": "roster = ok and roster.kind = not_mounted",
+    "unknown": "roster = ok and roster.kind = not_judged",
+    "empty": "roster_listed and not roster.holders",
+    "populated": "has_holders"
+   }
+  },
+  {
+   "id": "holder",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "holder",
+   "present": "has_holders",
+   "tags": {
+    "root": "row_accord_holder.<holder>"
+   }
+  },
+  {
+   "id": "pending",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_accord_pending",
+    "idle": "state_accord_pending__idle",
+    "loading": "state_accord_pending__loading",
+    "error": "state_accord_pending__error",
+    "not_on_this_node": "state_accord_pending__not_on_this_node",
+    "empty": "state_accord_pending__empty",
+    "populated": "state_accord_pending__populated"
+   },
+   "states": {
+    "idle": "roster = idle",
+    "loading": "roster = pending",
+    "error": "roster = failed",
+    "not_on_this_node": "roster = ok and (roster.kind = not_mounted or roster.kind = not_judged)",
+    "empty": "roster_listed and not roster.pending",
+    "populated": "has_pending"
+   }
+  },
+  {
+   "id": "invocation",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "invocation",
+   "present": "has_pending",
+   "tags": {
+    "root": "row_accord_invocation.<invocation>"
+   }
+  },
+  {
+   "id": "binding",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "invocation",
+   "present": "has_pending",
+   "tags": {
+    "root": "txt_accord_binding.<invocation>"
+   }
+  },
+  {
+   "id": "canonical",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "lists"
+   },
+   "per": null,
+   "present": "edition_one",
+   "tags": {
+    "root": "state_accord_canonical",
+    "idle": "state_accord_canonical__idle",
+    "loading": "state_accord_canonical__loading",
+    "error": "state_accord_canonical__error",
+    "empty": "state_accord_canonical__empty",
+    "populated": "state_accord_canonical__populated"
+   },
+   "states": {
+    "idle": "lists = idle",
+    "loading": "lists = pending",
+    "error": "lists = failed",
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
+   }
+  },
+  {
+   "id": "coscrub",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "lists"
+   },
+   "per": null,
+   "present": "edition_one",
+   "tags": {
+    "root": "state_accord_coscrub",
+    "idle": "state_accord_coscrub__idle",
+    "loading": "state_accord_coscrub__loading",
+    "error": "state_accord_coscrub__error",
+    "empty": "state_accord_coscrub__empty",
+    "populated": "state_accord_coscrub__populated"
+   },
+   "states": {
+    "idle": "lists = idle",
+    "loading": "lists = pending",
+    "error": "lists = failed",
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
+   }
+  },
+  {
+   "id": "history",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "lists"
+   },
+   "per": null,
+   "present": "edition_one",
+   "tags": {
+    "root": "state_accord_history",
+    "idle": "state_accord_history__idle",
+    "loading": "state_accord_history__loading",
+    "error": "state_accord_history__error",
+    "empty": "state_accord_history__empty",
+    "populated": "state_accord_history__populated"
+   },
+   "states": {
+    "idle": "lists = idle",
+    "loading": "lists = pending",
+    "error": "lists = failed",
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
+   }
+  },
+  {
+   "id": "history_not_here",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not edition_one",
+   "tags": {
+    "root": "txt_accord_history_not_here"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": "card",
+   "present": "dialog = details",
+   "tags": {
+    "root": "card_accord_details.<card>"
+   }
+  },
+  {
+   "id": "coscrub_export",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "export_held",
+   "tags": {
+    "root": "txt_accord_coscrub_export"
+   }
+  },
+  {
+   "id": "earlier_sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = earlier",
+   "tags": {
+    "root": "card_accord_earlier_sheet"
+   }
+  },
+  {
+   "id": "target_resolved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = earlier and target_keys",
+   "tags": {
+    "root": "txt_accord_target_resolved"
+   }
+  },
+  {
+   "id": "drill_id",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "drill_id"
+   },
+   "per": null,
+   "present": "dialog = drill and edition_one",
+   "tags": {
+    "root": "input_accord_drill_id"
+   }
+  },
+  {
+   "id": "announce_text",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "announce_text"
+   },
+   "per": null,
+   "present": "dialog = announce",
+   "tags": {
+    "root": "input_accord_announce_text"
+   }
+  },
+  {
+   "id": "holder_pick",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "holder"
+   },
+   "per": null,
+   "present": "dialog in [drill, announce, halt, cosign] and has_holders",
+   "tags": {
+    "root": "opt_accord_holder_pick.picked"
+   }
+  },
+  {
+   "id": "holder_roster_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog in [drill, announce, halt, cosign] and not has_holders",
+   "tags": {
+    "root": "txt_accord_holder_roster_note"
+   }
+  },
+  {
+   "id": "key_label",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "key_label"
+   },
+   "per": null,
+   "present": "dialog in [drill, halt]",
+   "tags": {
+    "root": "input_accord_key_label"
+   }
+  },
+  {
+   "id": "usb_folder",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "usb_folder"
+   },
+   "per": null,
+   "present": "dialog in [drill, announce, halt, cosign]",
+   "tags": {
+    "root": "input_accord_usb_folder"
+   }
+  }
+ ]
+}

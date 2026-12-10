@@ -30,6 +30,19 @@ data class MediaPolicy(
     val renditions: Boolean? = null,
     /** `policy_version` off the wire; null for the compiled-in table. */
     val policyVersion: Int? = null,
+    /**
+     * `files_cross_devices_max_bytes`: a number while only files whose bytes travel in
+     * their row are known to open on other devices; null once larger files cross, and
+     * null where the node did not say (an older node, or the compiled-in table). Read
+     * only as "is there a limit": the number is never drawn ([mayNotOpenOnOtherDevices]).
+     */
+    val filesCrossDevicesMaxBytes: Long? = null,
+    /**
+     * `room_file_max_bytes` (server 0.6.4): the largest file a room takes, the upload cap. Over it
+     * `POST /v1/chat/{id}/files` answers 413 `chat.file_too_large_inline`. Null on an older node,
+     * where the 1 MiB one-blob size stays the cap.
+     */
+    val roomFileMaxBytes: Long? = null,
 ) {
     /**
      * This table, narrowed to what [node] also allows. A format the node
@@ -43,15 +56,18 @@ data class MediaPolicy(
         wholeReadMaxBytes = node.wholeReadMaxBytes ?: wholeReadMaxBytes,
         renditions = node.renditions ?: renditions,
         policyVersion = node.policyVersion,
+        // The node's fact about itself, taken as given; this table has none of its own.
+        filesCrossDevicesMaxBytes = node.filesCrossDevicesMaxBytes,
+        roomFileMaxBytes = node.roomFileMaxBytes,
     )
 
     /**
      * The size an upload is refused BEFORE it leaves this device: the node's
-     * whole-read cap when it published one (that is the write door's own
-     * gate), else its inline cap, else the compiled-in 1 MiB of a node that
-     * publishes nothing.
+     * `room_file_max_bytes` when it published one (server 0.6.4), else its inline
+     * cap, else the compiled-in 1 MiB. `whole_read_max_bytes` is the drive's read
+     * cap, not the upload cap (CIRISServer, 2026-12-07), so it is not read here.
      */
-    val uploadCap: Long get() = wholeReadMaxBytes ?: inlineMaxBytes ?: FileWrite.MAX_INLINE_BYTES
+    val uploadCap: Long get() = roomFileMaxBytes ?: inlineMaxBytes ?: FileWrite.MAX_INLINE_BYTES
 
     companion object {
         private const val MB = 1_048_576L
@@ -89,10 +105,23 @@ data class MediaPolicy(
                 wholeReadMaxBytes = body["whole_read_max_bytes"]?.jsonPrimitive?.longOrNull,
                 renditions = body["renditions"]?.jsonPrimitive?.booleanOrNull,
                 policyVersion = body["policy_version"]?.jsonPrimitive?.longOrNull?.toInt(),
+                // Absent and JSON null both read as null: no limit is known, so nothing is drawn.
+                filesCrossDevicesMaxBytes = (body["files_cross_devices_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,
+                roomFileMaxBytes = (body["room_file_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,
             )
         }
     }
 }
+
+/**
+ * Whether a file is drawn with "This file may not open on other devices yet." (CSD-007):
+ * exactly when the node said its bytes do NOT travel with the row ([bytesInRow] false)
+ * AND the node's policy still names a limit ([MediaPolicy.filesCrossDevicesMaxBytes] a
+ * number). Either member absent draws nothing; so does a null limit. No size is compared
+ * here and none is ever shown.
+ */
+fun mayNotOpenOnOtherDevices(bytesInRow: Boolean?, policy: MediaPolicy): Boolean =
+    bytesInRow == false && policy.filesCrossDevicesMaxBytes != null
 
 /** Where the render policy in force came from — said on the sheet, so a built-in table is never mistaken for the node's word. */
 sealed interface PolicySource {

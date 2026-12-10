@@ -25,7 +25,7 @@ interface SelfRosterApi {
 
 /**
  * [SelfRosterApi] over the real client, on the node the card is showing — read
- * on every call, like [ClientDeviceRequests]: answering a change to the wrong
+ * on every call, like [ClientAddDeviceOwner]: answering a change to the wrong
  * identity's devices is an act on the wrong identity (Codex, PR #189).
  */
 class ClientSelfRoster(

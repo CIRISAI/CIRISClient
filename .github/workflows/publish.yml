@@ -831,6 +831,14 @@ jobs:
           mkdir -p mobile
           python3 packaging/localization_bundle.py \
             --build "mobile/ciris-client-$(cat VERSION)-localization.zip"
+      # The QA runner reads every gated card's derived tags from this asset, by
+      # this exact name. A card that fails the gate fails the release here.
+      - name: The card export
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 packaging/check_csd5.py --export mobile/csd5-export.json
+          test -s mobile/csd5-export.json
       - name: Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

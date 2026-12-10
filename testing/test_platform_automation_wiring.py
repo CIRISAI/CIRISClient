@@ -279,7 +279,9 @@ def _buttons_that_do_not_disable_their_click_handler() -> dict[str, str]:
 def test_the_probe_sees_the_flows_click_targets():
     """A parser that finds nothing where the construct plainly exists must fail loudly."""
     tags = _flow_click_targets()
-    assert "btn_provision_holder_submit" in tags and "btn_nav_back" in tags, tags
+    # `btn_contacts_add_submit` since 2026-12-05: csd_068 no longer clicks
+    # `btn_provision_holder_submit`, because a 0.6 node is not offered that form.
+    assert "btn_contacts_add_submit" in tags and "btn_nav_back" in tags, tags
 
 
 def test_a_button_a_flow_clicks_disables_its_click_handler_with_itself():

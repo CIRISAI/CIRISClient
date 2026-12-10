@@ -24,6 +24,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import ai.ciris.mobile.shared.viewmodels.isNoAnswer
 import kotlin.test.assertTrue
 
 private const val NODE = "http://node.invalid:4243"
@@ -114,6 +115,27 @@ class PairRoomInvitationTest {
         assertTrue(vm.pairInvites.value.isEmpty())
         assertEquals(2, vm.contacts.value.size, "an unread inbox never blanks the people")
         assertNull(vm.error.value)
+    }
+
+    @Test
+    fun aDeclineWithNoAnswerIsNotKnownAndTheInvitationsAreReadAgain() {
+        val node = FakeInboxNode(inbox = InviteInbox(invites = listOf(pairInvite("prop-bob", BOB_ROOM))))
+        val vm = vm(node)
+        node.declineError = NodeRefusal(null, null, 0)
+        // The decline was signed and recorded before the answer was lost: the node's inbox no longer holds it.
+        node.inbox = InviteInbox()
+        vm.declinePairInvite(BOB)
+        assertTrue(vm.declineRefusal.value!!.isNoAnswer(), "drawn as not known, never as a refusal")
+        assertTrue(vm.pairInvites.value.isEmpty(), "the inbox was read again, so the row is not offered a second decline")
+    }
+
+    @Test
+    fun aDeclineRefusedWithAnIdStaysARefusal() {
+        val node = FakeInboxNode(inbox = InviteInbox(invites = listOf(pairInvite("prop-bob", BOB_ROOM))))
+        val vm = vm(node)
+        node.declineError = NodeRefusal("membership.invite_not_found", "gone", 404)
+        vm.declinePairInvite(BOB)
+        assertTrue(!vm.declineRefusal.value!!.isNoAnswer())
     }
 
     @Test

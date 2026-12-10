@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientDelegations
 import ai.ciris.mobile.shared.api.DelegationsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
 import ai.ciris.mobile.shared.models.federation.DelegationConstraints
 import ai.ciris.mobile.shared.models.federation.DelegationDto
@@ -32,7 +33,24 @@ import kotlinx.coroutines.launch
 class DelegationsViewModel(
     private val apiClient: CIRISApiClient,
     private val api: DelegationsApi = ClientDelegations(apiClient),
+    /** The node's edition, read when asked (never the version string). Unread is UNKNOWN, which offers nothing. */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : ViewModel() {
+
+    /**
+     * Whether this node takes delegations at all. Every `/v1/auth/device/…` route answers
+     * 501 `auth.delegation_unavailable` on edition 2 (0.6: pending, CIRISServer), so nothing is
+     * sent there. An unreadable edition offers nothing either: no guess.
+     */
+    enum class Offer { OFFERED, NOT_YET, UNREAD }
+
+    fun offer(): Offer = when (edition()) {
+        NodeEdition.EDITION_1 -> Offer.OFFERED
+        NodeEdition.EDITION_2 -> Offer.NOT_YET
+        NodeEdition.UNKNOWN -> Offer.UNREAD
+    }
+
+    private fun offered(): Boolean = offer() == Offer.OFFERED
 
     companion object {
         private const val TAG = "DelegationsVM"
@@ -40,7 +58,13 @@ class DelegationsViewModel(
         /** The owner-facing sentence for a failed call: 401 means sign in; else the node's own words. */
         internal fun failure(e: Exception, action: String): String {
             val status = (e as? NodeRefusal)?.statusCode
+            val id = (e as? NodeRefusal)?.reasonId
             return when {
+                // An ANSWERED refusal by id, in its own words, never "no answer".
+                id == "auth.delegation_unavailable" || id == "auth.attestation_unavailable" ->
+                    ai.ciris.mobile.shared.localization.LocalizationHelper.getString(
+                        if (id == "auth.delegation_unavailable") "mobile.delegation_unavailable" else "mobile.attestation_unavailable",
+                    )
                 status == 401 -> "Sign in as the owner first."
                 status == 403 -> "Only the node's owner can $action — a delegated session cannot."
                 else -> "Couldn't $action: ${e.message}"
@@ -62,6 +86,10 @@ class DelegationsViewModel(
      */
     private val _listError = MutableStateFlow<String?>(null)
     val listError: StateFlow<String?> = _listError.asStateFlow()
+
+    /** The list has been asked for at least once and answered (or refused). Until then it is not "empty". */
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -98,6 +126,7 @@ class DelegationsViewModel(
 
     /** Reload the active delegations from the local node. */
     fun refresh() {
+        if (!offered()) return
         _loading.value = true
         viewModelScope.launch {
             try {
@@ -108,6 +137,7 @@ class DelegationsViewModel(
                 _listError.value = failure(e, "read your delegations")
             } finally {
                 _loading.value = false
+                _loaded.value = true
             }
         }
     }
@@ -124,6 +154,7 @@ class DelegationsViewModel(
         existingKeyId: String?,
         constraints: DelegationConstraints? = null,
     ) {
+        if (!offered()) return
         val name = label.trim()
         if (name.isEmpty()) {
             _error.value = "Give the agent a label (e.g. my-laptop-agent)."
@@ -150,6 +181,7 @@ class DelegationsViewModel(
      * session (sign in first). On success the agent receives its delegated token.
      */
     fun approve(userCode: String, constraints: DelegationConstraints? = null) {
+        if (!offered()) return
         val code = userCode.trim()
         if (code.isEmpty()) {
             _error.value = "Enter the code the agent gave you (e.g. ABCD-1234)."
@@ -168,6 +200,7 @@ class DelegationsViewModel(
      * approve, or let it expire.
      */
     fun deny(userCode: String) {
+        if (!offered()) return
         val code = userCode.trim()
         if (code.isEmpty()) {
             _error.value = "Enter the code you want to refuse (e.g. ABCD-1234)."
@@ -192,6 +225,7 @@ class DelegationsViewModel(
     fun confirmRevoke() {
         val grant = _pendingRevoke.value ?: return
         _pendingRevoke.value = null
+        if (!offered()) return
         act("revoke") {
             api.revoke(grant.clientId)
             _notice.value = "Revoked ${grant.clientId}."

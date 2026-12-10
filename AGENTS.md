@@ -1,13 +1,16 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `client/` — the **vendored** KMP client. Not authored here. Read `client/VENDORING.md` before touching anything in it; §3 governs.
+- `client/` — the KMP client. It is authored here now (see "Working in `client/`" below); `client/VENDORING.md` §1 and §2 still govern: the state digest, and the classes that are never vendored.
 - `ciris_client/` — the Python API consumers use to find the built bundles. No Kotlin is compiled by pip, ever.
 - `localization/` — the OTHER thing this repo owns. `glossaries/` is 29 files of canonical terminology (3,045 pairs) plus each language's standing prose rules; `localize.py` is the translate → evaluate → repair pipeline that reads them; `glossary.py` parses them. The bundles themselves live under `client/` because that is where the app loads them from.
-- `packaging/` — the flavor payload projects (`node`, `agent`) and the three checks: `stage_artifacts.py`, `check_vendoring.py`, `check_wheel_size.py`. Stdlib only; they run before anything is installed.
+- `packaging/` — the flavor payload projects (`node`, `agent`) and the checks, 22 scripts today. Three run before anything is installed and are stdlib only: `stage_artifacts.py`, `check_vendoring.py`, `check_wheel_size.py`. The card checks are listed under "Cards, models and tests" below; `packaging/gates.sh` runs the release set in order.
+- `FSD/` — the standards and the cards: `FSD/CSD/` is one card per screen with a generated roster (`FSD/CSD/README.md`), `FSD/CSD5.md` and `FSD/CSD5_GUIDE.md` are the screen standard and how to write to it. `CSD.md` at the root is CSD/3.
+- `formal/` — the models. `formal/csd5/` holds one generated TLA+ module per modelled card.
+- `testing/` — the QA runner: `flows/` (one flow per card), `gate/` (the driver, the session fixture, the case generator and the case proxy), and the unit tests of the checks.
+- `compat/`, `docs/`, `evidence/` — the client and node compatibility matrix, design notes, and the evidence registry.
 - `readiness/client.py` — the client build gates. One function per gate, registered with `@gate(id, question)`.
 - `readiness/__main__.py` — the CLI, including `--client-tree`.
-- `evidence/` — the evidence registry (see `evidence/README.md`).
 - The gate framework is **not** here. It lives in [CIRISGrace](../CIRISGrace) and is imported as `grace.gate`. Do not fork it; extend it there.
 - Gates default to this repo's `client/` and still accept `--client-tree` for a consumer's copy.
 
@@ -24,6 +27,17 @@ Layers 1–4 are owned by CIRISConstitution and are read-only here. Layers 5–8
 - **Editions:** a v62 node reports `"edition": 2` on `GET /v1/federation/conformance`, and a 0.5.x node has no `edition` member. Gate v62 paths on that member, never on the server version string, and keep serving 0.5.x until the server says otherwise. A route with no 0.6 shape is written "0.6: pending (CIRISServer)" and never invented.
 - **Open questions stay open,** with who decides, in the card. A card describes the ruling, not a guess at it.
 - **The running-proof link is the weakest one.** A card that reaches `testable` needs a flow that drives it on a real node. Evidence from the earlier mesh does not count for v62.
+
+## Cards, models and tests
+Read this before saying anything about what a card covers. A count taken from a guess at the markers was wrong once (CIRISClient#391).
+- **Three levels, told apart by their blocks.** CSD/3 (`CSD.md`): `csd:stage`, `csd:surface`, `csd:shows`, `csd:states`; every card has these. CSD/4 (`FSD/CSD4_EVALUATION.md`): `csd:tests` or `csd:topology`, what the node holds at one instant. CSD/5 (`FSD/CSD5.md`): `csd:inputs`, `csd:view` and `csd:acts` together, the screen as a function of its inputs.
+- **`csd:model` is not the CSD/5 marker.** It is the binding to CIRISConstitution's model (states, signers, policies), checked by `check_csd_model.py`. A card can have either without the other.
+- **Which cards are modelled:** the roster, `FSD/CSD/README.md`, has a column for it with each model's states, cases and covered cases. It is generated; `python3 packaging/gen_csd_roster.py --check` fails when it is stale or when a card's `**Standard**:` line and its blocks disagree. For one card, ask the checker: `python3 packaging/check_csd5.py FSD/CSD/CSD-NNN-*.md`.
+- **What a modelled card gets.** `check_csd5.py` walks every state the three blocks allow and checks the registry's laws (`packaging/csd5/ui_primitives.json`, vendored byte for byte from CIRISConstitution; never edited here, proposals go to CC). `--write-tla` regenerates `formal/csd5/<card>.tla`, `.cfg` and `.join.json`; `--tlc <jar>` runs TLC on them; `--cases` regenerates `packaging/csd5/cases.json`, one case per member and outcome. The full gate takes several minutes.
+- **Tests come from cases.** A test claims a case with a `csd-case:` marker; `check_csd_cases.py` fails a marker no card declares, and `uncovered_cases_baseline.json` is the ratchet for cases nothing covers yet.
+- **Running a case on a real node:** `testing/gate/case_flows.py` derives a plan per case (`--dry`, `--freeze`, `--drive`, `--score`), and `testing/gate/case_proxy.py` sits between the app and the node and answers one armed route the way the case says. Flows in `testing/flows/` run on all five platforms; a flow under `testing/flows/drafts/` does not run.
+- **Composition.** Two wizards that end in the same chain hand off to one card (`hands_off:` / `takes:` / `cited_by:`): CSD-082 and CSD-083 both end in CSD-147. A case of the chain is listed once per citing card.
+- After changing a card: regenerate what it feeds (`--write-tla`, `--cases`, then the roster) in the same commit. The gates fail on any of the three being stale.
 
 ## Working in `localization/`
 - The pipeline has THREE LANES and ONE DIRECTION: `translate → evaluate → repair`. `--lane` chooses where a run enters; it always flows through the rest. There is no path that writes an unreviewed string into a shipped bundle, and that is not an accident — Haiku fan-outs produced word-salad in 5 of 28 locales that structural validation could not see.

@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.models.federation
 
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -35,6 +37,16 @@ data class KillSwitchReading(val armed: HaltArmed, val standing: HaltStanding)
 
 object KillSwitch {
     /**
+     * `halt.confirmed`: a bool on 0.6 (both sources), the confirmation object on a
+     * 0.5.254 disk latch (an object means confirmed), null or absent when not.
+     */
+    internal fun isConfirmed(confirmed: JsonElement?): Boolean = when (confirmed) {
+        is JsonObject -> true
+        is JsonPrimitive -> !confirmed.isString && confirmed.booleanOrNull == true
+        else -> false
+    }
+
+    /**
      * Read the two facts from `GET /v1/accord/halt-status`.
      *
      * Armed: 0.5.x's halt-status does not report it, and v62's halt-status shape
@@ -48,8 +60,7 @@ object KillSwitch {
             status.halted == null -> HaltStanding.Unknown
             status.halted == true -> {
                 val h = status.halt
-                val confirmed = (h?.get("confirmed") as? JsonPrimitive)?.booleanOrNull
-                if (confirmed == true) HaltStanding.Confirmed
+                if (isConfirmed(h?.get("confirmed"))) HaltStanding.Confirmed
                 else HaltStanding.Lone((h?.get("lapses_at") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull)
             }
             status.lapsed -> HaltStanding.Lapsed

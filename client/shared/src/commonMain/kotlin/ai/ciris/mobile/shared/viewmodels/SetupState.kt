@@ -65,6 +65,14 @@ enum class SetupStep {
     JOIN_FEDERATION,
 
     /**
+     * **Privacy** (CSD-088 §2.1, §2.5): what the network's watchers can learn about you, and what it
+     * costs this device. Between JOIN and the AI step (or COMPLETE when there is none). Reads
+     * `GET /v1/setup/options`, writes `POST /v1/setup/options` once on Next. A choice the node needs
+     * nothing from: Next works on the preselected answers, and a read that failed never blocks it.
+     */
+    PRIVACY,
+
+    /**
      * Screen 3 — **AI**. One question: what powers it?
      *
      * Agent builds only ([CIRISBuild.HAS_AGENT]); the node client has no brain
@@ -138,22 +146,79 @@ fun shouldHoldForReconfigure(reconfiguring: Boolean, hasSession: Boolean): Boole
     reconfiguring && !hasSession
 
 /**
- * Should COMPLETE hand off to the app by itself? Not while the claim is in
- * flight, not while the add-device path waits for the other device, and on
- * the add-device path only once the claim applied with no error.
+ * Should COMPLETE hand off to the app by itself?
+ *
+ * ONLY WHEN THE CLAIM SUCCEEDED AND NOTHING NAMED IS STILL PENDING. A refused
+ * or failed claim used to fall through to `return true` and leave two seconds
+ * later: the person was never told, and the node stayed unclaimed (CSD-082
+ * PRIORITY, CSD-083 PRIORITY). So:
+ *
+ *  - not while the claim is in flight, or while the add-device path waits for
+ *    the other device;
+ *  - not unless [NodeOwnershipClaimState.claimed] with no error. The one
+ *    exception is [NodeOwnershipClaimState.skipped]: a minor's fail-secure
+ *    skip is a state COMPLETE already names, not a failure to hold on;
+ *  - not while a follow-up step (age, announce, trace, mint) ended refused,
+ *    failed or not served: those lines are on the screen and the person leaves
+ *    by pressing Continue, so the words are read, not raced;
+ *  - on the agent build ([needsSetupComplete]) not until POST /v1/setup/complete
+ *    answered ([SetupCompletePhase.DONE]).
  */
-fun shouldAutoFinishSetup(claim: NodeOwnershipClaimState, addDevicePath: Boolean): Boolean {
+fun shouldAutoFinishSetup(
+    claim: NodeOwnershipClaimState,
+    addDevicePath: Boolean,
+    needsSetupComplete: Boolean = false,
+): Boolean {
     if (claim.inProgress || claim.awaitingApproval) return false
     // The add-device path leaves COMPLETE only on an APPLIED claim. A
     // recoverable `apply_failed` used to auto-exit two seconds later, before
-    // Retry could work (Codex, PR #189). The new-ID path keeps its own rule.
-    if (addDevicePath) return claim.claimed && claim.error == null
+    // Retry could work (Codex, PR #189). The new-ID path now keeps the same rule.
+    val claimedOk = claim.claimed && claim.error == null
+    if (!claimedOk && !(claim.skipped && !addDevicePath && claim.error == null)) return false
+    if (claim.hasPendingStepNote) return false
+    if (needsSetupComplete && claim.setupComplete.phase != SetupCompletePhase.DONE) return false
     return true
+}
+
+/**
+ * What COMPLETE offers the person to DO, as stable names: `continue` (leave setup,
+ * back to sign-in), `check_again` (ask the agent again, only after its wait ran
+ * out), `retry_claim` (claim again, only when the node has no owner and the
+ * refusal was not final). Pure, so a test can assert that no terminal state is
+ * left without a way out (CSD-082/083 review B1, B2).
+ */
+fun completeActions(claim: NodeOwnershipClaimState, needsSetupComplete: Boolean): Set<String> {
+    if (claim.inProgress) return emptySet()
+    val acts = linkedSetOf<String>()
+    // A skipped claim (a minor's, or a declined one) can still carry a line to read:
+    // the capture step asked for traces and had no owner session to send it with.
+    val pendingRead = (claim.claimed || claim.skipped) && claim.error == null && claim.hasPendingStepNote
+    if (needsSetupComplete) {
+        when (claim.setupComplete.phase) {
+            SetupCompletePhase.WAITING_STOPPED -> { acts += "check_again"; acts += "continue" }
+            SetupCompletePhase.UNAVAILABLE,
+            SetupCompletePhase.STOPPED_BY_OWNER,
+            SetupCompletePhase.HELD,
+            SetupCompletePhase.NEEDS_STEWARD,
+            SetupCompletePhase.NOT_KNOWN,
+            SetupCompletePhase.FAILED -> acts += "continue"
+            SetupCompletePhase.NODE_UNCLAIMED -> {
+                acts += "continue"
+                if (claim.error == null || claim.errorRecoverable) acts += "retry_claim"
+            }
+            SetupCompletePhase.DONE -> if (claim.hasPendingStepNote) acts += "continue"
+            else -> {}
+        }
+    } else if (pendingRead) {
+        acts += "continue"
+    }
+    return acts
 }
 
 fun nextSetupStep(current: SetupStep, hasAiStep: Boolean): SetupStep = when (current) {
     SetupStep.YOU -> SetupStep.JOIN_FEDERATION
-    SetupStep.JOIN_FEDERATION -> if (hasAiStep) SetupStep.AI else SetupStep.COMPLETE
+    SetupStep.JOIN_FEDERATION -> SetupStep.PRIVACY
+    SetupStep.PRIVACY -> if (hasAiStep) SetupStep.AI else SetupStep.COMPLETE
     SetupStep.AI -> SetupStep.COMPLETE
     SetupStep.COMPLETE -> SetupStep.COMPLETE
 }
@@ -162,13 +227,14 @@ fun nextSetupStep(current: SetupStep, hasAiStep: Boolean): SetupStep = when (cur
 fun previousSetupStep(current: SetupStep, hasAiStep: Boolean): SetupStep = when (current) {
     SetupStep.YOU -> SetupStep.YOU
     SetupStep.JOIN_FEDERATION -> SetupStep.YOU
-    SetupStep.AI -> SetupStep.JOIN_FEDERATION
-    SetupStep.COMPLETE -> if (hasAiStep) SetupStep.AI else SetupStep.JOIN_FEDERATION
+    SetupStep.PRIVACY -> SetupStep.JOIN_FEDERATION
+    SetupStep.AI -> SetupStep.PRIVACY
+    SetupStep.COMPLETE -> if (hasAiStep) SetupStep.AI else SetupStep.PRIVACY
 }
 
 /** Is [step] the last one the user acts on before the wizard completes? */
 fun isFinalSetupStep(step: SetupStep, hasAiStep: Boolean): Boolean =
-    step == (if (hasAiStep) SetupStep.AI else SetupStep.JOIN_FEDERATION)
+    step == (if (hasAiStep) SetupStep.AI else SetupStep.PRIVACY)
 
 /**
  * Device auth state for the "Connect to Node" flow.
@@ -530,6 +596,13 @@ data class MinorStewardshipState(
      *  false through the wizard — acceptance happens out-of-band — so the
      *  account remains fail-secure until the steward signs. */
     val stewardAccepted: Boolean = false,
+    /**
+     * The node cannot take a steward request yet (edition 2: 0.6 pending, CIRISServer). Nothing was
+     * sent, and the account stays paused, as it does until a steward accepts. Not an error.
+     */
+    val notAvailableHere: Boolean = false,
+    /** The edition could not be read, so nothing was sent; "Try again" reads it again. */
+    val editionUnread: Boolean = false,
     val error: String? = null,
 )
 
@@ -597,6 +670,123 @@ data class NodeOwnershipClaimState(
     val awaitingApproval: Boolean = false,
     /** The node's id for [error] when it gave one (`add_device.apply_failed`), so COMPLETE renders it by id. */
     val errorReasonId: String? = null,
+    /**
+     * The claim was NOT attempted on purpose: a minor's fail-secure skip (CC 0.5.1
+     * 2580). Not a failure and not a claim; COMPLETE may leave.
+     */
+    val skipped: Boolean = false,
+    // One outcome per step asked of the node (CSD-083 PRIORITY 1). Separate from
+    // the claim: a claim that succeeded can still carry an age that was not
+    // recorded, and "You now own this node" is said of the claim only.
+    val mint: StepOutcome = StepOutcome(),
+    val age: StepOutcome = StepOutcome(),
+    val announce: StepOutcome = StepOutcome(),
+    val trace: StepOutcome = StepOutcome(),
+    /**
+     * The node's `traces.capture` row, written after the claim when the agent's
+     * completion said the person's trace choice was not applied
+     * (`trace_capture_not_applied`). DONE only when the node answered 200; sharing
+     * is never said to be on any other way. Separate from [trace], which is the
+     * federation consent.
+     */
+    val capture: StepOutcome = StepOutcome(),
+    /**
+     * The owner's approval of the signed template's base link, folded into the claim
+     * (Eric, 2026-12-05; [ai.ciris.mobile.shared.approvals.ClaimAnchor]). NONE when there was
+     * nothing to approve. REFUSED carries the agent's reason id; FAILED with no id is "not
+     * known", FAILED with [ANCHOR_STILL_PENDING] is "read again and not anchored".
+     */
+    val anchor: StepOutcome = StepOutcome(),
+    /** The key id of the key this home already held, when the mint was skipped for it and the node confirmed it is the one chosen. */
+    val mintHeldKeyId: String? = null,
+    /** The name of the held key, drawn when its key id could not be read. */
+    val mintHeldAlias: String? = null,
+    /** The band our own POST /v1/self/age sent, set only when the node answered 200: what "you told us" draws from. */
+    val ageRecordedBand: String? = null,
+    /** The template the anchor line names ("name version"), when the profile was seen anchored. */
+    val anchorTemplate: String? = null,
+    /** The full digest the approval sent (what the line's short form stands for); null until an approval is sent. */
+    val anchorDigest: String? = null,
+    /**
+     * Edition 2 only: the owner's consent to analysis of their agent's traces, written to the
+     * node with `POST /v1/self/consent/capacity-analysis` after the claim (CSD-082). DONE only when
+     * the node answered 2xx, or the one re-read says `granted`. [StepOutcome.reasonId]
+     * [ANALYSIS_NOT_GRANTED] is a re-read that did not say granted; [ANALYSIS_EDITION_UNKNOWN] is
+     * nothing sent because the node's edition could not be read. FAILED with no id is "not known".
+     */
+    val analysis: StepOutcome = StepOutcome(),
+    /** POST /v1/setup/complete on the agent build: its own outcome, never folded into the claim's. */
+    val setupComplete: SetupCompleteOutcome = SetupCompleteOutcome(),
+) {
+    /** A follow-up step that ended badly, so COMPLETE has a line to show and holds for it. */
+    val hasPendingStepNote: Boolean
+        get() = listOf(mint, age, announce, trace, capture, anchor, analysis).any { it.needsNote }
+}
+
+/** How a step asked of the node ended. */
+@Serializable
+enum class StepOutcomeKind {
+    /** Not asked (not chosen, or not reached). */
+    NONE,
+    DONE,
+    /** The node answered and said no; [StepOutcome.reasonId] is its reason id when it named one. */
+    REFUSED,
+    /** The call did not complete (network, timeout, no session), or the node's answer was unreadable. */
+    FAILED,
+    /** The node does not take this write yet (a bare 404, or an edition known not to). Not a refusal. */
+    NOT_SERVED,
+}
+
+/**
+ * One step's outcome. [reasonId] is the node's id for a refusal, or the client's
+ * own id (`setup.no_owner_session`, `setup.step_timed_out`) for a step it never
+ * sent. It is an id, never a sentence, and never carries the answer that was sent
+ * (the age band, the PIN): the log and the screen say that a write happened and how
+ * it ended.
+ */
+@Serializable
+data class StepOutcome(
+    val kind: StepOutcomeKind = StepOutcomeKind.NONE,
+    val reasonId: String? = null,
+    val status: Int? = null,
+) {
+    val needsNote: Boolean
+        get() = kind == StepOutcomeKind.REFUSED || kind == StepOutcomeKind.FAILED || kind == StepOutcomeKind.NOT_SERVED
+}
+
+/** Where POST /v1/setup/complete stands on the agent build. */
+@Serializable
+enum class SetupCompletePhase {
+    NOT_ASKED,
+    ASKING,
+    DONE,
+    /** 409 with a reason that can pass: the node has not read the owner's standing yet. The client asks again, bounded and visible. */
+    WAITING_FOR_OWNER_STANDING,
+    /** The wait ran out its window (a few minutes). A line and a "Check again" press, not a failure. */
+    WAITING_STOPPED,
+    /** 409 `owner_standing_unavailable` / `no_node` with `checked: false`: asking again can never succeed. */
+    UNAVAILABLE,
+    /** A declined or under-18 setup the agent refuses over an unowned node: no claim is offered, an adult must accept. */
+    NEEDS_STEWARD,
+    /** 423 with a kind other than `stopped_by_owner` (paused, halted, setup_incomplete): held, no re-send. */
+    HELD,
+    /** 409 `node_unclaimed`: the node has no owner at all. */
+    NODE_UNCLAIMED,
+    /** 423 `stopped_by_owner`: the owner's stop stands. */
+    STOPPED_BY_OWNER,
+    /** Anything else (an unnamed refusal, or a re-read that says setup is still required). NEVER re-sent: the completion may have gone (CIRISAgent#1193). */
+    FAILED,
+    /** No answer (or a 5xx): whether the agent applied it is not known, and `GET /v1/setup/status` is being read, or could not be. */
+    NOT_KNOWN,
+}
+
+@Serializable
+data class SetupCompleteOutcome(
+    val phase: SetupCompletePhase = SetupCompletePhase.NOT_ASKED,
+    /** The node's or agent's reason token for the 409 (`owner_standing_unreadable`, a node token), or null. */
+    val reasonId: String? = null,
+    /** How many times the request has been sent in this run (visible progress while waiting). */
+    val asks: Int = 0,
 )
 
 /**
@@ -616,8 +806,6 @@ enum class AddDeviceAvailability {
     UNKNOWN,
     /** The node answered the route. */
     AVAILABLE,
-    /** A bare 404: the node predates 0.5.231 and has no add-device plane. */
-    NODE_TOO_OLD,
 }
 
 /**
@@ -639,7 +827,14 @@ enum class AddDevicePhase {
      * owner's (CIRISServer#792). The wizard re-sends every ~10 s for ~5 min,
      * saying so, with Cancel available; then the refusal and a manual Retry.
      */
-    RETRYING;
+    RETRYING,
+
+    /**
+     * The request was sent and NO ANSWER came back: it is not known whether it
+     * reached the node. Not a refusal. The wizard asks the node where the request
+     * stands (GET) and the read decides what is drawn.
+     */
+    UNSURE;
 
     /** The request is out and alive: the rest of the wizard may run while the other device answers. */
     val inFlight: Boolean get() = this == REQUESTED || this == APPROVED || this == APPLIED
@@ -658,8 +853,17 @@ data class AddDeviceSetupState(
     /** The fedID as typed, pasted or scanned (QR text, long form or short form). The node resolves it. */
     val contact: String = "",
     val phase: AddDevicePhase = AddDevicePhase.IDLE,
-    /** Six digits both screens show (derived by the OTHER device, N1). */
+    /** The digits both screens show (edge's pairing code; nothing assumes how many). */
     val matchCode: String? = null,
+    /** The words both screens show beside the digits. */
+    val matchWords: List<String> = emptyList(),
+    /** The node's own state word (`dialling`, `waiting_for_owner`, `seating`, ...), for the line and for Cancel. */
+    val serverState: String? = null,
+    /** Whether this device's node became the person's: `bound`, `already_owned`, `owned_by_another`, `refused`. */
+    val nodeOwner: String? = null,
+    val nodeOwnerReasonId: String? = null,
+    /** `waiting`, `collected` or `unavailable`: the node's word on this device's owner session. Never the pickup. */
+    val session: String? = null,
     /** The identity being joined, once the approval verified. */
     val ownerKeyId: String? = null,
     /** The node's `detail` for `failed`, or its English for a refusal. */
@@ -667,15 +871,6 @@ data class AddDeviceSetupState(
     /** The refusal's id (`add_device.*`), when [phase] is [AddDevicePhase.REFUSED]. */
     val refusalReasonId: String? = null,
     val refusalStatus: Int? = null,
-    /**
-     * Does the add-device path still ask for a local account? Only with an
-     * agent, and it goes to the node: `add-device/complete` passes it to
-     * `setup/root`, because the agent mints no user for a node-claimed owner.
-     * Without it the device reaches Login with no password on record. On a node
-     * without an agent the owner session is collected instead, so a password
-     * here would be stored nowhere.
-     */
-    val accountNeeded: Boolean = false,
     /** The "Cancel this request" confirm is up. */
     val confirmingCancel: Boolean = false,
     /** `DELETE /v1/setup/add-device` is in flight. */
@@ -684,6 +879,10 @@ data class AddDeviceSetupState(
     val cancelOutcome: AddDeviceCancelOutcome? = null,
     /** The node's English when a cancel was refused for another reason (the request stays live). */
     val cancelError: String? = null,
+    /** The cancel got no answer: it is not known whether the request was withdrawn. The wizard re-reads. */
+    val cancelUnsure: Boolean = false,
+    /** The re-read after a cancel with no answer found the join still live: the cancel did not land. */
+    val cancelStillLive: Boolean = false,
 ) {
     /**
      * A request is live (being sent, waiting, approved and held, or applied),
@@ -693,11 +892,13 @@ data class AddDeviceSetupState(
      * `applied`, when this node already belongs to the existing identity.
      */
     val pathLocked: Boolean
-        get() = phase == AddDevicePhase.SENDING || phase == AddDevicePhase.RETRYING || phase.inFlight
+        get() = phase == AddDevicePhase.SENDING || phase == AddDevicePhase.RETRYING || phase == AddDevicePhase.UNSURE || phase.inFlight
 
-    /** Cancel is offered while a request is live and not yet applied, and while re-sending to an unreachable device. */
+    /** Cancel is offered while a request is live and not yet applied, while re-sending to an unreachable device, and while it is not known whether it got there. */
     val cancellable: Boolean
-        get() = phase == AddDevicePhase.REQUESTED || phase == AddDevicePhase.APPROVED || phase == AddDevicePhase.RETRYING
+        // Not once the other device has confirmed (`seating`): cancel stops only this side and the person's rows
+        // are already on the other (CSD-093).
+        get() = (phase == AddDevicePhase.REQUESTED && serverState != "seating") || phase == AddDevicePhase.RETRYING || phase == AddDevicePhase.UNSURE
 }
 
 /** How "Cancel this request" ended. */
@@ -772,9 +973,6 @@ data class SetupFormState(
     val country: String = "",
     val region: String = "",
     val city: String = "",
-    // Consent to share location data in telemetry/traces
-    // When enabled, location is included in anonymized telemetry
-    val shareLocationInTraces: Boolean = false,
 
     // Location search state (typeahead autocomplete)
     val locationSearchQuery: String = "",
@@ -885,6 +1083,17 @@ data class SetupFormState(
      * Loading or failed, Next stays shut (CSD-082 §2).
      */
     val consentDisclosureShown: Boolean = false,
+
+    /** The PRIVACY step (CSD-088). Not persisted: the node keeps what was written. */
+    @kotlinx.serialization.Transient
+    val privacy: SetupPrivacyState = SetupPrivacyState(),
+
+    /**
+     * "Local communities tied to where you are": asked on JOIN, never preselected, Next does not wait for it.
+     * Kept on this device only and sent nowhere ([LocalCommunityIntentStore]).
+     */
+    @kotlinx.serialization.Transient
+    val localCommunityIntent: LocalCommunityIntent = LocalCommunityIntent.UNANSWERED,
 
     /**
      * **Be scored** — CC#46 `analyze`. The peer may SCORE your traces, which is
@@ -1127,6 +1336,9 @@ data class SetupFormState(
         // the grant on a yes), the same effect as "no" with no answer recorded.
         SetupStep.JOIN_FEDERATION -> consentDisclosureShown
 
+        // CC 4.5.13: nothing here is needed for the node to run, so a failed or unanswered read never blocks Next.
+        SetupStep.PRIVACY -> privacy.canProceed()
+
         SetupStep.AI -> hasUsableLlmChoice()
 
         SetupStep.COMPLETE -> true
@@ -1150,18 +1362,19 @@ data class SetupFormState(
     }
 
     /**
-     * The add-device path's YOU step: the request is out (or already approved)
-     * and, with an agent, the local account is filled. NO fedID name and no age
-     * band: the identity is the existing one and its age is already recorded on
-     * it; the server names it (`owner_key_id`) once the approval verifies.
+     * The add-device path's YOU step: the person's fedID is entered and, with an
+     * agent, the local account is filled. The request is NOT sent here: the
+     * device sends it at the LAST step of the wizard (Eric, 2026-12-04). NO fedID
+     * name and no age band: the identity is the existing one and its age is
+     * already recorded on it; the server names it once the approval verifies.
      */
     private fun canProceedAddingThisDevice(): Boolean {
-        val accountOk = if (addDevice.accountNeeded && showLocalUserFields()) {
+        val accountOk = if (false) {
             username.isNotEmpty() && userPassword.length >= 8 && userPassword == userPasswordConfirm
         } else {
             true
         }
-        return addDevice.phase.inFlight && accountOk
+        return (addDevice.contact.isNotBlank() || addDevice.phase.inFlight) && accountOk
     }
 
     /**
@@ -1193,8 +1406,7 @@ data class SetupFormState(
             // is disabled for either, and a disabled Next must say why (Codex,
             // PR #189).
             when {
-                !addDevice.phase.inFlight -> LocalizationHelper.getString("mobile.add_device_send_first")
-                addDevice.accountNeeded && showLocalUserFields() -> localAccountError()
+                addDevice.contact.isBlank() && !addDevice.phase.inFlight -> LocalizationHelper.getString("mobile.add_device_contact_first")
                 else -> null
             }
         } else {
@@ -1227,6 +1439,9 @@ data class SetupFormState(
         }
 
         SetupStep.JOIN_FEDERATION -> null
+
+        // Next is never held by a missing answer here: the node's defaults stand unless the person changes them.
+        SetupStep.PRIVACY -> null
 
         SetupStep.AI -> when {
             runWithoutAi -> null
@@ -1344,7 +1559,27 @@ data class SetupCompletionResult(
     val message: String,
     val agentId: String? = null,
     val adminUserId: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** HTTP status of a refusal, when the agent answered one. */
+    val status: Int? = null,
+    /**
+     * The agent's named refusal: `owner_not_verifiable` | `node_unclaimed` (409,
+     * body `error`) or `stopped_by_owner` (423, `detail.kind`). Null for success
+     * and for anything the client has no name for. Provisional (CIRISAgent 0.6
+     * branch, unverified).
+     */
+    val refusal: String? = null,
+    /** The 409's `reason`: a node token passed through, or `owner_standing_unreadable` | `owner_standing_unavailable` | `no_node`. Never the `message` (logs only). */
+    val refusalReason: String? = null,
+    /** The 409's `checked`: false when the agent supplied the reason because the node was not asked. */
+    val refusalChecked: Boolean? = null,
+    /**
+     * The 200 data's `trace_capture_not_applied` (0.6 agent, provisional): the person
+     * asked for traces and the node's `traces.capture` switch is not on. Its presence is
+     * the cue to write the node row after the claim; null on 0.5.x and when the switch
+     * is already on.
+     */
+    val traceCaptureNotApplied: ai.ciris.mobile.shared.api.CaptureNotApplied? = null,
 )
 
 /**
@@ -1826,4 +2061,72 @@ data class VerifySources(
             )
         }
     }
+}
+
+/** [StepOutcome.reasonId] of an anchor that the one re-read still showed pending. */
+const val ANCHOR_STILL_PENDING = "anchor.still_pending"
+
+/** [StepOutcome.reasonId] of an analysis grant whose one re-read did not say `granted`. */
+const val ANALYSIS_NOT_GRANTED = "analysis.not_granted"
+
+/** [StepOutcome.reasonId] of an analysis grant not sent: the node's edition could not be read (fail closed). */
+const val ANALYSIS_EDITION_UNKNOWN = "analysis.edition_unknown"
+
+/** The person said yes to traces but did not tick "be scored", so no analysis grant was sent. */
+const val ANALYSIS_NOT_ASKED = "analysis.not_asked"
+
+/**
+ * The `held` member of a 409 `self_identity.alias_held` refusal: the key this home already holds under the
+ * name asked for. [backend] is `software`, `platform-sealed` or a pkcs11 label; [keyId] is null when it
+ * cannot be read without touching a hardware token; [active] means claim-remote would sign with this key.
+ */
+data class HeldKey(val alias: String, val backend: String, val keyId: String?, val active: Boolean)
+
+private val heldJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = true }
+
+private fun heldRoot(body: String?): kotlinx.serialization.json.JsonObject? {
+    if (body == null) return null
+    return try { heldJson.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject } catch (e: Exception) { null }
+}
+
+/** `held` out of the refusal body; null when absent or not complete (alias, backend and active are required). */
+fun heldKeyOf(body: String?): HeldKey? {
+    val h = heldRoot(body)?.get("held") as? kotlinx.serialization.json.JsonObject ?: return null
+    fun str(k: String) = (h[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+    val alias = str("alias") ?: return null
+    val backend = str("backend") ?: return null
+    val active = (h["active"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull() ?: return null
+    return HeldKey(alias, backend, str("key_id"), active)
+}
+
+const val HELD_UNVERIFIED = "setup_alias_held_unverified"
+const val HELD_NOT_ACTIVE = "setup_alias_held_not_active"
+const val HELD_WRONG_KIND = "setup_alias_held_wrong_kind"
+
+/**
+ * Null when the held key may be claimed with; else the en key of the line naming the fact that did not
+ * match. [chosen] is the custody the mint asked for: `pkcs11` (a YubiKey) means any key kind other than
+ * `software` or `platform-sealed`; another value must equal the held kind; null (no choice) accepts any.
+ */
+fun heldKeyVerdict(held: HeldKey?, chosen: String?): String? = when {
+    held == null -> HELD_UNVERIFIED
+    !held.active -> HELD_NOT_ACTIVE
+    chosen == null -> null
+    chosen.equals("pkcs11", ignoreCase = true) ->
+        if (held.backend.equals("software", true) || held.backend.equals("platform-sealed", true)) HELD_WRONG_KIND else null
+    held.backend.equals(chosen, ignoreCase = true) -> null
+    else -> HELD_WRONG_KIND
+}
+
+/**
+ * The bands POST /v1/self/age takes on edition 2: exactly these strings, and anything else is a 400
+ * (server preview). The wizard's two-way choice sends `minor` or `adult`, both in the set. A GET of the
+ * age is never what the app draws "you told us" from: reading back may give unknown for an adult, or
+ * under_13 for a minor, or unknown once expired.
+ */
+object AgeBandWire {
+    val TOKENS: Set<String> = setOf("minor", "under_13", "13_15", "16_17", "adult")
+    fun sendable(token: String?): Boolean = token != null && token in TOKENS
+    fun tokenOf(band: ai.ciris.mobile.shared.models.safety.AgeBand): String =
+        if (band == ai.ciris.mobile.shared.models.safety.AgeBand.MINOR) "minor" else "adult"
 }

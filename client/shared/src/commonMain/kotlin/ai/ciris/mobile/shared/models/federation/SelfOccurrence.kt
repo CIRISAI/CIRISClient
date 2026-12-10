@@ -52,10 +52,7 @@ data class SelfOccurrence(
     val assertedAt: String? = null,
     /**
      * `true` for a device a revocation took out of the self; `false` for an
-     * active one. NULL means the node did not say — it predates 0.5.216, which
-     * added the field. Null is not "active": a node that cannot report
-     * revocations also cannot name or release, and the screen says so rather
-     * than guessing (see [nodeReportsRevocation]).
+     * active one. NULL means the node did not say, and null is not "active".
      */
     val revoked: Boolean? = null,
     /**
@@ -65,16 +62,6 @@ data class SelfOccurrence(
      */
     val label: String? = null,
 )
-
-/**
- * Whether the node that answered this roster reports revocation (0.5.216+).
- *
- * Every 0.5.216 row carries `revoked`; an older node's rows carry none. Null
- * when the roster is empty, because an empty roster says nothing about the
- * node's version.
- */
-fun nodeReportsRevocation(rows: List<SelfOccurrence>): Boolean? =
-    if (rows.isEmpty()) null else rows.all { it.revoked != null }
 
 /** Response of `GET /v1/self/occurrences?identity_key_id=…` — the device roster. */
 @Serializable

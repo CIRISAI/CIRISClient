@@ -1,0 +1,1068 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-065",
+ "surface": "moderation",
+ "registry_draft": 5,
+ "sum_of_part_states": 12852,
+ "distinct_states": null,
+ "parts": {
+  "ladder": 12600,
+  "report": 252
+ },
+ "crossings": [],
+ "context": [],
+ "locals": {
+  "group_key": {
+   "type": "text",
+   "lives_while": null
+  },
+  "selection": {
+   "type": "text",
+   "lives_while": null
+  },
+  "delegation_id": {
+   "type": "text",
+   "lives_while": null
+  },
+  "duty": {
+   "type": "enum",
+   "values": [
+    "moderate",
+    "takedown",
+    "review"
+   ],
+   "lives_while": null
+  },
+  "filed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "flagged": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "failed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "rung": {
+   "type": "enum",
+   "values": [
+    "quarantine",
+    "descend",
+    "deadmit",
+    "refuse_writes"
+   ],
+   "lives_while": null
+  },
+  "delegation_pick": {
+   "type": "enum",
+   "values": [
+    "none",
+    "picked"
+   ],
+   "lives_while": "delegations = ok and delegations.kind = returned"
+  },
+  "preview_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "unreadable"
+   ],
+   "lives_while": "dry_run = none"
+  },
+  "commit_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "committed",
+    "refused",
+    "failed"
+   ],
+   "lives_while": "dry_run = taken"
+  }
+ },
+ "reads": {
+  "verdict": {
+   "of": [
+    "group_key"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "verdict",
+      "not_mounted"
+     ]
+    },
+    "candidate": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "verdict.kind = verdict or not verdict.candidate"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/safety/named-moderator/{}"
+   }
+  },
+  "catalogue": {
+   "of": [],
+   "carries": {
+    "known": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/operations"
+   }
+  },
+  "held_rows": {
+   "of": [
+    "selection"
+   ],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/admin/preview"
+   }
+  },
+  "delegations": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "returned",
+      "not_returned",
+      "none_usable"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/admin/self"
+   }
+  }
+ },
+ "previews": {
+  "dry_run": {
+   "covers": [
+    "selection"
+   ],
+   "lives_while": null
+  }
+ },
+ "defs": {
+  "held": "dry_run = taken"
+ },
+ "writes": {
+  "file_report": {
+   "family": "moderation:{allegation_type}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "group_key",
+    "duty"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "file",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_moderation_file"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": null,
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/safety/moderation"
+   }
+  },
+  "flag_subject": {
+   "family": "content_class:{class}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "group_key"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "flag_send",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_moderation_flag_send"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": null,
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/safety/flag"
+   }
+  },
+  "quarantine": {
+   "family": "quarantine:{state}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "selection"
+   ],
+   "adds": [
+    "delegation_id"
+   ],
+   "previewed_by": "dry_run",
+   "preview_covers": [
+    "selection"
+   ],
+   "senders": [
+    {
+     "id": "quarantine_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_moderation_quarantine_sheet",
+      "fact_1": "sheet_moderation_quarantine_sheet__fact_1",
+      "fact_2": "sheet_moderation_quarantine_sheet__fact_2",
+      "fact_3": "sheet_moderation_quarantine_sheet__fact_3",
+      "note": "sheet_moderation_quarantine_sheet__note",
+      "confirm": "sheet_moderation_quarantine_sheet__confirm",
+      "cancel": "sheet_moderation_quarantine_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held and rung = quarantine",
+     "opened_by": [
+      {
+       "id": "review_quarantine",
+       "present": "held and rung = quarantine",
+       "enabled": "delegation_id != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_moderation_review_quarantine"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/admin/quarantine"
+   }
+  },
+  "descend": {
+   "family": "slashing:{outcome}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "selection"
+   ],
+   "adds": [
+    "delegation_id"
+   ],
+   "previewed_by": "dry_run",
+   "preview_covers": [
+    "selection"
+   ],
+   "senders": [
+    {
+     "id": "descend_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_moderation_descend_sheet",
+      "fact_1": "sheet_moderation_descend_sheet__fact_1",
+      "fact_2": "sheet_moderation_descend_sheet__fact_2",
+      "fact_3": "sheet_moderation_descend_sheet__fact_3",
+      "note": "sheet_moderation_descend_sheet__note",
+      "confirm": "sheet_moderation_descend_sheet__confirm",
+      "cancel": "sheet_moderation_descend_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held and rung = descend",
+     "opened_by": [
+      {
+       "id": "review_descend",
+       "present": "held and rung = descend",
+       "enabled": "delegation_id != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_moderation_review_descend"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/admin/descend"
+   }
+  },
+  "deadmit": {
+   "family": "revocation:{entity_type}:{reason}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "selection"
+   ],
+   "adds": [
+    "delegation_id"
+   ],
+   "previewed_by": "dry_run",
+   "preview_covers": [
+    "selection"
+   ],
+   "senders": [
+    {
+     "id": "deadmit_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_moderation_deadmit_sheet",
+      "fact_1": "sheet_moderation_deadmit_sheet__fact_1",
+      "fact_2": "sheet_moderation_deadmit_sheet__fact_2",
+      "fact_3": "sheet_moderation_deadmit_sheet__fact_3",
+      "note": "sheet_moderation_deadmit_sheet__note",
+      "confirm": "sheet_moderation_deadmit_sheet__confirm",
+      "cancel": "sheet_moderation_deadmit_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held and rung = deadmit",
+     "opened_by": [
+      {
+       "id": "review_deadmit",
+       "present": "held and rung = deadmit",
+       "enabled": "delegation_id != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_moderation_review_deadmit"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/admin/deadmit"
+   }
+  },
+  "refuse_writes": {
+   "family": "revocation:{entity_type}:{reason}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "selection"
+   ],
+   "adds": [
+    "delegation_id"
+   ],
+   "previewed_by": "dry_run",
+   "preview_covers": [
+    "selection"
+   ],
+   "senders": [
+    {
+     "id": "refuse_writes_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_moderation_refuse_writes_sheet",
+      "fact_1": "sheet_moderation_refuse_writes_sheet__fact_1",
+      "fact_2": "sheet_moderation_refuse_writes_sheet__fact_2",
+      "fact_3": "sheet_moderation_refuse_writes_sheet__fact_3",
+      "note": "sheet_moderation_refuse_writes_sheet__note",
+      "confirm": "sheet_moderation_refuse_writes_sheet__confirm",
+      "cancel": "sheet_moderation_refuse_writes_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held and rung = refuse_writes",
+     "opened_by": [
+      {
+       "id": "review_refuse_writes",
+       "present": "held and rung = refuse_writes",
+       "enabled": "delegation_id != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_moderation_review_refuse_writes"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/admin/refuse-writes"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_moderation_screen"
+   }
+  },
+  {
+   "id": "moderator",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "verdict"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_moderation_moderator",
+    "idle": "state_moderation_moderator__idle",
+    "loading": "state_moderation_moderator__loading",
+    "error": "state_moderation_moderator__error",
+    "not_on_this_node": "state_moderation_moderator__not_on_this_node",
+    "populated": "state_moderation_moderator__populated"
+   },
+   "states": {
+    "idle": "verdict = idle",
+    "loading": "verdict = pending",
+    "error": "verdict = failed",
+    "not_on_this_node": "verdict = ok and verdict.kind = not_mounted",
+    "populated": "verdict = ok and verdict.kind = verdict"
+   }
+  },
+  {
+   "id": "verdict_word",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verdict"
+   },
+   "per": null,
+   "present": "verdict = ok and verdict.kind = verdict",
+   "tags": {
+    "root": "txt_moderation_verdict_word"
+   }
+  },
+  {
+   "id": "fails_secure",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verdict"
+   },
+   "per": null,
+   "present": "verdict = ok and verdict.kind = verdict",
+   "tags": {
+    "root": "txt_moderation_fails_secure"
+   }
+  },
+  {
+   "id": "candidate",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verdict"
+   },
+   "per": null,
+   "present": "verdict = ok and verdict.candidate",
+   "tags": {
+    "root": "txt_moderation_candidate"
+   }
+  },
+  {
+   "id": "community",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "group_key"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_community"
+   }
+  },
+  {
+   "id": "allegation",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_allegation"
+   }
+  },
+  {
+   "id": "targets",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_targets"
+   }
+  },
+  {
+   "id": "note",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_note"
+   }
+  },
+  {
+   "id": "duty",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "duty"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_moderation_duty.review"
+   }
+  },
+  {
+   "id": "filed_id",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "filed",
+   "tags": {
+    "root": "txt_moderation_filed_id"
+   }
+  },
+  {
+   "id": "message",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "filed",
+   "tags": {
+    "root": "txt_moderation_message"
+   }
+  },
+  {
+   "id": "error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "failed",
+   "tags": {
+    "root": "txt_moderation_error"
+   }
+  },
+  {
+   "id": "flag",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_moderation_flag"
+   }
+  },
+  {
+   "id": "flag_subject",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_flag_subject"
+   }
+  },
+  {
+   "id": "flag_id",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "flagged",
+   "tags": {
+    "root": "txt_moderation_flag_id"
+   }
+  },
+  {
+   "id": "takedown_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_moderation_takedown_unavailable"
+   }
+  },
+  {
+   "id": "ladder",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_moderation_ladder"
+   }
+  },
+  {
+   "id": "catalogue_line",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "catalogue"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_moderation_catalogue_line",
+    "idle": "state_moderation_catalogue_line__idle",
+    "loading": "state_moderation_catalogue_line__loading",
+    "error": "state_moderation_catalogue_line__error",
+    "populated": "state_moderation_catalogue_line__populated"
+   },
+   "states": {
+    "idle": "catalogue = idle",
+    "loading": "catalogue = pending",
+    "error": "catalogue = failed",
+    "populated": "catalogue = ok"
+   }
+  },
+  {
+   "id": "held_rows_line",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "held_rows"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_moderation_held_rows_line",
+    "idle": "state_moderation_held_rows_line__idle",
+    "loading": "state_moderation_held_rows_line__loading",
+    "error": "state_moderation_held_rows_line__error",
+    "populated": "state_moderation_held_rows_line__populated"
+   },
+   "states": {
+    "idle": "held_rows = idle",
+    "loading": "held_rows = pending",
+    "error": "held_rows = failed",
+    "populated": "held_rows = ok"
+   }
+  },
+  {
+   "id": "delegations_line",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "delegations"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_moderation_delegations_line",
+    "idle": "state_moderation_delegations_line__idle",
+    "loading": "state_moderation_delegations_line__loading",
+    "error": "state_moderation_delegations_line__error",
+    "not_on_this_node": "state_moderation_delegations_line__not_on_this_node",
+    "empty": "state_moderation_delegations_line__empty",
+    "populated": "state_moderation_delegations_line__populated"
+   },
+   "states": {
+    "idle": "delegations = idle",
+    "loading": "delegations = pending",
+    "error": "delegations = failed",
+    "not_on_this_node": "delegations = ok and delegations.kind = not_returned",
+    "empty": "delegations = ok and delegations.kind = none_usable",
+    "populated": "delegations = ok and delegations.kind = returned"
+   }
+  },
+  {
+   "id": "delegation_chip",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "delegation_pick"
+   },
+   "per": null,
+   "present": "delegations = ok and delegations.kind = returned",
+   "tags": {
+    "root": "opt_moderation_delegation_chip.picked"
+   }
+  },
+  {
+   "id": "rung",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "rung"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_moderation_rung.refuse_writes"
+   }
+  },
+  {
+   "id": "scope_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_moderation_scope_line"
+   }
+  },
+  {
+   "id": "reaches_substrate",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_moderation_reaches_substrate"
+   }
+  },
+  {
+   "id": "irreversible_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "rung = descend",
+   "tags": {
+    "root": "txt_moderation_irreversible_note"
+   }
+  },
+  {
+   "id": "attesting_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "selection"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_attesting_key"
+   }
+  },
+  {
+   "id": "attesting_keys",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "selection"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_attesting_keys"
+   }
+  },
+  {
+   "id": "attestation_type",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "selection"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_attestation_type"
+   }
+  },
+  {
+   "id": "dimension_prefix",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "selection"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_dimension_prefix"
+   }
+  },
+  {
+   "id": "selection_after",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "selection"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_selection_after"
+   }
+  },
+  {
+   "id": "delegation_id",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "delegation_id"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_delegation_id"
+   }
+  },
+  {
+   "id": "reason",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_reason"
+   }
+  },
+  {
+   "id": "ladder_community",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_ladder_community"
+   }
+  },
+  {
+   "id": "quorum_ids",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_quorum_ids"
+   }
+  },
+  {
+   "id": "revoked_after",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_revoked_after"
+   }
+  },
+  {
+   "id": "descend_ack",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_moderation_descend_ack"
+   }
+  },
+  {
+   "id": "preview_none",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "dry_run = none and preview_result = none",
+   "tags": {
+    "root": "txt_moderation_preview_none"
+   }
+  },
+  {
+   "id": "preview_unreadable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "preview_result = unreadable",
+   "tags": {
+    "root": "txt_moderation_preview_unreadable"
+   }
+  },
+  {
+   "id": "preview_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "preview_result = refused",
+   "tags": {
+    "root": "txt_moderation_preview_refusal"
+   }
+  },
+  {
+   "id": "preview_block",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "card_moderation_preview_block"
+   }
+  },
+  {
+   "id": "preview_counts",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "preview": "dry_run"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "txt_moderation_preview_counts"
+   }
+  },
+  {
+   "id": "preview_hash",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "preview": "dry_run"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "txt_moderation_preview_hash"
+   }
+  },
+  {
+   "id": "preview_empty",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "preview": "dry_run"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "txt_moderation_preview_empty"
+   }
+  },
+  {
+   "id": "no_preview_no_commit",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "dry_run = none",
+   "tags": {
+    "root": "txt_moderation_no_preview_no_commit"
+   }
+  },
+  {
+   "id": "commit_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "commit_result = refused",
+   "tags": {
+    "root": "txt_moderation_commit_refusal"
+   }
+  },
+  {
+   "id": "commit_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "commit_result = failed",
+   "tags": {
+    "root": "txt_moderation_commit_error"
+   }
+  },
+  {
+   "id": "result_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "commit_result = committed",
+   "tags": {
+    "root": "txt_moderation_result_line"
+   }
+  },
+  {
+   "id": "reaches",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "sheet != none",
+   "tags": {
+    "root": "txt_moderation_reaches"
+   }
+  },
+  {
+   "id": "not_reached",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "sheet != none",
+   "tags": {
+    "root": "txt_moderation_not_reached"
+   }
+  },
+  {
+   "id": "undone",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "sheet != none",
+   "tags": {
+    "root": "txt_moderation_undone"
+   }
+  },
+  {
+   "id": "irreversible",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "sheet = descend_sheet",
+   "tags": {
+    "root": "txt_moderation_irreversible"
+   }
+  },
+  {
+   "id": "limits_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "sheet != none and catalogue = ok and not catalogue.known",
+   "tags": {
+    "root": "txt_moderation_limits_unavailable"
+   }
+  },
+  {
+   "id": "scope_keys_count",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_moderation_scope_keys_count"
+   }
+  }
+ ]
+}

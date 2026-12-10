@@ -168,10 +168,15 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
                 // A lapsed, withdrawn or already-answered invitation is gone:
                 // re-read so the row the person just tried no longer offers itself.
                 reload(epoch)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
                 PlatformLogger.w(TAG, "[answer] failed: ${e.message}")
                 _refusal.value = NodeRefusal(null, e.message, 0)
+                // No answer: the answer may have gone out, so the inbox is read again and the row
+                // stops offering Accept if it did.
+                reload(epoch)
             } finally {
                 if (epoch == sessionEpoch) _busy.value = false
             }

@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.drive.ByteState
 import ai.ciris.mobile.shared.models.drive.DriveEntry
 import ai.ciris.mobile.shared.models.drive.DriveListing
+import ai.ciris.mobile.shared.models.drive.FileDetails
 import ai.ciris.mobile.shared.models.drive.FileWrite
 import ai.ciris.mobile.shared.models.drive.DigestCheck
 import ai.ciris.mobile.shared.models.drive.FileWritten
@@ -37,6 +38,10 @@ private class FakeDrive(
     var openError: Exception? = null,
     var written: FileWritten = FileWritten("att-new", addressed = true, cohort = "self", room = "self", tier = "Self", crossed = true),
     var notes: MutableList<Note> = mutableListOf(),
+    /** What `GET /v1/notes` and `POST /v1/notes` throw; null answers. A deferred holds the read until the test lets go. */
+    var notesError: Exception? = null,
+    var noteWriteError: Exception? = null,
+    var notesGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     /** The node's answer to `GET /v1/files/{id}`, as 0.5.217 sends it (with `content_digest`); null answers "hello" undigested. */
     var fileJson: String? = null,
     /** `GET /v1/media/policy`: the node's table, or the refusal an older node gives (404, no id). */
@@ -44,6 +49,37 @@ private class FakeDrive(
     var policyError: Exception? = NodeRefusal(null, null, 404),
 ) : DriveApi {
     val writes = mutableListOf<FileWrite>()
+    /** What withdraw answers: null is success. */
+    var actError: Exception? = null
+    override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) { actError?.let { throw it } }
+
+    /** `GET /v1/files/{id}/meta`: what it throws (null answers), every id asked, and a gate that holds the read open. */
+    var metaError: Exception? = null
+    val metaAsks = mutableListOf<String>()
+    var metaGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun readFileMeta(attestationId: String): FileDetails {
+        metaAsks += attestationId
+        metaGate?.await()
+        metaError?.let { throw it }
+        return FileDetails(attestationId, size = 5, format = "text/plain", sha256 = "2cf2", status = "live", assertedAt = "2026-12-05T10:00:00Z", unopenedReason = null)
+    }
+
+    /** `PUT` and `DELETE /v1/notes/{id}`: what each throws (null answers), and what was sent. */
+    var noteEditError: Exception? = null
+    var noteDeleteError: Exception? = null
+    val noteEdits = mutableListOf<Pair<String, String>>()
+    val noteDeletes = mutableListOf<String>()
+    override suspend fun editNote(attestationId: String, body: String) {
+        noteEdits += attestationId to body
+        noteEditError?.let { throw it }
+        val i = notes.indexOfFirst { it.attestationId == attestationId }
+        if (i >= 0) notes[i] = notes[i].copy(body = body)
+    }
+    override suspend fun deleteNote(attestationId: String) {
+        noteDeletes += attestationId
+        noteDeleteError?.let { throw it }
+        notes.removeAll { it.attestationId == attestationId }
+    }
     val noteWrites = mutableListOf<String>()
     var driveReads = 0
     val driveAsks = mutableListOf<Pair<String?, String?>>()
@@ -77,6 +113,8 @@ private class FakeDrive(
     /** Sizes and declared types of every streamed upload, in order. */
     val streamed = mutableListOf<Pair<Long, String>>()
     var streamError: Exception? = null
+    /** Report the whole body as sent (the 0.6 one-request case). */
+    var reportAll = false
     /** Holds a streamed upload open until completed, so a test can stop it mid-way. */
     var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun writeFileStreamed(
@@ -87,16 +125,23 @@ private class FakeDrive(
         onProgress: (Long, Long) -> Unit,
     ): FileWritten {
         streamed += file.sizeBytes to mediaType
-        onProgress(file.sizeBytes / 2, file.sizeBytes)
+        onProgress(if (reportAll) file.sizeBytes else file.sizeBytes / 2, file.sizeBytes)
         hold?.await()
         streamError?.let { throw it }
         return written
     }
-    override suspend fun readNotes(): NoteListing = NoteListing("self", notes.toList())
-    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): ai.ciris.mobile.shared.models.drive.FileCustody =
+    var noteReads = 0
+    override suspend fun readNotes(): NoteListing {
+        noteReads++
+        notesGate?.await()
+        notesError?.let { throw it }
+        return NoteListing("self", notes.toList())
+    }
+    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): ai.ciris.mobile.shared.models.drive.CustodyAnswer =
         throw NodeRefusal(null, null, 404) // a released node: the route is not mounted
     override suspend fun writeNote(body: String) {
         noteWrites += body
+        noteWriteError?.let { throw it }
         notes += Note("n${notes.size}", "2026-09-24T00:00:00Z", "me", body, "open") // the notes wire says open, not here
     }
 }
@@ -181,6 +226,135 @@ class FilesViewModelTest {
     }
 
     @Test
+    fun aWithdrawWithNoAnswerOrA5xxIsNotKnownAndTheListIsReadAgain() {
+        for (err in listOf<Exception>(RuntimeException("connection reset"), NodeRefusal("chat.write_failed", "x", 502), NodeRefusal(null, null, 503))) {
+            val drive = FakeDrive().apply { actError = err }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            val e = entry("a", "me", cohort = "self")
+            vm.withdrawFile(e)
+            assertIs<FileActState.Unknown>(vm.act.value, "withdraw: $err")
+            assertEquals(1, drive.driveReads, "the list is read again")
+        }
+    }
+
+    // csd-case: CSD-007 meta=ok
+    @Test
+    fun openingAReceiptReadsThatFilesDetailsAndClosingLetsThemGo() {
+        val drive = FakeDrive()
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        assertEquals(FileDetailsState.Closed, vm.details.value, "nothing is asked until a receipt opens")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = gate
+        vm.openDetails("att-1")
+        assertEquals(FileDetailsState.Loading("att-1"), vm.details.value, "a read in flight is loading")
+        gate.complete(Unit)
+        val shown = assertIs<FileDetailsState.Shown>(vm.details.value).details
+        assertEquals("att-1", shown.attestationId)
+        assertEquals(5L, shown.size)
+        assertTrue(shown.live)
+        assertEquals(listOf("att-1"), drive.metaAsks)
+        vm.closeDetails()
+        assertEquals(FileDetailsState.Closed, vm.details.value)
+    }
+
+    // csd-case: CSD-007 meta=ok
+    @Test
+    fun aRefusedDetailsReadIsARefusalByItsIdWithNoRetry() {
+        val drive = FakeDrive().apply { metaError = NodeRefusal("files.not_found", "gone", 404) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.openDetails("att-1")
+        assertEquals("files.not_found", assertIs<FileDetailsState.Refused>(vm.details.value).refusal.reasonId)
+        vm.retryDetails()
+        assertEquals(listOf("att-1"), drive.metaAsks, "the retry belongs to a read that failed, not to a refusal")
+    }
+
+    // csd-case: CSD-007 meta=failed
+    @Test
+    fun aDetailsReadWithNoAnswerOrNoReasonIdFailedAndItsRetryAsksAgain() {
+        for (err in listOf<Exception>(RuntimeException("connection reset"), NodeRefusal(null, null, 404), NodeRefusal(null, null, 503))) {
+            val drive = FakeDrive().apply { metaError = err }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            vm.openDetails("att-1")
+            assertEquals(FileDetailsState.Failed("att-1"), vm.details.value, "$err: never a refusal, never details")
+            drive.metaError = null
+            vm.retryDetails()
+            assertIs<FileDetailsState.Shown>(vm.details.value, "$err: the retry asks again")
+            assertEquals(listOf("att-1", "att-1"), drive.metaAsks)
+        }
+    }
+
+    @Test
+    fun anAnswerForAReceiptThatHasClosedOrMovedOnIsNotDrawn() {
+        val drive = FakeDrive()
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = gate
+        vm.openDetails("att-1")
+        vm.closeDetails()
+        gate.complete(Unit)
+        assertEquals(FileDetailsState.Closed, vm.details.value, "the receipt closed while the read was out")
+
+        val second = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = second
+        vm.openDetails("att-1")
+        drive.metaGate = null
+        vm.openDetails("att-2")
+        second.complete(Unit)
+        assertEquals("att-2", assertIs<FileDetailsState.Shown>(vm.details.value).details.attestationId, "one file's details are never drawn under another's receipt")
+    }
+
+    @Test
+    fun aWithdrawRefusedByNameStaysARefusalAndDoesNotReadTheList() {
+        val drive = FakeDrive().apply { actError = NodeRefusal("files.not_yours", "no", 403) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.withdrawFile(entry("a", "me", cohort = "self"))
+        assertEquals("files.not_yours", assertIs<FileActState.Refused>(vm.act.value).refusal.reasonId)
+        assertEquals(0, drive.driveReads)
+    }
+
+    @Test
+    fun anAddWithNoAnswerOr5xxIsNotKnownAndTheListIsReadAgain() {
+        for (err in listOf<Exception>(RuntimeException("reset"), NodeRefusal("x.y", "boom", 500))) {
+            val drive = FakeDrive().apply { streamError = err }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            vm.addStream(stream(10))
+            assertIs<AddState.Unknown>(vm.add.value, "$err")
+            assertEquals(1, drive.driveReads)
+        }
+    }
+
+    @Test
+    fun anAddRefusedAfterItsRowWasAdmittedSaysRecordedWithoutBytes() {
+        for ((id, status) in listOf("files.bytes_not_kept" to 500, "files.blob_plane_failed" to 503)) {
+            val drive = FakeDrive().apply { streamError = NodeRefusal(id, "x", status) }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            vm.addStream(stream(10))
+            assertEquals(id, assertIs<AddState.RecordedNoBytes>(vm.add.value).reasonId)
+            assertEquals(1, drive.driveReads, "the list is read again: the row stands")
+        }
+    }
+
+    @Test
+    fun stopAfterTheLastByteSaysWhatRemainsAndReadsTheListAgain() {
+        val drive = FakeDrive().apply { hold = kotlinx.coroutines.CompletableDeferred(); reportAll = true }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.addStream(stream(1000))
+        vm.cancelAdd()
+        drive.hold!!.complete(Unit)
+        assertIs<AddState.StoppedRemains>(vm.add.value)
+        assertEquals(1, drive.driveReads)
+    }
+
+    @Test
+    fun theFileWithdrawSentenceFollowsTheEffectAndNeverSaysDestroyed() {
+        val key = ai.ciris.mobile.shared.models.chat.WithdrawEffect.Companion::fileSentenceKey
+        fun eff(f: String) = ai.ciris.mobile.shared.models.chat.WithdrawEffect(file = f)
+        assertEquals("mobile.files_act_withdrawn", key(null))
+        assertEquals("mobile.files_act_withdrawn_bytes_removed", key(eff("bytes_removed_except_signer")))
+        assertEquals("mobile.files_act_withdrawn_unknown", key(eff("something_new")))
+    }
+
+    @Test
     fun anUploadShowsProgressAndCanBeStopped() {
         val drive = FakeDrive().apply { hold = kotlinx.coroutines.CompletableDeferred() }
         val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
@@ -208,10 +382,13 @@ class FilesViewModelTest {
         assertEquals(FilesState.Empty, vm.state.value)
     }
 
+    // csd-case: CSD-007 drive=failed
+    // csd-case: CSD-007 drive=ok
     @Test
-    fun aNodeWithoutTheRouteIsTooOldAndARefusalIsARefusal() {
-        val old = FilesViewModel(FakeDrive(listingError = NodeRefusal(null, null, 404)), FilesCohort.SELF).also { made += it }.also { it.refresh() }
-        assertEquals(FilesState.NodeTooOld, old.state.value)
+    fun aBare404IsAReadThatFailedAndARefusalIsARefusal() {
+        // Every node serves the listing, so a 404 with no reason id is a read that failed: never a kind of node, never "no files".
+        val bare = FilesViewModel(FakeDrive(listingError = NodeRefusal(null, null, 404)), FilesCohort.SELF).also { made += it }.also { it.refresh() }
+        assertIs<FilesState.Failed>(bare.state.value)
 
         val refused = FilesViewModel(
             FakeDrive(listingError = NodeRefusal("drive.owner_session_required", "sign in", 403)),
@@ -240,6 +417,22 @@ class FilesViewModelTest {
         val tooLarge = assertIs<OpenState.TooLarge>(vm.open.value)
         assertEquals("big", tooLarge.entry.attestationId)
         assertEquals(413, tooLarge.refusal.statusCode)
+    }
+
+    /** 0.6: a key not held yet, and (server 0.6.4) a large file's parts still arriving, are the same named wait. */
+    @Test
+    fun onEdition2TheKeyAndThePartsWaitsAreNamedWaitsAndCheckAgainOpens() {
+        for ((id, arriving) in listOf("files.key_not_held" to false, "files.chunks_pending" to true, "blob_no_candidate_holder" to true)) {
+            val drive = FakeDrive(openError = NodeRefusal(id, "wait", 409))
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            val row = entry("k", "self", cohort = "self")
+            vm.openFile(row)
+            val waiting = assertIs<OpenState.AwaitingKey>(vm.open.value, "$id is a wait, never 'couldn't open'")
+            assertEquals(arriving, waiting.arriving, id)
+            drive.openError = null
+            vm.openFile(waiting.entry)
+            assertIs<OpenState.Opened>(vm.open.value, "$id: asked again, it opens")
+        }
     }
 
     @Test
@@ -322,11 +515,12 @@ class FilesViewModelTest {
 
     @Test
     fun theNodesOwnCapGatesAnUploadInsteadOfTheConstant() {
-        // The write door refuses over `whole_read_max_bytes` (src/drive.rs:728); `inline_max_bytes` is a storage fact.
-        val drive = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 64L * 1024 * 1024))
+        // Server 0.6.4: a room takes up to `room_file_max_bytes` (413 `chat.file_too_large_inline` over it);
+        // `inline_max_bytes` is the one-blob size and `whole_read_max_bytes` the drive's read cap, neither the upload cap.
+        val drive = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 256L * 1024 * 1024, roomFileMaxBytes = 64L * 1024 * 1024))
         val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }.also { it.refresh() }
         vm.addFile(PickedFile("mid.bin", "application/octet-stream", "", 8L * 1024 * 1024))
-        assertIs<AddState.Written>(vm.add.value, "8 MiB is over the compiled-in 1 MiB but under what this node takes whole")
+        assertIs<AddState.Written>(vm.add.value, "8 MiB is over the compiled-in 1 MiB but under what this node's rooms take")
         assertEquals(1, drive.writes.size)
 
         vm.addFile(PickedFile("huge.bin", "application/octet-stream", "", 65L * 1024 * 1024))
@@ -334,10 +528,17 @@ class FilesViewModelTest {
         assertEquals(64L * 1024 * 1024, tooLarge.limitBytes, "the limit said is the node's, not the constant")
         assertEquals(1, drive.writes.size, "refused before upload")
 
-        val narrower = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), wholeReadMaxBytes = 512L * 1024))
+        val narrower = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), roomFileMaxBytes = 512L * 1024))
         val small = FilesViewModel(narrower, FilesCohort.SELF).also { made += it }.also { it.refresh() }
         small.addFile(PickedFile("mid.bin", "application/octet-stream", "", 600L * 1024))
         assertIs<AddState.TooLarge>(small.add.value, "a node that takes less than the constant is obeyed too")
+
+        // A node before 0.6.4 says no `room_file_max_bytes`: its rooms took one blob, so 1 MiB stays the cap
+        // however large its whole-read cap is.
+        val older = FakeDrive(policy = MediaPolicy(tierA = emptyMap(), inlineMaxBytes = 1L * 1024 * 1024, wholeReadMaxBytes = 256L * 1024 * 1024))
+        val old = FilesViewModel(older, FilesCohort.SELF).also { made += it }.also { it.refresh() }
+        old.addFile(PickedFile("mid.bin", "application/octet-stream", "", 2L * 1024 * 1024))
+        assertEquals(1L * 1024 * 1024, assertIs<AddState.TooLarge>(old.add.value).limitBytes)
     }
 
     @Test
@@ -503,6 +704,99 @@ class NotesViewModelTest {
         assertTrue(drive.noteWrites.isEmpty())
     }
 
+    // csd-case: CSD-008 save=done
+    @Test
+    fun aSavedNoteBlanksTheDraftAndTheListRereads() {
+        val drive = FakeDrive()
+        val vm = NotesViewModel(drive).also { made += it }.also { it.refresh() }
+        var draft = "buy milk"
+        val reads = drive.noteReads
+        assertTrue(vm.write(draft) { draft = "" })
+        assertEquals("", draft, "the draft is blanked once the node says the note was saved")
+        assertEquals(NoteWrite.None, vm.writeResult.value)
+        assertEquals(reads + 1, drive.noteReads)
+        assertIs<NotesState.Listed>(vm.state.value)
+    }
+
+    // csd-case: CSD-008 save=refused
+    // csd-case: CSD-008 save_result=refused
+    // csd-case: CSD-008 save_result=refused:community.malformed
+    // csd-case: CSD-008 save_result=refused:community.delegate_may_not_author
+    // csd-case: CSD-008 save_result=refused:community.author_signer_unavailable
+    // csd-case: CSD-008 save_result=refused:drive.delegated_session
+    // csd-case: CSD-008 save_result=refused:chat.room_keys_unavailable
+    // csd-case: CSD-008 save_result=refused:notes.empty_body
+    // csd-case: CSD-008 save_result=refused:notes.author_signer_unavailable
+    @Test
+    fun aRefusedSaveKeepsTheDraftAndShowsTheNodesReasonByItsId() {
+        // Every id the card lists, from the wheel held and from the next: each is a refusal
+        // carried by its id, with the draft kept and nothing read again.
+        for (id in listOf(
+            "community.malformed", "community.delegate_may_not_author", "community.author_signer_unavailable",
+            "drive.delegated_session", "chat.room_keys_unavailable", "notes.empty_body", "notes.author_signer_unavailable",
+        )) {
+            val drive = FakeDrive(noteWriteError = NodeRefusal(id, "the node's own English", 403))
+            val vm = NotesViewModel(drive).also { made += it }.also { it.refresh() }
+            var draft = "buy milk"
+            val reads = drive.noteReads
+            assertTrue(vm.write(draft) { draft = "" })
+            assertEquals("buy milk", draft, "$id: a refused save leaves what the person typed")
+            val refused = assertIs<NoteWrite.Refused>(vm.writeResult.value)
+            assertEquals(id, refused.refusal.reasonId, "the reason is carried by its id")
+            assertEquals(reads, drive.noteReads, "$id: a refusal changed nothing, so nothing is read again")
+            vm.clearWriteResult()
+            assertEquals(NoteWrite.None, vm.writeResult.value)
+        }
+    }
+
+    // csd-case: CSD-008 save=failed
+    // csd-case: CSD-008 save_result=failed
+    @Test
+    fun aSaveWithNoAnswerKeepsTheDraftIsNeverARefusalAndTheListIsReadAgain() {
+        for (err in listOf(IllegalStateException("connection reset"), NodeRefusal(null, null, 502), NodeRefusal(null, null, 404))) {
+            val drive = FakeDrive(noteWriteError = err)
+            val vm = NotesViewModel(drive).also { made += it }.also { it.refresh() }
+            var draft = "buy milk"
+            val reads = drive.noteReads
+            assertTrue(vm.write(draft) { draft = "" })
+            assertEquals("buy milk", draft, "$err: the draft stays")
+            assertEquals(NoteWrite.NotKnown, vm.writeResult.value, "$err: no answer is never drawn as a refusal")
+            assertEquals(reads + 1, drive.noteReads, "$err: the note may have been saved, so the list is read again")
+        }
+    }
+
+    // csd-case: CSD-008 notes=failed
+    @Test
+    fun aBare404OnTheNotesIsAReadThatFailedNeverEmpty() {
+        for (err in listOf(NodeRefusal(null, null, 404), IllegalStateException("connection reset"))) {
+            val vm = NotesViewModel(FakeDrive(notesError = err)).also { made += it }.also { it.refresh() }
+            assertIs<NotesState.Failed>(vm.state.value, "$err")
+        }
+    }
+
+    // csd-case: CSD-008 notes=ok
+    @Test
+    fun aRefusedNotesReadIsARefusalByItsId() {
+        val vm = NotesViewModel(FakeDrive(notesError = NodeRefusal("notes.owner_session_required", "sign in", 403)))
+            .also { made += it }.also { it.refresh() }
+        assertEquals("notes.owner_session_required", assertIs<NotesState.Refused>(vm.state.value).refusal.reasonId)
+    }
+
+    @Test
+    fun aReadInFlightIsLoadingNeverTheOldAnswer() {
+        // Refresh used to leave the last answer up: an empty list stayed "No notes yet" while the node was still being asked.
+        val drive = FakeDrive()
+        val vm = NotesViewModel(drive).also { made += it }.also { it.refresh() }
+        assertEquals(NotesState.Empty, vm.state.value)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.notesGate = gate
+        vm.refresh()
+        assertEquals(NotesState.Loading, vm.state.value, "a read in flight is loading, never empty")
+        gate.complete(Unit)
+        assertEquals(NotesState.Empty, vm.state.value)
+    }
+
+    // csd-case: CSD-008 notes=ok
     @Test
     fun aNoteIsWrittenTrimmedAndTheListRereads() {
         val drive = FakeDrive()
@@ -513,5 +807,171 @@ class NotesViewModelTest {
         val note = assertIs<NotesState.Listed>(vm.state.value).notes.single()
         assertEquals("buy milk", note.body)
         assertEquals(ByteState.HERE, note.byteState, "a note the node calls open must render its body")
+    }
+
+    /** A note the person wrote, as the node lists it: `viewer_ops` carries supersede and withdraw. */
+    private fun mine(id: String = "n0", body: String = "buy milk") =
+        Note(id, "2026-12-05T00:00:00Z", "me", body, "open", viewerOps = listOf("supersede", "withdraw", "recant"))
+
+    private fun notesVm(drive: FakeDrive) = NotesViewModel(drive).also { made += it }.also { it.refresh() }
+
+    @Test
+    fun editAndDeleteAreOnlyForANoteTheNodeSaysTheViewerMayChange() {
+        // `viewer_ops` empty: not the author, not live, or not their own session. Nothing opens and nothing is sent.
+        val theirs = Note("n9", "2026-12-05T00:00:00Z", "them", "hello", "open")
+        val drive = FakeDrive(notes = mutableListOf(theirs))
+        val vm = notesVm(drive)
+        assertFalse(theirs.canEdit)
+        assertFalse(theirs.canDelete)
+        assertFalse(vm.startEdit(theirs))
+        assertNull(vm.editing.value)
+        assertFalse(vm.deleteNote(theirs))
+        assertTrue(drive.noteDeletes.isEmpty())
+        assertEquals(NoteDelete.None, vm.deleteResult.value)
+    }
+
+    // csd-case: CSD-008 edit=done
+    @Test
+    fun aSavedEditSendsTheNewWordsClosesTheEditAndTheListRereads() {
+        val drive = FakeDrive(notes = mutableListOf(mine()))
+        val vm = notesVm(drive)
+        assertTrue(vm.startEdit(mine()))
+        assertEquals(NoteEditing("n0", "buy milk"), vm.editing.value, "the edit opens on the note's own words")
+        vm.setEditText("  buy oat milk  ")
+        assertTrue(drive.noteEdits.isEmpty(), "typing sends nothing, and neither does opening the confirm")
+        val reads = drive.noteReads
+        assertTrue(vm.saveEdit())
+        assertEquals(listOf("n0" to "buy oat milk"), drive.noteEdits, "the words go trimmed, to the note's id")
+        assertNull(vm.editing.value, "a saved edit closes")
+        assertEquals(NoteEdit.None, vm.editResult.value)
+        assertEquals(reads + 1, drive.noteReads)
+        assertEquals("buy oat milk", assertIs<NotesState.Listed>(vm.state.value).notes.single().body)
+    }
+
+    @Test
+    fun aBlankEditIsNotSentAndCancelSendsNothing() {
+        val drive = FakeDrive(notes = mutableListOf(mine()))
+        val vm = notesVm(drive)
+        vm.startEdit(mine())
+        vm.setEditText("   ")
+        assertFalse(vm.saveEdit())
+        vm.setEditText("something else")
+        vm.cancelEdit()
+        assertNull(vm.editing.value)
+        assertFalse(vm.saveEdit(), "nothing is open to save")
+        assertTrue(drive.noteEdits.isEmpty())
+    }
+
+    // csd-case: CSD-008 edit=refused
+    // csd-case: CSD-008 edit_result=refused
+    // csd-case: CSD-008 edit_result=refused:notes.not_yours
+    // csd-case: CSD-008 edit_result=refused:files.not_found
+    // csd-case: CSD-008 edit_result=refused:chat.not_the_author
+    // csd-case: CSD-008 edit_result=refused:chat.message_not_found
+    // csd-case: CSD-008 edit_result=refused:community.author_signer_unavailable
+    // csd-case: CSD-008 edit_result=refused:notes.not_found
+    // csd-case: CSD-008 edit_result=refused:notes.author_signer_unavailable
+    // csd-case: CSD-008 edit_result=refused:notes.empty_body
+    @Test
+    fun aRefusedEditStaysOpenAsTypedWithTheNodesReasonByItsId() {
+        for (id in listOf(
+            "notes.not_yours", "files.not_found", "chat.not_the_author", "chat.message_not_found",
+            "community.author_signer_unavailable", "notes.not_found", "notes.author_signer_unavailable", "notes.empty_body",
+        )) {
+            val drive = FakeDrive(notes = mutableListOf(mine())).apply { noteEditError = NodeRefusal(id, "the node's own English", 403) }
+            val vm = notesVm(drive)
+            vm.startEdit(mine())
+            vm.setEditText("buy oat milk")
+            val reads = drive.noteReads
+            assertTrue(vm.saveEdit())
+            assertEquals(id, assertIs<NoteEdit.Refused>(vm.editResult.value).refusal.reasonId, "the reason is carried by its id")
+            assertEquals(NoteEditing("n0", "buy oat milk"), vm.editing.value, "$id: the edit stays open as typed")
+            assertEquals(reads, drive.noteReads, "$id: a refusal changed nothing, so nothing is read again")
+            vm.clearEditResult()
+            assertEquals(NoteEdit.None, vm.editResult.value)
+            assertEquals(NoteEditing("n0", "buy oat milk"), vm.editing.value, "closing the line does not close the edit")
+        }
+    }
+
+    // csd-case: CSD-008 edit=failed
+    // csd-case: CSD-008 edit_result=failed
+    @Test
+    fun anEditWithNoAnswerIsNotKnownKeepsTheWordsAndTheListIsReadAgain() {
+        for (err in listOf(IllegalStateException("connection reset"), NodeRefusal(null, null, 502), NodeRefusal(null, null, 404))) {
+            val drive = FakeDrive(notes = mutableListOf(mine())).apply { noteEditError = err }
+            val vm = notesVm(drive)
+            vm.startEdit(mine())
+            vm.setEditText("buy oat milk")
+            val reads = drive.noteReads
+            assertTrue(vm.saveEdit())
+            assertEquals(NoteEdit.NotKnown, vm.editResult.value, "$err: no answer is never drawn as a refusal")
+            assertEquals(NoteEditing("n0", "buy oat milk"), vm.editing.value, "$err: the words typed are kept")
+            assertEquals(reads + 1, drive.noteReads, "$err: the change may have been saved, so the list is read again")
+        }
+    }
+
+    // csd-case: CSD-008 delete=done
+    // csd-case: CSD-008 delete_result=answered
+    @Test
+    fun aDeleteIsOneStepSaysDeletedAndTheListRereads() {
+        val drive = FakeDrive(notes = mutableListOf(mine()))
+        val vm = notesVm(drive)
+        val reads = drive.noteReads
+        assertTrue(vm.deleteNote(mine()))
+        assertEquals(listOf("n0"), drive.noteDeletes)
+        assertEquals(NoteDelete.Deleted, vm.deleteResult.value)
+        assertEquals(reads + 1, drive.noteReads)
+        assertEquals(NotesState.Empty, vm.state.value)
+        vm.clearDeleteResult()
+        assertEquals(NoteDelete.None, vm.deleteResult.value)
+    }
+
+    // csd-case: CSD-008 delete=refused
+    // csd-case: CSD-008 delete_result=refused
+    // csd-case: CSD-008 delete_result=refused:files.not_yours
+    // csd-case: CSD-008 delete_result=refused:files.not_found
+    // csd-case: CSD-008 delete_result=refused:chat.not_the_author
+    // csd-case: CSD-008 delete_result=refused:chat.message_not_found
+    // csd-case: CSD-008 delete_result=refused:community.author_signer_unavailable
+    // csd-case: CSD-008 delete_result=refused:notes.not_found
+    // csd-case: CSD-008 delete_result=refused:notes.not_yours
+    // csd-case: CSD-008 delete_result=refused:notes.author_signer_unavailable
+    @Test
+    fun aRefusedDeleteLeavesTheNoteAndShowsTheNodesReasonByItsId() {
+        for (id in listOf(
+            "files.not_yours", "files.not_found", "chat.not_the_author", "chat.message_not_found",
+            "community.author_signer_unavailable", "notes.not_found", "notes.not_yours", "notes.author_signer_unavailable",
+        )) {
+            val drive = FakeDrive(notes = mutableListOf(mine())).apply { noteDeleteError = NodeRefusal(id, "the node's own English", 403) }
+            val vm = notesVm(drive)
+            val reads = drive.noteReads
+            assertTrue(vm.deleteNote(mine()))
+            assertEquals(id, assertIs<NoteDelete.Refused>(vm.deleteResult.value).refusal.reasonId, "the reason is carried by its id")
+            assertEquals(reads, drive.noteReads, "$id: a refusal changed nothing, so nothing is read again")
+            assertEquals(1, assertIs<NotesState.Listed>(vm.state.value).notes.size, "$id: the note is still listed")
+        }
+    }
+
+    // csd-case: CSD-008 delete=failed
+    // csd-case: CSD-008 delete_result=failed
+    @Test
+    fun aDeleteWithNoAnswerIsNotKnownNeverDeletedAndTheListIsReadAgain() {
+        for (err in listOf(IllegalStateException("connection reset"), NodeRefusal(null, null, 502), NodeRefusal(null, null, 404))) {
+            val drive = FakeDrive(notes = mutableListOf(mine())).apply { noteDeleteError = err }
+            val vm = notesVm(drive)
+            val reads = drive.noteReads
+            assertTrue(vm.deleteNote(mine()))
+            assertEquals(NoteDelete.NotKnown, vm.deleteResult.value, "$err: no answer is neither deleted nor refused")
+            assertEquals(reads + 1, drive.noteReads, "$err: the note may be gone, so the list is read again")
+        }
+    }
+
+    @Test
+    fun deletingTheNoteBeingEditedClosesItsEdit() {
+        val drive = FakeDrive(notes = mutableListOf(mine()))
+        val vm = notesVm(drive)
+        vm.startEdit(mine())
+        assertTrue(vm.deleteNote(mine()))
+        assertNull(vm.editing.value)
     }
 }

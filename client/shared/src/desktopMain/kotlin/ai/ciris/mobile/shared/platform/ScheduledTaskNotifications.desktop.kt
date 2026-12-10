@@ -1,7 +1,12 @@
 package ai.ciris.mobile.shared.platform
 
 import kotlinx.coroutines.*
+import java.awt.Color
+import java.awt.EventQueue
+import java.awt.Image
 import java.awt.SystemTray
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import java.awt.TrayIcon
 import java.awt.Toolkit
 import java.util.Timer
@@ -18,35 +23,50 @@ import java.util.concurrent.ConcurrentHashMap
  */
 actual object ScheduledTaskNotifications {
 
-    private var trayIcon: TrayIcon? = null
+    @Volatile private var trayIcon: TrayIcon? = null
     private val scheduledTimers = ConcurrentHashMap<String, Timer>()
     private var isInitialized = false
 
     /**
      * Initialize system tray icon for desktop notifications.
+     *
+     * CIRISClient#364: the icon was read from `/ciris_icon.png`, which no jar carries, so AWT fetched a
+     * null URL on its image thread ("Uncaught error fetching image", an NPE), and the tray was then
+     * built on the caller's thread. On macOS the caller is the startup path, and touching AppKit from
+     * there froze the app on "Agent Runtime Ready". Now the icon is the jar's own `/icon.png`, decoded
+     * here (a missing one draws a plain square, never a null URL), and the tray is added on the AWT
+     * event thread without the caller waiting for it.
      */
     fun initialize() {
         if (isInitialized) return
         isInitialized = true
 
-        if (!SystemTray.isSupported()) {
+        val supported = try { SystemTray.isSupported() } catch (e: Throwable) { false }
+        if (!supported) {
             PlatformLogger.w("ScheduledTaskNotifications", "System tray not supported on this platform")
             return
         }
-
-        try {
-            val image = Toolkit.getDefaultToolkit().createImage(
-                javaClass.getResource("/ciris_icon.png")
-            ) ?: Toolkit.getDefaultToolkit().createImage(ByteArray(0))
-
-            trayIcon = TrayIcon(image, "CIRIS").apply {
-                isImageAutoSize = true
+        EventQueue.invokeLater {
+            try {
+                val icon = TrayIcon(trayImage(), "CIRIS").apply { isImageAutoSize = true }
+                SystemTray.getSystemTray().add(icon)
+                trayIcon = icon
+            } catch (e: Throwable) {
+                PlatformLogger.e("ScheduledTaskNotifications", "Failed to initialize system tray: ${e::class.simpleName}")
             }
-            SystemTray.getSystemTray().add(trayIcon)
-        } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to initialize system tray: ${e.message}")
         }
     }
+
+    /** The app icon from the jar, decoded now; a plain square when the jar has none. */
+    private fun trayImage(): Image =
+        javaClass.getResourceAsStream(TRAY_ICON)?.use { runCatching { ImageIO.read(it) }.getOrNull() }
+            ?: BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).also { img ->
+                val g = img.createGraphics()
+                g.color = Color(0x41, 0x9C, 0xA0); g.fillRect(0, 0, 16, 16); g.dispose()
+            }
+
+    /** The resource the desktop jar carries (desktopApp/src/main/resources/icon.png). */
+    internal const val TRAY_ICON = "/icon.png"
 
     actual suspend fun requestNotificationPermission(): Boolean {
         // Desktop doesn't require explicit permission
@@ -188,12 +208,11 @@ actual object ScheduledTaskNotifications {
         if (!isInitialized) initialize()
 
         try {
-            if (trayIcon != null) {
-                trayIcon?.displayMessage(
-                    title,
-                    message,
-                    TrayIcon.MessageType.INFO
-                )
+            val icon = trayIcon
+            if (icon != null) {
+                EventQueue.invokeLater {
+                    runCatching { icon.displayMessage(title, message, TrayIcon.MessageType.INFO) }
+                }
             } else {
                 // Fallback: print to console
                 PlatformLogger.i("ScheduledTaskNotifications", "[$title] $message")

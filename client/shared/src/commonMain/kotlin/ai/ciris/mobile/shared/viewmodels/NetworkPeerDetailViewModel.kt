@@ -74,6 +74,14 @@ class NetworkPeerDetailViewModel(
     private val _recordedMismatch = MutableStateFlow(false)
     val recordedMismatch: StateFlow<Boolean> = _recordedMismatch.asStateFlow()
 
+    /**
+     * A write got no answer (timeout, 5xx, dropped connection): the node may or
+     * may not have applied it. Drawn as "not known", never as a refusal, and the
+     * peer is re-read so the screen shows what the node says.
+     */
+    private val _writeNoAnswer = MutableStateFlow(false)
+    val writeNoAnswer: StateFlow<Boolean> = _writeNoAnswer.asStateFlow()
+
     // ─── Trust state ────────────────────────────────────────────────────────
 
     private val _pendingTrust = MutableStateFlow<PeerTrustState?>(null)
@@ -127,7 +135,9 @@ class NetworkPeerDetailViewModel(
      * it is safe to issue on open; a failure is classified, never a spinner.
      */
     private suspend fun loadSas() {
-        if (_sasRead.value !is SasRead.Ready) _sasRead.value = SasRead.Loading
+        // Unconditional: the answer on screen is the one read before the write, and
+        // must not stand as current while the re-read is in flight.
+        _sasRead.value = SasRead.Loading
         _sasRead.value = try {
             SasRead.Ready(peers.getFederationPeerSAS(keyId))
         } catch (e: Exception) {
@@ -166,6 +176,7 @@ class NetworkPeerDetailViewModel(
         viewModelScope.launch {
             _writeInFlight.value = true
             _error.value = null
+            _writeNoAnswer.value = false
             try {
                 val updated = peers.setFederationPeerTrust(keyId, target)
                 PlatformLogger.i(tag, "trust set → ${target.wire} for $keyId")
@@ -174,7 +185,12 @@ class NetworkPeerDetailViewModel(
             } catch (e: Exception) {
                 val msg = e.message ?: e::class.simpleName ?: "unknown error"
                 PlatformLogger.e(tag, "setFederationPeerTrust failed: $msg", e)
-                _error.value = msg
+                if (isNoAnswer(e)) {
+                    _writeNoAnswer.value = true
+                    rereadPeerAfterNoAnswer(refreshDraft = false)
+                } else {
+                    _error.value = msg
+                }
             } finally {
                 _writeInFlight.value = false
             }
@@ -220,6 +236,21 @@ class NetworkPeerDetailViewModel(
         }
     }
 
+    /** Read the peer again after a write that got no answer, and show what the node says. */
+    private suspend fun rereadPeerAfterNoAnswer(refreshDraft: Boolean) {
+        try {
+            val resp = peers.getFederationPeer(keyId)
+            _detail.value = resp
+            _detailFailure.value = null
+            if (refreshDraft) _appearanceDraft.value = resp.peer.appearance ?: PeerAppearance()
+        } catch (e: Exception) {
+            // The re-read failed too: the screen keeps what it had and still says it is not known.
+            PlatformLogger.e(tag, "re-read after no answer failed: ${e.message}", e)
+        }
+    }
+
+    private suspend fun rereadAppearanceAfterNoAnswer() = rereadPeerAfterNoAnswer(refreshDraft = true)
+
     fun toggleAppearanceExpanded() {
         _appearanceExpanded.value = !_appearanceExpanded.value
     }
@@ -229,9 +260,14 @@ class NetworkPeerDetailViewModel(
     }
 
     fun saveAppearance() {
+        // Same single write flag as trust and outcomes: the node's PUTs read-modify-write
+        // the whole sideband row, so an overlapping save could write back the old trust.
+        if (_writeInFlight.value) return
         viewModelScope.launch {
+            _writeInFlight.value = true
             _appearanceSaving.value = true
             _error.value = null
+            _writeNoAnswer.value = false
             try {
                 val updated = peers.setFederationPeerAppearance(keyId, _appearanceDraft.value)
                 PlatformLogger.i(tag, "appearance saved for $keyId")
@@ -240,9 +276,15 @@ class NetworkPeerDetailViewModel(
             } catch (e: Exception) {
                 val msg = e.message ?: e::class.simpleName ?: "unknown error"
                 PlatformLogger.e(tag, "setFederationPeerAppearance failed: $msg", e)
-                _error.value = msg
+                if (isNoAnswer(e)) {
+                    _writeNoAnswer.value = true
+                    rereadAppearanceAfterNoAnswer()
+                } else {
+                    _error.value = msg
+                }
             } finally {
                 _appearanceSaving.value = false
+                _writeInFlight.value = false
             }
         }
     }
@@ -418,4 +460,27 @@ fun mismatchWarningAfter(current: Boolean, result: SasOutcomeResult): Boolean = 
     result.outcome == SasOutcome.MISMATCH -> true
     result.outcome == SasOutcome.MATCH -> false
     else -> current
+}
+
+/** The line "your node has stopped trusting it" is true only while the key is untrusted or blocked. */
+fun mismatchUntrustedLineShown(recordedMismatch: Boolean, trust: PeerTrustState?): Boolean =
+    recordedMismatch && (trust == PeerTrustState.UNTRUSTED || trust == PeerTrustState.BLOCKED)
+
+/** The half-failed-write sentence: the untrust landed, and the key is still untrusted or blocked. */
+fun partialWriteLineShown(result: SasOutcomeResult?, trust: PeerTrustState?): Boolean =
+    result is SasOutcomeResult.Refused &&
+        result.applied.any { it is PeerWrite.Trust } &&
+        (trust == PeerTrustState.UNTRUSTED || trust == PeerTrustState.BLOCKED)
+
+/** A mismatch on a blocked key only withdraws the check; the block stays, so the sheet must not say "Untrusted". */
+fun mismatchSheetKeepsBlock(trust: PeerTrustState?): Boolean = trust == PeerTrustState.BLOCKED
+
+/**
+ * True when a write got no answer: not a node reply at all (timeout, dropped
+ * connection), or a 5xx with no refusal id. A [NodeRefusal] with an id, or a
+ * 4xx, is the node saying no — a refusal, not "not known".
+ */
+fun isNoAnswer(e: Throwable): Boolean {
+    val r = e as? NodeRefusal ?: return true
+    return r.reasonId == null && r.statusCode >= 500
 }

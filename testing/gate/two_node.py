@@ -93,6 +93,44 @@ leg's node's home, a developer's ~/ciris, or 4242/4243/8080. `down` kills the
 process by the pidfile it wrote and deletes the home, and `TwoNodeFixture` is a
 context manager so the flow runner tears it down in a `finally`.
 
+EDITION 2 (ciris-server 0.6). Which of the two seedings runs is decided by the
+`edition` member of `GET /v1/federation/conformance` on BOTH nodes — 2 on 0.6,
+absent on 0.5 — and never by a version string. Booting, the offline config and
+the console claim are the same on both. What differs, each measured against a
+0.6.0 node (server ce008520, 2026-12-05) and none of it changing the 0.5 path:
+
+  * `self-key-record` is `{format: "edition2:key:record", key_id,
+    statement_hex}`; the node key is its `key_id`. Key ids are
+    `urn:ietf:params:oauth:ckt:sha-256:<b64url43>`.
+  * NO `POST /v1/federation/peering`. The route still takes a 0.5
+    `SignedKeyRecord` (400 "missing field `record`" for the edition-2 record)
+    and the node serves none; `self-transport-destination` answers 204. The
+    link is a dial: the peer's own (`net.bootstrap_peers`), or, with
+    `--bootstrap none`, the dial hints a contact code carries. "Am I linked
+    to this node now" is read from the LIST at `GET /v1/federation/peers`
+    (the node's key among `peers[].key_id`): `GET /v1/federation/peers/{key}`
+    answers allegiance facts about a key and says nothing about a link
+    (CIRISServer, on ebed33ab). Waited for and noted, not assumed.
+  * A contact is added BY CONTACT CODE, each way: `GET /v1/self/contact-code`
+    on one node, `POST /v1/contacts {key_id: <code>}` on the other. The row is
+    held under the PERSON (`kind: user`); a bare fed ID answers 404
+    `contacts.unknown_fed_id` by design. There is no `reachable_nodes` to wait
+    on and `GET /v1/contacts/requests` answers 503.
+  * The pair room is FOUNDED AND INVITED, not derived. The PEER founds it
+    (`POST /v1/chat {key_id}`), the leg's node holds the invitation at
+    `GET /v1/self/invites` and accepts it; both are waited for until each
+    lists the room with two members, BEFORE the message is sent (a reader
+    seated after a message may never open its body). When the invitation does
+    not leave without an `introduction` (`invitation_refused`,
+    CIRISServer#921) the node's refusal is recorded in `notes` and the open is
+    asked again with the invitee's own `GET /v1/self/device-rows` — the same
+    hand-over the server's `harness/native` does. The peer founds because
+    only the founder's side reads the room as a pair chat on this build, and
+    the peer is the caller in the call check (call_video.py).
+  * The message must OPEN on the leg's node: a row whose `body` is null is
+    not an arrival, and the fixture is unavailable naming the row's
+    `unopened_reason`.
+
 WHAT IT DOES NOT GUARANTEE. Cross-node chat delivery depends on the server's
 replication plane; the fixture waits a bounded time for the message to cross and
 REPORTS whether it did (`message_arrived`). A flow that names
@@ -123,6 +161,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from testing.gate.console import utf8_console
 
 from testing.gate.node_env import node_env
+from testing.gate.node_guard import NO_MESH, mesh_failure, mesh_verdict, port_held, wait_ports_free  # noqa: F401
 
 #: The flow-level key a flow sets to ask for this fixture (`fixture: two_node`).
 FIXTURE = "two_node"
@@ -151,6 +190,20 @@ class FixtureUnavailable(RuntimeError):
 
 
 # ── command building (pure; unit-tested) ────────────────────────────────────
+
+
+class NeverSeated(FixtureUnavailable):
+    """Both nodes took every step of the pair room and one of them still does
+    not list it. SERVER FINDING, first measured on ciris-server 0.6.0 wheel
+    ce008520 (5 of 16 seedings, 2026-12-05): the founder logs the widening, the
+    invitee logs the proposal accepted and the binding opened, and the invitee
+    never lists the room. Nothing a client can do heals it - not waiting, a
+    message from the founder, a second accept (404 `membership.invite_not_found`),
+    or the founder opening again (`already_member`).
+
+    NOT RETRIED. A person who hits this has a dead chat, so the leg fails on
+    the first occurrence, by this name. The peer's home and log are KEPT
+    (`home.never-seated`, `peer.never-seated.log`): the server reads them."""
 
 
 def resolve_binary(path: Path) -> Path:
@@ -217,7 +270,12 @@ class PeerSpec:
         return cmds
 
     def serve_command(self) -> List[str]:
-        return [str(self.binary), *self._node()]
+        """`--bootstrap` IS the node's whole dial set (0.6 rev 5): the leg's node
+        and nothing else, or `none`. Without it a node dials the baked public
+        bootstrap hosts as well (measured 2026-12-05: `bootstrap=3`, connected to
+        108.61.242.236:4242), and the fixture then announces a test owner at
+        federation scope with that link up. A test node talks to test nodes."""
+        return [str(self.binary), *self._node(), "--bootstrap", ",".join(self.bootstrap_peers) or "none"]
 
     def identity_command(self) -> List[str]:
         # NO --label: `claim` re-opens the signer under the conventional alias
@@ -336,6 +394,15 @@ class PeerNode:
             raise FixtureUnavailable(
                 f"something already answers on {self.spec.read_url} — refusing to start a "
                 f"second node on its ports")
+        # The read API was checked above; the transport port is the one a dying
+        # node holds longest, and a node that cannot bind it boots without a mesh.
+        # (testing/gate/node_guard.py). The read port too: /health refused is not "free".
+        busy = wait_ports_free(self.spec.host, [self.spec.port, self.spec.port + 1], 30.0,
+                               held=port_held, clock=time.monotonic, sleep=time.sleep)
+        if busy:
+            raise FixtureUnavailable(
+                f"something still listens on the peer's port(s) {busy} on {self.spec.host} "
+                f"after 30s - a node started now would run without a mesh")
         for cmd in self.spec.config_commands():
             self._run(cmd, f"config set {cmd[3]}")
         self._log_handle = self.log.open("ab")
@@ -348,6 +415,13 @@ class PeerNode:
                                      stderr=subprocess.STDOUT, env=node_env(), **kwargs)
         self.pidfile.write_text(f"{self.proc.pid}\n{self.spec.home}\n", encoding="utf-8")
         wait_healthy(self.spec.read_url, timeout, self.proc, self.log)
+        # Healthy is not meshed: the mesh starts (or fails) before the read API binds.
+        # The node's own answer where it gives one (`/health` `mesh`), its log line where it does not.
+        said = mesh_verdict(http("GET", f"{self.spec.read_url}/health", timeout=5)[1],
+                            self.log.read_text(encoding="utf-8", errors="replace"))
+        if said:
+            raise FixtureUnavailable(f"the peer started without a mesh and can never seat a room; "
+                                     f"its log ({self.log}) says: {said[-300:]}")
 
     def claim(self, pin_timeout: float = 90.0) -> Party:
         """The console claim, as the server harness does it on each container."""
@@ -450,6 +524,8 @@ class FixtureValues:
     #: key crossed, else the peer node (`contact_via`). The row tags are built
     #: from THIS (`contacts_row_<key>`, `btn_receipt_<key>`).
     peer_key_id: str = ""
+    #: `owner` / `code` / `node` on 0.5; always `code` on edition 2, where the
+    #: code resolves to the person.
     contact_via: str = ""
     peer_contact_code: str = ""
     local_owner_key_id: str = ""
@@ -504,11 +580,69 @@ def announce(party: Party, log: Log = _say) -> None:
         f"bundle={roles}")
 
 
+#: The `format` an edition-2 node's self-key-record names (0.6).
+EDITION2_RECORD = "edition2:key:record"
+
+
+def record_key_id(rec: Any) -> str:
+    """The node key a self-key-record names, in either shape, or "" when it is
+    neither. 0.5: `{record: {key_id, …}, …}` (a SignedKeyRecord). Edition 2:
+    `{format: "edition2:key:record", key_id, statement_hex}` — the statement is
+    the signed thing, so a record without it is not one."""
+    if not isinstance(rec, dict):
+        return ""
+    inner = rec.get("record")
+    if isinstance(inner, dict):
+        return str(inner.get("key_id") or "")
+    if rec.get("format") == EDITION2_RECORD and rec.get("statement_hex"):
+        return str(rec.get("key_id") or "")
+    return ""
+
+
 def self_record(party: Party) -> None:
     status, rec = http("GET", f"{party.url}/v1/federation/self-key-record")
-    if not _ok(status) or not isinstance(rec, dict) or "record" not in rec:
+    key = record_key_id(rec) if _ok(status) else ""
+    if not key:
         raise FixtureUnavailable(f"{party.name}: GET /v1/federation/self-key-record answered {status}: {str(rec)[:200]}")
-    party.record, party.node_key_id = rec, rec["record"]["key_id"]
+    party.record, party.node_key_id = rec, key
+
+
+def parse_edition(name: str, status: int, body: Any) -> int:
+    """The wire edition a node's `GET /v1/federation/conformance` declares: its
+    `edition` member (2 on ciris-server 0.6), or 0 when the member is absent,
+    which is every 0.5.x node. Read from this member and nowhere else — never
+    from a version string. An answer that cannot be read is a named
+    unavailable, not a guess at 0.5."""
+    if status == 404:
+        return 0  # a node older than the conformance route declares no edition
+    if status != 200 or not isinstance(body, dict):
+        raise FixtureUnavailable(f"{name}: GET /v1/federation/conformance answered {status}: "
+                                 f"{str(body)[:200]} - its edition cannot be read")
+    ed = body.get("edition")
+    if ed is None:
+        return 0
+    if isinstance(ed, bool) or not isinstance(ed, int):
+        raise FixtureUnavailable(f"{name}: GET /v1/federation/conformance names edition {ed!r}, not a number")
+    return ed
+
+
+def edition_of(party: Party) -> int:
+    status, body = http("GET", f"{party.url}/v1/federation/conformance", party.token)
+    return parse_edition(party.name, status, body)
+
+
+def common_edition(local: Party, remote: Party) -> int:
+    """The one edition both nodes declare. Two editions do not share a wire, and
+    an edition this fixture has no seeding for is said, not walked as 0.5."""
+    here, there = edition_of(local), edition_of(remote)
+    if here != there:
+        raise FixtureUnavailable(
+            f"the two nodes declare different editions (local {here or 'none (0.5)'}, peer "
+            f"{there or 'none (0.5)'}): an edition-2 node and a 0.5 node cannot be seeded into one room")
+    if here not in (0, 2):
+        raise FixtureUnavailable(f"both nodes declare edition {here}; this fixture seeds 0.5 (no edition) "
+                                 f"and edition 2 only")
+    return here
 
 
 def owner_of(party: Party) -> None:
@@ -764,6 +898,334 @@ def open_room(party: Party, with_key: str) -> str:
     return cid
 
 
+# ── seeding on edition 2 (ciris-server 0.6; module doc "EDITION 2") ─────────
+
+
+def _refusal(status: int, body: Any, limit: int = 400) -> str:
+    """A node's answer, for a failure: status, reason_id when it names one, and the text."""
+    if isinstance(body, dict):
+        reason = body.get("reason_id")
+        text = body.get("error") or body.get("message") or json.dumps(body)
+        return f"{status}{f' {reason}' if reason else ''}: {str(text)[:limit]}"
+    return f"{status}: {str(body)[:limit]}"
+
+
+def lists_peer(host: Party, node_key_id: str) -> Optional[bool]:
+    """Is `node_key_id` in the LIST at `GET /v1/federation/peers` on `host`? That
+    list is where a node says who it is linked to; the by-key route answers
+    allegiance facts about a key and is not a link test. None when the list
+    could not be read (no 200, or no `peers` list in the answer)."""
+    status, body = http("GET", f"{host.url}/v1/federation/peers", host.token)
+    peers = body.get("peers") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(peers, list):
+        return None
+    return any(isinstance(p, dict) and p.get("key_id") == node_key_id for p in peers)
+
+
+def await_linked(a: Party, b: Party, wait: float, notes: List[str], log: Log = _say) -> bool:
+    """Does `a` list `b`'s node key at `GET /v1/federation/peers`? On edition 2
+    nothing is handed over by `POST /v1/federation/peering`; a link comes from
+    a dial. Waited for, bounded, and NOTED when the key never shows. Before the
+    contact codes are exchanged that is the expected state of a node started
+    with `--bootstrap none` (the code carries the dial hints), so this is a
+    diagnosis for what follows, not a refusal."""
+    started = time.monotonic()
+    while True:
+        listed = lists_peer(a, b.node_key_id)
+        if listed:
+            log(f"link {a.name}->{b.name}: {a.name} lists {b.name}'s node key at GET "
+                f"/v1/federation/peers after {time.monotonic() - started:.0f}s")
+            return True
+        if time.monotonic() - started >= wait:
+            how = ("the list could not be read" if listed is None else
+                   f"{a.name} does not list {b.name}'s node key {b.node_key_id}")
+            notes.append(f"before the contact codes: {how} at GET /v1/federation/peers after "
+                         f"{wait:.0f}s - no link between the two nodes yet (expected with "
+                         f"--bootstrap none, where the contact code carries the dial hints)")
+            log(notes[-1])
+            return False
+        time.sleep(2.0)
+
+
+def note_linked_after_codes(a: Party, b: Party, notes: List[str], log: Log = _say) -> None:
+    """After the codes and the seating, for a pair that was not linked before
+    them: say whether the list holds the other node's key now."""
+    listed = lists_peer(a, b.node_key_id)
+    notes.append(f"after the contact codes and the seating: {a.name} "
+                 + ("lists" if listed else "could not read the list for" if listed is None else "STILL does not list")
+                 + f" {b.name}'s node key at GET /v1/federation/peers")
+    log(notes[-1])
+
+
+def contact_code_of(body: Any) -> str:
+    """The code in a `GET /v1/self/contact-code` answer ("" when there is none)."""
+    if not isinstance(body, dict):
+        return ""
+    return str(body.get("code") or body.get("contact_code") or "")
+
+
+def code_reaches(body: Any) -> bool:
+    """Does an edition-2 contact-code answer include a device to reach the
+    person on (`included_nodes`)? A code that includes none is refused by the
+    node it is pasted into (400 `contacts.code_names_no_node`)."""
+    return bool(isinstance(body, dict) and body.get("included_nodes"))
+
+
+def contact_code(party: Party, wait: float = 60.0) -> str:
+    """`party`'s own contact code, once it includes a device. On edition 2 the
+    code is the ONLY way in to a contact, so a node that serves none - or one
+    whose code reaches no device after `wait` (its announce has not landed, or
+    it runs without a mesh) - is a named unavailable carrying its answer."""
+    started = time.monotonic()
+    while True:
+        status, body = http("GET", f"{party.url}/v1/self/contact-code", party.token)
+        code = contact_code_of(body) if _ok(status) else ""
+        if code and code_reaches(body):
+            return code
+        if not _ok(status):
+            raise FixtureUnavailable(f"{party.name}: GET /v1/self/contact-code answered {_refusal(status, body)} - "
+                                     f"on edition 2 a contact is added by contact code and by nothing else")
+        if time.monotonic() - started >= wait:
+            seen = {k: body.get(k) for k in ("available_nodes", "nodes_without_transport",
+                                             "reachable_without_directory")} if isinstance(body, dict) else body
+            raise FixtureUnavailable(
+                f"{party.name}: GET /v1/self/contact-code includes no device after {wait:.0f}s "
+                f"({'a code' if code else 'no code'}; {json.dumps(seen)[:300]}) - a contact added with it "
+                f"answers 400 contacts.code_names_no_node. Its node has no announced device with a "
+                f"transport: check its log for a mesh that did not start")
+        time.sleep(3.0)
+
+
+def add_contact_by_code(host: Party, guest: Party, code: str, land_wait: float,
+                        notes: List[str], log: Log = _say) -> str:
+    """`host` adds `guest` by `guest`'s contact code and the key the row is held
+    under is handed back — the PERSON on edition 2 (`kind: user`). The row is
+    then looked for in GET /v1/contacts (bounded by `land_wait`): an answer that
+    is not a held contact is never handed to `POST /v1/chat`. A refusal is a
+    named unavailable carrying the node's answer; there is no other way in."""
+    status, body = http("POST", f"{host.url}/v1/contacts", host.token, {"key_id": code})
+    held = str(body.get("key_id") or "") if _ok(status) and isinstance(body, dict) else ""
+    if not held:
+        raise FixtureUnavailable(f"contact {host.name}->{guest.name} by contact code: POST /v1/contacts "
+                                 f"answered {_refusal(status, body)}")
+    log(f"contact {host.name}->{guest.name} by code: {status} key={held} kind={body.get('kind')} "
+        f"fresh={body.get('freshly_added')} device_rows_addressed={body.get('device_rows_addressed')} "
+        f"({body.get('device_rows_not_addressed_reason')})")
+    if guest.owner_key_id and held != guest.owner_key_id:
+        notes.append(f"{guest.name}'s contact code resolved on {host.name} to {held} (kind "
+                     f"{body.get('kind')}), not to its owner {guest.owner_key_id}")
+        log(notes[-1])
+    started = time.monotonic()
+    while not holds_contact(host, held):
+        if time.monotonic() - started >= land_wait:
+            raise FixtureUnavailable(f"contact {host.name}->{guest.name} by contact code answered {status} "
+                                     f"for {held}, and {held} is not a row of GET /v1/contacts after "
+                                     f"{land_wait:.0f}s")
+        time.sleep(3.0)
+    return held
+
+
+def invite_for(body: Any, room: str) -> str:
+    """The proposal to accept for `room` in a `GET /v1/self/invites` answer, or
+    "". A superseded proposal is not one."""
+    for inv in (body.get("invites") if isinstance(body, dict) else None) or []:
+        if isinstance(inv, dict) and inv.get("group_id") == room and not inv.get("superseded"):
+            return str(inv.get("proposal_id") or "")
+    return ""
+
+
+def room_row(body: Any, room: str) -> Dict[str, Any]:
+    """`room`'s row in a `GET /v1/communities` answer, or {}."""
+    for row in (body.get("communities") if isinstance(body, dict) else None) or []:
+        if isinstance(row, dict) and row.get("community_id") == room:
+            return row
+    return {}
+
+
+def seated(party: Party, room: str) -> Dict[str, Any]:
+    """`room` as `party`'s node lists it, when it lists it with both people in
+    it; else {}. One member is a founder alone with an invitation out."""
+    status, body = http("GET", f"{party.url}/v1/communities", party.token)
+    row = room_row(body, room) if _ok(status) else {}
+    try:
+        return row if int(row.get("member_count") or 0) >= 2 else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def found_pair_room(founder: Party, invitee: Party, invitee_key: str,
+                    notes: List[str], log: Log = _say) -> str:
+    """`founder` opens the pair room with `invitee_key` and an invitation leaves.
+
+    Asked first WITHOUT an introduction, which is what a client does. When the
+    node answers a room but `invitation_id: null` with `invitation_refused`
+    (CIRISServer#921: it holds no binding key of the invitee's devices), the
+    refusal is recorded and the open is asked again with the invitee's own
+    signed device rows (`GET /v1/self/device-rows`) as the `introduction` — the
+    founder's second ask lands on the same room. No invitation after that is a
+    named unavailable with the node's answer."""
+    status, body = http("POST", f"{founder.url}/v1/chat", founder.token, {"key_id": invitee_key})
+    room = str(body.get("community_id") or "") if isinstance(body, dict) else ""
+    if not room:
+        raise FixtureUnavailable(f"POST /v1/chat on {founder.name} answered {_refusal(status, body)}")
+    if body.get("invitation_id") or body.get("already_member"):
+        # WHICH PATH, ON THE BOARD: the first run on a new wheel shows whether #921 is closed there.
+        notes.append(f"invitation path: POST /v1/chat on {founder.name} with NO introduction left the "
+                     f"invitation ({'invitation_id set' if body.get('invitation_id') else 'already_member'}); "
+                     f"CIRISServer#921 is closed on this node")
+        log(notes[-1])
+        return room
+    refused = body.get("invitation_refused")
+    said = _refusal(status, refused) if refused else f"{status}: invitation_id null and no invitation_refused"
+    notes.append(f"invitation path: INTRODUCTION FALLBACK. POST /v1/chat on {founder.name} with no introduction founded {room} and invited "
+                 f"nobody ({said}); asked again with {invitee.name}'s GET /v1/self/device-rows as the "
+                 f"introduction (CIRISServer#921)")
+    log(notes[-1])
+    status, rows = http("GET", f"{invitee.url}/v1/self/device-rows", invitee.token)
+    rows_hex = rows.get("rows_hex") if _ok(status) and isinstance(rows, dict) else None
+    if not rows_hex:
+        raise FixtureUnavailable(f"{invitee.name}: GET /v1/self/device-rows answered {_refusal(status, rows, 200)} "
+                                 f"- no introduction to hand {founder.name}, and without one: {said}")
+    status, body = http("POST", f"{founder.url}/v1/chat", founder.token,
+                        {"key_id": invitee_key, "introduction": rows_hex})
+    again = str(body.get("community_id") or "") if isinstance(body, dict) else ""
+    if not again or not body.get("invitation_id"):
+        answer = _refusal(status, body.get("invitation_refused") or body) if isinstance(body, dict) \
+            else _refusal(status, body)
+        raise FixtureUnavailable(f"POST /v1/chat on {founder.name} with {invitee.name}'s {len(rows_hex)} device "
+                                 f"row(s) as the introduction still invited nobody: {answer}")
+    if again != room:
+        notes.append(f"the introduced open on {founder.name} answered a different room ({again}) than "
+                     f"the first ({room}); the fixture uses the invited one")
+        log(notes[-1])
+    log(f"room {again}: founded by {founder.name}, invitation {body.get('invitation_id')} (introduced)")
+    return again
+
+
+def seat_both(founder: Party, invitee: Party, room: str, wait: float, log: Log = _say,
+              accept_settle: float = 0.0) -> Dict[str, Any]:
+    """The invitation is accepted on `invitee` (`POST /v1/self/invites/{id}/accept`)
+    once its node holds it, and BOTH nodes are waited for until each lists
+    `room` with two members. Hands back the invitee's row. Bounded by `wait`;
+    what each side showed when it ran out is the failure."""
+    started, accepted, last = time.monotonic(), "", "no invitation at GET /v1/self/invites"
+    while True:
+        theirs = seated(invitee, room)
+        if theirs and seated(founder, room):
+            log(f"room {room}: both seated after {time.monotonic() - started:.0f}s"
+                f"{'' if accepted else ' (no invitation to accept: already a member)'}")
+            return theirs
+        if not accepted:
+            status, body = http("GET", f"{invitee.url}/v1/self/invites", invitee.token)
+            proposal = invite_for(body, room) if _ok(status) else ""
+            if not _ok(status):
+                last = f"GET /v1/self/invites answered {_refusal(status, body, 200)}"
+            if proposal:
+                if accept_settle > 0:
+                    time.sleep(accept_settle)
+                status, body = http("POST", f"{invitee.url}/v1/self/invites/{proposal}/accept",
+                                    invitee.token, {})
+                if not _ok(status):
+                    raise FixtureUnavailable(f"{invitee.name}: POST /v1/self/invites/{proposal}/accept "
+                                             f"answered {_refusal(status, body)}")
+                accepted = proposal
+                state = body.get("state") if isinstance(body, dict) else None
+                last = f"accepted (state {state}, awaiting {body.get('awaiting') if isinstance(body, dict) else None})"
+                log(f"room {room}: {invitee.name} accepted the invitation after "
+                    f"{time.monotonic() - started:.0f}s: {last}")
+        if time.monotonic() - started >= wait:
+            raise NeverSeated(
+                f"the pair room {room} never seated both people within {wait:.0f}s: {invitee.name} "
+                f"{'lists it with two members' if theirs else 'does not list it with two members'} "
+                f"({last}); {founder.name} "
+                f"{'lists' if seated(founder, room) else 'does not list'} it with two members")
+        time.sleep(3.0)
+
+
+def read_of(messages: Any, attestation_id: str) -> Tuple[bool, str, str]:
+    """(is the row there, its body, its unopened_reason) for one message in a
+    `GET /v1/chat/{room}/messages` list. On edition 2 a row can be there with
+    `body: null` and an `unopened_reason`: held, and not readable here."""
+    for m in messages or []:
+        if isinstance(m, dict) and m.get("attestation_id") == attestation_id:
+            return True, str(m.get("body") or ""), str(m.get("unopened_reason") or "")
+    return False, "", ""
+
+
+def seed_edition2(local: Party, remote: Party, v: FixtureValues, *, message: str,
+                  owner_wait: float, ready_wait: float, arrive_wait: float, land_wait: float,
+                  send_wait: float = 60.0, log: Log = _say) -> FixtureValues:
+    """The same scenario on an edition-2 node (module doc "EDITION 2"): both
+    announced; linked by the peer's dial; each person adds the other by contact
+    code; the PEER founds the pair room and the leg's node accepts; both are
+    seated before the peer speaks; the message must OPEN on the leg's node.
+
+    Unlike the 0.5 seeding, a step the node refuses here is a
+    FixtureUnavailable carrying the node's answer rather than a half-seeded
+    value set: every later step depends on the one before it."""
+    for p in (remote, local):
+        announce(p, log)
+        if not _ok(int(p.announce.get("status") or 0)):
+            v.notes.append(f"announce on {p.name} answered {_refusal(int(p.announce.get('status') or 0), p.announce)}")
+            log(v.notes[-1])
+        self_record(p)
+        if not (isinstance(p.record, dict) and p.record.get("format") == EDITION2_RECORD):
+            raise FixtureUnavailable(f"{p.name} declares edition 2 and its self-key-record is not an "
+                                     f"{EDITION2_RECORD}: {str(p.record)[:160]}")
+    owner_of(local)
+    owner_of(remote)
+    v.local_owner_key_id, v.local_node_key_id = local.owner_key_id, local.node_key_id
+    v.peer_owner_key_id, v.peer_node_key_id = remote.owner_key_id, remote.node_key_id
+    log(f"edition 2. local node={local.node_key_id} owner={local.owner_key_id or '?'}; "
+        f"peer node={remote.node_key_id} owner={remote.owner_key_id or '?'}")
+    link_wait = min(owner_wait, 30.0)
+    unlinked = [(a, b) for a, b in ((local, remote), (remote, local))
+                if not await_linked(a, b, link_wait, v.notes, log)]
+
+    v.peer_contact_code = contact_code(remote, land_wait)
+    v.peer_key_id = add_contact_by_code(local, remote, v.peer_contact_code, land_wait, v.notes, log)
+    v.contact_via = "code"
+    v.local_key_on_peer = add_contact_by_code(remote, local, contact_code(local, land_wait), land_wait, v.notes, log)
+
+    v.room_id = found_pair_room(remote, local, v.local_key_on_peer, v.notes, log)
+    row = seat_both(remote, local, v.room_id, ready_wait, log)
+    for a, b in unlinked:
+        note_linked_after_codes(a, b, v.notes, log)
+    if not row.get("is_pair_room") or not row.get("chat_with"):
+        v.notes.append(f"the leg's node lists the room it was invited to as is_pair_room="
+                       f"{row.get('is_pair_room')!r} chat_with={row.get('chat_with')!r}: only the "
+                       f"founder's side (the peer) reads it as a pair chat on this node")
+        log(v.notes[-1])
+
+    started, status, body = time.monotonic(), 0, None
+    while not v.message_attestation_id:
+        status, body = http("POST", f"{remote.url}/v1/chat/{v.room_id}/messages", remote.token, {"body": message})
+        v.message_attestation_id = str(body.get("attestation_id") or "") if _ok(status) and isinstance(body, dict) else ""
+        if not v.message_attestation_id:
+            if time.monotonic() - started >= send_wait:
+                raise FixtureUnavailable(f"the peer's POST /v1/chat/{v.room_id}/messages answered "
+                                         f"{_refusal(status, body)} for {send_wait:.0f}s")
+            time.sleep(3.0)
+    log(f"peer sent {v.message_attestation_id}")
+
+    started, there, why = time.monotonic(), False, ""
+    while True:
+        there, text, why = read_of(room_state(local, v.room_id)["messages"], v.message_attestation_id)
+        if text == message:
+            v.message_arrived = True
+            log(f"the message OPENED on the leg's node after {time.monotonic() - started:.0f}s")
+            return v
+        if time.monotonic() - started >= arrive_wait:
+            break
+        time.sleep(3.0)
+    if not there:
+        raise FixtureUnavailable(f"the peer's message {v.message_attestation_id} is not in the leg's node's "
+                                 f"GET /v1/chat/{v.room_id}/messages after {arrive_wait:.0f}s: it did not cross")
+    raise FixtureUnavailable(f"the peer's message {v.message_attestation_id} reached the leg's node and did "
+                             f"not open there in {arrive_wait:.0f}s: body is "
+                             f"{'another text' if text else 'null'}, unopened_reason={why or 'none given'}")
+
+
 def seed(local: Party, remote: Party, *, message: str = DEFAULT_MESSAGE,
          owner_wait: float = 90.0, ready_wait: float = 150.0, arrive_wait: float = 120.0,
          reachable_wait: float = 120.0, land_wait: float = 60.0, log: Log = _say) -> FixtureValues:
@@ -772,8 +1234,15 @@ def seed(local: Party, remote: Party, *, message: str = DEFAULT_MESSAGE,
     Both announced; peered both ways; each owner adds the other and WAITS for
     the other to be reachable from it (TOPOLOGY §2.5 `reachable`, #699 — see
     the module doc); both open the pair room; the PEER speaks once the room is
-    keyed; the arrival on the leg's node is waited for and recorded."""
+    keyed; the arrival on the leg's node is waited for and recorded.
+
+    That is the 0.5 seeding. Two nodes that declare `edition: 2` are seeded by
+    [seed_edition2] instead."""
     v = FixtureValues(peer_url=remote.url, message_text=message)
+    # Which seeding: the nodes' own `edition` (2 on 0.6, absent on 0.5).
+    if common_edition(local, remote) == 2:
+        return seed_edition2(local, remote, v, message=message, owner_wait=owner_wait,
+                             ready_wait=ready_wait, arrive_wait=arrive_wait, land_wait=land_wait, log=log)
     for p in (remote, local):
         announce(p, log)
         self_record(p)
@@ -873,7 +1342,6 @@ class TwoNodeFixture:
 
     def up(self) -> Dict[str, str]:
         self.spec.binary = resolve_binary(self.spec.binary)
-        self.node = PeerNode(self.spec, self.work)
         # CLEAN UP EVEN WHEN KILLED. The runner's `finally` covers a failed
         # flow; a job timeout or a cancelled step sends SIGTERM, which skips
         # `finally` unless it is turned into an exit. The peer runs in its own
@@ -882,13 +1350,25 @@ class TwoNodeFixture:
         atexit.register(self.down)
         if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGTERM"):
             signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        token = self.local_token or login(self.node_url, self.username, self.password)
+        local = Party("local", self.node_url, token)
+        self.node = PeerNode(self.spec, self.work)
         _say(f"peer {self.spec.key_id} on {self.spec.listen_addr} (read {self.spec.read_url}), "
              f"home {self.spec.home}, dialling {self.spec.bootstrap_peers}")
         self.node.start()
         remote = self.node.claim()
-        token = self.local_token or login(self.node_url, self.username, self.password)
-        local = Party("local", self.node_url, token)
-        self.values = seed(local, remote, message=self.message, **self.waits)
+        try:
+            self.values = seed(local, remote, message=self.message, **self.waits)
+        except NeverSeated:
+            # KEPT, NOT CLEANED, AND NOT TRIED AGAIN (NeverSeated). The room id is
+            # in the message; the leg's own node log is the runner's to keep.
+            self.node.stop(keep_home=True)
+            if self.node.log.exists():
+                self.node.log.replace(self.work / "peer.never-seated.log")
+            if self.spec.home.exists():
+                self.spec.home.replace(self.work / "home.never-seated")
+            self.node = None
+            raise
         (self.work / "values.json").write_text(json.dumps(asdict(self.values), indent=2), encoding="utf-8")
         return self.values.as_vars()
 

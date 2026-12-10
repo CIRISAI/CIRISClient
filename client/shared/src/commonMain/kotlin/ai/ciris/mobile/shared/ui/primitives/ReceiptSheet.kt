@@ -49,6 +49,12 @@ fun ReceiptSheet(
     receipt: Receipt,
     onDismiss: () -> Unit,
     tag: String = "sheet_receipt",
+    /**
+     * More about the same claim, drawn under the acts inside the sheet's scroll: what a
+     * screen reads when the receipt opens (a file's details, CSD-007) or a standing line
+     * about its acts (why a note's Edit is off, CSD-008). The five facts stay as they are.
+     */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -150,6 +156,10 @@ fun ReceiptSheet(
                         Text(it, style = type.label, color = t.mute,
                             modifier = Modifier.padding(top = 6.dp).testable("receipt_act_unavailable"))
                     }
+                }
+                if (extra != null) {
+                    Spacer(Modifier.height(10.dp))
+                    extra()
                 }
             }
         }

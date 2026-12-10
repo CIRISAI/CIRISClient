@@ -45,6 +45,16 @@ data class CegChatMessage(
      * the attester.
      */
     val author: String? = null,
+    /**
+     * 0.6 (F7, CIRISServer 2026-12-05): the fed-ID behind [author] when this node has
+     * opened that room key's binding, or the room is public. Absent otherwise — never
+     * the room key repeated. For NAMING only; who is who stays [speakerKeyId].
+     */
+    @SerialName("author_person")
+    val authorPerson: String? = null,
+    /** Server 0.6.7 (CIRISServer#964): the author's name, present when [authorPerson] is. A label only. */
+    @SerialName("author_name")
+    val authorName: String? = null,
     @SerialName("attested_key_id")
     val attestedKeyId: String = "",
     @SerialName("attestation_type")
@@ -168,6 +178,15 @@ data class CegChatMessage(
     val attachment: String? = null,
     /** Absent when no moderator ever flagged this message. */
     val moderation: RoomModeration? = null,
+    /**
+     * 0.6: a file sent INSIDE this message (`{name, mime, size, sha256}`), its
+     * [body] `""`. Its bytes are not in the transcript. Null on 0.5, whose file
+     * rides as [attachment].
+     */
+    val file: ChatInlineFile? = null,
+    /** 0.6: the row id (64 hex) this message answers. Read, not yet drawn. */
+    @SerialName("reply_to")
+    val replyTo: String? = null,
 ) {
     val isLive: Boolean get() = status == STATUS_LIVE
 
@@ -176,6 +195,9 @@ data class CegChatMessage(
      * attester — the pre-split shape, where the two coincided.
      */
     val speakerKeyId: String get() = author?.takeIf { it.isNotBlank() } ?: attestingKeyId
+
+    /** The key to NAME the speaker by: their fed-ID when the node sent it, else [speakerKeyId]. */
+    val nameKeyId: String get() = authorPerson?.takeIf { it.isNotBlank() } ?: speakerKeyId
 
     /**
      * The signature and the authorship are genuinely different parties, so both
@@ -198,7 +220,7 @@ data class CegChatMessage(
      * 2026-12-02). It is left out of the transcript, never drawn as an empty bubble.
      */
     val isWordless: Boolean get() = !isSystemEntry && !isCallRow && body.isEmpty() &&
-        status == STATUS_LIVE && unopenedReason == null && attachment == null &&
+        status == STATUS_LIVE && unopenedReason == null && attachment == null && file == null &&
         dimension != null && dimension != DIMENSION_FILE
 
     /**
@@ -251,6 +273,17 @@ data class CegChatMessage(
         const val COHORT_SCOPE_COMMUNITY = "community"
     }
 }
+
+/** 0.6: the file a message carries inside itself. */
+@Serializable
+data class ChatInlineFile(
+    val name: String = "",
+    val mime: String? = null,
+    val size: Long = 0,
+    val sha256: String? = null,
+    /** `bytes_in_row`: true when the bytes travel with the row. Null when the node did not say. */
+    @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
+)
 
 /** ``POST /v1/chat`` body — open (or re-open) the two-member room with `key_id`. */
 /** One step of a message's lifecycle (`GET …/messages/{id}/history`), oldest first. */
@@ -308,6 +341,9 @@ data class ChatCommunity(
     val cohortScope: String = CegChatMessage.COHORT_SCOPE_COMMUNITY,
     @SerialName("freshly_created")
     val freshlyCreated: Boolean = false,
+    /** 0.6: this person was already seated in the room, so the answer is a read and nothing was written. */
+    @SerialName("already_member")
+    val alreadyMember: Boolean = false,
     /**
      * Where the two-step join stands (ciris-server 0.5.218, CIRISServer#706):
      * `open` / `invited` / `accepted` / `awaiting_invitation`. Since persist
@@ -444,7 +480,52 @@ data class ChatTranscript(
      */
     @SerialName("converges_on_its_own")
     val convergesOnItsOwn: Boolean = false,
+    /**
+     * 0.6: what a withdraw does on THIS node, `{message, file}`. Absent on 0.5,
+     * which is read as the 62.0.2 reading (see [WithdrawEffect]).
+     */
+    @SerialName("withdraw_effect")
+    val withdrawEffect: WithdrawEffect? = null,
 )
+
+/**
+ * The transcript's `withdraw_effect` (CSD-091 §2.3.1). [message] is `body_kept`
+ * (persist 62.0.2, and a 0.5 node) or `words_removed_except_signer` (62.0.3);
+ * [file] is `bytes_cut_at_author` or `bytes_removed_except_signer`. Any other
+ * value is unknown, and the screen falls back to the cautious wording.
+ */
+@Serializable
+data class WithdrawEffect(val message: String? = null, val file: String? = null) {
+    companion object {
+        const val BODY_KEPT = "body_kept"
+        const val WORDS_REMOVED = "words_removed_except_signer"
+        const val BYTES_REMOVED = "bytes_removed_except_signer"
+
+        /**
+         * The bundle key of the sentence said after a FILE withdraw, from `withdraw_effect.file`.
+         * No effect read (0.5, or a 0.6 read that did not carry it): the sentence that says only
+         * who no longer sees it. An unknown value takes a sentence that claims nothing of the
+         * bytes. The node's copy is never said to be destroyed: the signer keeps its own.
+         */
+        fun fileSentenceKey(effect: WithdrawEffect?): String = when (effect?.file) {
+            null -> "mobile.files_act_withdrawn"
+            BYTES_REMOVED -> "mobile.files_act_withdrawn_bytes_removed"
+            else -> "mobile.files_act_withdrawn_unknown"
+        }
+
+        /**
+         * The bundle key of the sentence said after a message withdraw. [effect]
+         * (or one with no `message`) is a node that sends none (0.5): read as `body_kept`. An unknown
+         * value is NOT read as either: it takes the cautious sentence, which claims
+         * neither that the words are kept nor that they are removed.
+         */
+        fun messageSentenceKey(effect: WithdrawEffect?): String = when (effect?.message ?: BODY_KEPT) {
+            BODY_KEPT -> "mobile.chat_withdraw_effect_body_kept"
+            WORDS_REMOVED -> "mobile.chat_withdraw_effect_words_removed"
+            else -> "mobile.chat_withdraw_effect_unknown"
+        }
+    }
+}
 
 /** ``POST /v1/chat/{community_id}/messages`` body. */
 @Serializable
@@ -485,4 +566,37 @@ object NullAsEmptyString : kotlinx.serialization.KSerializer<String> {
     override val descriptor = inner.descriptor
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): String = inner.deserialize(decoder).orEmpty()
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: String) = inner.serialize(encoder, value)
+}
+
+/**
+ * Who is in a PAIR room, as far as this client can honestly say (CSD-091, who can see this).
+ *
+ * A pair room is "you and them" only until somebody is added: a 0.6 node lists a
+ * two-person room as an ordinary room and reopens it by the same call whatever its
+ * roster has become, and its `POST /v1/chat` answer names only this person's room
+ * key. So on 0.6 the roster is NOT KNOWN from that answer, and the header says so
+ * rather than assume two. Anyone besides the viewer who has written here is
+ * evidence of more: two or more such people means the room is not one-to-one.
+ */
+sealed interface PairRoster {
+    /** The node's own roster, counted. */
+    data class Count(val people: Int) : PairRoster
+    /** The node did not say who is in the room. Never drawn as two. */
+    data object Unknown : PairRoster
+    /** More than the viewer and one other: [people] is a floor (readers who never wrote are not seen); [others] are who wrote. */
+    data class Widened(val people: Int, val others: List<String>) : PairRoster
+}
+
+fun pairRoster(memberKeyIds: List<String>, messages: List<CegChatMessage>, edition2: Boolean): PairRoster {
+    val roster = memberKeyIds.distinct().size
+    // Not the viewer, not a system line, not a call: people who wrote here.
+    val others = messages.filter { !it.isSystemEntry && !it.isCallRow && !it.mine }
+        .map { it.speakerKeyId }.filter { it.isNotBlank() }.distinct()
+    return when {
+        roster >= 3 -> PairRoster.Widened(roster, others)
+        others.size >= 2 -> PairRoster.Widened(maxOf(roster, others.size + 1), others)
+        edition2 && roster < 2 -> PairRoster.Unknown
+        roster > 0 -> PairRoster.Count(roster)
+        else -> PairRoster.Unknown
+    }
 }

@@ -105,11 +105,12 @@ fun LayerHubScreen(
                 return@Column
             }
 
-            // ── Local community: what it is, then its rooms below ──
+            // ── Local community: what it is, and that it is not available yet (CSD-102 section 1).
+            // No founding, no rooms, no People or Chats: chat is in Communities. ──
             if (scope == CohortScope.LOCAL_COMMUNITY) {
                 LocalCommunityExplainer()
                 if (hasAgent && onOpenEnvironment != null) LocalCommunityEnvironmentCard(onOpenEnvironment = onOpenEnvironment)
-                if (communities == null) return@Column
+                return@Column
             }
 
             // ── Scope-specific feature cards ──
@@ -393,10 +394,11 @@ private fun policiesDescriptionKey(scope: CohortScope): String =
     "commons.layer.${scope.id.replace('-', '_')}.policies_description"
 
 /**
- * What Local community is, and what the node cannot do for it yet. The sharing
- * state belongs to the node, which has no read or write for it
- * (CIRISServer#852), so there is nothing to enable here: an offer would be a
- * dead control.
+ * What Local community is, that it is not available yet, and where chat is. The
+ * sharing state belongs to the node, which serves nothing place-bound on 0.6
+ * (CIRISServer e06b8e71), so there is nothing to enable here: an offer would be
+ * a dead control. The wizard's held intent (CSD-102 section 1) is shown here
+ * when that store lands.
  */
 @Composable
 private fun LocalCommunityExplainer() {
@@ -405,12 +407,14 @@ private fun LocalCommunityExplainer() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(localizedString("mobile.local_community_body"), style = MaterialTheme.typography.bodyMedium)
-        val notYet = localizedString("mobile.local_community_not_on_this_node")
+        // One line, one tag: "coming soon" and where chat is (the unowned-prefix ratchet counts tags, CSD/5 L1).
+        val notYet = localizedString("mobile.local_community_not_available") + " " +
+            localizedString("mobile.local_community_chats_in_communities")
         Text(
             notYet,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("local_community_not_on_this_node", notYet),
+            modifier = Modifier.testable("local_community_not_available", notYet),
         )
     }
 }

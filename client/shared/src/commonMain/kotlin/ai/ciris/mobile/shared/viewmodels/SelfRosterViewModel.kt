@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.SelfRosterApi
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.ROSTER_W_SELF_DEFAULT_SECS
 import ai.ciris.mobile.shared.models.federation.RosterProposal
 import ai.ciris.mobile.shared.models.federation.RosterStanding
@@ -10,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +27,9 @@ const val ROSTER_OWN_PROPOSAL = "self.roster_own_proposal"
 
 /** The change is no longer open, or never was (`src/self_devices.rs:1494-1501`). */
 const val ROSTER_PROPOSAL_UNKNOWN = "self.roster_proposal_unknown"
+
+/** The node could not read or write its store; after a press it is not known whether the answer was signed. */
+const val ROSTER_STORE_UNAVAILABLE = "self.store_unavailable"
 
 /** A refusal the node named, rendered by id. */
 data class RosterRefusal(val reasonId: String?, val detail: String?, val status: Int)
@@ -90,6 +95,8 @@ data class SelfRosterUiState(
     val working: String? = null,
     val lastAnswer: RosterAnswerOutcome? = null,
     val answerRefusal: RosterRefusal? = null,
+    /** An answer that got no reply, or a 5xx / `self.store_unavailable`: whether it was signed is not known. Never sets [answered]. */
+    val answerUnknown: Boolean = false,
     val history: List<RosterSettled> = emptyList(),
 ) {
     /** Changes still open (pending), whatever answered them. */
@@ -101,7 +108,7 @@ data class SelfRosterUiState(
 
     /** Whether this device may answer [s] now (the node still decides). */
     fun canAnswer(s: RosterStanding): Boolean =
-        s.decision.outcome == "pending" && s.proposal.id !in ownProposals && working == null
+        s.decision.outcome == "pending" && s.proposal.id !in ownProposals && s.proposal.id !in answered && working == null
 }
 
 /** Signatures so far: the proposer's, and every live approver's. */
@@ -135,7 +142,16 @@ internal fun settledHow(p: RosterProposal, last: RosterStanding?, roster: List<S
 class SelfRosterViewModel(
     private val api: SelfRosterApi,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /**
+     * Which mesh the node is on, read at call time. On [NodeEdition.EDITION_2]
+     * the roster routes answer 503 (persist's standing read is not re-sourced),
+     * so none of the three is called there and the card says so.
+     */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : ViewModel() {
+
+    /** The node is on edition 2: the roster routes are not called and the card draws one line. */
+    val notOnV62: Boolean get() = edition() == NodeEdition.EDITION_2
 
     private val _state = MutableStateFlow(SelfRosterUiState())
     val state: StateFlow<SelfRosterUiState> = _state.asStateFlow()
@@ -158,6 +174,7 @@ class SelfRosterViewModel(
      * THAT read to join rather than racing it.
      */
     fun refresh(): Job {
+        if (notOnV62) return Job().apply { complete() }
         if (_state.value.working != null) return Job().apply { complete() }
         listJob?.takeIf { it.isActive }?.let { return it }
         return viewModelScope.launch { read() }.also { listJob = it }
@@ -165,7 +182,7 @@ class SelfRosterViewModel(
 
     /** One read, awaited. */
     suspend fun refreshNow() {
-        if (_state.value.working != null) return
+        if (notOnV62 || _state.value.working != null) return
         read()
     }
 
@@ -240,7 +257,7 @@ class SelfRosterViewModel(
     }
 
     fun askAssent(s: RosterStanding) {
-        _state.value = _state.value.copy(confirming = RosterAnswerConfirm(s, assent = true), answerRefusal = null, lastAnswer = null)
+        _state.value = _state.value.copy(confirming = RosterAnswerConfirm(s, assent = true), answerRefusal = null, answerUnknown = false, lastAnswer = null)
     }
 
     fun askObject(s: RosterStanding) {
@@ -257,9 +274,15 @@ class SelfRosterViewModel(
      */
     fun confirm(): Job {
         val c = _state.value.confirming ?: return Job().apply { complete() }
+        if (notOnV62) return Job().apply { complete() }
+        // One answer per device: a second is never sent (CSD-095).
+        if (c.standing.proposal.id in _state.value.answered) {
+            _state.value = _state.value.copy(confirming = null)
+            return Job().apply { complete() }
+        }
         if (_state.value.working != null) return Job().apply { complete() }
         val id = c.standing.proposal.id
-        _state.value = _state.value.copy(confirming = null, working = id, answerRefusal = null, lastAnswer = null)
+        _state.value = _state.value.copy(confirming = null, working = id, answerRefusal = null, answerUnknown = false, lastAnswer = null)
         return viewModelScope.launch {
             // An in-flight read finishes first and cannot land over the answer.
             listJob?.join()
@@ -290,6 +313,7 @@ class SelfRosterViewModel(
                 PlatformLogger.w(TAG, "answer $id refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                 _state.value = when {
                     e.statusCode == 404 && e.reasonId == null -> s.copy(working = null, nodeTooOld = true)
+                    e.reasonId == ROSTER_STORE_UNAVAILABLE || e.statusCode >= 500 -> s.copy(working = null, answerUnknown = true)
                     e.reasonId == ROSTER_OWN_PROPOSAL -> s.copy(
                         working = null,
                         ownProposals = s.ownProposals + id,
@@ -299,13 +323,13 @@ class SelfRosterViewModel(
                 }
             } catch (e: Exception) {
                 epoch++
-                _state.value = _state.value.copy(working = null, answerRefusal = RosterRefusal(null, e.message, 0))
+                _state.value = _state.value.copy(working = null, answerUnknown = true)
             }
             read()
         }
     }
 
     fun clearOutcome() {
-        _state.value = _state.value.copy(lastAnswer = null, answerRefusal = null)
+        _state.value = _state.value.copy(lastAnswer = null, answerRefusal = null, answerUnknown = false)
     }
 }

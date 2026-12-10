@@ -39,6 +39,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -415,29 +416,54 @@ fun LoginScreen(
                         }
                     }
 
-                    Button(
-                        onClick = onGoogleSignIn,
-                        enabled = googleOAuthAvailable,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = LoginColors.White,
-                            contentColor = LoginColors.Primary,
-                            // Greyed when this build has no Google credentials wired.
-                            disabledContainerColor = LoginColors.White.copy(alpha = 0.35f),
-                            disabledContentColor = LoginColors.Primary.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .width(280.dp)
-                            .height(48.dp)
-                            .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin") {
-                                if (googleOAuthAvailable) onGoogleSignIn()
-                            }
-                    ) {
-                        Text(
-                            text = signinProvider,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
+                    if (isIOS() && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton) {
+                        // APPLE'S OWN CONTROL, NOT OURS. App Review rejected
+                        // 3.0.2 (399) under Guideline 4: the generic button
+                        // below — brand-blue text, no Apple logo — was not
+                        // recognisable as Sign in with Apple. The system control
+                        // carries the logo, styling and localized title Apple
+                        // requires, so none of it can drift. testableWithHandler,
+                        // not testableClickable: the native view owns its touches,
+                        // and a Compose clickable on top would add a second target.
+                        ai.ciris.mobile.shared.platform.NativeAppleSignInButton(
+                            onClick = { if (googleOAuthAvailable) onGoogleSignIn() },
+                            enabled = googleOAuthAvailable,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .height(48.dp)
+                                // The same pill as the buttons beside it. The
+                                // native view fills its rectangle, so the
+                                // rounding is clipped here.
+                                .clip(RoundedCornerShape(24.dp))
+                                .testableWithHandler("btn_apple_signin", enabled = googleOAuthAvailable) {
+                                    if (googleOAuthAvailable) onGoogleSignIn()
+                                }
                         )
+                    } else {
+                        Button(
+                            onClick = onGoogleSignIn,
+                            enabled = googleOAuthAvailable,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LoginColors.White,
+                                contentColor = LoginColors.Primary,
+                                // Greyed when this build has no Google credentials wired.
+                                disabledContainerColor = LoginColors.White.copy(alpha = 0.35f),
+                                disabledContentColor = LoginColors.Primary.copy(alpha = 0.5f)
+                            ),
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .width(280.dp)
+                                .height(48.dp)
+                                .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin") {
+                                    if (googleOAuthAvailable) onGoogleSignIn()
+                                }
+                        ) {
+                            Text(
+                                text = signinProvider,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
 
                     // Explain the greyed button rather than leaving a dead control.
@@ -1066,7 +1092,7 @@ private fun ObserverBlockedRecoveryCard(
  */
 @Composable
 internal fun buildOwnerHintLine(ownerHint: ai.ciris.mobile.shared.models.OwnerHint): String {
-    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }
+    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyName(it) }
     val email = ownerHint.masked_email?.trim()?.takeIf { it.isNotEmpty() }
     val ownerString = when {
         name != null && email != null -> "$name ($email)"

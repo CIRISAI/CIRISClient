@@ -34,10 +34,18 @@ private class FakeChat(
     var onOpen: () -> Unit = {},
     /** What `POST /v1/chat` answers, in order; the last answer repeats. Null: the open two-member room. */
     var openAnswers: List<ChatCommunity>? = null,
+    /** Refusals `send` throws, one per call in order, before it starts landing. */
+    val sendRefusals: MutableList<NodeRefusal> = mutableListOf(),
 ) : ChatApi {
     val openCalls = mutableListOf<Pair<String, String>>()
     val transcriptCalls = mutableListOf<Pair<String, String>>()
     val sendCalls = mutableListOf<Triple<String, String, String>>()
+    /** What the transcript holds; null answers the one "hi". */
+    var messages: List<CegChatMessage>? = null
+    /** What the transcript read throws when it is not a refusal (a dropped connection). */
+    var transcriptError: Exception? = null
+    /** Holds a transcript read open until completed. */
+    var transcriptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity {
         openCalls += nodeUrl to contactKeyId
@@ -48,17 +56,21 @@ private class FakeChat(
 
     override suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript {
         transcriptCalls += nodeUrl to communityId
+        transcriptGate?.await()
         transcriptRefusal?.let { throw it }
+        transcriptError?.let { throw it }
+        val list = messages ?: listOf(CegChatMessage(attestationId = "att-1", body = "hi", communityId = communityId))
         return ChatTranscript(
             communityId = communityId,
-            messages = listOf(CegChatMessage(attestationId = "att-1", body = "hi", communityId = communityId)),
-            total = 1,
+            messages = list,
+            total = list.size,
             ready = true,
         )
     }
 
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult {
         sendCalls += Triple(nodeUrl, communityId, body)
+        sendRefusals.removeFirstOrNull()?.let { throw it }
         return SendChatMessageResult(attestationId = "att-2", communityId = communityId)
     }
 }
@@ -103,6 +115,45 @@ class UserChatViewModelTest {
         assertEquals("Garden club", c?.communityName)
         assertEquals(5, vm.memberCount.value, "the header's count comes from the room row, since the transcript carries no roster")
         assertEquals(1, vm.messages.value.size)
+    }
+
+    // CIRISClient#371: right after an invitation is accepted the node answers
+    // `community.not_found` until the seat is confirmed. The message must land
+    // once it is, not vanish.
+    @Test
+    fun aSendTheNodeRefusesAsNotYetIsTriedAgainUntilItLands() {
+        val notYet = NodeRefusal(reasonId = "community.not_found", detail = "seat not confirmed", statusCode = 404)
+        val chat = FakeChat(sendRefusals = mutableListOf(notYet, notYet))
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(3, chat.sendCalls.size, "two not-yets, then the one that lands")
+        assertEquals("", vm.draft.value, "it landed, so the draft is cleared")
+    }
+
+    @Test
+    fun aSendTheNodeRefusesOutrightIsNotRetriedAndKeepsTheDraft() {
+        val no = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
+        val chat = FakeChat(sendRefusals = mutableListOf(no))
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(1, chat.sendCalls.size, "a real refusal is not asked twice")
+        assertEquals("hello", vm.draft.value, "what the person typed is still there to send again")
+    }
+
+    @Test
+    fun aNotYetThatNeverClearsGivesUpAndKeepsTheDraft() {
+        val notYet = NodeRefusal(reasonId = "community.not_found", detail = null, statusCode = 409)
+        val chat = FakeChat(sendRefusals = MutableList(50) { notYet })
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        assertEquals(SEND_RETRY_TRIES, chat.sendCalls.size)
+        assertEquals("hello", vm.draft.value)
     }
 
     @Test
@@ -276,5 +327,106 @@ class UserChatViewModelTest {
         assertEquals(PairPhase.JOINING, c("awaiting_invitation", 1).pairPhase(acceptedHere = true))
         assertEquals(PairPhase.OPEN, c("awaiting_invitation", 2).pairPhase(), "seated is open")
         assertEquals(PairPhase.OPEN, c("some_future_word", 1).pairPhase(), "an undocumented word must not lock anyone out")
+    }
+
+    // ── The open room re-reads itself (CSD-091 §2.3) ──
+
+    private fun two(room: String) = listOf(
+        CegChatMessage(attestationId = "att-1", body = "hi", communityId = room),
+        CegChatMessage(attestationId = "att-9", body = "are you there?", communityId = room),
+    )
+
+    @Test
+    fun aPollPublishesANewMessageWithoutEverLoading() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        assertEquals(1, vm.messages.value.size)
+        chat.messages = two(ROOM)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        chat.transcriptGate = gate
+        vm.poll()
+        assertFalse(vm.loading.value, "a quiet read never shows the spinner")
+        assertEquals(1, vm.messages.value.size, "the transcript on screen stays while the quiet read is out")
+        vm.poll()
+        assertEquals(2, chat.transcriptCalls.size, "one poll at a time")
+        gate.complete(Unit)
+        assertEquals(2, vm.messages.value.size, "the new message arrives without a press")
+        assertFalse(vm.loading.value)
+        assertNull(vm.refusalReasonId.value)
+    }
+
+    @Test
+    fun aFailedOrRefusedPollKeepsTheTranscriptAndSetsNoRefusal() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        chat.transcriptRefusal = NodeRefusal(reasonId = "chat.store_unavailable", detail = "x", statusCode = 503)
+        vm.poll()
+        assertEquals(1, vm.messages.value.size)
+        assertNull(vm.refusalReasonId.value, "a refused quiet read draws nothing")
+        assertNull(vm.refusalDetail.value)
+        chat.transcriptRefusal = null
+        chat.transcriptError = IllegalStateException("connection reset")
+        vm.poll()
+        assertEquals(1, vm.messages.value.size)
+        assertNull(vm.refusalDetail.value, "a failed quiet read draws nothing")
+        // The person's own Refresh still reports it.
+        chat.transcriptError = null
+        chat.transcriptRefusal = NodeRefusal(reasonId = "chat.store_unavailable", detail = "x", statusCode = 503)
+        vm.refresh()
+        assertEquals("chat.store_unavailable", vm.refusalReasonId.value)
+    }
+
+    @Test
+    fun aReadThatGetsNoAnswerDrawsASentenceAndNeverTheTransportsText() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        chat.transcriptError = IllegalStateException("Connection refused (connect failed)")
+        vm.refresh()
+        assertEquals(CHAT_NO_ANSWER, vm.refusalReasonId.value)
+        assertNull(vm.refusalDetail.value, "the transport's own text is never drawn")
+        // A status that names no reason is the same thing: no answer, not a refusal with a blank line.
+        chat.transcriptError = null
+        chat.transcriptRefusal = NodeRefusal(reasonId = null, detail = "upstream said 502", statusCode = 502)
+        vm.refresh()
+        assertEquals(CHAT_NO_ANSWER, vm.refusalReasonId.value)
+        assertNull(vm.refusalDetail.value)
+    }
+
+    @Test
+    fun aPollAnsweredAfterTheRoomChangedIsDiscarded() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        chat.messages = two(ROOM)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        chat.transcriptGate = gate
+        vm.poll()
+        // Another room is entered while the quiet read of the first is out.
+        chat.transcriptGate = null
+        chat.messages = null
+        vm.enterRoom("room-other", name = "", memberCount = 3)
+        gate.complete(Unit)
+        assertEquals(listOf("room-other"), vm.messages.value.map { it.communityId }, "the first room's late answer is not painted under the second")
+    }
+
+    @Test
+    fun aPollSendsNothingWhileAReadIsInFlightOrTheRoomIsNotOpen() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.poll()
+        assertTrue(chat.transcriptCalls.isEmpty(), "no room is entered: nothing to read")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        chat.transcriptGate = gate
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        assertEquals(1, chat.transcriptCalls.size)
+        vm.poll()
+        assertEquals(1, chat.transcriptCalls.size, "the room's own read is out: the poll stands back")
+        gate.complete(Unit)
+        chat.transcriptGate = null
+        vm.poll()
+        assertEquals(2, chat.transcriptCalls.size)
     }
 }

@@ -1,0 +1,13 @@
+# CSD-005 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
+# The bodies are read off the card's own comment on `reads.contacts` ("0.6: {contacts: [...], total}").
+merge:
+  inputs:
+    reads:
+      contacts:
+        answers:
+          empty:      {status: 200, body: {contacts: [], total: 0}, carries: {refused: false, rows: false, keys_missing: false, held: false, flagged: false}}
+          # "a non-2xx with a reason id is a refusal": the status is this overlay's, the card names none.
+          refused:    {status: 403, keyed_on: reason_id, carries: {refused: true, rows: false, keys_missing: false, held: false, flagged: false}}
+    writes:
+      add:
+        refused: {status: 403, keyed_on: reason_id}

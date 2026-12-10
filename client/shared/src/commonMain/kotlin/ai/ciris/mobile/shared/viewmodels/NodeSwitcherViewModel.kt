@@ -48,6 +48,10 @@ import kotlinx.serialization.json.Json
  */
 class NodeSwitcherViewModel(
     private val apiClient: CIRISApiClient,
+    /** The claim-time base-link approval; null = the real client's, built when a claim lands. */
+    private val claimAnchorOverride: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null,
+    /** Who this client's session is on the attached node (`GET /v1/auth/me`); null = not known. The client's by default. */
+    private val sessionWaIdReader: (suspend () -> String?)? = null,
 ) : ViewModel() {
 
     companion object {
@@ -156,7 +160,7 @@ class NodeSwitcherViewModel(
             apiClient.getOwnedNodes().also { _ownedNodesRead.value = OwnedNodesRead.Read }
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${e.message}) — local node only")
-            _ownedNodesRead.value = OwnedNodesRead.Failed(ReadFailure.of(e))
+            _ownedNodesRead.value = switcherReadFailed(e)
             null
         }
 
@@ -219,7 +223,7 @@ class NodeSwitcherViewModel(
     /** The canonical local-node profile, optionally tagged with its CEG key_id. */
     private fun localNodeProfile(keyId: String?): NodeProfile = NodeProfile(
         id = NodeProfile.idFor(CIRISApiClient.LOCAL_NODE_URL),
-        name = "This device",
+        name = NodeProfile.LOCAL_STORED_NAME,
         baseUrl = CIRISApiClient.LOCAL_NODE_URL,
         pinnedKeyId = keyId,
         isLocal = true,
@@ -806,6 +810,9 @@ class NodeSwitcherViewModel(
             claimFailure = null,
             claimErrorDetail = null,
             claimedRole = null,
+            claimAnchor = StepOutcome(),
+            claimAnchorTemplate = null,
+            claimAnchorDigest = null,
         )
         viewModelScope.launch {
             try {
@@ -830,6 +837,10 @@ class NodeSwitcherViewModel(
                 )
                 // Refresh the node list LIVE (the claim minted a new owner-binding).
                 reload()
+                if (resp.role != null) anchorAfterRemoteClaim(profile.baseUrl, resp.waId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // A cancelled scope is not a failed claim.
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
                 // Surface a clear PIN error when the claim was rejected for the
@@ -868,6 +879,55 @@ class NodeSwitcherViewModel(
                 )
             }
         }
+    }
+
+    private var claimAnchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = claimAnchorOverride
+
+    /**
+     * THE OWNER APPROVES THE SIGNED TEMPLATE'S BASE LINK AT CLAIM (Eric, 2026-12-05), remote half.
+     * Called once when a remote claim lands ([ai.ciris.mobile.shared.approvals.ClaimAnchor] is
+     * once per target). It can only act where this client holds a session on the claimed agent:
+     * when the attached backend IS the claimed node. Anywhere else it does nothing and the
+     * deferral stays the normal Wise Authority card (CSD-082 code_gaps).
+     */
+    internal suspend fun anchorAfterRemoteClaim(targetBaseUrl: String, claimedWaId: String?) {
+        val here = apiClient.baseUrl.trim().trimEnd('/')
+        if (here != targetBaseUrl.trim().trimEnd('/')) {
+            PlatformLogger.i(TAG, "[claimAnchor] no session on the claimed node; left to the normal review")
+            return
+        }
+        // Only with the session of the identity that made the claim.
+        val sessionWa = try {
+            (sessionWaIdReader ?: { apiClient.getSessionUserId() }).invoke()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (claimedWaId.isNullOrBlank() || sessionWa != claimedWaId) {
+            PlatformLogger.i(TAG, "[claimAnchor] this session is not the claiming identity's; left to the normal review")
+            return
+        }
+        val anchor = claimAnchor
+            ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(apiClient))
+                .also { claimAnchor = it }
+        var drawn: String? = null
+        var drawnDigest: String? = null
+        val result = anchor.run(here) { label, digest ->
+            drawn = label
+            drawnDigest = digest
+            _bootstrap.value = _bootstrap.value.copy(claimAnchorTemplate = label, claimAnchorDigest = digest)
+        }
+        val (outcome, _) = when (result) {
+            is ai.ciris.mobile.shared.approvals.ClaimAnchorResult.Anchored ->
+                StepOutcome(StepOutcomeKind.DONE) to drawn
+            is ai.ciris.mobile.shared.approvals.ClaimAnchorResult.Refused -> StepOutcome(StepOutcomeKind.REFUSED, result.reasonId) to null
+            ai.ciris.mobile.shared.approvals.ClaimAnchorResult.StillPending -> StepOutcome(StepOutcomeKind.FAILED, ANCHOR_STILL_PENDING) to null
+            ai.ciris.mobile.shared.approvals.ClaimAnchorResult.NotKnown -> StepOutcome(StepOutcomeKind.FAILED) to null
+            else -> return
+        }
+        PlatformLogger.i(TAG, "[claimAnchor] ${outcome.kind} reason=${outcome.reasonId}")
+        _bootstrap.value = _bootstrap.value.copy(claimAnchor = outcome, claimAnchorTemplate = drawn, claimAnchorDigest = drawnDigest)
     }
 
     /**
@@ -966,6 +1026,12 @@ data class NodeBootstrapState(
      * console trip, and the one-time PIN may be consumed or re-read for nothing.
      */
     val localSignerReady: Boolean? = null,
+    /** The owner's approval of the signed template's base link, folded into the claim; NONE when nothing was approved. */
+    val claimAnchor: StepOutcome = StepOutcome(),
+    /** The template the anchor line names, when the profile was seen anchored. */
+    val claimAnchorTemplate: String? = null,
+    /** The full digest the approval sent. */
+    val claimAnchorDigest: String? = null,
 ) {
     val isPinned: Boolean get() = pinnedProfile != null
     val isAdminClaimed: Boolean get() = claimedRole != null
@@ -989,8 +1055,28 @@ data class ExportedNodeList(
 /** CSD-035: did the owned-nodes projection answer? */
 sealed interface OwnedNodesRead {
     data object Read : OwnedNodesRead
+    /** A read is in flight (a re-read after a release, or the first read). Never an answer. */
+    data object Loading : OwnedNodesRead
+    /** No answer, or an answer that is not a list ([ReadFailure.Failed]), or a node with no such route ([ReadFailure.NotOnThisNode]). */
     data class Failed(val failure: ReadFailure) : OwnedNodesRead
+    /** The node answered with a refusal (`auth.loopback_only`, ...). Says nothing about what the person owns. */
+    data class Refused(val refusal: ai.ciris.mobile.shared.api.NodeRefusal) : OwnedNodesRead
 }
+
+/**
+ * CSD-035: Manage nodes draws its failure block and the "unverified" note for [OwnedNodesRead.Failed] only,
+ * so a refused read (403 `auth.loopback_only`, what a remote device gets) is stored as Failed there; its
+ * message carries the node's reason or status.
+ */
+fun switcherReadFailed(e: Throwable): OwnedNodesRead = OwnedNodesRead.Failed(ReadFailure.of(e))
+
+/** CSD-132 / CSD-133: classify a thrown owned-nodes read. A refusal by id, or a 401/403, is [OwnedNodesRead.Refused]. */
+fun ownedNodesReadFailed(e: Throwable): OwnedNodesRead =
+    if (e is ai.ciris.mobile.shared.api.NodeRefusal && (e.reasonId != null || e.statusCode == 401 || e.statusCode == 403)) {
+        OwnedNodesRead.Refused(e)
+    } else {
+        OwnedNodesRead.Failed(ReadFailure.of(e))
+    }
 
 /** What the Nodes list draws above/instead of its rows. */
 enum class NodesListBody { LOADING, EMPTY, LIST, LIST_UNVERIFIED }
@@ -1002,8 +1088,8 @@ enum class NodesListBody { LOADING, EMPTY, LIST, LIST_UNVERIFIED }
  * local node and a node that owns nothing are different facts.
  */
 fun nodesListBody(read: OwnedNodesRead?, profiles: List<NodeProfile>): NodesListBody = when {
-    read is OwnedNodesRead.Failed -> NodesListBody.LIST_UNVERIFIED
-    read == null && profiles.isEmpty() -> NodesListBody.LOADING
+    read is OwnedNodesRead.Failed || read is OwnedNodesRead.Refused -> NodesListBody.LIST_UNVERIFIED
+    (read == null || read == OwnedNodesRead.Loading) && profiles.isEmpty() -> NodesListBody.LOADING
     profiles.isEmpty() -> NodesListBody.EMPTY
     else -> NodesListBody.LIST
 }

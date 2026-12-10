@@ -57,6 +57,14 @@ SERVER_REPO = "CIRISAI/CIRISServer"
 #: not a version a leg can download.
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
+#: A CANDIDATE: a GitHub PRERELEASE of an unreleased server, `test-0.6.0-ab12cd34`
+#: (the version it will release as, then 8 hex of the server commit). It is on
+#: no index: there is no `v*` tag (that would publish to PyPI), so its wheels
+#: come from the release's assets. Accepted ONLY as the dispatch input — the
+#: pin and the latest-release fallback never resolve to one, so a nightly can
+#: not drift onto a test build.
+CANDIDATE_RE = re.compile(r"^test-(\d+\.\d+\.\d+)-[0-9a-f]{8}$")
+
 PIN, INPUT, LATEST_FALLBACK = "pin", "input", "latest-fallback"
 
 
@@ -74,9 +82,16 @@ class Resolution:
     warning: str = ""     # non-empty when the run is NOT against the pin
 
     @property
+    def candidate(self) -> bool:
+        """A test prerelease: its wheels are release assets, never on an index."""
+        return bool(CANDIDATE_RE.match(self.version))
+
+    @property
     def pypi(self) -> str:
-        """The PyPI spelling, for `ciris-server==`: the tag without its `v`."""
-        return self.version[1:]
+        """The pip spelling, for `ciris-server==`: the tag without its `v`, or
+        the version a candidate tag names (`test-0.6.0-ab12cd34` -> `0.6.0`)."""
+        m = CANDIDATE_RE.match(self.version)
+        return m.group(1) if m else self.version[1:]
 
 
 def resolve(*, pin_sha: str, pin_label: str, tags: Sequence[tuple[str, str]],
@@ -92,9 +107,10 @@ def resolve(*, pin_sha: str, pin_label: str, tags: Sequence[tuple[str, str]],
     """
     if override:
         override = override.strip()
-        if not TAG_RE.match(override):
+        if not (TAG_RE.match(override) or CANDIDATE_RE.match(override)):
             raise ResolveError(
-                f"server_version {override!r} is not a release tag (want vX.Y.Z)")
+                f"server_version {override!r} is not a release tag "
+                f"(want vX.Y.Z, or a candidate test-X.Y.Z-<8 hex>)")
         if not is_release(override):
             raise ResolveError(
                 f"server_version {override!r} is not a {SERVER_REPO} release")
@@ -198,11 +214,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as fh:
             for k, v in (("version", r.version), ("pypi", r.pypi), ("source", r.source),
-                         ("pin", r.pin_sha), ("pin_label", r.pin_label)):
+                         ("pin", r.pin_sha), ("pin_label", r.pin_label),
+                         ("candidate", "true" if r.candidate else "false")):
                 fh.write(f"{k}={v}\n")
     if args.json:
         print(json.dumps({"version": r.version, "pypi": r.pypi, "source": r.source,
-                          "pin": r.pin_sha, "pin_label": r.pin_label, "warning": r.warning}))
+                          "pin": r.pin_sha, "pin_label": r.pin_label, "warning": r.warning,
+                          "candidate": r.candidate}))
     else:
         print(r.version)
     return 0

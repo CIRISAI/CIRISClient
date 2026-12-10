@@ -398,6 +398,9 @@ class InteractViewModel(
     val runtimeHold: StateFlow<RuntimeHold?> = _runtimeHold.asStateFlow()
 
     /** The agent's own words for a pause or resume it declined; null when there is none to show. */
+    /** What each local bubble put on the wire, when that differs from what it shows (files-only sends). */
+    private val wireTextOf = mutableMapOf<String, String>()
+
     private val _runtimeRefusal = MutableStateFlow<RuntimeRefusal?>(null)
     val runtimeRefusal: StateFlow<RuntimeRefusal?> = _runtimeRefusal.asStateFlow()
 
@@ -406,6 +409,8 @@ class InteractViewModel(
         viewModelScope.launch {
             try {
                 _runtimeHold.value = RuntimeHold.of(apiClient.getRuntimeState().processorState)
+                // The read the sentence promised has landed: the hold speaks now.
+                if (_runtimeRefusal.value?.unconfirmed == true) _runtimeRefusal.value = null
             } catch (e: Exception) {
                 // Only a refusal of the READ moves the state. A read that merely
                 // failed leaves the last answer standing: a brake must not
@@ -428,10 +433,15 @@ class InteractViewModel(
             try {
                 val answer = if (pause) apiClient.pauseRuntime() else apiClient.resumeRuntime()
                 _runtimeHold.value = RuntimeHold.of(answer.processorState)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWarn("runtimeAct", "pause=$pause declined: ${e::class.simpleName}: ${e.message}")
                 if (RuntimeHold.forbidden(e.message)) _runtimeHold.value = RuntimeHold.UNREADABLE
-                else _runtimeRefusal.value = RuntimeRefusal(pause, e.message.orEmpty())
+                else if (classifySendFailure(e) == SendFailure.UNKNOWN) {
+                    // No answer: not "the agent refused". The sentence says we cannot tell.
+                    _runtimeRefusal.value = RuntimeRefusal(pause, LocalizationHelper.getString("mobile.interact_runtime_unconfirmed"), unconfirmed = true)
+                } else _runtimeRefusal.value = RuntimeRefusal(pause, e.message.orEmpty())
             }
             // The answer's own state is trusted for the button; the read confirms it.
             refreshRuntimeHold()
@@ -1173,6 +1183,7 @@ class InteractViewModel(
 
         logInfo(method, "Sending message: '${text.take(50)}...' with ${files.size} attachments")
 
+        val localMessageId = generateMessageId()
         viewModelScope.launch {
             try {
                 _isSending.value = true
@@ -1205,7 +1216,7 @@ class InteractViewModel(
                 // us when the agent's retry cascade takes longer than the dedup
                 // window (we've seen 300-600s retries in live Tiananmen runs).
                 val displayText = if (text.isNotEmpty()) text else "Sent ${files.size} file${if (files.size > 1) "s" else ""}"
-                val localMessageId = generateMessageId()
+                if (text.isEmpty()) wireTextOf[localMessageId] = "Please review the attached file(s)."
                 val userMessage = ChatMessage(
                     id = localMessageId,
                     text = displayText,
@@ -1308,39 +1319,60 @@ class InteractViewModel(
                     _processingStatus.value = LocalizationHelper.getString("mobile.processing_waiting_response")
                 }
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError(method, "Failed to send message: ${e::class.simpleName}: ${e.message}")
-                logError(method, "Stack trace: ${e.stackTraceToString().take(500)}")
-
-                // Check if this is a timeout error - suppress it since responses come via SSE
                 val errorMsg = e.message ?: ""
-                val isTimeoutError = errorMsg.contains("timeout", ignoreCase = true) ||
-                                     errorMsg.contains("30000", ignoreCase = true) ||
-                                     e::class.simpleName?.contains("Timeout", ignoreCase = true) == true
 
-                if (isTimeoutError) {
-                    // Timeout is expected for async processing - message will arrive via SSE
-                    logInfo(method, "Timeout during send - response will arrive via SSE")
-                    _processingStatus.value = LocalizationHelper.getString("mobile.processing_generic")
-                } else {
-                    // Determine user-friendly error message
-                    val userFriendlyMessage = getUserFriendlyErrorMessage(errorMsg)
-                    val errorMessage = ChatMessage(
-                        id = generateMessageId(),
-                        text = userFriendlyMessage,
-                        type = MessageType.SYSTEM,
-                        timestamp = Clock.System.now()
-                    )
-                    _messages.value = (_messages.value + errorMessage).takeLast(50)
-                    _processingStatus.value = ""
+                when (classifySendFailure(e)) {
+                    SendFailure.REFUSED -> {
+                        // The agent answered no: the bubble must not look sent,
+                        // and the person's words go back where they can edit them.
+                        _messages.value = _messages.value.filterNot { it.id == localMessageId }
+                        if (_inputText.value.isEmpty()) _inputText.value = text
+                        if (_attachedFiles.value.isEmpty()) _attachedFiles.value = files
+                        _messages.value = (_messages.value + ChatMessage(
+                            id = generateMessageId(),
+                            text = when {
+                                e is ai.ciris.mobile.shared.api.AgentHeldException ->
+                                    LocalizationHelper.getString(
+                                        if (e.kind == "stopped_by_owner") "mobile.interact_send_held_owner" else "mobile.interact_send_held"
+                                    )
+                                isNotSent(e) -> LocalizationHelper.getString("mobile.interact_send_unreachable")
+                                else -> getUserFriendlyErrorMessage(errorMsg)
+                            },
+                            type = MessageType.SYSTEM,
+                            timestamp = Clock.System.now()
+                        )).takeLast(50)
+                        _processingStatus.value = ""
 
-                    // If it's a credit error, refresh credit status
-                    if (errorMsg.contains("credit", ignoreCase = true) ||
-                        errorMsg.contains("insufficient", ignoreCase = true) ||
-                        errorMsg.contains("payment", ignoreCase = true)) {
-                        viewModelScope.launch {
-                            fetchHealthData()
+                        // If it's a credit error, refresh credit status
+                        if (errorMsg.contains("credit", ignoreCase = true) ||
+                            errorMsg.contains("insufficient", ignoreCase = true) ||
+                            errorMsg.contains("payment", ignoreCase = true)) {
+                            viewModelScope.launch {
+                                fetchHealthData()
+                            }
                         }
+                    }
+                    SendFailure.UNKNOWN -> {
+                        // No answer (timeout, dropped connection, a 5xx that is not
+                        // the agent's busy answer). It may have been received: the
+                        // bubble stays, marked; the composer is NOT refilled and
+                        // nothing is sent again. A later history read that holds
+                        // the message replaces the mark.
+                        logInfo(method, "Send not confirmed: keeping the bubble, marked")
+                        _messages.value = (_messages.value.map { msg ->
+                            if (msg.id == localMessageId) msg.copy(unconfirmed = true) else msg
+                        } + ChatMessage(
+                            id = generateMessageId(),
+                            text = LocalizationHelper.getString("mobile.interact_send_unconfirmed"),
+                            type = MessageType.SYSTEM,
+                            timestamp = Clock.System.now()
+                        )).takeLast(50)
+                        _processingStatus.value = ""
+                        replyWaitLeftMs = REPLY_WAIT_MS // the confirming history read comes at the quick cadence
                     }
                 }
             } finally {
@@ -1361,11 +1393,53 @@ class InteractViewModel(
     }
 
     /**
+     * What the Stop-everything sheet draws after the press: null = nothing
+     * pressed, SENDING = the call is out, SENT = the node took the request,
+     * NOT_CONFIRMED = refused, timed out or unreachable (the request may or may
+     * not have arrived). SENT does not mean the assistant has stopped.
+     */
+    private val _stopOutcome = MutableStateFlow<StopOutcome?>(null)
+    val stopOutcome: StateFlow<StopOutcome?> = _stopOutcome.asStateFlow()
+    private var stopPress = 0
+
+    /** The sheet was opened or closed: the next press starts clean, and an answer still in flight is dropped. */
+    fun clearStopOutcome() { stopPress++; _stopOutcome.value = null }
+
+    /** How long the health read is asked after an accepted stop before the sheet says it is still running. */
+    internal var stopRereadMs: Long = 10_000
+    internal var stopRereadEveryMs: Long = 1_000
+
+    /**
+     * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread). Two
+     * unanswered reads in a row, or an answer whose cognitive state is SHUTDOWN, is stopped: on desktop
+     * the process ends and its port refuses. Still answering at the deadline is still running.
+     */
+    private suspend fun rereadAfterStop(): StopOutcome {
+        var unanswered = 0
+        val deadline = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + stopRereadMs
+        while (true) {
+            try {
+                val h = apiClient.getSystemHealth()
+                unanswered = 0
+                if (h.cognitiveState.equals("SHUTDOWN", ignoreCase = true)) return StopOutcome.STOPPED
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (++unanswered >= 2) return StopOutcome.STOPPED
+            }
+            if (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) return StopOutcome.STILL_RUNNING
+            kotlinx.coroutines.delay(stopRereadEveryMs)
+        }
+    }
+
+    /**
      * Initiate shutdown
      */
     fun shutdown(emergency: Boolean = false) {
         val method = "shutdown"
         logInfo(method, "Initiating shutdown: emergency=$emergency")
+        val press = if (emergency) ++stopPress else stopPress
+        if (emergency) _stopOutcome.value = StopOutcome.SENDING
 
         viewModelScope.launch {
             try {
@@ -1377,18 +1451,17 @@ class InteractViewModel(
                     apiClient.initiateShutdown()
                 }
 
-                val statusMsg = if (emergency) "Emergency shutdown initiated" else "Shutdown initiated"
-                logInfo(method, statusMsg)
-                _processingStatus.value = statusMsg
-
-                delay(3000)
-                _processingStatus.value = ""
-
+                logInfo(method, if (emergency) "Emergency shutdown requested" else "Shutdown requested")
+                if (emergency && press == stopPress) {
+                    _stopOutcome.value = StopOutcome.SENT
+                    val after = rereadAfterStop()
+                    if (press == stopPress) _stopOutcome.value = after
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
-                _processingStatus.value = "Shutdown failed: ${e.message}"
-                delay(3000)
-                _processingStatus.value = ""
+                if (emergency && press == stopPress) _stopOutcome.value = StopOutcome.NOT_CONFIRMED
             }
         }
     }
@@ -1403,7 +1476,7 @@ class InteractViewModel(
 
         statusJob = viewModelScope.launch {
             var pollCount = 0
-            var agentReady = false  // True once we get a real cognitive_state
+            var agentReady = false  // True once the agent has answered the poll at all
             val FAST_POLL_MS = 200L
 
             while (isActive) {
@@ -1432,14 +1505,13 @@ class InteractViewModel(
 
                     // Check if we got a real cognitive state
                     val cognitiveState = status.cognitive_state
-                    if (cognitiveState != null) {
-                        _agentStatus.value = cognitiveState.uppercase()
-                        if (!agentReady) {
-                            agentReady = true
-                            logInfo(method, "Agent ready with state: ${_agentStatus.value}")
-                        }
-                    } else {
-                        _agentStatus.value = LocalizationHelper.getString("mobile.processing_starting")
+                    // Null is no state: not "Starting...", not a working state, and no
+                    // reason to poll fast (the agent answered; it just names nothing,
+                    // e.g. while its owner's stop holds it).
+                    _agentStatus.value = cognitiveState?.uppercase().orEmpty()
+                    if (!agentReady) {
+                        agentReady = true
+                        logInfo(method, "Agent answered with state: ${_agentStatus.value.ifEmpty { "(none)" }}")
                     }
 
                     if (_isConnected.value != wasConnected) {
@@ -1793,10 +1865,22 @@ class InteractViewModel(
                     // (local ID vs server ID differ, but we don't want to collapse
                     // legitimately repeated messages like "ok" sent at different times)
                     val previousSize = _messages.value.size
-                    val allMessages = (_messages.value + deduplicatedMessages)
+                    // A send the agent never confirmed is replaced by the agent's own
+                    // copy once history holds it (same words, not older than the send).
+                    // Only rows NEW in this read can confirm, and one row confirms one bubble.
+                    val arrived = newMessages.filter { it.type == MessageType.USER }.toMutableList()
+                    val kept = _messages.value.filterNot { local ->
+                        if (!local.unconfirmed) return@filterNot false
+                        val i = arrived.indexOfFirst {
+                            (it.text == local.text || it.text == wireTextOf[local.id]) &&
+                                it.timestamp.toEpochMilliseconds() >= local.timestamp.toEpochMilliseconds() - 30_000
+                        }
+                        if (i >= 0) { arrived.removeAt(i); true } else false
+                    }
+                    val allMessages = (kept + deduplicatedMessages)
                         .distinctBy { msg ->
                             when (msg.type) {
-                                MessageType.USER -> {
+                                MessageType.USER -> if (msg.unconfirmed) "UNCONFIRMED:${msg.id}" else {
                                     // Dedupe USER messages by content + timestamp window (30 sec)
                                     // Wide window because optimistic local add and server fetch
                                     // can have different timestamps
@@ -2266,8 +2350,12 @@ class InteractViewModel(
         }
     }
 
+    private var messageSeq = 0
+
     private fun generateMessageId(): String {
-        return "msg_${Clock.System.now().toEpochMilliseconds()}"
+        // The sequence keeps two ids made in the same millisecond apart: a mark
+        // or a withdrawal addresses one row by id and must find only that row.
+        return "msg_${Clock.System.now().toEpochMilliseconds()}_${messageSeq++}"
     }
 
     /**
@@ -2985,4 +3073,37 @@ enum class RuntimeHold {
 }
 
 /** A pause or resume the agent declined, with its reason as the agent gave it. */
-data class RuntimeRefusal(val ofPause: Boolean, val reason: String)
+data class RuntimeRefusal(val ofPause: Boolean, val reason: String, val unconfirmed: Boolean = false)
+
+/** How a failed request reads: the agent answered no, or there was no answer to read. */
+internal enum class SendFailure { REFUSED, UNKNOWN }
+
+/** A failure to connect: nothing left the device, so the message was knowably not sent. */
+internal fun isNotSent(e: Throwable): Boolean =
+    generateSequence(e) { it.cause }.take(5).any {
+        it::class.simpleName in setOf(
+            "ConnectException", "ConnectTimeoutException", "UnresolvedAddressException",
+            "UnknownHostException", "NoRouteToHostException",
+        )
+    }
+
+/**
+ * A typed 4xx (and a shed or rate-limit refusal) is the agent's answer: REFUSED.
+ * A timeout, a dropped connection, a 5xx or anything unreadable is no answer: UNKNOWN.
+ */
+internal fun classifySendFailure(e: Throwable): SendFailure {
+    if (e is ai.ciris.mobile.shared.api.AgentShedException) return SendFailure.REFUSED
+    if (e is ai.ciris.mobile.shared.api.RuntimeActionDeclined) return SendFailure.REFUSED
+    if (e is ai.ciris.mobile.shared.api.AgentHeldException) return SendFailure.REFUSED
+    if (e::class.simpleName == "ClientRequestException") return SendFailure.REFUSED
+    if (isNotSent(e)) return SendFailure.REFUSED
+    val code = Regex("HTTP (\\d{3})").find(e.message.orEmpty())?.groupValues?.get(1)?.toInt()
+    return if (code != null && code in 400..499 && code != 408) SendFailure.REFUSED else SendFailure.UNKNOWN
+}
+
+/** The Stop-everything sheet's answer to one press. */
+/**
+ * Stop everything's sheet (CSD-145 §2.1). SENT is the transient "asked, checking" line while the health
+ * read is asked again; STOPPED and STILL_RUNNING are what that read said. Never STOPPED from the press alone.
+ */
+enum class StopOutcome { SENDING, SENT, STOPPED, STILL_RUNNING, NOT_CONFIRMED }

@@ -22,6 +22,13 @@ data class CommunityRoom(
     @SerialName("community_id")
     val communityId: String,
     val name: String = "",
+    /**
+     * Server 0.6.7 (CIRISServer#964): the name to show for this room: the
+     * owner's own label, else in a two-person chat the other person's name,
+     * else [name]. Null or absent on 0.6.6.
+     */
+    @SerialName("display_name")
+    val servedName: String? = null,
     /** `pair` (a two-person chat whose id is derived from the pair) or `room`. */
     val kind: String = KIND_ROOM,
     /** `community` or `affiliations` — the audience tier on the signed record. */
@@ -41,6 +48,9 @@ data class CommunityRoom(
     /** The caller's own role, or null when the caller is not on the roster (never, on a served row). */
     @SerialName("my_role")
     val myRole: String? = null,
+    /** 0.6 only: the viewer's own key in this room (a room key in a private room). Null on 0.5. */
+    @SerialName("my_key_id")
+    val myKeyId: String? = null,
     /**
      * How many people the node lets this room hold, when it says (CIRISServer
      * 0.5.246: 2). Null on a node that sends none, which is not a claim that
@@ -59,6 +69,20 @@ data class CommunityRoom(
      * `unwrap_or_default()` and an unreadable chain arrives as `[]`. Null when
      * the node does not send it (every node today), which is not a claim either way.
      */
+    /**
+     * 0.6: `{duty: [key_id]}` on every room row. The holders of the `moderate`
+     * duty are the moderators there; [moderators] is a 0.5 member. Null when the node sends none.
+     */
+    @SerialName("duty_holders")
+    val dutyHolders: Map<String, List<String>>? = null,
+    /** 0.6: true for a two-person chat room, whose roster is fixed. */
+    @SerialName("is_pair_room")
+    val isPairRoom: Boolean = false,
+    /** 0.6: on a pair room, the contact's key id. */
+    @SerialName("chat_with")
+    val chatWith: String? = null,
+    /** 0.6: what a removal needs here, as the node counted it. Null on a node that sends none. */
+    val removal: CommunityRemoval? = null,
     @SerialName("moderators_readable")
     val moderatorsReadable: Boolean? = null,
     /** How many widening rows the room has. Single-room read only. */
@@ -66,7 +90,8 @@ data class CommunityRoom(
     /** How many revocation rows the room has. Single-room read only. */
     val revocations: Int? = null,
 ) {
-    val isPair: Boolean get() = kind == KIND_PAIR
+    /** 0.6: the node says it (`is_pair_room`); 0.5 says it as `kind: pair`. Never guessed from an id. */
+    val isPair: Boolean get() = isPairRoom || kind == KIND_PAIR
 
     companion object {
         const val KIND_PAIR = "pair"
@@ -86,9 +111,37 @@ data class CommunityRoomMember(
     val role: String = "member",
     @SerialName("joined_at")
     val joinedAt: String? = null,
-)
+    /**
+     * 0.6: the person behind this key, present only where the answering node knows it: always in a public
+     * room (the key IS the person), for the reader's own entry, and for a private room's other member only
+     * when the node opened that member's binding (CIRISServer e06b8e71 `room_json`). Null otherwise.
+     */
+    val person: String? = null,
+    /** Server 0.6.7: this member's name, present when [person] is. */
+    @SerialName("display_name")
+    val servedName: String? = null,
+    /** 0.6: this entry is the reader. */
+    @SerialName("is_me")
+    val isMe: Boolean = false,
+) {
+    /** The key a contact would be listed under: the person when the node said who it is, else the room key. */
+    val contactKey: String get() = person ?: keyId
+}
 
 /** `GET /v1/communities` — `{communities, total, resume}`. */
+/** The room called by the node's served name where it sent one (a pair room's stays the other person's). */
+fun CommunityRoom.withServedName(): CommunityRoom =
+    servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }?.let { copy(name = it) } ?: this
+
+/** The names a room's member entries carry, by person and by room key. */
+fun CommunityRoom.memberNames(): Map<String, String> = buildMap {
+    for (m in members) {
+        val n = m.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } ?: continue
+        put(m.keyId, n)
+        m.person?.takeIf { it.isNotBlank() }?.let { put(it, n) }
+    }
+}
+
 @Serializable
 data class CommunityRoomList(
     val communities: List<CommunityRoom> = emptyList(),
@@ -113,6 +166,18 @@ data class CommunityChangeApplied(
 )
 
 /**
+ * 0.6 `removal`: the kernel's own count of how many members must sign to remove one. The client
+ * draws [voicesNeeded] exactly as sent and never derives it. A null [voicesNeeded] means no
+ * removal can conclude in this room (fewer than two other members).
+ */
+@Serializable
+data class CommunityRemoval(
+    @SerialName("voices_needed") val voicesNeeded: Int? = null,
+    val floor: Int? = null,
+    @SerialName("counted_over") val countedOver: Int? = null,
+)
+
+/**
  * **A change the room's own rule has not yet admitted** — the body of a
  * `community.quorum_pending` refusal (409) and of `POST …/changes/envelope`
  * (200). The node keeps nothing: this envelope and these signatures ARE the
@@ -126,8 +191,13 @@ data class CommunityChangeApplied(
 data class CommunityPendingChange(
     @SerialName("community_id")
     val communityId: String? = null,
+    /**
+     * Null on a 0.6 node: its `community.quorum_pending` carries no envelope,
+     * because the node signed this person's voice and sent it to the other
+     * members itself. Nothing is left here to share, sign or assemble.
+     */
     @SerialName("change_envelope")
-    val changeEnvelope: JsonObject,
+    val changeEnvelope: JsonObject? = null,
     @SerialName("signing_bytes_base64")
     val signingBytesBase64: String? = null,
     val signatures: List<JsonElement> = emptyList(),

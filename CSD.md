@@ -132,7 +132,7 @@ Account, a second route to `Screen.Settings`; the row was deleted in #93, and #9
 > identifier, so the constitutional vocabulary and the UI contract are one table.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: capacity:composite
     use: display-only            # read | display-only | emit

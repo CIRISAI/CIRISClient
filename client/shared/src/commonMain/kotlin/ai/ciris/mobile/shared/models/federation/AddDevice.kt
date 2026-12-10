@@ -4,13 +4,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /*
- * **Add a device** — the wire shapes of CIRISServer 0.5.231's add-device plane
- * (`FSD/ADD_DEVICE.md`, `src/add_device.rs`). Two halves:
+ * **Add a device** — the wire shapes of CIRISServer 0.6's add-device plane (`e06b8e71`,
+ *    `FSD/SERVER_0_6_REV19_ADD_DEVICE.md`, `src/add_device.rs`). Two halves:
  *
  *  * the NEW device (loopback, first run, no session): `POST /v1/setup/add-device`,
- *    `GET /v1/setup/add-device`, `POST /v1/setup/add-device/complete`;
- *  * the device the person ALREADY has (owner session): `/v1/self/device-requests`
- *    — open the window, list, approve, deny.
+ *    `GET /v1/setup/add-device`, `DELETE /v1/setup/add-device`, `POST /v1/setup/add-device/session`;
+ *  * the device the person ALREADY has (owner session): `/v1/self/add-device`
+ *    — open the window, list, close, confirm, deny.
  *
  * Refusals on both halves are the auth surface's `{error, reason_id}`
  * ([ai.ciris.mobile.shared.api.NodeRefusal]); the `add_device.*` ids resolve in
@@ -18,111 +18,112 @@ import kotlinx.serialization.Serializable
  */
 
 /**
- * `POST /v1/setup/add-device/complete` body, on an agent install: the local
- * account the node passes to `setup/root`. Never logged.
+ * `POST /v1/setup/add-device` body (`JoinBody`, `src/add_device.rs`): `code` is the person's contact code
+ * the other device shows; `device_class` is one of `phone`, `laptop`, `server`, `embedded`, `service` and
+ * is ALWAYS sent (a node not told states `server`); `via` is left out (the default is `mesh`).
  */
 @Serializable
-data class AddDeviceCompleteRequest(
-    @SerialName("owner_username")
-    val ownerUsername: String,
-    @SerialName("owner_password")
-    val ownerPassword: String,
+data class AddDeviceStartRequestSix(
+    val code: String,
+    val label: String? = null,
+    @SerialName("device_class") val deviceClass: String,
 )
 
-/** `POST /v1/setup/add-device` body (`StartRequest`, `src/add_device.rs:380-385`). */
+/** `POST /v1/setup/add-device/session` body: the `session_pickup` the start answered with. A credential: never logged. */
 @Serializable
-data class AddDeviceStartRequest(
-    /** The person's fedID the way *Share my ID* shows it: the QR's text, the long form or the short form. */
-    val contact: String,
-    /** This device's optional name ("S23 Phone"); the approver sees it. The server says "new device" when absent. */
-    val label: String? = null,
-)
+data class AddDeviceSessionRequest(val pickup: String)
 
 /**
- * Where this device's request stands — the server's `JoinProgress`
- * (`src/add_device.rs:323-337`, initial `idle` at `:344`), answered by the start (202), by
- * `GET /v1/setup/add-device` and by `complete` (200).
+ * Where this device's request stands — `GET /v1/setup/add-device`, and the 202 of the start
+ * (CIRISServer `e06b8e71` `Progress`, `src/add_device.rs:228-290`). Members that do not apply are absent.
  *
- * [state] is one of `idle | requested | approved | applied | denied | expired | failed`.
- * `idle` is the server's starting value (not in the FSD's table): nothing asked
- * since this node booted, unless a verified approval was held across the boot,
- * in which case it already reads `approved`.
+ * [state] is `idle | dialling | waiting_for_owner | seating | seated | denied | expired | failed | cancelled`.
+ * `idle` is the node's starting value, and what a restart leaves of a request in flight.
  */
 @Serializable
 data class AddDeviceProgress(
     val state: String,
-    @SerialName("match_code") val matchCode: String? = null,
-    @SerialName("target_node") val targetNode: String? = null,
-    @SerialName("occurrence_key_id") val occurrenceKeyId: String? = null,
-    /** The identity this device is joining, once the owner's approval VERIFIED. Shown, never asked for. */
-    @SerialName("owner_key_id") val ownerKeyId: String? = null,
-    /** Why it `failed` (the verification that did not hold, or the other device's answer). */
+    /** The pairing digits edge shows, once there are any. */
+    val digits: String? = null,
+    /** The pairing words, once there are any. Nothing assumes how many. */
+    val words: List<String>? = null,
+    /** The identity this device is joining, named from the first answer. Shown, never asked for. */
+    val person: String? = null,
+    @SerialName("owner_node") val ownerNode: String? = null,
+    @SerialName("device_key_id") val deviceKeyId: String? = null,
+    val via: String? = null,
+    val link: Long? = null,
+    @SerialName("seated_at_owner") val seatedAtOwner: Boolean? = null,
+    /** Whether this device's NODE is now the person's: `bound`, `already_owned`, `owned_by_another`, `refused`. */
+    @SerialName("node_owner") val nodeOwner: String? = null,
+    @SerialName("node_owner_reason_id") val nodeOwnerReasonId: String? = null,
+    @SerialName("node_owner_detail") val nodeOwnerDetail: String? = null,
+    /** `waiting` (collect it), `collected` or `unavailable`; absent until the node is the person's. */
+    val session: String? = null,
+    /** Only in the 202 of the start. A credential: held in memory by the view model, never logged or saved. */
+    @SerialName("session_pickup") val sessionPickup: String? = null,
+    @SerialName("reason_id") val reasonId: String? = null,
+    /** The node's English for an end; used only when [detail] is absent. */
+    val error: String? = null,
     val detail: String? = null,
-)
+) {
+    /** Never prints the pickup. */
+    override fun toString(): String = "AddDeviceProgress(state=$state, session=$session, nodeOwner=$nodeOwner, reasonId=$reasonId)"
+}
 
-/** `POST /v1/self/device-requests/open` body: the window, in seconds (default 600, capped at 1800 by the node). */
+/** `POST /v1/self/add-device` body: the window, in seconds (the node's default is 600, its cap 1800). */
 @Serializable
-data class OpenDeviceRequestsBody(val seconds: Long? = null)
+data class OpenAddDeviceBody(val seconds: Long? = null)
 
-/** `POST /v1/self/device-requests/open` answer (`src/add_device.rs:964-967`). */
+/**
+ * `POST /v1/self/add-device` answer (`open`, CIRISServer `e06b8e71` `src/add_device.rs:1350`). [code] is
+ * the person's contact code naming the approving node, [qrPayload] the same code ungrouped for a QR. Both
+ * are held in memory only and never logged.
+ */
 @Serializable
-data class OpenDeviceRequestsResponse(
+data class OpenAddDeviceResponse(
     val open: Boolean = false,
-    val seconds: Long = 0,
-)
-
-/** One request waiting for the owner (`src/add_device.rs:980-990`). */
-@Serializable
-data class DeviceJoinRequest(
-    @SerialName("request_id") val requestId: String,
-    val label: String = "",
-    @SerialName("device_class") val deviceClass: String = "",
-    @SerialName("match_code") val matchCode: String = "",
-    @SerialName("node_key_id") val nodeKeyId: String = "",
-    @SerialName("requested_secs_ago") val requestedSecsAgo: Long = 0,
-)
-
-/**
- * `GET /v1/self/device-requests` (`src/add_device.rs:972-999`).
- *
- * [windowSecsLeft] is null once the window has closed (or was never opened):
- * the node's sweep clears it. A closed window refuses NEW requests only; the
- * [requests] already held stay approvable until each one's own
- * [ADD_DEVICE_REQUEST_TTL_SECS] runs out.
- */
-@Serializable
-data class DeviceJoinRequests(
-    val requests: List<DeviceJoinRequest> = emptyList(),
-    @SerialName("window_secs_left") val windowSecsLeft: Long? = null,
-)
-
-/**
- * `POST /v1/self/device-requests/{id}/approve` answer (`src/add_device.rs:1076-1085`).
- *
- * Since CIRISServer#794 (CIRISServer#802 @ `e1201b69`, `src/add_device.rs:1354-1400`)
- * an approval the self roster HOLDS answers **202** `{approved: false, held: true,
- * match_code, node_key_id, occurrence_key_id, proposal_id, detail}`: the addition is a
- * roster proposal, not yet a device. [proposalId] names it on the roster card (CSD-095);
- * it is null when the node could not read its proposals at that instant.
- */
-@Serializable
-data class ApproveDeviceResponse(
-    val approved: Boolean = false,
-    @SerialName("match_code") val matchCode: String? = null,
+    @SerialName("window_secs") val windowSecs: Long = 0,
+    val code: String = "",
+    @SerialName("qr_payload") val qrPayload: String = "",
+    val person: String? = null,
     @SerialName("node_key_id") val nodeKeyId: String? = null,
-    @SerialName("occurrence_key_id") val occurrenceKeyId: String? = null,
-    @SerialName("self_dek_granted") val selfDekGranted: Int = 0,
-    val held: Boolean = false,
-    @SerialName("proposal_id") val proposalId: String? = null,
+    val destination: String? = null,
+)
+
+/**
+ * One code on screen (`GET /v1/self/add-device`, rows at `:541-565`). [state] is `held`, `confirmed`,
+ * `awaiting_voice`, `seated`, `denied`, `expired`, `gone` or `failed`; [reasonId] is a failed row's own id
+ * (the bundle's sentence, never [detail]). The row carries no label and no device type.
+ */
+@Serializable
+data class AddDeviceRow(
+    val link: Long,
+    val digits: String = "",
+    val words: List<String> = emptyList(),
+    @SerialName("shown_secs_ago") val shownSecsAgo: Long = 0,
+    val state: String = "held",
+    @SerialName("device_key_id") val deviceKeyId: String? = null,
+    @SerialName("reason_id") val reasonId: String? = null,
     val detail: String? = null,
 )
 
-/** `POST /v1/self/device-requests/{id}/deny` answer. */
+/** `GET /v1/self/add-device`: [windowSecsLeft] is a number exactly when [open] is true. */
 @Serializable
-data class DenyDeviceResponse(val denied: Boolean = false)
+data class AddDeviceList(
+    val open: Boolean = false,
+    @SerialName("window_secs_left") val windowSecsLeft: Long? = null,
+    val requests: List<AddDeviceRow> = emptyList(),
+)
 
-/** `REQUEST_TTL` (`src/add_device.rs:49`): how long an undecided request is held, and how long the new device keeps asking. */
-const val ADD_DEVICE_REQUEST_TTL_SECS: Long = 15 * 60
+/** `DELETE /v1/self/add-device` answer. */
+@Serializable
+data class CloseAddDeviceResponse(val open: Boolean = false)
 
-/** `WINDOW_DEFAULT` (`src/add_device.rs:53`): the window the approving device opens when it names none. */
-const val ADD_DEVICE_WINDOW_DEFAULT_SECS: Long = 10 * 60
+/** `POST /v1/self/add-device/{link}/confirm` answer: released, not yet added; the row reads `seated` when it is. */
+@Serializable
+data class ConfirmAddDeviceResponse(val confirmed: Boolean = false, val link: Long = 0, val digits: String = "")
+
+/** `POST /v1/self/add-device/{link}/deny` answer. */
+@Serializable
+data class DenyAddDeviceResponse(val denied: Boolean = false, val link: Long = 0)

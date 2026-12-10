@@ -1,0 +1,132 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-133",
+ "surface": "my_devices",
+ "registry_draft": 5,
+ "distinct_states": 25,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "owned": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "labelled": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "is_self": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "not owned.refused or not owned.rows",
+    "owned.rows or (not owned.labelled and not owned.is_self)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/owned-nodes"
+   }
+  },
+  "roster": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/occurrences"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "owned = ok and not owned.refused",
+  "has_rows": "listed and owned.rows"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_my_devices_page"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_my_devices_list",
+    "idle": "state_my_devices_list__idle",
+    "loading": "state_my_devices_list__loading",
+    "error": "state_my_devices_list__error",
+    "refused": "state_my_devices_list__refused",
+    "empty": "state_my_devices_list__empty",
+    "populated": "state_my_devices_list__populated"
+   },
+   "states": {
+    "idle": "owned = idle",
+    "loading": "owned = pending",
+    "error": "owned = failed",
+    "refused": "owned = ok and owned.refused",
+    "empty": "listed and not owned.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "device",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "device",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_my_devices_device.<device>"
+   }
+  },
+  {
+   "id": "label",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "device",
+   "present": "has_rows and owned.labelled",
+   "tags": {
+    "root": "txt_my_devices_label.<device>"
+   }
+  },
+  {
+   "id": "this_device",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "device",
+   "present": "has_rows and owned.is_self",
+   "tags": {
+    "root": "txt_my_devices_this_device.<device>"
+   }
+  }
+ ]
+}

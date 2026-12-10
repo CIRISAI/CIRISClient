@@ -1,0 +1,16 @@
+# CSD-008 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
+# The bodies are read off the card's §3 ("GET /v1/notes" answers {notes: [...]}; "Refusals arrive as {error: <id>, detail}").
+merge:
+  inputs:
+    local:
+      draft: {example: "A note written by a card case"}
+    reads:
+      notes:
+        asked: [refresh]
+        answers:
+          empty:   {status: 200, body: {notes: []}, carries: {refused: false, rows: false}}
+          # The status is this overlay's: the card names none.
+          refused: {status: 403, keyed_on: error, carries: {refused: true, rows: false}}
+    writes:
+      save:
+        refused: {status: 403, keyed_on: error}

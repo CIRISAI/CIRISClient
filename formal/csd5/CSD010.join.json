@@ -1,0 +1,394 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-010",
+ "surface": "interact",
+ "registry_draft": 5,
+ "distinct_states": 150528,
+ "context": [],
+ "locals": {
+  "input": {
+   "type": "text",
+   "lives_while": null
+  },
+  "attached": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "added": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "events": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "timeline_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "legend_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "shed": {
+   "type": "enum",
+   "values": [
+    "none",
+    "gave_up"
+   ],
+   "lives_while": null
+  },
+  "send_failed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "pick_refusal": {
+   "type": "enum",
+   "values": [
+    "none",
+    "too_large",
+    "unsupported_type",
+    "too_many"
+   ],
+   "lives_while": null
+  },
+  "runtime_refused": {
+   "type": "enum",
+   "values": [
+    "none",
+    "pause",
+    "resume",
+    "unconfirmed"
+   ],
+   "lives_while": null
+  },
+  "billing_stale": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "history": {
+   "of": [],
+   "carries": {
+    "any": {
+     "type": "bool"
+    }
+   },
+   "where": []
+  },
+  "runtime": {
+   "of": [],
+   "carries": {
+    "paused": {
+     "type": "bool"
+    },
+    "forbidden": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "not runtime.forbidden or not runtime.paused"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "runtime_paused": "runtime = ok and runtime.paused",
+  "runtime_closed": "runtime = ok and runtime.forbidden"
+ },
+ "writes": {
+  "send": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "input",
+    "attached"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "send",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_interact_send"
+     },
+     "shows": [
+      "attached"
+     ],
+     "sent_from": "action",
+     "present": null,
+     "enabled": "input != blank or attached",
+     "per": null
+    },
+    {
+     "id": "shed_retry",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_interact_shed_retry"
+     },
+     "shows": [
+      "attached"
+     ],
+     "sent_from": "action",
+     "present": "shed = gave_up",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  },
+  "pause": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pause",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_interact_pause"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "not runtime_paused and not runtime_closed",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  },
+  "resume": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "resume",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_interact_resume"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "runtime_paused",
+     "enabled": null,
+     "per": null
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "history",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "history"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_interact_history",
+    "idle": "state_interact_history__idle",
+    "loading": "state_interact_history__loading",
+    "error": "state_interact_history__error",
+    "empty": "state_interact_history__empty",
+    "populated": "state_interact_history__populated"
+   },
+   "states": {
+    "idle": "history = idle",
+    "loading": "history = pending",
+    "error": "history = failed",
+    "empty": "history = ok and not history.any and not added",
+    "populated": "history = ok and (history.any or added)"
+   }
+  },
+  {
+   "id": "row",
+   "primitive": "Transcript",
+   "bound_to": {
+    "read": "history"
+   },
+   "per": "message",
+   "present": "history = ok and history.any",
+   "tags": {
+    "root": "msg_interact_row.<message>"
+   }
+  },
+  {
+   "id": "added_row",
+   "primitive": "Transcript",
+   "bound_to": null,
+   "per": "message",
+   "present": "added",
+   "tags": {
+    "root": "msg_interact_added_row.<message>"
+   }
+  },
+  {
+   "id": "system_row",
+   "primitive": "Transcript",
+   "bound_to": null,
+   "per": "message",
+   "present": "send_failed",
+   "tags": {
+    "root": "msg_interact_system_row.<message>"
+   }
+  },
+  {
+   "id": "input",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "input"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_interact_input"
+   }
+  },
+  {
+   "id": "attached",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "attached",
+   "tags": {
+    "root": "txt_interact_attached"
+   }
+  },
+  {
+   "id": "attachment_policy",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_interact_attachment_policy"
+   }
+  },
+  {
+   "id": "attachment_too_large",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "pick_refusal = too_large",
+   "tags": {
+    "root": "txt_interact_attachment_too_large"
+   }
+  },
+  {
+   "id": "attachment_unsupported_type",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "pick_refusal = unsupported_type",
+   "tags": {
+    "root": "txt_interact_attachment_unsupported_type"
+   }
+  },
+  {
+   "id": "attachment_too_many",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "pick_refusal = too_many",
+   "tags": {
+    "root": "txt_interact_attachment_too_many"
+   }
+  },
+  {
+   "id": "shed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shed = gave_up",
+   "tags": {
+    "root": "txt_interact_shed"
+   }
+  },
+  {
+   "id": "timeline",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "events and timeline_open",
+   "tags": {
+    "root": "card_interact_timeline"
+   }
+  },
+  {
+   "id": "legend",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "legend_open",
+   "tags": {
+    "root": "card_interact_legend"
+   }
+  },
+  {
+   "id": "billing_signin",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "billing_stale",
+   "tags": {
+    "root": "txt_interact_billing_signin"
+   }
+  },
+  {
+   "id": "runtime",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_interact_runtime",
+    "idle": "state_interact_runtime__idle",
+    "loading": "state_interact_runtime__loading",
+    "error": "state_interact_runtime__error",
+    "refused": "state_interact_runtime__refused",
+    "populated": "state_interact_runtime__populated"
+   },
+   "states": {
+    "idle": "runtime = idle",
+    "loading": "runtime = pending",
+    "error": "runtime = failed",
+    "refused": "runtime_closed",
+    "populated": "runtime = ok and not runtime.forbidden"
+   }
+  },
+  {
+   "id": "runtime_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "runtime_refused != none",
+   "tags": {
+    "root": "txt_interact_runtime_refusal"
+   }
+  }
+ ]
+}

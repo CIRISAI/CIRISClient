@@ -5,8 +5,11 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.safety.AgeAssurance
 import ai.ciris.mobile.shared.models.safety.AgeBand
+import ai.ciris.mobile.shared.models.safety.AssuranceLevel
 import ai.ciris.mobile.shared.models.safety.ExistenceVerdict
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
+import ai.ciris.mobile.shared.models.safety.ModerationResponse
+import ai.ciris.mobile.shared.models.safety.NamedModeratorResponse
 import ai.ciris.mobile.shared.models.safety.SafetyHonesty
 import ai.ciris.mobile.shared.models.safety.SafetyStatusResponse
 import ai.ciris.mobile.shared.models.safety.WatchlistClass
@@ -20,12 +23,14 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private const val TAG = "SafetyViewModel"
+
 
 /**
  * The node calls the Safety card makes (CSD-066 §3), as an interface so the
@@ -56,15 +61,76 @@ interface SafetyApi {
         routeToModerator: String?,
     ): WatchlistResponse
 
+    /** `POST /v1/safety/moderation` — a ModerationEvent; throws on a non-2xx. */
+    suspend fun fileModeration(
+        signerKeyId: String,
+        communityKeyId: String,
+        duty: ModerationDuty,
+        allegationType: String,
+        targetKeyIds: List<String>,
+        note: String?,
+    ): ModerationResponse
+
+    /** `POST /v1/safety/flag` — returns the flag id; throws [NodeRefusal] on a non-2xx. */
+    suspend fun flagSubject(
+        signerKeyId: String,
+        communityKeyId: String,
+        subjectKeyId: String,
+        contentClass: String,
+        action: String,
+    ): String
+
+    /** `GET /v1/safety/named-moderator/{community_key_id}` — the CC 4.5.4 existence verdict. */
+    suspend fun namedModerator(communityKeyId: String): NamedModeratorResponse
+
     /** `POST /v1/self/age {band}` — owner-session; the node signs as the owner's fed-ID. */
     suspend fun setAgeSelf(band: AgeBand): String
+}
+
+/**
+ * `GET /v1/self/age`'s band as the posture the Safety card draws. The node's
+ * minor bands (`minor`, `under_13`, `13_15`, `16_17`) are one band here; `adult`
+ * is adult; anything else (`unknown`: nothing stated, a statement that raises
+ * nothing, or an expired one) is no band on record, never a guess. Always
+ * self-declared: 0.6 has no verified rung.
+ */
+internal fun selfAgeStatus(keyId: String, band: String): SafetyStatusResponse {
+    val read = when (band) {
+        "minor", "under_13", "13_15", "16_17" -> AgeBand.MINOR
+        "adult" -> AgeBand.ADULT
+        else -> null
+    }
+    return SafetyStatusResponse(
+        keyId = keyId,
+        ageAssurance = read?.let { AgeAssurance(it, AssuranceLevel.SELF_DECLARED) },
+        honesty = SafetyHonesty(),
+    )
 }
 
 /** [SafetyApi] over the real client. */
 class ClientSafetyApi(private val client: CIRISApiClient) : SafetyApi {
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
     override suspend fun selfKeyId(): String = client.getSelfKeyRecord(CIRISApiClient.LOCAL_NODE_URL).keyId
-    override suspend fun safetyStatus(keyId: String): SafetyStatusResponse = client.getSafetyStatus(keyId)
+    /**
+     * The 0.5 aggregate read first. A 0.6 node serves none of the safety routes, but it
+     * does hold the owner's own stated band at `GET /v1/self/age` (0.6.4+), so a
+     * failed aggregate read asks that. If that fails too, the FIRST failure is
+     * the one reported: the screen keeps its "not on this node" state.
+     */
+    override suspend fun safetyStatus(keyId: String): SafetyStatusResponse = try {
+        client.getSafetyStatus(keyId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val band = try {
+            client.getAgeSelf()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            throw e
+        }
+        selfAgeStatus(keyId, band)
+    }
     override suspend fun watchlist(groupKeyId: String): WatchlistListResponse = client.getWatchlist(groupKeyId)
     override suspend fun setWatchlist(
         signerKeyId: String,
@@ -83,8 +149,25 @@ class ClientSafetyApi(private val client: CIRISApiClient) : SafetyApi {
         mode = mode,
         routeToModerator = routeToModerator,
     )
+    override suspend fun fileModeration(
+        signerKeyId: String,
+        communityKeyId: String,
+        duty: ModerationDuty,
+        allegationType: String,
+        targetKeyIds: List<String>,
+        note: String?,
+    ): ModerationResponse = client.fileModeration(signerKeyId, communityKeyId, duty, allegationType, targetKeyIds, note)
+    override suspend fun flagSubject(
+        signerKeyId: String,
+        communityKeyId: String,
+        subjectKeyId: String,
+        contentClass: String,
+        action: String,
+    ): String = client.flagSubject(signerKeyId, communityKeyId, subjectKeyId, contentClass, action)
+    override suspend fun namedModerator(communityKeyId: String): NamedModeratorResponse =
+        client.getNamedModerator(communityKeyId)
     override suspend fun setAgeSelf(band: AgeBand): String =
-        client.setAgeSelf(if (band == AgeBand.MINOR) "minor" else "adult")
+        client.setAgeSelf(ai.ciris.mobile.shared.viewmodels.AgeBandWire.tokenOf(band))
 }
 
 /**
@@ -115,6 +198,8 @@ sealed interface WatchlistWriteRefusal {
         fun of(e: Throwable): WatchlistWriteRefusal = when {
             e is NodeRefusal && e.statusCode == 401 -> Unsigned
             e is NodeRefusal && e.statusCode == 403 -> NotAHolder
+            // A 5xx is no answer about whether the change was made, not a refusal.
+            e is NodeRefusal && e.statusCode >= 500 -> Failed(e.detail ?: "HTTP ${e.statusCode}")
             e is NodeRefusal -> Refused(e.reasonId, e.detail, e.statusCode)
             else -> Failed(e.message ?: e::class.simpleName)
         }
@@ -127,6 +212,8 @@ sealed interface AgeRestate {
     data class Working(val band: AgeBand) : AgeRestate
     data class Recorded(val band: AgeBand) : AgeRestate
     data class Failed(val band: AgeBand, val detail: String?) : AgeRestate
+    /** The node gave no answer at all: whether the band was recorded is not known. */
+    data class Unanswered(val band: AgeBand, val detail: String?) : AgeRestate
 }
 
 /**
@@ -220,6 +307,8 @@ data class SafetyState(
 
     // ── Shared ──
     val error: String? = null,
+    /** A write got no answer, so it is not known whether it was recorded. Drawn as the `mobile.safety_no_answer` key. */
+    val noAnswer: Boolean = false,
     val message: String? = null,
 )
 
@@ -251,12 +340,14 @@ class SafetyViewModel(
      */
     fun probeIdentityAndStatus() {
         viewModelScope.launch {
+            var keyFailure: Throwable? = null
             val keyId = try {
                 api.selfKeyId()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "probeIdentity: local node has no identity yet: ${e.message}")
+                PlatformLogger.w(TAG, "probeIdentity: self key unreadable: ${e.message}")
+                keyFailure = e
                 null
             }
             // The PERSON: the bound owner's fed-ID. A node's signer key has no
@@ -274,13 +365,16 @@ class SafetyViewModel(
             }
             val failure = owner.exceptionOrNull()
             val ownerKey = owner.getOrNull()
-            val subject = if (failure != null) null else ownerKey ?: keyId
+            // The node never answers "no identity": a self-key read that failed
+            // with no owner to fall back on is a failed read, not an absence.
+            val subjectFailure = failure ?: if (ownerKey == null) keyFailure else null
+            val subject = if (subjectFailure != null) null else ownerKey ?: keyId
             _state.value = _state.value.copy(
                 selfKeyId = keyId,
                 identityProbed = true,
                 subjectKeyId = subject,
                 subjectIsOwner = ownerKey != null,
-                subjectFailure = failure?.let { ReadFailure.of(it) },
+                subjectFailure = subjectFailure?.let { ReadFailure.of(it) },
             )
             if (subject != null) loadStatus(subject)
         }
@@ -333,9 +427,20 @@ class SafetyViewModel(
                 _state.value.subjectKeyId?.let { loadStatus(it) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(TAG, "restateAgeBand: status=${e.statusCode}")
+                if (e.statusCode >= 500) {
+                    // A server error may follow a recorded write: not known, so read again.
+                    _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band, e.detail ?: "HTTP ${e.statusCode}"))
+                    _state.value.subjectKeyId?.let { loadStatus(it) }
+                } else {
+                    _state.value = _state.value.copy(ageRestate = AgeRestate.Failed(band, e.detail ?: "HTTP ${e.statusCode}"))
+                }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "restateAgeBand failed: ${e.message}")
-                _state.value = _state.value.copy(ageRestate = AgeRestate.Failed(band, e.message ?: e::class.simpleName))
+                // No answer: whether it was recorded is unknown, so read the posture again.
+                PlatformLogger.w(TAG, "restateAgeBand: no answer: ${e::class.simpleName}")
+                _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band, e.message ?: e::class.simpleName))
+                _state.value.subjectKeyId?.let { loadStatus(it) }
             }
         }
     }
@@ -351,6 +456,7 @@ class SafetyViewModel(
             targetKeyIdsRaw = authorKeyId,
             flagSubjectKeyId = authorKeyId,
             error = null,
+            noAnswer = false,
             message = null,
         )
     }
@@ -371,10 +477,10 @@ class SafetyViewModel(
             _state.value = s.copy(error = "Community and subject are required.")
             return
         }
-        _state.value = s.copy(flagging = true, error = null, message = null, lastFlagId = null)
+        _state.value = s.copy(flagging = true, error = null, noAnswer = false, message = null, lastFlagId = null)
         viewModelScope.launch {
             try {
-                val id = apiClient.flagSubject(
+                val id = api.flagSubject(
                     signerKeyId = signer,
                     communityKeyId = s.communityKeyId.trim(),
                     subjectKeyId = s.flagSubjectKeyId.trim(),
@@ -382,22 +488,44 @@ class SafetyViewModel(
                     action = s.flagAction,
                 )
                 _state.value = _state.value.copy(flagging = false, lastFlagId = id)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
-                _state.value = _state.value.copy(flagging = false, error = e.reasonId ?: e.detail ?: "HTTP ${e.statusCode}")
+                if (e.reasonId != null) {
+                    _state.value = _state.value.copy(flagging = false, error = e.reasonId)
+                } else {
+                    _state.value = _state.value.copy(flagging = false, noAnswer = true)
+                    rereadAfterFlagNoAnswer(s.communityKeyId.trim())
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(flagging = false, error = e.message ?: e::class.simpleName)
+                _state.value = _state.value.copy(flagging = false, noAnswer = true)
+                rereadAfterFlagNoAnswer(s.communityKeyId.trim())
             }
         }
     }
 
     // ── Moderation card setters ──
-    /** A different community drops the last one's verdict: it answered about a key no longer on screen. */
+    /** The in-flight existence read, so an edit of the key can cancel it. */
+    private var namedModeratorJob: Job? = null
+
+    /**
+     * A different community drops the last one's verdict: it answered about a key no longer on
+     * screen. The read still in flight is cancelled and loading cleared, so a late answer can
+     * never land under the edited key (a late `operate` there would be a false clean).
+     */
     fun setCommunityKeyId(v: String) {
         val s = _state.value
         _state.value = if (v.trim() == s.communityKeyId.trim()) {
             s.copy(communityKeyId = v)
         } else {
-            s.copy(communityKeyId = v, namedModeratorVerdict = null, namedModeratorFailure = null)
+            namedModeratorJob?.cancel()
+            namedModeratorJob = null
+            s.copy(
+                communityKeyId = v,
+                namedModeratorLoading = false,
+                namedModeratorVerdict = null,
+                namedModeratorFailure = null,
+            )
         }
     }
     fun setDuty(d: ModerationDuty) { _state.value = _state.value.copy(selectedDuty = d) }
@@ -422,10 +550,10 @@ class SafetyViewModel(
             return
         }
         val targets = s.targetKeyIdsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        _state.value = s.copy(filing = true, error = null, message = null, lastModerationAttestationId = null)
+        _state.value = s.copy(filing = true, error = null, noAnswer = false, message = null, lastModerationAttestationId = null)
         viewModelScope.launch {
             try {
-                val resp = apiClient.fileModeration(
+                val resp = api.fileModeration(
                     signerKeyId = signer,
                     communityKeyId = s.communityKeyId.trim(),
                     duty = s.selectedDuty,
@@ -438,11 +566,18 @@ class SafetyViewModel(
                     lastModerationAttestationId = resp.attestationId,
                     message = "Report filed (${resp.duty}).",
                 )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+                if (e.reasonId != null) {
+                    _state.value = _state.value.copy(filing = false, error = "Couldn't file report: ${e.reasonId}")
+                } else {
+                    _state.value = _state.value.copy(filing = false, noAnswer = true)
+                    rereadAfterReportNoAnswer(s.communityKeyId.trim())
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    filing = false,
-                    error = "Couldn't file report: ${e.message}",
-                )
+                _state.value = _state.value.copy(filing = false, noAnswer = true)
+                rereadAfterReportNoAnswer(s.communityKeyId.trim())
             }
         }
     }
@@ -458,25 +593,53 @@ class SafetyViewModel(
             _state.value = _state.value.copy(error = "Enter a community key_id first.")
             return
         }
+        readNamedModerator(community, clearError = true)
+    }
+
+    /**
+     * A report that got no answer may or may not have been recorded; the one read of the
+     * community this screen has is asked again, and the no-answer line stays. No route reads the
+     * filed rows back (0.6: pending), so the verdict is all the node can be asked.
+     */
+    private fun rereadAfterReportNoAnswer(community: String) = rereadIfStillShown(community)
+
+    /** The same for a flag that got no answer. */
+    private fun rereadAfterFlagNoAnswer(community: String) = rereadIfStillShown(community)
+
+    private fun rereadIfStillShown(community: String) {
+        if (community.isBlank() || _state.value.communityKeyId.trim() != community) return
+        readNamedModerator(community, clearError = false)
+    }
+
+    private fun readNamedModerator(community: String, clearError: Boolean) {
         // The previous community's verdict is dropped the moment a new one is
         // asked about: a stale "Moderated" under a new key is a false clean.
         _state.value = _state.value.copy(
             namedModeratorLoading = true,
             namedModeratorVerdict = null,
             namedModeratorFailure = null,
-            error = null,
+            error = if (clearError) null else _state.value.error,
+            noAnswer = if (clearError) false else _state.value.noAnswer,
         )
-        viewModelScope.launch {
+        namedModeratorJob?.cancel()
+        namedModeratorJob = viewModelScope.launch {
             try {
-                val resp = apiClient.getNamedModerator(community)
-                _state.value = _state.value.copy(
+                val resp = api.namedModerator(community)
+                val now = _state.value
+                // The key in the field is the one asked about, or the answer is dropped.
+                if (now.communityKeyId.trim() != community) return@launch
+                _state.value = now.copy(
                     namedModeratorLoading = false,
                     namedModeratorVerdict = resp.existence,
                     namedModeratorFailsSecure = resp.failsSecure,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "named-moderator read failed: ${e.message}")
-                _state.value = _state.value.copy(
+                val now = _state.value
+                if (now.communityKeyId.trim() != community) return@launch
+                _state.value = now.copy(
                     namedModeratorLoading = false,
                     namedModeratorFailure = ReadFailure.of(e),
                 )
@@ -485,7 +648,23 @@ class SafetyViewModel(
     }
 
     // ── Child-safety / watchlist setters ──
-    fun setWatchlistGroupKeyId(v: String) { _state.value = _state.value.copy(watchlistGroupKeyId = v) }
+    /** A different group drops the last group's answer: it was about a key no longer on screen. */
+    fun setWatchlistGroupKeyId(v: String) {
+        val s = _state.value
+        _state.value = if (v.trim() == s.watchlistGroupKeyId.trim()) {
+            s.copy(watchlistGroupKeyId = v)
+        } else {
+            s.copy(
+                watchlistGroupKeyId = v,
+                watchlistRead = WatchlistRead.NotAsked,
+                watchlistLoading = false,
+                watchlistEnables = emptyList(),
+                watchlistHonesty = null,
+                watchlistWriteRefusal = null,
+                message = null,
+            )
+        }
+    }
     fun setWatchlistId(v: String) { _state.value = _state.value.copy(watchlistId = v) }
     fun setWatchlistClass(c: WatchlistClass) { _state.value = _state.value.copy(watchlistClass = c) }
     fun setWatchlistMode(m: WatchlistMode) { _state.value = _state.value.copy(watchlistMode = m) }
@@ -510,6 +689,8 @@ class SafetyViewModel(
         viewModelScope.launch {
             try {
                 val resp = api.watchlist(group)
+                // The key on screen changed while this answered: it is about another group.
+                if (_state.value.watchlistGroupKeyId.trim() != group) return@launch
                 _state.value = _state.value.copy(
                     watchlistLoading = false,
                     watchlistEnables = resp.enables,
@@ -520,6 +701,7 @@ class SafetyViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "watchlist read failed for $group: ${e.message}")
+                if (_state.value.watchlistGroupKeyId.trim() != group) return@launch
                 _state.value = _state.value.copy(
                     watchlistLoading = false,
                     watchlistRead = WatchlistRead.Failed(ReadFailure.of(e)),
@@ -545,18 +727,23 @@ class SafetyViewModel(
             _state.value = s.copy(error = "Group and watchlist id are required.")
             return
         }
+        val group = s.watchlistGroupKeyId.trim()
         _state.value = s.copy(watchlistMutating = true, watchlistWriteRefusal = null, error = null, message = null)
         viewModelScope.launch {
             try {
                 api.setWatchlist(
                     signerKeyId = signer,
-                    groupKeyId = s.watchlistGroupKeyId.trim(),
+                    groupKeyId = group,
                     watchlistId = s.watchlistId.trim(),
                     watchlistClass = s.watchlistClass,
                     enabled = enabled,
                     mode = s.watchlistMode,
                     routeToModerator = s.routeToModerator.trim().ifBlank { null },
                 )
+                if (_state.value.watchlistGroupKeyId.trim() != group) {
+                    _state.value = _state.value.copy(watchlistMutating = false)
+                    return@launch
+                }
                 _state.value = _state.value.copy(
                     watchlistMutating = false,
                     message = if (enabled) "Watchlist enabled for this group." else "Watchlist disabled for this group.",
@@ -566,11 +753,15 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "watchlist write refused: ${e.message}")
-                _state.value = _state.value.copy(
-                    watchlistMutating = false,
-                    watchlistWriteRefusal = WatchlistWriteRefusal.of(e),
-                )
+                PlatformLogger.w(TAG, "watchlist write: ${e.message}")
+                if (_state.value.watchlistGroupKeyId.trim() != group) {
+                    _state.value = _state.value.copy(watchlistMutating = false)
+                    return@launch
+                }
+                val r = WatchlistWriteRefusal.of(e)
+                _state.value = _state.value.copy(watchlistMutating = false, watchlistWriteRefusal = r)
+                // No answer: whether it was made is unknown, so read what the node lists.
+                if (r is WatchlistWriteRefusal.Failed) loadWatchlist()
             }
         }
     }

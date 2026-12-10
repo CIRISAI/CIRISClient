@@ -1,0 +1,68 @@
+csd: CSD-148
+flow: csd_148_setup_privacy
+title: First run, the PRIVACY step — what each choice gives and costs, from the node's own answer
+description: >-
+  CSD-148 §4, driven on a fresh 0.6 node (unclaimed, loopback, the leg's node). The step sits between
+  JOIN and the AI step (or Finish). It reads GET /v1/setup/options; the three positions, helping and the
+  anonymous line are drawn from the node's answer, Next writes POST /v1/setup/options once, and the
+  anonymous line is refused by name while the mesh is too small. Drafted, not yet run: it lives in
+  drafts/ until a leg has driven it on the built client (CSD-148 §5).
+# Floor: the PRIVACY step and its tags land with the client that carries CSD-148 (SetupPrivacyStep.kt).
+# Tags (CSD-148): state_setup_privacy_options (text = idle|loading|error|populated),
+# opt_setup_privacy_shaping.{off,offering,shaped_only}, opt_setup_privacy_relay, btn_setup_privacy_anon_try,
+# opt_setup_privacy_anonymous, txt_setup_privacy_{anon_warning,anon_floor,anon_counts,next_time,
+# shaped_only_pending,not_known,refused_*}, btn_setup_privacy_{retry_read,back_to_join}, btn_next.
+client: ">=0.5.260"
+
+steps:
+  - step_id: reach_privacy
+    title: After JOIN, Next opens the PRIVACY step
+    requires:
+      screen: Setup
+      visible: [btn_next]
+    do:
+      - click: btn_next
+    expect:
+      screen: Setup
+      visible: [state_setup_privacy_options, txt_setup_privacy_title]
+
+  - step_id: the_node_answered
+    title: The read reaches populated and the three positions are drawn, the default preselected
+    do:
+      - wait: opt_setup_privacy_shaping.off
+        wait_ms: 8000
+    expect:
+      visible: [opt_setup_privacy_shaping.off, opt_setup_privacy_shaping.offering, opt_setup_privacy_shaping.shaped_only, txt_setup_privacy_next_time, txt_setup_privacy_figures_for_device]
+      text: {state_setup_privacy_options: "populated"}
+
+  - step_id: the_third_position_is_listed_not_offered
+    title: The third position carries its reason line and takes no selection
+    expect:
+      visible: [txt_setup_privacy_shaped_only_pending]
+
+  - step_id: anonymous_is_refused_by_name
+    title: A tap on the anonymous line below the floor shows CC's string and the three counts, and selects nothing
+    description: >-
+      On a fresh 0.6 node the tier is below the floor (observed 2026-12-05: available false,
+      onion_tier_unavailable_floor, [0,0,0], minimum 3). Nothing is sent and nothing falls back.
+    optional_step: true
+    requires:
+      visible: [btn_setup_privacy_anon_try]
+    do:
+      - click: btn_setup_privacy_anon_try
+    expect:
+      visible: [txt_setup_privacy_anon_floor, txt_setup_privacy_anon_counts, txt_setup_privacy_anon_warning]
+      text: {txt_setup_privacy_anon_floor: "The mesh is not large enough for anonymous mode yet"}
+
+  - step_id: helping_is_drawn_with_its_cost
+    title: Help others connect is drawn for an adult, on, with what it reaches
+    optional_step: true
+    expect:
+      visible: [opt_setup_privacy_relay, txt_setup_privacy_relay_reach]
+
+  - step_id: next_writes_once_and_goes_on
+    title: Next writes the four choices once and leaves the step
+    do:
+      - click: btn_next
+    expect:
+      absent: [state_setup_privacy_options]

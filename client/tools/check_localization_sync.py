@@ -91,6 +91,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -828,29 +829,14 @@ def _server_message_texts_all(root: Path) -> Dict[str, List[str]]:
 # replaced hardcoded English in the `not_measured` block of
 # `src/operator_surface.rs`, on a surface that advertises `source_locale` and
 # could not honour it.
+# Empty at the 0.6 pin: every id that stood here (chat.community_shape_conflict, the dismissal split, mesh_config.refusal.*,
+# operator.store.*_not_measured, trust_root.*) is no longer emitted by the 0.6 server. The list can only shrink; a NEW uncovered id fails.
 KNOWN_UNLOCALIZED: Tuple[str, ...] = (
-    "chat.community_shape_conflict",
-    # NOT pre-existing debt and NOT prose-to-key: a DELIBERATE SPLIT. The
-    # dismissal path used to share `commons_surface.refusal.objection_absent`,
-    # whose 29 locales all translate the BALLOT sentence — so a non-English
-    # dismissal rendered "a ballot answers…". Unifying the English alone left
-    # 28 languages saying it anyway; giving the dismissal its own id keeps the
-    # ballot path's correct translations intact and makes the dismissal
-    # English-but-RIGHT rather than translated-but-WRONG, pending #484.
-    "commons_surface.refusal.objection_absent_dismissal",
-    "mesh_config.refusal.bad_now",
-    "mesh_config.refusal.bad_request",
-    "mesh_config.refusal.canonicalize_failed",
-    "mesh_config.refusal.bad_ttl",
-    "mesh_config.refusal.baseline_unreadable",
-    "mesh_config.refusal.sign_failed",
-    "mesh_config.refusal.store_unavailable",
-    "operator.store.per_table_bytes_not_measured",
-    "operator.store.wal_bytes_not_measured",
-    "trust_root.bad_bundle",
-    "trust_root.bad_request",
-    "trust_root.bundle_refused",
-    "trust_root.install_failed",
+    # 0.6 (CIRISServer preview/0.6.0): developer- and test-facing texts no screen draws for a person.
+    "accord.test_holder_not_in_06",
+    "emergency.compose.bad_expires_at",
+    "emergency.compose.reason_required",
+    "federation.test_genesis_bundle_not_in_06",
 )
 
 
@@ -923,12 +909,49 @@ def check_server_ids_are_single_valued(root: Path) -> Result:
     return msgs, len(all_texts)
 
 
+DIVERGENCE_FILE = "client/tools/server_text_divergence.tsv"
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_divergence(root: Path) -> Dict[str, Tuple[str, str]]:
+    """{id: (server_text_sha256, reason)} from DIVERGENCE_FILE. `#` lines and the header are skipped; a row with
+    fewer than three columns, an empty reason, or a repeated id is an error, never skipped."""
+    path = root / DIVERGENCE_FILE
+    rows: Dict[str, Tuple[str, str]] = {}
+    if not path.exists():
+        return rows
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#") or line.startswith("id\t"):
+            continue
+        cols = line.split("\t")
+        if len(cols) < 3 or not cols[0].strip() or not re.fullmatch(r"[0-9a-f]{64}", cols[1].strip()) or not cols[2].strip():
+            raise ValueError(f"{DIVERGENCE_FILE}:{n}: want `id<TAB>server_text_sha256<TAB>reason`, got {line[:80]!r}")
+        if cols[0] in rows:
+            raise ValueError(f"{DIVERGENCE_FILE}:{n}: {cols[0]} is declared twice")
+        rows[cols[0]] = (cols[1].strip(), cols[2].strip())
+    return rows
+
+
+def server_text_differences(root: Path, en: dict) -> Dict[str, Tuple[str, str, bool]]:
+    """{id: (bundle_text, server_text, is_prefix)} for every emitted id whose en.json English is not the server's."""
+    out: Dict[str, Tuple[str, str, bool]] = {}
+    for msg_id, source_text in sorted(server_message_texts(root).items()):
+        bundled = resolve_key(en, msg_id)
+        if bundled is None or not isinstance(bundled, str) or bundled == source_text:
+            continue
+        out[msg_id] = (bundled, source_text, source_text.startswith(bundled))
+    return out
+
+
 def check_server_id_text_matches_source(root: Path, en: dict) -> Result:
-    """ERROR: en.json's English for a server id must EQUAL what the server emits.
+    """ERROR: en.json's English for a server id must EQUAL what the server emits, or the difference must be DECLARED.
 
     Nothing else in this guard compares VALUES. Key sets, resolvability,
     placeholders and mirroring all pass over a value that is a truncated prefix
-    of the real sentence — and one did: a bulk import built on a regex that
+    of the real sentence -- and one did: a bulk import built on a regex that
     stopped at the first backslash wrote 55 ids into en.json cut mid-word at
     ~80 chars, and every check stayed green.
 
@@ -936,34 +959,63 @@ def check_server_id_text_matches_source(root: Path, en: dict) -> Result:
     the end that got cut: a remedy clause, a limiting clause, the second half of
     a "cannot separate X from Y" hedge. And a locale translated from the
     fragment is worse than an absent one, because it renders as a confident,
-    complete-looking sentence that says less than the server does — the failure
-    mode this file's own module docstring calls a stale translation of different
-    content.
+    complete-looking sentence that says less than the server does.
+
+    A person-facing rewording ("this device" for "this node") is a DECLARED
+    divergence: a row in DIVERGENCE_FILE (`id`, `server_text_sha256`, `reason`).
+    The row passes ONLY while its hash equals the server's current text, so a
+    server sentence that changes under a declared rewording fails as stale and
+    both texts are read again. A row for an id that no longer differs or is no
+    longer emitted is stale too. A TRUNCATED (prefix) value can never be declared.
     """
     msgs: List[str] = []
     src_texts = server_message_texts(root)
-    for msg_id, source_text in sorted(src_texts.items()):
-        bundled = resolve_key(en, msg_id)
-        if bundled is None or not isinstance(bundled, str) or bundled == source_text:
+    diffs = server_text_differences(root, en)
+    try:
+        declared = load_divergence(root)
+    except ValueError as e:
+        return [str(e)], len(src_texts)
+    for msg_id, (bundled, source_text, is_prefix) in diffs.items():
+        row = declared.get(msg_id)
+        if is_prefix:
+            how = f"TRUNCATED at {len(bundled)} of {len(source_text)} chars" + (
+                " (a truncated value can never be declared)" if row else "")
+        elif row is None:
+            how = "DIVERGED (not a prefix), not declared in " + DIVERGENCE_FILE
+        elif row[0] != _sha(source_text):
+            how = "DECLARED but STALE: the server's sentence changed since the row was recorded; re-read both and re-record"
+        else:
             continue
-        how = (
-            f"TRUNCATED at {len(bundled)} of {len(source_text)} chars"
-            if source_text.startswith(bundled)
-            else "DIVERGED (not a prefix)"
-        )
         msgs.append(
             f"    - {msg_id}: {how}\n"
-            f"        bundle: …{bundled[-60:]!r}\n"
-            f"        source: …{source_text[-60:]!r}"
+            f"        bundle: ...{bundled[-60:]!r}\n"
+            f"        source: ...{source_text[-60:]!r}"
         )
+    for msg_id in sorted(declared):
+        if msg_id not in diffs:
+            why = "no longer differs from the server's text" if msg_id in src_texts else "is no longer emitted"
+            msgs.append(f"    - {msg_id}: STALE row in {DIVERGENCE_FILE}: the id {why}; delete the row")
     if msgs:
         msgs.insert(
             0,
             f"{len(msgs)} server id(s) whose en.json English differs from the text the "
-            f"server actually emits (a locale translated from this renders a confident "
-            f"sentence saying less than the wire does):",
+            f"server actually emits without a current declaration (a locale translated from this "
+            f"renders a confident sentence saying less than the wire does):",
         )
     return msgs, len(src_texts)
+
+
+def print_divergence(root: Path) -> int:
+    """Rows for every current non-prefix difference, ready to paste after filling `reason`. Truncations are listed to stderr, not rows."""
+    en = load_json(root / CANONICAL_BUNDLE / "en.json")
+    known = load_divergence(root)
+    for msg_id, (bundled, source_text, is_prefix) in server_text_differences(root, en).items():
+        if is_prefix:
+            print(f"# {msg_id}: TRUNCATED, cannot be declared; fix en.json", file=sys.stderr)
+            continue
+        reason = known[msg_id][1] if msg_id in known else "TODO: why the bundle's person-facing text is the same content"
+        print(f"{msg_id}\t{_sha(source_text)}\t{reason}")
+    return 0
 
 
 def check_server_ids_covered(root: Path, en: dict, ids: Dict[str, Path]) -> Result:
@@ -1494,7 +1546,37 @@ def _mutations() -> List[Tuple[str, str, Any, str]]:
         """
         _truncate_nav_home(root)
 
+    def _declare(root: Path, sha: str, reason: str = "person word") -> None:
+        f = root / DIVERGENCE_FILE
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"id\tserver_text_sha256\treason\nnav.home\t{sha}\t{reason}\n", encoding="utf-8")
+
+    def _rewrite_nav_home(root: Path) -> None:
+        path = root / MIRROR_BUNDLES[0] / "en.json"
+        doc = load_json(path)
+        doc["nav"]["home"] = "Home, in the person's words."
+        _write_json(path, doc)
+        _resync(root)
+
+    def undeclared_divergence(root: Path) -> None:
+        _rewrite_nav_home(root)
+
+    def declared_truncation(root: Path) -> None:
+        _truncate_nav_home(root)
+        _declare(root, _sha("Home, the operator landing surface."))
+
+    def declared_stale_hash(root: Path) -> None:
+        _rewrite_nav_home(root)
+        _declare(root, _sha("an older server sentence"))
+
+    def declared_but_no_longer_differs(root: Path) -> None:
+        _declare(root, _sha("Home, the operator landing surface."))
+
     return [
+        ("a divergence nobody declared", "error", undeclared_divergence, "not declared"),
+        ("a truncated value WITH a divergence row", "error", declared_truncation, "can never be declared"),
+        ("a divergence row whose hash is not the server's current text", "error", declared_stale_hash, "STALE"),
+        ("a divergence row for an id that no longer differs", "error", declared_but_no_longer_differs, "delete the row"),
         ("nested key -> flat dotted key (THE 0c728b1 bug)", "error", flatten_a_nested_key, "resolveKey"),
         ("en.json value is a PREFIX of the emitted text (THE 80-char truncation)", "error", server_id_text_truncated, "TRUNCATED"),
         ("delete a key from de.json", "warning", del_key, "missing 1"),
@@ -1760,6 +1842,29 @@ def _prove_keyset_comparison_is_blind(root: Path) -> int:
     return 0
 
 
+def _prove_a_declared_divergence_passes(work: Path) -> int:
+    """The other half: a rewording with a row whose hash equals the server's text is clean."""
+    _build_fixture(work)
+    path = work / MIRROR_BUNDLES[0] / "en.json"
+    doc = load_json(path)
+    doc["nav"]["home"] = "Home, in the person's words."
+    _write_json(path, doc)
+    _resync(work)
+    f = work / DIVERGENCE_FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("id\tserver_text_sha256\treason\nnav.home\t" + _sha("Home, the operator landing surface.")
+                 + "\tperson word\n", encoding="utf-8")
+    rep = run_checks_synthetic(work)
+    bad = [m for m in rep.errors + rep.warnings if "server-id-text" in m or "differs from the text" in m]
+    if bad:
+        print("  FAIL  a declared divergence with the current hash must pass:")
+        for m in bad:
+            print(f"          got: {m}")
+        return 1
+    print("  ok    a declared divergence with the server's current hash passes")
+    return 0
+
+
 def self_test() -> int:
     print("Localization guard SELF-TEST — every check is broken on purpose and must fire")
     print()
@@ -1807,6 +1912,7 @@ def self_test() -> int:
                     for m in other:
                         print(f"          (also warned: {m})")
 
+        failures += _prove_a_declared_divergence_passes(Path(td) / "declared")
         failures += _prove_keyset_comparison_is_blind(Path(td) / "blind")
         failures += _prove_test_fixtures_are_not_server_emissions(Path(td) / "cfgtest")
         failures += _prove_the_debt_list_is_kept_honest(Path("."))
@@ -1839,6 +1945,12 @@ def main() -> int:
         help="treat translation drift (missing/empty/extra keys) as a failure too",
     )
     ap.add_argument(
+        "--print-divergence",
+        action="store_true",
+        help="print `id<TAB>server_text_sha256<TAB>reason` rows for the current differences between en.json and the "
+             "server's text (needs --server-src); the file is generated, not typed",
+    )
+    ap.add_argument(
         "--self-test",
         action="store_true",
         help="mutation-verify the guard against a synthetic bundle and exit",
@@ -1866,6 +1978,8 @@ def main() -> int:
     if not (root / CANONICAL_BUNDLE).exists():
         print(f"ERROR: canonical bundle not found at {root / CANONICAL_BUNDLE}")
         return 1
+    if args.print_divergence:
+        return print_divergence(root)
     return _print_report(root, run_checks(root), args.strict)
 
 

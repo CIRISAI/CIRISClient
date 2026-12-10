@@ -448,7 +448,7 @@ class Route:
         return f"{self.verb} {self.route}"
 
 
-URL_LIT = re.compile(r"^\$(?:\{\s*(?:this\.)?(\w+)\s*\}|(\w+))(.*)$", re.S)
+URL_LIT = re.compile(r"^\$(?:\{\s*(?:this\.)?(\w+)(?:\.\w+\([^)]*\))*\s*\}|(\w+))(.*)$", re.S)
 HTTP_CALL = re.compile(
     r"(?:[\w)\]]\s*)\??\.\s*(get|post|put|patch|delete|head|options|request|prepareGet|preparePost|"
     r"preparePut|prepareDelete|preparePatch|prepareRequest)\s*\(",
@@ -512,6 +512,7 @@ def route_props(root: Path) -> list[str]:
 
 BASE_DECL = re.compile(r"(?:val|var)\s+(\w+)\s*(?::\s*String\??)?\s*=\s*$")
 _CALL_NAME = re.compile(r"(?<![\w.])(\w+)\s*\(")
+_TEMPLATE_CALL = re.compile(r"\$\{\s*(\w+)\s*\(")
 
 
 def file_bases(src: Src, funs: list[Sym]) -> dict[str, tuple[str | None, str]]:
@@ -588,6 +589,24 @@ def _builder_calls(src: Src, builders: dict[str, Builder], p: int, pe: int) -> l
         qe = match_close(src.skel, q, "(", ")")
         tails = [raw for s, e, raw in src.strings if q < s < qe and raw.startswith("/")]
         out.append((q, qe, bd.hostvar, bd.prefix + (tails[0] if tails and bd.tail_param else "")))
+    # a builder called inside a string template: `"$nodeUrl${callPath(room)}/stats"` is the builder's route plus the
+    # literal after the call's `}`; the skeleton blanks strings, so the call above never sees it
+    for s0, _e, raw in src.strings:
+        if not p < s0 < pe:
+            continue
+        for tm in _TEMPLATE_CALL.finditer(raw):
+            bd = builders.get(tm.group(1))
+            if bd is None:
+                continue
+            depth, k = 1, tm.end()
+            while k < len(raw) and depth:
+                depth += (raw[k] == "(") - (raw[k] == ")")
+                k += 1
+            close = raw.find("}", k)
+            if depth or close < 0:
+                continue
+            suffix = re.match(r"(/[^$?\"]*)?", raw[close + 1:]).group(0) or ""
+            out.append((s0, s0, bd.hostvar, bd.prefix + suffix))
     return out
 
 
@@ -604,17 +623,52 @@ def _verb_param(params: dict[str, str]) -> str | None:
     return next((n for n, t in params.items() if t == "HttpMethod"), None)
 
 
+CONST_PATH = re.compile(r"\bconst\s+val\s+(\w+)\s*(?::\s*String\s*)?=\s*\"(/v1/[^\"$]*)\"")
+
+
+def _subst_consts(raw: str, consts: dict[str, str]) -> str:
+    """`$NAME` / `${NAME}` for a known path constant, replaced by its value."""
+    return re.sub(r"\$(?:\{(\w+)\}|(\w+))", lambda m: consts.get(m.group(1) or m.group(2), m.group(0)), raw)
+
+
+def _request_verb(code: str, params: dict[str, str]) -> tuple[str, str | None]:
+    """(verb, verb parameter) of a `request(...) { }` call. A `method = X` assignment names the verb, or a parameter
+    that carries it; a `verb == HttpMethod.Post` comparison inside the lambda is no assignment and no verb."""
+    am = re.search(r"\bmethod\s*=\s*([\w.]+)", code)
+    if am:
+        v = am.group(1)
+        if v in params and params[v] == "HttpMethod":
+            return "?", v
+        hm = re.search(r"HttpMethod\.(\w+)", v)
+        if hm:
+            return hm.group(1).upper(), None
+    for hm in re.finditer(r"HttpMethod\.(\w+)", code):
+        if not re.search(r"(?:==|!=)\s*[\w.]*$", code[:hm.start()]):
+            return hm.group(1).upper(), None
+    return "?", None
+
+
 def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, ApiMethod]:
     """Every function under api/ that reaches a route. Keyed `Class.method`;
     CIRISApiClient's are also the bare-name call targets (`apiClient.foo(`)."""
     props = None
     methods: dict[str, ApiMethod] = {}
     helpers: dict[str, Helper] = {}
+    #: wrappers whose verb is a parameter and whose route is written in the wrapper: name -> (host, route, where, verb param)
+    fixed_helpers: dict[str, tuple[str, str, str, str]] = {}
     builders: dict[str, Builder] = {}
     syms: list[Sym] = []
     bases_of: dict[str, dict[str, tuple[str | None, str]]] = {}
+    # `const val NAME = "/v1/..."`: a route written once and used by name (`"$nodeUrl$NAME"`) is that route
+    consts: dict[str, str] = {}
+    for f in sorted((root / API_DIR).glob("*.kt")):
+        for cm in CONST_PATH.finditer(load(root, f).code):
+            consts[cm.group(1)] = cm.group(2)
     for f in sorted((root / API_DIR).glob("*.kt")):
         src = load(root, f)
+        if consts and not getattr(src, "_consts_done", False):
+            src.strings = [(a_, b_, _subst_consts(raw, consts)) for a_, b_, raw in src.strings]
+            src._consts_done = True  # type: ignore[attr-defined]
         funs = [x for x in declarations(src) if x.kind == "fun"]
         syms += funs
         bases_of[src.rel] = file_bases(src, funs)
@@ -649,6 +703,8 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
             vs = a + vm.end()
             ve = _stmt_end_local(src.skel, vs)
             got = [lt for lt in lits if vs <= lt[0] < ve]
+            # `val path = if (assent) "/v1/a/$id/assent" else "/v1/a/$id/object"`: a plain route literal held in a local
+            got += [(so, "", raw_) for so, eo, raw_ in src.strings if vs <= so < ve and raw_.startswith("/v1/")]
             if got:
                 local_urls[vm.group(1)] = got
         # base = a local holding a url: "$base?refresh=true" is that route again;
@@ -658,6 +714,9 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
             if base in local_urls:
                 for _, b2, r2 in local_urls[base]:
                     resolved.append((off, b2, r2 + (rest.split("?")[0] if rest.startswith("/") else "")))
+            elif (lm := re.fullmatch(r"\$\{?(\w+)\}?", rest)) and lm.group(1) in local_urls and base not in local_urls:
+                for _, b2, r2 in local_urls[lm.group(1)]:
+                    resolved.append((off, base if not b2 else b2, r2))
             else:
                 resolved.append((off,) + absolute(base, rest, bases))
         used: set[int] = set()
@@ -680,13 +739,13 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
 
         for cm in HTTP_CALL.finditer(src.skel, a, b):
             verb = VERB_OF.get(cm.group(1), "?")
+            vparam = None
             p = cm.end() - 1
             pe = match_close(src.skel, p, "(", ")")
             if cm.group(1) in ("request", "prepareRequest"):
                 # the verb is in the call's args or its trailing lambda — not
                 # in the next function down the file
-                hm = re.search(r"HttpMethod\.(\w+)", src.code[p:_lambda_end(src.skel, pe, b)])
-                verb = hm.group(1).upper() if hm else "?"
+                verb, vparam = _request_verb(src.code[p:_lambda_end(src.skel, pe, b)], params)
             arg = src.code[p + 1:pe]
             hit = [x for x in resolved if p < x[0] < pe]
             if not hit:
@@ -699,6 +758,11 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
                     helpers[sym.name] = Helper(verb, "?", idm.group(1), _verb_param(params))
             for off, base, rest in hit:
                 used.add(off)
+                if verb == "?" and vparam and rest.startswith("/"):
+                    # the verb comes from the caller: each call of this wrapper is its own route
+                    fixed_helpers[sym.name] = (host_of(base) if base else "?", norm(rest.split("?")[0]),
+                                               f"{src.rel}:{src.line(cm.start())}", vparam)
+                    continue
                 emit(verb, off, base, rest, cm.start())
             for q, qe, hostvar, path in _builder_calls(src, builders, p, pe):
                 am.routes.add(Route(verb, norm(path), host_of(hostvar) if hostvar else "?",
@@ -715,6 +779,7 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
                     am.routes.add(Route(verb, r, "agent", f"{src.rel}:{src.line(a + gm.start())}"))
         methods[f"{cls}.{sym.name}"] = am
         am._sym = sym  # type: ignore[attr-defined]
+        am._locals = local_urls  # type: ignore[attr-defined]
 
     # helper wrappers: postSelfAct(path = "/v1/admin/self/shed", …),
     # familyCall("m", HttpMethod.Post, nodeUrl, familyPath(id, "/members"), body),
@@ -730,6 +795,11 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
                 if verb == "?" and hd.verb_param:
                     vm = re.search(r"HttpMethod\.(\w+)", src.code[p:pe])
                     verb = vm.group(1).upper() if vm else "?"
+                # a local that holds the route (`val path = if (a) "/v1/x/$id/a" else "/v1/x/$id/b"`) passed on by name
+                for idm in re.finditer(r"(?<![\w.\"$])(\w+)(?=\s*[,)])", src.code[p + 1:pe]):
+                    for _, b2, r2 in getattr(am, "_locals", {}).get(idm.group(1), []):
+                        if not b2 and r2.startswith("/"):
+                            am.routes.add(Route(verb, norm(r2), hd.host, f"{src.rel}:{src.line(p)}"))
                 nested = _builder_calls(src, builders, p, pe)
                 for q, qe, hostvar, path in nested:
                     host = hd.host if hd.host != "?" else (host_of(hostvar) if hostvar else "?")
@@ -745,6 +815,18 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
                         continue
                     host = hd.host if hd.host != "?" else (host_of(hostvar) if hostvar else "?")
                     am.routes.add(Route(verb, norm(path), host, f"{src.rel}:{src.line(s)}"))
+    # a wrapper that takes only the verb: every call of it names its own verb, so three verbs are three routes
+    for key, am in methods.items():
+        sym = am._sym  # type: ignore[attr-defined]
+        src = sym.src
+        for h, (host, route, where, vp) in fixed_helpers.items():
+            if sym.name == h:
+                continue
+            for cm in re.finditer(rf"(?<![\w.]){h}\s*\(", src.skel[sym.start:sym.end]):
+                p = sym.start + cm.end() - 1
+                pe = match_close(src.skel, p, "(", ")")
+                vm = re.search(r"HttpMethod\.(\w+)", src.code[p:pe])
+                am.routes.add(Route(vm.group(1).upper() if vm else "?", route, host, where))
     # a route read with its verb supersedes the same route read without one
     for am in methods.values():
         known = {r.route for r in am.routes if r.verb != "?"}
@@ -753,12 +835,26 @@ def parse_api(root: Path, gen: dict[str, set[tuple[str, str]]]) -> dict[str, Api
     by_cls: dict[str, set[str]] = defaultdict(set)
     for key, am in methods.items():
         by_cls[am.cls].add(am.name)
+    # a `companion object` function is a member of its outer class for a bare call from that class
+    companion_of: dict[str, dict[str, str]] = defaultdict(dict)
+    for key, am in methods.items():
+        par = am._sym.parent  # type: ignore[attr-defined]
+        if par is not None and par.name == "Companion" and par.parent is not None:
+            companion_of[par.parent.name][am.name] = key
     for key, am in methods.items():
         sym = am._sym  # type: ignore[attr-defined]
         body = sym.src.skel[sym.header_end:sym.end]
         for cm in re.finditer(r"(?<![\w.])(?:this\.)?(\w+)\s*\(", body):
             if cm.group(1) in by_cls[am.cls] and cm.group(1) != am.name:
                 am.calls.add(f"{am.cls}.{cm.group(1)}")
+            elif cm.group(1) in companion_of.get(am.cls, {}) and companion_of[am.cls][cm.group(1)] != key:
+                am.calls.add(companion_of[am.cls][cm.group(1)])
+        # a member of another class under api/ (ClientDrive, ClientSetupOptions) calls the client by receiver:
+        # `client.listRoomFilesV62(`: it makes that method's routes
+        if am.cls != "CIRISApiClient":
+            for cm in re.finditer(r"(?<![\w.])(?:client|apiClient|api)\s*\??\.\s*(\w+)\s*\(", body):
+                if cm.group(1) in by_cls.get("CIRISApiClient", ()):
+                    am.calls.add(f"CIRISApiClient.{cm.group(1)}")
     changed = True
     while changed:
         changed = False
@@ -860,11 +956,19 @@ def calls(text: str):
                 yield None, m.group(1), m.start(1)  # fully qualified: `ai.ciris…federation.NetworkIdentityScreen(`
                 continue
             r = _RECV.search(head)
+            if not r:
+                # `setupOptionsApi()?.read(`: the receiver is a call; name it `f()` so its declared return type can be read
+                c = CALL_RECV.search(head)
+                if c:
+                    yield f"{c.group(1)}()", m.group(1), m.start(1)
+                    continue
             yield (r.group(1) if r else ""), m.group(1), m.start(1)
         elif head.endswith("fun") or re.search(r"\bfun(?:\s+[\w.<>]+)?$", head):
             continue  # a declaration, not a call
         else:
             yield None, m.group(1), m.start(1)
+CALL_RECV = re.compile(r"(?<![\w.])([a-z_]\w*)\s*\((?:[^()]|\([^()]*\))*\)\s*[?!]*\.$")
+RETURN_TYPE = re.compile(r"\)\s*:\s*([\w.]+)")
 #: A member whose whole job is to forget state: calling it reaches none of the
 #: model's routes, so it does not pull the model's init-time reads onto the caller.
 RESET_MEMBER = re.compile(r"^(reset|clear|forget|dismiss)[A-Z_]?")
@@ -912,6 +1016,15 @@ class Closure:
             into.setdefault(m.group(1), m.group(2).split(".")[-1])
         for m in CTOR_DECL.finditer(text):
             into.setdefault(m.group(1), m.group(2))
+        # `val api = setupOptionsApi()`: the type is the declared return type of that function
+        for m in re.finditer(r"\b(?:val|var)\s+(\w+)\s*=\s*([a-z_]\w*)\s*\(", text):
+            if m.group(1) in into:
+                continue
+            for fs in self.idx.funs.get(m.group(2), []):
+                rm = RETURN_TYPE.search(fs.src.skel[fs.header_end - 1:fs.header_end + 160].split('{')[0].split('=')[0])
+                if rm:
+                    into[m.group(1)] = rm.group(1).split(".")[-1]
+                    break
 
     def reach(self, src: Src, a: int, b: int, types: dict[str, str]) -> list[Hit]:
         hits: list[Hit] = []
@@ -932,6 +1045,13 @@ class Closure:
                     continue
                 at = f"{s.rel}:{s.line(a + off)}"
                 rtype = ty.get(recv) if recv else None
+                if recv and recv.endswith("()") and rtype is None:
+                    # the declared return type of a function of that name (`private fun setupOptionsApi(): SetupOptionsApi? =`)
+                    for fs in self.idx.funs.get(recv[:-2], []):
+                        rm = RETURN_TYPE.search(fs.src.skel[fs.header_end - 1:fs.header_end + 160].split('{')[0].split('=')[0])
+                        if rm:
+                            rtype = rm.group(1).split(".")[-1]
+                            break
                 if recv and rtype is None and recv.endswith("ViewModel"):
                     rtype = recv[0].upper() + recv[1:]
                 # 1. an API call
@@ -940,6 +1060,12 @@ class Closure:
                         recv and re.search(r"api|client", recv, re.I)
                     ):
                         hits.append(Hit(self.client_names[name], at))
+                        # the receiver may be an interface (DriveApi) whose implementation (ClientDrive.readDrive) makes
+                        # further calls of its own: enter it as well, or what it adds is never charged to the screen
+                        if rtype and rtype not in NOT_FOLLOWED:
+                            for cls in self._classes_for(rtype):
+                                for mem in self.idx.members.get((cls.name, name), []):
+                                    work.append(self._enter(mem, cls))
                         continue
                 # 2. a member on a receiver whose type we can see. The class's
                 # init-time reads count too (touching the model is what starts
@@ -1633,6 +1759,43 @@ PLANT_BUILT = '''
     }
 '''
 
+#: CapacityConsent's shape: the path is a `const val` used by name, and ONE wrapper takes the verb, so GET, POST and
+#: DELETE are three routes. The wrapper compares the verb BEFORE the request is built; that comparison is no verb.
+PLANT_CONST_FN = '''
+    private suspend fun plantedConstCall(verb: HttpMethod, token: String?): String {
+        val client = federationHttpClient()
+        val response = client.request("$nodeUrl$PLANTED_CONST_PATH") {
+            this.method = verb
+            if (verb == HttpMethod.Post) { setBody("{}") }
+        }
+        return response.bodyAsText()
+    }
+
+    suspend fun plantedSelfTestConstPost(): String = plantedConstCall(HttpMethod.Post, null)
+
+    suspend fun plantedSelfTestConstGet(): String = plantedConstCall(HttpMethod.Get, null)
+
+    suspend fun plantedSelfTestConstDelete(): String = plantedConstCall(HttpMethod.Delete, null)
+'''
+
+PLANT_CONST = '''
+const val PLANTED_CONST_PATH = "/v1/zz-self-test/const"
+'''
+
+
+#: A path builder called inside a string template, with a suffix (NodeCallTransport's `"$nodeUrl${callPath(room)}/stats"`).
+PLANT_TEMPLATE = '''
+    private fun plantedTpl(room: String) = "/v1/zz-self-test/tpl/${room.encodeURLPathPart()}/call"
+
+    suspend fun plantedSelfTestTemplate(room: String): String {
+        val client = federationHttpClient()
+        val first = client.get("$nodeUrl${plantedTpl(room)}")
+        val response = client.post("$nodeUrl${plantedTpl(room)}/stats") { setBody("x") }
+        return first.bodyAsText() + response.bodyAsText()
+    }
+'''
+
+
 #: AdapterConnectorsViewModel's shape: a view model over an interface whose
 #: only implementation is an anonymous `object : Backend { … }` returned by a
 #: top-level function. The closure used to stop dead at `backend.probe()`.
@@ -1823,6 +1986,46 @@ def self_test() -> int:
         if rc == 0 or not all(w in out for w in want) or bad:
             return fail(out, f"wrapper/builder/base routes did not resolve to {want}; stray: {bad}")
         print("  planted familyCall/familyPath/base-property shapes: red as POST and DELETE, absolute, no `?`")
+
+        # 4b. a path builder called inside a string template, with and without a suffix
+        d = fresh("template")
+        _plant_api(d, PLANT_TEMPLATE)
+        _plant_arm(d, "Consent", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestTemplate(\"x\") }"])
+        rc, out = run(d)
+        want = ("GET /v1/zz-self-test/tpl/{}/call", "POST /v1/zz-self-test/tpl/{}/call/stats")
+        bad = [ln.strip() for ln in out.splitlines()
+               if "zz-self-test" in ln and not any(w in ln for w in want) and "::error" not in ln]
+        if rc == 0 or not all(w in out for w in want) or bad:
+            return fail(out, f"a builder called inside a template did not resolve to {want}; stray: {bad}")
+        print("  planted a builder called in a template, with a suffix: red as GET .../call and POST .../call/stats")
+        for route, ok in (("POST /v1/zz-self-test/tpl/{}/call/stats", True), ("POST /v1/zz-self-test/tpl/{}/call/nope", False)):
+            e = fresh("template_cite_" + ("ok" if ok else "bad"))
+            _plant_api(e, PLANT_TEMPLATE)
+            _plant_arm(e, "Consent", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestTemplate(\"x\") }"])
+            _cite_in_csd(e, "Consent", route)
+            rc2, out2 = run(e)
+            stats_uncited = "POST /v1/zz-self-test/tpl/{}/call/stats" in out2.split("uncited", 1)[-1] if rc2 else False
+            if ok and stats_uncited:
+                return fail(out2, "a citation of the template-built route did not cover it")
+            if not ok and (rc2 == 0 or "call/stats" not in out2):
+                return fail(out2, "a citation of a helper route that does not exist covered the real one")
+        print("  cited the template route: it is covered; cited one that does not exist: still red")
+
+        # 4c. a route written once as a `const val`, and one wrapper taking the verb: three verbs, three routes
+        d = fresh("const")
+        _plant_api(d, PLANT_CONST_FN)
+        api_file = d / API_CLIENT
+        api_file.write_text(api_file.read_text() + PLANT_CONST)
+        _plant_arm(d, "Consent", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestConstPost(); "
+                                  "apiClient.plantedSelfTestConstGet(); apiClient.plantedSelfTestConstDelete() }"])
+        rc, out = run(d)
+        want = ("POST /v1/zz-self-test/const", "GET /v1/zz-self-test/const", "DELETE /v1/zz-self-test/const")
+        bad = [ln.strip() for ln in out.splitlines() if ("zz-self-test" in ln) and ln.strip() not in want and "::error" not in ln]
+        if rc == 0 and not all(w in out for w in want):
+            return fail(out, "a const path reached by three verbs was not found at all")
+        if rc == 0 or not all(w in out for w in want) or bad:
+            return fail(out, f"a const path through a verb wrapper did not resolve to {want}; stray: {bad}")
+        print("  planted a const path behind a verb wrapper: red as POST, GET and DELETE (const substituted, verbs not collapsed)")
 
         # 5. a view model over an interface implemented by an anonymous object,
         #    driven through a bound reference (`plantedVm::load`, as HouseholdConfirm

@@ -35,10 +35,12 @@ object InviteTags {
     const val CONFIRM_SEAT = "invitation_seat_approve"
 
     // ── The pending rows, on a roster ──
-    fun pending(proposalId: String) = "invitation_pending_${slug(proposalId)}"
+    fun pending(proposalId: String) = "row_layer_family_pending.${slug(proposalId)}"
     fun withdraw(proposalId: String) = "btn_invitation_withdraw_${slug(proposalId)}"
     /** Under a quorum rule: propose seating someone who accepted (the household's existing envelope). */
     fun seat(proposalId: String) = "btn_invitation_seat_${slug(proposalId)}"
+    const val SEAT_READ_FAILED = "txt_invitation_seat_read_failed"
+    fun seatReload(communityId: String) = "btn_invitation_seat_reload_${slug(communityId)}"
     fun seatApprove(proposalId: String) = "btn_invitation_seat_approve_${slug(proposalId)}"
     fun seatApproved(proposalId: String) = "txt_invitation_seat_approved_${slug(proposalId)}"
     fun seatWaiting(proposalId: String) = "txt_invitation_seat_waiting_${slug(proposalId)}"
@@ -75,7 +77,9 @@ const val MEMBERSHIP_CONSENT_REQUIRED = "membership.consent_required"
 
 /** An invites route that is not there: an id-less 404, or a host the client knew had no such route. */
 fun isInviteRouteMissing(e: Throwable): Boolean =
-    e is RouteNotOnThisHost || (e is NodeRefusal && e.statusCode == 404 && e.reasonId == null)
+    e is RouteNotOnThisHost || (e is NodeRefusal && e.statusCode == 404 && e.reasonId == null) ||
+        // 0.6: the routes it does not carry answer a named 501 (self.decisions_not_in_0_6, …): the same "not on this node".
+        ai.ciris.mobile.shared.api.NotIn06.idOf(e) != null
 
 /**
  * Which invitations a roster draws. `joined` is already a member row, and a
@@ -138,8 +142,19 @@ fun canWithdraw(invite: GroupInvite, me: String?): Boolean =
  * (`membership.not_the_proposer`), which is the better failure than hiding
  * the only way to take back an invitation you sent.
  */
-fun withdrawShown(invite: GroupInvite, me: String?): Boolean =
-    if (me == null) invite.state == InviteState.PENDING else canWithdraw(invite, me)
+fun withdrawShown(
+    invite: GroupInvite,
+    me: String?,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    /** The node already answered `community.invite_withdraw_not_in_0_6`. */
+    withdrawGone: Boolean = false,
+): Boolean {
+    // 0.6.0 has no withdraw verb: a sent invitation lapses or is declined. Only edition 1 offers the door,
+    // and an unread edition fails closed.
+    if (edition != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 || withdrawGone) return false
+    if (invite.isHeldChange(edition)) return false
+    return if (me == null) invite.state == InviteState.PENDING else canWithdraw(invite, me)
+}
 
 /** Who "me" is on a roster: the node's `viewer_key_id` when sent (0.5.219+), else the owner key the card read. */
 fun viewerOf(read: ai.ciris.mobile.shared.viewmodels.GroupInvitesRead, ownerKeyId: String?): String? =

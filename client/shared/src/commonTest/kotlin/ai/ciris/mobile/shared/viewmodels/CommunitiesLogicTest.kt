@@ -219,34 +219,17 @@ class CommunitiesLogicTest {
         assertEquals(NavSurface.AffiliationsChats, screenToSurface(Screen.AffiliationsChats))
     }
 
-    // ── Local rooms ─────────────────────────────────────────────────────────
+    // ── Local community: not available yet, and chat is in Communities (CSD-102 section 1) ──
 
     @Test
-    fun aRoomIsOnOneListOnly() {
+    fun aGeographicRoomIsListedUnderCommunitiesLikeAnyOther() {
         val rooms = listOf(
             room("plain", "community"),
-            room("marked", "community"),
             room("served", "community").copy(cohortSubkind = CommunityRoom.SUBKIND_GEOGRAPHIC),
             room("work", "affiliations"),
         )
-        val marks = setOf("marked")
-        fun ids(tier: String, local: Boolean) =
-            CommunitiesViewModel.roomsFor(rooms, tier, includePairs = true, local = local, localMarks = marks)
-                .map { it.communityId }
-        assertEquals(listOf("marked", "served"), ids("community", local = true))
-        assertEquals(listOf("plain"), ids("community", local = false))
-        assertEquals(listOf("work"), ids("affiliations", local = false))
-    }
-
-    @Test
-    fun aMarkSurvivesARestart() = kotlinx.coroutines.test.runTest {
-        var stored: String? = null
-        val before = LocalRoomMarks(read = { stored }, write = { stored = it })
-        before.add("a")
-        before.add("b")
-        val after = LocalRoomMarks(read = { stored }, write = { stored = it })
-        after.load()
-        assertEquals(setOf("a", "b"), after.ids.value)
+        assertEquals(listOf("plain", "served"), CommunitiesViewModel.roomsFor(rooms, "community", includePairs = true).map { it.communityId })
+        assertEquals(listOf("work"), CommunitiesViewModel.roomsFor(rooms, "affiliations", includePairs = true).map { it.communityId })
     }
 
     @Test
@@ -261,9 +244,13 @@ class CommunitiesLogicTest {
     }
 
     @Test
-    fun localCommunityOpensOnItsRoomsAndHasPeople() {
-        assertEquals(Tab.CHATS, CirclesNav.landingTab(CohortScope.LOCAL_COMMUNITY))
-        assertEquals(listOf(NavSurface.LocalChats), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.CHATS, hasAgent = false))
-        assertEquals(NavSurface.LocalRoster, CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.PEOPLE, hasAgent = false).first { it == NavSurface.LocalRoster })
+    fun localCommunityHasNoRoomsRosterOrChatsAndOpensOnItsHub() {
+        assertNull(CirclesNav.landingTab(CohortScope.LOCAL_COMMUNITY), "the circle opens on its hub in Rules, not on a list")
+        assertEquals(emptyList(), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.CHATS, hasAgent = false))
+        // People is the constituent of every circle (the locked spec, pinned by CirclesNavTest): it holds the person's own
+        // Contacts here and nothing else, no local roster.
+        assertEquals(listOf(NavSurface.Contacts), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.PEOPLE, hasAgent = false))
+        assertEquals("nav.empty.local", CirclesNav.emptyKey(CohortScope.LOCAL_COMMUNITY, Tab.CHATS))
+        assertEquals("nav.empty.local", CirclesNav.emptyKey(CohortScope.LOCAL_COMMUNITY, Tab.FILES))
     }
 }

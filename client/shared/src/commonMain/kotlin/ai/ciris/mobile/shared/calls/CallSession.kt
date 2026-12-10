@@ -74,6 +74,8 @@ class CallSession(
      */
     fun join(video: Boolean, alert: CallAlert?, relay: suspend () -> Boolean?) {
         if (_state.value is CallState.Joining || _state.value is CallState.InCall) return
+        // A new call: an earlier leave's "not confirmed" belongs to that call, not to this one.
+        _leaveUnconfirmed.value = false
         _state.value = CallState.Joining
         scope.launch {
             val say = relay()
@@ -117,6 +119,8 @@ class CallSession(
                 relaySeat = answer.relay?.serveSeat ?: false,
                 alert = answer.alert,
                 people = answer.inCall?.people,
+                roomKeyed = answer.inCall?.roomKeyed ?: false,
+                names = answer.inCall?.names.orEmpty(),
             )
             myNode = answer.inCall?.meNode
             PlatformLogger.i(
@@ -129,13 +133,25 @@ class CallSession(
         }
     }
 
+    private val _leaveUnconfirmed = MutableStateFlow(false)
+    /** This device left (its socket is closed) but the node did not answer the leave: say so, never that the node recorded it. */
+    val leaveUnconfirmed: StateFlow<Boolean> = _leaveUnconfirmed.asStateFlow()
+
     fun leave(reason: LeaveReason = LeaveReason.LEFT) {
         val wasIn = _state.value is CallState.InCall
         PlatformLogger.i(TAG, "[leave] reason=$reason in_call=$wasIn")
         reader?.cancel()
         socket?.close()
         socket = null
-        if (wasIn) scope.launch { runCatching { transport.leave(room, reason) } }
+        // Local first: the socket is closed above, so nothing more leaves this device. Whether the
+        // NODE recorded the leave is a separate fact, and only a confirmed one is claimed.
+        _leaveUnconfirmed.value = false
+        if (wasIn) scope.launch {
+            try { transport.leave(room, reason) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                PlatformLogger.w(TAG, "[leave] the node did not confirm: ${e::class.simpleName}")
+                _leaveUnconfirmed.value = true
+            }
+        }
         _state.value = CallState.Left(reason)
     }
 
@@ -184,6 +200,9 @@ class CallSession(
         when (message) {
             is CallSocketMessage.Binary -> onFrame(message.bytes)
             is CallSocketMessage.Text -> CallEvent.parse(message.text)?.let(::onEvent)
+                // Unknown to this build: named in the log, so a missing screen line can be told
+                // from an event that never came (CSD-134; live5 calls-2d had no trace either way).
+                ?: PlatformLogger.i(TAG, "[event] skipped type=${eventType(message.text) ?: "-"}")
             is CallSocketMessage.Closed -> {
                 PlatformLogger.w(TAG, "[socket] closed by the node, reason=${message.reason}")
                 socket = null
@@ -195,8 +214,16 @@ class CallSession(
 
     private fun onFrame(bytes: ByteArray) {
         val frame = try { CallFrames.decodeReceived(bytes) } catch (e: CallFrameException) { return }
+        val stream = streamHex(frame.streamId)
+        val now = _state.value as? CallState.InCall
+        // A frame still in flight on a stream the node said ended draws nothing.
+        if (now != null && stream in now.endedStreams) return
         _frames.tryEmit(frame)
         updateCall { call ->
+            // A share's frames come from the sharer's node on a second stream: that is not a
+            // rejoin, and must not reset the member's camera tile to the share and back on
+            // alternate frames (read as a rejoin, each swap cleared sendingAudio/sendingVideo).
+            if (stream in call.shares) return@updateCall call.copy(lastFrame = frame)
             val prior = call.attendees[frame.publisher] ?: Attendee(frame.publisher)
             // A frame on a new stream from a known member is a rejoin: a new tile.
             val base = if (prior.streamId != null && !prior.streamId.contentEquals(frame.streamId)) {
@@ -240,10 +267,27 @@ class CallSession(
                     PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}: this device, no tile")
                 } else call.also {
                     PlatformLogger.i(TAG, "[attendee] joined member=${event.member} person=${event.person ?: "-"}")
-                }.copy(attendees = call.attendees - (event.person ?: "") + (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = event.person)))
+                }.let { c ->
+                    // 0.5: member is the node and person its owner, whose placeholder tile it
+                    // replaces. 0.6: member is the owner's room key (the voice), person a name.
+                    val voice = c.voiceOf(event.member, event.person)
+                    c.named(voice, event.person).copy(
+                        attendees = c.attendees - (if (c.roomKeyed) "" else event.person ?: "") +
+                            (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = if (c.roomKeyed) voice else event.person)),
+                        // Back in the call: no longer departed.
+                        departed = c.departed - event.member - voice,
+                    )
+                }
+                // 0.6 names the PERSON in attendee_left (member = person key, sign-off
+                // 2026-12-05) while their media came from their node, so the person's
+                // nodes go too; else a tile of frozen frames outlives their leaving.
                 is CallEvent.AttendeeLeft ->
                     call.copy(
-                        attendees = call.attendees - event.member,
+                        endedStreams = call.endedStreams + listOfNotNull(event.streamId?.lowercase()),
+                        attendees = call.attendees - event.member - (call.people.orEmpty()
+                            .filter { it.person == call.voiceOf(event.member, event.person) }
+                            .flatMap { it.nodes }
+                            .filter { it != myNode }).toSet(),
                         departed = call.departed + (event.member to event.left),
                     )
                 is CallEvent.EpochRolled -> call.copy(epoch = event.epoch)
@@ -267,9 +311,20 @@ class CallSession(
                 is CallEvent.VideoAllowed -> call.copy(videoAllowed = event.allowed, videoMaxPeople = event.maxPeople ?: call.videoMaxPeople)
                 // Same tile, new stream: what it was sending carries on until the new
                 // stream's frames say otherwise, so the picture never reads as "left".
-                is CallEvent.ShareStarted ->
-                    call.copy(shares = call.shares + (event.streamId.orEmpty() to Share(event.member, event.person)))
-                is CallEvent.ShareStopped -> call.copy(shares = call.shares - event.streamId.orEmpty())
+                is CallEvent.ShareStarted -> {
+                    PlatformLogger.i(TAG, "[share] started member=${event.member} stream=${event.streamId?.take(12) ?: "-"}")
+                    val id = event.streamId.orEmpty().lowercase()
+                    call.named(call.voiceOf(event.member, event.person), event.person)
+                        .copy(shares = call.shares + (id to Share(event.member, call.voiceOf(event.member, event.person))))
+                }
+                // stream_ended names any stream, a member's media as well as a share: either
+                // way that stream is over, and its picture goes.
+                is CallEvent.ShareStopped -> {
+                    PlatformLogger.i(TAG, "[share] ended member=${event.member} stream=${event.streamId?.take(12) ?: "-"}")
+                    val id = event.streamId?.lowercase()
+                    if (id == null) call
+                    else call.copy(shares = call.shares - id, endedStreams = call.endedStreams + id)
+                }
                 is CallEvent.MediaPathFailed -> {
                     val f = event.failure
                     PlatformLogger.w(
@@ -296,12 +351,14 @@ class CallSession(
                 is CallEvent.CallEnded -> call
                 is CallEvent.Rung -> {
                     PlatformLogger.i(TAG, "[ring] rung " + event.members.joinToString(",") { "${it.person ?: it.member}:${it.state.wire ?: "other"}" })
-                    call.copy(rung = call.rung + event.members.associate { (it.person ?: it.member) to it.state })
+                    event.members.fold(call) { c, m -> c.named(c.voiceOf(m.member, m.person), m.person) }
+                        .let { c -> c.copy(rung = c.rung + event.members.associate { c.voiceOf(it.member, it.person) to it.state }) }
                 }
                 is CallEvent.Declined -> {
                     PlatformLogger.i(TAG, "[ring] declined by ${event.person ?: event.member} reason=${event.reason}")
                     val st = if (event.reason == "busy") RungState.BUSY else RungState.DECLINED
-                    call.copy(rung = call.rung + ((event.person ?: event.member) to st))
+                    val voice = call.voiceOf(event.member, event.person)
+                    call.named(voice, event.person).copy(rung = call.rung + (voice to st))
                 }
                 is CallEvent.NoAnswerEvent -> {
                     PlatformLogger.i(TAG, "[ring] no answer why=${event.why}")
@@ -311,11 +368,18 @@ class CallSession(
                 is CallEvent.InCallChanged -> {
                     event.inCall.meNode?.let { myNode = it }
                     PlatformLogger.i(TAG, "[in_call] " + event.inCall.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" })
-                    call.copy(people = event.inCall.people)
+                    call.copy(
+                        people = event.inCall.people,
+                        roomKeyed = call.roomKeyed || event.inCall.roomKeyed,
+                        names = call.names + event.inCall.names,
+                    )
                 }
                 is CallEvent.StreamReplaced -> {
                     val prior = call.attendees[event.member] ?: Attendee(event.member)
-                    call.copy(attendees = call.attendees + (event.member to prior.copy(streamId = streamIdBytes(event.newStreamId))))
+                    call.copy(
+                        attendees = call.attendees + (event.member to prior.copy(streamId = streamIdBytes(event.newStreamId))),
+                        endedStreams = call.endedStreams + listOfNotNull(event.oldStreamId?.lowercase()),
+                    )
                 }
             }
         }
@@ -366,7 +430,12 @@ class CallSession(
             // connecting, so they are no tile; the ring line says what happened (0.5.255 d5db8ffd).
             val notComing = setOf(RungState.DECLINED, RungState.BUSY, RungState.UNREACHABLE, RungState.REFUSED)
             val byPerson = people.filterNot { p ->
-                !p.connected && p.nodes.none { it in call.attendees } && call.rung[p.person] in notComing
+                val unheard = p.nodes.none { it in call.attendees }
+                // Left (attendee_left) and no node of theirs still sending: no tile, even
+                // while in_call has not caught up and still says connected. The departed
+                // row says they left.
+                (unheard && p.person in call.departed) ||
+                    (!p.connected && unheard && call.rung[p.person] in notComing)
             }.sortedBy { it.person }.map { p ->
                 val node = p.nodes.firstOrNull { it in call.attendees } ?: p.nodes.firstOrNull()
                 val heard = node?.let { call.attendees[it] }
@@ -393,6 +462,14 @@ class CallSession(
             }
             return answer.attendees.associateWith { Attendee(it) }
         }
+
+        /** A frame's stream id as the lowercase hex the events and the picture tiles use. */
+        internal fun streamHex(id: ByteArray): String =
+            id.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
+        /** An event's `type`, for the log only; null when there is none to read. */
+        internal fun eventType(text: String): String? =
+            Regex("\"type\"\\s*:\\s*\"([A-Za-z0-9_.]{1,64})\"").find(text)?.groupValues?.get(1)
 
         internal fun streamIdBytes(text: String?): ByteArray? {
             if (text == null || text.length != 64 || !text.all { it in '0'..'9' || it in 'a'..'f' }) return null
@@ -421,6 +498,12 @@ sealed interface CallState {
         val lastFrame: ReceivedFrame? = null,
         /** Screens and windows being shared, by their stream id (hex): one tile each. */
         val shares: Map<String, Share> = emptyMap(),
+        /**
+         * Streams the node said have ended (hex): a stopped share (`stream_ended` /
+         * `share_stopped`), a leaver's stream, a replaced one. Their pictures go, and a
+         * frame that still arrives on one is not drawn: a frozen last frame never lingers.
+         */
+        val endedStreams: Set<String> = emptySet(),
         /** The node said `ready`. Nothing is published before it (CIRISServer d662d99a). */
         val ready: Boolean = false,
         /**
@@ -468,7 +551,24 @@ sealed interface CallState {
          * tiles are drawn from this, one per person ([CallSession.tilesFor]).
          */
         val people: List<InCallPerson>? = null,
-    ) : CallState
+        /**
+         * 0.6 with F7 (CIRISServer, 2026-12-05): the node keys every call event by the
+         * ROOM KEY in `member` (`in_call` sends it as `room_key`), and `person` is the
+         * fed-ID, sent only when the node knows it. True once `in_call` carried a
+         * `room_key`; then [voiceOf] keys by `member`. False on 0.5 and earlier 0.6,
+         * where `person ?: member` is the key, as before.
+         */
+        val roomKeyed: Boolean = false,
+        /** Room key -> fed-ID, for NAMES only (never to tell people apart). */
+        val names: Map<String, String> = emptyMap(),
+    ) : CallState {
+        /** The key a person is told apart by in this call, from an event's `member` and `person`. */
+        fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member
+
+        /** Remember [person] as the fed-ID behind [voice] when the node sent one. */
+        fun named(voice: String, person: String?): InCall =
+            if (roomKeyed && person != null && person != voice && names[voice] != person) copy(names = names + (voice to person)) else this
+    }
 
     /** The node said no, by id (`call.not_a_member`, `call.anonymous_mode`, …). */
     /** [maxPeople] is the node's cap, where the refusal is `call.full`. */
@@ -918,6 +1018,8 @@ interface CallTransport {
     companion object {
         const val SHARE_UNAVAILABLE = "call.share_unavailable"
         const val RELAY_UNAVAILABLE = "call.relay_unavailable"
+        /** The stop's answer when the node has no share from this device: already stopped. */
+        const val NO_SHARE = "call.no_share"
     }
 }
 
@@ -946,10 +1048,14 @@ class CallShare(
     private val room: String,
     private val transport: CallTransport,
     private val scope: kotlinx.coroutines.CoroutineScope,
+    /** Read the call again after a share write got no answer; the caller decides what that is. */
+    private val reread: suspend () -> Unit = {},
 ) {
     sealed interface State {
         data object Idle : State
         data object Starting : State
+        /** The start got no answer (a timeout, a 5xx): not sharing, and whether the node started it is not known. */
+        data object NotKnown : State
         data class Sharing(val streamId: String, val budget: Int, val fragmenting: Boolean = false) : State
         data class Refused(val reasonId: String) : State
         data object Stopped : State
@@ -960,18 +1066,33 @@ class CallShare(
     private var socket: CallSocket? = null
     private var reader: Job? = null
 
+    private val _stopUnconfirmed = MutableStateFlow(false)
+    /** This device stopped sending (capture and socket are down) but the node did not answer the stop. Never "the node recorded it". */
+    val stopUnconfirmed: StateFlow<Boolean> = _stopUnconfirmed.asStateFlow()
+
     fun start() {
         if (_state.value is State.Starting || _state.value is State.Sharing) return
         _state.value = State.Starting
+        _stopUnconfirmed.value = false
         scope.launch {
             val answer = try { transport.startShare(room) } catch (e: CallRefusal) {
                 _state.value = State.Refused(e.reasonId); return@launch
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                // No answer: the node may or may not have started it. This device is not sharing.
+                _state.value = State.NotKnown
+                runCatching { transport.stopShare(room) }
+                runCatching { reread() }
+                return@launch
             }
+            // Stopped while the start was in flight: it must not come back as Sharing.
+            if (_state.value !is State.Starting) { runCatching { transport.stopShare(room) }; return@launch }
             val s = try { transport.openShareFrames(room) } catch (e: Exception) {
                 runCatching { transport.stopShare(room) }
                 _state.value = State.Refused(CallSession.PLUMBING); return@launch
             }
+            if (_state.value !is State.Starting) { s.close(); runCatching { transport.stopShare(room) }; return@launch }
             socket = s
+            PlatformLogger.i("CallShare", "[share] sharing stream=${answer.streamId.take(12)} socket open")
             _state.value = State.Sharing(answer.streamId, answer.frameBudgetBytes)
             reader = scope.launch {
                 s.incoming.collect { m ->
@@ -999,8 +1120,25 @@ class CallShare(
         reader?.cancel()
         socket?.close()
         socket = null
-        if (_state.value is State.Sharing) scope.launch { runCatching { transport.stopShare(room) } }
+        // Local first, unconditionally: the socket is closed and the state leaves Sharing, so
+        // publish() sends nothing, whatever the node answers.
+        val wasSharing = _state.value is State.Sharing
         _state.value = State.Stopped
+        PlatformLogger.i("CallShare", "[share] stop was_sharing=$wasSharing")
+        if (wasSharing) scope.launch {
+            try { transport.stopShare(room) } catch (e: CancellationException) { throw e } catch (e: CallRefusal) {
+                // `call.no_share`: the node holds no share from this device, which is what was asked.
+                if (e.reasonId != CallTransport.NO_SHARE) {
+                    PlatformLogger.w("CallShare", "[share] stop refused reason_id=${e.reasonId}")
+                    _stopUnconfirmed.value = true
+                    runCatching { reread() }
+                }
+            } catch (e: Exception) {
+                PlatformLogger.w("CallShare", "[share] stop got no answer: ${e::class.simpleName}")
+                _stopUnconfirmed.value = true
+                runCatching { reread() }
+            }
+        }
     }
 }
 
@@ -1059,26 +1197,46 @@ enum class CallAlert(val wire: String) {
  * person in the call with the nodes they are in it from. [InCallPerson.connected] is
  * whether a leg to one of those nodes is up.
  */
-data class InCallPeople(val meNode: String?, val mePerson: String?, val people: List<InCallPerson>) {
+data class InCallPeople(
+    val meNode: String?,
+    val mePerson: String?,
+    val people: List<InCallPerson>,
+    /** The node sent `room_key` (0.6 with F7): [InCallPerson.person] is that room key. */
+    val roomKeyed: Boolean = false,
+) {
+    /** Room key -> fed-ID, from the entries that carried both. */
+    val names: Map<String, String>
+        get() = if (!roomKeyed) emptyMap() else people.mapNotNull { p -> p.name?.let { p.person to it } }.toMap()
+
     companion object {
         fun parse(o: JsonObject): InCallPeople {
             fun str(x: JsonObject?, k: String) = (x?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             val me = o["me"] as? JsonObject
             val people = (o["people"] as? JsonArray).orEmpty().mapNotNull { e ->
                 val p = e as? JsonObject ?: return@mapNotNull null
-                val person = str(p, "person") ?: return@mapNotNull null
+                // F7: `room_key` is who this is; `person` became the fed-ID, sent only when known.
+                val roomKey = str(p, "room_key")
+                val person = roomKey ?: str(p, "person") ?: return@mapNotNull null
                 InCallPerson(
                     person = person,
+                    name = if (roomKey != null) str(p, "person") else null,
                     nodes = (p["nodes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull },
                     connected = (p["connected"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull() ?: false,
                 )
             }
-            return InCallPeople(str(me, "node"), str(me, "person"), people)
+            val keyed = str(me, "room_key") != null ||
+                (o["people"] as? JsonArray).orEmpty().any { (it as? JsonObject)?.get("room_key") != null }
+            return InCallPeople(str(me, "node"), str(me, "room_key") ?: str(me, "person"), people, keyed)
         }
     }
 }
 
-data class InCallPerson(val person: String, val nodes: List<String>, val connected: Boolean)
+/**
+ * One other person in the call. [person] is the key they are told apart by: the room key
+ * on 0.6 (`room_key`), else the node's `person`. [name] is their fed-ID, for naming only,
+ * present when the node knows it (0.6 with F7).
+ */
+data class InCallPerson(val person: String, val nodes: List<String>, val connected: Boolean, val name: String? = null)
 
 /**
  * How reachable one other person in the room is, as this node sees it (CIRISServer

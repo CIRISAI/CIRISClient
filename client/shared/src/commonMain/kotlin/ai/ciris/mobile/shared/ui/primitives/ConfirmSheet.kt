@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 data class ConfirmFact(val label: String, val value: String, val mono: Boolean = false)
 
 /** Pure validation, testable without Compose. */
-fun confirmFacts(facts: List<ConfirmFact>): List<ConfirmFact> {
-    require(facts.size == 3) { "a confirm names exactly three facts, got ${facts.size}" }
+fun confirmFacts(facts: List<ConfirmFact>, allowTwo: Boolean = false): List<ConfirmFact> {
+    require(facts.size == 3 || (allowTwo && facts.size == 2)) { "a confirm names exactly three facts, got ${facts.size}" }
     return facts
 }
 
@@ -59,8 +59,15 @@ fun ConfirmSheet(
      * not known. Tagged `<tagPrefix>_note`.
      */
     note: String? = null,
+    /** The stop sheet has two facts to name; every other confirm keeps three. */
+    allowTwoFacts: Boolean = false,
+    /**
+     * Drawn in place of the confirm/cancel row when non-null: the answer to
+     * the press, so the sheet can stay open and say what happened.
+     */
+    outcome: (@Composable () -> Unit)? = null,
 ) {
-    val checked = confirmFacts(facts)
+    val checked = confirmFacts(facts, allowTwoFacts)
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     ModalBottomSheet(
@@ -89,7 +96,7 @@ fun ConfirmSheet(
                     .testableVerticalScroll(name = "sheet_$tagPrefix"),
             ) {
                 checked.forEachIndexed { i, f ->
-                    FieldRow(label = f.label, value = f.value, mono = f.mono, tag = "${tagPrefix}_fact_${i + 1}", divider = i < 2)
+                    FieldRow(label = f.label, value = f.value, mono = f.mono, tag = "${tagPrefix}_fact_${i + 1}", divider = i < checked.size - 1)
                 }
                 if (note != null) {
                     Spacer(Modifier.height(10.dp))
@@ -97,9 +104,13 @@ fun ConfirmSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment = androidx.compose.ui.Alignment.End)) {
-                CirisTextButton(dismissLabel, tag = "btn_${tagPrefix}_cancel", onClick = onDismiss)
-                CirisButton(confirmLabel, tag = "btn_${tagPrefix}_confirm", onClick = onConfirm, danger = destructive)
+            if (outcome != null) {
+                outcome()
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment = androidx.compose.ui.Alignment.End)) {
+                    CirisTextButton(dismissLabel, tag = "btn_${tagPrefix}_cancel", onClick = onDismiss)
+                    CirisButton(confirmLabel, tag = "btn_${tagPrefix}_confirm", onClick = onConfirm, danger = destructive)
+                }
             }
         }
     }

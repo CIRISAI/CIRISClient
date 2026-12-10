@@ -58,9 +58,8 @@ steps:
       - click: "btn_receipt_act_where_*"
     expect:
       state: error
-      visible: [sheet_file_custody, custody_node_too_old, btn_custody_close]
+      visible: [sheet_file_custody, custody_error, btn_custody_close]
       absent: [card_file_custody, text_custody_summary, custody_empty]
-      text: {custody_node_too_old: "newer ciris-server"}
 
   - step_id: the_devices_are_listed
     title: With the route (CSD-107 §3a), the card lists both devices and D2 as received
@@ -81,8 +80,8 @@ steps:
       visible: [card_file_custody]
       count: {of: "custody_holds_*", min: 2}
     expect:
-      count: {of: "btn_custody_remove_*", min: 1}
-      visible: [custody_why_custody_receipt_is_delivery_not_holding, custody_why_custody_receipt_is_delivery_not_holding_detail]
+      count: {of: "txt_custody_remove_*", min: 1}
+      visible: [txt_files_why.custody_receipt_is_delivery_not_holding, txt_files_why_detail.custody_receipt_is_delivery_not_holding]
 
   - step_id: close_the_card
     title: The card closes and Notes is unchanged beneath it

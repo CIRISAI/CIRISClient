@@ -1,0 +1,1059 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-102",
+ "surface": "layer_global_communities",
+ "registry_draft": 5,
+ "distinct_states": 2002367,
+ "context": [
+  "circle"
+ ],
+ "locals": {
+  "found_open": {
+   "type": "bool",
+   "lives_while": "hub"
+  },
+  "found_name": {
+   "type": "text",
+   "lives_while": "found_open"
+  },
+  "found_rule": {
+   "type": "enum",
+   "values": [
+    "founder_only",
+    "unanimous",
+    "majority",
+    "quorum"
+   ],
+   "lives_while": "found_open and edition_one"
+  },
+  "opened": {
+   "type": "bool",
+   "lives_while": "hub"
+  },
+  "role_for": {
+   "type": "bool",
+   "lives_while": "governed"
+  },
+  "role_text": {
+   "type": "text",
+   "lives_while": "role_for"
+  },
+  "env_text": {
+   "type": "text",
+   "lives_while": "governed and not cosigned"
+  },
+  "cosigned": {
+   "type": "bool",
+   "lives_while": "governed"
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "applied",
+    "refused",
+    "failed"
+   ],
+   "lives_while": "hub"
+  }
+ },
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "two": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "rooms": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "rooms.kind = listed or not rooms.any"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities"
+   }
+  },
+  "detail": {
+   "of": [
+    "opened"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "loaded",
+      "not_found",
+      "refused",
+      "not_mounted"
+     ]
+    },
+    "mods": {
+     "type": "enum",
+     "values": [
+      "unreadable",
+      "not_sent",
+      "none",
+      "some"
+     ]
+    },
+    "voices": {
+     "type": "enum",
+     "values": [
+      "sent",
+      "unsent"
+     ]
+    }
+   },
+   "where": [
+    "detail.kind = loaded or detail.voices = unsent",
+    "detail.kind = loaded or detail.mods = not_sent",
+    "detail.mods != not_sent or not edition.two"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities/{}"
+   }
+  },
+  "support": {
+   "of": [
+    "found_open"
+   ],
+   "carries": {
+    "invites": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
+  },
+  "held": {
+   "of": [
+    "opened"
+   ],
+   "carries": {
+    "any": {
+     "type": "bool"
+    },
+    "here": {
+     "type": "bool"
+    },
+    "met": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "held.here or not held.met"
+   ],
+   "via": "local"
+  }
+ },
+ "previews": {},
+ "defs": {
+  "hub": "circle in [community, affiliations]",
+  "edition_two": "edition = ok and edition.two",
+  "edition_one": "edition = ok and not edition.two",
+  "listed": "rooms = ok and rooms.kind = listed and rooms.any",
+  "loaded": "opened and detail = ok and detail.kind = loaded",
+  "governed": "loaded and edition_one",
+  "alone": "support = ok and support.invites",
+  "chips": "found_open and edition_one and not alone",
+  "held_card": "opened and held = ok and held.any",
+  "held_here": "held_card and held.here"
+ },
+ "writes": {
+  "found": {
+   "family": "group:roster",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "found_name",
+    "found_rule"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "found_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_global_communities_found_sheet",
+      "fact_1": "sheet_layer_global_communities_found_sheet__fact_1",
+      "fact_2": "sheet_layer_global_communities_found_sheet__fact_2",
+      "fact_3": "sheet_layer_global_communities_found_sheet__fact_3",
+      "note": "sheet_layer_global_communities_found_sheet__note",
+      "confirm": "sheet_layer_global_communities_found_sheet__confirm",
+      "cancel": "sheet_layer_global_communities_found_sheet__cancel"
+     },
+     "shows": [
+      "found_name",
+      "found_rule"
+     ],
+     "sent_from": "confirm",
+     "while": "found_open and edition_one",
+     "opened_by": [
+      {
+       "id": "found_submit",
+       "present": "found_open and edition_one",
+       "enabled": "found_name != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_layer_global_communities_found_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities"
+   }
+  },
+  "found_node": {
+   "family": "group:roster",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "found_name"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "found_node_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_global_communities_found_node_sheet",
+      "fact_1": "sheet_layer_global_communities_found_node_sheet__fact_1",
+      "fact_2": "sheet_layer_global_communities_found_node_sheet__fact_2",
+      "fact_3": "sheet_layer_global_communities_found_node_sheet__fact_3",
+      "note": "sheet_layer_global_communities_found_node_sheet__note",
+      "confirm": "sheet_layer_global_communities_found_node_sheet__confirm",
+      "cancel": "sheet_layer_global_communities_found_node_sheet__cancel"
+     },
+     "shows": [
+      "found_name"
+     ],
+     "sent_from": "confirm",
+     "while": "found_open and not edition_one",
+     "opened_by": [
+      {
+       "id": "found_node_submit",
+       "present": "found_open and not edition_one",
+       "enabled": "found_name != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_layer_global_communities_found_node_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities"
+   }
+  },
+  "leave": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "leave",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_global_communities_leave"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "loaded",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "stage": "resignation",
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/leave"
+   }
+  },
+  "role": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "role_text"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "role_submit",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_global_communities_role_submit"
+     },
+     "shows": [
+      "role_text"
+     ],
+     "sent_from": "action",
+     "present": "role_for",
+     "enabled": "role_text != blank",
+     "per": null
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "observed_by": "detail.kind",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/members/{}/role"
+   }
+  },
+  "dissolve": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "dissolve_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_global_communities_dissolve_sheet",
+      "fact_1": "sheet_layer_global_communities_dissolve_sheet__fact_1",
+      "fact_2": "sheet_layer_global_communities_dissolve_sheet__fact_2",
+      "fact_3": "sheet_layer_global_communities_dissolve_sheet__fact_3",
+      "note": "sheet_layer_global_communities_dissolve_sheet__note",
+      "confirm": "sheet_layer_global_communities_dissolve_sheet__confirm",
+      "cancel": "sheet_layer_global_communities_dissolve_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "governed",
+     "opened_by": [
+      {
+       "id": "dissolve",
+       "present": "governed",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_layer_global_communities_dissolve"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "stage": "removal",
+   "observed_by": "rooms.any",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/communities/{}"
+   }
+  },
+  "cosign": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "env_text"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "cosign_submit",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_global_communities_cosign_submit"
+     },
+     "shows": [
+      "env_text"
+     ],
+     "sent_from": "action",
+     "present": "governed and not cosigned",
+     "enabled": "env_text != blank",
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/changes/cosign"
+   }
+  },
+  "assemble": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "held_assemble",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_global_communities_held_assemble"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_here",
+     "enabled": "held.met",
+     "per": null
+    }
+   ],
+   "entered_at": {
+    "context": "circle",
+    "values": [
+     "self",
+     "family",
+     "community",
+     "affiliations",
+     "federation"
+    ]
+   },
+   "observed_by": "held.any",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/changes/assemble"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "hub",
+   "tags": {
+    "root": "card_layer_global_communities_section"
+   }
+  },
+  {
+   "id": "rooms",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": null,
+   "present": "hub",
+   "tags": {
+    "root": "state_layer_global_communities_rooms",
+    "idle": "state_layer_global_communities_rooms__idle",
+    "loading": "state_layer_global_communities_rooms__loading",
+    "error": "state_layer_global_communities_rooms__error",
+    "refused": "state_layer_global_communities_rooms__refused",
+    "not_on_this_node": "state_layer_global_communities_rooms__not_on_this_node",
+    "empty": "state_layer_global_communities_rooms__empty",
+    "populated": "state_layer_global_communities_rooms__populated"
+   },
+   "states": {
+    "idle": "rooms = idle",
+    "loading": "rooms = pending",
+    "error": "rooms = failed",
+    "refused": "rooms = ok and rooms.kind = refused",
+    "not_on_this_node": "rooms = ok and rooms.kind = not_mounted",
+    "empty": "rooms = ok and rooms.kind = listed and not rooms.any",
+    "populated": "listed"
+   }
+  },
+  {
+   "id": "room",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed",
+   "tags": {
+    "root": "row_layer_global_communities_room.<room>"
+   }
+  },
+  {
+   "id": "found",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "found_open",
+   "tags": {
+    "root": "card_layer_global_communities_found"
+   }
+  },
+  {
+   "id": "found_name",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "found_name"
+   },
+   "per": null,
+   "present": "found_open",
+   "tags": {
+    "root": "input_layer_global_communities_found_name"
+   }
+  },
+  {
+   "id": "found_alone",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "found_open and (alone or edition_two)",
+   "tags": {
+    "root": "txt_layer_global_communities_found_alone"
+   }
+  },
+  {
+   "id": "found_member",
+   "primitive": "Chip",
+   "bound_to": null,
+   "per": "contact",
+   "present": "chips",
+   "tags": {
+    "root": "chip_layer_global_communities_found_member.<contact>"
+   }
+  },
+  {
+   "id": "found_rule",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "found_rule"
+   },
+   "per": null,
+   "present": "found_open and edition_one",
+   "tags": {
+    "root": "opt_layer_global_communities_found_rule.quorum"
+   }
+  },
+  {
+   "id": "found_node_rule",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "found_open and edition_two",
+   "tags": {
+    "root": "txt_layer_global_communities_found_node_rule"
+   }
+  },
+  {
+   "id": "found_m",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "found_open and edition_one and found_rule = quorum",
+   "tags": {
+    "root": "input_layer_global_communities_found_m"
+   }
+  },
+  {
+   "id": "detail_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "opened",
+   "tags": {
+    "root": "card_layer_global_communities_detail_card"
+   }
+  },
+  {
+   "id": "detail",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened",
+   "tags": {
+    "root": "state_layer_global_communities_detail",
+    "loading": "state_layer_global_communities_detail__loading",
+    "error": "state_layer_global_communities_detail__error",
+    "refused": "state_layer_global_communities_detail__refused",
+    "gone": "state_layer_global_communities_detail__gone",
+    "not_on_this_node": "state_layer_global_communities_detail__not_on_this_node",
+    "populated": "state_layer_global_communities_detail__populated"
+   },
+   "states": {
+    "loading": "detail = pending",
+    "error": "detail = failed",
+    "refused": "detail = ok and detail.kind = refused",
+    "gone": "detail = ok and detail.kind = not_found",
+    "not_on_this_node": "detail = ok and detail.kind = not_mounted",
+    "populated": "loaded"
+   }
+  },
+  {
+   "id": "detail_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_name"
+   }
+  },
+  {
+   "id": "detail_rule",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and not edition_two",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_rule"
+   }
+  },
+  {
+   "id": "detail_removal",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and edition_two and detail.voices != unsent",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_removal"
+   }
+  },
+  {
+   "id": "detail_rule_node",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and edition_two",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_rule_node"
+   }
+  },
+  {
+   "id": "detail_my_role",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_my_role"
+   }
+  },
+  {
+   "id": "detail_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_detail_count"
+   }
+  },
+  {
+   "id": "affiliations_terms",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "loaded and circle = affiliations",
+   "tags": {
+    "root": "txt_layer_global_communities_affiliations_terms"
+   }
+  },
+  {
+   "id": "role_row",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "member",
+   "present": "loaded",
+   "tags": {
+    "root": "row_layer_global_communities_role_row.<member>"
+   }
+  },
+  {
+   "id": "role_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "role_text"
+   },
+   "per": null,
+   "present": "role_for",
+   "tags": {
+    "root": "input_layer_global_communities_role_field"
+   }
+  },
+  {
+   "id": "governed_pending",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "loaded and edition_two",
+   "tags": {
+    "root": "txt_layer_global_communities_governed_pending"
+   }
+  },
+  {
+   "id": "moderators_unreadable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and detail.mods = unreadable",
+   "tags": {
+    "root": "txt_layer_global_communities_moderators_unreadable"
+   }
+  },
+  {
+   "id": "moderators_not_sent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and detail.mods = not_sent",
+   "tags": {
+    "root": "txt_layer_global_communities_moderators_not_sent"
+   }
+  },
+  {
+   "id": "moderators_none",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "loaded and detail.mods = none",
+   "tags": {
+    "root": "txt_layer_global_communities_moderators_none"
+   }
+  },
+  {
+   "id": "moderator",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "holder",
+   "present": "loaded and detail.mods = some",
+   "tags": {
+    "root": "row_layer_global_communities_moderator.<holder>"
+   }
+  },
+  {
+   "id": "appoint_unavailable",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_appoint_unavailable"
+   }
+  },
+  {
+   "id": "held",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "held_card",
+   "tags": {
+    "root": "card_layer_global_communities_held"
+   }
+  },
+  {
+   "id": "held_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "held_here",
+   "tags": {
+    "root": "txt_layer_global_communities_held_count"
+   }
+  },
+  {
+   "id": "held_rule",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "held_here",
+   "tags": {
+    "root": "txt_layer_global_communities_held_rule"
+   }
+  },
+  {
+   "id": "held_eligible",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "held_here",
+   "tags": {
+    "root": "txt_layer_global_communities_held_eligible"
+   }
+  },
+  {
+   "id": "held_envelope",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "held_here",
+   "tags": {
+    "root": "txt_layer_global_communities_held_envelope"
+   }
+  },
+  {
+   "id": "held_removal",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "held_card and not held.here",
+   "tags": {
+    "root": "txt_layer_global_communities_held_removal"
+   }
+  },
+  {
+   "id": "held_signature",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "held_here",
+   "tags": {
+    "root": "input_layer_global_communities_held_signature"
+   }
+  },
+  {
+   "id": "cosign",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "governed",
+   "tags": {
+    "root": "card_layer_global_communities_cosign"
+   }
+  },
+  {
+   "id": "cosign_envelope",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "env_text"
+   },
+   "per": null,
+   "present": "governed and not cosigned",
+   "tags": {
+    "root": "input_layer_global_communities_cosign_envelope"
+   }
+  },
+  {
+   "id": "cosignature",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "governed and cosigned",
+   "tags": {
+    "root": "txt_layer_global_communities_cosignature"
+   }
+  },
+  {
+   "id": "refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "hub and result = refused",
+   "tags": {
+    "root": "txt_layer_global_communities_refusal"
+   }
+  },
+  {
+   "id": "unknown_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "hub and result = failed",
+   "tags": {
+    "root": "txt_layer_global_communities_unknown_result"
+   }
+  },
+  {
+   "id": "applied",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "hub and result = applied",
+   "tags": {
+    "root": "txt_layer_global_communities_applied"
+   }
+  }
+ ]
+}

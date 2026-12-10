@@ -202,11 +202,16 @@ class CallViewModel(
     /** The latest picture per stream (hex id), with whose it is: one tile each, camera or share. */
     data class Picture(val publisher: String, val image: androidx.compose.ui.graphics.ImageBitmap)
 
-    private val _pictures = MutableStateFlow<Map<String, Picture>>(emptyMap())
-    val pictures: StateFlow<Map<String, Picture>> = _pictures.asStateFlow()
+    /** A picture goes when its stream ends or its frames stop (CSD-134): never a frozen last frame. */
+    private val _pictures = ai.ciris.mobile.shared.calls.StreamPictures<Picture> { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() }
+    val pictures: StateFlow<Map<String, Picture>> = _pictures.state
+    private var pruneJob: kotlinx.coroutines.Job? = null
 
     private val _shareState = MutableStateFlow<ai.ciris.mobile.shared.calls.CallShare.State>(ai.ciris.mobile.shared.calls.CallShare.State.Idle)
     val shareState: StateFlow<ai.ciris.mobile.shared.calls.CallShare.State> = _shareState.asStateFlow()
+    private val _shareStopUnconfirmed = MutableStateFlow(false)
+    /** This device stopped sharing; the node did not answer the stop. */
+    val shareStopUnconfirmed: StateFlow<Boolean> = _shareStopUnconfirmed.asStateFlow()
 
     private val _selfPicture = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
     /** This device's own camera, as the person sees themselves; null while it is not open. */
@@ -267,6 +272,10 @@ class CallViewModel(
                 startStats()
             }
             if (s is CallState.InCall) {
+                _pictures.end(s.endedStreams)
+                if (pruneJob == null) pruneJob = scope.launch {
+                    while (true) { kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.StreamPictures.PRUNE_EVERY_MS); _pictures.prune() }
+                }
                 s.departed.keys.forEach { audio?.forget(it) }
                 // More people than the node carries video for: the camera is released and a
                 // share ends. Back under it, the camera sends again if the person left it on.
@@ -274,6 +283,8 @@ class CallViewModel(
                 videoLock.withLock { syncCamera() }
             }
             if (s is CallState.Left || s is CallState.Refused) {
+                pruneJob?.cancel(); pruneJob = null
+                _pictures.clear()
                 statsJob?.cancel(); statsJob = null
                 stopAudio()
                 videoLock.withLock { stopCamera(); cameraFailed = false }
@@ -327,7 +338,7 @@ class CallViewModel(
             render = { publisher, streamId, frame ->
                 stats.decodedFrame(frame.width, frame.height)
                 val image = frame.toImageBitmapSafe() ?: return@CallVideo
-                _pictures.value = _pictures.value + (hex(streamId) to Picture(publisher, image))
+                _pictures.put(hex(streamId), Picture(publisher, image))
             },
             undecodable = { _, codecId ->
                 if (codecId == CallVideoCodec.TEMPORAL_LAYERED && h264 != null && h264.state.value != H264Download.State.ON) {
@@ -414,8 +425,13 @@ class CallViewModel(
      */
     fun startShare(source: ai.ciris.mobile.shared.calls.media.VideoSource, width: Int = 1280, height: Int = 720) {
         if (share != null) return
-        val sh = ai.ciris.mobile.shared.calls.CallShare(room, transportRef, scope)
+        val sh = ai.ciris.mobile.shared.calls.CallShare(
+            room, transportRef, scope,
+            // The call is read again (what reach reads) after a share write with no answer.
+            reread = { _reach.value = transportRef.reach(room) },
+        )
         share = sh
+        sh.stopUnconfirmed.onEach { _shareStopUnconfirmed.value = it }.launchIn(scope)
         sh.state.onEach { st ->
             _shareState.value = st
             if (st is ai.ciris.mobile.shared.calls.CallShare.State.Sharing && shareVideo == null) {
@@ -433,10 +449,12 @@ class CallViewModel(
                 ).also { it.start() }
             }
             if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped ||
-                st is ai.ciris.mobile.shared.calls.CallShare.State.Refused
+                st is ai.ciris.mobile.shared.calls.CallShare.State.Refused ||
+                st is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown
             ) {
                 shareVideo?.stop(); shareVideo = null; shareCodec = null
-                if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped) share = null
+                if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped ||
+                    st is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown) share = null
             }
         }.launchIn(scope)
         sh.start()
@@ -512,6 +530,9 @@ class CallViewModel(
         camera?.cameraOff = true
         stopShare()
     }
+
+    /** This device left but the node did not answer the leave. */
+    val leaveUnconfirmed: StateFlow<Boolean> get() = session.leaveUnconfirmed
 
     fun leave(reason: ai.ciris.mobile.shared.calls.LeaveReason = ai.ciris.mobile.shared.calls.LeaveReason.LEFT) {
         stopAudio()

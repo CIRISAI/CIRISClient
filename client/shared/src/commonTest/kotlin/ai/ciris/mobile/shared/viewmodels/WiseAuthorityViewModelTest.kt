@@ -113,7 +113,9 @@ class WiseAuthorityViewModelTest {
             subject: ai.ciris.mobile.shared.approvals.ResolveSubject?,
         ) = error("identity resolves are covered by IdentityChangeResolveTest")
 
+        var proposalAsks = 0
         override suspend fun fetchProposals(): List<TicketData> {
+            proposalAsks++
             proposalsThrow?.let { throw it }
             return proposals
         }
@@ -274,6 +276,37 @@ class WiseAuthorityViewModelTest {
             vm.approvals.value.map { it.kind }.toSet(),
         )
         assertEquals(2, vm.pendingApprovalCount.value)
+    }
+
+    /**
+     * CSD-041 §3: tickets are the agent's. A node with no agent answers a bare 404 to every
+     * poll (sign-off logs, 2026-12-05: one stack trace per cycle), so the watch does not ask.
+     */
+    @Test
+    fun refresh_doesNotAskForProposalsOnANodeWithNoAgentAndStillReadsDeferrals() = runTest {
+        val api = FakeApprovalsApi(
+            status = waStatus(1),
+            deferrals = listOf(deferral("d1")),
+            proposals = listOf(proposalTicket("t1")),
+        )
+        val (vm, _) = viewModel(api)
+
+        vm.setAgentPresent(false)
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(0, api.proposalAsks, "no agent: /v1/tickets is not asked")
+        assertEquals(listOf(ApprovalKind.DEFERRAL), vm.approvals.value.map { it.kind })
+
+        // An agent that answers later is asked again; so is a mode not probed yet.
+        vm.setAgentPresent(true)
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(1, api.proposalAsks)
+        assertEquals(2, vm.approvals.value.size)
+        vm.setAgentPresent(null)
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(2, api.proposalAsks)
     }
 
     @Test

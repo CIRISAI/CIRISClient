@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `v0.5.255` (`d81c9b2d94b0428493f8cbe930efac1c5c34b6a6`) | `release/0.5.244` (the release tag: 0.5.255 (#891) carries calls that reach people on edge v45.3.1, persist v61.4.4 and verify v22.2.4: `reach` per person before a call (edge 45.3 peer_reach as `reachable_now` and `reach_state`), ringing on `GET /v1/calls/events` with decline, busy, a 45 s timeout and the opener's `alert` (feature `chat:call:ring`), `in_call` naming each other person and their nodes, and `keyframe_wanted`; calls stay at four people. Its client floor is `ciris-client>=0.5.243,<0.6`. Before it, 0.5.254 (#890): the LTS calls cut on edge 45.2.1) | 2026-11-28 |
+| `CIRISAI/CIRISServer` | `v0.6.4` (`2abdc8351ae6ae4b90ed1d620fe476ca7d0fd8b9`) | `release/0.6.4` (client 0.6.4 pairs with server 0.6.4: edge v47.1.0, persist v62.3.0, a flag day for room-key grants; `room_file_max_bytes` is the room-file upload cap. Before it: `test-0.6.0-ac5a073e` (`ac5a073e`), the 0.6.0 prerelease client 0.6.0 was built against (edition 2, edge v47.0.2, persist v62.1.0, verify v23.15.0). Before that: the release tag: 0.5.255 (#891) carries calls that reach people on edge v45.3.1, persist v61.4.4 and verify v22.2.4: `reach` per person before a call (edge 45.3 peer_reach as `reachable_now` and `reach_state`), ringing on `GET /v1/calls/events` with decline, busy, a 45 s timeout and the opener's `alert` (feature `chat:call:ring`), `in_call` naming each other person and their nodes, and `keyframe_wanted`; calls stay at four people. Its client floor is `ciris-client>=0.5.243,<0.6`. Before it, 0.5.254 (#890): the LTS calls cut on edge 45.2.1) | 2026-12-06 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `d65f4ab7327f25fd0876ad3deed4c7d8fe6a3ea73fc9bc27044954923782a6bb`
+**state digest:** `0fec41234db670c9e93d495296875a5564bbfebeb975c94114d3a5cfda3276b5`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

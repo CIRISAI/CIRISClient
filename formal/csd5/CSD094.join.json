@@ -1,0 +1,375 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-094",
+ "surface": "identity_management",
+ "registry_draft": 5,
+ "distinct_states": 196,
+ "context": [],
+ "locals": {
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "confirmed",
+    "denied",
+    "closed",
+    "refused",
+    "no_answer"
+   ],
+   "lives_while": null
+  },
+  "code": {
+   "type": "bool",
+   "lives_while": "requests != ok or requests.open"
+  }
+ },
+ "reads": {
+  "requests": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "any": {
+     "type": "bool"
+    },
+    "open": {
+     "type": "bool"
+    },
+    "phase": {
+     "type": "enum",
+     "values": [
+      "held",
+      "confirmed",
+      "awaiting_voice",
+      "seated",
+      "denied",
+      "expired",
+      "gone",
+      "failed"
+     ]
+    }
+   },
+   "where": [
+    "requests.kind = listed or (not requests.any and not requests.open)",
+    "requests.any or requests.phase = held"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/add-device"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "requests = ok and requests.kind = listed",
+  "has_rows": "listed and requests.any",
+  "held_row": "has_rows and requests.phase = held"
+ },
+ "writes": {
+  "open_window": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "device_open",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_identity_management_device_open"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "listed and not requests.open",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "device_show_code",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_identity_management_device_show_code"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "listed and requests.open and not code",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/add-device"
+   }
+  },
+  "close_window": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "device_close",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_identity_management_device_close"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "listed and requests.open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/self/add-device"
+   }
+  },
+  "approve": {
+   "family": "identity:occurrence",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "device_approve",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_identity_management_device_approve",
+      "fact_1": "sheet_identity_management_device_approve__fact_1",
+      "fact_2": "sheet_identity_management_device_approve__fact_2",
+      "fact_3": "sheet_identity_management_device_approve__fact_3",
+      "note": "sheet_identity_management_device_approve__note",
+      "confirm": "sheet_identity_management_device_approve__confirm",
+      "cancel": "sheet_identity_management_device_approve__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held_row",
+     "opened_by": [
+      {
+       "id": "device_approve_open",
+       "present": "held_row",
+       "enabled": null,
+       "per": "request",
+       "tags": {
+        "root": "btn_identity_management_device_approve_open.<request>"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/add-device/{}/confirm"
+   }
+  },
+  "deny": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "device_deny",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_identity_management_device_deny.<request>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_row",
+     "enabled": null,
+     "per": "request"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/add-device/{}/deny"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "device_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_identity_management_device_card"
+   }
+  },
+  {
+   "id": "device_requests",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_identity_management_device_requests",
+    "idle": "state_identity_management_device_requests__idle",
+    "loading": "state_identity_management_device_requests__loading",
+    "error": "state_identity_management_device_requests__error",
+    "refused": "state_identity_management_device_requests__refused",
+    "empty": "state_identity_management_device_requests__empty",
+    "populated": "state_identity_management_device_requests__populated"
+   },
+   "states": {
+    "idle": "requests = idle",
+    "loading": "requests = pending",
+    "error": "requests = failed",
+    "refused": "requests = ok and requests.kind = refused",
+    "empty": "listed and not requests.any",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "device_window",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_device_window"
+   }
+  },
+  {
+   "id": "device_contact_code",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "code and listed and requests.open",
+   "tags": {
+    "root": "txt_identity_management_device_contact_code"
+   }
+  },
+  {
+   "id": "device_contact",
+   "primitive": "QrCode",
+   "bound_to": null,
+   "per": null,
+   "present": "code and listed and requests.open",
+   "tags": {
+    "root": "qr_identity_management_device_contact"
+   }
+  },
+  {
+   "id": "device_request",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_identity_management_device_request.<request>"
+   }
+  },
+  {
+   "id": "device_match",
+   "primitive": "CodeCompare",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows",
+   "tags": {
+    "root": "code_identity_management_device_match.<request>"
+   }
+  },
+  {
+   "id": "device_words",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_identity_management_device_words.<request>"
+   }
+  },
+  {
+   "id": "device_shown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_identity_management_device_shown.<request>"
+   }
+  },
+  {
+   "id": "device_state",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_identity_management_device_state.<request>"
+   }
+  },
+  {
+   "id": "device_reason",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_rows and requests.phase = failed",
+   "tags": {
+    "root": "txt_identity_management_device_reason.<request>"
+   }
+  },
+  {
+   "id": "device_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result != none",
+   "tags": {
+    "root": "txt_identity_management_device_result"
+   }
+  }
+ ]
+}

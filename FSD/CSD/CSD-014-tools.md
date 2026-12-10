@@ -42,7 +42,7 @@ remains defined for route compatibility)"*. `CirclesNav.kt:149` lists it and
 `nav_map` reaches it. The comment describes a shell the app does not have.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: x_private:tool_name
     use: display-only

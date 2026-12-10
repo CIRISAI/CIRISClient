@@ -51,7 +51,9 @@ class FinalStepOnceTest {
         vm.setFederationLabel("qaadmin")
         vm.setAccordMetricsConsent(true)
         vm.nextStep()
-        assertEquals(SetupStep.JOIN_FEDERATION, vm.state.value.currentStep, "fixture must reach the node's final step")
+        vm.noteConsentDisclosureShown()
+        vm.nextStep()
+        assertEquals(SetupStep.PRIVACY, vm.state.value.currentStep, "fixture must reach the node's final step")
         return vm
     }
 
@@ -74,6 +76,6 @@ class FinalStepOnceTest {
         assertTrue(vm.beginFinalStep())
         assertFalse(vm.finishNodeClientSetup(claimPinProvider = { null }),
             "a press while a final step is in flight must be refused")
-        assertEquals(SetupStep.JOIN_FEDERATION, vm.state.value.currentStep, "a refused press must not advance")
+        assertEquals(SetupStep.PRIVACY, vm.state.value.currentStep, "a refused press must not advance")
     }
 }

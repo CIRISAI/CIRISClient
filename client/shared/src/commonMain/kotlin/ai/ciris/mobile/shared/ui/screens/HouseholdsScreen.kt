@@ -30,6 +30,7 @@ import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.viewmodels.HouseholdNotice
+import ai.ciris.mobile.shared.viewmodels.isNoAnswer
 import ai.ciris.mobile.shared.viewmodels.HouseholdsLoad
 import ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel
 import ai.ciris.mobile.shared.viewmodels.GroupInvitesRead
@@ -109,7 +110,7 @@ fun HouseholdPanel(
     // yet still gets the right founding card.
     val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
 
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(viewModel.edition()) { viewModel.load() }
     var creating by remember { mutableStateOf(false) }
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
     val names = rememberNames(contacts, me)
@@ -118,7 +119,7 @@ fun HouseholdPanel(
         invitations?.let { InvitationsInbox(it, InboxInvite.KIND_FAMILY, nameOf = names) }
         when (val l = load) {
             HouseholdsLoad.Loading -> StateBlock(ListState.Loading, tag = HouseholdTags.LOADING, inline = true)
-            is HouseholdsLoad.Failed -> HouseholdsFailure(l, HouseholdTags.ERROR, HouseholdTags.NOT_ON_THIS_NODE)
+            is HouseholdsLoad.Failed -> HouseholdsFailure(l, HouseholdTags.ERROR, HouseholdTags.NOT_ON_THIS_NODE, viewModel.edition())
             is HouseholdsLoad.Loaded -> {
                 val family = l.families.firstOrNull { it.familyId == selectedId } ?: l.families.firstOrNull()
                 HouseholdSwitcher(
@@ -200,9 +201,9 @@ fun HouseholdMembersScreen(
     val invites by viewModel.invites.collectAsState()
     val inviteSupport by viewModel.inviteSupport.collectAsState()
 
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(viewModel.edition()) { viewModel.load() }
     // The invitations of the household shown, re-read when the switcher moves (CSD-106).
-    LaunchedEffect(selectedId) { viewModel.loadInvites() }
+    LaunchedEffect(selectedId, viewModel.edition()) { viewModel.loadInvites() }
     var adding by remember { mutableStateOf(false) }
     val names = rememberNames(contacts, me)
 
@@ -214,7 +215,7 @@ fun HouseholdMembersScreen(
     ) {
         when (val l = load) {
             HouseholdsLoad.Loading -> StateBlock(ListState.Loading, tag = HouseholdTags.MEMBERS_LOADING)
-            is HouseholdsLoad.Failed -> HouseholdsFailure(l, HouseholdTags.MEMBERS_ERROR, HouseholdTags.MEMBERS_NOT_ON_THIS_NODE)
+            is HouseholdsLoad.Failed -> HouseholdsFailure(l, HouseholdTags.MEMBERS_ERROR, HouseholdTags.MEMBERS_NOT_ON_THIS_NODE, viewModel.edition())
             is HouseholdsLoad.Loaded -> {
                 val family = l.families.firstOrNull { it.familyId == selectedId } ?: l.families.firstOrNull()
                 if (family == null) {
@@ -268,6 +269,7 @@ fun HouseholdMembersScreen(
                     quorum = governance is Governance.Quorum,
                     busy = busy,
                     nameOf = names,
+                    edition = viewModel.edition(),
                     onWithdraw = { inv -> viewModel.request(HouseholdAct.Withdraw(inv.proposalId, inv.inviteeKeyId, names(inv.inviteeKeyId))) },
                     // A quorum household seats someone who accepted through its
                     // own envelope (`action: add`), proposed from here as before.
@@ -346,7 +348,12 @@ private fun HouseholdSwitcher(
 }
 
 @Composable
-private fun HouseholdsFailure(l: HouseholdsLoad.Failed, errorTag: String, notOnThisNodeTag: String) {
+private fun HouseholdsFailure(
+    l: HouseholdsLoad.Failed,
+    errorTag: String,
+    notOnThisNodeTag: String,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+) {
     val refusal = l.refusal
     // Two literal tags rather than ReadFailureBlock's `${prefix}_error`: the
     // CSD declares them by name and the state-tag test greps for the literal.
@@ -354,7 +361,10 @@ private fun HouseholdsFailure(l: HouseholdsLoad.Failed, errorTag: String, notOnT
         ListState.Error(title = localizedString("households.read_refused"), body = householdRefusalText(refusal))
     } else {
         l.failure.listState(
-            notOnThisNode = localizedString("households.not_on_this_node"),
+            notOnThisNode = localizedString(
+                // Edition 2: the feature is not on this node yet (0.6: pending), not an old node without the route.
+                if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) "households.pending_on_this_node" else "households.not_on_this_node",
+            ),
             failedTitle = localizedString("mobile.state_read_failed"),
             failedBody = localizedString("mobile.state_read_failed_body"),
         )
@@ -366,7 +376,9 @@ private fun HouseholdsFailure(l: HouseholdsLoad.Failed, errorTag: String, notOnT
 @Composable
 private fun HouseholdMessages(refusal: NodeRefusal?, notice: HouseholdNotice?) {
     refusal?.let {
-        StateBlock(ListState.Error(title = householdRefusalText(it)), tag = HouseholdTags.REFUSAL, inline = true)
+        // No answer is not a refusal: it isn't known whether this was done (the household was read again).
+        val title = if (it.isNoAnswer()) localizedString("mobile.invites_no_answer") else householdRefusalText(it)
+        StateBlock(ListState.Error(title = title), tag = HouseholdTags.REFUSAL, inline = true)
     }
     notice?.let {
         Text(

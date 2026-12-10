@@ -72,7 +72,12 @@ class DigestCheckTest {
         assertEquals(Long.MAX_VALUE, node.tierA["audio/mpeg"], "listed with no cap of its own")
         assertEquals(1_048_576L, node.inlineMaxBytes)
         assertEquals(268_435_456L, node.wholeReadMaxBytes)
-        assertEquals(268_435_456L, node.uploadCap, "the write door's gate is the whole-read cap")
+        assertEquals(1_048_576L, node.uploadCap, "no room_file_max_bytes: a room takes one blob, whatever the whole-read cap")
+        val v064 = MediaPolicy.fromWire(json.parseToJsonElement(
+            """{"tier_a":{},"inline_max_bytes":1048576,"whole_read_max_bytes":268435456,"room_file_max_bytes":100000000}""",
+        ) as kotlinx.serialization.json.JsonObject)
+        assertEquals(100_000_000L, v064.uploadCap, "server 0.6.4: the room-file cap is the upload cap")
+        assertEquals(100_000_000L, MediaPolicy.RECOMMENDED.narrowedBy(v064).uploadCap)
         assertEquals(1_048_576L, MediaPolicy.RECOMMENDED.uploadCap, "a node that publishes nothing keeps the compiled-in cap")
         assertEquals(false, node.renditions)
         val inForce = MediaPolicy.RECOMMENDED.narrowedBy(node)

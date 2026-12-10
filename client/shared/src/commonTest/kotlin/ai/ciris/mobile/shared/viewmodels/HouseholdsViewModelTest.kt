@@ -56,6 +56,7 @@ private class FakeHouseholds(
     var pages: List<FamilyListResponse> = listOf(FamilyListResponse(listOf(family("family:v1:a")))),
     var listError: Exception? = null,
     var writeError: NodeRefusal? = null,
+    var writeFailure: Exception? = null,
 ) : HouseholdsApi {
     val calls = mutableListOf<String>()
     val afters = mutableListOf<String?>()
@@ -64,11 +65,13 @@ private class FakeHouseholds(
 
     override suspend fun listFamilies(after: String?): FamilyListResponse {
         afters += after
+        listReads++
         listError?.let { throw it }
         val i = if (after == null) 0 else after.removePrefix("p").toInt()
         return pages[i]
     }
-    private fun write(call: String) { calls += call; writeError?.let { throw it } }
+    var listReads = 0
+    private fun write(call: String) { calls += call; writeError?.let { throw it }; writeFailure?.let { throw it } }
     override suspend fun createFamily(name: String, consensusProtocol: String?, members: List<String>): FamilyDto {
         write("create"); created = Triple(name, consensusProtocol, members)
         val f = family("family:v1:new")
@@ -83,17 +86,21 @@ private class FakeHouseholds(
     }
     /** The invites routes: absent (a bare 404) when [invitesMissing]; [inviteError] refuses a send. */
     var invitesMissing: Boolean = false
+    /** 0.6: every families route answers the named 501. */
+    var invitesGone: Boolean = false
     var inviteError: NodeRefusal? = null
     var invites: List<GroupInvite> = emptyList()
     var invitesReads = 0
     override suspend fun inviteMember(familyId: String, keyId: String, role: String?): InviteSent {
         calls += "invite $familyId $keyId"
+        if (invitesGone) throw NodeRefusal("families.not_in_0_6", "Households are not in this node.", 501)
         if (invitesMissing) throw NodeRefusal(null, null, 404)
         inviteError?.let { throw it }
         return InviteSent(state = "invited", proposalId = "p-$keyId", inviteeKeyId = keyId, expiresAt = "2026-10-15T00:00:00Z")
     }
     override suspend fun listInvites(familyId: String): GroupInviteList {
         invitesReads++
+        if (invitesGone) throw NodeRefusal("families.not_in_0_6", "Households are not in this node.", 501)
         if (invitesMissing) throw NodeRefusal(null, null, 404)
         return GroupInviteList(invites)
     }
@@ -133,13 +140,13 @@ class HouseholdsViewModelTest {
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
     /** Loaded as the roster loads it: the households, then the selected one's invitations. */
-    private fun loaded(api: FakeHouseholds): HouseholdsViewModel = HouseholdsViewModel(api).also { made += it }.also { it.load(); it.loadInvites() }
+    private fun loaded(api: FakeHouseholds): HouseholdsViewModel = HouseholdsViewModel(api, { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }.also { it.load(); it.loadInvites() }
 
     @Test
     fun readingTheHouseholdsAloneNeverAsksAboutInvitations() {
         // Files reads the household list through this view model (load only).
         val api = FakeHouseholds()
-        val vm = HouseholdsViewModel(api).also { made += it }.also { it.load() }
+        val vm = HouseholdsViewModel(api, { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }.also { it.load() }
         assertEquals(0, api.invitesReads)
         assertEquals(GroupInvitesRead.NotAsked, vm.invites.value)
         assertEquals(InviteSupport.UNKNOWN, vm.inviteSupport.value)
@@ -277,6 +284,109 @@ class HouseholdsViewModelTest {
     // ── Forming, and changes that arrive as text ─────────────────────────
 
     @Test
+    fun anotherHouseholdsInvitationsAreNeverDrawnOnTheNewOne() {
+        val api = FakeHouseholds()
+        val perFamily = object : HouseholdsApi by api {
+            override suspend fun listInvites(familyId: String): GroupInviteList =
+                GroupInviteList(listOf(GroupInvite(proposalId = "p-$familyId", inviteeKeyId = CY, proposerKeyId = ME)))
+        }
+        val vm = HouseholdsViewModel(perFamily, { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }.also { it.load(); it.loadInvites() }
+        assertEquals(listOf("p-family:v1:a"), assertIs<GroupInvitesRead.Loaded>(vm.invites.value).invites.map { it.proposalId })
+        vm.create("Two", ProtocolChoice.MAJORITY, listOf(CY))
+        assertEquals("family:v1:new", vm.selectedId.value)
+        // Whatever is drawn now belongs to the new household: household A's rows are gone.
+        val now = vm.invites.value
+        assertTrue(
+            now !is GroupInvitesRead.Loaded || now.invites.all { it.proposalId == "p-family:v1:new" },
+            "household A's invitees are drawn on the new household: $now",
+        )
+    }
+
+    @Test
+    fun aReadAskedWhileTheNewHouseholdIsNotListedYetNeverDrawsAnotherHouseholdsInvitees() {
+        // create() selects the new household before the list holds it; the roster asks then.
+        // The old code read the first household through selected()'s fallback and drew its
+        // invitees (with Withdraw) on the new one.
+        val api = FakeHouseholds()
+        val listGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var gateOn = false
+        val slow = object : HouseholdsApi by api {
+            override suspend fun listFamilies(after: String?): FamilyListResponse {
+                if (gateOn) listGate.await()
+                return api.listFamilies(after)
+            }
+            override suspend fun listInvites(familyId: String): GroupInviteList =
+                GroupInviteList(listOf(GroupInvite(proposalId = "p-$familyId", inviteeKeyId = CY, proposerKeyId = ME)))
+        }
+        val vm = HouseholdsViewModel(slow, { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }.also { it.load(); it.loadInvites() }
+        assertEquals(listOf("p-family:v1:a"), assertIs<GroupInvitesRead.Loaded>(vm.invites.value).invites.map { it.proposalId })
+        gateOn = true
+        vm.create("Two", ProtocolChoice.MAJORITY, listOf(CY))   // suspended in reload()
+        assertEquals("family:v1:new", vm.selectedId.value)
+        vm.loadInvites()                                         // the roster's own ask, list not yet updated
+        val now = vm.invites.value
+        assertTrue(
+            now !is GroupInvitesRead.Loaded || now.invites.none { it.proposalId == "p-family:v1:a" },
+            "household A's invitees are drawn on the new household: $now",
+        )
+        listGate.complete(Unit)
+        val settled = assertIs<GroupInvitesRead.Loaded>(vm.invites.value)
+        assertEquals(listOf("p-family:v1:new"), settled.invites.map { it.proposalId })
+    }
+
+    @Test
+    fun aHeldWideningOn06IsAChangeWaitingNotAnInvitationWaiting() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val list = json.decodeFromString(
+            GroupInviteList.serializer(),
+            """{"family_id":"family:v1:a","invites":[{"proposal_id":"w1","voices":["k1"]},{"proposal_id":"w2"}],"total":2}""",
+        )
+        val e2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        assertTrue(list.invites.all { it.isHeldChange(e2) }, "a row that names nobody is not an invitation, with or without voices")
+        assertFalse(GroupInvite(proposalId = "p", inviteeKeyId = CY, proposerKeyId = ME).isHeldChange(e2))
+        // What is drawn: the roster keeps the row (a change is waiting), and Withdraw is never offered on it.
+        val drawn = ai.ciris.mobile.shared.ui.screens.rosterInvites(list.invites)
+        assertEquals(listOf("w1", "w2"), drawn.map { it.proposalId }.sorted())
+        assertTrue(drawn.none { ai.ciris.mobile.shared.ui.screens.withdrawShown(it, null, e2) }, "Withdraw is never offered on a held change")
+        assertTrue(drawn.all { it.isHeldChange(e2) }, "drawn as held changes, not as invitations waiting to be accepted")
+    }
+
+    private fun withdrawOn(api: FakeHouseholds): HouseholdsViewModel {
+        api.invites = listOf(GroupInvite(proposalId = "p1", inviteeKeyId = CY, proposerKeyId = ME))
+        val vm = loaded(api)
+        vm.request(HouseholdAct.Withdraw("p1", CY, "Cy"))
+        return vm
+    }
+
+    @Test
+    fun aWithdrawWithNoAnswerIsNotARefusalAndTheHouseholdAndInvitationsAreReadAgain() {
+        val api = FakeHouseholds(writeFailure = RuntimeException("timed out"))
+        val vm = withdrawOn(api)
+        val listsBefore = api.listReads; val invitesBefore = api.invitesReads
+        vm.confirmMemberAct()
+        assertTrue(assertNotNull(vm.refusal.value).isNoAnswer())
+        assertTrue(api.listReads > listsBefore && api.invitesReads > invitesBefore, "the household and its invitations are read again")
+    }
+
+    @Test
+    fun aSendWithA5xxAndNoIdIsNoAnswerAndReadsAgainWhileAnIdStaysARefusal() {
+        val api = FakeHouseholds().apply { inviteError = NodeRefusal(null, "bad gateway", 502) }
+        val vm = loaded(api)
+        vm.request(HouseholdAct.Invite(CY, "Cy"))
+        val invitesBefore = api.invitesReads
+        vm.confirmMemberAct()
+        assertTrue(assertNotNull(vm.refusal.value).isNoAnswer())
+        assertTrue(api.invitesReads > invitesBefore)
+        val refused = FakeHouseholds().apply { inviteError = NodeRefusal("membership.not_the_proposer", "no", 403) }
+        val vm2 = loaded(refused)
+        vm2.request(HouseholdAct.Invite(CY, "Cy"))
+        val before = refused.invitesReads
+        vm2.confirmMemberAct()
+        assertFalse(assertNotNull(vm2.refusal.value).isNoAnswer())
+        assertEquals(before, refused.invitesReads, "a refusal with an id is an answer: no re-read")
+    }
+
+    @Test
     fun formingSendsTheProtocolOnlyWhenItIsNotTheDefault() {
         val api = FakeHouseholds()
         val vm = loaded(api)
@@ -339,6 +449,30 @@ class HouseholdsViewModelTest {
         vm.confirmMemberAct()
         assertEquals(listOf("invite family:v1:a $CY"), api.calls)
         assertEquals(HouseholdNotice.INVITED, vm.notice.value, "an invitation is never said as Added")
+    }
+
+    @Test
+    fun theNamed501ForHouseholdsHidesTheRosterAndOffersNoDirectAdd() {
+        val api = FakeHouseholds().apply { invitesGone = true }
+        val vm = loaded(api)
+        val f = assertIs<HouseholdsLoad.Failed>(vm.load.value)
+        assertIs<ReadFailure.NotOnThisNode>(f.failure, "families.not_in_0_6 is 'not on this node', not a failure")
+        assertTrue(vm.inviteSupport.value != InviteSupport.LEGACY, "the direct add is no stand-in for a node with no households")
+        assertTrue(api.calls.isEmpty(), "nothing was written")
+    }
+
+    @Test
+    fun aSendThatMeetsTheNamed501DrawsNoInviteAndNoAddInItsPlace() {
+        val api = FakeHouseholds()
+        val vm = loaded(api)
+        api.invitesGone = true
+        val act = vm.pickAct(CY, "Cy")
+        assertIs<HouseholdAct.Invite>(act)
+        vm.request(act)
+        vm.confirmMemberAct()
+        assertEquals(listOf("invite family:v1:a $CY"), api.calls, "one invite attempt, never an add")
+        assertIs<HouseholdsLoad.Failed>(vm.load.value)
+        assertEquals("families.not_in_0_6", vm.refusal.value?.reasonId)
     }
 
     @Test
@@ -460,8 +594,47 @@ class HouseholdsViewModelTest {
         vm.confirmMemberAct()
         assertTrue(api.calls.isEmpty(), "persist refuses any proposer but a founder under founder_only")
     }
-}
 
+    @Test
+    fun a_node_that_turns_out_to_be_edition_two_or_unread_is_sent_nothing_by_any_read_or_act() {
+        var e = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+        val api = FakeHouseholds(pages = listOf(FamilyListResponse(listOf(family("family:v1:a", protocol = "quorum:2/3")))))
+        val vm = HouseholdsViewModel(api, { e }).also { made += it }
+        vm.load(); vm.loadInvites()
+        assertNotNull(vm.selected(), "a household is read and selected on edition 1")
+        val carry = FamilyChangeCarry(
+            buildJsonObject { put("family_key_id", JsonPrimitive("family:v1:a")); put("action", JsonPrimitive("add")); put("target_key_id", JsonPrimitive(CY)) },
+            emptyList(),
+        )
+        assertTrue(vm.importChange(carry), "a pending change is held, so sign and apply have something to send")
+        for (next in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
+            e = next
+            api.calls.clear(); api.listReads = 0
+            vm.create("n", ProtocolChoice.FOUNDER_ONLY, emptyList())
+            vm.request(HouseholdAct.Dissolve); vm.confirmHouseholdAct()
+            vm.request(HouseholdAct.Add(CY, "cy")); vm.confirmMemberAct()
+            vm.sign(); vm.apply()
+            vm.load(); vm.loadInvites()
+            assertEquals(0, api.listReads, "no read on $next")
+            assertTrue(api.calls.isEmpty(), "no write on $next: ${api.calls}")
+        }
+        e = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        vm.load()
+        val l = vm.load.value
+        assertIs<HouseholdsLoad.Failed>(l)
+        assertIs<ReadFailure.NotOnThisNode>(l.failure)
+    }
+
+    @Test
+    fun an_unread_edition_on_an_unreachable_node_ends_in_a_failed_state_not_a_spinner() {
+        val vm = HouseholdsViewModel(FakeHouseholds(), { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN }, { true }).also { made += it }
+        vm.load()
+        assertIs<HouseholdsLoad.Failed>(vm.load.value)
+        val waiting = HouseholdsViewModel(FakeHouseholds(), { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN }).also { made += it }
+        waiting.load()
+        assertEquals(HouseholdsLoad.Loading, waiting.load.value, "reachable but unread: still waiting for the answer")
+    }
+}
 /** The 18 refusal ids `src/membership_invites.rs` (CIRISServer 0.5.218) can answer an invitation with. */
 internal val MEMBERSHIP_IDS = listOf(
     "membership.awaiting_acceptance", "membership.invite_not_here_yet", "membership.declined",

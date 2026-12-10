@@ -344,6 +344,9 @@ fun ModerationScreen(
                 }
             }
 
+            if (state.noAnswer) {
+                Text(localizedString("mobile.safety_no_answer"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            }
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
                     modifier = Modifier.testable("txt_moderation_error"))

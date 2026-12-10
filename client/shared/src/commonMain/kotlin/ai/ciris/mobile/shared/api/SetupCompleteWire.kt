@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
  * one the SDK lacked was dropped on the floor with no error: `run_without_ai`
  * (CIRISClient#41 — the owner chose "without an AI assistant", the agent read
  * `false` and configured a brain with no LLM), `trace_analyze`,
- * `share_location_in_traces`, `preferred_language`, the five `location_*`
+ * `preferred_language`, the five `location_*`
  * fields, `timezone`, `identity_template`, `stewardship_tier`,
  * `approved_adapters`, `org_id`. Each is a real choice the wizard collects and
  * each silently became the server's default.

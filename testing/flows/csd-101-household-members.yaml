@@ -1,65 +1,42 @@
 csd: CSD-101
 flow: csd_101_household_members
-title: The household's roster, on Family › People
+title: The household's roster says this node does not serve households
 description: >-
-  CSD-101 §4, driven. Family › People holds Contacts and the household roster;
-  the roster is reached as its own row. A member is added from your contacts
-  only, because the node admits only a registered identity
-  (family.unknown_member_key, CIRISServer src/family_api.rs:925-947).
+  CSD-101 §2, driven on a 0.6.0 node. Family › People holds Contacts and the
+  household roster; the roster is reached as its own row. ciris-server 0.6.0
+  does not serve the households routes (`GET /v1/families` is a bare 404), and
+  the card's states name what the roster draws then:
+  `household_members_not_on_this_node`, "for a node without the routes".
 # Floor: every tag below is a string literal in ui/screens/HouseholdsSupport.kt
 # (HouseholdTags); all literals at 0.5.225.
-# NOT asserted: adding a real member. It needs a second identity registered on
-# the node, which the fixture does not stand up.
-# CONSENT TO JOIN (ruling 2026-09-30, CIRISConstitution#133): on a node >= 0.5.218
-# the add control is "Invite someone" and picking a contact sends an invitation
-# (CSD-106); on an older node it is still the direct add. Same tags either way, and
-# no step here confirms an add or an invitation; `add_picks_from_contacts` only
-# opens the picker. The invitation is driven by CSD-106's draft flow.
+# REQUIRED, NOT SKIPPED (2026-12-05). This flow used to accept any roster state
+# and skip three optional steps on a node without households, which reads on the
+# board exactly like a node with them. Households are meant to work on 0.6; while
+# the node does not serve them the client gates the roster and this flow EXPECTS
+# the gate. The day a node serves /v1/families this step fails, and that is the
+# signal to bring back the roster, the no-household state and the add picker
+# (the three steps this file carried until then, in git history).
 client: ">=0.5.225"
 
 steps:
-  - step_id: on_the_roster
-    title: The roster composes in one of its states, never a blank
+  - step_id: the_roster_says_households_are_not_on_this_node
+    title: The roster names the gate, and offers nothing that needs a household
     description: >-
       Entry: circle_family -> tab_people -> nav_epistemic_household_members
-      (derived by nav_map). The matrix's node has no household, so this step
-      accepts the empty shape; the populated one below is gated on the list.
+      (derived by nav_map). Not the error state: a route the node does not have
+      is a fact about the node, and `household_members_error` is for a read
+      that failed.
+      NOT asserted: the sentence. CSD-101 §2 (csd:states, `error`) gives it as
+      "This node can't form households yet. It needs ciris-server 0.5.216 or
+      newer."; on an edition-2 node the app draws `households.pending_on_this_node`,
+      "Households are not on this node yet." (HouseholdsScreen.kt), which no
+      card names. The card and the app disagree, so the flow asserts the tag
+      they agree on and leaves the wording to whoever rules on it.
     requires:
       screen: HouseholdMembers
-    expect:
-      count: {of: "household_members_*", min: 1}
-      absent: [household_members_error]
-
-  - step_id: the_roster_names_who_is_in_the_household
-    title: With a household, the roster names who is in it
-    description: >-
-      Needs a household (CSD-100's flow forms one; the bare node has none). A
-      household always holds at least its founder, so min 1.
-    optional_step: true
-    requires:
-      screen: HouseholdMembers
-      visible: [household_members_list]
-    expect:
-      state: populated
-      visible: [households_switcher, household_members_list, household_limits]
-      count: {of: "household_member_*", min: 1}
-
-  - step_id: no_household_says_where_to_form_one
-    title: With no household, the roster points to the hub
-    optional_step: true
-    requires:
-      screen: HouseholdMembers
-      visible: [household_members_no_household]
-    expect:
-      state: empty
-      visible: [household_members_no_household, btn_household_members_go_rules]
-
-  - step_id: add_picks_from_contacts
-    title: Adding someone offers your contacts, or says there are none
-    optional_step: true
-    requires:
-      visible: [btn_household_member_add_open]
     do:
-      - click: btn_household_member_add_open
+      - wait: household_members_not_on_this_node
+        wait_ms: 5000
     expect:
-      visible: [card_household_member_add]
+      visible: [household_members_not_on_this_node]
+      absent: [household_members_error, household_members_list, household_members_no_household, btn_household_member_add_open]

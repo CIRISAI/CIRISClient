@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
+import ai.ciris.mobile.shared.viewmodels.InviteContactsRead
 import ai.ciris.mobile.shared.viewmodels.CommunityActRefusal
 import ai.ciris.mobile.shared.viewmodels.CommunityDetailRead
 import ai.ciris.mobile.shared.viewmodels.CommunityListRead
@@ -34,6 +35,7 @@ import ai.ciris.mobile.shared.viewmodels.GroupInvitesRead
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
 import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.InviteState
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -134,6 +136,7 @@ object CommunityTags {
     const val COSIGNATURE = "txt_community_cosignature"
     const val COSIGNATURE_COPY = "btn_community_cosignature_copy"
     const val REFUSAL = "txt_community_refusal"
+    const val WRITE_UNKNOWN = "txt_community_roster_write_unknown"
     const val APPLIED = "txt_community_applied"
 
     // ── People: the roster ──
@@ -147,11 +150,15 @@ object CommunityTags {
     const val ROSTER_REFRESH = "btn_community_roster_refresh"
     fun rosterSection(id: String) = "community_roster_section_${slug(id)}"
     fun member(id: String, key: String) = "row_community_member_${slug(id)}_$key"
-    fun memberLate(id: String, key: String) = "flag_community_member_late_${slug(id)}_$key"
+    fun memberLate(id: String, key: String) = "txt_community_roster_member_late.${slug(id)}_$key"
     fun memberRemove(id: String, key: String) = "btn_community_member_remove_${slug(id)}_$key"
     fun addOpen(id: String) = "btn_community_add_member_open_${slug(id)}"
     const val ADD_KEY = "input_community_add_member"
-    fun addContact(key: String) = "chip_community_add_contact_$key"
+    fun addContact(key: String) = "row_community_add_contact_$key"
+    const val ADD_CONTACTS_LOADING = "txt_community_add_contacts_loading"
+    const val ADD_CONTACTS_FAILED = "txt_community_add_contacts_failed"
+    const val ADD_CONTACTS_RETRY = "btn_community_add_contacts_retry"
+    const val ADD_NO_CANDIDATES = "txt_community_add_no_candidates"
     const val ADD_SUBMIT = "btn_community_add_member_submit"
     const val LIMIT_WIDENED = "txt_community_limit_widened_reads"
     const val GROUP_BOOK = "txt_community_group_book_unavailable"
@@ -166,7 +173,7 @@ object CommunityTags {
     const val CHATS_REFRESH = "btn_community_chats_refresh"
     fun chatRow(id: String) = "community_chat_row_${slug(id)}"
     fun chatUnopenable(id: String) = "flag_community_chat_room_unopenable_${slug(id)}"
-    fun chatNotAContact(id: String) = "flag_community_chat_not_a_contact_${slug(id)}"
+    fun chatNotAContact(id: String) = "txt_community_chats_not_a_contact.${slug(id)}"
 }
 
 @Composable
@@ -177,6 +184,14 @@ private fun s(key: String, name: String, value: String): String = localizedStrin
 
 @Composable
 private fun s(key: String, params: Map<String, String>): String = localizedString("mobile.$key", params)
+
+/** `2026-12-05 14:30`, in the reader's zone: a short window needs the time, not just the day. Null when it can't be read. */
+private fun readableTime(raw: String?): String? = raw?.let {
+    runCatching {
+        val at = kotlinx.datetime.Instant.parse(it).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+        "${at.date} ${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
+    }.getOrNull()
+}
 
 /** A name for a key: the contact's own alias when this node has one, the short key otherwise. */
 private fun nameOf(key: String, contacts: List<Contact>): String =
@@ -235,7 +250,12 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
         )
         is CommunityReadFailure.Refused -> StateBlock(
             ListState.Error(
-                title = failure.reasonId?.let { localizedString(it) } ?: s("community_read_failed"),
+                title = when (val id = failure.reasonId) {
+                    null -> s("community_read_failed")
+                    // The generic sentence blames a key record; this read is the room list.
+                    "chat.store_unavailable" -> s("community_list_store_unavailable")
+                    else -> localizedString(id)
+                },
                 body = s("community_read_failed_body"),
                 detail = failure.detail,
             ),
@@ -245,13 +265,36 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
     }
 }
 
+/**
+ * The viewer's own row: leaving is the person's own act and never waits on the
+ * room's rule, and the node reads a removal that names yourself as leaving, so
+ * the row offers no Remove (Leave is on the room's Rules). On 0.6 the row
+ * carries `my_key_id`; on 0.5 the person key from `owned-nodes` is the room key.
+ * When `my_key_id` is null on 0.6 the owner key never equals a room key, which
+ * is harmless: the node then cannot write as the person either. Do not "fix" it.
+ */
+internal fun isOwnRow(room: CommunityRoom, member: CommunityRoomMember, ownerKeyId: String?): Boolean =
+    if (room.myKeyId != null) member.keyId == room.myKeyId
+    else ownerKeyId != null && member.keyId == ownerKeyId
+
 /** The node's refusal of an act, by its id, with the node's English under it. */
 @Composable
 private fun RefusalLine(refusal: CommunityActRefusal?) {
     refusal ?: return
+    if (!refusal.answered) {
+        // No answer: the change may or may not have been made. Never the node's refusal.
+        Text(
+            s("community_write_unknown"), style = CirisTheme.type.body, color = CirisTheme.tokens.dim,
+            modifier = Modifier.testable(CommunityTags.WRITE_UNKNOWN).padding(vertical = 4.dp),
+        )
+        return
+    }
     StateBlock(
         ListState.Error(
-            title = refusal.reasonId?.let { localizedString(it) } ?: s("community_act_failed"),
+            // An id with no English is never drawn raw: the node's own sentence, then the generic line.
+            title = refusal.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+                // A bare 404 on a write: this node does not serve that change (not "the node refused").
+                ?: if (refusal.statusCode == 404) s("community_write_not_served") else s("community_act_failed"),
             detail = refusal.detail?.takeIf { it.isNotBlank() },
         ),
         tag = CommunityTags.REFUSAL,
@@ -311,7 +354,6 @@ fun CommunityGovernanceSection(
     val pending by viewModel.pending.collectAsState()
     val cosignature by viewModel.cosignature.collectAsState()
     val tierKey = tierKey(viewModel)
-    val localMarks by viewModel.localMarks.ids.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -333,14 +375,14 @@ fun CommunityGovernanceSection(
                 )
             }
         }
-        invitations?.takeUnless { viewModel.local }?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
+        invitations?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
         RefusalLine(refusal)
         AppliedLine(applied)
 
         // ── The list ──
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false, viewModel.local, localMarks) },
+            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false) },
             loadingTag = CommunityTags.LOADING,
             emptyTag = CommunityTags.EMPTY,
             errorTag = CommunityTags.ERROR,
@@ -370,6 +412,8 @@ fun CommunityGovernanceSection(
         }
 
         // ── One room ──
+        val editionNow = viewModel.edition.collectAsState().value
+        val governedNow = CommunitiesViewModel.governanceServed(editionNow, viewModel.notIn06.collectAsState().value)
         selected?.let { id ->
             CommunityDetailCard(
                 communityId = id,
@@ -383,8 +427,11 @@ fun CommunityGovernanceSection(
                 onLeave = { viewModel.leave(id) },
                 onDissolve = { viewModel.dissolve(id) },
                 onOpenModeration = onOpenModeration?.let { open -> { open(id) } },
+                editionTwo = editionNow == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2,
+                governedServed = governedNow,
             )
-            pending[id]?.let { p ->
+            // A held change to copy, sign and apply, and a card to sign one someone sent, are not in 0.6.0.
+            if (governedNow) pending[id]?.let { p ->
                 PendingChangeCard(
                     change = p,
                     contacts = contacts,
@@ -394,7 +441,7 @@ fun CommunityGovernanceSection(
                     onDiscard = { viewModel.discardPending(id) },
                 )
             }
-            if (detail is CommunityDetailRead.Loaded) {
+            if (governedNow && detail is CommunityDetailRead.Loaded) {
                 CosignCard(
                     busy = busy,
                     cosignature = cosignature,
@@ -416,6 +463,7 @@ fun CommunityGovernanceSection(
                     createOpen = false
                 },
                 onCancel = { createOpen = false },
+                edition = viewModel.edition.collectAsState().value,
             )
         } else {
             CirisTextButton(
@@ -487,7 +535,6 @@ fun CommunityModerationPicker(
 
 /** The string suffix for a list's tier: Communities has none. */
 private fun tierKey(viewModel: CommunitiesViewModel): String = when {
-    viewModel.local -> "_local"
     viewModel.tier == CommunityRoom.TIER_AFFILIATIONS -> "_affiliations"
     else -> ""
 }
@@ -502,15 +549,18 @@ private fun CreateCommunityCard(
     busy: Boolean,
     onCreate: (name: String, members: List<String>, protocol: String?) -> Unit,
     onCancel: () -> Unit,
+    /** Which mesh the node is on. The rule is chosen only on edition 1; edition 2 runs its own, and unread offers none. */
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
+    val chooseRule = edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
     var name by remember { mutableStateOf("") }
     var members by remember { mutableStateOf(setOf<String>()) }
     var choice by remember { mutableStateOf("founder_only") }
     var quorumM by remember { mutableStateOf("") }
-    val protocol = CommunitiesViewModel.protocolFor(choice, quorumM.toIntOrNull(), members.size)
-    val quorumIncomplete = choice == "quorum" && protocol == null
+    val protocol = if (chooseRule) CommunitiesViewModel.protocolFor(choice, quorumM.toIntOrNull(), members.size) else null
+    val quorumIncomplete = chooseRule && choice == "quorum" && protocol == null
 
     CardShell(tag = CommunityTags.CREATE_CARD, accent = t.brand) {
         Text(s("community_create_title$tierKey"), style = type.title, color = t.ink)
@@ -521,7 +571,9 @@ private fun CreateCommunityCard(
             input = { CirisTextField(tag = CommunityTags.CREATE_NAME, value = name, onValueChange = { name = it }, enabled = !busy) },
         )
         Text(s("community_create_members"), style = type.label, color = t.mute)
-        if (foundAlone) {
+        if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) {
+            // Edition unread: fail closed. No member chips, and the room is founded with the name alone.
+        } else if (foundAlone) {
             // persist seats only who signed the founding record, and this node
             // signs it with the founder alone (`membership.founding_member_unsigned`).
             val text = s("invites_found_alone_community")
@@ -543,8 +595,11 @@ private fun CreateCommunityCard(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(s("community_create_rule"), style = type.label, color = t.mute)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+            Text(s("community_found_node_rule"), style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_found_node_rule"))
+        }
+        if (chooseRule) Text(s("community_create_rule"), style = type.label, color = t.mute)
+        if (chooseRule) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (p in listOf("founder_only", "unanimous", "majority", "quorum")) {
                 Chip(ChipSpec(
                     label = s("community_protocol_$p"),
@@ -555,8 +610,8 @@ private fun CreateCommunityCard(
                 ))
             }
         }
-        Text(s("community_protocol_${choice}_body"), style = type.body, color = t.dim)
-        if (choice == "quorum") {
+        if (chooseRule) Text(s("community_protocol_${choice}_body"), style = type.body, color = t.dim)
+        if (chooseRule && choice == "quorum") {
             FieldRow(
                 label = s("community_create_quorum_m", "n", (members.size + 1).toString()),
                 divider = false,
@@ -564,13 +619,15 @@ private fun CreateCommunityCard(
             )
         }
         Spacer(Modifier.height(10.dp))
+        // Why "Found it" is disabled, drawn only while it is.
+        if (!busy && name.isBlank()) Text(localizedString("community.name_empty"), style = type.body, color = t.mute)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CirisTextButton(localizedString("mobile.confirm_cancel"), tag = "btn_community_create_cancel", onClick = onCancel)
             CirisButton(
                 label = s("community_create_submit"),
                 tag = CommunityTags.CREATE_SUBMIT,
                 enabled = !busy && name.isNotBlank() && !quorumIncomplete,
-                onClick = { onCreate(name, if (foundAlone) emptyList() else members.toList(), protocol) },
+                onClick = { onCreate(name, foundMembers(edition, foundAlone, members), protocol) },
             )
         }
     }
@@ -589,6 +646,10 @@ private fun CommunityDetailCard(
     onLeave: () -> Unit,
     onDissolve: () -> Unit,
     onOpenModeration: (() -> Unit)?,
+    /** The node is on edition 2 (0.6): it runs one rule for every room and the client picks none. */
+    editionTwo: Boolean = false,
+    /** Edition 1 only: change role and dissolve are not in 0.6.0 (501 `community.changes_not_in_0_6`). */
+    governedServed: Boolean = false,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -611,8 +672,18 @@ private fun CommunityDetailCard(
                     room.name.ifBlank { shortKey(room.communityId) }, style = type.title, color = t.ink,
                     modifier = Modifier.testable(CommunityTags.DETAIL_NAME, room.name),
                 )
-                FieldRow(label = s("community_detail_rule"), value = room.consensusProtocol, mono = true, tag = CommunityTags.DETAIL_PROTOCOL)
-                Text(s("community_protocol_${protocolFamily(room.consensusProtocol)}_body"), style = type.body, color = t.dim)
+                if (editionTwo) {
+                    // The node's own rule, in words: the threshold is the kernel's and the client keeps no copy.
+                    Text(s("community_protocol_majority_node_body"), style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_rule_node_body"))
+                    // The kernel's own count, as the node sent it; a node that sends none keeps the words-only line.
+                    room.removal?.let { r ->
+                        val line = r.voicesNeeded?.let { s("community_removal_voices_needed", "n", it.toString()) } ?: s("community_removal_cannot_conclude")
+                        Text(line, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_removal_voices", line))
+                    }
+                } else {
+                    FieldRow(label = s("community_detail_rule"), value = room.consensusProtocol, mono = true, tag = CommunityTags.DETAIL_PROTOCOL)
+                    Text(s("community_protocol_${protocolFamily(room.consensusProtocol)}_body"), style = type.body, color = t.dim)
+                }
                 FieldRow(label = s("community_detail_my_role"), value = room.myRole ?: "—", tag = CommunityTags.DETAIL_MY_ROLE)
                 FieldRow(label = s("community_detail_members"), value = room.memberCount.toString(), tag = CommunityTags.DETAIL_COUNT, divider = false)
 
@@ -629,26 +700,31 @@ private fun CommunityDetailCard(
                 for (m in room.members) {
                     ItemRow(
                         glyph = if (m.role == "founder") GlyphName.KEY else GlyphName.PERSON,
-                        title = nameOf(m.keyId, contacts),
+                        title = nameOf(m.contactKey, contacts),
                         meta = m.role,
                         tag = CommunityTags.roleRow(m.keyId),
-                        trailing = {
+                        trailing = if (!governedServed) null else ({
                             Chip(ChipSpec(
                                 label = s("community_role_change"),
                                 tag = CommunityTags.roleEdit(m.keyId),
                                 kind = ChipKind.CHOICE,
                                 onClick = { roleFor = m.keyId; roleText = m.role },
                             ))
-                        },
+                        }),
                     )
                 }
-                roleFor?.let { key ->
+                if (!governedServed) {
+                    // Said once, in place of the doors: this node does not change a role or dissolve a room.
+                    Text(s("community_governed_pending"), style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_governed_pending"))
+                }
+                roleFor?.takeIf { governedServed }?.let { key ->
                     FieldRow(
                         label = s("community_role_for", "who", nameOf(key, contacts)),
                         divider = false,
                         input = { CirisTextField(tag = CommunityTags.ROLE_INPUT, value = roleText, onValueChange = { roleText = it }, enabled = !busy) },
                     )
                     Text(s("community_role_body"), style = type.body, color = t.dim)
+                    if (!busy && roleText.isBlank()) Text(s("community_role_blank"), style = type.body, color = t.mute)
                     CirisButton(
                         label = s("community_role_submit"),
                         tag = CommunityTags.ROLE_SUBMIT,
@@ -691,10 +767,11 @@ private fun CommunityDetailCard(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CirisTextButton(s("community_leave"), tag = CommunityTags.LEAVE, enabled = !busy, onClick = { confirm = "leave" })
-                    CirisTextButton(s("community_dissolve"), tag = CommunityTags.DISSOLVE, enabled = !busy, danger = true, onClick = { confirm = "dissolve" })
+                    if (governedServed) CirisTextButton(s("community_dissolve"), tag = CommunityTags.DISSOLVE, enabled = !busy, danger = true, onClick = { confirm = "dissolve" })
                 }
                 confirm?.let { which ->
-                    val whoSigns = s("community_confirm_signs_${if (which == "leave") "leave" else "governed"}", "rule", room.consensusProtocol)
+                    val whoSigns = if (editionTwo && which != "leave") s("community_confirm_signs_node")
+                    else s("community_confirm_signs_${if (which == "leave") "leave" else "governed"}", "rule", room.consensusProtocol)
                     ConfirmSheet(
                         title = s("community_confirm_${which}_title", "name", room.name),
                         facts = listOf(
@@ -715,6 +792,14 @@ private fun CommunityDetailCard(
     }
 }
 
+/** Who a new room is founded with: the name alone while the edition is unread or the node seats only the founder. */
+internal fun foundMembers(
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+    foundAlone: Boolean,
+    chosen: Set<String>,
+): List<String> =
+    if (foundAlone || edition == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) emptyList() else chosen.toList()
+
 /** What the moderators row says. Four facts, four renderings (CSD-102 §3.1). */
 sealed interface ModeratorsShown {
     /** The node did not send the list (a list row, or a node that omits it). */
@@ -727,7 +812,8 @@ sealed interface ModeratorsShown {
 }
 
 internal fun moderatorsShown(room: CommunityRoom): ModeratorsShown {
-    val mods = room.moderators
+    // 0.6 sends `duty_holders`; the moderators are who holds `moderate`. A map without that entry is "none on record".
+    val mods = room.moderators ?: room.dutyHolders?.let { it["moderate"] ?: emptyList() }
     return when {
         room.moderatorsReadable == false -> ModeratorsShown.Unreadable
         mods == null -> ModeratorsShown.NotSent
@@ -766,6 +852,12 @@ private fun PendingChangeCard(
     val share = CommunitiesViewModel.shareText(change)
     CardShell(tag = CommunityTags.PENDING, accent = t.brand) {
         Text(s("community_pending_title"), style = type.title, color = t.ink)
+        if (!CommunitiesViewModel.heldHere(change)) {
+            // 0.6: the node signed this person's voice and sent it on. It sends no count, rule or signer
+            // list, so none is drawn ("0 of 0" would read as met). Nothing here to sign or assemble.
+            Text(s("community_removal_held"), style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_removal_held"))
+            return@CardShell
+        }
         Text(
             s("community_pending_count", mapOf("valid" to change.signatures.size.toString(), "required" to change.required.toString())),
             style = type.body, color = t.ink,
@@ -785,6 +877,7 @@ private fun PendingChangeCard(
             divider = false,
             input = { CirisTextField(tag = CommunityTags.PENDING_SIGNATURE, value = sigText, onValueChange = { sigText = it }, enabled = !busy, singleLine = false, mono = true) },
         )
+        if (!busy && change.signatures.size < change.required) Text(s("community_pending_short"), style = type.body, color = t.mute)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CirisTextButton(
                 s("community_pending_add_signature"), tag = CommunityTags.PENDING_ADD_SIGNATURE,
@@ -822,6 +915,7 @@ private fun CosignCard(
                 divider = false,
                 input = { CirisTextField(tag = CommunityTags.COSIGN_ENVELOPE, value = envelope, onValueChange = { envelope = it }, enabled = !busy, singleLine = false, mono = true) },
             )
+            if (!busy && envelope.isBlank()) Text(s("community_cosign_blank"), style = type.body, color = t.mute)
             CirisButton(
                 s("community_cosign_submit"), tag = CommunityTags.COSIGN_SUBMIT,
                 enabled = !busy && envelope.isNotBlank(),
@@ -853,6 +947,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val read by viewModel.rooms.collectAsState()
+    val contactsRead by viewModel.contactsRead.collectAsState()
     val contacts by viewModel.contacts.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
@@ -860,16 +955,17 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
     val pending by viewModel.pending.collectAsState()
     val invites by viewModel.invites.collectAsState()
     val decisions by viewModel.decisions.collectAsState()
+    val roomPendingRead by viewModel.roomPending.collectAsState()
     val inviteSupport by viewModel.inviteSupport.collectAsState()
     val inviteNotice by viewModel.inviteNotice.collectAsState()
     val peopleLimit by viewModel.peopleLimit.collectAsState()
     val myKeyId by viewModel.myKeyId.collectAsState()
-    val localMarks by viewModel.localMarks.ids.collectAsState()
     var addFor by remember { mutableStateOf<String?>(null) }
     var addKey by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf<Pair<CommunityRoom, CommunityRoomMember>?>(null) }
     var inviting by remember { mutableStateOf<Pair<CommunityRoom, String>?>(null) }
     var withdrawing by remember { mutableStateOf<Pair<CommunityRoom, ai.ciris.mobile.shared.models.federation.GroupInvite>?>(null) }
+    var approvingRow by remember { mutableStateOf<Pair<CommunityRoom, ai.ciris.mobile.shared.models.federation.RoomPendingRow>?>(null) }
     var approving by remember { mutableStateOf<Triple<CommunityRoom, ai.ciris.mobile.shared.models.federation.GroupInvite, ai.ciris.mobile.shared.models.federation.NodeDecision>?>(null) }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -893,8 +989,12 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
         )
         RefusalLine(refusal)
         AppliedLine(applied)
+        val carryUntil = readableTime(viewModel.inviteCarryUntil.collectAsState().value)
         inviteNotice?.let { n ->
-            val text = s(when (n) {
+            val text = if (n == CommunitiesViewModel.NOTICE_INVITED && carryUntil != null) {
+                // The time comes from the node's answer, never a fixed lifetime (CSD-106).
+                s("invites_notice_invited_until", "time", carryUntil)
+            } else s(when (n) {
                 CommunitiesViewModel.NOTICE_WITHDRAWN -> "invites_notice_withdrawn"
                 CommunitiesViewModel.NOTICE_SEATED -> "invites_notice_seated"
                 CommunitiesViewModel.NOTICE_SEAT_AWAITING -> "invites_notice_seat_awaiting"
@@ -902,11 +1002,11 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
             })
             Text(text, style = type.body, color = t.ok, modifier = Modifier.testable(InviteTags.INBOX_NOTICE + "_roster", text))
         }
-        if (pending.isNotEmpty()) Text(s("community_roster_pending_note"), style = type.body, color = t.brand)
+        if (pending.values.any { CommunitiesViewModel.heldHere(it) }) Text(s("community_roster_pending_note"), style = type.body, color = t.brand)
 
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false, viewModel.local, localMarks) },
+            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false) },
             loadingTag = CommunityTags.ROSTER_LOADING,
             emptyTag = CommunityTags.ROSTER_EMPTY,
             errorTag = CommunityTags.ROSTER_ERROR,
@@ -927,12 +1027,12 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                     val late = CommunitiesViewModel.addedAfterFounding(m, room) == true
                     ItemRow(
                         glyph = if (m.role == "founder") GlyphName.KEY else GlyphName.PERSON,
-                        title = nameOf(m.keyId, contacts),
+                        title = nameOf(m.contactKey, contacts),
                         meta = shortKey(m.keyId, head = 16, tail = 0),
                         chips = listOf(ChipSpec(m.role, tone = if (m.role == "founder") Tone.BRAND else Tone.INK)),
                         flags = if (late) listOf(RowFlag(s("community_member_late"), tag = CommunityTags.memberLate(room.communityId, m.keyId), tone = Tone.DIM)) else emptyList(),
                         tag = CommunityTags.member(room.communityId, m.keyId),
-                        trailing = {
+                        trailing = if (isOwnRow(room, m, myKeyId)) null else ({
                             Chip(ChipSpec(
                                 label = s("community_member_remove"),
                                 tag = CommunityTags.memberRemove(room.communityId, m.keyId),
@@ -940,12 +1040,14 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                                 tone = Tone.DANGER,
                                 onClick = { removing = room to m },
                             ))
-                        },
+                        }),
                     )
                 }
                 // Invitations (CSD-106): read per room, drawn under its members
                 // and never counted as one of them.
-                LaunchedEffect(room.communityId) {
+                val rosterEdition = viewModel.edition.collectAsState().value
+                val goneIds = viewModel.notIn06.collectAsState().value
+                LaunchedEffect(room.communityId, rosterEdition) {
                     viewModel.loadInvites(room.communityId)
                     viewModel.loadDecisions(room.communityId)
                 }
@@ -957,6 +1059,8 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                     quorum = protocolFamily(room.consensusProtocol) != "founder_only",
                     busy = busy,
                     nameOf = { nameOf(it, contacts) },
+                    edition = rosterEdition,
+                    withdrawGone = ai.ciris.mobile.shared.api.NotIn06.INVITE_WITHDRAW in goneIds,
                     onWithdraw = { inv -> withdrawing = room to inv },
                     // A room's accepted invitee is seated through the node's
                     // decision queue (`/v1/self/decisions`): the node says who
@@ -967,6 +1071,25 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                     seatStatusOf = { inv -> ai.ciris.mobile.shared.viewmodels.seatStatus(inv, roomDecisions) },
                     onApprove = { d, inv -> approving = Triple(room, inv, d) },
                 )
+                // Edition 2: the held seats are the room's own pending widenings, one row each.
+                if (rosterEdition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+                    RoomPendingRows(
+                        read = roomPendingRead[room.communityId] ?: ai.ciris.mobile.shared.viewmodels.RoomPendingRead.NotAsked,
+                        busy = busy,
+                        nameOf = { nameOf(it, contacts) },
+                        onApprove = { row -> approvingRow = room to row },
+                        onReload = { viewModel.loadRoomPending(room.communityId) },
+                    )
+                }
+                // A failed read of the queue draws a line and a way to ask again, never nothing.
+                if (roomDecisions is ai.ciris.mobile.shared.viewmodels.DecisionsRead.Failed) {
+                    val failedLine = s("invites_seat_read_failed")
+                    Text(failedLine, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.SEAT_READ_FAILED, failedLine))
+                    CirisTextButton(
+                        s("invites_seat_reload"), tag = InviteTags.seatReload(room.communityId),
+                        onClick = { viewModel.loadDecisions(room.communityId) }, enabled = !busy,
+                    )
+                }
                 val legacy = inviteSupport == InviteSupport.LEGACY
                 val openInvitations = (roomInvites as? GroupInvitesRead.Loaded)?.invites.orEmpty()
                     .count { it.state == InviteState.PENDING || it.state == InviteState.ACCEPTED }
@@ -977,29 +1100,45 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                     val text = localizedString(CommunitiesViewModel.fullRoomLine(room, peopleLimit))
                     Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_room_full_" + room.communityId, text))
                 } else if (addFor == room.communityId) {
-                    FieldRow(
-                        label = s("community_add_key"),
-                        divider = false,
-                        input = { CirisTextField(tag = CommunityTags.ADD_KEY, value = addKey, onValueChange = { addKey = it }, enabled = !busy, mono = true) },
-                    )
+                    // The picker is the first thing drawn: the person's contacts, each by name with its short
+                    // key under it. Typing a full key is the fallback beneath it, for someone who is not a
+                    // contact yet (CSD-102 section 3). A contacts read that failed says so, with a retry.
                     val asked = (roomInvites as? GroupInvitesRead.Loaded)?.invites.orEmpty()
                         .filter { it.state == InviteState.PENDING || it.state == InviteState.ACCEPTED }
                         .map { it.inviteeKeyId }.toSet()
-                    val candidates = contacts.filter { c -> room.members.none { it.keyId == c.keyId } && c.keyId !in asked }
-                    if (candidates.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (c in candidates) {
-                                Chip(ChipSpec(
-                                    label = nameOf(c.keyId, contacts),
-                                    tag = CommunityTags.addContact(c.keyId),
-                                    kind = ChipKind.CHOICE,
-                                    selected = addKey == c.keyId,
-                                    onClick = { addKey = c.keyId },
-                                ))
-                            }
+                    val candidates = contacts.filter { c -> room.members.none { it.keyId == c.keyId || it.contactKey == c.keyId } && c.keyId !in asked }
+                    when (contactsRead) {
+                        InviteContactsRead.NOT_ASKED, InviteContactsRead.LOADING ->
+                            Text(s("community_add_contacts_loading"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.ADD_CONTACTS_LOADING))
+                        InviteContactsRead.FAILED -> {
+                            Text(s("community_add_contacts_failed"), style = type.body, color = t.danger, modifier = Modifier.testable(CommunityTags.ADD_CONTACTS_FAILED))
+                            CirisTextButton(s("community_add_contacts_retry"), tag = CommunityTags.ADD_CONTACTS_RETRY, onClick = { viewModel.retryContacts() })
                         }
+                        InviteContactsRead.LOADED ->
+                            if (candidates.isEmpty()) {
+                                Text(s("community_add_no_candidates"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.ADD_NO_CANDIDATES))
+                            } else {
+                                for (c in candidates) {
+                                    ItemRow(
+                                        glyph = GlyphName.IDENTITY,
+                                        glyphTint = if (addKey == c.keyId) t.brand else t.dim,
+                                        title = nameOf(c.keyId, contacts),
+                                        meta = shortKey(c.keyId, head = 12, tail = 0),
+                                        secondary = if (addKey == c.keyId) s("community_add_selected") else null,
+                                        tag = CommunityTags.addContact(c.keyId),
+                                        onClick = { addKey = c.keyId },
+                                    )
+                                }
+                            }
                     }
+                    FieldRow(
+                        label = s("community_add_type_key"),
+                        divider = false,
+                        input = { CirisTextField(tag = CommunityTags.ADD_KEY, value = addKey, onValueChange = { addKey = it }, enabled = !busy, mono = true) },
+                    )
                     Text(s(if (legacy) "community_add_body" else "invites_community_add_body"), style = type.body, color = t.dim)
+                    // Why the button is disabled, drawn only while it is.
+                    if (!busy && addKey.isBlank()) Text(s("community_add_key_needed"), style = type.body, color = t.mute)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CirisTextButton(localizedString("mobile.confirm_cancel"), tag = "btn_community_add_member_cancel", onClick = { addFor = null; addKey = "" })
                         CirisButton(
@@ -1014,7 +1153,8 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                             },
                         )
                     }
-                } else {
+                } else if (!room.isPair) {
+                    // A pair room's roster is fixed (community.pair_room_fixed): no Add, no Invite.
                     CirisTextButton(
                         s(if (legacy) "community_add_open" else "invites_invite_open"), tag = CommunityTags.addOpen(room.communityId),
                         onClick = { viewModel.clearRefusal(); viewModel.consumeApplied(); viewModel.consumeInviteNotice(); addFor = room.communityId; addKey = "" },
@@ -1027,9 +1167,9 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
 
     removing?.let { (room, m) ->
         ConfirmSheet(
-            title = s("community_confirm_remove_title", "who", nameOf(m.keyId, contacts)),
+            title = s("community_confirm_remove_title", "who", nameOf(m.contactKey, contacts)),
             facts = listOf(
-                ConfirmFact(s("community_confirm_who"), nameOf(m.keyId, contacts) + " · " + room.name),
+                ConfirmFact(s("community_confirm_who"), nameOf(m.contactKey, contacts) + " · " + room.name),
                 ConfirmFact(s("community_confirm_what"), s("community_confirm_remove_what")),
                 ConfirmFact(s("community_confirm_signs"), s("community_confirm_signs_governed", "rule", room.consensusProtocol)),
             ),
@@ -1048,7 +1188,9 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
             title = s("invites_community_invite_title", mapOf("name" to who, "room" to roomName)),
             facts = listOf(
                 ConfirmFact(s("community_confirm_who"), "$who · $roomName"),
-                ConfirmFact(s("community_confirm_what"), s("invites_community_invite_what")),
+                // What changes includes what they can read: the roster decides read access (CC 5.2), so a late
+                // joiner gets earlier rows. A ConfirmSheet has three fact slots, so it is one fact (CSD/5 slots).
+                ConfirmFact(s("community_confirm_what"), s("invites_community_invite_what") + " " + s("invites_community_invite_reads")),
                 ConfirmFact(s("community_confirm_signs"), s("invites_community_signs", "rule", room.consensusProtocol)),
             ),
             confirmLabel = s("invites_confirm_send"),
@@ -1072,6 +1214,16 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
             tagPrefix = InviteTags.COMMUNITY_CONFIRM_WITHDRAW,
             onConfirm = { withdrawing = null; viewModel.withdrawInvite(room.communityId, inv.proposalId) },
             onDismiss = { withdrawing = null },
+        )
+    }
+
+    approvingRow?.let { (room, row) ->
+        SeatApproveConfirm(
+            name = row.member?.let { nameOf(it, contacts) } ?: s("invites_seat_unnamed"),
+            room = room.name.ifBlank { shortKey(room.communityId) },
+            required = null,
+            onConfirm = { approvingRow = null; viewModel.voiceRoomPending(room.communityId, row.row) },
+            onDismiss = { approvingRow = null },
         )
     }
 
@@ -1117,7 +1269,6 @@ fun CommunityChatsScreen(
     val applied by viewModel.applied.collectAsState()
     val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
     val tierKey = tierKey(viewModel)
-    val localMarks by viewModel.localMarks.ids.collectAsState()
     var createOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -1138,7 +1289,7 @@ fun CommunityChatsScreen(
             s("community_section_body$tierKey"),
             style = type.body, color = t.dim,
         )
-        invitations?.takeUnless { viewModel.local }?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
+        invitations?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
         RefusalLine(refusal)
         AppliedLine(applied)
         if (createOpen) {
@@ -1152,6 +1303,7 @@ fun CommunityChatsScreen(
                     createOpen = false
                 },
                 onCancel = { createOpen = false },
+                edition = viewModel.edition.collectAsState().value,
             )
         } else {
             CirisTextButton(
@@ -1162,7 +1314,7 @@ fun CommunityChatsScreen(
         }
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = true, viewModel.local, localMarks) },
+            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = true) },
             loadingTag = CommunityTags.CHATS_LOADING,
             emptyTag = CommunityTags.CHATS_EMPTY,
             errorTag = CommunityTags.CHATS_ERROR,
@@ -1184,7 +1336,14 @@ fun CommunityChatsScreen(
                         room.name.isNotBlank() -> room.name
                         else -> shortKey(room.communityId)
                     },
-                    meta = if (room.isPair) s("community_chat_pair") else s("community_chat_room", "count", room.memberCount.toString()),
+                    // "Two people" only when the node counts two: an opener's one-member pair (0.5) and a
+                    // widened pair are drawn as what they are, and an uncounted one says so.
+                    meta = when {
+                        room.isPair && room.memberCount == 2 -> s("community_chat_pair")
+                        room.memberCount <= 0 -> s("community_chat_roster_unknown")
+                        room.memberCount == 1 -> s("community_chat_room_one")
+                        else -> s("community_chat_room", "count", room.memberCount.toString())
+                    },
                     metaMono = false,
                     flags = flags,
                     tag = CommunityTags.chatRow(room.communityId),

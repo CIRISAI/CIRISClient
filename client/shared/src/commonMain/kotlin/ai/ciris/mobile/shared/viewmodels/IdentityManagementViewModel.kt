@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
 import ai.ciris.mobile.shared.models.federation.SelfOccurrence
 import ai.ciris.mobile.shared.models.federation.SubjectBlindKey
-import ai.ciris.mobile.shared.models.federation.nodeReportsRevocation
 import ai.ciris.mobile.shared.models.federation.subjectBlindKeyFor
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
@@ -44,6 +43,12 @@ sealed interface ReleaseState {
     data class Held(val nodeKeyId: String) : ReleaseState
     /** The node refused by name (`self.not_your_node`, `self.release_incomplete`, …). */
     data class Refused(val node: OwnedNodeDto, val refusal: NodeRefusal) : ReleaseState
+    /**
+     * The release got no answer at all (the connection dropped, a timeout). The node signs before it
+     * answers, so the release may or may not have happened; this is NOT a refusal and carries no reason
+     * id. The list is re-read when this is set, and there is no Try again that re-sends unconfirmed.
+     */
+    data class NoAnswer(val node: OwnedNodeDto, val force: Boolean) : ReleaseState
     /**
      * 0.5.218: a release IS an eviction, and part of it did not finish
      * (`self.evict_incomplete` / `self.release_incomplete` carrying the report).
@@ -180,13 +185,12 @@ class IdentityManagementViewModel(
     val ownedNodes: StateFlow<List<OwnedNodeDto>> = _ownedNodes.asStateFlow()
 
     /**
-     * True when this node predates the 0.5.216 device routes: its roster rows
-     * carry no `revoked`, or a label / release answered a bare 404 (no
-     * `reason_id` — the route is not mounted). The screen then says the node
-     * cannot do this yet, instead of an empty list or a dead button.
+     * Whether the last owned-nodes read answered (CSD-133, CSD-132). Null before the first read.
+     * [ownedNodes] is only a list of what the person owns while this is [OwnedNodesRead.Read];
+     * an empty list under any other state is "not read", never "none".
      */
-    private val _devicesUnsupported = MutableStateFlow(false)
-    val devicesUnsupported: StateFlow<Boolean> = _devicesUnsupported.asStateFlow()
+    private val _ownedNodesRead = MutableStateFlow<OwnedNodesRead?>(null)
+    val ownedNodesRead: StateFlow<OwnedNodesRead?> = _ownedNodesRead.asStateFlow()
 
     /** The occurrence whose name is being edited, or null. */
     private val _labelling = MutableStateFlow<String?>(null)
@@ -269,22 +273,33 @@ class IdentityManagementViewModel(
     }
 
     /** Reload the owner's nodes; returns the bound owner, or null when it could not be read. */
-    private suspend fun refreshOwnedNodes(): String? =
-        runCatching { devices.ownedNodes() }
-            .onSuccess { _ownedNodes.value = it.nodes }
-            .onFailure { PlatformLogger.w(TAG, "[ownedNodes] ${it.message}") }
+    /** Counts reads started; an answer from an older read than the newest is dropped, never shown as current. */
+    private var ownedNodesReadSeq = 0
+
+    private suspend fun refreshOwnedNodes(): String? {
+        val seq = ++ownedNodesReadSeq
+        // A re-read draws loading in place of the rows; the old list is not kept as if it were current.
+        _ownedNodesRead.value = OwnedNodesRead.Loading
+        _ownedNodes.value = emptyList()
+        return runCatching { devices.ownedNodes() }
+            .onSuccess {
+                if (seq == ownedNodesReadSeq) {
+                    _ownedNodes.value = it.nodes
+                    _ownedNodesRead.value = OwnedNodesRead.Read
+                }
+            }
+            .onFailure {
+                PlatformLogger.w(TAG, "[ownedNodes] ${it.message}")
+                if (seq == ownedNodesReadSeq) _ownedNodesRead.value = ownedNodesReadFailed(it)
+            }
             .getOrNull()
             ?.owner
+    }
 
     private suspend fun refreshRoster(keyId: String) {
         runCatching { devices.occurrences(keyId) }
             .onSuccess {
                 _occurrences.value = it.occurrences
-                // Only a non-empty roster says anything about the node's
-                // version; an empty one leaves the last verdict standing.
-                nodeReportsRevocation(it.occurrences)?.let { reports ->
-                    _devicesUnsupported.value = !reports
-                }
             }
             .onFailure { e ->
                 PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
@@ -654,13 +669,9 @@ class IdentityManagementViewModel(
                 refreshOwnedNodes()
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[saveLabel] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                if (e.statusCode == 404 && e.reasonId == null) {
-                    // The route is not mounted — a version fact, not a failure.
-                    _devicesUnsupported.value = true
-                    _labelling.value = null
-                } else {
-                    _labelRefusal.value = e
-                }
+                // A status with no reason id (a 404 with no body included) is drawn like
+                // any other failed save: the name was not kept, and the field stays open.
+                _labelRefusal.value = e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[saveLabel] ${e.message}")
                 _labelRefusal.value = NodeRefusal(null, e.message, 0)
@@ -755,21 +766,25 @@ class IdentityManagementViewModel(
                 val report = if (e.reasonId == REASON_EVICT_INCOMPLETE || e.reasonId == REASON_RELEASE_INCOMPLETE) {
                     ai.ciris.mobile.shared.models.federation.EvictionReport.fromBody(e.body)
                 } else null
+                // Nothing readable came back (a 5xx, or a status with no reason id): not a refusal.
+                // The node signs before it answers, so the release may have landed.
+                val noAnswer = e.reasonId == null && (e.statusCode == 404 || e.statusCode == 0 || e.statusCode >= 500)
                 _release.value = when {
-                    e.statusCode == 404 && e.reasonId == null -> {
-                        _devicesUnsupported.value = true
-                        ReleaseState.Idle
-                    }
+                    noAnswer -> ReleaseState.NoAnswer(node, force)
                     e.reasonId == REASON_RELEASE_SELF_REQUIRES_FORCE && !force -> ReleaseState.NeedsForce(node, e)
                     // 0.5.218: the part-by-part account, when the node sent one.
                     report != null -> ReleaseState.Incomplete(node, force, e, report)
                     else -> ReleaseState.Refused(node, e)
                 }
                 // An incomplete release was SIGNED in part: re-read what the node now lists.
-                if (e.reasonId == REASON_RELEASE_INCOMPLETE || e.reasonId == REASON_EVICT_INCOMPLETE) refreshOwnedNodes()
+                if (noAnswer || e.reasonId == REASON_RELEASE_INCOMPLETE || e.reasonId == REASON_EVICT_INCOMPLETE) refreshOwnedNodes()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[release] ${e.message}")
-                _release.value = ReleaseState.Refused(node, NodeRefusal(null, e.message, 0))
+                // No answer is not a refusal: the node signs before it answers, so the release may have landed.
+                _release.value = ReleaseState.NoAnswer(node, force)
+                refreshOwnedNodes()
             }
         }
     }
@@ -778,4 +793,21 @@ class IdentityManagementViewModel(
         _error.value = null
         _notice.value = null
     }
+}
+
+/** What the owned-devices list draws instead of, or above, its rows (CSD-133, CSD-132). */
+enum class DevicesListBody { LOADING, FAILED, REFUSED, EMPTY, LIST }
+
+/**
+ * Pure, so it is testable without Compose. Only an ANSWERED read with no rows is [DevicesListBody.EMPTY];
+ * before the read, while it runs, after a lost answer and after a refusal the list says so and never
+ * "no devices". A read that has not started is loading.
+ */
+fun devicesListBody(read: OwnedNodesRead?, rowCount: Int): DevicesListBody = when (read) {
+    null, OwnedNodesRead.Loading -> DevicesListBody.LOADING
+    is OwnedNodesRead.Refused -> DevicesListBody.REFUSED
+    // No answer, a 5xx, or a 404 with no reason id: the read failed. The node serves this route,
+    // so a bare 404 is not a fact about the node and is never drawn as one.
+    is OwnedNodesRead.Failed -> DevicesListBody.FAILED
+    OwnedNodesRead.Read -> if (rowCount == 0) DevicesListBody.EMPTY else DevicesListBody.LIST
 }

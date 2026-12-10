@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.components
 
+import ai.ciris.mobile.shared.viewmodels.AccordRead
+import androidx.compose.runtime.compositionLocalOf
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.AccordHolderDto
 import ai.ciris.mobile.shared.models.federation.PendingCoscrubDto
@@ -59,6 +61,23 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  * YubiKey touch is the human consent.
  */
 
+/**
+ * How the roster read went, for the holder picker: an empty list says "none" only
+ * when the node answered; a failed or unserved read says so instead.
+ */
+val LocalAccordRosterRead = compositionLocalOf { AccordRead.ANSWERED }
+
+/**
+ * On a 0.6 node a halt or drill names the holder's label on the token (`A1`) beside the
+ * `identity_ref` picked from the roster. Provided only there; null elsewhere.
+ */
+class AccordKeyLabelInput(val value: String, val onChange: (String) -> Unit)
+
+val LocalAccordKeyLabel = compositionLocalOf<AccordKeyLabelInput?> { null }
+
+/** Asks for the roster again; called when the holder picker opens on a roster that was not answered. */
+val LocalAccordRosterReread = compositionLocalOf<() -> Unit> { {} }
+
 /** The holder-picker + USB-picker + PIN inputs every signing sub-flow needs.
  *  Shared beyond this file: the multi-step Re-mint sheet embeds it directly
  *  (its step buttons live inline, so [HardwareScrubSheet]'s single submit
@@ -74,13 +93,18 @@ fun ColumnScope.HolderSignInputs(
     onPin: (String) -> Unit,
     tagPrefix: String,
 ) {
+    val rosterRead = LocalAccordRosterRead.current
+    val rosterReread = LocalAccordRosterReread.current
     var holderMenu by remember { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
     var usbPicker by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
-            onClick = { holderMenu = true },
+            onClick = {
+                if (rosterRead != AccordRead.ANSWERED && rosterRead != AccordRead.NOT_ON_NODE) rosterReread()
+                holderMenu = true
+            },
             modifier = Modifier.fillMaxWidth().testable("dd_scrub_holder_$tagPrefix"),
         ) {
             Text(holderKeyId.ifBlank { localizedString("mobile.accord_scrub_holder_select") })
@@ -88,7 +112,19 @@ fun ColumnScope.HolderSignInputs(
         DropdownMenu(expanded = holderMenu, onDismissRequest = { holderMenu = false }) {
             if (holders.isEmpty()) {
                 DropdownMenuItem(
-                    text = { Text(localizedString("mobile.accord_scrub_no_holders")) },
+                    text = {
+                        Text(
+                            localizedString(
+                                when (rosterRead) {
+                                    AccordRead.ASKING -> "mobile.state_loading"
+                                    AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
+                                    AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
+                                    AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
+                                    else -> "mobile.accord_scrub_no_holders"
+                                },
+                            ),
+                        )
+                    },
                     onClick = { holderMenu = false },
                 )
             }
@@ -102,6 +138,16 @@ fun ColumnScope.HolderSignInputs(
                 )
             }
         }
+    }
+    LocalAccordKeyLabel.current?.let { label ->
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = label.value,
+            onValueChange = label.onChange,
+            singleLine = true,
+            label = { Text(localizedString("mobile.accord_key_label_label")) },
+            modifier = Modifier.fillMaxWidth().testable("input_scrub_key_label_$tagPrefix"),
+        )
     }
     Spacer(Modifier.height(6.dp))
     OutlinedTextField(
@@ -177,8 +223,9 @@ fun HardwareScrubSheet(
     // node's OS default path can override it here without a rebuild. Blank → omitted →
     // the node resolves the OS-appropriate default.
     var modulePath by remember { mutableStateOf("") }
+    val keyLabelOk = LocalAccordKeyLabel.current?.value?.isNotBlank() ?: true
     val ready = holderKeyId.isNotBlank() && usbPath.isNotBlank() && pin.isNotBlank() &&
-        extraReady && !busy
+        extraReady && keyLabelOk && !busy
 
     AlertDialog(
         onDismissRequest = onDismiss,

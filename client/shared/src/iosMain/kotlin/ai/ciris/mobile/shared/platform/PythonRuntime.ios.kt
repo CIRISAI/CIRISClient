@@ -158,6 +158,18 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     return@dataTaskWithRequest
                 }
 
+                // THE NODE IS READY WHEN IT ANSWERS. A run-without-AI install serves
+                // only the node, whose health carries no cognitive_state (that is the
+                // brain's), so the parse below said "not ready" 60 times against a node
+                // that was serving, and every launch after setup ended in "Engine
+                // Failed to Start" (iPhone 14, 2026-12-09). Android and desktop
+                // already judge it this way (CIRISClient#52).
+                if (ActiveBackend.endpoint == NODE_ONLY_ENDPOINT) {
+                    println("[PythonRuntime.iOS] checkHealth: the node answered — READY")
+                    continuation.resume(Result.success(true))
+                    return@dataTaskWithRequest
+                }
+
                 // Parse JSON to check cognitive_state == "WORK" or "SETUP" (first-run)
                 try {
                     val jsonString = NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString() ?: ""

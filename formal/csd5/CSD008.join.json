@@ -1,0 +1,390 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-008",
+ "surface": "notes",
+ "registry_draft": 5,
+ "distinct_states": 1636,
+ "context": [],
+ "locals": {
+  "draft": {
+   "type": "text",
+   "lives_while": null
+  },
+  "save_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "receipt_open": {
+   "type": "bool",
+   "lives_while": "has_rows"
+  },
+  "editing": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "edit_text": {
+   "type": "text",
+   "lives_while": null
+  },
+  "edit_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "delete_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "answered",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "notes": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ops": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "not notes.refused or not notes.rows",
+    "notes.rows or not notes.ops"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/notes"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "notes = ok and not notes.refused",
+  "has_rows": "listed and notes.rows"
+ },
+ "writes": {
+  "save": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "draft"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "save",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notes_save"
+     },
+     "shows": [
+      "draft"
+     ],
+     "sent_from": "action",
+     "present": null,
+     "enabled": "draft != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "notes.rows",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/notes"
+   }
+  },
+  "edit": {
+   "family": "chat:*",
+   "verb": "supersede",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "edit_text"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "edit_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_notes_edit_sheet",
+      "fact_1": "sheet_notes_edit_sheet__fact_1",
+      "fact_2": "sheet_notes_edit_sheet__fact_2",
+      "fact_3": "sheet_notes_edit_sheet__fact_3",
+      "note": "sheet_notes_edit_sheet__note",
+      "confirm": "sheet_notes_edit_sheet__confirm",
+      "cancel": "sheet_notes_edit_sheet__cancel"
+     },
+     "shows": [
+      "edit_text"
+     ],
+     "sent_from": "confirm",
+     "while": "has_rows and editing",
+     "opened_by": [
+      {
+       "id": "edit_save",
+       "present": "has_rows and editing",
+       "enabled": "edit_text != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_notes_edit_save"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "notes.rows",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/notes/{}"
+   }
+  },
+  "delete": {
+   "family": "chat:*",
+   "verb": "withdraw",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "delete",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notes_delete.<note>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and receipt_open",
+     "enabled": "notes.ops",
+     "per": "note"
+    }
+   ],
+   "observed_by": "notes.rows",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/notes/{}"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_notes_list",
+    "idle": "state_notes_list__idle",
+    "loading": "state_notes_list__loading",
+    "error": "state_notes_list__error",
+    "refused": "state_notes_list__refused",
+    "empty": "state_notes_list__empty",
+    "populated": "state_notes_list__populated"
+   },
+   "states": {
+    "idle": "notes = idle",
+    "loading": "notes = pending",
+    "error": "notes = failed",
+    "refused": "notes = ok and notes.refused",
+    "empty": "listed and not notes.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "note",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "note",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_notes_note.<note>"
+   }
+  },
+  {
+   "id": "bytes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": "note",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_notes_bytes.<note>"
+   }
+  },
+  {
+   "id": "receipt",
+   "primitive": "ReceiptSheet",
+   "bound_to": null,
+   "per": "note",
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "receipt_notes_receipt.<note>"
+   }
+  },
+  {
+   "id": "draft",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "draft"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_notes_draft"
+   }
+  },
+  {
+   "id": "save_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "draft = blank",
+   "tags": {
+    "root": "txt_notes_save_reason"
+   }
+  },
+  {
+   "id": "save_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "save_result = refused",
+   "tags": {
+    "root": "txt_notes_save_refusal"
+   }
+  },
+  {
+   "id": "save_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "save_result = failed",
+   "tags": {
+    "root": "txt_notes_save_not_known"
+   }
+  },
+  {
+   "id": "edit",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "edit_text"
+   },
+   "per": null,
+   "present": "has_rows and editing",
+   "tags": {
+    "root": "input_notes_edit"
+   }
+  },
+  {
+   "id": "edit_save_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "has_rows and editing and edit_text = blank",
+   "tags": {
+    "root": "txt_notes_edit_save_reason"
+   }
+  },
+  {
+   "id": "edit_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "edit_result = refused",
+   "tags": {
+    "root": "txt_notes_edit_refusal"
+   }
+  },
+  {
+   "id": "edit_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "edit_result = failed",
+   "tags": {
+    "root": "txt_notes_edit_not_known"
+   }
+  },
+  {
+   "id": "ops_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "note",
+   "present": "has_rows and receipt_open and not notes.ops",
+   "tags": {
+    "root": "txt_notes_ops_reason.<note>"
+   }
+  },
+  {
+   "id": "delete_done",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "delete_result = answered",
+   "tags": {
+    "root": "txt_notes_delete_done"
+   }
+  },
+  {
+   "id": "delete_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "delete_result = refused",
+   "tags": {
+    "root": "txt_notes_delete_refusal"
+   }
+  },
+  {
+   "id": "delete_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "delete_result = failed",
+   "tags": {
+    "root": "txt_notes_delete_not_known"
+   }
+  }
+ ]
+}

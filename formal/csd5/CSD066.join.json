@@ -1,0 +1,524 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-066",
+ "surface": "child_safety",
+ "registry_draft": 5,
+ "distinct_states": 197984,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "group": {
+   "type": "text",
+   "lives_while": null
+  },
+  "wid": {
+   "type": "text",
+   "lives_while": null
+  },
+  "cls": {
+   "type": "enum",
+   "values": [
+    "other_content",
+    "csam"
+   ],
+   "lives_while": null
+  },
+  "mode": {
+   "type": "enum",
+   "values": [
+    "alert_only",
+    "enforce"
+   ],
+   "lives_while": null
+  },
+  "band_ask": {
+   "type": "enum",
+   "values": [
+    "none",
+    "adult",
+    "minor"
+   ],
+   "lives_while": null
+  },
+  "wout": {
+   "type": "enum",
+   "values": [
+    "none",
+    "ok",
+    "refused",
+    "unanswered"
+   ],
+   "lives_while": null
+  },
+  "aout": {
+   "type": "enum",
+   "values": [
+    "none",
+    "ok",
+    "refused",
+    "unanswered"
+   ],
+   "lives_while": null
+  },
+  "error_line": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "msg_line": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "subject": {
+   "of": [],
+   "carries": {
+    "who": {
+     "type": "enum",
+     "values": [
+      "owner",
+      "node"
+     ]
+    },
+    "signer": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "subject.who != node or subject.signer"
+   ]
+  },
+  "status": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "answered",
+      "not_mounted"
+     ]
+    },
+    "band": {
+     "type": "enum",
+     "values": [
+      "none",
+      "adult",
+      "minor"
+     ]
+    },
+    "unfalsifiable": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "status.kind = answered or (status.band = none and not status.unfalsifiable)",
+    "status.kind = not_mounted or status.unfalsifiable"
+   ]
+  },
+  "watchlist": {
+   "of": [
+    "group"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "answered",
+      "not_mounted"
+     ]
+    },
+    "any": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "watchlist.kind = answered or not watchlist.any"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "owner_known": "subject = ok and subject.who = owner",
+  "band_known": "status = ok and status.kind = answered and status.band != none"
+ },
+ "writes": {
+  "watchlist_enable": {
+   "family": "watchlist:{id}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "group",
+    "wid",
+    "cls",
+    "mode"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "enable_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_child_safety_enable_sheet",
+      "fact_1": "sheet_child_safety_enable_sheet__fact_1",
+      "fact_2": "sheet_child_safety_enable_sheet__fact_2",
+      "fact_3": "sheet_child_safety_enable_sheet__fact_3",
+      "note": "sheet_child_safety_enable_sheet__note",
+      "confirm": "sheet_child_safety_enable_sheet__confirm",
+      "cancel": "sheet_child_safety_enable_sheet__cancel"
+     },
+     "shows": [
+      "group",
+      "wid",
+      "cls",
+      "mode"
+     ],
+     "sent_from": "confirm",
+     "while": "group != blank and wid != blank",
+     "opened_by": [
+      {
+       "id": "enable",
+       "present": "group != blank and wid != blank and subject = ok and subject.signer",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_child_safety_enable"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "restate": {
+   "family": "age_self_declared:band:{band}:{version}",
+   "verb": "attest",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "band_ask"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "restate_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_child_safety_restate_sheet",
+      "fact_1": "sheet_child_safety_restate_sheet__fact_1",
+      "fact_2": "sheet_child_safety_restate_sheet__fact_2",
+      "fact_3": "sheet_child_safety_restate_sheet__fact_3",
+      "note": "sheet_child_safety_restate_sheet__note",
+      "confirm": "sheet_child_safety_restate_sheet__confirm",
+      "cancel": "sheet_child_safety_restate_sheet__cancel"
+     },
+     "shows": [
+      "band_ask"
+     ],
+     "sent_from": "confirm",
+     "while": "band_ask != none",
+     "opened_by": [
+      {
+       "id": "state_adult",
+       "present": "owner_known",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_child_safety_state_adult"
+       }
+      },
+      {
+       "id": "state_minor",
+       "present": "owner_known",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_child_safety_state_minor"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "drawn": [
+  {
+   "id": "honesty",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_child_safety_honesty"
+   }
+  },
+  {
+   "id": "back_row",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "window = wide",
+   "tags": {
+    "root": "card_child_safety_back_row"
+   }
+  },
+  {
+   "id": "subject",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "subject"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_child_safety_subject",
+    "idle": "state_child_safety_subject__idle",
+    "loading": "state_child_safety_subject__loading",
+    "error": "state_child_safety_subject__error",
+    "populated": "state_child_safety_subject__populated"
+   },
+   "states": {
+    "idle": "subject = idle",
+    "loading": "subject = pending",
+    "error": "subject = failed",
+    "populated": "subject = ok"
+   }
+  },
+  {
+   "id": "status",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "subject = ok",
+   "tags": {
+    "root": "state_child_safety_status",
+    "loading": "state_child_safety_status__loading",
+    "error": "state_child_safety_status__error",
+    "not_on_this_node": "state_child_safety_status__not_on_this_node",
+    "empty": "state_child_safety_status__empty",
+    "populated": "state_child_safety_status__populated"
+   },
+   "states": {
+    "loading": "status = pending",
+    "error": "status = failed",
+    "not_on_this_node": "status = ok and status.kind = not_mounted",
+    "empty": "status = ok and status.kind = answered and status.band = none",
+    "populated": "band_known"
+   }
+  },
+  {
+   "id": "unfalsifiable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "subject = ok and status = ok and status.kind = answered",
+   "tags": {
+    "root": "txt_child_safety_unfalsifiable"
+   }
+  },
+  {
+   "id": "needs_owner",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "subject"
+   },
+   "per": null,
+   "present": "subject = ok and subject.who != owner",
+   "tags": {
+    "root": "txt_child_safety_needs_owner"
+   }
+  },
+  {
+   "id": "restated",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "aout = ok",
+   "tags": {
+    "root": "txt_child_safety_restated"
+   }
+  },
+  {
+   "id": "restate_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "aout = refused",
+   "tags": {
+    "root": "txt_child_safety_restate_refused"
+   }
+  },
+  {
+   "id": "restate_unanswered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "aout = unanswered",
+   "tags": {
+    "root": "txt_child_safety_restate_unanswered"
+   }
+  },
+  {
+   "id": "group_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "group"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_child_safety_group_field"
+   }
+  },
+  {
+   "id": "id_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "wid"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_child_safety_id_field"
+   }
+  },
+  {
+   "id": "class_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "cls"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_child_safety_class_choice.csam"
+   }
+  },
+  {
+   "id": "mode_choice",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "mode"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_child_safety_mode_choice.enforce"
+   }
+  },
+  {
+   "id": "watchlist_read",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "watchlist"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_child_safety_watchlist_read",
+    "idle": "state_child_safety_watchlist_read__idle",
+    "loading": "state_child_safety_watchlist_read__loading",
+    "error": "state_child_safety_watchlist_read__error",
+    "not_on_this_node": "state_child_safety_watchlist_read__not_on_this_node",
+    "empty": "state_child_safety_watchlist_read__empty",
+    "populated": "state_child_safety_watchlist_read__populated"
+   },
+   "states": {
+    "idle": "watchlist = idle",
+    "loading": "watchlist = pending",
+    "error": "watchlist = failed",
+    "not_on_this_node": "watchlist = ok and watchlist.kind = not_mounted",
+    "empty": "watchlist = ok and watchlist.kind = answered and not watchlist.any",
+    "populated": "watchlist = ok and watchlist.kind = answered and watchlist.any"
+   }
+  },
+  {
+   "id": "read_failed_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "watchlist = failed",
+   "tags": {
+    "root": "txt_child_safety_read_failed_note"
+   }
+  },
+  {
+   "id": "enable_row",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "watchlist"
+   },
+   "per": "enable",
+   "present": "watchlist = ok and watchlist.kind = answered and watchlist.any",
+   "tags": {
+    "root": "row_child_safety_enable_row.<enable>"
+   }
+  },
+  {
+   "id": "audit_missing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "watchlist"
+   },
+   "per": null,
+   "present": "watchlist = ok and watchlist.kind = answered and watchlist.any",
+   "tags": {
+    "root": "txt_child_safety_audit_missing"
+   }
+  },
+  {
+   "id": "write_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wout = refused",
+   "tags": {
+    "root": "txt_child_safety_write_refused"
+   }
+  },
+  {
+   "id": "write_unanswered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "wout = unanswered",
+   "tags": {
+    "root": "txt_child_safety_write_unanswered"
+   }
+  },
+  {
+   "id": "error_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "error_line",
+   "tags": {
+    "root": "txt_child_safety_error_note"
+   }
+  },
+  {
+   "id": "message_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "msg_line",
+   "tags": {
+    "root": "txt_child_safety_message_note"
+   }
+  }
+ ]
+}

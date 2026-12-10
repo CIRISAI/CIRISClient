@@ -42,6 +42,8 @@ private class FakeInbox(
     var rows: List<InboxInvite> = listOf(inboxRow("p1")),
     var readError: Exception? = null,
     var answerError: NodeRefusal? = null,
+    /** The answer WAS signed (the row is gone on the node) but the reply never arrived. */
+    var lostReply: Exception? = null,
 ) : MembershipInvitesApi {
     val calls = mutableListOf<String>()
     override suspend fun myInvites(): InviteInbox {
@@ -52,6 +54,7 @@ private class FakeInbox(
         calls += "$verb $id"
         answerError?.let { throw it }
         rows = rows.filterNot { it.proposalId == id }
+        lostReply?.let { throw it }
         return InviteAnswer(state = state, proposalId = id, replyId = "r-$id", awaiting = awaiting)
     }
     override suspend fun accept(proposalId: String) = answer("accept", proposalId, "accepted", "the group's widening")
@@ -102,6 +105,30 @@ class InvitationsViewModelTest {
         assertTrue(a.accepted)
         assertEquals("the group's widening", a.awaiting, "accepted, awaiting the group: never reported as joined")
         assertTrue(assertIs<InboxRead.Loaded>(vm.inbox.value).invites.isEmpty(), "the answered row is gone after the re-read")
+    }
+
+    @Test
+    fun anAcceptWithNoAnswerIsNotARefusalAndTheInboxIsReadAgain() {
+        val api = FakeInbox(lostReply = RuntimeException("timed out"))
+        val vm = loaded(api)
+        vm.request(inboxRow("p1"), accept = true)
+        vm.confirm()
+        assertTrue(assertNotNull(vm.refusal.value).isNoAnswer(), "drawn as no answer, not as a refusal")
+        assertTrue(assertIs<InboxRead.Loaded>(vm.inbox.value).invites.isEmpty(), "re-read: Accept is no longer offered on a row that was answered")
+    }
+
+    @Test
+    fun aDeclineWithA5xxAndNoIdIsNoAnswerAndAnIdIsStillARefusal() {
+        val api = FakeInbox(answerError = NodeRefusal(null, "bad gateway", 502))
+        val vm = loaded(api)
+        vm.request(inboxRow("p1"), accept = false)
+        vm.confirm()
+        assertTrue(assertNotNull(vm.refusal.value).isNoAnswer())
+        val refused = FakeInbox(answerError = NodeRefusal("membership.not_found", "gone", 404))
+        val vm2 = loaded(refused)
+        vm2.request(inboxRow("p1"), accept = false)
+        vm2.confirm()
+        assertFalse(assertNotNull(vm2.refusal.value).isNoAnswer(), "a refusal with an id stays refused")
     }
 
     @Test
@@ -175,14 +202,32 @@ class InvitationsViewModelTest {
 
     @Test
     fun withdrawShowsOnlyOnTheViewersOwnPendingInvitation() {
-        val mine = GroupInvite(proposalId = "p", proposerKeyId = "me", state = InviteState.PENDING)
+        // An invitation names its invitee; a row that names nobody is a held change (0.6) and never withdrawable.
+        val mine = GroupInvite(proposalId = "p", inviteeKeyId = "cy", proposerKeyId = "me", state = InviteState.PENDING)
         val theirs = mine.copy(proposerKeyId = "bo")
-        assertTrue(withdrawShown(mine, "me"), "proposer == me shows Withdraw")
-        assertFalse(withdrawShown(theirs, "me"), "someone else's invitation hides it")
-        assertFalse(withdrawShown(mine.copy(state = InviteState.ACCEPTED), "me"), "an answered one cannot be withdrawn")
+        assertTrue(withdrawShown(mine, "me", ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1), "proposer == me shows Withdraw")
+        assertFalse(withdrawShown(theirs, "me", ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1), "someone else's invitation hides it")
+        assertFalse(withdrawShown(mine.copy(state = InviteState.ACCEPTED), "me", ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1), "an answered one cannot be withdrawn")
         // No key at all: every pending row, and the node refuses non-proposers by id.
-        assertTrue(withdrawShown(theirs, null))
-        assertFalse(withdrawShown(theirs.copy(state = InviteState.DECLINED), null))
+        assertTrue(withdrawShown(theirs, null, ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1))
+        assertFalse(withdrawShown(theirs.copy(state = InviteState.DECLINED), null, ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1))
+        // 0.6.0 has no withdraw verb: not on edition 2, not while the edition is unread, not once the node said so.
+        val e2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        assertFalse(withdrawShown(mine, "me", e2))
+        assertFalse(withdrawShown(mine, "me"), "an unread edition fails closed")
+        assertFalse(withdrawShown(mine, "me", ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1, withdrawGone = true), "hidden once community.invite_withdraw_not_in_0_6 was answered")
+    }
+
+    @Test
+    fun anInviteeLessPendingRowIsWithdrawableOnEdition1AndAHeldChangeOnEdition2() {
+        val bare = GroupInvite(proposalId = "p", proposerKeyId = "me", state = InviteState.PENDING)
+        val e1 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+        val e2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        assertFalse(bare.isHeldChange(e1))
+        assertTrue(withdrawShown(bare, "me", e1), "a 0.5.x pending row with no invitee keeps Withdraw for its proposer")
+        assertTrue(bare.isHeldChange(e2))
+        assertFalse(withdrawShown(bare, "me", e2), "on edition 2 it is a held change with no Withdraw")
+        assertFalse(withdrawShown(bare, null, e2))
     }
 
     @Test

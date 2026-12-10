@@ -71,10 +71,10 @@ sealed interface ContactCodeState {
      */
     data object Unreachable : ContactCodeState
 
-    /** `contact_code_error`: the route is not mounted (bare 404) — a node older than 0.5.218. */
-    data object NodeTooOld : ContactCodeState
-
-    /** `contact_code_error`: the node refused or could not answer; by id when it gave one. */
+    /**
+     * `contact_code_error`: the node refused (by id when it gave one) or did not
+     * answer. A 404 with no id is "did not answer": [reasonId] is null.
+     */
     data class Failed(val reasonId: String?, val detail: String?) : ContactCodeState
 }
 
@@ -103,6 +103,13 @@ enum class AddContactOutcome {
      * answers without one.
      */
     PENDING,
+
+    /**
+     * A 200 with `kind: node`: the code named a device and no person. The node
+     * recorded the device (it is a row in the next list), and there is no one to
+     * open a chat with, so [ContactsViewModel.justAdded] stays null (CSD-005 §3.1).
+     */
+    DEVICE_CODE,
 }
 
 /**

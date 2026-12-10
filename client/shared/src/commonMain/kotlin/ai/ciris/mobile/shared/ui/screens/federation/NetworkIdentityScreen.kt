@@ -516,14 +516,15 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = localizedString("network.identity_card.node_code_title"),
+                text = localizedString("network.identity_card.device_code_title"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(8.dp))
 
-            // The contact code on 0.6; the claim handle is not for sharing there.
+            // This device's code, for adding a device and for claiming. Never a person's
+            // contact code: that is People's "Share my code" (CSD-092).
             val code = nodeCode?.shareCode
             Row(
                 verticalAlignment = Alignment.Top,
@@ -544,7 +545,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = localizedString("network.identity_card.node_code_hint"),
+                        text = localizedString("network.identity_card.device_code_hint"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp,

@@ -1,9 +1,9 @@
 # CSD-065 — Moderation (the duty, the existence invariant, and the brake)
 
-**CSD**: CSD-065 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1 (S2/G1)
+**CSD**: CSD-065 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.0) · **Origin**: the Locked Spec, wave 1 (S2/G1)
 **Flow**: unwritten — every tag in §2.3 is real, so it can be written
 **Extended by**: CSD-108 (Steward purge). Tier 3 (Descend) is the key purge
-that exists today: a previewed selection hash, a quorum of 2, and `evict_actor`
+that exists today: a previewed selection hash, the quorum the node's catalogue states, and `evict_actor`
 for each target (moving onto `purge_rows` by actor, CIRISPersist#1046).
 CSD-108 generalises it to four selection kinds under the `takedown` duty
 conferred by the trust-root community's (`ciris-canonical`'s) authority set. It
@@ -20,7 +20,7 @@ not under Accord (CC 3.4.7.3 signer table).
 > Server 0.5.252's `build_marker` (`src/admin_ops.rs:1554-1571`) signs the
 > quarantine marker with the node's own key (`assemble_attestation_self`).
 > **Known defect:** every tier-2 quarantine/un-quarantine this card commits,
-> and every tier-3/4 rung that writes `slashing:*`, is refused on v62 until the
+> and every rung that writes a row CC 3.4.7.3 reserves to the slash holder, is refused on v62 until the
 > route takes the moderator's own composite statement. That route has no shape
 > yet: **0.6: pending (CIRISServer)**. Which other rungs (annotate, throttle,
 > descend, de-admit, refuse/accept writes) and `POST /v1/safety/moderation`
@@ -41,11 +41,71 @@ owner: CIRISClient
 
 ```yaml csd:code_gaps
 - id: node-signed-quarantine
-  card: 'tier-2 quarantine and slashing are signed by the community''s slash holder; v62 refuses a node-signed marker'
-  code: 'the client posts /v1/admin/quarantine, which server 0.5.252 signs with the node key'
+  card: 'quarantine and its release are signed by the community''s slash holder with their own statement; v62 refuses a node-signed marker'
+  code: 'the client posts /v1/admin/quarantine, which server 0.5.252 signs with the node key; the 0.5 route stays for 0.5 nodes'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AdminLadder.kt
-  open_while: '"/v1/admin/quarantine"'
+  open_until: 'dutyHolderSigned'
   blocked_on: '0.6: pending (CIRISServer), O11'
+- id: report-form-not-on-this-node
+  card: 'on a node that does not serve the report route the form says the node does not take reports'
+  code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_until: 'moderation\.report_not_on_this_node'
+  blocked_on: '0.6: pending (CIRISServer)'
+- id: flag-form-not-on-this-node
+  card: 'on a node that does not serve the flag route the form says the node does not take flags'
+  code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_until: 'moderation\.flag_not_on_this_node'
+  blocked_on: '0.6: pending (CIRISServer)'
+- id: self-key-record-null-on-0-6
+  card: 'a node that serves `null` for the caller''s key record is read as a node that did not answer, not as a device with no identity'
+  code: 'the body `null` throws in the parse, the key id stays empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'parseToJsonElement\(text\)\.jsonObject\n\s+val rec = root\["record"\]\?\.jsonObject \?: root'
+  blocked_on: '0.6: pending (CIRISServer)'
+- id: ladder-routes-from-operations
+  card: 'on edition 2 the /v1/admin/* family is 0.6: pending (CIRISServer) even where GET /v1/operations lists it; no preview or commit is sent to it'
+  code: 'the preview and the commit are posted to the route the catalogue row names, and a served catalogue is taken as the list of what the node serves'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
+  open_until: 'commit_not_on_this_node'
+  blocked_on: '0.6: pending (CIRISServer)'
+- id: ladder-not-on-this-node-undrawn
+  card: 'on a node that does not serve the ladder routes the card says so (moderation.ladder.not_on_this_node) and offers no preview'
+  code: 'a refused preview with an empty body is drawn as "The node answered with a body this app could not read."'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_until: 'moderation\.ladder\.not_on_this_node'
+  blocked_on: '0.6: pending (CIRISServer)'
+- id: admin-self-refusal-drawn-as-error
+  card: 'a node that does not serve GET /v1/admin/self draws the not-returned line (txt_ladder_delegations_not_returned)'
+  code: 'any refusal of that read becomes Unreadable and is drawn as the error line (txt_ladder_delegations_error) with the status'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
+  open_while: 'is SelfStandingOutcome\.Refused -> NodeDelegations\.Unreadable\('
+- id: ladder-sheet-before-every-rung
+  card: 'a rung that widens (quarantine, descend, de-admit, refuse writes) is confirmed on a sheet; annotate, throttle, their releases, re-admit and accept-writes are one step, as CC''s table says for the rows they land'
+  code: 'every rung, whatever it lands, goes through the one confirm sheet'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_while: 'onClick = \{ viewModel\.openConfirm\(\) \}'
+- id: refusal-block-shared-by-preview-and-commit
+  card: 'a refused preview and a refused commit are two instances with two tags'
+  code: 'both are drawn by LadderRefusalBlock under the one tag block_ladder_refusal'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_while: 'state\.previewRefusal != null -> LadderRefusalBlock\(state\.previewRefusal\)'
+- id: preview-summary-drawn-twice
+  card: 'the preview summary (block_ladder_preview, txt_ladder_preview_counts, txt_ladder_selection_hash) is drawn once'
+  code: 'the card draws it and the confirm sheet draws it again under the same tags while the sheet is open'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_while: 'LadderPreviewSummary\(preview\)\n\n            // A few of the rows'
+- id: report-errors-in-english-only
+  card: 'every line the report form draws is a localized sentence (CC 5.3.2.6 words in 29 locales)'
+  code: 'four failures of the report form are English strings written in the view model'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
+  open_while: 'No federation identity on this device yet\.'
+- id: report-refusal-reason-lost
+  card: 'a refusal of a report is drawn as a sentence for the node''s reason id'
+  code: 'fileModeration throws a plain RuntimeException carrying the status and the first 200 characters of the body, and the form shows that text after "Couldn''t file report"'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'file moderation failed: \$\{response.status\}'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -55,10 +115,10 @@ owner: CIRISClient
   roles: 'slash'
   policy: 'cosigned'
   confirm: 'true'
-# slashing:{outcome} is signed by the slash holder (CC 3.4.7.3; CC 4.5.5). The pinned
-# transitions.json says roles ['registered'], which records persist's shipped door, a
-# known divergence (C447, C458) being fixed in v62 (CIRISConstitution, 2026-11-21).
-# Cited once the manifest says slash.
+- act: 'slashing:{outcome} attest'
+  roles: 'slash'
+  policy: 'cosigned'
+  confirm: 'true'
 ```
 
 ## 1. Mission (why)
@@ -105,7 +165,7 @@ that tab. Not in Just me and not in Family: a duty is exercised over a
 `is_named_moderator(·, C, moderate)` to resolve against.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: "duty:{kind}"
     bind: {kind: moderate}
@@ -243,7 +303,409 @@ community key drops the last community's verdict the moment it is typed. The
 mission's distinction — "this community has no moderator" versus "we could not
 ask" — is expressible, and on a fail-secure invariant those two are opposites.
 `ModerationCatalogueTest` pins it; the shared `state.error` line is tagged
-`txt_moderation_error` and carries only the report form's failures.
+`txt_moderation_error` and carries the report form's failures and the Check press on a blank key ("Enter a community key_id first.").
+
+### 2.0 The screen as a function of its inputs (CSD/5)
+
+This is the screen as built, checked by `packaging/check_csd5.py`. The edition comes from
+`GET /v1/federation/conformance` (`edition` 2 is 0.6; no member is 0.5.x), never from a version
+string. The built screen does not read it, so the model has no edition input. What each part draws
+on a 0.6 node, where most of the routes behind it are not served, is in §3.1.
+
+**What each read and write is.**
+
+* `verdict`: the existence read for the community typed (`group_key`). An answer is shown only
+  for the key typed now, and editing the key drops it. A node without the route answers
+  `not_mounted`, drawn as `txt_named_moderator_not_on_this_node`.
+* `catalogue`: the ladder as the node states it (`GET /v1/operations`). A node without the route,
+  or a catalogue with no graded rows, keeps the compiled ladder and draws
+  `txt_ladder_catalogue_fallback`. `known` is false when a served op has no compiled entry, and the
+  sheet then says the limits are unavailable.
+* `delegations`: the owner's own delegation ids (`GET /v1/admin/self`), read after the catalogue and
+  kept apart from it. The two lines can be on screen together.
+* `dry_run`: the ladder preview (`POST /v1/admin/preview`), covering the whole selection. The five
+  selection fields share one text variable, so an edit to any of them drops the preview. The
+  delegation id, the reason, the community id, the quorum ids and the revoked-after date go with the
+  commit and are not in the hash.
+* `file_report` and `flag_subject` land a `moderation:{allegation_type}` row and a
+  `content_class:{class}` row. They are entered at the community and placed at its scope, so each is
+  one step.
+* Four gated writes for the rungs, one per kind: `quarantine` (quarantine and its release),
+  `descend`, `deadmit` and `refuse_writes`. Each is entered at the community and placed at the
+  federation, so each is confirmed. `judge` (annotate, throttle, throttle release and re-admit:
+  each lands only a `hard_case:admin_action:{op}` row on a 0.5 node) and `accept_writes` (it
+  withdraws the de-admission) are in the draft fence below.
+
+**One review button and one sheet, as built.** The screen has one review button
+(`btn_ladder_review`, present while a preview is held, enabled when the delegation id, the reason
+and, for some rungs, the community id are filled) and one confirm sheet for every rung. The model
+has one review act and one sheet per kind of rung, because the gate wants a sheet to send one
+write. The old tags are on the first of each (`quarantine`).
+
+**What the model leaves out, and why.**
+
+* The flag class and the flag action are two radio groups (`flag_class_$cls`, `flag_action_$act`)
+  that no guard reads and the code treats uniformly; they are left out, and the gate cannot leave
+  a Choice untracked. The duty radio group is in (`duty_$duty`).
+* The rung chips of `judge` and `accept_writes` (draft fence) are not among the gated chips.
+* The report's allegation, targets and note, the flag's subject, the community id, the quorum ids,
+  the revoked-after date, the reason and the descend acknowledgement are untracked. The review
+  button's `enabled` names the delegation id only; the code also waits for the reason, and for the
+  community id on a rung that needs one. The sheet's confirm button also waits for the
+  acknowledgement word on descend.
+* The Check press with a blank key writes "Enter a community key_id first." into the report form's
+  error line. The report and flag presses stop before any request when the device has no federation
+  identity or a field is blank, and write the error line. The model walks only the press that sends.
+* A preview that matches no rows (`txt_ladder_preview_empty`) excludes the summary in the code. A
+  preview carries no value in the model, so both are drawn together here.
+* The ladder loads when the screen opens, with no press. The gate has no "asked on open", so one act
+  (`load_ladder`) stands for it; it is a model device and not a button.
+* The back button shows on a wide window only, and the Delegation button only when the host gives
+  it a handler. The model draws both always.
+* The pending items of §2.2 and §2.5 (the proposal route, the chat-item acts, the members' lift and
+  the minor gate) are not on the screen as built.
+
+```yaml csd:inputs
+context: []
+local:
+  group_key:     {type: text}
+  selection:     {type: text}
+  delegation_id: {type: text}
+  duty:          {type: enum, values: [moderate, takedown, review]}
+  filed:         {type: bool}
+  flagged:       {type: bool}
+  failed:        {type: bool}
+  # The four kinds of rung the gate holds. Judge and accept-writes are in the draft fence below.
+  rung:          {type: enum, values: [quarantine, descend, deadmit, refuse_writes]}
+  delegation_pick: {type: enum, values: [none, picked], lives_while: "delegations = ok and delegations.kind = returned"}
+  preview_result: {type: enum, values: [none, refused, unreadable], lives_while: "dry_run = none"}
+  commit_result:  {type: enum, values: [none, committed, refused, failed], lives_while: "dry_run = taken"}
+reads:
+  verdict:
+    via: {verb: GET, path: "/v1/safety/named-moderator/{community_key_id}"}
+    of: [group_key]
+    carries:
+      kind:      {type: enum, values: [verdict, not_mounted]}
+      candidate: {type: bool}
+    where:
+      - "verdict.kind = verdict or not verdict.candidate"
+  # GET /v1/operations. `known` is false when a served op has no compiled entry (its limit text is missing).
+  catalogue:
+    via: {verb: GET, path: /v1/operations}
+    of: []
+    carries:
+      known: {type: bool}
+  # POST /v1/admin/preview asked again over the selection after a commit that got no answer (read only,
+  # src/admin_ops.rs:1317): what the selection holds now. A read here, and the preview `dry_run` stays a preview.
+  held_rows:
+    via: {verb: POST, path: /v1/admin/preview}
+    of: [selection]
+  # GET /v1/admin/self, read after the catalogue and stored apart from it.
+  delegations:
+    via: {verb: GET, path: /v1/admin/self}
+    of: []
+    carries:
+      kind: {type: enum, values: [returned, not_returned, none_usable]}
+previews:
+  dry_run:
+    via: {verb: POST, path: /v1/admin/preview}
+    covers: [selection]
+writes:
+  file_report:
+    via: {verb: POST, path: /v1/safety/moderation}
+    sends: [group_key, duty]
+    row: {family: "moderation:{allegation_type}", verb: attest, scope: community}
+    entered_at: community
+    confirm: false
+  flag_subject:
+    via: {verb: POST, path: /v1/safety/flag}
+    sends: [group_key]
+    row: {family: "content_class:{class}", verb: attest, scope: community}
+    entered_at: community
+    confirm: false
+  quarantine:
+    via: {verb: POST, path: /v1/admin/quarantine}
+    sends: [selection]
+    adds: [delegation_id]
+    previewed_by: dry_run
+    row: {family: "quarantine:{state}", verb: attest, scope: federation}
+    entered_at: community
+    confirm: true
+  descend:
+    via: {verb: POST, path: /v1/admin/descend}
+    sends: [selection]
+    adds: [delegation_id]
+    previewed_by: dry_run
+    row: {family: "slashing:{outcome}", verb: attest, scope: federation}
+    entered_at: community
+    confirm: true
+  deadmit:
+    via: {verb: POST, path: /v1/admin/deadmit}
+    sends: [selection]
+    adds: [delegation_id]
+    previewed_by: dry_run
+    row: {family: "revocation:{entity_type}:{reason}", verb: attest, scope: federation}
+    entered_at: community
+    confirm: true
+  refuse_writes:
+    via: {verb: POST, path: /v1/admin/refuse-writes}
+    sends: [selection]
+    adds: [delegation_id]
+    previewed_by: dry_run
+    row: {family: "revocation:{entity_type}:{reason}", verb: attest, scope: federation}
+    entered_at: community
+    confirm: true
+defs:
+  held: "dry_run = taken"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+instances:
+  - {id: screen, primitive: CardShell, was: screen_moderation}
+  - id: moderator
+    primitive: StateBlock
+    of: verdict
+    states:
+      idle: "verdict = idle"
+      loading: "verdict = pending"
+      error: "verdict = failed"
+      not_on_this_node: "verdict = ok and verdict.kind = not_mounted"
+      populated: "verdict = ok and verdict.kind = verdict"
+    was: {idle: txt_named_moderator_none, loading: spinner_named_moderator, error: txt_named_moderator_error, not_on_this_node: txt_named_moderator_not_on_this_node}
+  - {id: verdict_word, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.kind = verdict", was: txt_named_moderator_verdict}
+  - {id: fails_secure, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.kind = verdict", was: txt_named_moderator_fails_secure}
+  - {id: candidate, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.candidate", was: row_named_moderator_candidate}
+  - {id: community, primitive: Field, var: group_key, on_change: [{drop: [verdict]}], was: input_moderation_community}
+  - {id: allegation, primitive: Field, untracked: true, was: input_allegation_type}
+  - {id: targets, primitive: Field, untracked: true, was: input_moderation_targets}
+  - {id: note, primitive: Field, untracked: true, was: input_moderation_note}
+  - {id: duty, primitive: Choice, var: duty, was: "duty_$duty"}
+  - {id: filed_id, primitive: FieldRow, present: filed, was: txt_moderation_filed_id}
+  - {id: message, primitive: FieldRow, present: filed, was: txt_moderation_message}
+  - {id: error, primitive: FieldRow, present: failed, was: txt_moderation_error}
+  - {id: flag, primitive: CardShell, was: card_moderation_flag}
+  - {id: flag_subject, primitive: Field, untracked: true, was: input_flag_subject}
+  - {id: flag_id, primitive: FieldRow, present: flagged, was: txt_flag_id}
+  - {id: takedown_unavailable, primitive: FieldRow, was: txt_file_takedown_unavailable}
+  - {id: ladder, primitive: CardShell, was: card_enforcement_ladder}
+  - id: catalogue_line
+    primitive: StateBlock
+    of: catalogue
+    states:
+      idle: "catalogue = idle"
+      loading: "catalogue = pending"
+      error: "catalogue = failed"
+      populated: "catalogue = ok"
+    was: {error: txt_ladder_catalogue_fallback}
+  - id: held_rows_line
+    primitive: StateBlock
+    of: held_rows
+    states:
+      idle: "held_rows = idle"
+      loading: "held_rows = pending"
+      error: "held_rows = failed"
+      populated: "held_rows = ok"
+  - id: delegations_line
+    primitive: StateBlock
+    of: delegations
+    states:
+      idle: "delegations = idle"
+      loading: "delegations = pending"
+      error: "delegations = failed"
+      not_on_this_node: "delegations = ok and delegations.kind = not_returned"
+      empty: "delegations = ok and delegations.kind = none_usable"
+      populated: "delegations = ok and delegations.kind = returned"
+    was: {error: txt_ladder_delegations_error, not_on_this_node: txt_ladder_delegations_not_returned, empty: txt_ladder_delegations_none_usable}
+  - {id: delegation_chip, primitive: Choice, var: delegation_pick, present: "delegations = ok and delegations.kind = returned", was: "chip_ladder_delegation_$i"}
+  - {id: rung, primitive: Choice, var: rung, on_change: [{set: {commit_result: none}}], was: "chip_ladder_${candidate.tagStem}"}
+  - {id: scope_line, primitive: FieldRow, was: txt_ladder_scope}
+  - {id: reaches_substrate, primitive: FieldRow, was: txt_ladder_reaches_substrate}
+  - {id: irreversible_note, primitive: FieldRow, present: "rung = descend"}
+  - {id: attesting_key, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_key}
+  - {id: attesting_keys, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_keys}
+  - {id: attestation_type, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attestation_type}
+  - {id: dimension_prefix, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_dimension_prefix}
+  - {id: selection_after, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_selection_after}
+  - {id: delegation_id, primitive: Field, var: delegation_id, was: input_ladder_delegation_id}
+  - {id: reason, primitive: Field, untracked: true, was: input_ladder_reason}
+  - {id: ladder_community, primitive: Field, untracked: true, was: input_ladder_community_id}
+  - {id: quorum_ids, primitive: Field, untracked: true, was: input_ladder_quorum_ids}
+  - {id: revoked_after, primitive: Field, untracked: true, was: input_ladder_revoked_after}
+  - {id: descend_ack, primitive: Field, untracked: true, was: input_ladder_descend_ack}
+  - {id: preview_none, primitive: FieldRow, present: "dry_run = none and preview_result = none", was: txt_ladder_preview_none}
+  - {id: preview_unreadable, primitive: FieldRow, present: "preview_result = unreadable", was: txt_ladder_preview_unreadable}
+  - {id: preview_refusal, primitive: FieldRow, present: "preview_result = refused"}
+  - {id: preview_block, primitive: CardShell, present: held, was: block_ladder_preview}
+  - {id: preview_counts, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_preview_counts}
+  - {id: preview_hash, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_selection_hash}
+  - {id: preview_empty, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_preview_empty}
+  - {id: no_preview_no_commit, primitive: FieldRow, present: "dry_run = none"}
+  - {id: commit_refusal, primitive: FieldRow, present: "commit_result = refused", was: block_ladder_refusal}
+  - {id: commit_error, primitive: FieldRow, present: "commit_result = failed"}
+  - {id: result_line, primitive: FieldRow, present: "commit_result = committed", was: block_ladder_result}
+  - {id: reaches, primitive: FieldRow, present: "sheet != none", was: txt_ladder_reaches}
+  - {id: not_reached, primitive: FieldRow, present: "sheet != none", was: txt_ladder_not_reached}
+  - {id: undone, primitive: FieldRow, present: "sheet != none", was: txt_ladder_undone}
+  - {id: irreversible, primitive: FieldRow, present: "sheet = descend_sheet", was: txt_ladder_irreversible}
+  - {id: limits_unavailable, primitive: FieldRow, present: "sheet != none and catalogue = ok and not catalogue.known", was: txt_ladder_limits_unavailable}
+  - {id: scope_keys_count, primitive: FieldRow, was: txt_ladder_keys_count}
+  - id: quarantine_sheet
+    primitive: ConfirmSheet
+    was: {root: sheet_ladder_confirm, confirm: btn_ladder_commit, cancel: btn_ladder_cancel}
+    while: "held and rung = quarantine"
+    confirm:
+      - issue: quarantine
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: quarantine_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: quarantine_sheet}, {ask: held_rows}]
+  - id: descend_sheet
+    primitive: ConfirmSheet
+    while: "held and rung = descend"
+    confirm:
+      - issue: descend
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: descend_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: descend_sheet}, {ask: held_rows}]
+  - id: deadmit_sheet
+    primitive: ConfirmSheet
+    while: "held and rung = deadmit"
+    confirm:
+      - issue: deadmit
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: deadmit_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: deadmit_sheet}, {ask: held_rows}]
+  - id: refuse_writes_sheet
+    primitive: ConfirmSheet
+    while: "held and rung = refuse_writes"
+    confirm:
+      - issue: refuse_writes
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: refuse_writes_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: refuse_writes_sheet}, {ask: held_rows}]
+
+```
+
+```yaml csd:acts
+acts:
+  - {id: back, effect: [{leave: true}], was: btn_moderation_back}
+  - {id: check, effect: [{ask: verdict}], was: btn_load_named_moderator}
+  - id: file
+    effect:
+      - issue: file_report
+        on_ok: [{set: {filed: true, failed: false}}]
+        on_refused: [{set: {filed: false, failed: true}}]
+        on_fail: [{set: {filed: false, failed: true}}, {ask: verdict}]
+    was: btn_file_moderation
+  - id: flag_send
+    effect:
+      - issue: flag_subject
+        on_ok: [{set: {flagged: true, failed: false}}]
+        on_refused: [{set: {flagged: false, failed: true}}]
+        on_fail: [{set: {flagged: false, failed: true}}, {ask: verdict}]
+    was: btn_flag_subject
+  - {id: open_delegation, effect: [{leave: true}], was: btn_open_delegation}
+  - {id: load_ladder, present: "catalogue = idle and delegations = idle", effect: [{ask: catalogue}, {ask: delegations}]}
+  - id: preview
+    effect:
+      - set: {preview_result: none}
+      - call: dry_run
+        on_ok: [{set: {preview_result: none}}]
+        on_refused: [{set: {preview_result: refused}}]
+        on_fail: [{set: {preview_result: unreadable}}]
+    was: btn_ladder_preview
+  - id: review_quarantine
+    present: "held and rung = quarantine"
+    enabled: "delegation_id != blank"
+    reason: moderation.ladder.commit_blocked
+    effect: [{open: quarantine_sheet}]
+    was: btn_ladder_review
+  - id: review_descend
+    present: "held and rung = descend"
+    enabled: "delegation_id != blank"
+    reason: moderation.ladder.commit_blocked
+    effect: [{open: descend_sheet}]
+  - id: review_deadmit
+    present: "held and rung = deadmit"
+    enabled: "delegation_id != blank"
+    reason: moderation.ladder.commit_blocked
+    effect: [{open: deadmit_sheet}]
+  - id: review_refuse_writes
+    present: "held and rung = refuse_writes"
+    enabled: "delegation_id != blank"
+    reason: moderation.ladder.commit_blocked
+    effect: [{open: refuse_writes_sheet}]
+
+```
+
+**Independent parts.** The verdict, the report and flag forms, and the ladder share no state:
+the ladder on one side and, on the other, the verdict and the two forms, which share the community
+text `group_key` (the verdict's field edits it and both forms send it) and so are one part. The
+gate explores each part on its own and holds every law in each; the budget applies to the largest.
+
+```yaml csd:parts
+crossings: []
+parts:
+  report:
+    inputs: [group_key, verdict, duty, filed, flagged, failed, file_report, flag_subject]
+    instances: [
+      moderator, verdict_word, fails_secure, candidate, community, check, screen, back, open_delegation,
+      takedown_unavailable, duty, filed_id, message, error, flag, flag_subject, flag_id, allegation, targets, note, file, flag_send]
+  ladder:
+    inputs: [selection, delegation_id, rung, delegation_pick, preview_result, commit_result, catalogue, delegations, held_rows, dry_run,
+      quarantine, descend, deadmit, refuse_writes, sheet]
+    instances: [
+      ladder, held_rows_line, catalogue_line, delegations_line, delegation_chip, rung, scope_line, reaches_substrate,
+      irreversible_note, attesting_key, attesting_keys, attestation_type, dimension_prefix, selection_after,
+      delegation_id, reason, ladder_community, quorum_ids, revoked_after, descend_ack, preview_none,
+      preview_unreadable, preview_refusal, preview_block, preview_counts, preview_hash, preview_empty,
+      no_preview_no_commit, commit_refusal, commit_error, result_line, reaches, not_reached, undone,
+      irreversible, limits_unavailable, scope_keys_count, quarantine_sheet, descend_sheet, deadmit_sheet,
+      refuse_writes_sheet, load_ladder, preview, review_quarantine, review_descend, review_deadmit,
+      review_refuse_writes]
+```
+
+**Draft, not gated: the two rungs whose sheet CC's table does not ask for.** This fence is not
+a `csd:` block, so `check_csd5.py` does not read it. The pinned cells say the rows `judge`
+(annotate, throttle, throttle release, re-admit) and `accept_writes` land need no confirm, and
+the screen puts its one sheet in front of both, so the gate would refuse the model as built
+(L6). The screen's behaviour is not changed to pass: the gap `ladder-sheet-before-every-rung`
+holds the difference, and the question for CIRISConstitution is what the `hard_case:{kind}` row's
+scope is (the source does not state it), because that decides whether `judge` confirms. It moves
+into the gated blocks when the code takes the CC-cell confirms, or when CC's cell for the rows
+says confirm.
+
+```yaml csd5-draft
+local:
+  # rung gains two values: judge, accept_writes
+writes:
+  # annotate, throttle, throttle release, re-admit: each lands a hard_case:admin_action:{op} row on 0.5
+  # (src/admin_ops.rs:1372-1450, 2274-2297). Scope not stated in the source; self is the node's own ledger.
+  judge:         {sends: [selection], adds: [delegation_id], previewed_by: dry_run, row: {family: "hard_case:{kind}", verb: attest, scope: self}, entered_at: community, confirm: false}
+  # withdraws the de-admission rows (src/admin_ops.rs:2554-2575, 2941).
+  accept_writes: {sends: [selection], adds: [delegation_id], previewed_by: dry_run, row: {family: "revocation:{entity_type}:{reason}", verb: withdraw, scope: federation}, entered_at: community, confirm: false}
+acts:
+  - {id: review_judge, present: "held and rung = judge", enabled: "delegation_id != blank", reason: moderation.ladder.commit_blocked, effect: [{open: judge_sheet}]}
+  - {id: review_accept_writes, present: "held and rung = accept_writes", enabled: "delegation_id != blank", reason: moderation.ladder.commit_blocked, effect: [{open: accept_writes_sheet}]}
+view:
+  - id: judge_sheet
+    primitive: ConfirmSheet
+    while: "held and rung = judge"
+    confirm:
+      - issue: judge
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: judge_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: judge_sheet}, {ask: held_rows}]
+  - id: accept_writes_sheet
+    primitive: ConfirmSheet
+    while: "held and rung = accept_writes"
+    confirm:
+      - issue: accept_writes
+        on_ok: [{set: {commit_result: committed}}]
+        on_refused: [{set: {commit_result: refused}}, {open: accept_writes_sheet}]
+        on_fail: [{set: {commit_result: failed}}, {open: accept_writes_sheet}, {ask: held_rows}]
+```
 
 ### 2.1 What is on this screen that CC does not put here
 
@@ -304,6 +766,8 @@ What the sheet does while the route does not exist
 
 ### 2.3 The tags G1 needs, and why each one
 
+On a 0.6 node most routes behind these tags are not served (§3.1: **0.6: pending (CIRISServer)**), and §3.1 says what each part draws there today.
+
 G1 is "moderation exposure contract: test tags before any brake UI ships". This
 is that list. Every row is a value the screen renders, and **every tag is
 real**. The `why` column is why a flow cannot go without it.
@@ -330,6 +794,8 @@ real**. The `why` column is why a flow cannot go without it.
 **What is not offered at 0.5.245.** No room window, 2/3 threshold, expected-active base or 48-hour fallback is enforced until persist v62 (CIRISPersist#1173; whether #1173 landed in v62.0 is OPEN: persist, not yet re-verified), so no surface may promise one: the bundle's "The 48-hour community window is open" stays unshown. `POST /v1/safety/reports` and `POST /v1/safety/moderation` are not offered for a room, and `POST /v1/safety/flag` only to a founder or a delegated holder once persist 61.0.2 narrows the duty reads (#1195).
 
 ### 2.4 Flags, and moderation from an item's menu
+
+Everything this section describes is the 0.5.x contract. On a 0.6 node the flag, clear, rule and reconsider routes, `POST /v1/safety/flag` and `POST /v1/safety/moderation` are **0.6: pending (CIRISServer)** (§3.1).
 
 **The Flag card** (`POST /v1/safety/flag`, CC 4.5.13): a moderator records that
 a subject key's content was `reported` or is an `infohazard` in this community,
@@ -480,7 +946,7 @@ are read from the node and never typed here. When a surface is built:
 
 ## 3. Contracts (who)
 
-Verified against ciris-server 0.5.217, route literals in `src/`.
+Verified against ciris-server 0.5.217, route literals in `src/`. The table is the 0.5.x contract; §3.1 says what a 0.6 node (edition 2) serves of it.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
@@ -492,7 +958,7 @@ Verified against ciris-server 0.5.217, route literals in `src/`.
 | tier 1 — release | `POST /v1/admin/un-throttle` | `src/admin_ops.rs:4266` | **live** — `AdminLadder.kt:490` |
 | tier 2 — quarantine | `POST /v1/admin/quarantine` | `src/admin_ops.rs:4268` | **live** — `AdminLadder.kt:498`. **Refused on v62:** the node signs the marker (0.5.252 `build_marker`, `:1554-1571`); a moderator-signed route is 0.6: pending (CIRISServer, O11) |
 | tier 2 — release | `POST /v1/admin/un-quarantine` | `src/admin_ops.rs:4272` | **live** — `AdminLadder.kt:506`. **Refused on v62**, as quarantine |
-| tier 3 — descend | `POST /v1/admin/descend` | `src/admin_ops.rs:4275` | **live** — `AdminLadder.kt:515`; quorum as served by `GET /v1/operations` (2 on 0.5.217), no inverse. On v62 the count is the community's own rule, never a literal 2: **OPEN — CIRISServer**. Its payload leg calls `Engine::evict_actor` per target today. **Moving onto `purge_rows` by actor** (CIRISPersist#1046, answer 5; v54.1.0), with `evict_actor` still the bytes-plane primitive underneath. The route, its community `slash` authority and this rung are unchanged. The generic, trust-root form of the same door is CSD-108 |
+| tier 3 — descend | `POST /v1/admin/descend` | `src/admin_ops.rs:4275` | **live** — `AdminLadder.kt:515`; quorum as served by `GET /v1/operations`, no inverse. On v62 the count is the community's own rule, never a literal 2: **OPEN — CIRISServer**. Its payload leg calls `Engine::evict_actor` per target today. **Moving onto `purge_rows` by actor** (CIRISPersist#1046, answer 5; v54.1.0), with `evict_actor` still the bytes-plane primitive underneath. The route, its community `slash` authority and this rung are unchanged. The generic, trust-root form of the same door is CSD-108 |
 | tier 4 — de-admit | `POST /v1/admin/deadmit` | `src/admin_ops.rs:4276` | **live** — `AdminLadder.kt:525` |
 | tier 4 — re-admit | `POST /v1/admin/re-admit` | `src/admin_ops.rs:4277` | **live** — `AdminLadder.kt:533` |
 | tier 4 — refuse writes | `POST /v1/admin/refuse-writes` | `src/admin_ops.rs:4280` | **live** — `AdminLadder.kt:541` |
@@ -502,6 +968,7 @@ Verified against ciris-server 0.5.217, route literals in `src/`.
 | **the owner's usable delegation ids** | `GET /v1/admin/self` → `owner_delegations[]` | CIRISServer `src/admin_ops.rs:3348` (read), `owner_serve_delegations` `:3470-3526`, on `integ/0.5.218` (CIRISServer#676) | **live in 0.5.218, read.** `OwnerDelegationDto` (`models/selfreader/SelfAndReaderOps.kt`); the picker is `chip_ladder_delegation_{i}`. **On 0.5.218 every returned row carries `infra:serve`** (`REQUIRED_SCOPE_SELF_DIRECTED`, `:286`): that is the tier S/R scope, and tiers 0–4 require the NAMED row to carry `review`/`moderate`/`slash` itself (`resolve_authority` `:1039`, `authority_scope_absent`). So on this ladder the node's list will, today, carry nothing usable, and the card says exactly that (`txt_ladder_delegations_none_usable`: "returned N delegation(s) carrying infra:serve; none carries slash") rather than offering an id the node would refuse. A node before 0.5.218 returns no field (`txt_ladder_delegations_not_returned`). Upstream ask, not yet filed: return the owner's `review`/`moderate`/`slash` rows too, or let an owner session resolve the delegation (CIRISServer#676 option 2) |
 | the caller's key | `GET /v1/federation/self-key-record` | CIRISServer | live — `SafetyViewModel.probeIdentityAndStatus`; the `signer_key_id` on the report |
 | the caller's protective posture | `GET /v1/safety/status/{key_id}` | CIRISServer `src/safety/age.rs` | live — read on open; rendered by CSD-066 |
+| the owner's own stated band, when the aggregate read fails | `GET /v1/self/age` | CIRISServer `src/self_age.rs` | live from 0.6.4 — read on open through the shared safety view model; rendered by CSD-066 |
 | whose posture | `GET /v1/setup/owned-nodes` (`owner`) | CIRISServer | live — the same probe: the posture's subject is the owner's fed-ID, not the node key (CSD-066 §3). The node key stays this card's `signer_key_id` today. **On v62 the node key must not be the signer of a `quarantine:*`, `slashing:*` or `moderation:*` row**, and an act is valid only when the signer holds the duty at the row's instant (CC 3.4.7.3 "The rule"); a delegation id the node holds for its owner does not make the node the signer |
 | the proposer's age band (§2.2's minor gate) | `GET /v1/safety/age-assurance/{key_id}` | CIRISServer `src/safety/age.rs` | live — read by `ModerationViewModel` before a proposal; that view model is mounted on Interact, so the route checker files it under CSD-091's screen, not this one |
 
@@ -526,6 +993,33 @@ answers `{attestation_id, duty}` (`src/safety/moderation.rs:413`), no envelope,
 so `txt_moderation_filed_id` is a line, not a hamburger (CSD-006 §1: a row
 without the five facts is furniture). The ask is the envelope on the
 response; without it the card does not pretend.
+
+### 3.1 On a 0.6 node (edition 2)
+
+Verified against the 0.6 candidate source (`CIRISServer` `eb88049b`) and the server owner's
+answers of 2026-12-04. The client picks by `edition` on `GET /v1/federation/conformance`; the
+built screen does not read it yet. The last column is what the screen draws today on such a node.
+
+| route | 0.6 | what the screen draws today |
+|---|---|---|
+| `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
+| `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gaps `self-key-record-null-on-0-6`, `report-form-not-on-this-node`, `flag-form-not-on-this-node`) |
+| `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
+| `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | the preview gets a 404 with no body and draws "The node answered with a body this app could not read." (`block_ladder_refusal`); no preview is held, so no review button and no commit (gaps `ladder-not-on-this-node-undrawn`, `ladder-routes-from-operations`) |
+| `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
+| `POST /v1/chat/{room}/items/{id}/{flag, clear, rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
+| `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | the node's rungs, with no fallback line, each looking committable. The target is that a rung is offered only where its route answers (gap `ladder-routes-from-operations`) |
+| `GET /v1/vocabulary` | **served, same shape**: `delegation_scope.{all, infra, agency, moderation}` (`src/vocabulary_surface.rs`) | the duty scopes a delegation may carry |
+| `GET /v1/communities/{community_id}` | **served**: a room carries `duty_holders`, a map from a duty to the key ids that hold it | not drawn on this screen |
+| `GET /v1/chat/{community_id}/messages` | **served**: each message carries `author_duties`, the duties its author holds in the room | not drawn on this screen |
+
+No 0.6 route is the moderation path for these acts. `POST /v1/accord/rows` takes an accord
+statement and nothing else, so a moderation row does not go through it. The v62 refusal of a
+node-signed `quarantine:*` marker still stands; the route that takes the duty holder's own
+statement is **0.6: pending (CIRISServer)**, whatever the catalogue lists. No refusal reason id is
+listed for a 0.6 route because none of the served routes above answers a refusal this screen
+draws.
+
 
 ## 4. Flow (how)
 

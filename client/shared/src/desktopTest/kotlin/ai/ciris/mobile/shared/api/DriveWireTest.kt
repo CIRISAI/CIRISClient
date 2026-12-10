@@ -70,6 +70,44 @@ class DriveWireTest {
         }
     }
 
+    // csd-case: CSD-008 edit=done
+    // csd-case: CSD-008 delete=done
+    // csd-case: CSD-007 meta=ok
+    @Test
+    fun aNotesEditAndDeleteAndAFilesDetailsGoToTheNodeByTheRowsId() {
+        // CSD-008 §3, CSD-007 §3.2: PUT and DELETE /v1/notes/{id}, GET /v1/files/{id}/meta, all at the NODE.
+        val agent = Recorder(emptyMap(), 404 to """{"detail":"Not Found"}""")
+        val node = Recorder(
+            mapOf(
+                "/v1/notes/note 1" to (200 to """{"attestation_id":"note-2","community_id":"room-self"}"""),
+                "/v1/files/att-1/meta" to (200 to """{"attestation_id":"att-1","community_id":"room-self","author":"urn:p","name":"a.txt","format":"text/plain","size":5,"sha256":"2cf2","digest":"sha256:00","status":"live","unopened_reason":null,"asserted_at":"2026-12-02T00:00:00Z"}"""),
+                "/v1/notes/note-x" to (403 to """{"error":"Only the person who wrote a note can edit it.","reason_id":"notes.not_yours"}"""),
+            ),
+            404 to "",
+        )
+        try {
+            val drive = ClientDrive(CIRISApiClient(agent.url)) { node.url }
+            runBlocking {
+                drive.editNote("note 1", "new words")
+                drive.deleteNote("note 1")
+                val d = drive.readFileMeta("att-1")
+                assertEquals(5L, d.size)
+                assertEquals("live", d.status)
+                // A refusal is carried by its id; a status with no id is not one.
+                assertEquals("notes.not_yours", assertFailsWith<NodeRefusal> { drive.editNote("note-x", "x") }.reasonId)
+                assertEquals(null, assertFailsWith<NodeRefusal> { drive.deleteNote("note-gone") }.reasonId)
+                assertEquals(null, assertFailsWith<NodeRefusal> { drive.readFileMeta("att-gone") }.reasonId)
+            }
+            assertTrue(node.seen.contains("PUT /v1/notes/note%201"), node.seen.toString())
+            assertTrue(node.seen.contains("DELETE /v1/notes/note%201"), node.seen.toString())
+            assertTrue(node.seen.contains("GET /v1/files/att-1/meta"), node.seen.toString())
+            assertTrue(agent.seen.isEmpty(), "a notes or details call reached the api base: ${agent.seen}")
+        } finally {
+            agent.server.stop(0)
+            node.server.stop(0)
+        }
+    }
+
     @Test
     fun custodyGoesToTheNodeWithTheCohortAndRoomAndABare404IsNotAnId() {
         // CSD-107: the per-file query every drive route takes, at the NODE; a
@@ -82,7 +120,7 @@ class DriveWireTest {
         try {
             val drive = ClientDrive(CIRISApiClient(agent.url)) { node.url }
             runBlocking {
-                val c = drive.readCustody("att-1", "family", "fam 1")
+                val c = (drive.readCustody("att-1", "family", "fam 1") as ai.ciris.mobile.shared.models.drive.CustodyAnswer.V5).custody
                 assertEquals(2, c.devicesTotal)
                 assertEquals(false, c.receiptsSupported)
                 drive.readCustody("att-1", "self", null)
@@ -153,6 +191,34 @@ class DriveWireTest {
     }
 
     @Test
+    fun v62CustodyIsReadWithNoQueryAndAnEmptyFourOhFourIsNotServedWhileABodyIsARefusal() {
+        val node = Recorder(
+            mapOf(
+                "/v1/files/att-1/custody" to (200 to """{"attestation_id":"att-1","sha256":"s","size":3,"devices":[{"device_key_id":"D1","state":"none","reported":"none","at":"2026-12-01T10:00:00Z","live":true},{"device_key_id":"D2","state":"stale","live":false}],"copies_here":0,"receipts_consulted":false}"""),
+                "/v1/files/att-3/custody" to (404 to """{"error":"files.not_found","detail":"row is not a file"}"""),
+            ),
+            404 to "",
+        )
+        try {
+            val drive = ClientDrive(CIRISApiClient(node.url), { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 }, { node.url })
+            runBlocking {
+                val answer = drive.readCustody("att-1", "self", null)
+                val v62 = (answer as ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62).custody
+                assertEquals(2, v62.devices.size)
+                assertEquals(0, v62.copiesHere)
+                assertEquals("none", v62.devices[0].state)
+                val bare = assertFailsWith<NodeRefusal> { drive.readCustody("att-2", "self", null) }
+                assertEquals(404 to null, bare.statusCode to bare.reasonId, "an empty 404 is 'not served'")
+                val named = assertFailsWith<NodeRefusal> { drive.readCustody("att-3", "self", null) }
+                assertEquals(404 to "files.not_found", named.statusCode to named.reasonId, "a 404 with a body is a refusal")
+            }
+            assertTrue(node.seen.all { it.endsWith("/custody") }, "0.6 sends no query: ${node.seen}")
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    @Test
     fun everyCohortIsAskedInItsOwnRoomOnBothServerVersions() {
         for (version in listOf("0.5.217", "0.5.218")) {
             val node = ContractNode(version)
@@ -164,7 +230,7 @@ class DriveWireTest {
                     assertEquals("att-f", drive.readFile("att-f", "family", "fam 1").attestationId)
                     assertEquals("att-c", drive.readFile("att-c", "community", "room-9").attestationId)
                     if (version == "0.5.218") {
-                        assertEquals(1, drive.readCustody("att-f", "family", "fam 1").devicesTotal)
+                        assertEquals(1, (drive.readCustody("att-f", "family", "fam 1") as ai.ciris.mobile.shared.models.drive.CustodyAnswer.V5).custody.devicesTotal)
                     } else {
                         val old = assertFailsWith<NodeRefusal> { drive.readCustody("att-f", "family", "fam 1") }
                         assertEquals(404 to null, old.statusCode to old.reasonId, "0.5.217 has no custody route: a bare 404")

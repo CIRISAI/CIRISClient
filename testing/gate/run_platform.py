@@ -405,6 +405,7 @@ def flows(drv: TestAutomationServer, rep: Report, specs, args, platform) -> None
     walk's reason under their own names.
     """
     from testing.gate import run_flows
+    from testing.gate import setup_outcomes
     from testing.gate.session_fixture import SessionUnavailable
 
     if not all(s.ok for s in rep.steps):
@@ -425,6 +426,12 @@ def flows(drv: TestAutomationServer, rep: Report, specs, args, platform) -> None
         llm = getattr(args, "llm", None)
         why = llm.scrub(str(e)) if llm is not None else str(e)
         rep.add("flows", False, f"no session to run them in: {why}")
+        return
+    except setup_outcomes.SetupOutcomeError as e:
+        # Setup reached its last screen with a step that did not work. That is
+        # a red LEG WITH A REPORT, never a traceback: the first 0.6 dry run died
+        # here with no board line, no report and no gallery tile.
+        rep.add("flows", False, f"setup did not do what it showed: {e}")
         return
     rep.flows = [asdict(o) for o in outcomes]
     rep.add("flows", run_flows.leg_ok(outcomes), run_flows.summary(outcomes))
@@ -448,7 +455,17 @@ def call_video(drv: TestAutomationServer, rep: Report, args) -> None:
         return
     from testing.gate import call_video as cv  # noqa: PLC0415
     leg = args.report.stem if args.report else args.platform
-    for c in cv.run(drv, args, leg):
+    from testing.gate import setup_outcomes  # noqa: PLC0415
+    from testing.gate.session_fixture import SessionUnavailable  # noqa: PLC0415
+    try:
+        checks = cv.run(drv, args, leg)
+    except (SessionUnavailable, setup_outcomes.SetupOutcomeError) as e:
+        # The peer's setup is this leg's setup run a second time. When it does
+        # not finish, that is a red line ON A BOARD THAT STILL PRINTS: the first
+        # 0.6 dry run lost every flow result to this traceback.
+        rep.add("call-video", False, f"the peer client's setup did not finish: {e}")
+        return
+    for c in checks:
         rep.add(f"call-video:{c.name}", c.ok, f"[{c.status.upper()}] {c.detail}")
 
 

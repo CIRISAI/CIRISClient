@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -173,6 +174,8 @@ sealed class NodeDelegations {
  */
 class AdminLadderViewModel(
     private val apiClient: CIRISApiClient,
+    /** The two admin calls a commit and its re-read make. The real client's by default; a fake in tests. */
+    private val ladder: AdminLadderApi = ClientAdminLadderApi(apiClient),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AdminLadderState())
@@ -388,7 +391,7 @@ class AdminLadderViewModel(
         )
         viewModelScope.launch {
             try {
-                when (val outcome = apiClient.adminPreview(selection)) {
+                when (val outcome = ladder.preview(selection)) {
                     is AdminPreviewOutcome.Ok -> {
                         PlatformLogger.i(
                             TAG,
@@ -458,7 +461,7 @@ class AdminLadderViewModel(
         )
         viewModelScope.launch {
             try {
-                when (val outcome = apiClient.adminLadderCommit(op, request)) {
+                when (val outcome = ladder.commit(op, request)) {
                     is AdminOpOutcome.Ok -> {
                         PlatformLogger.w(
                             TAG,
@@ -472,7 +475,11 @@ class AdminLadderViewModel(
                             result = outcome.response,
                         )
                     }
-                    is AdminOpOutcome.Refused -> {
+                    is AdminOpOutcome.Refused -> if (outcome.refusal.refusal == UNPARSABLE_RESPONSE) {
+                        // A body the node did not author (a proxy's 502, an empty 500): no answer.
+                        PlatformLogger.w(TAG, "commit got no readable answer (${outcome.status})")
+                        noAnswerAfterCommit(selection, "HTTP ${outcome.status}")
+                    } else {
                         PlatformLogger.w(
                             TAG,
                             "commit refused ${outcome.status}: ${outcome.refusal.refusal}",
@@ -490,13 +497,37 @@ class AdminLadderViewModel(
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "commit failed: ${e.message}")
-                _state.value = _state.value.copy(
-                    committing = false,
-                    commitError = e.message ?: e::class.simpleName ?: "unknown",
-                )
+                noAnswerAfterCommit(selection, e.message ?: e::class.simpleName ?: "unknown")
             }
+        }
+    }
+
+    /**
+     * A commit that got no answer (a timeout, a 5xx, a dropped connection) is NOT known to have
+     * failed: it may have landed. The sheet stays open and says so, then the node is asked again
+     * what the same selection holds (`POST /v1/admin/preview`, read only), so what the person sees
+     * is the node's answer and not a guess. The old preview and hash stay until that read answers;
+     * a retry with the old hash is refused by the node if the commit did land.
+     */
+    private suspend fun noAnswerAfterCommit(selection: AdminSelectionDto, detail: String) {
+        _state.value = _state.value.copy(committing = false, commitError = detail)
+        try {
+            when (val outcome = ladder.preview(selection)) {
+                is AdminPreviewOutcome.Ok -> _state.value = _state.value.copy(
+                    preview = outcome.preview,
+                    previewedSelection = selection,
+                )
+                is AdminPreviewOutcome.Refused -> _state.value = _state.value.copy(previewRefusal = outcome.refusal)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The re-read got no answer either; the no-answer line above is all there is to say.
+            PlatformLogger.e(TAG, "re-read after a no-answer commit failed: ${e.message}")
         }
     }
 
@@ -517,4 +548,20 @@ class AdminLadderViewModel(
             confirmOpen = false,
         )
     }
+}
+
+/** The refusal token `CIRISApiClient.parseAdminRefusal` gives a body the node did not author. */
+private const val UNPARSABLE_RESPONSE = "unparsable_response"
+
+/** The two ladder calls whose answer can fail to arrive: the blast-radius read and the commit. */
+interface AdminLadderApi {
+    suspend fun preview(selection: AdminSelectionDto): AdminPreviewOutcome
+    suspend fun commit(op: LadderRung, request: AdminLadderCommitRequest): AdminOpOutcome
+}
+
+/** [AdminLadderApi] over the real client. */
+class ClientAdminLadderApi(private val client: CIRISApiClient) : AdminLadderApi {
+    override suspend fun preview(selection: AdminSelectionDto): AdminPreviewOutcome = client.adminPreview(selection)
+    override suspend fun commit(op: LadderRung, request: AdminLadderCommitRequest): AdminOpOutcome =
+        client.adminLadderCommit(op, request)
 }

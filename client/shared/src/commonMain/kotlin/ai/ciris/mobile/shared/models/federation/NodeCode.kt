@@ -39,7 +39,12 @@ data class NodeCodeShareResponse(
     @SerialName("contact_code_unavailable")
     val contactCodeUnavailable: String? = null,
 ) {
-    /** The code to hand someone who wants to add this node as a contact. */
+    /**
+     * This NODE's code: for adding this device to a person's own devices and for
+     * claiming it. It names a node and no person, so it is never a contact code:
+     * added on People it answers `kind: node` and there is no one to chat with
+     * (CSD-005 §3.1). A person's code is `GET /v1/self/contact-code` only (CSD-092).
+     */
     val shareCode: String get() = contactCode?.takeIf { it.isNotBlank() } ?: code
 }
 
@@ -108,11 +113,13 @@ fun ownedAgents(nodes: List<OwnedNodeDto>): List<Pair<OwnedNodeDto, OwnedAgentKi
     return sure + maybe
 }
 
-/** My devices: every owned node [ownedAgents] does not claim, so each release sits on one card. */
-fun ownedDevices(nodes: List<OwnedNodeDto>): List<OwnedNodeDto> {
-    val agents = ownedAgents(nodes).map { it.first.keyId }.toSet()
-    return nodes.filter { it.keyId !in agents }
-}
+/**
+ * My devices: every owned node that is not KNOWN to run an agent. A node that only MAY run one (`agents` unknown,
+ * not on the roster) is listed here too, because a device just added by add-device looks exactly like that until
+ * the node says otherwise (CSD-133); it also stays on the Agents list, so one release can be reached from either.
+ */
+fun ownedDevices(nodes: List<OwnedNodeDto>): List<OwnedNodeDto> =
+    nodes.filter { it.agents.isNullOrEmpty() }
 
 /**
  * Response body for ``POST /v1/system/peers/add-from-code``.

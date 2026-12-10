@@ -248,7 +248,7 @@ class ModerationCatalogueTest {
     fun the_duty_menu_offers_every_served_duty_and_the_accord_cannot_tick_the_walled_ones() = withNode(
         serving(mapOf("/v1/vocabulary" to (200 to vocabulary), "/v1/operations" to (200 to catalogue))),
     ) { client ->
-        val vm = DutyConferralViewModel(client).also { made += it }
+        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
         vm.loadCatalogues()
         assertEquals(CatalogueSource.Node, vm.dutySource.value)
         assertEquals(DutyConferralViewModel.ALL_DUTIES + listOf("license", "grant"), vm.dutyMenu.value)
@@ -267,7 +267,7 @@ class ModerationCatalogueTest {
     fun a_node_without_the_vocabulary_keeps_the_compiled_menu_and_says_so() = withNode(
         serving(fallback = 404 to "{}"),
     ) { client ->
-        val vm = DutyConferralViewModel(client).also { made += it }
+        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
         vm.loadCatalogues()
         assertIs<CatalogueSource.NotOnThisNode>(vm.dutySource.value)
         assertEquals(DutyConferralViewModel.ALL_DUTIES, vm.dutyMenu.value)
@@ -277,7 +277,7 @@ class ModerationCatalogueTest {
 
     @Test
     fun a_failed_vocabulary_read_is_not_an_empty_menu() = withNode(serving()) { client ->
-        val vm = DutyConferralViewModel(client).also { made += it }
+        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
         vm.loadCatalogues()
         assertIs<CatalogueSource.Unreadable>(vm.dutySource.value)
         assertEquals(DutyConferralViewModel.ALL_DUTIES, vm.dutyMenu.value)
@@ -287,7 +287,7 @@ class ModerationCatalogueTest {
     fun no_accord_family_is_empty_not_error() = withNode(
         serving(mapOf("/v1/accord/family" to (404 to "{}")), fallback = 404 to "{}"),
     ) { client ->
-        val vm = DutyConferralViewModel(client).also { made += it }
+        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
         vm.load()
         awaitThat("family read") { vm.sourceAbsent.value || vm.sourceError.value != null }
         assertTrue(vm.sourceAbsent.value)

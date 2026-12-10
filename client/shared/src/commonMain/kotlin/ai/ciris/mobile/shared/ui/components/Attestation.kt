@@ -179,6 +179,8 @@ data class Attestation(
      * supersede on v62, `AccordEditionGate`). Checked before anything else.
      */
     val withheldOps: Set<AttOp> = emptySet(),
+    /** Ops the menu does not draw at all: the route behind them is retired on this node's edition (chat history on 0.6). */
+    val hiddenOps: Set<AttOp> = emptySet(),
 )
 
 /** Resolved per-kind colors (the generalization of the old `invocationStyle`). */
@@ -324,7 +326,7 @@ fun AttestationHamburger(
     extraOps: List<ExtraOp> = emptyList(),
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        AttOp.values().forEach { op ->
+        AttOp.values().filter { it !in att.hiddenOps }.forEach { op ->
             val enabled = op.enabledFor(att, viewer)
             val tint = if (op.destructive()) MaterialTheme.colorScheme.error else Color.Unspecified
             val whyDisabled = if (enabled) null else op.disabledReasonKey(att)
@@ -485,10 +487,10 @@ private fun buildProvenance(att: Attestation): String {
     // attributed to the machine that carried it.
     val author = att.authorKeyId?.takeIf { it.isNotBlank() }
     if (author != null && author != att.attesterKeyId) {
-        parts += localizedString("mobile.accord_written_by", "who", author)
+        parts += localizedString("mobile.accord_written_by", "who", ai.ciris.mobile.shared.ceg.personName(author))
     }
     att.attesterKeyId?.takeIf { it.isNotBlank() }?.let {
-        parts += localizedString("mobile.accord_attested_by", "who", it)
+        parts += localizedString("mobile.accord_attested_by", "who", ai.ciris.mobile.shared.ceg.personName(it))
     }
     att.timestamp?.takeIf { it.isNotBlank() }?.let { parts += it }
     if (att.arrivedViaGossip) parts += localizedString("mobile.accord_gossip")

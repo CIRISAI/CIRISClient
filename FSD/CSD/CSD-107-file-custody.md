@@ -1,6 +1,6 @@
 # CSD-107 — Where is this file (file custody, one card from every file surface)
 
-**CSD**: CSD-107 · **Standard**: CSD/3 (`CSD.md`) + the CSD/4 `topology:` block (`FSD/CSD4_EVALUATION.md`; CIRISServer `FSD/TOPOLOGY.md`) · **Origin**: CIRISServer#704 — "every file a person can open shows which of their devices it is on"
+**CSD**: CSD-107 · **Standard**: CSD/3 (`CSD.md`) + the CSD/4 `topology:` block (`FSD/CSD4_EVALUATION.md`; CIRISServer `FSD/TOPOLOGY.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer#704 — "every file a person can open shows which of their devices it is on"
 **Pairs with**: CSD-007 (Files — the drive, and a chat room's files panel), CSD-008 (Notes to self), CSD-091 (a file in chat, and the room's files). Each of those surfaces reaches THIS card from its row's hamburger; none builds its own.
 **Flow**: `testing/flows/drafts/csd-107-file-custody.yaml` (floor `unreleased`)
 **Card**: built — `ui/screens/files/FileCustodySheet.kt` (the card, `CustodyTags`), `viewmodels/FileCustodyViewModel.kt` (the states), `models/drive/Custody.kt` (the provisional wire and every rendering decision as a pure function), `FileCustodyTest` / `FileCustodyViewModelTest` / `DriveWireTest`
@@ -8,6 +8,7 @@
 
 ```yaml csd:stage
 stage: building
+day_one: true
 owner: CIRISClient
 ```
 
@@ -75,7 +76,7 @@ appears with the first file row, at no further client change. The uniform
 appended after it.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: x_private:custody_summary
     use: display-only
@@ -131,8 +132,8 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["custody.receipt_is_delivery_not_holding"]
-    renders: "one footnote per `why[]` entry `{reason_id, detail}`: the reason id localized from the bundle, the node's `detail` under it in mono small print (`custody_why_<id>_detail`); with no key, the detail, else the raw id (`custodyWhyLines`)"
-    tag: "custody_why_*"
+    renders: "one footnote per `why[]` entry `{reason_id, detail}`: the reason id localized from the bundle, the node's `detail` under it in mono small print (`txt_files_why_detail.<id>`); with no key, the detail, else the raw id (`custodyWhyLines`)"
+    tag: "txt_files_why.*"
 ```
 
 **The card's own footnotes.** The receipt footnote
@@ -142,8 +143,8 @@ Remove footnote (`custody_footnote_remove`: when Remove arrives it will refuse
 to take away the last copy of a file you haven't withdrawn).
 
 **The next cut, shown disabled.** Under each device row, "Copy to <device>:
-coming next" (`btn_custody_copy_<key>`, on a device that does not hold it
-here) and "Remove from <device>: coming next" (`btn_custody_remove_<key>`, on a
+coming next" (`txt_custody_copy_<key>`, on a device that does not hold it
+here) and "Remove from <device>: coming next" (`txt_custody_remove_<key>`, on a
 device that holds or received it). Both are `testableClickable(enabled =
 false)`: no click handler is registered, so `/click` is refused as it would be
 for a person. This follows the existing disabled pattern
@@ -152,9 +153,141 @@ for a person. This follows the existing disabled pattern
 
 ```yaml csd:states
 populated: {tag: card_file_custody, renders: "the summary, a row per device, Held here, Copies, the footnotes, and btn_custody_close"}
-empty:     {tag: custody_empty, renders: "'This node named none of your devices for this file.' — `devices_total` 0 and no rows"}
+empty:     {tag: custody_empty, renders: "'This node named none of your devices for this file.' — `devices_total` 0 and no rows (0.5.x). On 0.6 `devices: []` is the same tag with 'No device has said it holds this file yet.' (§3.1)"}
 loading:   {tag: custody_loading, renders: "the card frame with a progress affordance; no summary and no rows"}
-error:     {tag: custody_error, renders: "'Couldn't find out where this file is.' with the node's reason by id. A device with the row and not the bytes is NOT this state: it answers 200 with its own `holds: none` and `custody.no_copy_here`, and renders as a populated card with access, size and can-open unknown (§7). A bare 404 from a node without the route is its own tag, custody_node_too_old: 'This node is running {version}, which can't say which of your devices a file is on. That needs a newer ciris-server.' — the version fact, as CSD-092's NodeTooOld. A device that holds the bytes and not yet its per-epoch key (ciris-server 0.5.220, `409 drive.awaiting_key`) is NOT this state either: custody_awaiting_key, 'This file's key hasn't reached this device yet, so it can't say where the file is. It comes on its own; check again shortly.' with btn_custody_check_again, a wait in the neutral tone, never the error"}
+error:     {tag: custody_error, renders: "'Couldn't find out where this file is.' with the node's reason by id (0.6: the ids of §3.1; a 404 with a body is one of them; a 404 with no reason id is this state as a read that failed, with no reason, because every node serves the route). A device with the row and not the bytes is NOT this state: it answers 200 with its own `holds: none` and `custody.no_copy_here`, and renders as a populated card with access, size and can-open unknown (§7). A device that holds the bytes and not yet its per-epoch key (ciris-server 0.5.220, `409 drive.awaiting_key`) is NOT this state either: custody_awaiting_key, 'This file's key hasn't reached this device yet, so it can't say where the file is. It comes on its own; check again shortly.' with btn_custody_check_again, a wait in the neutral tone, never the error"}
+```
+
+### 2.1 The screen as a function of its inputs (CSD/5)
+
+CSD/5 (`FSD/CSD5.md`) models the card as built, on a 0.6 node (edition 2) and on a
+0.5.x node. The edition is the app's cached capability probe (`NodeEdition`), not a read the sheet makes on the press; the model asks it there so the gate explores both editions, and an unprobed edition uses the 0.5 reader. On edition 2 the sheet reads the answer as its own type (`FileCustodyV62`) and draws `PopulatedV62` (§3.1); every other edition draws the 0.5 card. The
+press that opens this card sits on another card's screen (the receipt act of a drive
+or notes row, CSD-007 and CSD-008; a chat message's menu, CSD-091); the `where` act
+below is that press as far as this card is concerned, and its tag is not claimed here.
+
+```yaml csd:inputs
+reads:
+  # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
+  edition:
+    via: {verb: GET, path: /v1/federation/conformance}
+    of: []
+    carries:
+      two: {type: bool, facet: data}
+  # GET /v1/files/{id}/custody. 0.5: src/drive.rs (§3). 0.6: src/communities.rs
+  # `file_custody_by_row` (§3.1). A 404 with no reason id is `failed`: every node serves the route. `awaiting_key` is 0.5's
+  # 409 drive.awaiting_key; `refused` is any other non-2xx with an answer (the read
+  # outcome `failed` is no answer at all).
+  custody:
+    via: {verb: GET, path: "/v1/files/{id}/custody"}
+    of: []
+    carries:
+      kind:         {type: enum, values: [answered, awaiting_key, refused]}
+      # `devices[]` has an entry.
+      rows:         {type: bool, facet: data}
+      # `devices_total` is above zero, whether or not the rows are listed.
+      counted:      {type: bool, facet: data}
+      # the one element's `holds`, as `custodyHolds` reads it.
+      holds:        {type: enum, values: [here, received, none, unknown]}
+      # the one element's `reported_at` is present.
+      reported:     {type: bool}
+      # `receipts_from_other_keys[]` has an entry.
+      other_keys:   {type: bool}
+      # `why[]` has an entry; an entry's detail is drawn under its id; the node itself
+      # sent the id the card would otherwise add by its own footnote.
+      why:          {type: bool}
+      detail:       {type: bool}
+      why_delivery: {type: bool}
+      why_inline:   {type: bool}
+      # `receipts_supported` is false (absent is not false).
+      unsupported:  {type: bool}
+    where:
+      # Only an answer carries members.
+      - "custody.kind = answered or (not custody.rows and not custody.counted and custody.holds = unknown and not custody.reported and not custody.other_keys and not custody.why and not custody.detail and not custody.why_delivery and not custody.why_inline and not custody.unsupported)"
+      # A device's members are a device's.
+      - "custody.rows or (custody.holds = unknown and not custody.reported)"
+      # A receipt is not a claim of holding on a file that carries none.
+      - "not custody.unsupported or custody.holds != received"
+      # A detail and the ids the node sent are entries of `why[]`.
+      - "custody.why or (not custody.detail and not custody.why_delivery and not custody.why_inline)"
+      # A 0.6 node (src/communities.rs `file_custody_by_row`) sends no `devices_total`, `holds`,
+      # `receipts_from_other_keys`, `why` or `receipts_supported`; `reported` is a report's `at`.
+      # It has no 409 drive.awaiting_key and is not a node without the route.
+      - "edition != ok or not edition.two or custody != ok or (custody.kind in [answered, refused] and custody.holds = unknown and not custody.other_keys and not custody.why and not custody.unsupported and not custody.counted)"
+defs:
+  answered:   "custody = ok and custody.kind = answered"
+  v62:        "edition = ok and edition.two"
+  summarised: "custody = ok and custody.kind = answered and (custody.rows or custody.counted)"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FileCustodySheet.kt
+instances:
+  # The bottom sheet around the card, drawn in every state but closed.
+  - {id: sheet, primitive: CardShell, present: "custody != idle", was: sheet_file_custody}
+  - id: custody
+    primitive: StateBlock
+    of: custody
+    present: "custody != idle"
+    states:
+      loading:          "custody = pending"
+      error:            "custody = failed"
+      refused:          "custody = ok and custody.kind = refused"
+      waiting:          "custody = ok and custody.kind = awaiting_key"
+      populated:        answered
+    was: {loading: custody_loading, error: custody_error, refused: custody_error, waiting: custody_awaiting_key}
+  # The card frame: its own tag is drawn only for an answer.
+  - {id: card, primitive: CardShell, present: answered, was: card_file_custody}
+  - id: devices
+    primitive: StateBlock
+    of: custody
+    present: "answered and not v62"
+    states:
+      empty:     "not custody.rows and not custody.counted"
+      populated: "custody.rows or custody.counted"
+    was: {empty: custody_empty}
+  # 0.6 (the Kotlin draws these with their own tags, not the 0.5 ones): what devices reported.
+  - id: devices_v62
+    primitive: StateBlock
+    of: custody
+    present: "answered and v62"
+    states:
+      empty:     "not custody.rows"
+      populated: "custody.rows"
+    was: {empty: state_custody_v62_empty}
+  - {id: summary_v62, primitive: FieldRow, of: custody, present: "answered and v62 and custody.rows", was: txt_custody_v62_summary}
+  - {id: device_v62, primitive: ItemRow, of: custody, per: device, present: "answered and v62 and custody.rows", was: "row_custody_v62_device_$key"}
+  - {id: holds_v62, primitive: FieldRow, of: custody, per: device, present: "answered and v62 and custody.rows", was: "txt_custody_v62_state_$key"}
+  - {id: reported_v62, primitive: FieldRow, of: custody, per: device, present: "answered and v62 and custody.rows and custody.reported", was: "txt_custody_v62_reported_$key"}
+  - {id: foot_v62, primitive: FieldRow, of: custody, present: "answered and v62", was: txt_custody_v62_footnote}
+  - {id: summary, primitive: FieldRow, of: custody, present: "summarised and not v62", was: text_custody_summary}
+  - {id: device, primitive: ItemRow, of: custody, per: device, present: "answered and custody.rows and not v62", was: "row_custody_device_$key"}
+  - {id: holds, primitive: FieldRow, of: custody, per: device, present: "answered and custody.rows and not v62", was: "custody_holds_$key"}
+  - {id: can_open, primitive: FieldRow, of: custody, per: device, present: "answered and custody.rows and not v62", was: "custody_can_open_$key"}
+  - {id: reported, primitive: FieldRow, of: custody, per: device, present: "answered and custody.rows and custody.reported and not v62", was: "custody_reported_$key"}
+  - {id: author, primitive: FieldRow, of: custody, present: "answered and not v62", was: custody_author}
+  - {id: held_here, primitive: FieldRow, of: custody, present: "answered and not v62", was: custody_held_here}
+  - {id: copies, primitive: FieldRow, of: custody, present: "answered and not v62", was: custody_copies}
+  - {id: other_keys, primitive: FieldRow, of: custody, present: "answered and custody.other_keys and not v62", was: custody_receipts_other_keys}
+  - {id: why, primitive: FieldRow, of: custody, per: why, present: "answered and custody.why and not v62", was: "txt_files_why.$key"}
+  - {id: why_detail, primitive: FieldRow, of: custody, per: why, present: "answered and custody.why and custody.detail and not v62", was: "txt_files_why_detail.$key"}
+  - {id: foot_receipts, primitive: FieldRow, of: custody, present: "answered and not v62 and not custody.why_delivery", was: custody_footnote_receipts}
+  - {id: foot_unsupported, primitive: FieldRow, of: custody, present: "answered and custody.unsupported and not custody.why_inline and not v62", was: custody_footnote_receipts_unsupported}
+  - {id: foot_remove, primitive: FieldRow, of: custody, present: "answered and not v62", was: custody_footnote_remove}
+  # 0.5 only. The next cut: a line of text with no handler (`testableClickable(enabled = false)`), so a
+  # line and not an Action. "Copy to <device>: coming next" is drawn while the device does not
+  # hold the file here; "Remove from <device>: coming next" while it holds or received it.
+  - {id: copy_next, primitive: FieldRow, of: custody, per: device, present: "answered and custody.rows and custody.holds != here and not v62", was: "txt_custody_copy_$key"}
+  - {id: remove_next, primitive: FieldRow, of: custody, per: device, present: "answered and custody.rows and custody.holds in [here, received] and not v62", was: "txt_custody_remove_$key"}
+```
+
+```yaml csd:acts
+acts:
+  # The press that starts the read, drawn on the opening card's screen (§2).
+  - {id: where, effect: [{ask: edition}, {ask: custody}]}
+  - {id: custody_check_again, present: "custody = ok and custody.kind = awaiting_key", effect: [{ask: custody}], was: btn_custody_check_again}
+  - {id: custody_close, present: "custody != idle", effect: [{drop: [custody]}], was: btn_custody_close}
 ```
 
 ## 3. Contracts (who)
@@ -199,9 +332,9 @@ per-file `FileQuery` every `/v1/files/{id}/…` handler takes — `cohort`
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-107 (screen Files; heuristic) — the custody row; the other rows it prints are CSD-007's -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| where the file is | `GET /v1/files/{id}/custody?cohort&room_id` | CIRISServer#704, released from ciris-server 0.5.218, `src/drive.rs:3921` (handler `:2548`; same auth and `FileQuery` as `/v1/files/{id}/meta`) | called — `api/DriveApi.kt:60` (`ClientDrive.readCustody` → `CIRISApiClient.readFileCustody`, query from `CIRISApiClient.fileQuery`: `cohort` always, `room_id` unless `self`), opened from `ui/screens/files/FilesScreen.kt:332` (drive), `ui/screens/files/NotesScreen.kt:138` (notes), `ui/screens/ChatScreen.kt:397` (chat); live; a node older than 0.5.218 answers a bare 404, rendered as `custody_node_too_old`. Also opened from a chat room's files panel (CSD-091) |
+| where the file is | `GET /v1/files/{id}/custody?cohort&room_id` | CIRISServer#704, released from ciris-server 0.5.218, `src/drive.rs:3921` (handler `:2548`; same auth and `FileQuery` as `/v1/files/{id}/meta`) | called — `api/DriveApi.kt:60` (`ClientDrive.readCustody` → `CIRISApiClient.readFileCustody`, query from `CIRISApiClient.fileQuery`: `cohort` always, `room_id` unless `self`), opened from `ui/screens/files/FilesScreen.kt:332` (drive), `ui/screens/files/NotesScreen.kt:138` (notes), `ui/screens/ChatScreen.kt:397` (chat); live; a 404 with no reason id is a read that failed, rendered as `custody_error`. Also opened from a chat room's files panel (CSD-091) |
 | the response | `{attestation_id, cohort, room_id, tier, size_bytes\|null, at_rest_sha256, author_device, this_device_is_author, checked_at, devices_total, devices[{node_key_id, label?, this_device, can_open\|null, received{epoch,k,at\|null}\|null, holds: here\|received\|none\|unknown, checked_at (this device), reported_at\|null}], held_here, copies_known, copies_observable, announced_holders[{node_key_id,size_bytes}], access[{person_key_id,devices,via}]\|null, receipts_supported, receipts_unsupported_reason, receipts_from_other_keys[], why[{reason_id,detail}]}` | CIRISServer#704 `d1a15286`, `FSD/FILE_CUSTODY.md` §1.1 | parsed leniently by `FileCustody.fromWire`. Rendered: every device row, held here, copies (§1), the author device ("Device that wrote it", `custody_author`), the count of receipts from keys that aren't your devices (`custody_receipts_other_keys`, when > 0), every `why[]`. Read and not rendered: `announced_holders`, `access`, `tier`, `size_bytes`, `at_rest_sha256`, `checked_at` |
-| a remote device saying it has no copy | `holds: "none"` + `reported_at` from `custody:ack:v1` (here\|none, live 72 h) | CC 3.1.3.3 (CIRISConstitution#130); CIRISPersist v53. Not in the vendored namespace registry, so cited by CC section, not as a registry family | today only THIS device can say `none`; other devices read `unknown` with `custody.no_copy_reports_pending`. The row shows 'The device reported this at <time>' once `reported_at` arrives |
+| a remote device saying it has no copy | `holds: "none"` + `reported_at` from `custody:ack:v1` (here\|none, live for the report window) | CC 3.1.3.3 (CIRISConstitution#130), the family `custody:{kind}` (kind `ack`) in the pinned namespace registry, an `attest` whose row is read here and never written by the client; CIRISPersist v53. On 0.6 the same rows are what the route reads (§3.1) | today only THIS device can say `none`; other devices read `unknown` with `custody.no_copy_reports_pending`. The row shows 'The device reported this at <time>' once `reported_at` arrives |
 | the receipt time | `received.at` | CIRISPersist v52 | `null` until then; the row says "Received it" with no time, never a blank or an epoch |
 | the drive row's hint | `GET /v1/drive` rows gain `custody: {devices_total, received_on}` (`received_on: null` for inline) | CIRISServer#704 §1.2 | **not rendered** on the drive row this cut (optional); the card is the answer. When it is, a null `received_on` is "unknown", never 0 |
 | receipts for inline files | `receipts_supported: false` for files of 1 MiB or less | CIRISPersist v52 / CIRISEdge v38 | the card says unknown, never "not on" |
@@ -213,7 +346,7 @@ each entry is `{reason_id, detail}` (`src/file_custody.rs`, one `msg` per id).
 The client localizes `reason_id` as a key, keyed as server reason ids
 already are (`custody.inline_no_receipt` is `{"custody": {"inline_no_receipt":
 …}}`, like `membership.consent_required`, #137), and shows `detail` under it in
-mono small print (`custody_why_<id>`, `custody_why_<id>_detail`). With no key
+mono small print (`txt_files_why.<id>`, `txt_files_why_detail.<id>`). With no key
 in the bundle it shows `detail`, else the raw id (`custodyWhyLines`). All
 ten ids are in the bundle: `custody.inline_no_receipt`,
 `custody.copies_unobservable_by_design`,
@@ -233,6 +366,47 @@ devices); on any other device the node sends
 `custody.receipts_admitted_on_author_device`, which says why this view is
 partial.
 
+### 3.1 On 0.6 (edition 2)
+
+Gate every line below on `"edition": 2` from `GET /v1/federation/conformance`, never
+on the server's version string; a 0.5.x node has no `edition` member and keeps every
+row of §3. Read from the 0.6 server source (`src/communities.rs`
+`file_custody_by_row`, commit `eb88049b`; FSD `SERVER_0_6_REV17_ROUTES_STUBS.md`).
+**Not yet observed on a real 0.6 node.** The route is served and **its shape is not
+the 0.5 shape**: the 0.5 members below are not sent, and the client reads a 0.6 answer as its own
+type.
+
+| value | 0.6 |
+|---|---|
+| whether the file opens on other devices | not custody's to say. `bytes_in_row` on the file's row (`GET /v1/drive`, `GET /v1/chat/{room}/files`, `GET /v1/files/{id}/meta`) and `files_cross_devices_max_bytes` on `GET /v1/media/policy` decide the line "This file may not open on other devices yet.", which CSD-007 §3.1 draws on the file's row. This card draws no such line: it reports which devices said they hold the file, and a device that has not said so is unknown, not unable |
+| where the file is | `GET /v1/files/{attestation_id}/custody`, owner session (a delegate needs `chat_read`). **No query**: the route takes neither `cohort` nor `room_id`; the row is found in whichever of the person's rooms holds it, by the row's id or its original's. The node URL, as every drive route |
+| the 200 answer | `{attestation_id, sha256, size, devices[{device_key_id, state, reported, size, at, live, attestation_id}], copies_here, receipts_consulted}`. `state` is `here`, `none` or `stale`: a device's newest `custody:ack:v1` report about this file's bytes, `stale` when that report is older than its live window (CC 3.1.3.3; the answer says `live: false`, not the window); `reported` is what the report said (`here` or `none`); `size` is the byte length a `here` report carried; `at` is the report's own signed instant; `copies_here` counts the devices whose live report is `here`; `receipts_consulted` is always `false` |
+| a file no device has reported | `200` with `devices: []` and `copies_here: 0`: the node says only that nothing has reported, and invents no device (CIRISPersist#1286: nothing produces the report on a file write yet, so this is every file for now) |
+| what 0.6 does NOT send | `devices_total`, `this_device`, `label`, `can_open`, `received`, `holds`, `reported_at`, `author_device`, `this_device_is_author`, `held_here`, `copies_known`, `copies_observable`, `receipts_supported`, `receipts_from_other_keys`, `why[]`, `access`, `announced_holders`, `tier`, `at_rest_sha256`, `checked_at`: **0.6: pending (CIRISServer)** for each. So on 0.6 the card has no "this device" chip, no "device that wrote it", no "held here", no can-open line, no receipt line and no `why[]` |
+| what the 0.6 card says | A summary, "Devices that said they hold it: N" (N is `copies_here` as sent), or "No device has said it holds this file yet." for an empty list; one row per `devices[]` entry named by its short key (`device_key_id`; the answer carries no label), with the entry's state in words ("Said it holds it", "Said it has no copy", "Its last report is too old to rely on, so it can't say now") and the report's time (`at`); one footnote, "This list is what devices have reported. A device that has not reported is not shown as lacking the file; this node does not know." **"Not on" is never drawn from `stale` or from a device missing from the list.** `none` is drawn as "Said it has no copy" because that device said so. Copy to and Remove from are not drawn: 0.6: pending (CIRISServer) |
+
+Refusals (each a status and a reason id; a 404 **with** a body is a refusal; a
+404 with no reason id is a read that failed, drawn as `custody_error`). Every id has English
+in `en.json`; the wording is the node's, drawn by id (`localizedString(reasonId)`), with the node's
+detail under it:
+
+| status | reason id | when |
+|---|---|---|
+| 401 | `auth.owner_gate.missing_bearer`, `auth.owner_gate.invalid_session` | no session, or an expired one |
+| 403 | `auth.owner_gate.not_owner`, `auth.owner_gate.node_unowned` | not the owner; a node with no responsible party |
+| 503 | `auth.owner_gate.store_unavailable`, `auth.owner_gate.no_self_identity` | the node cannot tell who asks |
+| 403 | `community.delegation_denied` | a delegate without `chat_read` |
+| 404 | `files.not_found` | the id is in none of the person's rooms, is a row that is not a file (a file sent inside a chat message is a chat row, so it answers this), or is a row the node has no file record for |
+| 409 | `files.custody_of_a_stream` | a file kept in parts (above the inline cap): "A large file is kept in parts, so there's no single list of who keeps it." |
+| 501 | `files.custody_awaits_persist` | the node's directory cannot list the reports |
+| 503 | `files.blob_plane_failed`, `files.custody_read_failed` | file storage or the report read failed |
+| 503 | `community.undecided`, `chat.room_keys_unavailable`, `chat.store_unavailable` | reading the rooms failed |
+
+There is no 0.6 `drive.awaiting_key`, `drive.not_granted`, `drive.withdrawn` or
+`drive.evicted` on this route (its handler does not read the bytes), so
+`custody_awaiting_key` is a 0.5 state. A timeout or a 5xx with no body is `failed`,
+drawn as "couldn't find out", never as an empty list.
+
 ## 3a. Topology (CSD/4)
 
 The fixture the server harness builds for this card: one person, two devices,
@@ -249,6 +423,8 @@ topology:
   actor: {person: one, device: D1}
   negatives: [{check: no_wider_self_rows, person: one}]
 ```
+
+**0.6.** The relation and the harness fixture below are the 0.5 route's: on a 0.6 node the route answers `devices: []` until the report is produced on a file write (CIRISPersist#1286), and the 0.6 answer has no `received`, so this fixture's "D2 received" has no 0.6 reading yet (0.6: pending (CIRISServer)).
 
 **`custody` is a `FSD/TOPOLOGY.md` relation** (§2.5, CIRISServer#704), and
 the server ships the same fixture as
@@ -272,15 +448,14 @@ plants eight breaks against this block and each fails.
 
 ## 4. Flow (how)
 
-On the released line (no route): write a note, open its receipt, choose
-**Where is this file**.
+When the read gets no answer, or a 404 with no reason id: write a note, open its
+receipt, choose **Where is this file**.
 
 ```yaml
 expect:
   state: error
-  visible: [sheet_file_custody, custody_node_too_old, btn_custody_close]
+  visible: [sheet_file_custody, custody_error, btn_custody_close]
   absent: [card_file_custody, text_custody_summary]
-  text: {custody_node_too_old: "newer ciris-server"}
 ```
 
 On a node with the route, built from §3a (actor `one` on D1):
@@ -288,14 +463,21 @@ On a node with the route, built from §3a (actor `one` on D1):
 ```yaml
 expect:
   state: populated
-  visible: [card_file_custody, text_custody_summary, custody_held_here, custody_copies, custody_author, custody_why_custody_receipt_is_delivery_not_holding, custody_footnote_remove]
+  visible: [card_file_custody, text_custody_summary, custody_held_here, custody_copies, custody_author, txt_files_why.custody_receipt_is_delivery_not_holding, custody_footnote_remove]
   matches: {text_custody_summary: "^On (at least )?[0-9]+ of your [0-9]+ devices"}
   count: {of: "row_custody_device_*", eq: 2}
   text: {custody_copies: "can't be counted"}
 ```
 
 Pressing a next-cut control does nothing, and `/click` on it is refused
-(no handler): `btn_custody_copy_*`, `btn_custody_remove_*`.
+(no handler): `txt_custody_copy_*`, `txt_custody_remove_*`.
+
+**On a 0.6 node** (edition 2; no flow drives it yet, so it is not `testable`): open the
+receipt of a file in Just me, choose **Where is this file**. The sheet draws the
+summary, a row per reporting device and the one footnote of §3.1, and none of
+`custody_author`, `custody_held_here`, `custody_copies`, `txt_custody_copy_*`,
+`txt_custody_remove_*`. Needs a flow step and a 0.6 fixture: a file written on a 0.6 node
+with a device report for it (CIRISPersist#1286).
 
 ## 5. QA plan
 
@@ -308,7 +490,7 @@ and a retyped body, the §3a actor view (D2 received, 2 of 2),
 `receipts_supported: false` → unknown (never "not on") and the footnote,
 counted-but-unlisted devices → "at least", `copies_observable: false` → no
 count, the `why[]` id/sentence split, and the chat file test.
-`FileCustodyViewModelTest`: bare 404 → node too old; 404 with an id → refused
+`FileCustodyViewModelTest`: bare 404 → a read that failed, with no reason; 404 with an id → refused
 by name; the query carries cohort and room, and self names no room.
 `DriveWireTest`: the call leaves for the node URL with `cohort` and `room_id`,
 and the api base sees nothing. Two of those tests were shown red against a
@@ -320,6 +502,12 @@ not, yet; the footnote says so). The chat entry on a real file row (the chat
 plane carries none). Copy and Remove (not built).
 
 ## 6. Delta — card vs API vs CC
+
+* **0.5 vs 0.6.** Same route and verb, two shapes (§3.1). The 0.6 answer is the node's
+  fold of `custody:ack:v1` reports and nothing else; the 0.5 answer also folds delivery
+  receipts and says who may open the file. The card does not carry the 0.5 sentences
+  over to 0.6: a member 0.6 does not send is `0.6: pending (CIRISServer)`, not a default.
+  Edition 2's `receipts_consulted: false` is the node saying it did not read receipts.
 
 * **Card vs API.** Field names on CIRISServer#704 may change. The lenient
   parse and the KDoc citation are the client's side of that. `announced_holders` is parsed and not shown: the card has no sentence
@@ -339,3 +527,20 @@ plane carries none). Copy and Remove (not built).
 * **Receipt times** are null until CIRISPersist v52; **inline files** carry no
   receipt at this pin (CIRISPersist#953); **eviction** does not withdraw a
   receipt yet. Each is a sentence on the card, not a silence.
+
+**Open questions.**
+
+1. **Which devices the 0.6 list names.** The answer carries no `this_device` and no label,
+   so the 0.6 card says "devices that said they hold it", and names each
+   by its short key; the answer does not say whose device it is. Who decides what the list should say about a device: CIRISServer.
+2. **When a report is produced on a file write** (CIRISPersist#1286). Until then `devices`
+   is empty for every file and the 0.6 card says no device has said it holds the file.
+   Who decides: CIRISServer, CIRISPersist.
+3. **The members 0.6 does not send** (§3.1: author device, held here, copies known,
+   can open, receipts): wanted back, or retired with the 0.5 card's sentences? Who
+   decides: Eric, CIRISServer.
+4. **Chunked files.** `files.custody_of_a_stream` says a file above the inline cap has no
+   single list; whether 0.6.0 serves one once chunked files are served (CIRISServer#896).
+   Who decides: CIRISServer.
+5. **The 0.6 wording** in §3.1 (the summary, the three states, the footnote) is the
+   client's proposal and has no native or owner review. Who decides: Eric.

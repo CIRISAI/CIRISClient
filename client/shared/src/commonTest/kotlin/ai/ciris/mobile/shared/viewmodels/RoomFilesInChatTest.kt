@@ -60,8 +60,6 @@ private class PagedDrive(val node: String) : DriveApi {
     override suspend fun writeNote(body: String) = error("unused")
     override suspend fun readMediaPolicy(): MediaPolicy = throw NodeRefusal(null, null, 404)
     override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?) = error("unused")
-    override suspend fun renameFile(attestationId: String, cohort: String, roomId: String?, filename: String) = error("unused")
-    override suspend fun moveFile(attestationId: String, cohort: String, roomId: String?, toCohort: String, toRoomId: String?, keepSource: Boolean) = error("unused")
     override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) = error("unused")
 }
 

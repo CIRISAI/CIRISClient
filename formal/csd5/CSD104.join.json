@@ -1,0 +1,488 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-104",
+ "surface": "peer_detail",
+ "registry_draft": 5,
+ "distinct_states": 10370,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "appearance_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "icon": {
+   "type": "text",
+   "lives_while": "appearance_open"
+  },
+  "fg": {
+   "type": "text",
+   "lives_while": "appearance_open"
+  },
+  "bg": {
+   "type": "text",
+   "lives_while": "appearance_open"
+  },
+  "outcome_error": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "mismatch": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "banner": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "peer": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "found",
+      "not_found",
+      "refused"
+     ]
+    },
+    "trust": {
+     "type": "enum",
+     "values": [
+      "trusted",
+      "untrusted",
+      "blocked",
+      "unknown"
+     ]
+    }
+   },
+   "where": [
+    "peer.kind = found or peer.trust = trusted"
+   ]
+  },
+  "sas": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "ready",
+      "not_in_directory",
+      "not_mounted"
+     ]
+    },
+    "verified": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "sas.kind = ready or not sas.verified"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "body": "peer = ok and peer.kind = found",
+  "ready": "peer = ok and peer.kind = found and sas = ok and sas.kind = ready"
+ },
+ "writes": {
+  "record_match": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sas_match",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_peer_detail_sas_match"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "ready",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "sas.verified"
+  },
+  "record_mismatch": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sas_mismatch",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_peer_detail_sas_mismatch"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "ready",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "sas.verified"
+  },
+  "record_withdraw": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sas_withdraw",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_peer_detail_sas_withdraw"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "ready and sas.verified",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "sas.verified"
+  },
+  "set_trust": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "trust_set",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_peer_detail_trust_set.<option>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "body",
+     "enabled": null,
+     "per": "option"
+    }
+   ],
+   "observed_by": "peer.trust"
+  },
+  "save_appearance": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "icon",
+    "fg",
+    "bg"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "appearance_save",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_peer_detail_appearance_save"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "body and appearance_open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "peer"
+  }
+ },
+ "drawn": [
+  {
+   "id": "peer",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "peer"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_peer_detail_peer",
+    "idle": "state_peer_detail_peer__idle",
+    "loading": "state_peer_detail_peer__loading",
+    "error": "state_peer_detail_peer__error",
+    "refused": "state_peer_detail_peer__refused",
+    "empty": "state_peer_detail_peer__empty",
+    "populated": "state_peer_detail_peer__populated"
+   },
+   "states": {
+    "idle": "peer = idle",
+    "loading": "peer = pending",
+    "error": "peer = failed",
+    "refused": "peer = ok and peer.kind = refused",
+    "empty": "peer = ok and peer.kind = not_found",
+    "populated": "body"
+   }
+  },
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "card_peer_detail_screen"
+   }
+  },
+  {
+   "id": "header",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "card_peer_detail_header"
+   }
+  },
+  {
+   "id": "key_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "peer"
+   },
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "txt_peer_detail_key_id"
+   }
+  },
+  {
+   "id": "sas_verify",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "card_peer_detail_sas_verify"
+   }
+  },
+  {
+   "id": "sas",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "sas"
+   },
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "state_peer_detail_sas",
+    "loading": "state_peer_detail_sas__loading",
+    "error": "state_peer_detail_sas__error",
+    "not_on_this_node": "state_peer_detail_sas__not_on_this_node",
+    "empty": "state_peer_detail_sas__empty",
+    "populated": "state_peer_detail_sas__populated"
+   },
+   "states": {
+    "loading": "sas = pending",
+    "error": "sas = failed",
+    "not_on_this_node": "sas = ok and sas.kind = not_mounted",
+    "empty": "sas = ok and sas.kind = not_in_directory",
+    "populated": "sas = ok and sas.kind = ready"
+   }
+  },
+  {
+   "id": "words",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "sas"
+   },
+   "per": null,
+   "present": "ready",
+   "tags": {
+    "root": "txt_peer_detail_words"
+   }
+  },
+  {
+   "id": "digits",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "sas"
+   },
+   "per": null,
+   "present": "ready",
+   "tags": {
+    "root": "txt_peer_detail_digits"
+   }
+  },
+  {
+   "id": "checked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "sas"
+   },
+   "per": null,
+   "present": "ready",
+   "tags": {
+    "root": "txt_peer_detail_checked"
+   }
+  },
+  {
+   "id": "scope",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "sas"
+   },
+   "per": null,
+   "present": "ready",
+   "tags": {
+    "root": "txt_peer_detail_scope"
+   }
+  },
+  {
+   "id": "mismatch_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "body and mismatch",
+   "tags": {
+    "root": "txt_peer_detail_mismatch_result"
+   }
+  },
+  {
+   "id": "mismatch_untrusted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "peer"
+   },
+   "per": null,
+   "present": "body and mismatch and peer.trust in [untrusted, blocked]",
+   "tags": {
+    "root": "txt_peer_detail_mismatch_untrusted"
+   }
+  },
+  {
+   "id": "write_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "body and outcome_error != none",
+   "tags": {
+    "root": "txt_peer_detail_write_error"
+   }
+  },
+  {
+   "id": "trust_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "card_peer_detail_trust_section"
+   }
+  },
+  {
+   "id": "trust_now",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "peer"
+   },
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "txt_peer_detail_trust_now"
+   }
+  },
+  {
+   "id": "appearance",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "body",
+   "tags": {
+    "root": "card_peer_detail_appearance"
+   }
+  },
+  {
+   "id": "icon",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "icon"
+   },
+   "per": null,
+   "present": "body and appearance_open",
+   "tags": {
+    "root": "input_peer_detail_icon"
+   }
+  },
+  {
+   "id": "fg",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "fg"
+   },
+   "per": null,
+   "present": "body and appearance_open",
+   "tags": {
+    "root": "input_peer_detail_fg"
+   }
+  },
+  {
+   "id": "bg",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "bg"
+   },
+   "per": null,
+   "present": "body and appearance_open",
+   "tags": {
+    "root": "input_peer_detail_bg"
+   }
+  },
+  {
+   "id": "banner",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "body and banner",
+   "tags": {
+    "root": "txt_peer_detail_banner"
+   }
+  }
+ ]
+}

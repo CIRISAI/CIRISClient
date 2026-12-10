@@ -32,6 +32,21 @@ class DriveV62Test {
         assertTrue(withdrawn.byteState != ByteState.HERE)
     }
 
+    /** Sign-off 2026-12-05 (F5): a row the node couldn't open was drawn "Untitled". Its name is unread, not absent. */
+    @Test
+    fun an_unopened_row_has_an_unread_name_not_a_missing_one() {
+        val wire = json.decodeFromString(V62FileRow.serializer(), """
+            {"attestation_id":"x","community_id":"r","name":null,"format":null,"status":"live","unopened_reason":"malformed_body"}
+        """.trimIndent()).toEntry("community")
+        assertTrue(wire.nameUnread)
+        assertTrue(wire.filename == null)
+        // An opened row with no name really is untitled; a withdrawn one is not unread either.
+        assertTrue(!V62FileRow(attestationId = "y").toEntry("community").nameUnread)
+        assertTrue(!V62FileRow(attestationId = "z", status = "withdrawn").toEntry("community").nameUnread)
+        // A row whose name came on the wire shows that name.
+        assertTrue(!V62FileRow(attestationId = "w", name = "a.txt", unopenedReason = "key_not_held").toEntry("community").nameUnread)
+    }
+
     @Test
     fun bytes_carry_the_plaintext_digest_for_the_check() {
         val b = json.decodeFromString(V62FileBytes.serializer(), """
@@ -69,5 +84,87 @@ class DriveV62Test {
         assertEquals("urn:p", n.notes[0].authorKeyId)
         assertTrue(n.notes[1].byteState != ByteState.HERE)
         assertEquals("key_not_held", n.notes[1].detail)
+    }
+
+    /** CSD-008: Edit and Delete are offered from the row's `viewer_ops`, never from who the client thinks wrote it. */
+    // csd-case: CSD-008 notes=ok
+    @Test
+    fun a_notes_viewer_ops_say_whether_it_can_be_edited_or_deleted() {
+        val n = json.decodeFromString(V62Notes.serializer(), """
+            {"self_rooms":["group-self"],"notes":[
+             {"attestation_id":"d2","author":"urn:p","body":"mine","status":"live","mine":true,"viewer_ops":["supersede","withdraw","recant"]},
+             {"attestation_id":"d3","author":"urn:q","body":"not mine","status":"live","mine":false,"viewer_ops":[]},
+             {"attestation_id":"d4","author":"urn:p","body":"an older node","status":"live"}],"total":3}
+        """.trimIndent()).toListing().notes
+        assertTrue(n[0].canEdit && n[0].canDelete)
+        assertTrue(!n[1].canEdit && !n[1].canDelete)
+        assertTrue(!n[2].canEdit && !n[2].canDelete, "no viewer_ops on the wire is no permission, never a guess")
+    }
+
+    /** CSD-007: `GET /v1/files/{id}/meta` is a row of the listing without its bytes; the receipt reads these members. */
+    // csd-case: CSD-007 meta=ok
+    @Test
+    fun a_meta_row_reads_as_the_receipts_details() {
+        val d = json.decodeFromString(V62FileRow.serializer(), """
+            {"attestation_id":"ab12","community_id":"room-self","author":"urn:p","name":"a.txt","format":"text/plain","size":5,
+             "sha256":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824","digest":"sha256:00","status":"live",
+             "unopened_reason":null,"asserted_at":"2026-12-02T00:00:00Z"}
+        """.trimIndent()).toDetails()
+        assertEquals(5L, d.size)
+        assertEquals("text/plain", d.format)
+        assertEquals("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", d.sha256)
+        assertEquals("2026-12-02T00:00:00Z", d.assertedAt)
+        assertTrue(d.live)
+        // A file withdrawn since the list was read says so, and a member the node left out stays absent.
+        val gone = V62FileRow(attestationId = "y", status = "withdrawn").toDetails()
+        assertTrue(!gone.live)
+        assertEquals(null, gone.size)
+        assertEquals(null, gone.sha256)
+    }
+
+    /**
+     * CSD-007 §3.1: "This file may not open on other devices yet." is drawn exactly when the
+     * row says `bytes_in_row: false` AND the policy names `files_cross_devices_max_bytes`.
+     */
+    private fun policy(member: String) = MediaPolicy.fromWire(
+        json.parseToJsonElement("""{"policy_version":1,"tier_a":{}$member}""") as kotlinx.serialization.json.JsonObject,
+    )
+    private fun row(member: String) = json.decodeFromString(
+        V62FileRow.serializer(), """{"attestation_id":"x","status":"live"$member}""",
+    ).toEntry("community")
+
+    @Test
+    fun a_row_whose_bytes_are_not_in_it_under_a_policy_with_a_limit_draws_the_line() {
+        val limited = policy(""","files_cross_devices_max_bytes":1048576""")
+        assertEquals(1_048_576L, limited.filesCrossDevicesMaxBytes)
+        assertTrue(mayNotOpenOnOtherDevices(row(""","bytes_in_row":false""").bytesInRow, limited))
+        // The same through the built-in table narrowed by the node's, which is what the screen holds.
+        assertTrue(mayNotOpenOnOtherDevices(false, MediaPolicy.RECOMMENDED.narrowedBy(limited)))
+        // And on the write's answer and the meta row.
+        val written = json.decodeFromString(V62FileWritten.serializer(), """{"attestation_id":"x","bytes_in_row":false}""").toWritten("community")
+        assertTrue(mayNotOpenOnOtherDevices(written.bytesInRow, limited))
+        val meta = json.decodeFromString(V62FileRow.serializer(), """{"attestation_id":"x","bytes_in_row":false}""").toDetails()
+        assertTrue(mayNotOpenOnOtherDevices(meta.bytesInRow, limited))
+    }
+
+    @Test
+    fun a_row_whose_bytes_travel_with_it_draws_nothing() {
+        val limited = policy(""","files_cross_devices_max_bytes":1048576""")
+        assertTrue(!mayNotOpenOnOtherDevices(row(""","bytes_in_row":true""").bytesInRow, limited))
+    }
+
+    @Test
+    fun an_absent_member_or_a_null_limit_draws_nothing() {
+        val limited = policy(""","files_cross_devices_max_bytes":1048576""")
+        // The row does not say: an older node.
+        assertEquals(null, row("").bytesInRow)
+        assertTrue(!mayNotOpenOnOtherDevices(row("").bytesInRow, limited))
+        // The policy does not say, or says null (larger files cross now).
+        assertEquals(null, policy("").filesCrossDevicesMaxBytes)
+        assertEquals(null, policy(""","files_cross_devices_max_bytes":null""").filesCrossDevicesMaxBytes)
+        assertTrue(!mayNotOpenOnOtherDevices(false, policy("")))
+        assertTrue(!mayNotOpenOnOtherDevices(false, policy(""","files_cross_devices_max_bytes":null""")))
+        // The compiled-in table names no limit of its own.
+        assertTrue(!mayNotOpenOnOtherDevices(false, MediaPolicy.RECOMMENDED))
     }
 }

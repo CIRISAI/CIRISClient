@@ -29,6 +29,29 @@ sealed interface DecisionsRead {
 }
 
 /**
+ * One read of a room's held widenings and removals (`GET /v1/chat/{room}/pending`, 0.6): the same five
+ * states as every other read here. A failure is never drawn as "nothing waiting".
+ */
+sealed interface RoomPendingRead {
+    data object NotAsked : RoomPendingRead
+    data object Loading : RoomPendingRead
+    data class Loaded(val rows: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow>) : RoomPendingRead {
+        /** The held seats, which are the accepted invitees of an edition-2 roster. */
+        val widenings: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow> get() = rows.filter { it.isWidening }
+    }
+    data object NotOnThisNode : RoomPendingRead
+    data class Failed(val refusal: NodeRefusal?, val detail: String?) : RoomPendingRead
+
+    companion object {
+        fun of(e: Throwable): RoomPendingRead = when {
+            isInviteRouteMissing(e) -> NotOnThisNode
+            e is NodeRefusal -> Failed(e, e.detail)
+            else -> Failed(null, e.message ?: e::class.simpleName)
+        }
+    }
+}
+
+/**
  * What an ACCEPTED invitation's row says about seating them, read from the
  * node's own queue and never computed here: who may approve and how many
  * voices the rule needs are the node's answer (`eligible`, `required`,

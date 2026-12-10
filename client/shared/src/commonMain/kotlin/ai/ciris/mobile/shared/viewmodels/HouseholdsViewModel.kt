@@ -76,7 +76,22 @@ enum class HouseholdNotice { CREATED, ADDED, REMOVED, ROLE_CHANGED, LEFT, DISSOL
  * founder gets one call, a quorum family gets a proposal others must sign,
  * and anyone else gets the sentence that says why not.
  */
-class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
+class HouseholdsViewModel(
+    private val api: HouseholdsApi,
+    /** The node's edition, read when asked (never the version string). */
+    private val edition: () -> ai.ciris.mobile.shared.models.capability.NodeEdition = { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN },
+    /** True when the edition probe could not reach the node: an unread edition then ends in a failed state, not a spinner. */
+    private val unreachable: () -> Boolean = { false },
+) : ViewModel() {
+    fun edition(): ai.ciris.mobile.shared.models.capability.NodeEdition = edition.invoke()
+
+    /**
+     * `/v1/families/…` is mounted on edition 1 only. On edition 2 it is not there yet, and an
+     * unread edition offers nothing: in both, no request is sent (every read and every act goes
+     * through this).
+     */
+    private fun served(): Boolean = edition.invoke() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+
 
     companion object {
         private const val TAG = "HouseholdsVM"
@@ -142,6 +157,15 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
     }
 
     private suspend fun reload() {
+        if (!served()) {
+            // Edition 2: not on this node yet (drawn as such). Unread: nothing is asked or drawn; the
+            // screen asks again when the edition answers.
+            _load.value = if (edition.invoke() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
+                HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(null))
+            else if (unreachable.invoke()) HouseholdsLoad.Failed(ReadFailure.Failed(null))
+            else HouseholdsLoad.Loading
+            return
+        }
         if (_load.value !is HouseholdsLoad.Loaded) _load.value = HouseholdsLoad.Loading
         _load.value = try {
             val all = mutableListOf<FamilyDto>()
@@ -158,14 +182,14 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
             PlatformLogger.w(TAG, "[load] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             // A bare 404 (no id) is a node without the routes; anything else is a
             // read the node answered with a reason, and the reason is the message.
-            if (e.statusCode == 404 && e.reasonId == null) HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(e.message))
+            if ((e.statusCode == 404 && e.reasonId == null) || e.reasonId == "families.not_in_0_6") HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(e.message))
             else HouseholdsLoad.Failed(ReadFailure.Failed(e.detail ?: e.reasonId), e)
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[load] failed: ${e.message}")
             HouseholdsLoad.Failed(ReadFailure.of(e))
         }
         val families = (_load.value as? HouseholdsLoad.Loaded)?.families.orEmpty()
-        if (families.none { it.familyId == _selectedId.value }) _selectedId.value = families.firstOrNull()?.familyId
+        if (families.none { it.familyId == _selectedId.value }) setSelected(families.firstOrNull()?.familyId)
         try {
             _contacts.value = api.contacts()
             _contactsFailed.value = false
@@ -194,21 +218,42 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
      * string does not. A refusal with an id (the node has the route and said
      * no) leaves [inviteSupport] as it was.
      */
+    /** The household the current [invites] answer belongs to. */
+    private var invitesFor: String? = null
+
     private suspend fun reloadInvites() {
-        val familyId = selected()?.familyId
-        if (familyId == null) {
+        if (!served()) {
             _invites.value = GroupInvitesRead.NotAsked
+            invitesFor = null
             return
         }
-        if (_invites.value !is GroupInvitesRead.Loaded) _invites.value = GroupInvitesRead.Loading
+        // By the SELECTION, not [selected]'s fallback to the first household: a household
+        // just formed is selected before the list holds it, and reading the first one then
+        // would draw its invitees (and Withdraw) on the new roster.
+        val familyId = _selectedId.value?.takeIf { id ->
+            (_load.value as? HouseholdsLoad.Loaded)?.families?.any { it.familyId == id } == true
+        }
+        if (familyId == null) {
+            _invites.value = GroupInvitesRead.NotAsked
+            invitesFor = null
+            return
+        }
+        if (invitesFor != familyId || _invites.value !is GroupInvitesRead.Loaded) _invites.value = GroupInvitesRead.Loading
         val next = try {
             api.listInvites(familyId).let { GroupInvitesRead.Loaded(it.invites, it.viewerKeyId) }
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[invites] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+            // Households are not in 0.6.0 (501 families.not_in_0_6): the roster goes, and with it Invite. The
+            // direct add is no stand-in, so the node is not read as an older one that keeps it.
+            if (e is NodeRefusal && e.reasonId == "families.not_in_0_6") {
+                _load.value = HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(e.detail))
+                return
+            }
             GroupInvitesRead.of(e)
         }
         // The person may have switched household while this was in flight.
-        if (selected()?.familyId != familyId) return
+        if (_selectedId.value != familyId) return
+        invitesFor = familyId
         _invites.value = next
         when (next) {
             is GroupInvitesRead.Loaded -> _inviteSupport.value = InviteSupport.INVITES
@@ -218,11 +263,24 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
     }
 
     fun select(familyId: String) {
-        _selectedId.value = familyId
+        setSelected(familyId)
         _refusal.value = null
         _notice.value = null
-        // The roster re-reads for the household now shown (its LaunchedEffect keys on the selection).
-        _invites.value = GroupInvitesRead.NotAsked
+    }
+
+    /**
+     * The one place the selected household changes. Another household's
+     * invitations are never drawn on this one's roster: a change of selection
+     * (picked, formed, or re-picked after a leave or dissolve) drops them, and
+     * a read still in flight for the old household is discarded when it lands
+     * ([reloadInvites] compares the family it asked about).
+     */
+    private fun setSelected(familyId: String?) {
+        if (_selectedId.value != familyId) {
+            _invites.value = GroupInvitesRead.NotAsked
+            invitesFor = null
+        }
+        _selectedId.value = familyId
     }
 
     /**
@@ -248,7 +306,7 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
                 consensusProtocol = protocol.wire.takeIf { protocol != ProtocolChoice.FOUNDER_ONLY },
                 members = founding,
             )
-            _selectedId.value = made.familyId
+            setSelected(made.familyId)
         }
     }
 
@@ -327,6 +385,10 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
         try {
             api.inviteMember(family.familyId, act.keyId, null)
         } catch (e: NodeRefusal) {
+            if (e.reasonId == "families.not_in_0_6") {
+                _load.value = HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(e.detail))
+                throw e
+            }
             if (!isInviteRouteMissing(e)) throw e
             _inviteSupport.value = InviteSupport.LEGACY
             _invites.value = GroupInvitesRead.NotOnThisNode
@@ -422,7 +484,7 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
         val families = (_load.value as? HouseholdsLoad.Loaded)?.families ?: return false
         val family = families.firstOrNull { it.familyId == familyId } ?: return false
         val required = (governance(family) as? Governance.Quorum)?.m ?: return false
-        _selectedId.value = familyId
+        setSelected(familyId)
         _pending.value = PendingChange(
             familyId = familyId,
             action = carry.action() ?: return false,
@@ -444,7 +506,17 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
         runFor(reloadAfter) { block(); notice }
 
     /** [run] for an act whose outcome decides what is said (an add the node answered as an invitation). */
+    /** The household and its invitations are read again: a write that got no answer may have been made. */
+    private suspend fun rereadAfterNoAnswer() {
+        reload()
+        reloadInvites()
+    }
+
     private fun runFor(reloadAfter: Boolean = true, block: suspend () -> HouseholdNotice) {
+        if (!served()) {
+            PlatformLogger.w(TAG, "[act] households are not served on edition ${edition.invoke()}; nothing sent")
+            return
+        }
         if (_busy.value) return
         _busy.value = true
         _refusal.value = null
@@ -457,14 +529,21 @@ class HouseholdsViewModel(private val api: HouseholdsApi) : ViewModel() {
                 if (reloadAfter) {
                     reload()
                     // What the roster shows of invitations changes with every roster act.
-                    if (_invites.value != GroupInvitesRead.NotAsked) reloadInvites()
+                    // A household just formed was selected before the list held it, so the roster's
+                    // own ask (keyed on the selection) found nothing: ask now for the one shown.
+                    if (_invites.value != GroupInvitesRead.NotAsked || invitesFor != _selectedId.value) reloadInvites()
                 }
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[${notice ?: "act"}] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                 _refusal.value = e
+                // No answer (a 5xx with no id): the write may have happened. A refusal with an id stays a refusal.
+                if (e.isNoAnswer()) rereadAfterNoAnswer()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[$notice] failed: ${e.message}")
                 _refusal.value = NodeRefusal(null, e.message, 0)
+                rereadAfterNoAnswer()
             } finally {
                 _busy.value = false
             }

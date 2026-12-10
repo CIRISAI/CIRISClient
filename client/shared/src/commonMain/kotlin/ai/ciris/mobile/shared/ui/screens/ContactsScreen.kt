@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
+import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.ContactReach
@@ -35,7 +36,9 @@ import ai.ciris.mobile.shared.ui.theme.tone
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ContactCodeState
 import ai.ciris.mobile.shared.viewmodels.ContactRemoval
+import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
+import ai.ciris.mobile.shared.viewmodels.isNoAnswer
 import ai.ciris.mobile.shared.viewmodels.PendingContact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -61,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,11 +74,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 
 /**
  * **People** — the node client's home surface, and wave 0's proof that the
- * nine primitives can express a real screen: a list, an empty state, and the
- * one honoured "node fact" error (a node too old to serve the route).
+ * nine primitives can express a real screen: a list, an empty state, a loading
+ * state, and a failed read that is never drawn as an empty list.
  *
  * Two modes, and they read two different sets on purpose:
  *
@@ -101,8 +106,6 @@ fun ContactsScreen(
     onOpenChat: (Contact) -> Unit = {},
     /** When non-null the screen is in picker mode — each row shows a "Choose" button. */
     onPeerPicked: ((LocalPeerState) -> Unit)? = null,
-    /** The node's reported version, so the too-old state can name it. */
-    nodeVersion: String? = null,
     /** Contact requests (CSD-109), drawn above the list in browse mode. Null draws none. */
     requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel? = null,
 ) {
@@ -111,16 +114,20 @@ fun ContactsScreen(
     val type = CirisTheme.type
 
     val contacts by viewModel.contacts.collectAsState()
-    val contactsLoaded by viewModel.contactsLoaded.collectAsState()
     val peers by viewModel.peers.collectAsState()
-    val loading by viewModel.loading.collectAsState()
+    val peersLoading by viewModel.loading.collectAsState()
+    val contactsLoading by viewModel.contactsLoading.collectAsState()
+    // The contact read has its own flag: the peer read's answer used to end the
+    // shared one while the contacts were still out, so no loading was drawn.
+    val loading = if (pickerMode) peersLoading else contactsLoading
+    val listRead by viewModel.listRead.collectAsState()
     val error by viewModel.error.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val addBusy by viewModel.addBusy.collectAsState()
     val addRefusalReasonId by viewModel.addRefusalReasonId.collectAsState()
     val addError by viewModel.addError.collectAsState()
+    val addNotKnown by viewModel.addNotKnown.collectAsState()
     val justAdded by viewModel.justAdded.collectAsState()
-    val routeUnsupported by viewModel.routeUnsupported.collectAsState()
     val chatIneligible by viewModel.chatIneligible.collectAsState()
     val addOutcome by viewModel.addOutcome.collectAsState()
     val contactCode by viewModel.contactCode.collectAsState()
@@ -132,6 +139,8 @@ fun ContactsScreen(
     val toggleCode = { if (codeOpen) viewModel.closeContactCode() else viewModel.openContactCode() }
 
     LaunchedEffect(Unit) { viewModel.load() }
+    // What the last add said is about this visit: it does not outlive the screen.
+    DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome() } }
 
     // The add card is ALWAYS presented over an empty contact list — that is the
     // "land on Add a Contact" rule. Over a non-empty list it is opt-in so the
@@ -146,8 +155,18 @@ fun ContactsScreen(
     var addExpanded by remember { mutableStateOf(false) }
     var addKeyId by remember { mutableStateOf("") }
     val listIsEmpty = contacts.isEmpty() && pendingContacts.isEmpty() && searchQuery.isBlank()
-    val showAddCard = !pickerMode && !routeUnsupported &&
-        (addExpanded || (contactsLoaded && listIsEmpty) || justAdded != null || addOutcome == AddContactOutcome.PENDING)
+    // Exactly one state for the list (CSD-005 `list`). A held code is a row, so a
+    // list of only held codes is not empty.
+    val listState = peopleListState(listRead, loading, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
+    val addResult = addResultOf(
+        notKnown = addNotKnown,
+        refused = addRefusalReasonId != null || addError != null,
+        answered = justAdded != null || addOutcome != null,
+    )
+    // Forced open only over a list the node ANSWERED empty: a failed, refused or
+    // unfinished read says nothing about the list, so it opens nothing.
+    val showAddCard = !pickerMode &&
+        addCardShown(addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = addResult != AddResult.NONE)
 
     // The receipt sheet: one at a time, opened from a row's hamburger or long-press.
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
@@ -167,11 +186,27 @@ fun ContactsScreen(
     val declineRefusal by viewModel.declineRefusal.collectAsState()
     var confirmAccept by remember { mutableStateOf<Contact?>(null) }
     var confirmDecline by remember { mutableStateOf<Contact?>(null) }
+    // The list re-reads itself while it is on screen (CSD-005), and stands back while a
+    // confirm or the add card is open so a row is not replaced under it. A failed quiet
+    // read draws nothing.
+    val sheetOpen by androidx.compose.runtime.rememberUpdatedState(
+        confirmAccept != null || confirmDecline != null || confirmRemove != null || addExpanded || receiptFor != null,
+    )
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(CONTACTS_POLL_MS)
+            viewModel.poll(sheetOpen = sheetOpen)
+        }
+    }
     // Opening a chat with someone whose invitation is waiting IS accepting it
     // (`POST /v1/chat` accepts a held invitation from that contact — the
     // server's step 1), so it goes through the accept confirm, never straight in.
     val openOrAccept: (Contact) -> Unit = { c ->
-        if (pairInvites.containsKey(c.keyId)) confirmAccept = c else onOpenChat(c)
+        when (contactPress(invited = pairInvites.containsKey(c.keyId), deviceOnly = c.deviceOnly)) {
+            ContactPress.ACCEPT_INVITATION -> confirmAccept = c
+            ContactPress.OPEN_CHAT -> onOpenChat(c)
+            ContactPress.NOTHING -> Unit
+        }
     }
 
     Scaffold(
@@ -208,12 +243,15 @@ fun ContactsScreen(
                     if (!pickerMode) {
                         // Share my contact code (CSD-092): one card, reached from
                         // every circle's People tab.
-                        IconButton(
+                        // Labelled, like Add contact beside it: as a bare share
+                        // glyph it went unfound (Eric, 2026-12-05), the same way
+                        // the add glyph did (#187).
+                        CirisTextButton(
+                            label = localizedString("mobile.contact_code_open"),
+                            tag = PeopleTags.CODE_OPEN,
+                            glyph = GlyphName.SHARE_OUT,
                             onClick = toggleCode,
-                            modifier = Modifier.testableWithHandler(PeopleTags.CODE_OPEN) { toggleCode() },
-                        ) {
-                            Glyph(GlyphName.SHARE_OUT, tint = if (codeOpen) t.brand else t.dim, contentDescription = localizedString("mobile.contact_code_title"))
-                        }
+                        )
                         // Labelled, not a bare glyph: the one add entry point
                         // that is reachable whatever the list holds (#187). A
                         // toggle — it closes the card too — and the flows'
@@ -273,10 +311,33 @@ fun ContactsScreen(
             }
 
             // ── Error (list-level) — an error, never mistaken for an empty list ──
-            error?.let { msg ->
+            // Browse mode draws what the node said to the contact read. A read that
+            // failed (no answer, or a 404 with no reason) says the node did not
+            // answer and offers the retry; a refusal says the node's reason by its id.
+            val refusal = (listRead as? ContactsRead.Refused)?.refusal
+            val refusalWords = refusal?.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+            val listError: ListState.Error? = when {
+                pickerMode -> error?.let { ListState.Error(title = it) }
+                listState == PeopleListState.ERROR -> ListState.Error(
+                    title = localizedString("mobile.contacts_read_failed_title"),
+                    body = localizedString("mobile.contacts_read_failed_body"),
+                    detail = (listRead as? ContactsRead.Failed)?.detail,
+                )
+                // The node's reason by its id; its own English under it when the bundle has the id.
+                listState == PeopleListState.REFUSED && refusal != null -> ListState.Error(
+                    title = refusalWords ?: refusal.detail ?: refusal.reasonId.orEmpty(),
+                    detail = refusal.detail?.takeIf { refusalWords != null },
+                )
+                else -> null
+            }
+            val listRetry: (@Composable () -> Unit)? =
+                if (pickerMode || listState != PeopleListState.ERROR) null
+                else ({ CirisTextButton(localizedString("mobile.common_retry"), tag = PeopleTags.LIST_RETRY, onClick = { viewModel.refresh() }) })
+            listError?.let { e ->
                 StateBlock(
-                    ListState.Error(title = msg), tag = PeopleTags.ERROR, inline = true,
+                    e, tag = PeopleTags.ERROR, inline = true,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    action = listRetry,
                 )
             }
 
@@ -287,7 +348,8 @@ fun ContactsScreen(
             declineRefusal?.let { r ->
                 StateBlock(
                     ListState.Error(
-                        title = r.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+                        title = if (r.isNoAnswer()) localizedString("mobile.contacts_chat_decline_not_known")
+                        else r.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
                             ?: localizedString("mobile.contacts_chat_decline_failed"),
                         detail = r.detail,
                     ),
@@ -297,15 +359,40 @@ fun ContactsScreen(
                 )
             }
 
+            // ── Empty, beside the add card ────────────────────────────────────
+            // An answered empty list is drawn as empty, never as nothing. With the
+            // add card on screen the block goes above it, inline, so a short
+            // window still shows both; without the card it fills the body below.
+            val emptyBlock: @Composable (Boolean) -> Unit = { inline ->
+                StateBlock(
+                    ListState.Empty(
+                        message = when {
+                            searchQuery.isNotBlank() && pickerMode ->
+                                localizedString("mobile.contacts_peers_no_match", "query", searchQuery)
+                            searchQuery.isNotBlank() ->
+                                localizedString("mobile.contacts_no_match", "query", searchQuery)
+                            pickerMode -> localizedString("mobile.contacts_peers_empty")
+                            else -> localizedString("mobile.contacts_empty_title")
+                        },
+                        glyph = GlyphName.PERSON,
+                    ),
+                    tag = PeopleTags.EMPTY, inline = inline,
+                    modifier = if (inline) Modifier.padding(horizontal = 16.dp, vertical = 4.dp) else Modifier,
+                )
+            }
+            if (!pickerMode && listState == PeopleListState.EMPTY && showAddCard) emptyBlock(true)
+
             // ── Add someone ───────────────────────────────────────────────────
             if (showAddCard) {
                 AddContactCard(
                     keyId = addKeyId,
-                    onKeyIdChange = { addKeyId = it; viewModel.clearAddError() },
+                    // The card's line is about the code that was sent; a changed code lets go of it.
+                    onKeyIdChange = { addKeyId = it; viewModel.clearAddOutcome() },
                     busy = addBusy,
                     emptyState = listIsEmpty,
                     refusalReasonId = addRefusalReasonId,
                     refusalDetail = addError,
+                    notKnown = addNotKnown,
                     justAdded = justAdded,
                     addOutcome = addOutcome,
                     pendingWho = pendingContacts.lastOrNull()?.let { pendingWho(it) },
@@ -318,29 +405,9 @@ fun ContactsScreen(
                             onOpenChat(c)
                         }
                     },
-                    onDismissAdded = { viewModel.consumeJustAdded(); addKeyId = "" },
+                    onDismissAdded = { viewModel.clearAddOutcome(); addKeyId = "" },
+                    edition2 = viewModel.edition() == NodeEdition.EDITION_2,
                 )
-            }
-
-            // ── The node predates this surface ────────────────────────────────
-            // Checked BEFORE loading/empty, because both of those would be a
-            // wrong answer to a question this node cannot answer at all. It is
-            // the error treatment (never the empty one), with the copy that says
-            // it is a version fact and everything else works — the one honoured
-            // "node fact" state in the no-gating rule.
-            if (routeUnsupported && !pickerMode) {
-                Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    StateBlock(
-                        ListState.Error(
-                            title = localizedString("mobile.contacts_node_too_old_title"),
-                            body = if (nodeVersion != null)
-                                localizedString("mobile.contacts_node_too_old_body_versioned", "version", nodeVersion)
-                            else localizedString("mobile.contacts_node_too_old_body"),
-                        ),
-                        tag = PeopleTags.UNSUPPORTED,
-                    )
-                }
-                return@Column
             }
 
             // ── Contact requests (CSD-109) ────────────────────────────────────
@@ -361,26 +428,11 @@ fun ContactsScreen(
 
             // ── Empty ─────────────────────────────────────────────────────────
             if (listEmptyNow) {
-                // With the add card already on screen the empty list needs no
-                // second "nothing here" block — it would repeat the card's own
-                // copy directly beneath it.
-                if (!showAddCard) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        StateBlock(
-                            ListState.Empty(
-                                message = when {
-                                    searchQuery.isNotBlank() && pickerMode ->
-                                        localizedString("mobile.contacts_peers_no_match", "query", searchQuery)
-                                    searchQuery.isNotBlank() ->
-                                        localizedString("mobile.contacts_no_match", "query", searchQuery)
-                                    pickerMode -> localizedString("mobile.contacts_peers_empty")
-                                    else -> localizedString("mobile.contacts_empty_title")
-                                },
-                                glyph = GlyphName.PERSON,
-                            ),
-                            tag = PeopleTags.EMPTY,
-                        )
-                    }
+                // Empty is drawn only for an answer. A read that failed or was
+                // refused has its block above and nothing here; with the add card
+                // on screen the empty block is already drawn above the card.
+                if (pickerMode || (listState == PeopleListState.EMPTY && !showAddCard)) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { emptyBlock(false) }
                 }
                 return@Column
             }
@@ -392,9 +444,7 @@ fun ContactsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (pickerMode) {
-                    items(peers, key = { it.keyId }) { peer ->
-                        PeerRow(peer = peer, onPick = { onPeerPicked?.invoke(peer) })
-                    }
+                    peerPickerItems(peers) { peer -> onPeerPicked?.invoke(peer) }
                 } else {
                     // Codes still waiting for their key come first: they are
                     // what the person just did, and a row that says "waiting"
@@ -406,7 +456,7 @@ fun ContactsScreen(
                             onForget = { viewModel.forgetPending(pending.code) },
                         )
                     }
-                    items(contacts, key = { it.keyId }) { contact ->
+                    items(contacts, key = { "contact:" + it.keyId }) { contact ->
                         ContactRow(
                             contact = contact,
                             chatIneligible = contact.keyId in chatIneligible,
@@ -415,12 +465,14 @@ fun ContactsScreen(
                                 onOpenChat = { receiptFor = null; openOrAccept(contact) },
                                 removeLabel = removeLabel.takeIf { removing == null },
                                 onRemove = { receiptFor = null; confirmRemove = contact },
+                                edition = viewModel.edition(),
+                                localDimension = localizedString("mobile.receipt_contact_local"),
                             ),
                             onOpenChat = { openOrAccept(contact) },
                             onOpenReceipt = { receiptFor = it },
                             invited = contact.keyId in pairInvites,
                             declining = declining == contact.keyId,
-                            onAccept = { confirmAccept = contact },
+                            onAccept = { openOrAccept(contact) },
                             onDecline = { confirmDecline = contact },
                         )
                     }
@@ -434,7 +486,7 @@ fun ContactsScreen(
 
     // ── Accept / decline an invitation to talk — three facts each ──────────
     confirmAccept?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
             facts = listOf(
@@ -457,7 +509,7 @@ fun ContactsScreen(
         )
     }
     confirmDecline?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_decline_title", "who", who),
             facts = listOf(
@@ -480,10 +532,20 @@ fun ContactsScreen(
     }
 
     confirmRemove?.let { c ->
-        val who = c.aliasOverride ?: shortKey(c.keyId, head = 12, tail = 0)
+        val who = c.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_remove_confirm_title", "who", who),
-            facts = listOf(
+            facts = if (!removalWithdrawsConsent(viewModel.edition())) {
+                // Not edition 1 (0.6, or not read yet): the node deletes its own records. Nothing is signed and
+                // nothing is sent, so neither the consent line nor the signer line.
+                listOf(
+                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), c.keyId, mono = true),
+                    ConfirmFact(
+                        localizedString("mobile.contacts_remove_fact_local_label"),
+                        localizedString("mobile.contacts_remove_fact_local_value"),
+                    ),
+                )
+            } else listOf(
                 ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), c.keyId, mono = true),
                 ConfirmFact(
                     localizedString("mobile.consent_withdraw_fact_stops"),
@@ -530,6 +592,14 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
             )
             CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss)
         }
+        is ContactRemoval.RemovedFromList -> Row(pad.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                localizedString("mobile.contacts_removed_local", "who", who),
+                style = type.body, color = t.ok,
+                modifier = Modifier.weight(1f).testable(PeopleTags.REMOVE_DONE),
+            )
+            CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss)
+        }
         is ContactRemoval.StillActive -> CardShell(modifier = pad, tag = PeopleTags.REMOVE_REMAINING) {
             Text(localizedString("mobile.contacts_remove_remaining_title", "who", who), style = type.title, color = t.ink)
             Spacer(Modifier.height(4.dp))
@@ -552,10 +622,12 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
                 detail = removal.detail?.takeIf { it.isNotBlank() && removal.reasonId != null },
             ),
             tag = PeopleTags.REMOVE_REFUSAL, inline = true, modifier = pad,
+            action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss) },
         )
-        is ContactRemoval.Unsupported -> StateBlock(
-            ListState.Error(title = localizedString("mobile.contacts_remove_unsupported")),
-            tag = PeopleTags.REMOVE_UNSUPPORTED, inline = true, modifier = pad,
+        is ContactRemoval.NotKnown -> StateBlock(
+            ListState.Error(title = localizedString("mobile.contacts_remove_not_known", "who", who)),
+            tag = PeopleTags.REMOVE_REFUSAL, inline = true, modifier = pad,
+            action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss) },
         )
     }
 }
@@ -594,6 +666,10 @@ private fun AddContactCard(
     onSubmit: () -> Unit,
     onOpenChat: () -> Unit,
     onDismissAdded: () -> Unit,
+    /** The node is edition 2 (0.6): the hint names the contact code and the node code only. */
+    edition2: Boolean = false,
+    /** The add got no answer: it isn't known whether they were added. */
+    notKnown: Boolean = false,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -606,7 +682,8 @@ private fun AddContactCard(
         Spacer(Modifier.height(4.dp))
         Text(
             if (emptyState) localizedString("mobile.contacts_empty_body")
-            else localizedString("mobile.contacts_add_hint"),
+            // 0.6 refuses a bare federation ID (contacts.unknown_fed_id): name only what works.
+            else localizedString(if (edition2) "mobile.contacts_add_hint_person" else "mobile.contacts_add_hint"),
             style = type.body, color = t.dim,
         )
         Spacer(Modifier.height(6.dp))
@@ -630,7 +707,17 @@ private fun AddContactCard(
         )
 
         // ── The typed refusal ─────────────────────────────────────────────────
-        if (refusalReasonId != null || refusalDetail != null) {
+        // No answer and a refusal are two outcomes with two tags. Each has its
+        // own Close: the line is about the code that was sent, and it can be let go.
+        if (notKnown) {
+            StateBlock(
+                ListState.Error(title = localizedString("mobile.contacts_add_not_known")),
+                tag = PeopleTags.ADD_NOT_KNOWN,
+                inline = true,
+                modifier = Modifier.padding(top = 8.dp),
+                action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded) },
+            )
+        } else if (refusalReasonId != null || refusalDetail != null) {
             // The localized answer for the id the node returned. An id the
             // bundle does not carry resolves to itself, which is why the
             // server's English follows it rather than replacing it.
@@ -642,6 +729,7 @@ private fun AddContactCard(
                 tag = PeopleTags.ADD_REFUSAL,
                 inline = true,
                 modifier = Modifier.padding(top = 8.dp),
+                action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded) },
             )
         }
 
@@ -653,6 +741,18 @@ private fun AddContactCard(
             Spacer(Modifier.height(8.dp))
             val line = localizedString("mobile.contacts_add_pending", "who", pendingWho ?: "")
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_PENDING, line))
+            Row {
+                CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded)
+            }
+        }
+
+        // ── A device's code: answered, and no person (CSD-005 §3.1) ───────────
+        // The node recorded the device, so this is no refusal and not the error
+        // tone. No "Open chat": there is no one to open one with.
+        if (addOutcome == AddContactOutcome.DEVICE_CODE && justAdded == null) {
+            Spacer(Modifier.height(8.dp))
+            val line = localizedString("mobile.contacts_add_device_code")
+            Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_DEVICE_CODE, line))
             Row {
                 CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded)
             }
@@ -684,6 +784,11 @@ private fun AddContactCard(
             enabled = !busy && keyId.isNotBlank(),
             onClick = onSubmit,
         )
+        // Why Add is off, drawn only while it is off because the field is blank.
+        if (!busy && keyId.isBlank()) {
+            val why = localizedString("mobile.contacts_add_submit_reason")
+            Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_SUBMIT_REASON, why))
+        }
     }
 }
 
@@ -753,6 +858,9 @@ private fun PendingRow(
     )
 }
 
+/** How often the contact list reads itself again. */
+private const val CONTACTS_POLL_MS = 10_000L
+
 @Composable
 private fun ContactRow(
     contact: Contact,
@@ -777,7 +885,7 @@ private fun ContactRow(
     onDecline: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
-    val (glyph, tone) = contact.trust.reading()
+    val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
     val flags = buildList {
         if (invited) add(RowFlag(localizedString("mobile.contacts_chat_invited"), tag = PeopleTags.chatInvite(contact.keyId), tone = Tone.BRAND))
         // The de-admitted-but-still-consented arm. Said out loud rather than
@@ -785,6 +893,9 @@ private fun ContactRow(
         // human can retract it.
         if (contact.projectionMissing) add(RowFlag(localizedString("mobile.contacts_projection_missing")))
         if (chatIneligible) add(RowFlag(localizedString("mobile.contacts_chat_not_covered"), tag = PeopleTags.ineligible(contact.keyId)))
+        // A device this node can dial, and no person: said under the name, and
+        // the row draws no Open chat (CSD-005 `device`).
+        if (contact.deviceOnly) add(RowFlag(localizedString("mobile.contacts_row_device"), tag = PeopleTags.device(contact.keyId), tone = Tone.DIM))
         // How far the add got, from `reach` and never inferred from `mutual` or
         // a route (CSD-005). Neither line ever says delivered.
         when (contact.reachState) {
@@ -800,6 +911,10 @@ private fun ContactRow(
     }
     val secondary = buildList {
         add(if (contact.chatStarted) localizedString("mobile.contacts_chat_started") else localizedString("mobile.contacts_chat_not_started"))
+        if (contact.nodes.size > 1) {
+            add(localizedString("mobile.contacts_nodes", "count", contact.nodes.size.toString()))
+        }
+        if (contact.kinds.size > 1) add(contact.kinds.joinToString(" / "))
         if (contact.occurrenceKeyIds.isNotEmpty()) {
             add(localizedString("mobile.contacts_occurrences", "count", contact.occurrenceKeyIds.size.toString()))
         }
@@ -807,7 +922,7 @@ private fun ContactRow(
     ItemRow(
         glyph = glyph,
         glyphTint = t.tone(tone),
-        title = contact.aliasOverride ?: shortKey(contact.keyId, head = 12, tail = 0),
+        title = contact.displayName(),
         meta = shortKey(contact.keyId, head = 16, tail = 0),
         secondary = secondary,
         chips = trustChips(contact.canonical, contact.trust, tag = PeopleTags.rowTrust(contact.keyId)),
@@ -831,7 +946,7 @@ private fun ContactRow(
                         onClick = if (declining) null else onDecline,
                     ))
                 }
-            } else {
+            } else if (!contact.deviceOnly) {
                 Chip(ChipSpec(
                     label = localizedString("mobile.contacts_open_chat"),
                     tag = PeopleTags.chat(contact.keyId),
@@ -842,44 +957,20 @@ private fun ContactRow(
             }
         },
         tag = PeopleTags.row(contact.keyId),
-        onClick = onOpenChat,
+        onClick = if (contact.deviceOnly) null else onOpenChat,
         onOpenReceipt = onOpenReceipt,
-    )
-}
-
-@Composable
-private fun PeerRow(peer: LocalPeerState, onPick: () -> Unit) {
-    val t = CirisTheme.tokens
-    val (glyph, tone) = peer.trust.reading()
-    ItemRow(
-        glyph = glyph,
-        glyphTint = t.tone(tone),
-        title = peer.aliasOverride ?: shortKey(peer.keyId, head = 12, tail = 0),
-        meta = shortKey(peer.keyId, head = 16, tail = 0),
-        secondary = localizedString("mobile.contacts_pubkey", "short", peer.pubkeyEd25519Base64.take(10) + "…") +
-            " · " + localizedString("mobile.contacts_first_seen", "when", formatDate(peer.firstSeen)),
-        chips = trustChips(peer.canonical, peer.trust),
-        trailing = {
-            Chip(ChipSpec(
-                label = localizedString("mobile.contacts_choose"),
-                tag = PeopleTags.pick(peer.keyId),
-                kind = ChipKind.CHOICE,
-                tone = Tone.BRAND,
-                onClick = onPick,
-            ))
-        },
-        tag = PeopleTags.row(peer.keyId),
-        onClick = null,
     )
 }
 
 /** The canonical badge and the trust state as READING MATTER, not the wire token. */
 @Composable
-private fun trustChips(canonical: Boolean, trust: PeerTrustState, tag: String? = null): List<ChipSpec> = buildList {
+internal fun trustChips(canonical: Boolean, trust: PeerTrustState?, tag: String? = null): List<ChipSpec> = buildList {
     if (canonical) add(ChipSpec(localizedString("mobile.contacts_badge_canonical"), tone = Tone.BRAND))
     // Tagged per row (`contacts_row_trust_<keyId>`, CSD-005) so the gate can
     // read a contact's trust state without opening the receipt.
-    add(ChipSpec(trustLabel(trust), tag = tag, tone = trust.reading().second))
+    // Only a state the node sent. A 0.6 contact row carries no trust, and
+    // "Key not decided" beside a working chat is a claim nobody made (#372).
+    if (trust != null) add(ChipSpec(trustLabel(trust), tag = tag, tone = trust.reading().second))
 }
 
 /**

@@ -58,6 +58,15 @@ class SetupViewModel(
      * node; tests inject a fake.
      */
     private val addDeviceApiOverride: ai.ciris.mobile.shared.api.AddDeviceSetupApi? = null,
+    /** The PRIVACY step's two calls (CSD-088). Null = the real client's; tests inject a scripted node. */
+    private val setupOptionsOverride: ai.ciris.mobile.shared.api.SetupOptionsApi? = null,
+    /** Where the "local communities" answer is kept: this device only. Null keeps it for this run only. */
+    private val localCommunityIntentStore: LocalCommunityIntentStore? = null,
+    /**
+     * The claim-time base-link approval ([ai.ciris.mobile.shared.approvals.ClaimAnchor]). Null =
+     * the real client's, built when it runs; tests inject one over a fake.
+     */
+    private val claimAnchorOverride: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null,
     /** How long to wait between `GET /v1/setup/add-device` polls (the node itself asks its peer every 3 s). */
     private val addDevicePollMs: Long = 2_500,
     /** How long between re-sends while the other device is unreachable (CIRISServer#792). */
@@ -69,13 +78,48 @@ class SetupViewModel(
      * (`add_device.owner_route_pending`, CIRISServer#798): honoured, bounded.
      */
     private val addDeviceRetryAfterCapMs: Long = 30_000,
+    /** How long the wizard waits for a claim to settle before ending it as failed (CSD-083 PRIORITY). */
+    private val claimSettleTimeoutMs: Long = 90_000,
+    /**
+     * The wait while the node has not read the owner's standing yet (CSD-082):
+     * the first gap, doubling up to [ownerStandingMaxAskMs], for at most
+     * [ownerStandingWindowMs] in all (counted from the gaps, not a clock); then
+     * the line and the "Check again" press, not a failure.
+     */
+    private val ownerStandingAskMs: Long = 2_000,
+    private val ownerStandingMaxAskMs: Long = 30_000,
+    private val ownerStandingWindowMs: Long = 5 * 60_000,
+    /**
+     * The local node's edition for the add-device request: null reads
+     * `GET /v1/federation/conformance` through the real client (and treats a
+     * double with no real client as 0.5.x). Tests inject.
+     */
+    private val nodeEditionProvider: (suspend () -> ai.ciris.mobile.shared.models.capability.NodeEdition)? = null,
+    /**
+     * The re-read after a claim or a setup completion got no answer. Null reads the real
+     * client: the node's owner probe, and the agent's `GET /v1/setup/status`. Tests inject.
+     */
+    private val ownerProbeProvider: (suspend () -> ai.ciris.mobile.shared.models.NodeOwnershipProbe)? = null,
+    private val setupRequiredReader: (suspend () -> Boolean)? = null,
+    /** This device's class for the 0.6 request: `phone` on Android and iOS, `laptop` elsewhere. Tests inject. */
+    private val deviceClassProvider: () -> String = {
+        // The classes the node accepts are phone, laptop, server, embedded, service.
+        when (ai.ciris.mobile.shared.platform.getPlatform()) {
+            ai.ciris.mobile.shared.platform.Platform.ANDROID, ai.ciris.mobile.shared.platform.Platform.IOS -> "phone"
+            else -> "laptop"
+        }
+    },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(initialState())
 
     /** The wizard's starting state. The add-device path asks for a local account only with an agent. */
-    private fun initialState() = SetupFormState(addDevice = AddDeviceSetupState(accountNeeded = hasAgent))
+    // No local account is asked on the add-device path: the join writes the owner's account on this node (CSD-093).
+    private fun initialState() = SetupFormState(addDevice = AddDeviceSetupState())
     val state: StateFlow<SetupFormState> = _state.asStateFlow()
+
+    /** The running self-claim, so a settle timeout can end it instead of leaving it to land late. */
+    private var claimJob: Job? = null
 
     // OAuth poll job for adapter wizard
     private var adapterOAuthPollJob: Job? = null
@@ -224,7 +268,34 @@ class SetupViewModel(
         )
     }
 
+    /**
+     * A mint that failed before the claim (not alias_held, which claims with the
+     * held key). Always ends this claim attempt; returns false.
+     */
+    private suspend fun mintFailed(client: CIRISApiClient, e: Exception): Boolean {
+        PlatformLogger.w(TAG, "[ORDER] fedid_mint failed before the claim: ${e.message}")
+        setStepOutcome { it.copy(mint = outcomeOf(e)) }
+        // An OWNED node turns the mint away: once a ROOT exists,
+        // POST /v1/self/identity is owner-gated (ciris-server 0.5.231
+        // src/identity.rs:1815) and this is the setup session. That is
+        // not a fed-ID failure, it is a node with an owner — name it.
+        if (settleOnOwnedNode(client, "fedid_mint refused")) return false
+        _state.value = _state.value.copy(
+            ownershipClaim = _state.value.ownershipClaim.copy(
+                inProgress = false,
+                claimed = false,
+                error = "Could not create your federation identity: ${e.message}",
+                errorRecoverable = true,
+            )
+        )
+        return false
+    }
+
     companion object {
+        /** POST /v1/self/identity: this home already holds a key under that alias (0.6 rev 17). */
+        internal const val ALIAS_HELD = "self_identity.alias_held"
+        /** POST /v1/self/age on a 0.6 node before its producer lands: 501, the age is not recorded yet. */
+        const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
         /**
          * Scope carried on the under-18 stewardship request (CC 0.5.1 §2580).
          * Names the adult's relationship to the minor as RESPONSIBILITY, not
@@ -241,6 +312,27 @@ class SetupViewModel(
          * "this device" (e.g. the My Identity device roster / node switcher).
          */
         const val PREF_DEVICE_NAME = "device_friendly_name"
+
+        /** A claim got no answer: whether it landed is not known until the owner is read. */
+        const val CLAIM_NOT_KNOWN = "claim.not_known"
+
+        /** How many times a cancel with no answer re-reads the join before it stays "not known". */
+        const val ADD_DEVICE_CANCEL_REREADS = 3
+
+        /** 0.6: one join is already live, so a second POST is refused (`add_device.join_in_flight`). */
+        const val ADD_DEVICE_JOIN_IN_FLIGHT = "add_device.join_in_flight"
+
+        /** The client's own reason ids for a step it never sent or could not finish. Ids, not sentences. */
+        const val NO_OWNER_SESSION = "setup.no_owner_session"
+        const val STEP_TIMED_OUT = "setup.step_timed_out"
+
+        /** The claim did not settle within the wait and was ended (CSD-083 PRIORITY). */
+        const val CLAIM_SETTLE_TIMEOUT = "claim.settle_timeout"
+
+        /** The agent's own reasons for a 409 when the node was not asked (`checked: false`). */
+        const val OWNER_STANDING_UNREADABLE = "owner_standing_unreadable"
+        const val OWNER_STANDING_UNAVAILABLE = "owner_standing_unavailable"
+        const val NO_NODE = "no_node"
 
         /** `POST /v1/setup/add-device/complete` before the other device approved (409, `src/add_device.rs:812-820`). */
         const val ADD_DEVICE_NOT_APPROVED = "add_device.not_approved"
@@ -465,6 +557,190 @@ class SetupViewModel(
         _state.value = _state.value.copy(announceOwnership = enabled)
     }
 
+    /**
+     * The answer to "Local communities tied to where you are" (JOIN). Kept on this device only: it writes
+     * to the device's secure storage and to no node, and no request is made (CSD-088 §2.2, CSD-102).
+     */
+    fun setLocalCommunityIntent(answer: LocalCommunityIntent) {
+        _state.value = _state.value.copy(localCommunityIntent = answer)
+        val store = localCommunityIntentStore ?: return
+        viewModelScope.launch { store.set(answer) }
+    }
+
+    // ========== PRIVACY step (CSD-088 §2.5, §4) ==========
+
+    private fun setupOptionsApi(): ai.ciris.mobile.shared.api.SetupOptionsApi? =
+        setupOptionsOverride ?: (apiClient as? CIRISApiClient)?.let { ai.ciris.mobile.shared.api.ClientSetupOptions(it) }
+
+    private fun privacy(change: (SetupPrivacyState) -> SetupPrivacyState) {
+        _state.value = _state.value.copy(privacy = change(_state.value.privacy))
+    }
+
+    /** A change to a choice clears the refusal and the result: they were about the choices as they were. */
+    private fun privacyEdit(change: (SetupPrivacyState) -> SetupPrivacyState) =
+        privacy { change(it).copy(result = PrivacyResult.NONE, refusal = null) }
+
+    private var privacyReadJob: Job? = null
+
+    /**
+     * Read the node's options (step opens, Back, Try again). The picks the new answer still allows are kept;
+     * a pick the node no longer offers falls back to its default (CSD-088 §4.7).
+     */
+    fun loadPrivacyOptions() {
+        val api = setupOptionsApi()
+        if (api == null) {
+            privacy { it.copy(read = PrivacyRead.FAILED, options = null) }
+            return
+        }
+        privacyReadJob?.cancel()
+        privacy { it.copy(read = PrivacyRead.LOADING) }
+        privacyReadJob = viewModelScope.launch {
+            val options = try {
+                api.read()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            privacy { p ->
+                if (options == null) p.copy(read = PrivacyRead.FAILED, options = null)
+                else {
+                    val offered = options.shaping?.positions.orEmpty()
+                    p.copy(
+                        read = PrivacyRead.OK,
+                        options = options,
+                        shapingPick = p.shapingPick?.takeIf { it in offered },
+                        relayOff = p.relayOff && options.relay?.canOptOut == true,
+                        anonymousPick = p.anonymousPick && options.anonymous?.available == true,
+                        anonymousAsked = p.anonymousAsked && options.anonymous?.available != true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun setPrivacyShaping(position: String) {
+        privacyEdit { it.copy(shapingPick = position) }
+    }
+
+    fun setPrivacyRelayOff(off: Boolean) = privacyEdit { it.copy(relayOff = off) }
+
+    /**
+     * The anonymous line was tapped. Where the node says the tier is available it is a pick; below the floor
+     * nothing is selected and the refusal is drawn from what the GET already carried: no write is made, since a
+     * POST would keep the person's other choices (CSD-088 §2.2.1).
+     */
+    fun tapAnonymous() {
+        val p = _state.value.privacy
+        if (p.options?.anonymous?.available == true) {
+            privacyEdit { it.copy(anonymousPick = !it.anonymousPick) }
+        } else {
+            privacyEdit { it.copy(anonymousPick = false, anonymousAsked = true) }
+        }
+    }
+
+    /** Is this node's setup write one this device may make before the claim? */
+    private fun privacyMayWrite(): Boolean = setupOptionsApi()?.isThisDevice == true
+
+    /**
+     * PRIVACY's Next. Writes once and calls [then] when the step may be left: the node kept the choices, the
+     * read never gave anything to send, the client is remote (the answers are held for the claim), or the write
+     * got no answer after the person asked to go on. A refusal keeps the person here with the reason drawn.
+     */
+    fun keepPrivacyThen(then: () -> Unit) {
+        val s = _state.value
+        val p = s.privacy
+        if (!p.canProceed()) return
+        val api = setupOptionsApi()
+        val body = p.bodyFor(announce = s.announcesThisDevice(), adult = privacyAdult(s))
+        if (api == null || body == null || p.result == PrivacyResult.KEPT) {
+            then()
+            return
+        }
+        if (!privacyMayWrite()) {
+            // A remote client before the claim: read-only. Hold the answers; the chain sends them after the claim.
+            privacy { it.copy(held = body, sent = false) }
+            then()
+            return
+        }
+        if (p.result == PrivacyResult.FAILED) {
+            // The node did not answer the last Next either: this press goes on, unsent. The chain sends the
+            // answers once after the claim (CSD-088 §4.6).
+            privacy { it.copy(held = body, sent = false) }
+            then()
+            return
+        }
+        privacy { it.copy(writing = true, result = PrivacyResult.NONE, refusal = null) }
+        viewModelScope.launch {
+            val outcome = try {
+                api.write(body)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer
+            }
+            when (outcome) {
+                is ai.ciris.mobile.shared.models.SetupOptionsWrite.Kept -> {
+                    privacy { it.copy(writing = false, result = PrivacyResult.KEPT, sent = true, held = body) }
+                    then()
+                }
+                is ai.ciris.mobile.shared.models.SetupOptionsWrite.Refused -> {
+                    PlatformLogger.w(TAG, "[PRIVACY] refused ${outcome.status} reason=${outcome.reasonId} field=${outcome.field}")
+                    privacy {
+                        it.copy(
+                            writing = false,
+                            result = PrivacyResult.REFUSED,
+                            refusal = PrivacyRefusal(outcome.reasonId, outcome.field, outcome.text, outcome.relaysPerLayer),
+                        )
+                    }
+                }
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer -> {
+                    // Not known: never drawn as a refusal. Next again re-sends the same body (safe); Continue hands
+                    // the answers on unsent for the chain to send after the claim.
+                    privacy { it.copy(writing = false, result = PrivacyResult.FAILED, held = body, sent = false) }
+                    PlatformLogger.w(TAG, "[PRIVACY] no answer to POST /v1/setup/options; ask again or continue")
+                }
+            }
+        }
+    }
+
+    /** True only for a new identity whose age band is adult: the add-device path cannot know the age, so it is not. */
+    private fun privacyAdult(s: SetupFormState): Boolean =
+        s.identityPath == IdentityPath.NEW && !s.isMinorBand() && s.ageRange.selectedBandToken != null
+
+    /**
+     * After the claim, with the owner session: send what the PRIVACY step could not (a remote client, no
+     * answer, Continue). Not sent twice: a node that has the choices is not written again. Non-fatal.
+     */
+    private suspend fun sendHeldPrivacyChoices(ownerLoginOk: Boolean) {
+        val p = _state.value.privacy
+        val body = p.held ?: return
+        if (p.sent) return
+        if (!ownerLoginOk) {
+            PlatformLogger.w(TAG, "[ORDER] privacy_options SKIPPED (no owner session)")
+            return
+        }
+        val api = setupOptionsApi() ?: return
+        val outcome = try {
+            api.write(body)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer
+        }
+        privacy {
+            when (outcome) {
+                is ai.ciris.mobile.shared.models.SetupOptionsWrite.Kept -> it.copy(sent = true, result = PrivacyResult.KEPT)
+                is ai.ciris.mobile.shared.models.SetupOptionsWrite.Refused -> it.copy(
+                    result = PrivacyResult.REFUSED,
+                    refusal = PrivacyRefusal(outcome.reasonId, outcome.field, outcome.text, outcome.relaysPerLayer),
+                )
+                ai.ciris.mobile.shared.models.SetupOptionsWrite.NoAnswer -> it.copy(result = PrivacyResult.FAILED)
+            }
+        }
+        PlatformLogger.i(TAG, "[ORDER] privacy_options ${outcome::class.simpleName}")
+    }
+
     // ========== Language & Location Preferences ==========
     // Mirrors CLI wizard: ciris_engine/logic/setup/wizard.py:324-395
 
@@ -505,15 +781,6 @@ class SetupViewModel(
      */
     fun setCity(city: String) {
         _state.value = _state.value.copy(city = city)
-    }
-
-    /**
-     * Set consent to share location data in telemetry traces.
-     * When enabled, location info is included in anonymized telemetry
-     * for contextual analysis (timezone patterns, regional usage, etc.).
-     */
-    fun setShareLocationInTraces(share: Boolean) {
-        _state.value = _state.value.copy(shareLocationInTraces = share)
     }
 
     // ========== Location Search (Typeahead) ==========
@@ -886,6 +1153,15 @@ class SetupViewModel(
                     backend = mintBackend,
                     localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
                 )
+                // The name the owner typed is the only readable name this ID has (0.6
+                // holds none), so this device keeps it for every screen that names them.
+                ai.ciris.mobile.shared.ceg.PersonNames.learnOwn(minted.keyId, fed.label)
+                runCatching {
+                    ai.ciris.mobile.shared.platform.createSecureStorage().save(
+                        ai.ciris.mobile.shared.ceg.PersonNames.OWN_STORE_KEY,
+                        ai.ciris.mobile.shared.ceg.PersonNames.ownStored(minted.keyId, fed.label),
+                    )
+                }
                 _state.value = _state.value.copy(
                     federationIdentity = _state.value.federationIdentity.copy(
                         inProgress = false,
@@ -941,7 +1217,7 @@ class SetupViewModel(
         // (no crypto) can't produce → 401. We just stash the chosen band.
         _state.value = _state.value.copy(
             ageRange = _state.value.ageRange.copy(
-                selectedBandToken = if (band == AgeBand.MINOR) "minor" else "adult",
+                selectedBandToken = AgeBandWire.tokenOf(band),
                 // Stating a band supersedes a previous decline.
                 declined = false,
                 error = null,
@@ -974,7 +1250,7 @@ class SetupViewModel(
      * null so the set_age call is skipped rather than fabricated.
      */
     fun declineAgeRange() {
-        PlatformLogger.i(TAG, "[age] subject declined to state an age — treated as minor, nothing recorded")
+        PlatformLogger.i(TAG, "[age] answer recorded locally; nothing sent")
         _state.value = _state.value.copy(
             ageRange = _state.value.ageRange.copy(
                 selectedBandToken = null,
@@ -1033,10 +1309,35 @@ class SetupViewModel(
         // see WHO they are accepting responsibility for.
         val minorLabel = fed.label.trim().ifBlank { fed.identityKeyId ?: "minor" }
         _state.value = _state.value.copy(
-            minorStewardship = _state.value.minorStewardship.copy(inProgress = true, error = null)
+            minorStewardship = _state.value.minorStewardship.copy(inProgress = true, error = null, editionUnread = false, notAvailableHere = false)
         )
         viewModelScope.launch {
             try {
+                // THE EDITION DECIDES. Every device-delegation route answers 501 on edition 2, so
+                // nothing is sent there; the account stays paused (fail-secure). Never a self-claim.
+                // An unreadable edition sends nothing either: no guess.
+                when (addDeviceEdition()) {
+                    ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 -> Unit
+                    ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 -> {
+                        PlatformLogger.i(TAG, "requestMinorSteward: edition 2, nothing sent (0.6: pending)")
+                        _state.value = _state.value.copy(
+                            minorStewardship = _state.value.minorStewardship.copy(
+                                inProgress = false, requested = false, notAvailableHere = true, error = null,
+                            )
+                        )
+                        return@launch
+                    }
+                    ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN -> {
+                        PlatformLogger.w(TAG, "requestMinorSteward: edition unreadable, nothing sent")
+                        _state.value = _state.value.copy(
+                            minorStewardship = _state.value.minorStewardship.copy(
+                                inProgress = false, requested = false, notAvailableHere = false,
+                                editionUnread = true, error = null,
+                            )
+                        )
+                        return@launch
+                    }
+                }
                 // INTERIM: reuse the delegation-offer surface to produce the
                 // URL+PIN the minor hands over. Replace with the dedicated
                 // `/v1/safety/minor-steward/request` endpoint when it lands.
@@ -1057,19 +1358,37 @@ class SetupViewModel(
                     )
                 )
                 PlatformLogger.i(TAG, "requestMinorSteward: stewardship request generated for '$minorLabel'")
-            } catch (e: Exception) {
-                PlatformLogger.w(TAG, "requestMinorSteward: failed to generate request: ${e.message}")
-                _state.value = _state.value.copy(
-                    minorStewardship = _state.value.minorStewardship.copy(
-                        inProgress = false,
-                        requested = false,
-                        error = "Couldn't create your stewardship request yet: " +
-                            "${e.message ?: "unknown error"}. You can try again, or an " +
-                            "adult can set up stewardship for you later.",
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+                if (e.reasonId == "auth.delegation_unavailable") {
+                    // An ANSWERED refusal by id: this node cannot take a steward request yet.
+                    PlatformLogger.i(TAG, "requestMinorSteward: refused auth.delegation_unavailable (0.6: pending)")
+                    _state.value = _state.value.copy(
+                        minorStewardship = _state.value.minorStewardship.copy(
+                            inProgress = false, requested = false, notAvailableHere = true, error = null,
+                        )
                     )
-                )
+                } else {
+                    stewardRequestFailed(e)
+                }
+            } catch (e: Exception) {
+                stewardRequestFailed(e)
             }
         }
+    }
+
+    private fun stewardRequestFailed(e: Exception) {
+        PlatformLogger.w(TAG, "requestMinorSteward: failed to generate request: ${e.message}")
+        _state.value = _state.value.copy(
+            minorStewardship = _state.value.minorStewardship.copy(
+                inProgress = false,
+                requested = false,
+                error = "Couldn't create your stewardship request yet: " +
+                    "${e.message ?: "unknown error"}. You can try again, or an " +
+                    "adult can set up stewardship for you later.",
+            )
+        )
     }
 
     // ========== LOCAL-node ownership self-claim (on COMPLETE) ===============
@@ -1161,13 +1480,14 @@ class SetupViewModel(
         // adult steward accepts the `delegates_to(adult → minor)` out-of-band. Do
         // NOT touch the local node's owner-binding here; surface the pending state.
         if (_state.value.isMinorBand()) {
-            PlatformLogger.i(TAG, "claimLocalNodeOwnership: minor band — skipping self-claim (fail-secure, awaiting adult steward)")
-            PlatformLogger.i(TAG, "[ORDER] claim_settled claimed=false (skipped: minor band, fail-secure)")
+            PlatformLogger.i(TAG, "claimLocalNodeOwnership: claim skipped (fail-secure, awaiting an adult steward)")
+            PlatformLogger.i(TAG, "[ORDER] claim_settled claimed=false (skipped, fail-secure)")
             _state.value = _state.value.copy(
                 ownershipClaim = _state.value.ownershipClaim.copy(
                     inProgress = false,
                     claimed = false,
                     error = null,
+                    skipped = true,
                 )
             )
             return
@@ -1190,9 +1510,19 @@ class SetupViewModel(
                 error = null,
                 errorId = null,
                 ownerSignIn = false,
+                skipped = false,
+                // A new attempt starts every step's outcome over: lines from the
+                // last attempt must not be read as this one's.
+                mint = StepOutcome(),
+                age = StepOutcome(),
+                announce = StepOutcome(),
+                trace = StepOutcome(),
+                capture = StepOutcome(), analysis = StepOutcome(), anchor = StepOutcome(), anchorTemplate = null, anchorDigest = null, mintHeldKeyId = null, mintHeldAlias = null, ageRecordedBand = null,
+                setupComplete = SetupCompleteOutcome(),
             )
         )
-        viewModelScope.launch {
+        ownerSessionKept = false
+        claimJob = viewModelScope.launch {
             // THE FED-ID FIRST, THE PIN SECOND (CIRISClient#68). The mint used
             // to sit after the PIN wait, so a PIN that never arrived cost the
             // owner their federation identity as well as the claim — they
@@ -1232,22 +1562,51 @@ class SetupViewModel(
                         )
                     )
                     PlatformLogger.i(TAG, "[ORDER] fedid_minted key_id=${minted.keyId} (was absent — minted before claim)")
+                    setStepOutcome { it.copy(mint = StepOutcome(StepOutcomeKind.DONE)) }
                 }
-            } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[ORDER] fedid_mint failed before the claim: ${e.message}")
-                // An OWNED node turns the mint away: once a ROOT exists,
-                // POST /v1/self/identity is owner-gated (ciris-server 0.5.231
-                // src/identity.rs:1815) and this is the setup session. That is
-                // not a fed-ID failure, it is a node with an owner — name it.
-                if (settleOnOwnedNode(client, "fedid_mint refused")) return@launch
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+                if (e.reasonId != ALIAS_HELD) {
+                    // Any other refusal: the same handling as every other mint failure.
+                    mintFailed(client, e)
+                    return@launch
+                }
+                // THIS HOME ALREADY HOLDS A KEY UNDER THAT NAME (409 self_identity.alias_held). The claim
+                // signs with the home's ACTIVE user key, which is not necessarily the one named here, and
+                // ownership is hard to undo. The refusal's `held` member says which key it is: the claim goes
+                // on only when that key is the active one and the kind of key the person chose. A refusal with no `held` (an older node),
+                // or any fact that does not match, ends the attempt with a line naming it.
+                val held = heldKeyOf(e.body)
+                val chosen = _state.value.federationIdentity.backend ?: if (_state.value.secureWith2FA) "pkcs11" else null
+                val verdict = heldKeyVerdict(held, chosen)
+                if (verdict != null || held == null) {
+                    PlatformLogger.w(TAG, "[ORDER] fedid_mint: alias_held and the held key is not confirmed as the one chosen ($verdict) — claim not attempted")
+                    setStepOutcome { it.copy(mint = StepOutcome(StepOutcomeKind.REFUSED, ALIAS_HELD, e.statusCode)) }
+                    _state.value = _state.value.copy(
+                        ownershipClaim = _state.value.ownershipClaim.copy(
+                            inProgress = false,
+                            claimed = false,
+                            error = ai.ciris.mobile.shared.localization.LocalizationHelper
+                                .getString("mobile.${verdict ?: HELD_UNVERIFIED}"),
+                            errorRecoverable = true,
+                        )
+                    )
+                    return@launch
+                }
+                PlatformLogger.i(TAG, "[ORDER] fedid_mint: this home already holds the chosen key (alias_held) — claiming with it")
                 _state.value = _state.value.copy(
-                    ownershipClaim = _state.value.ownershipClaim.copy(
+                    federationIdentity = _state.value.federationIdentity.copy(
                         inProgress = false,
-                        claimed = false,
-                        error = "Could not create your federation identity: ${e.message}",
-                        errorRecoverable = true,
+                        admitted = true,
+                        minted = true,
+                        identityKeyId = held.keyId ?: _state.value.federationIdentity.identityKeyId,
+                        error = null,
                     )
                 )
+                setStepOutcome { it.copy(mint = StepOutcome(StepOutcomeKind.DONE, ALIAS_HELD), mintHeldKeyId = held.keyId, mintHeldAlias = held.alias) }
+            } catch (e: Exception) {
+                mintFailed(client, e)
                 return@launch
             }
 
@@ -1338,6 +1697,15 @@ class SetupViewModel(
                 // runtime restart race those :4243 calls → 401 "invalid or
                 // expired session" on setAgeSelf. A REJECTED claim settles now
                 // (no post-claim work follows).
+                // A mint skipped as alias_held left the key id unknown: the claim
+                // signed with this home's key and names it, so take it from there.
+                if (resp.role != null && _state.value.federationIdentity.identityKeyId == null) {
+                    resp.identityKeyId?.let { id ->
+                        _state.value = _state.value.copy(
+                            federationIdentity = _state.value.federationIdentity.copy(identityKeyId = id),
+                        )
+                    }
+                }
                 _state.value = _state.value.copy(
                     ownershipClaim = _state.value.ownershipClaim.copy(
                         inProgress = resp.role != null,
@@ -1397,6 +1765,8 @@ class SetupViewModel(
                             sessionKind = "owner"
                             ownerLoginOk = true
                             PlatformLogger.i(TAG, "[ORDER] owner_login ok (session now=owner)")
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             PlatformLogger.w(TAG, "[ORDER] owner_login FAILED (continuing on session=$sessionKind): ${e.message}")
                         }
@@ -1412,16 +1782,20 @@ class SetupViewModel(
                         )
                     }
                     val band = _state.value.ageRange.selectedBandToken
+                    // The age band is the person's answer: it is never written to a
+                    // log (CSD-083 PRIORITY 2). A line says that a write happened
+                    // and how it ended, nothing more.
                     if (!ownerLoginOk) {
                         // Statechart law (FSD/FIRST_RUN_STATECHART.md): setAgeSelf and
                         // announce REQUIRE the owner session — the claim rotated the
                         // setup bearer, so firing them now is a guaranteed 401.
                         // Skip honestly with markers; surface the age gap for retry.
-                        PlatformLogger.w(TAG, "[ORDER] set_age SKIPPED (no owner session; band=$band)")
+                        PlatformLogger.w(TAG, "[ORDER] set_age SKIPPED (no owner session)")
                         if (_state.value.announcesThisDevice()) {
                             PlatformLogger.w(TAG, "[ORDER] announce SKIPPED (no owner session)")
                         }
                         if (!band.isNullOrBlank()) {
+                            setStepOutcome { it.copy(age = StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION)) }
                             _state.value = _state.value.copy(
                                 ageRange = _state.value.ageRange.copy(
                                     recorded = false,
@@ -1431,22 +1805,32 @@ class SetupViewModel(
                             )
                         }
                     } else if (!band.isNullOrBlank()) {
+                        // ALWAYS SENT. A bare 404 means this node does not take the
+                        // write yet (0.6 mounts none today): said, and setup goes on. No
+                        // edition decides it, so a node that mounts the route later works
+                        // with no client change.
                         try {
                             PlatformLogger.i(
                                 TAG,
-                                "[ORDER] set_age begin (session=$sessionKind band=$band url=${CIRISApiClient.LOCAL_NODE_URL})",
+                                "[ORDER] set_age begin (session=$sessionKind url=${CIRISApiClient.LOCAL_NODE_URL})",
                             )
-                            val r = client.setAgeSelf(band = band, localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+                            client.setAgeSelf(band = band, localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+                            setStepOutcome { it.copy(age = StepOutcome(StepOutcomeKind.DONE), ageRecordedBand = band) }
                             _state.value = _state.value.copy(
                                 ageRange = _state.value.ageRange.copy(recorded = true, error = null)
                             )
-                            PlatformLogger.i(TAG, "[ORDER] age_recorded band=$band (session=$sessionKind): $r")
+                            PlatformLogger.i(TAG, "[ORDER] age_recorded (session=$sessionKind)")
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            PlatformLogger.w(TAG, "[ORDER] age_record FAILED (session=$sessionKind): ${e.message}")
+                            val outcome = outcomeOf(e)
+                            PlatformLogger.w(TAG, "[ORDER] age_record ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status} (session=$sessionKind)")
+                            setStepOutcome { it.copy(age = outcome) }
                             _state.value = _state.value.copy(
                                 ageRange = _state.value.ageRange.copy(
                                     recorded = false,
-                                    error = "Couldn't record your age range yet: ${e.message ?: "unknown error"}",
+                                    error = if (outcome.kind == StepOutcomeKind.NOT_SERVED) null
+                                    else "Couldn't record your age range yet.",
                                 )
                             )
                         }
@@ -1469,9 +1853,17 @@ class SetupViewModel(
                             "session=$sessionKind — safe to complete",
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // A settle timeout ended this claim ([failClaimOnTimeout]); it has
+                // already written the outcome, and this must not overwrite it.
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "claimLocalNodeOwnership: self-claim via local node failed: ${e.message}")
                 PlatformLogger.w(TAG, "[ORDER] claim_settled claimed=false (exception, session=$sessionKind): ${e.message}")
+                // NO ANSWER, or a 5xx: the claim may have landed. Not "couldn't claim":
+                // say it is not known, read the owner, and draw what the read says.
+                val noAnswer = e !is ai.ciris.mobile.shared.api.NodeRefusal || e.statusCode >= 500
+                if (noAnswer && settleClaimNotKnown(e)) return@launch
                 val msg = e.message.orEmpty()
                 val isPinRejection = msg.contains("claim_pin", ignoreCase = true) ||
                     msg.contains("claim pin", ignoreCase = true) ||
@@ -1501,6 +1893,59 @@ class SetupViewModel(
     }
 
     /**
+     * A claim got no answer (or a 5xx). It may have landed, so the screen says "not known" while
+     * the node's owner is read, then draws what the read says (CSD-082/083):
+     *  * an owner is there: the owned-node outcome (sign in as that owner); no Retry.
+     *  * no owner (a fresh node): the claim did not land; the original failure stands and Retry is offered.
+     *  * the read gets no answer either: stays "not known"; no Retry. A retry is never automatic.
+     * Returns true when it settled the state itself, false to let the caller's failure stand.
+     */
+    private suspend fun settleClaimNotKnown(cause: Exception): Boolean {
+        val loc = ai.ciris.mobile.shared.localization.LocalizationHelper
+        _state.value = _state.value.copy(
+            ownershipClaim = _state.value.ownershipClaim.copy(
+                inProgress = true, claimed = false,
+                errorId = CLAIM_NOT_KNOWN, error = loc.getString("mobile.setup_claim_not_known"),
+                errorRecoverable = false, ownerSignIn = false,
+            )
+        )
+        val probe = try {
+            ownerProbeProvider?.invoke()
+                ?: (apiClient as? CIRISApiClient)?.probeNodeOwnershipForClaim(CIRISApiClient.LOCAL_NODE_URL)
+                ?: ai.ciris.mobile.shared.models.NodeOwnershipProbe.Unknown("no client")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ai.ciris.mobile.shared.models.NodeOwnershipProbe.Unknown(e.message ?: "exception")
+        }
+        PlatformLogger.i(TAG, "[ORDER] claim no answer: owner re-read = $probe")
+        val outcome = ai.ciris.mobile.shared.models.OwnedNodeClaim.outcomeFor(probe)
+        val key = ai.ciris.mobile.shared.models.OwnedNodeClaim.messageKey(outcome)
+        _state.value = _state.value.copy(
+            ownershipClaim = _state.value.ownershipClaim.let { c ->
+                when {
+                    outcome != null && key != null -> c.copy(
+                        inProgress = false, claimed = false, errorId = outcome, error = loc.getString(key),
+                        errorRecoverable = false,
+                        ownerSignIn = ai.ciris.mobile.shared.models.OwnedNodeClaim.needsOwnerSignIn(outcome),
+                    )
+                    probe is ai.ciris.mobile.shared.models.NodeOwnershipProbe.Known -> c.copy(
+                        // No owner: the claim did not land, so the old line and Retry are true.
+                        inProgress = false, claimed = false, errorId = null,
+                        error = "Couldn't claim ownership of this device's local node: ${cause.message ?: "unknown error"}",
+                        errorRecoverable = true,
+                    )
+                    else -> c.copy(
+                        inProgress = false, claimed = false, errorId = CLAIM_NOT_KNOWN,
+                        error = loc.getString("mobile.setup_claim_not_known_still"), errorRecoverable = false,
+                    )
+                }
+            }
+        )
+        return true
+    }
+
+    /**
      * The node's own options, once there is an owner session: announce, the
      * trace-replication consent, and the device's friendly name. Shared by the
      * self-claim (new CIRIS ID) and the add-device path, because both leave
@@ -1513,14 +1958,23 @@ class SetupViewModel(
         sessionKind: String,
         ownerLoginOk: Boolean,
     ) {
+        // Kept for the capture write that follows the agent's completion: the
+        // node route needs an owned node and an owner session.
+        ownerSessionKept = ownerLoginOk
+        // The PRIVACY answers the step could not send (remote client, no answer, Continue): once, with the owner session.
+        sendHeldPrivacyChoices(ownerLoginOk)
         // OPTIONAL federation opt-in: if the user toggled "Announce
         // yourself to the federation" ON, promote the owner-binding
         // self→FEDERATION and enable the node's identity announce. The
-        // claim already succeeded, so this is NON-FATAL — on failure we
-        // surface a soft notice and let the user retry later; it never
-        // blocks COMPLETE. Takes effect on the node's next boot.
-        if (ownerLoginOk && _state.value.announcesThisDevice()) {
-            try {
+        // claim already succeeded, so this is NON-FATAL — but its outcome is
+        // KEPT (done / refused with the reason id / failed / not served) and
+        // COMPLETE draws it: a step the person answered and the node did not
+        // take is never dropped (CSD-083 PRIORITY 1). Takes effect on the
+        // node's next boot.
+        if (_state.value.announcesThisDevice()) {
+            if (!ownerLoginOk) {
+                setStepOutcome { it.copy(announce = StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION)) }
+            } else try {
                 PlatformLogger.i(TAG, "[ORDER] announce begin (session=$sessionKind)")
                 val ann = client.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
                 PlatformLogger.i(
@@ -1529,18 +1983,13 @@ class SetupViewModel(
                         "(owner=${ann.owner} cohort=${ann.cohortScope} session=$sessionKind); " +
                         "takes effect ${ann.announceTakesEffect ?: "next boot"}",
                 )
-                _state.value = _state.value.copy(
-                    ownershipClaim = _state.value.ownershipClaim.copy(announceNotice = null)
-                )
+                setStepOutcome { it.copy(announce = StepOutcome(StepOutcomeKind.DONE), announceNotice = null) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[ORDER] announce FAILED (non-fatal, session=$sessionKind): ${e.message}")
-                _state.value = _state.value.copy(
-                    ownershipClaim = _state.value.ownershipClaim.copy(
-                        announceNotice = "You're set up, but announcing to the " +
-                            "federation didn't complete: ${e.message ?: "unknown error"}. " +
-                            "You can turn it on later.",
-                    )
-                )
+                val outcome = outcomeOf(e)
+                PlatformLogger.w(TAG, "[ORDER] announce ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status} (non-fatal, session=$sessionKind)")
+                setStepOutcome { it.copy(announce = outcome) }
             }
         }
 
@@ -1550,9 +1999,23 @@ class SetupViewModel(
         // the wizard must POST /v1/federation/consent once, after the
         // owner claim (the route is owner-gated). Without this call the
         // node reports nothing to the canonical — sealed traces never
-        // replicate (runbook §1/§3). NON-FATAL like announce: a failure
-        // never blocks COMPLETE; the Manage Consent card can retry.
-        if (ownerLoginOk && _state.value.accordMetricsConsent) {
+        // replicate (runbook §1/§3). NON-FATAL like announce, and its outcome
+        // is kept and drawn the same way; the Manage Consent card can retry.
+        val traceYes = ownerLoginOk && _state.value.accordMetricsConsent
+        // EDITION 2 (0.6): the yes is the owner's consent to analysis of their agent's traces,
+        // one POST to the node. It never reads canonical/servers (a fresh mesh lists none).
+        // EDITION 1 keeps the old call below, unchanged. An edition that cannot be read sends nothing.
+        val traceEdition = if (traceYes) addDeviceEdition() else ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+        if (traceYes && traceEdition != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1) {
+            // On edition 2 the Yes is the traces answer (capture, written after the completion). The
+            // analysis grant is the SCORING grant: sent only when the person ticked "be scored" too.
+            if (_state.value.traceAnalyze) {
+                applyCapacityAnalysis(client, traceEdition, sessionKind)
+            } else {
+                PlatformLogger.i(TAG, "[ORDER] capacity_analysis not sent: scoring was not asked for (session=$sessionKind)")
+                setStepOutcome { it.copy(analysis = StepOutcome(StepOutcomeKind.DONE, ANALYSIS_NOT_ASKED)) }
+            }
+        } else if (traceYes) {
             try {
                 PlatformLogger.i(TAG, "[ORDER] federation_consent begin (session=$sessionKind)")
                 // `analyze` is the owner's OWN answer from the
@@ -1571,13 +2034,18 @@ class SetupViewModel(
                         "analyze=${_state.value.traceAnalyze} " +
                         "session=$sessionKind): ${consentRaw.take(200)}",
                 )
+                setStepOutcome { it.copy(trace = StepOutcome(StepOutcomeKind.DONE)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
+                val outcome = outcomeOf(e)
                 PlatformLogger.w(
                     TAG,
-                    "[ORDER] federation_consent FAILED (non-fatal, session=$sessionKind): " +
-                        "${e.message} — traces will NOT replicate until consent is " +
+                    "[ORDER] federation_consent ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status} " +
+                        "(non-fatal, session=$sessionKind) — traces will NOT replicate until consent is " +
                         "authored (retry via Manage Consent)",
                 )
+                setStepOutcome { it.copy(trace = outcome) }
             }
         } else {
             // A SILENT skip here is indistinguishable from success and
@@ -1590,6 +2058,10 @@ class SetupViewModel(
             //
             // Name which conjunct failed. Emitted under the same [ORDER]
             // key as the success path so the saga sees the step either way.
+            if (_state.value.accordMetricsConsent && !ownerLoginOk) {
+                // The person said Yes and nothing could be sent: kept and drawn.
+                setStepOutcome { it.copy(trace = StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION)) }
+            }
             PlatformLogger.w(
                 TAG,
                 "[ORDER] federation_consent SKIPPED (session=$sessionKind): " +
@@ -1599,6 +2071,18 @@ class SetupViewModel(
                     "(no grant covers trace:; rows strand at self/local). " +
                     "Fix: enable Data & Privacy → Send traces, which authors the grant.",
             )
+        }
+
+        // CIRISClient#366: the capture switch is the NODE's row (CSD-147 `capture_act`), written once,
+        // here, with the owner session the claim gave, BEFORE `complete_setup`. A run-without-AI agent
+        // replaces itself with the node about 250 ms after completing, so a write sent after that went
+        // to an address nobody answered and held COMPLETE on its Continue button.
+        if (hasAgent && _state.value.accordMetricsConsent) {
+            val capture = if (ownerLoginOk) writeTraceCapture(client)
+            else StepOutcome(StepOutcomeKind.FAILED, NO_OWNER_SESSION).also {
+                PlatformLogger.w(TAG, "[ORDER] capture write NOT SENT: no owner session (session=$sessionKind)")
+            }
+            setStepOutcome { it.copy(capture = capture) }
         }
 
         // Persist the OPTIONAL friendly device name (e.g. "Mac mini")
@@ -1615,6 +2099,349 @@ class SetupViewModel(
                 PlatformLogger.w(TAG, "claimLocalNodeOwnership: failed to persist device name: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Edition 2: grant analysis of this agent's traces on the node, once, with the owner session
+     * (`POST /v1/self/consent/capacity-analysis` `{}`). A refusal keeps the node's reason id. No
+     * answer is "not known": ONE re-read with GET decides, and the write is never re-sent.
+     */
+    private suspend fun applyCapacityAnalysis(
+        client: CIRISApiClient,
+        edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+        sessionKind: String,
+    ) {
+        if (edition != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+            PlatformLogger.w(TAG, "[ORDER] capacity_analysis NOT SENT: edition not known (session=$sessionKind)")
+            setStepOutcome { it.copy(analysis = StepOutcome(StepOutcomeKind.FAILED, ANALYSIS_EDITION_UNKNOWN)) }
+            return
+        }
+        PlatformLogger.i(TAG, "[ORDER] capacity_analysis begin (session=$sessionKind)")
+        val outcome = when (val a = client.grantCapacityAnalysis(CIRISApiClient.LOCAL_NODE_URL)) {
+            is ai.ciris.mobile.shared.api.CapacityAnswer.Done -> StepOutcome(StepOutcomeKind.DONE)
+            is ai.ciris.mobile.shared.api.CapacityAnswer.Refused ->
+                StepOutcome(StepOutcomeKind.REFUSED, a.reasonId ?: "http.${a.status}", a.status)
+            ai.ciris.mobile.shared.api.CapacityAnswer.NotServed -> StepOutcome(StepOutcomeKind.NOT_SERVED, status = 404)
+            ai.ciris.mobile.shared.api.CapacityAnswer.NoAnswer -> {
+                PlatformLogger.w(TAG, "[ORDER] capacity_analysis no answer: reading the stance once")
+                when (val r = client.readCapacityAnalysis(CIRISApiClient.LOCAL_NODE_URL)) {
+                    is ai.ciris.mobile.shared.api.CapacityAnswer.Done ->
+                        if (r.stance == ai.ciris.mobile.shared.api.CAPACITY_STANCE_GRANTED) StepOutcome(StepOutcomeKind.DONE)
+                        else StepOutcome(StepOutcomeKind.FAILED, ANALYSIS_NOT_GRANTED)
+                    else -> StepOutcome(StepOutcomeKind.FAILED)
+                }
+            }
+        }
+        PlatformLogger.i(TAG, "[ORDER] capacity_analysis ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status}")
+        setStepOutcome { it.copy(analysis = outcome) }
+    }
+
+    // ========== Outcomes of the steps asked of the node (CSD-082/083 PRIORITY) ==========
+
+    /** The claim left the wizard holding an owner session (set where the node options are applied). */
+    internal var ownerSessionKept: Boolean = false
+
+    private fun setStepOutcome(f: (NodeOwnershipClaimState) -> NodeOwnershipClaimState) {
+        _state.value = _state.value.copy(ownershipClaim = f(_state.value.ownershipClaim))
+    }
+
+    /**
+     * How a failed write ended, from the exception alone: a refusal by the node's
+     * id, a node that does not take the write (a BARE 404, no id), or a call
+     * that did not complete. Never reads the message, so no sentence and no
+     * answer the person gave can end up in a log or a line.
+     */
+    private fun outcomeOf(e: Exception): StepOutcome = when (e) {
+        is ai.ciris.mobile.shared.api.NodeRefusal ->
+            if (e.statusCode == 404 && e.body == null) {
+                StepOutcome(StepOutcomeKind.NOT_SERVED, status = 404)
+            } else if (e.statusCode == 501 && e.reasonId == AGE_AWAITS_PERSIST) {
+                // 0.6, until the producer lands: the node says it cannot record the age YET. Not a
+                // refusal of the person's answer; drawn as "not recorded yet", and setup goes on.
+                StepOutcome(StepOutcomeKind.NOT_SERVED, AGE_AWAITS_PERSIST, 501)
+            } else {
+                StepOutcome(StepOutcomeKind.REFUSED, e.reasonId ?: "http.${e.statusCode}", e.statusCode)
+            }
+        else -> StepOutcome(StepOutcomeKind.FAILED)
+    }
+
+    /**
+     * Wait for the claim to settle, at most [claimSettleTimeoutMs]. A claim that
+     * has not settled by then is ENDED here ([failClaimOnTimeout]), so the caller
+     * never goes on to completeSetup over a claim that was not made. False = timed out.
+     */
+    private suspend fun awaitClaimSettled(): Boolean {
+        val settled = kotlinx.coroutines.withTimeoutOrNull(claimSettleTimeoutMs) {
+            _state.first { !it.ownershipClaim.inProgress }
+        }
+        if (settled != null) return true
+        PlatformLogger.w(TAG, "[ORDER] settle_await TIMEOUT — ending the claim as failed")
+        failClaimOnTimeout()
+        return false
+    }
+
+    /**
+     * The claim did not settle in time. If the node had NOT confirmed ownership,
+     * the claim FAILED: COMPLETE holds with Retry, and nothing completes. If it had
+     * (a follow-up step hung), the claim stands and each step still unanswered is
+     * marked not finished. Either way the running job is cancelled, so a late
+     * answer cannot flip the state after it was reported.
+     */
+    private fun failClaimOnTimeout() {
+        claimJob?.cancel()
+        claimJob = null
+        val c = _state.value.ownershipClaim
+        // On the add-device path the node IS owned once `complete` applied the claim.
+        val landed = c.claimed || _state.value.addDevice.phase == AddDevicePhase.APPLIED
+        if (landed) {
+            val timedOut = StepOutcome(StepOutcomeKind.FAILED, STEP_TIMED_OUT)
+            val st = _state.value
+            _state.value = st.copy(
+                ownershipClaim = c.copy(
+                    inProgress = false,
+                    claimed = true,
+                    // A seat with no owner session collected (the pickup never answered) is not finished: the claim stands,
+                    // but the agent's completion is not sent on it, and Try again collects the session once more (CSD-093 §2.2).
+                    errorId = if (c.claimed) c.errorId else CLAIM_SETTLE_TIMEOUT,
+                    error = if (c.claimed) c.error else ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.setup_claim_timed_out"),
+                    errorRecoverable = if (c.claimed) c.errorRecoverable else true,
+                    age = if (c.age.kind == StepOutcomeKind.NONE && !st.ageRange.selectedBandToken.isNullOrBlank()) timedOut else c.age,
+                    announce = if (c.announce.kind == StepOutcomeKind.NONE && st.announcesThisDevice()) timedOut else c.announce,
+                    trace = if (c.trace.kind == StepOutcomeKind.NONE && st.accordMetricsConsent) timedOut else c.trace,
+                )
+            )
+        } else {
+            _state.value = _state.value.copy(
+                ownershipClaim = c.copy(
+                    inProgress = false,
+                    claimed = false,
+                    awaitingApproval = false,
+                    errorId = CLAIM_SETTLE_TIMEOUT,
+                    error = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.setup_claim_timed_out"),
+                    errorRecoverable = true,
+                )
+            )
+        }
+    }
+
+    /** `GET /v1/setup/status` on the agent: is setup still required? Null when the read got no answer. */
+    private suspend fun readBackSetupStatus(): Boolean? = try {
+        setupRequiredReader?.invoke() ?: apiClient.getSetupStatus().data.setup_required
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w(TAG, "[ORDER] complete_setup re-read failed: ${e.message}")
+        null
+    }
+
+    private fun setCompleteOutcome(phase: SetupCompletePhase, reasonId: String? = null, asks: Int) {
+        setStepOutcome { it.copy(setupComplete = SetupCompleteOutcome(phase, reasonId, asks)) }
+    }
+
+    /**
+     * **Ask the agent to complete setup** (`POST /v1/setup/complete`) and KEEP the
+     * answer as its own outcome, apart from the claim's (CSD-082). Provisional
+     * (CIRISAgent 0.6 branch, unverified):
+     *
+     *  - 409 `owner_not_verifiable` whose reason can pass (`owner_standing_unreadable`,
+     *    or any node token) WAITS: the request is sent again, at most
+     *    from [ownerStandingAskMs], doubling to [ownerStandingMaxAskMs], for at most
+     *    [ownerStandingWindowMs], with the phase visible. Out of window it ends as
+     *    WAITING_STOPPED ("Check again"), not as a failure.
+     *  - 409 with `checked` false and `owner_standing_unavailable` or `no_node` is
+     *    TERMINAL: asking again can never succeed.
+     *  - 409 `node_unclaimed` is a wait after a claim that WAS made (the node has not
+     *    caught up), and its own state ([SetupCompletePhase.NODE_UNCLAIMED]) when no
+     *    claim was made.
+     *  - 423 `stopped_by_owner` is its own state; no control is offered.
+     *  - the refusal's `message` is never read.
+     */
+    suspend fun runSetupComplete(
+        submit: suspend (CompleteSetupRequest) -> SetupCompletionResult,
+    ): SetupCompletionResult {
+        var asks = 0
+        var waited = 0L
+        var gap = ownerStandingAskMs
+        while (true) {
+            asks++
+            setCompleteOutcome(SetupCompletePhase.ASKING, null, asks)
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { completeSetup(submit) }
+            if (result.success) {
+                // The trace choice was written to the node with the claim's follow-ups,
+                // before this call (CIRISClient#366); nothing is sent to the node after it.
+                applyClaimAnchor()
+                setCompleteOutcome(SetupCompletePhase.DONE, null, asks)
+                return result
+            }
+            val claim = _state.value.ownershipClaim
+            val claimMade = claim.claimed
+            val reason = result.refusalReason
+            val phase: SetupCompletePhase = when {
+                result.refusal == null -> SetupCompletePhase.FAILED
+                result.status == 423 ->
+                    if (result.refusal == "stopped_by_owner") SetupCompletePhase.STOPPED_BY_OWNER else SetupCompletePhase.HELD
+                result.refusal == "node_unclaimed" -> when {
+                    // A declined or under-18 setup made no claim ON PURPOSE: nothing offers one.
+                    claim.skipped -> SetupCompletePhase.NEEDS_STEWARD
+                    claimMade -> SetupCompletePhase.WAITING_FOR_OWNER_STANDING
+                    else -> SetupCompletePhase.NODE_UNCLAIMED
+                }
+                result.refusal == "owner_not_verifiable" ->
+                    if (result.refusalChecked == false &&
+                        (reason == OWNER_STANDING_UNAVAILABLE || reason == NO_NODE)
+                    ) SetupCompletePhase.UNAVAILABLE else SetupCompletePhase.WAITING_FOR_OWNER_STANDING
+                else -> SetupCompletePhase.FAILED
+            }
+            val id = reason ?: result.refusal
+            if (phase == SetupCompletePhase.FAILED && result.refusal == null && (result.status == null || result.status >= 500)) {
+                // NO ANSWER (or a 5xx): the completion may have gone. Say "not known", read the
+                // agent's own status, and draw what it says. NEVER re-sent (CIRISAgent#1193).
+                PlatformLogger.i(TAG, "[ORDER] complete_setup no answer status=${result.status} — reading setup status")
+                setCompleteOutcome(SetupCompletePhase.NOT_KNOWN, null, asks)
+                val setupRequired = readBackSetupStatus()
+                when (setupRequired) {
+                    false -> setCompleteOutcome(SetupCompletePhase.DONE, null, asks)
+                    true -> setCompleteOutcome(SetupCompletePhase.FAILED, null, asks)
+                    null -> Unit // still not known
+                }
+                PlatformLogger.i(TAG, "[ORDER] complete_setup re-read setup_required=$setupRequired")
+                return result
+            }
+            if (result.refusal != null) {
+                // A NAMED refusal is drawn by its own line, not by the generic
+                // technical-details panel (which would print the body).
+                _state.value = _state.value.copy(submissionError = null)
+            }
+            if (phase == SetupCompletePhase.WAITING_FOR_OWNER_STANDING) {
+                // The card's cadence: the first gap doubling to a cap, for a bounded window.
+                if (waited >= ownerStandingWindowMs) {
+                    PlatformLogger.i(TAG, "[ORDER] complete_setup wait window over reason=$id asks=$asks")
+                    setCompleteOutcome(SetupCompletePhase.WAITING_STOPPED, id, asks)
+                    return result
+                }
+                PlatformLogger.i(TAG, "[ORDER] complete_setup waiting reason=$id asks=$asks")
+                setCompleteOutcome(SetupCompletePhase.WAITING_FOR_OWNER_STANDING, id, asks)
+                // The guard flag was released by completeSetup; hold it across the wait.
+                _state.value = _state.value.copy(isSubmitting = true)
+                delay(gap)
+                waited += gap
+                gap = minOf(gap * 2, ownerStandingMaxAskMs)
+                continue
+            }
+            PlatformLogger.i(TAG, "[ORDER] complete_setup ended phase=$phase reason=$id status=${result.status}")
+            setCompleteOutcome(phase, id, asks)
+            return result
+        }
+    }
+
+    /** `PUT v1/config/traces.capture {"value": true}` to the node, with its outcome as a step outcome. */
+    private suspend fun writeTraceCapture(client: CIRISApiClient): StepOutcome {
+        PlatformLogger.i(TAG, "[ORDER] capture write begin PUT v1/config/traces.capture value=true (before completion)")
+        val outcome = try {
+            when (val w = client.putTraceCapture(true, nodeUrl = CIRISApiClient.LOCAL_NODE_URL)) {
+                is ai.ciris.mobile.shared.api.CaptureWrite.Done -> StepOutcome(StepOutcomeKind.DONE)
+                // A bare 404 (no body, no reason id) is a node that does not serve the route: not a refusal.
+                ai.ciris.mobile.shared.api.CaptureWrite.NotServed -> StepOutcome(StepOutcomeKind.NOT_SERVED, status = 404)
+                is ai.ciris.mobile.shared.api.CaptureWrite.Refused ->
+                    StepOutcome(StepOutcomeKind.REFUSED, w.reasonId ?: "http.${w.status}", w.status)
+                ai.ciris.mobile.shared.api.CaptureWrite.NoAnswer -> StepOutcome(StepOutcomeKind.FAILED)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            StepOutcome(StepOutcomeKind.FAILED)
+        }
+        PlatformLogger.i(TAG, "[ORDER] capture write ${outcome.kind} reason=${outcome.reasonId} status=${outcome.status}")
+        return outcome
+    }
+
+    private var claimAnchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = claimAnchorOverride
+
+    /**
+     * THE OWNER APPROVES THE SIGNED TEMPLATE'S BASE LINK AT CLAIM (Eric, 2026-12-05). Called from
+     * the one place setup completes on the agent build (a 200 from `POST /v1/setup/complete`),
+     * after the claim, never at launch. [ai.ciris.mobile.shared.approvals.ClaimAnchor] approves
+     * the one pending base-link deferral the agent marked `pre_approved`, once per claim, and
+     * its outcome is kept for COMPLETE to draw. Nothing is asked of a setup that made no
+     * claim; a session the agent does not honour fails the read, so nothing is approved and the
+     * deferral stays the normal review.
+     */
+    internal suspend fun applyClaimAnchor() {
+        val claim = _state.value.ownershipClaim
+        // Only with the session the claim itself returned (or the owner's own login): a setup
+        // session that was never replaced by the owner's is not asked to write.
+        if (!hasAgent || !claim.claimed || claim.error != null || !ownerSessionKept) return
+        val real = apiClient as? CIRISApiClient
+        val anchor = claimAnchor
+            ?: real?.let { ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(it)) }
+                ?.also { claimAnchor = it }
+            ?: return
+        var drawn: String? = null
+        var drawnDigest: String? = null
+        val result = anchor.run(real?.baseUrl?.trim()?.trimEnd('/') ?: "local") { label, digest ->
+            drawn = label
+            drawnDigest = digest
+            // Drawn at the moment of approval, before the write is sent.
+            setStepOutcome { it.copy(anchorTemplate = label, anchorDigest = digest) }
+        }
+        val (outcome, _) = when (result) {
+            is ai.ciris.mobile.shared.approvals.ClaimAnchorResult.Anchored ->
+                StepOutcome(StepOutcomeKind.DONE) to drawn
+            is ai.ciris.mobile.shared.approvals.ClaimAnchorResult.Refused -> StepOutcome(StepOutcomeKind.REFUSED, result.reasonId) to null
+            ai.ciris.mobile.shared.approvals.ClaimAnchorResult.StillPending -> StepOutcome(StepOutcomeKind.FAILED, ANCHOR_STILL_PENDING) to null
+            ai.ciris.mobile.shared.approvals.ClaimAnchorResult.NotKnown -> StepOutcome(StepOutcomeKind.FAILED) to null
+            else -> return
+        }
+        PlatformLogger.i(TAG, "[ORDER] base-link anchor ${outcome.kind} reason=${outcome.reasonId}")
+        setStepOutcome { it.copy(anchor = outcome, anchorTemplate = drawn, anchorDigest = drawnDigest) }
+    }
+
+    /**
+     * "Check again" on COMPLETE, offered ONLY after the wait ran out ([SetupCompletePhase.WAITING_STOPPED]):
+     * the 409 answered, so nothing was done and asking again is safe. Never after no answer or an unnamed
+     * refusal: the completion may have gone (CIRISAgent#1193). Never re-claims.
+     */
+    fun retrySetupComplete(submit: suspend (CompleteSetupRequest) -> SetupCompletionResult): Boolean {
+        if (!beginFinalStep()) return false
+        viewModelScope.launch {
+            try {
+                runSetupComplete(submit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "[ORDER] complete retry failed: ${e.message}")
+                setCompleteOutcome(SetupCompletePhase.FAILED, null, _state.value.ownershipClaim.setupComplete.asks)
+            } finally {
+                endFinalStep()
+            }
+        }
+        return true
+    }
+
+    /**
+     * Retry the CLAIM from COMPLETE, with the same providers the first attempt used.
+     * Moved here from the screen so the settle timeout and the complete step are one
+     * path a test can drive. A claim that lands finishes setup on the agent build
+     * ([submit]); a timeout is a failed claim and nothing completes.
+     */
+    fun retryClaim(
+        claimPinProvider: suspend () -> String?,
+        nodeCodeProvider: suspend () -> String? = { null },
+        submit: suspend (CompleteSetupRequest) -> SetupCompletionResult,
+    ): Boolean {
+        if (!beginFinalStep()) return false
+        viewModelScope.launch {
+            try {
+                claimThenComplete(claimPinProvider, nodeCodeProvider, submit, completeWithoutAgent = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "[ORDER] claim retry failed: ${e.message}")
+            } finally {
+                endFinalStep()
+            }
+        }
+        return true
     }
 
     // ========== Add a device: the wizard's first question and the NEW device's half ==========
@@ -1635,16 +2462,8 @@ class SetupViewModel(
         _state.value = _state.value.copy(addDevice = f(_state.value.addDevice))
     }
 
-    /**
-     * The first question. [IdentityPath.EXISTING] is refused on a node that
-     * predates the add-device plane (a bare 404): the option is shown disabled
-     * with that reason, and this guard is the same rule for a driver that
-     * ignores the disabled control.
-     */
+    /** The first question. */
     fun chooseIdentityPath(path: IdentityPath) {
-        if (path == IdentityPath.EXISTING &&
-            _state.value.addDevice.availability == AddDeviceAvailability.NODE_TOO_OLD
-        ) return
         // A live request locks the answer (Codex, PR #189): NEW now would mint
         // and self-claim a second identity over it. Cancel first.
         if (path != _state.value.identityPath && _state.value.addDevice.pathLocked) {
@@ -1665,7 +2484,9 @@ class SetupViewModel(
             updateAddDevice { it.cleared(AddDeviceCancelOutcome.STOPPED_RETRYING) }
             return
         }
+        // One step (CSD-093): the cancel writes no row and tells the other device nothing, so no sheet asks first.
         updateAddDevice { it.copy(confirmingCancel = true, cancelError = null) }
+        confirmCancelAddDevice()
     }
 
     fun dismissCancelAddDevice() {
@@ -1708,12 +2529,12 @@ class SetupViewModel(
             return
         }
         val api = addDeviceApi() ?: return
-        updateAddDevice { it.copy(confirmingCancel = false, cancelling = true, cancelError = null, cancelOutcome = null) }
+        updateAddDevice { it.copy(confirmingCancel = false, cancelling = true, cancelError = null, cancelOutcome = null, cancelUnsure = false, cancelStillLive = false) }
         viewModelScope.launch {
             try {
                 api.cancel()
                 addDevicePollJob?.cancel()
-                PlatformLogger.i(TAG, "[addDevice] request cancelled on the node (was ${s.phase}); withdrawn from the other device")
+                PlatformLogger.i(TAG, "[addDevice] request cancelled on this device (was ${s.phase}); the other device is not told")
                 updateAddDevice { it.cleared(AddDeviceCancelOutcome.WITHDRAWN) }
             } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
                 when {
@@ -1724,27 +2545,75 @@ class SetupViewModel(
                             it.copy(cancelling = false, phase = AddDevicePhase.APPLIED, cancelOutcome = AddDeviceCancelOutcome.ALREADY_APPLIED)
                         }
                     }
-                    e.reasonId == null && (e.statusCode == 404 || e.statusCode == 405) -> {
-                        addDevicePollJob?.cancel()
-                        PlatformLogger.i(TAG, "[addDevice] node has no DELETE (${e.statusCode}): request abandoned locally (was ${s.phase})")
-                        updateAddDevice { it.cleared(AddDeviceCancelOutcome.LOCAL_ONLY) }
-                    }
                     else -> {
                         PlatformLogger.w(TAG, "[addDevice] cancel refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                         updateAddDevice { it.copy(cancelling = false, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] cancel failed: ${e.message}")
-                updateAddDevice { it.copy(cancelling = false, cancelError = e.message ?: e::class.simpleName) }
+                // NO ANSWER: the DELETE may have reached the node. Not known, so not
+                // "failed": say so and read where the join stands; that read decides.
+                PlatformLogger.w(TAG, "[addDevice] cancel got no answer (${e::class.simpleName}) — reading where it stands")
+                addDevicePollJob?.cancel()
+                updateAddDevice { it.copy(cancelling = false, cancelError = null, cancelUnsure = true) }
+                rereadAfterCancelNoAnswer(api, s.phase)
             }
+        }
+    }
+
+    /**
+     * A cancel got no answer. Read the join (bounded) and let the read decide:
+     * gone means withdrawn, applied means it is applied, still live means the
+     * cancel did not land and the person may try again. If the read gets no
+     * answer either, the screen stays on "not known".
+     */
+    private suspend fun rereadAfterCancelNoAnswer(
+        api: ai.ciris.mobile.shared.api.AddDeviceSetupApi,
+        wasPhase: AddDevicePhase,
+    ) {
+        repeat(ADD_DEVICE_CANCEL_REREADS) { attempt ->
+            if (attempt > 0) delay(addDevicePollMs)
+            val p = try {
+                api.status()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed: ${e.message}")
+                return@repeat
+            }
+            val phase = serverPhase(p, previous = wasPhase)
+            when (phase) {
+                AddDevicePhase.IDLE, AddDevicePhase.INTERRUPTED -> {
+                    addDevicePollJob?.cancel()
+                    updateAddDevice { it.cleared(AddDeviceCancelOutcome.WITHDRAWN) }
+                }
+                AddDevicePhase.APPLIED -> {
+                    addDevicePollJob?.cancel()
+                    applyProgress(p, phase)
+                    updateAddDevice { it.copy(cancelUnsure = false, cancelOutcome = AddDeviceCancelOutcome.ALREADY_APPLIED) }
+                }
+                AddDevicePhase.REQUESTED, AddDevicePhase.APPROVED -> {
+                    // Still live: the cancel did not land. Offer it again.
+                    applyProgress(p, phase)
+                    updateAddDevice { it.copy(cancelUnsure = false, cancelError = null, cancelStillLive = true) }
+                    if (phase == AddDevicePhase.REQUESTED) startAddDevicePolling()
+                }
+                else -> {
+                    addDevicePollJob?.cancel()
+                    applyProgress(p, phase)
+                    updateAddDevice { it.copy(cancelUnsure = false) }
+                }
+            }
+            return
         }
     }
 
     private fun AddDeviceSetupState.cleared(outcome: AddDeviceCancelOutcome) = copy(
         phase = AddDevicePhase.IDLE, matchCode = null, ownerKeyId = null, detail = null,
         refusalReasonId = null, refusalStatus = null, confirmingCancel = false,
-        cancelling = false, cancelOutcome = outcome, cancelError = null,
+        cancelling = false, cancelOutcome = outcome, cancelError = null, cancelUnsure = false, cancelStillLive = false,
     )
 
     /** The fedID as typed, pasted or scanned. One handler for all three (a scan fills the field, it never sends). */
@@ -1762,10 +2631,8 @@ class SetupViewModel(
      *    the add-device path rather than starting over, and keeps polling a
      *    `requested` one.
      *  * `idle`: nothing outstanding; the first question is asked.
-     *  * a bare 404: a node older than 0.5.231; "Add this device" is offered
-     *    disabled with that reason, and the new-ID path is unchanged.
-     *  * the node not answering: nothing is concluded (the request itself is
-     *    the real test).
+     *  * the node not answering, or a status with no reason id (a 404 with no
+     *    body included): nothing is concluded (the request itself is the real test).
      */
     fun probeAddDevice() {
         val api = addDeviceApi() ?: return
@@ -1781,13 +2648,8 @@ class SetupViewModel(
                     if (phase == AddDevicePhase.REQUESTED) startAddDevicePolling()
                 }
             } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
-                if (e.statusCode == 404 && e.reasonId == null) {
-                    PlatformLogger.i(TAG, "[addDevice] node predates /v1/setup/add-device (bare 404) — new-ID path only")
-                    updateAddDevice { it.copy(availability = AddDeviceAvailability.NODE_TOO_OLD) }
-                    if (_state.value.identityPath == IdentityPath.EXISTING) {
-                        _state.value = _state.value.copy(identityPath = null)
-                    }
-                }
+                // A refusal, or a status with no reason id: a read that failed. Nothing is concluded.
+                PlatformLogger.w(TAG, "[addDevice] status probe answered ${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[addDevice] status probe failed: ${e.message}")
             }
@@ -1821,25 +2683,35 @@ class SetupViewModel(
             it.copy(
                 phase = AddDevicePhase.SENDING, matchCode = null, ownerKeyId = null, detail = null,
                 refusalReasonId = null, refusalStatus = null, cancelOutcome = null, cancelError = null,
+                cancelUnsure = false,
             )
         }
         addDeviceRetryJob = viewModelScope.launch {
+            addDevicePickup = null
             var announced = false
             var waited = 0L
             while (isActive) {
                 // The node's own Retry-After, when it sent one; else the cadence.
                 var nextDelayMs = addDeviceRetryMs
                 val retryNow = try {
-                    val p = api.start(contact, label)
+                    val p = api.startSix(contact, label, deviceClassProvider())
+                    addDevicePickup = p.sessionPickup
                     updateAddDevice { it.copy(availability = AddDeviceAvailability.AVAILABLE) }
                     applyProgress(p, serverPhase(p, previous = AddDevicePhase.SENDING))
-                    PlatformLogger.i(TAG, "[ORDER] add_device_requested state=${p.state} target=${p.targetNode}")
+                    PlatformLogger.i(TAG, "[ORDER] add_device_requested state=${p.state}")
                     if (_state.value.addDevice.phase == AddDevicePhase.REQUESTED) startAddDevicePolling()
                     false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
-                    val tooOld = e.statusCode == 404 && e.reasonId == null
                     val unreachable = e.reasonId == ADD_DEVICE_UNREACHABLE || e.reasonId == ADD_DEVICE_OWNER_ROUTE_PENDING
-                    if (unreachable && waited < addDeviceRetryWindowMs) {
+                    if (e.reasonId == ADD_DEVICE_JOIN_IN_FLIGHT) {
+                        // 0.6: one join is already live (an earlier send we heard nothing
+                        // back from). Not a refusal of THIS request: read where it stands.
+                        PlatformLogger.i(TAG, "[addDevice] a join is already live — reading where it stands")
+                        becomeUnsure()
+                        false
+                    } else if (unreachable && waited < addDeviceRetryWindowMs) {
                         if (!announced) PlatformLogger.i(TAG, "[addDevice] ${e.reasonId} — re-sending (Retry-After ${e.retryAfterSeconds ?: "-"}s, else every ${addDeviceRetryMs}ms) for up to ${addDeviceRetryWindowMs}ms")
                         announced = true
                         e.retryAfterSeconds?.let { nextDelayMs = (it * 1_000L).coerceIn(0L, addDeviceRetryAfterCapMs) }
@@ -1860,35 +2732,19 @@ class SetupViewModel(
                                 refusalReasonId = e.reasonId,
                                 refusalStatus = e.statusCode,
                                 detail = e.detail,
-                                availability = if (tooOld) AddDeviceAvailability.NODE_TOO_OLD else it.availability,
                             )
-                        }
-                        false
-                    }
-                } catch (e: io.ktor.client.plugins.HttpRequestTimeoutException) {
-                    // A node older than 0.5.245 can hold this past the client's wait,
-                    // so a timeout means still looking, not refused.
-                    if (waited < addDeviceRetryWindowMs) {
-                        updateAddDevice {
-                            it.copy(
-                                phase = AddDevicePhase.RETRYING,
-                                refusalReasonId = ADD_DEVICE_OWNER_ROUTE_PENDING,
-                                availability = AddDeviceAvailability.AVAILABLE,
-                            )
-                        }
-                        true
-                    } else {
-                        PlatformLogger.w(TAG, "[addDevice] timed out after ${waited}ms")
-                        updateAddDevice {
-                            it.copy(phase = AddDevicePhase.REFUSED, refusalReasonId = ADD_DEVICE_OWNER_ROUTE_PENDING)
                         }
                         false
                     }
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[addDevice] request failed: ${e.message}")
-                    updateAddDevice {
-                        it.copy(phase = AddDevicePhase.REFUSED, refusalReasonId = null, refusalStatus = null, detail = e.message)
-                    }
+                    // NO ANSWER (a timeout, a dropped connection, an unreadable body): the
+                    // POST may have reached the node and the other device may already show
+                    // the code. That is not a refusal. It is "not known", and the read of
+                    // where the request stands decides what is drawn (CSD-093, CIRISServer
+                    // add_device join_in_flight). Never re-sent: a second POST over a live
+                    // join is refused, and on 0.5 a second request is a second set of keys.
+                    PlatformLogger.w(TAG, "[addDevice] request got no answer (${e::class.simpleName}) — reading where it stands")
+                    becomeUnsure()
                     false
                 }
                 if (!retryNow) break
@@ -1897,6 +2753,24 @@ class SetupViewModel(
                 if (_state.value.addDevice.phase != AddDevicePhase.RETRYING) break
             }
         }
+    }
+
+    /** The node's edition for the minor-steward and traces paths (not the add-device path, which is 0.6 only). Unreadable is UNKNOWN. */
+    private suspend fun addDeviceEdition(): ai.ciris.mobile.shared.models.capability.NodeEdition =
+        try {
+            nodeEditionProvider?.invoke() ?: ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
+        }
+
+    /** A send got no answer: not known whether it reached the node. The poll re-reads and its answer decides. */
+    private fun becomeUnsure() {
+        updateAddDevice {
+            it.copy(phase = AddDevicePhase.UNSURE, refusalReasonId = null, refusalStatus = null, detail = null)
+        }
+        startAddDevicePolling()
     }
 
     /**
@@ -1909,10 +2783,12 @@ class SetupViewModel(
         if (addDevicePollJob?.isActive == true) return
         val api = addDeviceApi() ?: return
         addDevicePollJob = viewModelScope.launch {
-            while (isActive && _state.value.addDevice.phase == AddDevicePhase.REQUESTED) {
+            while (isActive && _state.value.addDevice.phase.let { it == AddDevicePhase.REQUESTED || it == AddDevicePhase.UNSURE }) {
                 delay(addDevicePollMs)
                 val p = try {
                     api.status()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${e.message}")
                     continue
@@ -1920,7 +2796,7 @@ class SetupViewModel(
                 val phase = serverPhase(p, previous = _state.value.addDevice.phase)
                 applyProgress(p, phase)
                 if (phase != AddDevicePhase.REQUESTED) {
-                    PlatformLogger.i(TAG, "[ORDER] add_device_answered state=${p.state} owner=${p.ownerKeyId ?: "<none>"}")
+                    PlatformLogger.i(TAG, "[ORDER] add_device_answered state=${p.state} owner=${if (p.person != null) "named" else "<none>"}")
                 }
             }
         }
@@ -1930,11 +2806,17 @@ class SetupViewModel(
         updateAddDevice {
             it.copy(
                 phase = phase,
-                matchCode = p.matchCode ?: it.matchCode,
-                ownerKeyId = p.ownerKeyId ?: it.ownerKeyId,
-                detail = p.detail,
-                refusalReasonId = null,
+                serverState = p.state,
+                matchCode = p.digits ?: it.matchCode,
+                matchWords = p.words ?: it.matchWords,
+                // The progress names the person from the first answer: shown, never asked for.
+                ownerKeyId = p.person ?: it.ownerKeyId,
+                detail = p.detail ?: p.error,
+                refusalReasonId = p.reasonId,
                 refusalStatus = null,
+                nodeOwner = p.nodeOwner ?: it.nodeOwner,
+                nodeOwnerReasonId = p.nodeOwnerReasonId ?: it.nodeOwnerReasonId,
+                session = p.session ?: it.session,
             )
         }
     }
@@ -1952,13 +2834,15 @@ class SetupViewModel(
      * [AddDevicePhase.EXPIRED], so the person sees one sentence for one fact.
      */
     private fun serverPhase(p: ai.ciris.mobile.shared.models.federation.AddDeviceProgress, previous: AddDevicePhase): AddDevicePhase = when (p.state) {
-        "requested" -> AddDevicePhase.REQUESTED
-        "approved" -> AddDevicePhase.APPROVED
-        "applied" -> AddDevicePhase.APPLIED
+        // The join is live until it is seated or ends. `seating` is the other device's person having confirmed.
+        "dialling", "waiting_for_owner", "seating" -> AddDevicePhase.REQUESTED
+        "seated" -> AddDevicePhase.APPLIED
+        // After this device's own cancel: resting, not a failure.
+        "cancelled" -> AddDevicePhase.IDLE
         "denied" -> AddDevicePhase.DENIED
         "expired" -> AddDevicePhase.EXPIRED
-        "failed" -> if (p.detail?.trim() == OLDER_NODE_GONE_DETAIL) AddDevicePhase.EXPIRED else AddDevicePhase.FAILED
-        "idle" -> if (previous == AddDevicePhase.REQUESTED || previous == AddDevicePhase.SENDING) {
+        "failed" -> AddDevicePhase.FAILED
+        "idle" -> if (previous == AddDevicePhase.REQUESTED || previous == AddDevicePhase.SENDING || previous == AddDevicePhase.UNSURE) {
             AddDevicePhase.INTERRUPTED
         } else {
             AddDevicePhase.IDLE
@@ -1984,6 +2868,15 @@ class SetupViewModel(
      *    is skipped, because the node has cleared what it held and would
      *    answer `not_approved`.
      */
+    /** COMPLETE waits on the other device; the poll carries on and the screen finishes on the answer. */
+    private fun holdForOtherDevice() {
+        _state.value = _state.value.copy(
+            ownershipClaim = _state.value.ownershipClaim.copy(
+                inProgress = false, claimed = false, awaitingApproval = true,
+            )
+        )
+    }
+
     private fun completeAddDevice(claimPinProvider: suspend () -> String?) {
         val api = addDeviceApi()
         if (api == null) {
@@ -1995,86 +2888,75 @@ class SetupViewModel(
             )
             return
         }
+        ownerSessionKept = false
         _state.value = _state.value.copy(
             ownershipClaim = _state.value.ownershipClaim.copy(
                 inProgress = true, error = null, errorReasonId = null, awaitingApproval = false,
+                // A new attempt starts every step's outcome over, as the self-claim does.
+                mint = StepOutcome(), age = StepOutcome(), announce = StepOutcome(), trace = StepOutcome(), capture = StepOutcome(), analysis = StepOutcome(), anchor = StepOutcome(), anchorTemplate = null, anchorDigest = null, mintHeldKeyId = null, mintHeldAlias = null, ageRecordedBand = null,
+                setupComplete = SetupCompleteOutcome(),
             )
         )
-        viewModelScope.launch {
-            // Before `complete`: a node older than 0.5.245 deletes the PIN file
-            // when the claim lands, and nothing can collect the session after.
-            // Held across a retry for the same reason.
-            val pin = heldClaimPin
-                ?: try { claimPinProvider()?.trim()?.ifEmpty { null } } catch (e: Exception) { null }
-            heldClaimPin = pin
-            if (_state.value.addDevice.phase != AddDevicePhase.APPLIED) {
-                try {
-                    PlatformLogger.i(TAG, "[ORDER] add_device_complete begin")
-                    val form = _state.value
-                    val account = form.addDevice.accountNeeded
-                    val p = api.complete(
-                        ownerUsername = form.username.takeIf { account },
-                        ownerPassword = form.userPassword.takeIf { account },
-                    )
-                    applyProgress(p, AddDevicePhase.APPLIED)
-                    PlatformLogger.i(TAG, "[ORDER] add_device_applied owner=${p.ownerKeyId ?: "<none>"}")
-                } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
-                    if (e.reasonId == ADD_DEVICE_NOT_APPROVED) {
-                        PlatformLogger.i(TAG, "[ORDER] add_device_complete not_approved — waiting for the other device")
-                        _state.value = _state.value.copy(
-                            ownershipClaim = _state.value.ownershipClaim.copy(
-                                inProgress = false, claimed = false, awaitingApproval = true,
-                            )
-                        )
-                        if (_state.value.addDevice.phase == AddDevicePhase.REQUESTED) startAddDevicePolling()
-                    } else {
-                        PlatformLogger.w(TAG, "[ORDER] add_device_complete refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                        _state.value = _state.value.copy(
-                            ownershipClaim = _state.value.ownershipClaim.copy(
-                                inProgress = false, claimed = false,
-                                error = e.detail ?: e.reasonId ?: "add-device/complete answered ${e.statusCode}",
-                                errorReasonId = e.reasonId,
-                                errorRecoverable = true,
-                            )
-                        )
+        claimJob = viewModelScope.launch {
+            // THE REQUEST GOES OUT HERE, AT THE LAST STEP (CSD-093 send-too-early): the
+            // YOU step only asked for the name and the fedID. Sending there showed the
+            // owner a code before consent and the AI step had been answered. Nothing is
+            // sent for a request already in flight or answered; a request that is not
+            // answered yet holds COMPLETE on "waiting for your other device".
+            when (_state.value.addDevice.phase) {
+                AddDevicePhase.IDLE, AddDevicePhase.INTERRUPTED, AddDevicePhase.REFUSED, AddDevicePhase.FAILED,
+                AddDevicePhase.EXPIRED, AddDevicePhase.DENIED -> {
+                    if (_state.value.addDevice.contact.isNotBlank()) {
+                        PlatformLogger.i(TAG, "[ORDER] add_device_send at the final step")
+                        sendAddDeviceRequest()
                     }
-                    return@launch
-                } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[ORDER] add_device_complete failed: ${e.message}")
-                    _state.value = _state.value.copy(
-                        ownershipClaim = _state.value.ownershipClaim.copy(
-                            inProgress = false, claimed = false,
-                            error = e.message ?: e::class.simpleName, errorRecoverable = true,
-                        )
-                    )
+                    holdForOtherDevice()
                     return@launch
                 }
+                AddDevicePhase.SENDING, AddDevicePhase.RETRYING, AddDevicePhase.UNSURE -> {
+                    holdForOtherDevice()
+                    return@launch
+                }
+                // The join is live: dialling, waiting for the other device's person, or seating. There is
+                // nothing to apply on 0.6 (no `complete`): wait, and finish when it reads `seated`.
+                AddDevicePhase.REQUESTED, AddDevicePhase.APPROVED -> {
+                    holdForOtherDevice()
+                    return@launch
+                }
+                else -> Unit
             }
 
-            // The claim is applied: this node is owned. Collect the session the
-            // node holds for this wizard, with the PIN it printed (never logged).
+            // `seated`: this device is the person's. Collect the owner session the join earned, once, with the
+            // pickup the start answered with (memory only, never logged), while the node says `waiting`.
             var ownerLoginOk = false
             var role: String? = null
-            if (pin == null) {
-                PlatformLogger.w(TAG, "[ORDER] claimed_session SKIPPED (no claim PIN on this device) — sign in to finish")
-                _claimedSession.value = ClaimedSessionState.NoPin
-            } else {
+            val ad = _state.value.addDevice
+            val pickup = addDevicePickup
+            if (ad.session == "waiting" && pickup != null) {
                 _claimedSession.value = ClaimedSessionState.Collecting
                 try {
-                    val grant = api.collectSession(pin)
+                    val grant = api.collectAddDeviceSession(pickup)
+                    addDevicePickup = null
                     apiClient.setAccessToken(grant.accessToken)
                     ownerLoginOk = true
                     role = grant.role
                     _claimedSession.value = ClaimedSessionState.Collected(grant.role)
                     collectedGrant = grant
-                    PlatformLogger.i(TAG, "[ORDER] claimed_session collected (role=${grant.role})")
+                    PlatformLogger.i(TAG, "[ORDER] add_device_session collected (role=${grant.role})")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
-                    PlatformLogger.w(TAG, "[ORDER] claimed_session refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                    PlatformLogger.w(TAG, "[ORDER] add_device_session refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                     _claimedSession.value = ClaimedSessionState.Refused(e.reasonId, e.detail, e.statusCode)
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[ORDER] claimed_session failed: ${e.message}")
+                    PlatformLogger.w(TAG, "[ORDER] add_device_session failed: ${e::class.simpleName}")
                     _claimedSession.value = ClaimedSessionState.Failed(e.message ?: e::class.simpleName)
                 }
+            } else {
+                // `unavailable`, a node left with another owner, or a pickup this run no longer holds (the app
+                // restarted, or the one collect was used): seated and not signed in. The person's own key signs in.
+                PlatformLogger.i(TAG, "[ORDER] add_device_session not collected (session=${ad.session ?: "<none>"} nodeOwner=${ad.nodeOwner ?: "<none>"})")
+                _claimedSession.value = ClaimedSessionState.NoPin
             }
             _state.value = _state.value.copy(
                 ownershipClaim = _state.value.ownershipClaim.copy(
@@ -2082,22 +2964,27 @@ class SetupViewModel(
                     error = null, errorReasonId = null,
                 )
             )
+            ownerSessionKept = ownerLoginOk
             (apiClient as? CIRISApiClient)?.let { applyNodeOptionsAfterClaim(it, if (ownerLoginOk) "owner" else "none", ownerLoginOk) }
-            // With an agent the person signs in with the account just sent. Without
-            // one there is no password, so a missing session must be SAID, or the
-            // wizard ends at a sign-in nobody can pass.
-            val noWayIn = !ownerLoginOk && !_state.value.addDevice.accountNeeded
+            // Seated and not signed in is SAID, in words that never tell the person to set the device up
+            // again (that would start a second join): the node is not theirs yet, or they sign in with their key.
+            val notTheirs = ad.nodeOwner == "owned_by_another" || ad.nodeOwner == "refused" || ad.session == "unavailable"
+            val noWayIn = !ownerLoginOk
+            val noWayInId = if (notTheirs) "mobile.add_device_session_unavailable" else "mobile.add_device_sign_in_with_key"
             _state.value = _state.value.copy(
                 ownershipClaim = _state.value.ownershipClaim.copy(
                     inProgress = false,
-                    error = if (noWayIn) ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.add_device_no_session") else null,
-                    errorReasonId = if (noWayIn) "mobile.add_device_no_session" else null,
+                    error = if (noWayIn) ai.ciris.mobile.shared.localization.LocalizationHelper.getString(noWayInId) else null,
+                    errorReasonId = if (noWayIn) noWayInId else null,
                     errorRecoverable = false,
                 )
             )
             PlatformLogger.i(TAG, "[ORDER] claim_settled claimed=true path=add_device login=$ownerLoginOk — safe to complete")
         }
     }
+
+    /** The one-time pickup of this device's owner session: in memory only, never saved, logged or put in state. */
+    private var addDevicePickup: String? = null
 
     /**
      * **The agent build's final step: CLAIM, then COMPLETE** — under the
@@ -2161,14 +3048,13 @@ class SetupViewModel(
     ) {
         claimLocalNodeOwnership(claimPinProvider = claimPinProvider, nodeCodeProvider = nodeCodeProvider)
         // Await the claim SETTLING (E9): inProgress stays true through every
-        // post-claim step, so completeSetup's restart cannot race them.
-        val settled = kotlinx.coroutines.withTimeoutOrNull(90_000) {
-            _state.first { !it.ownershipClaim.inProgress }
-        }
-        if (settled == null) {
-            PlatformLogger.w(TAG, "[ORDER] settle_await TIMEOUT (90s) — proceeding; conformance will flag")
-        }
+        // post-claim step, so completeSetup's restart cannot race them. A timeout
+        // is a FAILED claim (awaitClaimSettled ended it): it holds on COMPLETE
+        // below and never goes on to completeSetup with no claim made.
+        awaitClaimSettled()
         val claim = _state.value.ownershipClaim
+        // A seat that landed whose owner-session pickup timed out HAS settled (seated, not signed in, with the
+        // reason stated: CSD-093 §2.2): the wizard is not stranded, and the agent's completion is its own outcome.
         if (!claim.claimed && (claim.error != null || claim.awaitingApproval)) {
             PlatformLogger.i(TAG, "[ORDER] claim not made (awaiting=${claim.awaitingApproval}) — holding on COMPLETE")
             if (_state.value.currentStep != SetupStep.COMPLETE) nextStep()
@@ -2178,8 +3064,8 @@ class SetupViewModel(
         if (_state.value.currentStep != SetupStep.COMPLETE) nextStep()
         if (!hasAgent && !completeWithoutAgent) return
         PlatformLogger.i(TAG, "[ORDER] complete_setup begin (post-settle)")
-        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { completeSetup(submit) }
-        PlatformLogger.i(TAG, "completeSetup returned: success=${result.success}, error=${result.error}")
+        val result = runSetupComplete(submit)
+        PlatformLogger.i(TAG, "completeSetup returned: success=${result.success}, status=${result.status}")
     }
 
     // ========== Second device: collect the session the approval left here ==========
@@ -3427,7 +4313,6 @@ class SetupViewModel(
                 location_latitude = currentState.selectedLocation?.latitude,
                 location_longitude = currentState.selectedLocation?.longitude,
                 timezone = currentState.selectedLocation?.timezone,
-                share_location_in_traces = currentState.shareLocationInTraces,
                 trace_analyze = currentState.traceAnalyze,
                 run_without_ai = currentState.runWithoutAi,
 
@@ -3516,7 +4401,6 @@ class SetupViewModel(
                 location_latitude = currentState.selectedLocation?.latitude,
                 location_longitude = currentState.selectedLocation?.longitude,
                 timezone = currentState.selectedLocation?.timezone,
-                share_location_in_traces = currentState.shareLocationInTraces,
                 trace_analyze = currentState.traceAnalyze,
                 run_without_ai = currentState.runWithoutAi,
 
@@ -3608,9 +4492,9 @@ class SetupViewModel(
         }
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.withTimeoutOrNull(90_000) {
-                    _state.first { !it.ownershipClaim.inProgress }
-                }
+                // A claim that never settles ENDS as a failed claim, held on
+                // COMPLETE with Retry, rather than spinning for good.
+                awaitClaimSettled()
             } finally {
                 endFinalStep()
             }
@@ -3632,7 +4516,7 @@ class SetupViewModel(
 
         val request = buildSetupRequest()
         PlatformLogger.i(TAG, "completeSetup: signing_key_id=${request.signing_key_id}, signing_key_provisioned=${request.signing_key_provisioned}")
-        PlatformLogger.i(TAG, "completeSetup: provisioned_signing_key_b64=${request.provisioned_signing_key_b64?.take(20)}...")
+        PlatformLogger.i(TAG, "completeSetup: provisioned_signing_key present=${request.provisioned_signing_key_b64 != null}")
         val result = submitFunc(request)
 
         // After setup completes (.env now exists), persist location if selected
@@ -3689,6 +4573,8 @@ class SetupViewModel(
      * Reset all setup state (useful for testing or retry).
      */
     fun resetState() {
+        claimJob?.cancel()
+        claimJob = null
         addDevicePollJob?.cancel()
         addDeviceRetryJob?.cancel()
         collectedGrant = null

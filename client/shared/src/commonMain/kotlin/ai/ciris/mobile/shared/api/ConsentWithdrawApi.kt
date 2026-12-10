@@ -25,9 +25,6 @@ interface ConsentWithdrawApi {
      * active node's, which after a switch is a different node (Codex, PR #115).
      */
     suspend fun revokeGrant(nodeUrl: String, attestationId: String, token: String?): RevokeGrantResponse
-
-    /** Is the revoke route mounted? `null` = could not tell. Asked as [token], like [revokeGrant]. */
-    suspend fun revokeRouteMounted(nodeUrl: String, token: String?): Boolean?
 }
 
 /**
@@ -41,9 +38,6 @@ class ClientConsentWithdraw(private val client: CIRISApiClient) : ConsentWithdra
 
     override suspend fun revokeGrant(nodeUrl: String, attestationId: String, token: String?): RevokeGrantResponse =
         client.revokePeeringGrant(attestationId, nodeUrl, token ?: client.getAccessToken())
-
-    override suspend fun revokeRouteMounted(nodeUrl: String, token: String?): Boolean? =
-        client.isPeeringRevokeMounted(nodeUrl, token ?: client.getAccessToken())
 }
 
 /** A route the node does not mount answers 404 with no `reason_id`; every refusal it authors carries one. */

@@ -1,0 +1,419 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-091",
+ "surface": "chat",
+ "registry_draft": 5,
+ "distinct_states": 2564,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "draft": {
+   "type": "text",
+   "lives_while": null
+  },
+  "attached": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "files_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "write_refused": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "revise_note": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "revealing": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "room": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "phase": {
+     "type": "enum",
+     "values": [
+      "open",
+      "invited",
+      "joining",
+      "awaiting"
+     ]
+    },
+    "invite_refused": {
+     "type": "bool"
+    },
+    "any": {
+     "type": "bool"
+    },
+    "ops": {
+     "type": "bool"
+    },
+    "attach": {
+     "type": "bool"
+    },
+    "v62": {
+     "type": "bool"
+    }
+   },
+   "where": [
+    "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)",
+    "room.phase = open or (not room.any and not room.ops and not room.attach)",
+    "room.any or not room.ops",
+    "not room.invite_refused or (room.v62 and room.phase = open)",
+    "not room.v62 or (room.phase in [open, joining] and not room.attach)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/chat/{}/messages"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "answered": "room = ok and not room.refused",
+  "open_room": "answered and room.phase = open",
+  "populated": "open_room and room.any",
+  "joining": "answered and room.phase != open"
+ },
+ "writes": {
+  "send": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "draft",
+    "attached"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "send",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_send"
+     },
+     "shows": [
+      "attached"
+     ],
+     "sent_from": "action",
+     "present": "not joining",
+     "enabled": "(draft != blank or attached) and open_room",
+     "per": null
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/messages"
+   }
+  },
+  "withdraw": {
+   "family": "chat:*",
+   "verb": "withdraw",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "withdraw",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_withdraw.<message>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "populated",
+     "enabled": "room.ops",
+     "per": "message"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/messages/{}/{}"
+   }
+  },
+  "recant": {
+   "family": "chat:*",
+   "verb": "recant",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "recant",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_recant.<message>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "populated",
+     "enabled": "room.ops",
+     "per": "message"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/messages/{}/{}"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "room",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_chat_room",
+    "idle": "state_chat_room__idle",
+    "loading": "state_chat_room__loading",
+    "error": "state_chat_room__error",
+    "refused": "state_chat_room__refused",
+    "waiting": "state_chat_room__waiting",
+    "empty": "state_chat_room__empty",
+    "populated": "state_chat_room__populated"
+   },
+   "states": {
+    "idle": "room = idle",
+    "loading": "room = pending",
+    "error": "room = failed",
+    "refused": "room = ok and room.refused",
+    "waiting": "answered and room.phase != open",
+    "empty": "open_room and not room.any",
+    "populated": "open_room and room.any"
+   }
+  },
+  {
+   "id": "row",
+   "primitive": "Transcript",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "msg_chat_row.<message>"
+   }
+  },
+  {
+   "id": "system",
+   "primitive": "Transcript",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "note_chat_system.<message>"
+   }
+  },
+  {
+   "id": "file_added",
+   "primitive": "Transcript",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "file",
+   "present": "populated",
+   "tags": {
+    "root": "note_chat_file_added.<file>"
+   }
+  },
+  {
+   "id": "call_note",
+   "primitive": "Transcript",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "note_chat_call_note.<message>"
+   }
+  },
+  {
+   "id": "invite_not_sent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "room = ok and room.invite_refused",
+   "tags": {
+    "root": "state_chat_invite_not_sent",
+    "refused": "state_chat_invite_not_sent__refused"
+   },
+   "states": {
+    "refused": "room = ok and room.invite_refused"
+   }
+  },
+  {
+   "id": "duty_badge",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "chip_chat_duty_badge.<message>"
+   }
+  },
+  {
+   "id": "unopened",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "txt_chat_unopened.<message>"
+   }
+  },
+  {
+   "id": "moderation_note",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated",
+   "tags": {
+    "root": "txt_chat_moderation_note.<message>"
+   }
+  },
+  {
+   "id": "write_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "write_refused",
+   "tags": {
+    "root": "txt_chat_write_refusal"
+   }
+  },
+  {
+   "id": "attached",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "attached and not joining",
+   "tags": {
+    "root": "txt_chat_attached"
+   }
+  },
+  {
+   "id": "roster",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_chat_roster"
+   }
+  },
+  {
+   "id": "send_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not joining and not ((draft != blank or attached) and open_room)",
+   "tags": {
+    "root": "txt_chat_send_reason"
+   }
+  },
+  {
+   "id": "refresh_reason",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "room = pending",
+   "tags": {
+    "root": "txt_chat_refresh_reason"
+   }
+  },
+  {
+   "id": "revise_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "revise_note",
+   "tags": {
+    "root": "txt_chat_revise_note"
+   }
+  },
+  {
+   "id": "reveal_confirm",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "revealing",
+   "tags": {
+    "root": "card_chat_reveal_confirm"
+   }
+  },
+  {
+   "id": "length_counter",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "draft != blank and not joining",
+   "tags": {
+    "root": "txt_chat_length_counter"
+   }
+  },
+  {
+   "id": "body",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "draft"
+   },
+   "per": null,
+   "present": "not joining",
+   "tags": {
+    "root": "input_chat_body"
+   }
+  },
+  {
+   "id": "room_files",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "files_open and room = ok",
+   "tags": {
+    "root": "card_chat_room_files"
+   }
+  }
+ ]
+}

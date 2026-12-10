@@ -85,4 +85,33 @@ def test_the_cli_writes_every_output_the_workflow_reads(tmp_path, monkeypatch):
     assert sv.main(["--github-output", str(out)]) == 0
     got = dict(ln.split("=", 1) for ln in out.read_text().splitlines())
     assert got == {"version": "v0.5.231", "pypi": "0.5.231", "source": "latest-fallback",
-                   "pin": PIN, "pin_label": "fix/x"}
+                   "pin": PIN, "pin_label": "fix/x", "candidate": "false"}
+
+
+def test_a_candidate_prerelease_is_taken_only_from_the_dispatch_input():
+    """`test-0.6.0-<8 hex>` is an unreleased server on no index. It is a version
+    a leg can download (the prerelease carries the tarballs and wheels), its pip
+    spelling is the version it names, and nothing but the input reaches it."""
+    tag = "test-0.6.0-ab12cd34"
+    r = sv.resolve(pin_sha=PIN, pin_label="x", tags=TAGS, is_release=lambda t: t == tag,
+                   latest=_latest_untouched, override=tag)
+    assert (r.version, r.source, r.pypi, r.candidate) == (tag, sv.INPUT, "0.6.0", True)
+    with pytest.raises(sv.ResolveError, match="not a CIRISAI/CIRISServer release"):
+        sv.resolve(pin_sha=PIN, pin_label="x", tags=TAGS, is_release=lambda t: False,
+                   latest=_latest_untouched, override=tag)
+    # the pin and the fallback never land on one, even when one sits at the pin
+    tags = list(TAGS) + [(tag, PIN)]
+    r = sv.resolve(pin_sha=PIN, pin_label="x", tags=tags, is_release=lambda t: True,
+                   latest=lambda: "v0.5.231")
+    assert not r.candidate and sv.TAG_RE.match(r.version)
+    with pytest.raises(sv.ResolveError, match="not a vX.Y.Z tag"):
+        sv.resolve(pin_sha="feedf00d", pin_label="x", tags=TAGS, is_release=lambda t: True,
+                   latest=lambda: tag)
+
+
+@pytest.mark.parametrize("bad", ["test-0.6.0", "test-0.6.0-AB12CD34", "test-0.6-ab12cd34",
+                                 "test-0.6.0-ab12cd3", "rc-0.6.0-ab12cd34"])
+def test_a_malformed_candidate_tag_is_refused(bad):
+    with pytest.raises(sv.ResolveError, match="not a release tag"):
+        sv.resolve(pin_sha=PIN, pin_label="x", tags=TAGS, is_release=lambda t: True,
+                   latest=_latest_untouched, override=bad)

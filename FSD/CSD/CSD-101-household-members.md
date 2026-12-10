@@ -48,7 +48,7 @@ The switcher at the top is the same one as CSD-100's, driven by the same view
 model, so the household chosen in Rules is the one shown here.
 
 ```yaml csd:shows
-registry_sha256: 5f8ff71fd1415c88179b73a8b7d9a047613b22cb81f609909ca9ab9ccc2a8d69
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
   - ceg: x_private:family_members
     use: display-only
@@ -104,7 +104,7 @@ is offered at all.
 populated: {tag: household_members_list, renders: "the switcher, the governance sentence when you cannot change the roster, one row per member, Add someone when you can, and the limits sentence"}
 empty:     {tag: household_members_no_household, renders: "You're not in a household yet. Form one in Family › Rules. With btn_household_members_go_rules. A household always has at least its founder, so an empty roster is not a state: the empty state is having no household"}
 loading:   {tag: household_members_loading, renders: "a progress affordance and no sentence"}
-error:     {tag: household_members_error, renders: "the failed read, or the node's refusal by id; household_members_not_on_this_node for a node without the routes: This node can't form households yet. It needs ciris-server 0.5.216 or newer."}
+error:     {tag: household_members_error, renders: "the failed read, or the node's refusal by id; household_members_not_on_this_node for a node without the routes, which is every 0.6 node today: Households aren't available on this device yet. (en households.pending_on_this_node)"}
 ```
 
 ### 2.1 Who may change the roster

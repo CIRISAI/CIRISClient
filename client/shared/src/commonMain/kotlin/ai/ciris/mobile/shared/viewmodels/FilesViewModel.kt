@@ -31,12 +31,33 @@ enum class FilesCohort(val wire: String) { SELF("self"), FAMILY("family"), COMMU
 /** The files of one room: a community circle lists every community room it is in, grouped. */
 data class FileGroup(val roomId: String, val entries: List<DriveEntry>)
 
-/** An author's act on one file (rename, move, withdraw), and how it ended. */
+/**
+ * One file's details, read when its receipt opens (CSD-007 `details`, `GET /v1/files/{id}/meta`).
+ * Exactly one of these at a time; nothing is carried over from the listing row or from the last receipt.
+ */
+sealed interface FileDetailsState {
+    /** No receipt is open: nothing was asked and nothing is held. */
+    data object Closed : FileDetailsState
+    data class Loading(val attestationId: String) : FileDetailsState
+    data class Shown(val details: ai.ciris.mobile.shared.models.drive.FileDetails) : FileDetailsState
+
+    /** The node answered no, with a reason id. */
+    data class Refused(val attestationId: String, val refusal: NodeRefusal) : FileDetailsState
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id. Drawn with its retry. */
+    data class Failed(val attestationId: String) : FileDetailsState
+}
+
+/** An act on one file (the author's withdraw, the room's moderation acts), and how it ended. */
 sealed interface FileActState {
-    enum class Kind { RENAME, MOVE, WITHDRAW, REVEAL, FLAG, CLEAR_FLAG, APPEAL, RULE }
+    // No RENAME or MOVE: every node answers 501 `files.revision_awaits_persist` to both (CSD-007 §3.2).
+    enum class Kind { WITHDRAW, REVEAL, FLAG, CLEAR_FLAG, APPEAL, RULE }
     data object Idle : FileActState
     data class Working(val entry: DriveEntry, val kind: Kind) : FileActState
     data class Done(val entry: DriveEntry, val kind: Kind) : FileActState
+
+    /** No answer, or a 5xx: whether it happened is NOT known. The list is read again. Never drawn as a refusal. */
+    data class Unknown(val entry: DriveEntry, val kind: Kind) : FileActState
     data class Refused(val entry: DriveEntry, val kind: Kind, val refusal: NodeRefusal) : FileActState
 }
 
@@ -49,12 +70,11 @@ sealed interface FilesState {
     /** A family tab with no household picked: there is no room to list. Not "empty" — nothing was asked. */
     data object NoRoom : FilesState
 
-    /** The node answered 404 with no reason id: it predates the drive plane (CIRISServer 0.5.215). */
-    data object NodeTooOld : FilesState
-
-    /** The node refused, by name. Not "empty": an error must never look like one. */
+    /** The node refused, with a reason id. Not "empty": an error must never look like one. */
     data class Refused(val refusal: NodeRefusal) : FilesState
-    data class Failed(val message: String) : FilesState
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id (a bare 404 included). */
+    data class Failed(val message: String?) : FilesState
 }
 
 /** Opening one file. Its own state, so the list behind it doesn't flicker. */
@@ -90,11 +110,22 @@ sealed interface OpenState {
      * A named wait — "Waiting for this file's key" — never an error: the key
      * follows on its own, and asking again is the whole remedy.
      */
-    data class AwaitingKey(val entry: DriveEntry, val refusal: NodeRefusal) : OpenState
+    data class AwaitingKey(val entry: DriveEntry, val refusal: NodeRefusal) : OpenState {
+        /** The wait is for the file's parts, not its key (server 0.6.4: a chunked file still arriving). */
+        val arriving: Boolean get() = refusal.reasonId in ARRIVING
+    }
 
     companion object {
         const val REASON_TOO_LARGE_FOR_WHOLE_READ = "drive.too_large_for_whole_read"
         const val REASON_AWAITING_KEY = "drive.awaiting_key"
+        /** 0.6: the same named wait for the key (CSD-007 gap v62-key-not-held, closed here). */
+        const val REASON_KEY_NOT_HELD = "files.key_not_held"
+        /**
+         * 0.6.4: a large file is written in parts, and a read on another node can answer 409 with a
+         * wait while they arrive (CIRISServer, 2026-12-07). Asked again, it opens.
+         */
+        val ARRIVING = setOf("files.chunks_pending", "blob_no_candidate_holder")
+        val WAITS = setOf(REASON_AWAITING_KEY, REASON_KEY_NOT_HELD) + ARRIVING
     }
 }
 
@@ -109,6 +140,15 @@ sealed interface AddState {
     data class Written(val name: String, val result: FileWritten) : AddState
     data class Refused(val name: String, val refusal: NodeRefusal) : AddState
     data class Failed(val name: String, val message: String) : AddState
+
+    /** No answer, or a 5xx: whether the file was added is NOT known. The list is read again. */
+    data class Unknown(val name: String) : AddState
+
+    /** 0.6: the node admitted the row, then could not keep the bytes (`files.bytes_not_kept`, `files.blob_plane_failed`). */
+    data class RecordedNoBytes(val name: String, val reasonId: String?) : AddState
+
+    /** Stop pressed after the whole body was sent: the node may have kept it. The list is read again. */
+    data class StoppedRemains(val name: String) : AddState
 }
 
 /**
@@ -130,19 +170,53 @@ class FilesViewModel(
     val room: String? = null,
 ) : ViewModel() {
 
+    /**
+     * The node's `withdraw_effect` (CSD-091 §2.3.1), when the caller has read it
+     * (the room transcript carries it). Null: not read, and the withdraw sentence
+     * claims nothing of the bytes ([ai.ciris.mobile.shared.models.chat.WithdrawEffect.fileSentenceKey]).
+     */
+    var withdrawEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null
+
     private val _act = MutableStateFlow<FileActState>(FileActState.Idle)
-    /** The last rename / move / withdraw and how it ended. */
+    /** The last withdraw or moderation act and how it ended. */
     val act: StateFlow<FileActState> = _act.asStateFlow()
 
-    /** Rename [entry] to [filename]: a new row over the same bytes, the old one withdrawn. Author only. */
-    fun renameFile(entry: DriveEntry, filename: String) =
-        runAct(entry, FileActState.Kind.RENAME) { api.renameFile(entry.attestationId, entry.cohort, entry.roomId, filename) }
+    private val _details = MutableStateFlow<FileDetailsState>(FileDetailsState.Closed)
+    /** The open receipt's details: what the node holds of that one row now. */
+    val details: StateFlow<FileDetailsState> = _details.asStateFlow()
 
-    /** Move [entry] to another room ([keepSource]: copy instead). Author only, and a member of the target. */
-    fun moveFile(entry: DriveEntry, toCohort: String, toRoomId: String?, keepSource: Boolean = false) =
-        runAct(entry, FileActState.Kind.MOVE) {
-            api.moveFile(entry.attestationId, entry.cohort, entry.roomId, toCohort, toRoomId, keepSource)
+    /**
+     * A receipt opened on the file [attestationId]: read its row again. The last
+     * receipt's details are dropped first, so one file's are never drawn under another.
+     */
+    fun openDetails(attestationId: String) {
+        _details.value = FileDetailsState.Loading(attestationId)
+        viewModelScope.launch {
+            val next = try {
+                FileDetailsState.Shown(api.readFileMeta(attestationId))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                // A reason id makes it a refusal. Without one nothing readable arrived: the read failed.
+                if (e.reasonId != null) FileDetailsState.Refused(attestationId, e) else FileDetailsState.Failed(attestationId)
+            } catch (e: Exception) {
+                PlatformLogger.w("FilesVM", "readFileMeta failed: ${e::class.simpleName}")
+                FileDetailsState.Failed(attestationId)
+            }
+            // An answer for a receipt that has since closed, or for another file's, is not drawn.
+            if ((_details.value as? FileDetailsState.Loading)?.attestationId == attestationId) _details.value = next
         }
+    }
+
+    /** The retry a failed details read is drawn with. */
+    fun retryDetails() {
+        (_details.value as? FileDetailsState.Failed)?.let { openDetails(it.attestationId) }
+    }
+
+    /** The receipt closed: its details are let go. */
+    fun closeDetails() {
+        _details.value = FileDetailsState.Closed
+    }
 
     /** Withdraw [entry]. Author only; the others in the room no longer see it. */
     fun withdrawFile(entry: DriveEntry) =
@@ -188,10 +262,17 @@ class FilesViewModel(
                 call()
                 refresh(familyRoom)
                 FileActState.Done(entry, kind)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: NodeRefusal) {
-                FileActState.Refused(entry, kind, e)
+                // A 5xx is the node failing, not a "no": the write may have landed (rooms.rs retract).
+                if (e.statusCode >= 500) {
+                    refresh(familyRoom)
+                    FileActState.Unknown(entry, kind)
+                } else FileActState.Refused(entry, kind, e)
             } catch (e: Exception) {
-                FileActState.Refused(entry, kind, NodeRefusal(null, e.message, 0))
+                refresh(familyRoom)
+                FileActState.Unknown(entry, kind)
             }
         }
     }
@@ -259,7 +340,9 @@ class FilesViewModel(
                     .sortedBy { it.roomId }
                 if (groups.isEmpty()) FilesState.Empty else FilesState.Listed(groups)
             } catch (e: NodeRefusal) {
-                if (e.statusCode == 404 && e.reasonId == null) FilesState.NodeTooOld else FilesState.Refused(e)
+                // A reason id makes it a refusal. Without one (a bare 404, a 5xx)
+                // nothing readable arrived: the read failed.
+                if (e.reasonId != null) FilesState.Refused(e) else FilesState.Failed(e.detail)
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "readDrive failed: ${e.message}")
                 FilesState.Failed(e.message ?: e::class.simpleName ?: "error")
@@ -323,7 +406,7 @@ class FilesViewModel(
             } catch (e: NodeRefusal) {
                 when (e.reasonId) {
                     OpenState.REASON_TOO_LARGE_FOR_WHOLE_READ -> OpenState.TooLarge(entry, e)
-                    OpenState.REASON_AWAITING_KEY -> OpenState.AwaitingKey(entry, e)
+                    in OpenState.WAITS -> OpenState.AwaitingKey(entry, e)
                     else -> OpenState.NotOpened(entry, e, e.detail ?: entry.detail)
                 }
             } catch (e: Exception) {
@@ -417,18 +500,27 @@ class FilesViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
-                AddState.Refused(file.name, e)
+                when {
+                    e.reasonId in ROW_ADMITTED_REASONS -> { refresh(familyRoom); AddState.RecordedNoBytes(file.name, e.reasonId) }
+                    e.statusCode >= 500 -> { refresh(familyRoom); AddState.Unknown(file.name) }
+                    else -> AddState.Refused(file.name, e)
+                }
             } catch (e: Exception) {
-                AddState.Failed(file.name, e.message ?: "error")
+                refresh(familyRoom)
+                AddState.Unknown(file.name)
             }
         }
     }
 
     /** Stop a streamed upload. The node seals nothing it did not receive whole. */
     fun cancelAdd() {
+        val was = _add.value as? AddState.Uploading
         addJob?.cancel()
         addJob = null
-        _add.value = AddState.Idle
+        // Before the last byte the node seals nothing; after it, the file may stand. Either way the list is read again.
+        val afterLast = was != null && (was.total <= 0 || was.sent >= was.total)
+        _add.value = if (afterLast) AddState.StoppedRemains(was!!.name) else AddState.Idle
+        if (was != null) refresh(familyRoom)
     }
 
     fun dismissAdd() {
@@ -448,6 +540,9 @@ class FilesViewModel(
     }
 
     private companion object {
+        /** A write refused AFTER its row was admitted (0.6 rooms.rs put_file): the row stands. */
+        val ROW_ADMITTED_REASONS = setOf("files.bytes_not_kept", "files.blob_plane_failed")
+
         const val TAG = "FilesVM"
         const val OCTET = "application/octet-stream"
         /** The node's `MAX_PAGE` (`src/drive.rs`); a larger limit is clamped to it. */

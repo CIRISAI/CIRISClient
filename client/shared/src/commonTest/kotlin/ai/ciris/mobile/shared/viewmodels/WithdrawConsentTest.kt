@@ -49,14 +49,11 @@ private const val GRANT = "grant-a-to-b"
 private class FakeWithdraw(
     var remove: (keyId: String) -> RemoveContactResponse = { RemoveContactResponse(it, listOf(WithdrawnGrant("g1", "w1"))) },
     var revoke: suspend (id: String) -> RevokeGrantResponse = { RevokeGrantResponse(it, withdraws = "w-$it") },
-    var mounted: Boolean? = true,
 ) : ConsentWithdrawApi {
     val removeCalls = mutableListOf<Pair<String, String>>()
     val revokeCalls = mutableListOf<Pair<String, String>>()
     /** The bearer token each revoke went out as, in order. */
     val revokeTokens = mutableListOf<String?>()
-    /** The bearer token each route probe went out as, in order. */
-    val probeTokens = mutableListOf<String?>()
     override suspend fun removeContact(nodeUrl: String, keyId: String): RemoveContactResponse {
         removeCalls += nodeUrl to keyId
         return remove(keyId)
@@ -65,10 +62,6 @@ private class FakeWithdraw(
         revokeCalls += nodeUrl to attestationId
         revokeTokens += token
         return revoke(attestationId)
-    }
-    override suspend fun revokeRouteMounted(nodeUrl: String, token: String?): Boolean? {
-        probeTokens += token
-        return mounted
     }
 }
 
@@ -176,6 +169,8 @@ class WithdrawConsentTest {
     }
 
     @Test
+    // csd-case: CSD-005 remove=done
+    // csd-case: CSD-005 remove_result=answered
     fun aRemovalReReadsTheList() {
         val vm = contactsVm(FakeWithdraw())
         val before = listReads
@@ -272,9 +267,8 @@ class WithdrawConsentTest {
     @Test
     fun aLateFailureFromTheNodeSwitchedAwayFromIsNotPublished() {
         // The read went to NODE_URL; the node is OTHER_NODE_URL by the time it
-        // fails with a bare 404. That 404 is A's age, not B's — published, it
-        // would flip routeUnsupported and CIRISApp's landing fallback away
-        // from Contacts on a node that serves it (Codex, PR #116).
+        // fails with a bare 404. That failure is A's, not B's: published, it
+        // would draw B's list as a read that failed (Codex, PR #116).
         var node = NODE_URL
         val vm = ContactsViewModel(
             agentClient(),
@@ -286,7 +280,7 @@ class WithdrawConsentTest {
                 throw NodeRefusal(null, null, 404)
             },
         ).also { made += it }
-        assertFalse(vm.routeUnsupported.value, "node A's bare 404 was published as node B's")
+        assertEquals(ContactsRead.NotAsked, vm.listRead.value, "node A's bare 404 was published as node B's")
         assertNull(vm.error.value)
         assertFalse(vm.contactsLoaded.value, "a read of another node does not count as this node having answered")
     }
@@ -312,19 +306,44 @@ class WithdrawConsentTest {
     }
 
     @Test
-    fun aBare404IsANodeTooOldNotARefusal() {
+    // csd-case: CSD-005 remove=failed
+    // csd-case: CSD-005 remove_result=failed
+    fun aBare404OnARemovalIsNotKnownNotARefusal() {
+        // Every node serves the route, so a 404 with no reason id is no answer:
+        // it is not known whether they were removed, and the list is read again.
         val vm = contactsVm(FakeWithdraw(remove = { throw NodeRefusal(null, null, 404) }))
         vm.removeContact(PERSON)
-        assertIs<ContactRemoval.Unsupported>(vm.removal.value)
+        assertIs<ContactRemoval.NotKnown>(vm.removal.value)
     }
 
     @Test
+    // csd-case: CSD-005 remove=refused
+    // csd-case: CSD-005 remove_result=refused
     fun a404WithAnIdIsARealRefusal() {
         val vm = contactsVm(FakeWithdraw(remove = { throw NodeRefusal("contacts.not_a_contact", "no grant", 404) }))
         vm.removeContact(PERSON)
         val r = vm.removal.value
         assertIs<ContactRemoval.Refused>(r)
         assertEquals("contacts.not_a_contact", r.reasonId)
+    }
+
+    @Test
+    fun aRemovalWithNoAnswerIsNotKnownAndTheListIsReadAgain() {
+        for (err in listOf<Exception>(IllegalStateException("timeout"), NodeRefusal(null, null, 503), NodeRefusal(null, null, 0))) {
+            listReads = 0
+            val vm = contactsVm(FakeWithdraw(remove = { throw err }))
+            val before = listReads
+            vm.removeContact(PERSON)
+            assertIs<ContactRemoval.NotKnown>(vm.removal.value, "$err")
+            assertTrue(listReads > before, "the list was read again after no answer")
+        }
+    }
+
+    @Test
+    fun aRemovalRefusedWithAnIdOnA5xxStaysARefusal() {
+        val vm = contactsVm(FakeWithdraw(remove = { throw NodeRefusal("contacts.store_unavailable", "x", 503) }))
+        vm.removeContact(PERSON)
+        assertIs<ContactRemoval.Refused>(vm.removal.value)
     }
 
     // ── Manage Consent: revoke ────────────────────────────────────────────
@@ -360,7 +379,6 @@ class WithdrawConsentTest {
         aToB = GrantDirectionState.IDLE,
         bToA = GrantDirectionState.GRANTED,
         aToBGrantId = null,
-        revokeRoute = RevokeRoute.MOUNTED,
         remainingGrants = listOf("old-node-authored"),
         withdrawnBy = "w-old",
         revokeRefusalId = "consent.grant_not_live",
@@ -386,7 +404,7 @@ class WithdrawConsentTest {
         assertNull(s.revokeRefusalId)
         assertNull(s.revokeRefusalDetail)
         assertNull(s.message)
-        assertEquals(RevokeRoute.UNKNOWN, s.revokeRoute)
+        assertFalse(s.revokeNotKnown)
         assertFalse(s.canRevoke)
         // The node pair goes too: B is the previous owner's remote node, and
         // with it `canRun` (Codex, PR #116). The bearer token goes with A.
@@ -431,6 +449,43 @@ class WithdrawConsentTest {
         val s = vm.state.value
         assertEquals(ConsentObjectsState(), s, "a suspended revoke resumed after logout and wrote the old session back")
         assertEquals(reads, ownedReads, "no re-read on behalf of a session that ended")
+    }
+
+    @Test
+    fun aPeeringWithNoAnswerOnAToBIsUnknownAndNodesAreReadAgain() {
+        val p = FakePeering()
+        var first = true
+        p.grant = { _, _ -> if (first) { first = false; throw IllegalStateException("timeout") } else PeeringResponse(grantAttestationId = "grant-b") }
+        val vm = consentVm(FakeWithdraw(), granted = false, peering = p)
+        val reads = p.ownedReads
+        vm.runBilateralPeering()
+        val s = vm.state.value
+        assertEquals(GrantDirectionState.IDLE, s.aToB, "no answer leaves the direction at its prior value")
+        assertEquals("mobile.manage_consent_msg_no_answer_unnamed", s.message, "A to B threw and no id is held: the line says it can't be named")
+        assertTrue(p.ownedReads > reads, "loadNodes ran again")
+    }
+
+    @Test
+    fun aPeeringRefusedWithAnIdIsFailed() {
+        val p = FakePeering(grant = { _, _ -> throw NodeRefusal("federation.peering_refused", "no", 403) })
+        val vm = consentVm(FakeWithdraw(), granted = false, peering = p)
+        vm.runBilateralPeering()
+        assertEquals(GrantDirectionState.FAILED, vm.state.value.aToB)
+        assertEquals("mobile.manage_consent_msg_partial", vm.state.value.message)
+    }
+
+    @Test
+    fun aKeptGrantIdSurvivesANoAnswerOnBToA() {
+        val p = FakePeering()
+        var calls = 0
+        p.grant = { _, _ -> calls += 1; if (calls == 1) PeeringResponse(grantAttestationId = "grant-a") else throw NodeRefusal(null, null, 503) }
+        val vm = consentVm(FakeWithdraw(), granted = false, peering = p)
+        vm.runBilateralPeering()
+        val s = vm.state.value
+        assertEquals(GrantDirectionState.GRANTED, s.aToB)
+        assertEquals("grant-a", s.aToBGrantId)
+        assertEquals(GrantDirectionState.IDLE, s.bToA, "never FAILED on no answer")
+        assertEquals("mobile.manage_consent_msg_no_answer", s.message, "the A to B grant is named, so the plain line")
     }
 
     @Test
@@ -492,7 +547,6 @@ class WithdrawConsentTest {
         val vm = consentVm(FakeWithdraw())
         val loaded = vm.state.value
         assertNotNull(loaded.nodeA)
-        assertEquals(RevokeRoute.MOUNTED, loaded.revokeRoute)
         val reads = ownedReads
 
         vm.sessionChanged(authenticated = true)
@@ -516,7 +570,6 @@ class WithdrawConsentTest {
         client.setAccessToken("tok-B")
         vm.revokeAToB()
         assertEquals("tok-A", vm.state.value.nodeA?.sessionToken, "loadNodes rebuilt node A with the ACTIVE node's token")
-        assertEquals(listOf<String?>("tok-A", "tok-A"), fake.probeTokens, "the probe after the re-read authenticated to A as B")
     }
 
     // ── A new set-up is a new grant (Codex, PR #115) ─────────────────────
@@ -557,7 +610,6 @@ class WithdrawConsentTest {
         val client = agentClient().apply { setAccessToken("tok-A") }
         val fake = FakeWithdraw()
         val vm = consentVm(fake, client = client)
-        assertEquals(listOf<String?>("tok-A"), fake.probeTokens, "the route probe is asked as node A")
 
         // A node switch: the client now carries another node's session. Node
         // A's profile still records the token minted for A.
@@ -568,34 +620,43 @@ class WithdrawConsentTest {
     }
 
     @Test
-    fun aNodeWithoutTheRouteKeepsRevokeDisabledWithTheSentence() {
-        val vm = consentVm(FakeWithdraw(mounted = false))
-        val s = vm.state.value
-        assertEquals(RevokeRoute.MISSING, s.revokeRoute)
-        assertFalse(s.canRevoke, "a grant id does not make a node without the route able to withdraw")
-        assertEquals("mobile.manage_consent_revoke_unsupported" to "text_consent_revoke_unsupported", revokeNote(s))
-    }
-
-    @Test
-    fun aBare404OnThePostDisablesRevokeWithTheSentence() {
-        // The probe could not tell (an SPA fallback, say); the POST itself decides.
-        val fake = FakeWithdraw(mounted = null, revoke = { throw NodeRefusal(null, null, 404) })
+    fun a404WithNoReasonIdOnTheRevokeIsNoAnswerAndThePairIsReadAgain() {
+        // csd-case: CSD-053 revoke=failed
+        // csd-case: CSD-053 revoke_result=failed
+        // Every node serves the route, so a 404 with no reason id says nothing about
+        // this device: the withdrawal may or may not have happened.
+        val fake = FakeWithdraw(revoke = { throw NodeRefusal(null, null, 404) })
         val vm = consentVm(fake)
         assertTrue(vm.state.value.canRevoke)
+        val readsBefore = ownedReads
         vm.revokeAToB()
         val s = vm.state.value
-        assertEquals(RevokeRoute.MISSING, s.revokeRoute)
-        assertFalse(s.canRevoke)
-        assertEquals("mobile.manage_consent_revoke_unsupported", revokeNote(s)?.first)
-        assertEquals(GrantDirectionState.GRANTED, s.aToB, "nothing was withdrawn")
+        assertTrue(s.revokeNotKnown)
+        assertNull(s.revokeRefusalId, "no answer is never drawn as a refusal")
+        assertNull(s.revokeRefusalDetail)
+        assertTrue(s.canRevoke, "the grant stays named: the person can ask again")
+        assertNull(revokeNote(s))
+        assertEquals(GrantDirectionState.GRANTED, s.aToB, "nothing is known to be withdrawn")
+        assertTrue(ownedReads > readsBefore, "after no answer the pair is read again")
     }
 
     @Test
-    fun a404WithAnIdDoesNotDisableTheRoute() {
+    fun aRevokeThatThrowsIsNoAnswerNotARefusalInRawWords() {
+        // csd-case: CSD-053 revoke_result=failed
+        val vm = consentVm(FakeWithdraw(revoke = { throw IllegalStateException("Connection reset") }))
+        vm.revokeAToB()
+        val s = vm.state.value
+        assertTrue(s.revokeNotKnown)
+        assertNull(s.revokeRefusalDetail, "the exception's text is not what the person reads")
+    }
+
+    @Test
+    fun a404WithAnIdIsARefusalByItsId() {
+        // csd-case: CSD-053 revoke=refused
         val vm = consentVm(FakeWithdraw(revoke = { throw NodeRefusal("consent.grant_not_live", "gone", 404) }))
         vm.revokeAToB()
         val s = vm.state.value
-        assertNotEquals(RevokeRoute.MISSING, s.revokeRoute)
+        assertFalse(s.revokeNotKnown)
         assertEquals("consent.grant_not_live", s.revokeRefusalId)
     }
 

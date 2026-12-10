@@ -6,7 +6,7 @@
  },
  "card": "CSD-070",
  "surface": "commons",
- "registry_draft": 4,
+ "registry_draft": 5,
  "distinct_states": 134928,
  "context": [
   "window"
@@ -158,6 +158,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",
@@ -213,6 +214,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",
@@ -278,6 +280,7 @@
     ]
    },
    "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "cohort",
     "cohort_key",

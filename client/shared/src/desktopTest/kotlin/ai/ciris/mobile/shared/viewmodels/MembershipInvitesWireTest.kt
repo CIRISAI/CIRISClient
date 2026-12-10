@@ -267,7 +267,7 @@ class MembershipInvitesWireTest {
         ))
         try {
             runBlocking {
-                val vm = HouseholdsViewModel(ClientHouseholds(CIRISApiClient("http://127.0.0.1:1"), node.url())).also { made += it }
+                val vm = HouseholdsViewModel(ClientHouseholds(CIRISApiClient("http://127.0.0.1:1"), node.url()), { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
                 vm.load()
                 awaitThat("the households load") { vm.selected() != null }
                 vm.loadInvites()
@@ -291,7 +291,7 @@ class MembershipInvitesWireTest {
         ))
         try {
             runBlocking {
-                val vm = HouseholdsViewModel(ClientHouseholds(CIRISApiClient("http://127.0.0.1:1"), node.url())).also { made += it }
+                val vm = HouseholdsViewModel(ClientHouseholds(CIRISApiClient("http://127.0.0.1:1"), node.url()), { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
                 vm.load()
                 awaitThat("the households load") { vm.selected() != null }
                 vm.loadInvites()
@@ -407,6 +407,67 @@ class MembershipInvitesWireTest {
                 assertEquals(CommunitiesViewModel.NOTICE_INVITED, vm.inviteNotice.value)
                 assertNull(vm.applied.value, "an invitation is never an applied add")
                 assertEquals(InviteSupport.INVITES, vm.inviteSupport.value)
+            }
+        } finally { node.stop(0) }
+    }
+
+    // csd-case: CSD-103 invite=done
+    @Test
+    fun an_invitation_notice_carries_the_time_the_node_said_it_stops_carrying_it() {
+        val (node, _) = serving(mapOf(
+            "POST /v1/communities/$room/invites" to (202 to """{"state":"invited","proposal_id":"p1","group_kind":"community","group_id":"$room","invitee_key_id":"k-cy","carry_expires_at":"2026-12-05T20:00:00Z","expires_at":"2026-12-05T19:00:00Z"}"""),
+        ))
+        try {
+            runBlocking {
+                val vm = CommunitiesViewModel(CIRISApiClient("http://127.0.0.1:1"), "community") { node.url() }.also { made += it }
+                vm.invite(room, "k-cy")
+                awaitThat("the invite settles") { vm.inviteNotice.value != null }
+                assertEquals(CommunitiesViewModel.NOTICE_INVITED, vm.inviteNotice.value)
+                // The next wheel's name wins; today's `expires_at` is read when it is the only one.
+                assertEquals("2026-12-05T20:00:00Z", vm.inviteCarryUntil.value)
+            }
+        } finally { node.stop(0) }
+    }
+
+    @Test
+    fun an_invitation_answer_with_only_the_old_member_name_still_gives_the_carry_time() {
+        val (node, _) = serving(mapOf(
+            "POST /v1/communities/$room/invites" to (202 to """{"state":"invited","proposal_id":"p1","group_id":"$room","invitee_key_id":"k-cy","expires_at":"2026-12-05T19:00:00Z"}"""),
+        ))
+        try {
+            runBlocking {
+                val vm = CommunitiesViewModel(CIRISApiClient("http://127.0.0.1:1"), "community") { node.url() }.also { made += it }
+                vm.invite(room, "k-cy")
+                awaitThat("the invite settles") { vm.inviteNotice.value != null }
+                assertEquals("2026-12-05T19:00:00Z", vm.inviteCarryUntil.value)
+            }
+        } finally { node.stop(0) }
+    }
+
+    // csd-case: CSD-103 contacts=failed
+    @Test
+    fun a_contacts_read_that_fails_is_its_own_state_and_not_an_empty_list() {
+        val (node, _) = serving(mapOf("GET /v1/contacts" to (500 to """{"error":"x"}""")))
+        try {
+            runBlocking {
+                val vm = CommunitiesViewModel(CIRISApiClient("http://127.0.0.1:1"), "community") { node.url() }.also { made += it }
+                vm.refresh()
+                awaitThat("the contacts read fails") { vm.contactsRead.value == InviteContactsRead.FAILED }
+                assertTrue(vm.contacts.value.isEmpty())
+            }
+        } finally { node.stop(0) }
+    }
+
+    // csd-case: CSD-103 contacts=ok
+    @Test
+    fun a_contacts_read_that_answers_lists_the_contacts_for_the_picker() {
+        val (node, _) = serving(mapOf("GET /v1/contacts" to (200 to """{"contacts":[{"key_id":"k-cy","contact":true}],"total":1}""")))
+        try {
+            runBlocking {
+                val vm = CommunitiesViewModel(CIRISApiClient("http://127.0.0.1:1"), "community") { node.url() }.also { made += it }
+                vm.refresh()
+                awaitThat("the contacts read answers") { vm.contactsRead.value == InviteContactsRead.LOADED }
+                assertEquals(listOf("k-cy"), vm.contacts.value.map { it.keyId })
             }
         } finally { node.stop(0) }
     }

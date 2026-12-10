@@ -60,6 +60,15 @@ inputs:
     description: Where to write the node's output. Collected by each leg's artifact upload.
     required: false
     default: node.log
+  edge_port:
+    description: >
+      The node's transport port; its read API is the next one. The default is
+      the node's own (4242, read API 4243) and passes no `--listen`, so nothing
+      changes for a leg that does not set it. Any other value starts the node
+      with `--listen 127.0.0.1:<port>`: a run beside another node on the same
+      host (a local sign-off holding 4242) takes its own pair.
+    required: false
+    default: "4242"
   timeout_seconds:
     description: How long to wait for the node to serve before failing the leg.
     required: false
@@ -89,6 +98,7 @@ runs:
         CIRIS_NODE_HOME: ${{ inputs.home }}
         CIRIS_NODE_LOG: ${{ inputs.log }}
         CIRIS_NODE_TIMEOUT: ${{ inputs.timeout_seconds }}
+        CIRIS_NODE_EDGE_PORT: ${{ inputs.edge_port }}
       run: |
         set -euo pipefail
 
@@ -105,12 +115,30 @@ runs:
         mkdir -p "$home"
         echo "node home (--home): $home"
 
+        # ITS PORTS MUST BE FREE FIRST. A node started while 4242 is still held
+        # (a node killed a second ago keeps it) boots, answers /health, and
+        # "runs without a mesh": no room keys, no reachable contact code, no
+        # room ever seated. testing/gate/node_guard.py has the 2026-12-05 run
+        # that was misread because of it.
+        edge="${CIRIS_NODE_EDGE_PORT:-4242}"
+        read_port=$(( edge + 1 ))
+        python3 -m testing.gate.node_guard ports-free --port "$edge" --port "$read_port" --timeout 60
+
         # `--home`, not an exported env var — see the input's description.
-        "$bin" --home "$home" > "$CIRIS_NODE_LOG" 2>&1 &
+        # `--bootstrap none`: the flag IS the node's whole dial set (ciris-server
+        # 0.6). Without it the node dials the baked public bootstrap hosts, and
+        # the two-node fixture then announces a test owner with that link up.
+        # A test node talks to test nodes: the peer dials this one
+        # (testing/gate/two_node.py), and nothing here dials out.
+        # `--listen` only off the default port (input `edge_port`); the form
+        # below is the one that survives `set -u` with an empty array on bash 3.2.
+        listen=()
+        [ "$edge" = "4242" ] || listen=(--listen "127.0.0.1:$edge")
+        "$bin" --home "$home" --bootstrap none ${listen[@]+"${listen[@]}"} > "$CIRIS_NODE_LOG" 2>&1 &
         node_pid=$!
 
         # THE NODE'S OWN ENDPOINT. See the header.
-        url="http://127.0.0.1:4243/health"
+        url="http://127.0.0.1:${read_port}/health"
         deadline=$(( CIRIS_NODE_TIMEOUT / 2 ))
         for _ in $(seq 1 "$deadline"); do
           # A DEAD PROCESS IS NOT A SLOW ONE. Without this the loop waits out
@@ -125,6 +153,10 @@ runs:
             echo "node is serving at $url"
             curl -s "$url" || true
             echo
+            # SERVING IS NOT MESHED: the mesh starts, or fails, before the read
+            # API binds. A hit makes the run invalid, so it stops here.
+            # /health's `mesh` member decides where the node has one; the log line where it does not.
+            python3 -m testing.gate.node_guard mesh --log "$CIRIS_NODE_LOG" --health "$url" || { kill "$node_pid" 2>/dev/null || true; exit 1; }
             exit 0
           fi
           sleep 2

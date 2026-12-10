@@ -192,15 +192,29 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
      * environment instead. `null` on an old server, a claimed node (PIN
      * consumed), or any error — the caller falls back to the environment guess.
      */
-    private suspend fun declaredClaimPinFile(): String? = runCatching {
-        val body = httpClient.get("$serverUrl/v1/setup/status").bodyAsText()
-        // A narrow scrape rather than a full model bind: this runs on the
-        // first-run path against a server that may be mid-boot.
-        Regex("\"claim_pin_file\"\\s*:\\s*\"([^\"]+)\"")
-            .find(body)
-            ?.groupValues
-            ?.get(1)
-    }.getOrNull()
+    private suspend fun declaredClaimPinFile(): String? {
+        // ASK BOTH, THE NODE LAST. On a 3.0 agent the API URL is the agent, whose
+        // own /v1/setup/status does not carry the node's `claim_pin_file`; the
+        // folded node on LOCAL_NODE_URL always declares it (5e85048f, 2026-12-05).
+        // The first-run wizard always runs on the node's own machine, so a
+        // declared path is always readable: asking the one party that knows it
+        // is what makes the read not depend on two processes resolving home alike.
+        val urls = listOf(serverUrl, ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
+            .map { it.trimEnd('/') }.distinct()
+        for (url in urls) {
+            val declared = runCatching {
+                val body = httpClient.get("$url/v1/setup/status").bodyAsText()
+                // A narrow scrape rather than a full model bind: this runs on the
+                // first-run path against a server that may be mid-boot.
+                Regex("\"claim_pin_file\"\\s*:\\s*\"([^\"]+)\"")
+                    .find(body)
+                    ?.groupValues
+                    ?.get(1)
+            }.getOrNull()
+            if (declared != null) return declared
+        }
+        return null
+    }
 
     /**
      * State of an existing server process.

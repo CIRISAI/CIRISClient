@@ -108,6 +108,8 @@ private fun presentationOfMessage(entry: CegChatMessage): Presentation = when {
 val UNOPENED_TOKENS: List<String> = listOf(
     "not_fetched", "not_granted", "awaiting_key", "evicted", "withdrawn", "seal_mismatch", "malformed_row", "not_text", "substrate",
     "withheld_by_moderation",
+    // 0.6 (CIRISServer src/rooms.rs), only on a live row.
+    "no_body", "malformed_body", "key_not_held", "open_failed",
 )
 
 /**

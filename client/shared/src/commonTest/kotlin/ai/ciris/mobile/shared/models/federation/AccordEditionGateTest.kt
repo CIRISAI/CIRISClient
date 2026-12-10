@@ -25,18 +25,26 @@ class AccordEditionGateTest {
     }
 
     @Test
-    fun v62AndAnUnknownNodeAreOfferedOnlyTheActsBothEditionsHave() {
+    fun v62IsOfferedHaltAndDrillAndAnUnknownNodeNoAct() {
+        assertEquals(
+            listOf("drill", "halt"),
+            all.filter { AccordEditionGate.offersNewAction(it, NodeEdition.EDITION_2) },
+        )
+        assertEquals(emptyList(), all.filter { AccordEditionGate.offersNewAction(it, NodeEdition.UNKNOWN) })
         for (e in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) {
-            assertEquals(
-                listOf("drill", "announce", "halt"),
-                all.filter { AccordEditionGate.offersNewAction(it, e) },
-                "$e",
-            )
             assertFalse(AccordEditionGate.offersCanonicalDoors(e))
             assertFalse(AccordEditionGate.offersInAppCeremony(e))
             assertFalse(AccordEditionGate.readsEarlierMeshRoster(e))
         }
         assertEquals("mobile.accord_edition2_offline_ceremony", AccordEditionGate.noteKey(NodeEdition.EDITION_2))
         assertEquals("mobile.accord_edition_unknown", AccordEditionGate.noteKey(NodeEdition.UNKNOWN))
+    }
+
+    @Test
+    fun announceIsOfferedOnEditionOneOnlyAndHaltAndDrillOnBoth() {
+        assertEquals(setOf("announce"), AccordEditionGate.PENDING_ON_LATER_EDITIONS)
+        AccordEditionGate.PENDING_ON_LATER_EDITIONS.forEach {
+            assertTrue(AccordEditionGate.offersNewAction(it, NodeEdition.EDITION_1), it)
+        }
     }
 }

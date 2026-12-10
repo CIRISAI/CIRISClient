@@ -46,8 +46,16 @@ data class InviteSent(
     @SerialName("group_id") val groupId: String? = null,
     @SerialName("invitee_key_id") val inviteeKeyId: String? = null,
     val role: String? = null,
+    /** 0.6, today's wheel: when the sealed invitation stops being carried to the invitee's device (about two hours). */
     @SerialName("expires_at") val expiresAt: String? = null,
+    /** The next wheel's name for that same clock (CIRISServer, 2026-12-05); either one is read, never a fixed lifetime. */
+    @SerialName("carry_expires_at") val carryExpiresAt: String? = null,
+    /** The next wheel: how long the invitee has to accept once it reaches them. Absent today: no date is drawn for it. */
+    @SerialName("proposal_expires_at") val proposalExpiresAt: String? = null,
 ) {
+    /** When the invitation stops being carried, from whichever member the node used. */
+    val carryUntil: String? get() = carryExpiresAt ?: expiresAt
+
     companion object {
         const val STATE_INVITED = "invited"
     }
@@ -65,7 +73,19 @@ data class GroupInvite(
     /** One of [InviteState]. */
     val state: String = InviteState.PENDING,
     @SerialName("reply_id") val replyId: String? = null,
-)
+    /**
+     * 0.6 sends a household's held widening as `{proposal_id, voices}` and
+     * nothing else: no invitee, no proposer, no state. Present only then.
+     */
+    val voices: List<String>? = null,
+) {
+    /**
+     * A change the household holds for more voices (0.6), not an invitation:
+     * an invitation always names its invitee, so on edition 2 a row that names nobody is a change (a 0.5.x pending row may carry no invitee and stays an invitation): nobody has been asked to accept it.
+     */
+    fun isHeldChange(edition: ai.ciris.mobile.shared.models.capability.NodeEdition): Boolean =
+        edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 && inviteeKeyId.isBlank()
+}
 
 /**
  * `GET …/{families,communities}/{id}/invites` → `{invites, seated_now}` (a

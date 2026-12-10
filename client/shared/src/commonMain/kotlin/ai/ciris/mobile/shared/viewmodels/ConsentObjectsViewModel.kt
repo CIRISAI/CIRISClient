@@ -50,8 +50,6 @@ data class ConsentObjectsState(
      * a grant made elsewhere cannot be named here.
      */
     val aToBGrantId: String? = null,
-    /** Does node A mount the revoke route? Decided at runtime, never by a build flag. */
-    val revokeRoute: RevokeRoute = RevokeRoute.UNKNOWN,
     val isRevoking: Boolean = false,
     /**
      * Grants the node reported STILL ACTIVE after a withdraw: node-authored rows
@@ -64,6 +62,12 @@ data class ConsentObjectsState(
     /** The node's typed refusal of the last revoke, if any. */
     val revokeRefusalId: String? = null,
     val revokeRefusalDetail: String? = null,
+    /**
+     * The last revoke got no answer (nothing arrived, a 5xx, or a status with no
+     * reason id): it is not known whether the grant was withdrawn. Never drawn
+     * as a refusal, and the grant stays named so the person can ask again.
+     */
+    val revokeNotKnown: Boolean = false,
 ) {
     val isRatified: Boolean
         get() = aToB == GrantDirectionState.GRANTED && bToA == GrantDirectionState.GRANTED
@@ -83,21 +87,14 @@ data class ConsentObjectsState(
         withdrawnBy = null,
         revokeRefusalId = null,
         revokeRefusalDetail = null,
+        revokeNotKnown = false,
     )
     val canRun: Boolean
         get() = nodeA != null && nodeB != null && !isRunning
-    /**
-     * Revoke is live when there is a named grant to withdraw and the node has
-     * not shown it lacks the route. [RevokeRoute.UNKNOWN] stays live: the POST
-     * itself then decides, and a bare 404 flips it to [RevokeRoute.MISSING].
-     */
+    /** Revoke is live when there is a named grant to withdraw and nothing is running. */
     val canRevoke: Boolean
-        get() = nodeA != null && !aToBGrantId.isNullOrBlank() && revokeRoute != RevokeRoute.MISSING &&
-            !isRevoking && !isRunning
+        get() = nodeA != null && !aToBGrantId.isNullOrBlank() && !isRevoking && !isRunning
 }
-
-/** Whether node A mounts `POST /v1/federation/peering/revoke` (ciris-server 0.5.218+). */
-enum class RevokeRoute { UNKNOWN, MOUNTED, MISSING }
 
 /**
  * Is there a session for the consent card to serve — the rule CIRISApp's
@@ -210,7 +207,7 @@ class ConsentObjectsViewModel(
         val kept = _state.value.nodeA?.takeIf { it.baseUrl == CIRISApiClient.LOCAL_NODE_URL }?.sessionToken
         val a = NodeProfile(
             id = NodeProfile.idFor(CIRISApiClient.LOCAL_NODE_URL),
-            name = "This device",
+            name = NodeProfile.LOCAL_STORED_NAME,
             baseUrl = CIRISApiClient.LOCAL_NODE_URL,
             sessionToken = kept ?: apiClient.getAccessToken(),
             pinnedKeyId = owned?.nodes?.firstOrNull { it.isSelf }?.keyId,
@@ -220,32 +217,7 @@ class ConsentObjectsViewModel(
         val b = owned?.nodes?.firstOrNull { !it.isSelf }?.let { on ->
             NodeProfile(id = on.keyId, name = on.keyId, baseUrl = "", pinnedKeyId = on.keyId, isOwned = true)
         }
-        if (!publish(epoch) { it.copy(nodeA = a, nodeB = b) }) return
-        probeRevokeRoute(a.baseUrl, a.sessionToken, epoch)
-    }
-
-    /**
-     * Ask node A whether it mounts the revoke route. A "could not tell" never
-     * overwrites a definite answer — in particular not a MISSING the POST
-     * itself established.
-     */
-    private suspend fun probeRevokeRoute(nodeUrl: String, token: String?, epoch: Long) {
-        val mounted = try {
-            withdraw.revokeRouteMounted(nodeUrl, token)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[probeRevokeRoute] ${e.message}")
-            null
-        }
-        val route = when (mounted) {
-            true -> RevokeRoute.MOUNTED
-            false -> RevokeRoute.MISSING
-            null -> return
-        }
-        if (!live(epoch)) return
-        PlatformLogger.i(TAG, "[probeRevokeRoute] $nodeUrl revoke route: $route")
-        publish(epoch) { it.copy(revokeRoute = route) }
+        publish(epoch) { it.copy(nodeA = a, nodeB = b) }
     }
 
     /**
@@ -258,15 +230,15 @@ class ConsentObjectsViewModel(
      * and signed the `withdraws`; a node-authored grant comes back in
      * [ConsentObjectsState.remainingGrants] and its direction stays GRANTED,
      * because it is. There is no read of the node's peering grants to re-read
-     * the row from. The [loadNodes] afterwards refreshes the node pair and the
-     * route answer, which are readable.
+     * the row from. The [loadNodes] afterwards refreshes the node pair, which
+     * is readable.
      */
     fun revokeAToB() {
         val s = _state.value
         val nodeA = s.nodeA
         val grantId = s.aToBGrantId
         if (!s.canRevoke || nodeA == null || grantId.isNullOrBlank()) {
-            PlatformLogger.w(TAG, "[revokeAToB] nothing to revoke (grant=$grantId route=${s.revokeRoute} revoking=${s.isRevoking})")
+            PlatformLogger.w(TAG, "[revokeAToB] nothing to revoke (grant=$grantId revoking=${s.isRevoking})")
             return
         }
         val epoch = sessionEpoch
@@ -283,7 +255,6 @@ class ConsentObjectsViewModel(
                     PlatformLogger.i(TAG, "[revokeAToB] withdrawn grant=${grantId.take(16)}… withdraws=${resp.withdraws?.take(16)}")
                     publish(epoch) {
                         it.copy(
-                            revokeRoute = RevokeRoute.MOUNTED,
                             aToB = GrantDirectionState.IDLE,
                             aToBGrantId = null,
                             withdrawnBy = resp.withdraws,
@@ -293,7 +264,6 @@ class ConsentObjectsViewModel(
                     PlatformLogger.w(TAG, "[revokeAToB] NOT withdrawn — still active: ${resp.remainingGrants}")
                     publish(epoch) {
                         it.copy(
-                            revokeRoute = RevokeRoute.MOUNTED,
                             remainingGrants = resp.remainingGrants.ifEmpty { listOf(grantId) },
                         )
                     }
@@ -301,21 +271,22 @@ class ConsentObjectsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
-                if (e.isRouteMissing()) {
-                    PlatformLogger.i(TAG, "[revokeAToB] node predates the revoke route (bare 404)")
-                    publish(epoch) { it.copy(revokeRoute = RevokeRoute.MISSING) }
+                if (e.isNoAnswer() || e.isRouteMissing()) {
+                    // Nothing readable came back (no answer, a 5xx, or a status with no reason
+                    // id): the withdrawal may or may not have happened. Said as that.
+                    PlatformLogger.w(TAG, "[revokeAToB] no answer status=${e.statusCode}")
+                    publish(epoch) { it.copy(revokeNotKnown = true) }
                 } else {
                     PlatformLogger.w(TAG, "[revokeAToB] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                     publish(epoch) { it.copy(revokeRefusalId = e.reasonId, revokeRefusalDetail = e.detail) }
                 }
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[revokeAToB] ${e.message}", e)
-                publish(epoch) { it.copy(revokeRefusalDetail = e.message ?: e::class.simpleName) }
+                publish(epoch) { it.copy(revokeNotKnown = true) }
             } finally {
                 publish(epoch) { it.copy(isRevoking = false) }
             }
-            // THE RE-READ of what can be read: the node pair and the route
-            // answer. Not for a session that ended while the POST was out.
+            // THE RE-READ of what can be read: the node pair. Not for a session that ended while the POST was out.
             if (live(epoch)) loadNodes()
         }
     }
@@ -391,6 +362,10 @@ class ConsentObjectsViewModel(
             return
         }
         val epoch = sessionEpoch
+        // What each direction said BEFORE this run: a POST that gets no answer
+        // leaves its direction here, never at FAILED (the node may have written the grant).
+        val priorA = s.aToB
+        val priorB = s.bToA
 
         // A new set-up starts from nothing the last revoke said: its outcome
         // was about a grant this run replaces.
@@ -415,6 +390,7 @@ class ConsentObjectsViewModel(
 
                 // 3: POST peering to A with peer = B. Keep the grant row id the
                 // node names: it is the only handle the revoke route takes.
+                var aNoAnswer = false
                 val aGrant = try {
                     peering.peer(
                         nodeA.baseUrl,
@@ -429,6 +405,7 @@ class ConsentObjectsViewModel(
                     throw e
                 } catch (e: Exception) {
                     PlatformLogger.e(TAG, "[runBilateralPeering] A→B failed: ${e.message}", e)
+                    aNoAnswer = peeringNoAnswer(e)
                     null
                 }
                 val aGranted = aGrant?.isGranted == true
@@ -436,8 +413,10 @@ class ConsentObjectsViewModel(
                 // reported was about its predecessor.
                 if (!publish(epoch) {
                         it.withoutRevokeOutcome().copy(
-                            aToB = if (aGranted) GrantDirectionState.GRANTED else GrantDirectionState.FAILED,
-                            aToBGrantId = aGrant?.grantRowId,
+                            aToB = if (aGranted) GrantDirectionState.GRANTED
+                            else if (aNoAnswer) priorA else GrantDirectionState.FAILED,
+                            // No answer: a grant id this screen already holds is kept.
+                            aToBGrantId = if (aNoAnswer) it.aToBGrantId else aGrant?.grantRowId,
                         )
                     }
                 ) return@launch
@@ -445,6 +424,7 @@ class ConsentObjectsViewModel(
                 // 4: POST peering to B with peer = A — again only for a session
                 // that is still on.
                 if (!live(epoch)) return@launch
+                var bNoAnswer = false
                 val bGranted = try {
                     val resp = peering.peer(
                         nodeB.baseUrl,
@@ -460,22 +440,43 @@ class ConsentObjectsViewModel(
                     throw e
                 } catch (e: Exception) {
                     PlatformLogger.e(TAG, "[runBilateralPeering] B→A failed: ${e.message}", e)
+                    bNoAnswer = peeringNoAnswer(e)
                     false
                 }
                 val ratified = aGranted && bGranted
+                val anyNoAnswer = aNoAnswer || bNoAnswer
                 publish(epoch) {
                     it.copy(
-                        bToA = if (bGranted) GrantDirectionState.GRANTED else GrantDirectionState.FAILED,
+                        bToA = if (bGranted) GrantDirectionState.GRANTED
+                        else if (bNoAnswer) priorB else GrantDirectionState.FAILED,
                         isRunning = false,
-                        message = if (ratified) "mobile.manage_consent_msg_ratified" else "mobile.manage_consent_msg_partial",
+                        message = when {
+                            anyNoAnswer -> peeringNoAnswerMessage(aNoAnswer, it.aToBGrantId)
+                            ratified -> "mobile.manage_consent_msg_ratified"
+                            else -> "mobile.manage_consent_msg_partial"
+                        },
                         messageParams = mapOf("a" to aGranted.toString(), "b" to bGranted.toString()),
                     )
                 }
+                // A direction with no answer may have been written. The only read there
+                // is is the node list; the node serves no read of its peering grants.
+                if (anyNoAnswer) loadNodes()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[runBilateralPeering] failed before grants: ${e.message}", e)
-                publish(epoch) {
+                if (peeringNoAnswer(e)) {
+                    publish(epoch) {
+                        it.copy(
+                            isRunning = false,
+                            aToB = priorA,
+                            bToA = priorB,
+                            message = "mobile.manage_consent_msg_no_answer",
+                            messageParams = emptyMap(),
+                        )
+                    }
+                    loadNodes()
+                } else publish(epoch) {
                     it.copy(
                         isRunning = false,
                         aToB = GrantDirectionState.FAILED,
@@ -487,3 +488,21 @@ class ConsentObjectsViewModel(
         }
     }
 }
+
+/**
+ * A peering POST (or the key read before it) got no answer: it threw something that
+ * is not a typed refusal, or the refusal is a 5xx with no `reason_id`. The node may
+ * have written the grant, so the direction is not drawn as failed. A refusal that
+ * carries an id is an answer.
+ */
+internal fun peeringNoAnswer(e: Exception): Boolean =
+    e !is ai.ciris.mobile.shared.api.NodeRefusal || e.isNoAnswer()
+
+/**
+ * The line for a run where a direction got no answer. When A→B is the one that got
+ * none and no grant id is held, the node may have written a grant this screen cannot
+ * name or withdraw, and the line says so; otherwise it says only that nothing is claimed.
+ */
+internal fun peeringNoAnswerMessage(aNoAnswer: Boolean, heldGrantId: String?): String =
+    if (aNoAnswer && heldGrantId.isNullOrBlank()) "mobile.manage_consent_msg_no_answer_unnamed"
+    else "mobile.manage_consent_msg_no_answer"

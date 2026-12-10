@@ -35,10 +35,9 @@ enum class CohortScope(
 
     /**
      * Geographic: the people near you, for someone who opted in to share their
-     * location and is sharing it now. A local room is a `community` room with
-     * `cohort_subkind: geographic`. Until the node carries that
-     * (CIRISServer#852) only the device that founded it knows, through
-     * [ai.ciris.mobile.shared.viewmodels.LocalRoomMarks].
+     * location and is sharing it now. Not available yet (CSD-102 section 1): nothing place-bound
+     * is served on 0.6, the hub says so, and chats and rooms are under Communities. A node that
+     * carries it names `communities.geographic` in `GET /v1/federation/identity` capabilities.
      */
     LOCAL_COMMUNITY(id = "local-community", cegScope = null),
 

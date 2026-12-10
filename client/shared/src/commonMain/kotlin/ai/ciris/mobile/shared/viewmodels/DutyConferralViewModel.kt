@@ -36,10 +36,38 @@ import kotlinx.serialization.json.JsonElement
  */
 class DutyConferralViewModel(
     private val apiClient: CIRISApiClient,
+    /**
+     * The node's edition, read when asked (the app's one source, never a second read here).
+     * `/v1/accord/duty/…` is mounted on edition 1 only: on edition 2 it is not on this node yet, and
+     * an unread edition offers nothing. In both, no duty request is sent.
+     */
+    private val edition: () -> ai.ciris.mobile.shared.models.capability.NodeEdition,
 ) : ViewModel() {
+
+    /** The edition now (a snapshot read, so a screen keyed on it reloads when the probe answers). */
+    fun edition(): ai.ciris.mobile.shared.models.capability.NodeEdition = edition.invoke()
+
+    /** True when the node serves the duty routes (edition 1). Sets [pendingOnNode] on edition 2. */
+    private fun served(): Boolean {
+        val e = edition.invoke()
+        _pendingOnNode.value = e == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        return e == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+    }
+
+    /** Why a propose or cosign sent nothing, when it is not "edition 2" (the screen already says that). */
+    private fun refuseUnserved() {
+        if (edition.invoke() != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) _error.value = ERROR_EDITION_UNREAD
+    }
+
+    private val _pendingOnNode = MutableStateFlow(false)
+    /** Edition 2: duty conferral is not on this node yet. The screen says so; nothing was asked. */
+    val pendingOnNode: StateFlow<Boolean> = _pendingOnNode.asStateFlow()
 
     companion object {
         private const val TAG = "DutyConferralVM"
+
+        /** A localization key (`duty.edition_unread`), not prose: the screen localizes it. */
+        const val ERROR_EDITION_UNREAD = "duty.edition_unread"
 
         /**
          * **Display order only, and the fallback on a node without
@@ -268,6 +296,7 @@ class DutyConferralViewModel(
      */
     fun load() {
         viewModelScope.launch {
+            if (!served()) return@launch
             runCatching { apiClient.getAccordFamily() }
                 .onSuccess { fam ->
                     if (fam == null) {
@@ -299,7 +328,7 @@ class DutyConferralViewModel(
             loadCatalogues()
             refreshYubiKeyStatus()
             runCatching { apiClient.getAccordHolders() }
-                .onSuccess { _holders.value = it.holders }
+                .onSuccess { r -> _holders.value = r?.holders.orEmpty() }
                 .onFailure { PlatformLogger.w(TAG, "[load] holder registry unreadable: ${it.message}") }
             // Prefill only — never clobber something the operator already typed.
             if (_subjectKeyId.value.isBlank()) {
@@ -436,6 +465,7 @@ class DutyConferralViewModel(
         _error.value = null
         viewModelScope.launch {
             try {
+                if (!served()) { refuseUnserved(); return@launch }
                 val result = apiClient.proposeDutyConferral(
                     holderKeyId = holder,
                     mldsaUsbPath = usb,
@@ -476,6 +506,7 @@ class DutyConferralViewModel(
         _error.value = null
         viewModelScope.launch {
             try {
+                if (!served()) { refuseUnserved(); return@launch }
                 val result = apiClient.cosignDutyConferral(
                     holderKeyId = holder,
                     mldsaUsbPath = usb,

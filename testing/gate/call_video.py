@@ -527,22 +527,31 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
                   grant: Callable[[], List[str]] = lambda: [],
                   log: Callable[[str], None] = print) -> List[Check]:
     video_gated = bool(at_least(server_version, VIDEO_SERVER_FLOOR))
-    spec = PeerSpec(binary=two_node.resolve_binary(binary), home=work / "node",
-                    key_id=two_node.unique_key_id("ciris-gate-call"), port=PEER_NODE_PORT,
-                    bootstrap_peers=[two_node.transport_of(node_url)])
-    node = PeerNode(spec, work)
-    client = PeerClient(jar, spec.read_url, work, xvfb)
+    def peer_at(where: Path) -> Tuple[PeerSpec, PeerNode, PeerClient]:
+        sp = PeerSpec(binary=two_node.resolve_binary(binary), home=where / "node",
+                      key_id=two_node.unique_key_id("ciris-gate-call"), port=PEER_NODE_PORT,
+                      bootstrap_peers=[two_node.transport_of(node_url)])
+        return sp, PeerNode(sp, where), PeerClient(jar, sp.read_url, where, xvfb)
+
+    spec, node, client = peer_at(work)
     checks: List[Check] = []
     peer_drv: Optional[TestAutomationServer] = None
+    keep_peer = False
     try:
+        from testing.gate import session_fixture  # noqa: PLC0415
         node.start()
         peer_drv = client.start()
-        from testing.gate import session_fixture  # noqa: PLC0415
         session_fixture.run_setup(peer_drv, username, password, device="gate-peer")
         session_fixture.log_in(peer_drv, username, password)
         remote = Party("peer", spec.read_url, two_node.login(spec.read_url, username, password))
         local = Party("local", node_url.rstrip("/"), two_node.login(node_url, username, password))
-        v = two_node.seed(local, remote, log=log)
+        try:
+            v = two_node.seed(local, remote, log=log)
+        except two_node.NeverSeated as e:
+            # Not tried again: a person who hits this has a dead chat. The peer's
+            # home and log are kept for the server to read.
+            keep_peer = True
+            return checks + [Check("seed", FAIL, f"NeverSeated: {e} (peer node log {node.log}, home kept at {spec.home})")]
         for n in v.notes:
             log(f"  note: {n}")
         if not v.room_id or not v.local_key_on_peer or not v.peer_key_id:
@@ -634,7 +643,7 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
                                              f"peer client log {client.log})")]
     finally:
         client.stop()
-        node.stop()
+        node.stop(keep_home=keep_peer)
 
 
 def run(drv: TestAutomationServer, args, leg: str) -> List[Check]:

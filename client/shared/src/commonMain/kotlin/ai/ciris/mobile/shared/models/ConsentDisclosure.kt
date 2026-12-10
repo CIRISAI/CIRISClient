@@ -36,7 +36,8 @@ data class ConsentDisclosure(
     val grants: List<ConsentGrantDisclosure> = emptyList(),
     @SerialName("declining_analyze")
     val decliningAnalyze: DecliningDisclosure = DecliningDisclosure(),
-    val location: LocationDisclosure,
+    /** Absent or changed on a node that does not serve the old entry: read tolerantly, see [LocationDisclosure.offered]. */
+    val location: LocationDisclosure? = null,
     @SerialName("source_locale")
     val sourceLocale: String = "en",
 ) {
@@ -80,21 +81,36 @@ data class DecliningDisclosure(
 /** The location envelope field — purpose first, then the bound. */
 @Serializable
 data class LocationDisclosure(
-    val title: DisclosureString,
+    val title: DisclosureString? = null,
     /**
      * What location is FOR. Rendered BEFORE [permits]: "presented first as a
      * restriction mechanism it reads as a pure cost, and an operator declines
      * it."
      */
-    val purpose: DisclosureString,
-    val permits: DisclosureString,
-    val kind: String,
-    val carrier: String,
+    val purpose: DisclosureString? = null,
+    val permits: DisclosureString? = null,
+    val kind: String? = null,
+    val carrier: String? = null,
     @SerialName("cell_format")
-    val cellFormat: String,
+    val cellFormat: String? = null,
     /** The substrate's own coarseness bound. Read it; never restate it. */
     @SerialName("max_resolution")
-    val maxResolution: Int,
+    val maxResolution: Int? = null,
     val required: Boolean = false,
     val declining: DecliningDisclosure = DecliningDisclosure(),
-)
+    /** The 0.6 entry says whether the grant exists yet (`false` with `status: coming_soon`, `reason_id`, `route`). */
+    val available: Boolean? = null,
+    val status: String? = null,
+    @SerialName("reason_id")
+    val reasonId: String? = null,
+    val route: String? = null,
+) {
+    /**
+     * Draw the trace-location switch only when the node says the grant exists. An entry that carries no
+     * `status` is the 0.5 shape (coarse-cell text a 0.6 node cannot record), so the client cannot tell and
+     * draws nothing; the person's answer about local communities is a different question (JOIN, kept on this
+     * device) with no shared state or strings.
+     */
+    val offered: Boolean
+        get() = available != false && status != null && status != "coming_soon" && title != null && purpose != null
+}

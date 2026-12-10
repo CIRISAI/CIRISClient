@@ -1,0 +1,56 @@
+# Served routes no client Screen reaches, decided NOT the client's. One human decision per row:
+# VERB<TAB>/path<TAB>class<TAB>reason (class: operator, agent, probe, device-to-device, not-client, scan-blind). scan-blind = the client DOES reach it and the scan cannot follow; the reason carries file:line evidence and the row dies when the scan learns to follow it. A row the client now reaches, or the server stopped serving, fails as stale.
+# A route a card cites and a csd:code_gaps entry names is accounted there instead, never here (not both).
+GET	/health	probe	liveness probe: the client probes it through NODE_ONLY_ENDPOINT.healthPath; no Screen or API method of its own
+GET	/v1/health	probe	the node's own health, deliberately node-only (CIRISApp.kt notes it); the client reads /v1/system/health
+GET	/v1/auth/api-keys	operator	lists API keys for the node's operator surface; no person-facing screen
+POST	/v1/auth/api-keys	operator	mints an API key for the operator surface
+DELETE	/v1/auth/api-keys/{id}	operator	revokes an API key (operator surface)
+POST	/v1/auth/service-token/revoke	operator	revokes a service token (operator surface)
+POST	/v1/auth/attestation	operator	platform attestation exchange for service tokens; not a person-facing step
+POST	/v1/setup/root	operator	sets the trust root on a node at install (operator/CLI)
+POST	/v1/setup/sign-owner-binding	operator	signs the owner binding at install (operator/CLI)
+GET	/v1/mesh/node	operator	the node's mesh identity for operators
+GET	/v1/mesh/status	operator	mesh status for operators
+GET	/v1/node/telemetry/logs	operator	operator telemetry logs
+GET	/v1/node/telemetry/otlp/metrics	operator	OTLP metrics export for an operator's collector
+GET	/v1/traces	operator	trace listing for an operator's analysis; not a screen
+GET	/v1/traces/{id}	operator	one trace for an operator's analysis; not a screen
+POST	/v1/self/emergency-shutdown/compose	agent	composes the shutdown for the agent to sign; the client has no in-app signer (agent signs)
+POST	/v1/self/emergency-shutdown/resume/compose	agent	composes the resume for the agent to sign; no in-app signer
+POST	/v1/setup/claimed-session	scan-blind	SetupViewModel.kt:3116 hands `ClaimedSessionCollector { pin -> c.collectClaimedSession(pin) }` (a lambda); the call is CIRISApiClient.kt:4320
+GET	/v1/calls/ringing	scan-blind	RingWatcher(apiClient.ringTransport(..)) is built at CIRISApp.kt:2123 and calls the RingTransport it holds in a property: Ringing.kt:212 `transport.ringingNow()`; implementation NodeRingTransport CIRISApiClient.kt:2435
+GET	/v1/calls/events	scan-blind	the same RingWatcher/RingTransport held in a property (CIRISApp.kt:2123, Ringing.kt:129); stream() of NodeRingTransport CIRISApiClient.kt:2391
+POST	/v1/chat/{}/call/decline	scan-blind	RingWatcher.decline calls `transport.decline` on the held RingTransport (Ringing.kt:234/238); implementation NodeRingTransport CIRISApiClient.kt:2452
+POST	/v1/auth/logout	scan-blind	SettingsViewModel.kt:747 `apiClient.logout()` from logout() at :729; the scan skips reset/logout members by design (RESET_MEMBER)
+GET	/v1/chat/{}/call/frames	scan-blind	a WebSocket, not an HTTP pull: CIRISApiClient.kt:2672 openSocket -> webSocketSession at :2680, in NodeCallTransport (:2474) driven by CallSession
+GET	/v1/chat/{}/call/share/frames	scan-blind	a WebSocket, not an HTTP pull: CIRISApiClient.kt:2650 openSocket -> webSocketSession at :2680, in NodeCallTransport (:2474)
+POST	/v1/auth/consent	agent	the node's agent auth surface; no person-facing screen calls it
+POST	/v1/auth/erasure	agent	the node's agent auth surface; no person-facing screen calls it
+POST	/v1/auth/refresh	agent	the node's agent auth surface; no person-facing screen calls it
+POST	/v1/auth/device/claim	agent	the node's agent auth surface (device flow); no person-facing screen calls it
+POST	/v1/auth/device/code	agent	the node's agent auth surface (device flow); no person-facing screen calls it
+POST	/v1/auth/device/token	agent	the node's agent auth surface (device flow); no person-facing screen calls it
+POST	/v1/auth/owner/challenge	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
+POST	/v1/auth/owner/login	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
+POST	/v1/config	operator	operator config write on the node; the client writes /v1/config/{key} (PUT)
+GET	/v1/federation/allegiance	operator	operator federation read; no client screen
+GET	/v1/federation/people/{}/nodes	operator	operator federation read; no client screen
+GET	/v1/federation/self-transport-destination	operator	operator federation read; no client screen
+POST	/v1/federation/adopt-scrubbed	operator	operator federation write; no client screen
+POST	/v1/files/{}/move	not-client	answers 501 files.revision_awaits_persist on 0.6.0; the client offers no rename, move or replace (CSD-007)
+POST	/v1/files/{}/rename	not-client	answers 501 files.revision_awaits_persist on 0.6.0; the client offers no rename, move or replace (CSD-007)
+PUT	/v1/files/{}	not-client	answers 501 files.revision_awaits_persist on 0.6.0; the client offers no rename, move or replace (CSD-007)
+GET	/v1/self/device-rows	not-client	this node's own introduction rows for the person, not a list (server, 2026-12-05); My devices reads /v1/setup/owned-nodes
+GET	/v1/self/identity	not-client	no 0.6.0 screen reads it
+GET	/v1/families/{}	not-client	no 0.6.0 screen reads it
+GET	/v1/chat/{}/files/{}	not-client	no 0.6.0 screen reads it
+POST	/v1/chat/{}/call/layers	not-client	no layer choice in the 0.6.0 client
+GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate for CSD-133 after day one
+GET	/v1/self/owner-requests	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
+POST	/v1/self/owner-requests/sign	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
+POST	/v1/self/owner-requests/apply	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
+POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
+POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
+POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
+POST	/v1/communities/{}/join	not-client	on 0.6.0 the route only refuses (404 community.not_found, 403 community.private_room, 409 membership.join_by_vouch_only); the client makes no join call and says 'Ask a member to invite you' (CSD-102)

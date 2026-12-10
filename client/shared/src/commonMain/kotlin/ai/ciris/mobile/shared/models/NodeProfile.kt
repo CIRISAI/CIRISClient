@@ -57,6 +57,13 @@ data class NodeProfile(
 
     companion object {
         /**
+         * The name the local profile is stored under until the person renames it.
+         * Not shown as is: a screen draws the bundle's words for it
+         * (`mobile.identity_node_this`), so it reads in the person's language.
+         */
+        const val LOCAL_STORED_NAME = "This device"
+
+        /**
          * Derive a stable id from a base URL. Normalises the same way
          * ServerConnectionViewModel does so the same node never produces two
          * profiles.

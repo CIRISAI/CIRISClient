@@ -193,4 +193,132 @@ class NetworkPeerDetailFollowupsTest {
         vm.refresh(); advanceUntilIdle()
         assertNull(vm.error.value, "the retry succeeded; the old error is stale")
     }
+
+    // ── Batch G: P1–P5 ─────────────────────────────────────────────────────
+
+    @Test
+    fun p1TheStoppedTrustingLineIsDrawnOnlyWhileUntrustedOrBlocked() = runTest(dispatcher) {
+        assertTrue(mismatchUntrustedLineShown(true, PeerTrustState.UNTRUSTED))
+        assertTrue(mismatchUntrustedLineShown(true, PeerTrustState.BLOCKED))
+        assertFalse(mismatchUntrustedLineShown(true, PeerTrustState.TRUSTED))
+        assertFalse(mismatchUntrustedLineShown(true, PeerTrustState.UNKNOWN))
+        assertFalse(mismatchUntrustedLineShown(false, PeerTrustState.UNTRUSTED))
+        val vm = vm(FakePeers())
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(mismatchUntrustedLineShown(vm.recordedMismatch.value, vm.detail.value?.peer?.trust))
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        assertTrue(vm.recordedMismatch.value, "the warning stays")
+        assertFalse(mismatchUntrustedLineShown(vm.recordedMismatch.value, vm.detail.value?.peer?.trust))
+    }
+
+    @Test
+    fun p2ThePartialWriteSentenceGoesOnceTheKeyIsTrustedAgain() = runTest(dispatcher) {
+        val peers = FakePeers().apply { sasWriteThrows = RuntimeException("boom") }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(partialWriteLineShown(vm.lastOutcome.value, vm.detail.value?.peer?.trust))
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        assertFalse(partialWriteLineShown(vm.lastOutcome.value, vm.detail.value?.peer?.trust))
+    }
+
+    @Test
+    fun p3AnAppearanceSaveMakesNoCallWhileATrustWriteIsInFlight() = runTest(dispatcher) {
+        val peers = FakePeers().apply { trustGate = CompletableDeferred() }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(vm.writeInFlight.value)
+        val writesBefore = peers.writes.size
+        vm.saveAppearance(); advanceUntilIdle()
+        assertFalse(vm.appearanceSaving.value, "the save did not start")
+        assertEquals(writesBefore, peers.writes.size, "no call was made by the blocked save")
+        peers.trustGate!!.complete(Unit); advanceUntilIdle()
+        assertEquals(PeerTrustState.UNTRUSTED, peers.trust, "the untrust was not undone by a save")
+        // And a save holds the same flag, so a trust change cannot start under it.
+        peers.trustGate = CompletableDeferred()
+        vm.saveAppearance(); advanceUntilIdle()
+        assertTrue(vm.writeInFlight.value && vm.appearanceSaving.value, "the save holds the write flag")
+        val before = peers.writes.size
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        peers.trustGate!!.complete(Unit); advanceUntilIdle()
+        assertEquals(before + 1, peers.writes.size, "only the save's own call landed; the trust change was refused")
+        assertEquals(PeerTrustState.UNTRUSTED, peers.trust)
+        assertFalse(vm.writeInFlight.value)
+    }
+
+    @Test
+    fun p4TheMismatchSheetOnABlockedKeyDoesNotSayUntrusted() {
+        assertTrue(mismatchSheetKeepsBlock(PeerTrustState.BLOCKED))
+        for (t in listOf(PeerTrustState.TRUSTED, PeerTrustState.UNKNOWN, PeerTrustState.UNTRUSTED, null)) {
+            assertFalse(mismatchSheetKeepsBlock(t), "trust=$t")
+        }
+    }
+
+    @Test
+    fun p5TheCheckedAnswerIsNotCurrentWhileTheRereadIsInFlight() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var gated = false
+        val peers = object : PeerSidebandApi by FakePeers() {
+            override suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse {
+                if (gated) gate.await()
+                return FederationPeerSASResponse(words = listOf("a", "b", "c", "d", "e"), digits = "123456", keyId = keyId, verified = true)
+            }
+        }
+        val vm = NetworkPeerDetailViewModel(CIRISApiClient("http://127.0.0.1:1", null), "k", peers)
+        vm.load(); advanceUntilIdle()
+        assertIs<SasRead.Ready>(vm.sasRead.value)
+        gated = true
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertIs<SasRead.Loading>(vm.sasRead.value)
+        gate.complete(Unit); advanceUntilIdle()
+        assertIs<SasRead.Ready>(vm.sasRead.value)
+    }
+
+    // ── set_trust / appearance with no answer ─────────────────────────────
+
+    private fun noAnswerCase(trustThrows: Exception) = runTest(dispatcher) {
+        val peers = FakePeers(PeerTrustState.TRUSTED)
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        // The node applied the write but the answer never came back.
+        peers.trustThrows = trustThrows
+        peers.trust = PeerTrustState.UNTRUSTED
+        vm.requestTrust(PeerTrustState.UNTRUSTED); advanceUntilIdle()
+        assertTrue(vm.writeNoAnswer.value, "drawn as not known")
+        assertNull(vm.error.value, "not drawn as a refusal")
+        assertEquals(PeerTrustState.UNTRUSTED, vm.detail.value?.peer?.trust, "the re-read shows what the node says")
+        assertFalse(vm.writeInFlight.value)
+    }
+
+    @Test
+    fun aTrustWriteThatTimesOutIsUnknownAndRereadsThePeer() = noAnswerCase(RuntimeException("timeout"))
+
+    @Test
+    fun aTrustWriteAnswered503IsUnknownAndRereadsThePeer() = noAnswerCase(NodeRefusal(null, null, 503))
+
+    @Test
+    fun aTrustWriteRefusedWithAnIdStaysARefusal() = runTest(dispatcher) {
+        val peers = FakePeers(PeerTrustState.TRUSTED).apply { trustThrows = NodeRefusal("PEER_NOT_FOUND", "no such key", 404) }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        peers.trust = PeerTrustState.UNTRUSTED
+        vm.requestTrust(PeerTrustState.UNKNOWN); advanceUntilIdle()
+        assertFalse(vm.writeNoAnswer.value)
+        assertTrue(vm.error.value != null, "the refusal is on the banner")
+        assertEquals(PeerTrustState.TRUSTED, vm.detail.value?.peer?.trust, "a refusal does not re-read")
+    }
+
+    @Test
+    fun anAppearanceSaveThatTimesOutIsUnknownAndRereadsThePeer() = runTest(dispatcher) {
+        val peers = FakePeers(PeerTrustState.TRUSTED)
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        peers.trustThrows = RuntimeException("timeout") // the fake's appearance write goes through the trust write
+        peers.trust = PeerTrustState.BLOCKED
+        vm.saveAppearance(); advanceUntilIdle()
+        assertTrue(vm.writeNoAnswer.value)
+        assertEquals(PeerTrustState.BLOCKED, vm.detail.value?.peer?.trust)
+    }
 }
