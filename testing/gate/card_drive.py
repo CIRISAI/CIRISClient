@@ -191,6 +191,7 @@ class DeviceDriver:
         if values:
             self.values.update(values)
         got: dict = {}
+        t0 = time.monotonic()
         k = step.kind
         if k in ("press", "pick", "confirm", "cancel"):
             what = f"{step.primitive or ''} `{step.inst}` can be {'picked' if k == 'pick' else 'pressed'} here".strip()
@@ -250,7 +251,8 @@ class DeviceDriver:
             self._fail(step, f"a step of kind `{k}`, which this driver does not perform")
         if step.settle and step.drawn is not None and k not in ("read", "navigate", "wait", "observe", "signout"):
             self.settle(step)
-        self.report.steps.append({"n": step.n, "device": self.name, "label": step.label, "ok": True, **({"read": got} if got else {})})
+        self.report.steps.append({"n": step.n, "device": self.name, "label": step.label, "ok": True,
+                                  "seconds": round(time.monotonic() - t0, 2), **({"read": got} if got else {})})
         return got
 
     def arm(self, step: cp.Step, attach: dict) -> dict:

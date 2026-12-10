@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -72,12 +73,23 @@ class Report:
     #: agent version, testing/gate/agent_version.py). Its node is the agent's
     #: own pinned ciris-server, recorded as `embedded_node_version`.
     agent_version: str = ""
+    #: Which first run made the session the flows ran in (CIRISClient#395): `script` (session_fixture and
+    #: setup_outcomes) or `card` (testing/gate/first_run.py), from CIRIS_FIRST_RUN, which the workflow's
+    #: `first_run` input sets for every leg. `first_run_strict` is CIRIS_CARD_STRICT for a card run.
+    first_run: str = "script"
+    first_run_strict: bool = True
     steps: list[StepResult] = field(default_factory=list)
     #: One entry per CSD flow (run_flows.FlowOutcome), when `--flows` was given.
     flows: list[dict] = field(default_factory=list)
 
     def add(self, name: str, ok: bool, detail: str = "", shot: str | None = None) -> None:
         self.steps.append(StepResult(name, ok, detail, shot))
+
+
+def run_flows_first_run_mode() -> str:
+    """run_flows.first_run_mode, imported where it is used: run_flows is heavy and a walk-only leg skips it."""
+    from testing.gate import run_flows  # noqa: PLC0415
+    return run_flows.first_run_mode()
 
 
 def plan_for(args) -> bringup.Plan:
@@ -329,7 +341,9 @@ def main() -> int:
 
     rep = Report(platform=args.platform, node_version=args.node_version,
                  embedded_node_version=args.embedded_node_version,
-                 agent_version=args.agent_version if args.with_ai else "")
+                 agent_version=args.agent_version if args.with_ai else "",
+                 first_run=run_flows_first_run_mode(),
+                 first_run_strict=os.environ.get("CIRIS_CARD_STRICT", "1") != "0")
     llm = None
     if args.with_ai:
         from testing.gate.session_fixture import LlmChoice, SessionUnavailable
@@ -504,6 +518,8 @@ def board_line(leg: str, rep: Report) -> str:
     elif rep.embedded_node_version:
         parts.append(f"embedded node {rep.embedded_node_version} (the Agent's pin; the client "
                      f"talks to this one, the run's server is its peer)")
+    if rep.first_run != "script":
+        parts.append(f"first run {rep.first_run}" + ("" if rep.first_run_strict else " (not strict)"))
     now, _ = optional_skips.counts_for(rep.flows)
     parts.append(f"optional skips {optional_skips.describe(now)}")
     return " · ".join(parts)

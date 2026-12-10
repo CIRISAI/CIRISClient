@@ -15,9 +15,11 @@
 THE FIVE-PLATFORM SWITCH. `testing/gate/run_flows.py sign_in` makes the session every flow starts from. With
 `CIRIS_FIRST_RUN=card` in the environment it calls `establish()` below (the card-driven run to `new_id`, or
 `new_id_with_agent` on a with-AI leg, then the destination's node post-condition) in place of
-`session_fixture.run_setup` and the `setup_outcomes` grading. Unset, nothing changes. One line in the workflow:
-
-    env: {CIRIS_FIRST_RUN: card}          # and CIRIS_CARD_STRICT=0 while the screens still draw old tags
+`session_fixture.run_setup` and the `setup_outcomes` grading. Unset, nothing changes. In the five-platform workflow
+it is the dispatch input `first_run` (script | card | card-lenient, the last with CIRIS_CARD_STRICT=0 while the
+screens still draw old tags), set for every leg in the workflow's `env:`. Each leg's report and board line say which
+ran, and a card run leaves `first_run_card.json` / `.txt` (the plan, the steps driven with their timings, the node's
+post-condition reads, the verdict) in `shots/flows-<leg>/`, which the gallery tile summarises.
 
 `devices.json` for a dial: {"a": {"test_url": "http://127.0.0.1:9091", "node_url": "http://127.0.0.1:4243"},
 "b": {"remote": true}, ...}. A device with `remote: true` is driven by a worker through `--rendezvous`.
@@ -89,8 +91,11 @@ def _print_trace(t: cp.Trace, texts: dict, as_json: bool, queue: bool) -> None:
 
 def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: str | None = None,
                 control: str | None = None, strict: bool = True, j: cp.Journey | None = None,
-                timeout: float = 60.0, log=print) -> dict:
-    """Arm the proxy queue, drive the trace, read the node. Returns the report as a dict; raises DriveFailure."""
+                timeout: float = 60.0, log=print, sink: dict | None = None) -> dict:
+    """Arm the proxy queue, drive the trace, read the node. Returns the report as a dict; raises DriveFailure.
+
+    `sink`, when given, receives the live `card_drive.Report` under "report" before the first step, so a caller
+    can still write what was driven when the run goes red."""
     from testing.gate import card_drive as dr  # noqa: PLC0415
     j = j or cp.Journey()
     q = dr.proxy_queue(t.steps)
@@ -100,6 +105,8 @@ def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: 
         from testing.gate.case_proxy import Control  # noqa: PLC0415
         Control(control).queue(f"first_run/{t.exit}", q)
     d = dr.DeviceDriver(drv, timeout=timeout, strict=strict, texts=texts, navigate=_navigator(), log=log)
+    if sink is not None:
+        sink["report"] = d.report
     d.run(t.steps)
     if t.exit in j.ov.destinations and node_url:
         token = dr.login(node_url, texts.get("username", ""), texts.get("password", ""))
@@ -113,32 +120,91 @@ def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: 
     return d.report.as_dict()
 
 
-def establish(drv, username: str, password: str, llm=None, log=print) -> str:
+#: What `establish` leaves in the leg's artifacts, next to the flow reports (CIRISClient#395).
+OUT_JSON = "first_run_card.json"
+OUT_TEXT = "first_run_card.txt"
+
+
+def establish(drv, username: str, password: str, llm=None, log=print, out_dir: Path | str | None = None) -> str:
     """The five-platform runner's first run (CIRIS_FIRST_RUN=card): the card-driven run to `new_id`
-    (`new_id_with_agent` when `llm` is given), then the node's post-condition. Raises SessionUnavailable."""
-    from testing.gate import card_drive as dr  # noqa: PLC0415
+    (`new_id_with_agent` when `llm` is given), then the node's post-condition. Raises SessionUnavailable.
+
+    `out_dir` (default `$CIRIS_FIRST_RUN_OUT`; neither, and nothing is written) receives `first_run_card.json` (the
+    plan it followed, the destination, the node post-condition reads, timings, the verdict) and
+    `first_run_card.txt` (the same, to read), whether the run passed, went red, or could not be planned. Every
+    failure, including cards that do not load mid-rebuild, is a SessionUnavailable naming it, never a traceback."""
     from testing.gate.session_fixture import SessionUnavailable  # noqa: PLC0415
-    j = cp.Journey()
-    texts = {**DEFAULT_TEXTS, "username": username, "password": password}
     dest = "new_id_with_agent" if llm is not None else "new_id"
     mode = os.environ.get("CIRIS_CARD_MODE") or ("agent" if llm is not None else "node")
-    try:
-        t = cp.plan(j, dest, texts=texts, context=None if dest == "new_id_with_agent" else {"mode": mode})
-    except cp.PlanError as e:
-        raise SessionUnavailable(f"first run (card): no plan to {dest}: {e}") from None
-    if llm is not None:
-        texts.update({"api_key": getattr(llm, "key", "") or ""})
-    try:
-        node_url = str(drv.state().get("nodeUrl") or "") or None
-    except Exception:  # noqa: BLE001 — an older client serves no /state
-        node_url = None
     strict = os.environ.get("CIRIS_CARD_STRICT", "1") != "0"
+    out = out_dir or os.environ.get("CIRIS_FIRST_RUN_OUT") or None
+    texts = {**DEFAULT_TEXTS, "username": username, "password": password}
+    record: dict = {"first_run": "card", "destination": dest, "mode": mode, "strict": strict, "ok": False,
+                    "stage": "plan", "failure": None, "plan": None, "plan_lines": [], "report": None,
+                    "node_url": None, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    t0 = time.monotonic()
+    sink: dict = {}
     try:
-        drive_trace(t, drv, texts, node_url, control=os.environ.get("CIRIS_CASE_PROXY_CONTROL"), strict=strict, j=j,
-                    log=log)
-    except dr.DriveFailure as e:
-        raise SessionUnavailable(f"first run (card) to {dest}: {e}") from None
-    return drv.screen()
+        try:
+            from testing.gate import card_drive as dr  # noqa: PLC0415
+            j = cp.Journey()
+            t = cp.plan(j, dest, texts=texts, context=None if dest == "new_id_with_agent" else {"mode": mode})
+        except cp.PlanError as e:
+            raise SessionUnavailable(f"first run (card): no plan to {dest}: {e}") from None
+        except Exception as e:  # noqa: BLE001 — cards mid-rebuild can fail to load in any way; say which
+            raise SessionUnavailable(
+                f"first run (card): the cards could not be planned to {dest} ({type(e).__name__}: {e}); "
+                "the leg's first_run=script does not need them") from None
+        record["plan"] = t.as_dict()
+        record["plan_lines"] = t.lines({k: v for k, v in texts.items() if k != "password"})
+        record["stage"] = "drive"
+        if llm is not None:
+            texts.update({"api_key": getattr(llm, "key", "") or ""})
+        try:
+            record["node_url"] = str(drv.state().get("nodeUrl") or "") or None
+        except Exception:  # noqa: BLE001 — an older client serves no /state
+            record["node_url"] = None
+        try:
+            drive_trace(t, drv, texts, record["node_url"], control=os.environ.get("CIRIS_CASE_PROXY_CONTROL"),
+                        strict=strict, j=j, log=log, sink=sink)
+        except dr.DriveFailure as e:
+            raise SessionUnavailable(f"first run (card) to {dest}: {e}") from None
+        record["ok"], record["stage"] = True, "done"
+        return drv.screen()
+    except SessionUnavailable as e:
+        record["failure"] = str(e)
+        raise
+    finally:
+        rep = sink.get("report")
+        record["report"] = rep.as_dict() if rep is not None else None
+        record["seconds"] = round(time.monotonic() - t0, 1)
+        if out:
+            write_record(Path(out), record, llm)
+
+
+def write_record(out: Path, record: dict, llm=None) -> None:
+    """The card run's own output, beside the flow reports. A provider key is scrubbed by the LLM choice."""
+    def scrub(x: str) -> str:
+        return llm.scrub(x) if llm is not None and hasattr(llm, "scrub") else x
+    rep = record.get("report") or {}
+    lines = [f"first run: card   destination: {record['destination']}   mode: {record['mode']}   "
+             f"strict: {record['strict']}   {'PASS' if record['ok'] else 'FAIL'} in {record.get('seconds')}s"]
+    if record.get("failure"):
+        lines.append(f"failure (at {record['stage']}): {record['failure']}")
+    lines += ["", "plan:"]
+    lines += [f"  {x}" for x in record.get("plan_lines") or ["(none: the destination could not be planned)"]]
+    lines += ["", "driven:"]
+    lines += [f"  {s.get('n')}: {s.get('label')}" + (f"  ({s['seconds']}s)" if "seconds" in s else "")
+              for s in rep.get("steps") or []]
+    lines += [f"  warning: {w}" for w in rep.get("warnings") or []]
+    lines += ["", "the node's post-condition:"]
+    lines += [f"  {h.get('result')}: {h.get('read')} {h.get('why') or ''}".rstrip() for h in rep.get("holds") or []]
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / OUT_JSON).write_text(scrub(json.dumps(record, indent=1, default=str)), encoding="utf-8")
+        (out / OUT_TEXT).write_text(scrub("\n".join(lines) + "\n"), encoding="utf-8")
+    except OSError as e:
+        print(f"  first run (card): could not write its record to {out}: {e}")
 
 
 # ─── commands ────────────────────────────────────────────────────────────────

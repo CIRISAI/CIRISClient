@@ -333,20 +333,31 @@ def summary(outcomes: Sequence[FlowOutcome]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n) or "no flows"
 
 
-def sign_in(drv, username: str, password: str, llm: Any = None) -> str:
+def first_run_mode() -> str:
+    """Which first run this process makes: `card` when CIRIS_FIRST_RUN=card, otherwise `script` (the default).
+    The five-platform workflow's `first_run` input sets it for every leg and each leg's report records it."""
+    return "card" if os.environ.get("CIRIS_FIRST_RUN") == "card" else "script"
+
+
+def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optional[Path] = None) -> str:
     """Reuse the session if the client has one; make one if it does not.
-    `llm` (session_fixture.LlmChoice) makes it the with-AI wizard."""
+    `llm` (session_fixture.LlmChoice) makes it the with-AI wizard. `artifacts` is where the card run, when it is
+    the one, leaves its own record (first_run.OUT_JSON / OUT_TEXT), next to the flow reports."""
     from testing.gate import session_fixture  # noqa: PLC0415
 
     screen = drv.screen()
     if screen not in SIGNED_OUT:
         return screen
-    if os.environ.get("CIRIS_FIRST_RUN") == "card":
+    if first_run_mode() == "card":
         # The card-driven first run (testing/gate/first_run.py): the wizard and the completion chain driven from
         # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition, in place of
         # session_fixture.run_setup and setup_outcomes. Raises SessionUnavailable like the fixture.
-        from testing.gate import first_run  # noqa: PLC0415
-        first_run.establish(drv, username, password, llm=llm)
+        try:
+            from testing.gate import first_run  # noqa: PLC0415
+        except Exception as e:  # noqa: BLE001 — a runner that cannot load is a leg with a reason, not a traceback
+            raise session_fixture.SessionUnavailable(
+                f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None
+        first_run.establish(drv, username, password, llm=llm, out_dir=artifacts)
         if drv.screen() not in SIGNED_OUT:
             return drv.screen()
         return session_fixture.log_in(drv, username, password)
@@ -397,7 +408,7 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
     helper = helper or SyncFlowHelper(drv)
     runnable = [s for s in specs if not check_client_floor(s.client_floor, client_version)]
     if runnable and establish_session and drv is not None:
-        landed = sign_in(drv, username, password, llm=llm)
+        landed = sign_in(drv, username, password, llm=llm, artifacts=artifacts)
         print(f"  session: signed in, on {landed!r}")
 
     hops, flow_only = None, frozenset()

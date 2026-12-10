@@ -642,3 +642,67 @@ def test_the_ios_ai_leg_keeps_the_key_out_and_the_crash_record_in(wf):
 
 def test_the_gallery_waits_for_the_ios_ai_leg(wf):
     assert IOS_AI in wf["jobs"]["gallery"]["needs"]
+
+
+# ── which first run makes the session (CIRISClient#395) ──────────────────────
+
+#: The two values the harness reads (run_flows.first_run_mode), from the one input.
+FIRST_RUN_ENV = "${{ startsWith(inputs.first_run, 'card') && 'card' || 'script' }}"
+CARD_STRICT_ENV = "${{ inputs.first_run == 'card-lenient' && '0' || '1' }}"
+
+
+def test_the_first_run_input_offers_script_by_default_and_the_card_runner(wf):
+    on = wf.get("on") or wf.get(True)
+    fr = on["workflow_dispatch"]["inputs"]["first_run"]
+    assert fr["type"] == "choice" and fr["default"] == "script", fr
+    assert {"script", "card", "card-lenient"} == set(fr["options"]), fr
+
+
+def test_the_first_run_reaches_every_leg_from_the_workflow_env(wf):
+    # Workflow-level, like CIRIS_TRACE_RUN_KIND: the mobile legs' harness (the
+    # emulator-runner script, the iOS host) inherits it, and no leg can forget.
+    # `schedule` has no inputs, so both expressions fall to the script defaults.
+    assert wf["env"].get("CIRIS_FIRST_RUN") == FIRST_RUN_ENV
+    assert wf["env"].get("CIRIS_CARD_STRICT") == CARD_STRICT_ENV
+
+
+def test_no_job_or_step_overrides_the_first_run(wf):
+    # One input, one place: a leg that set its own would run a different first
+    # run from the one its dispatch asked for.
+    for name, job in wf["jobs"].items():
+        assert "CIRIS_FIRST_RUN" not in (job.get("env") or {}), name
+        assert "CIRIS_CARD_STRICT" not in (job.get("env") or {}), name
+        for step in job.get("steps", []):
+            env = step.get("env") or {}
+            assert "CIRIS_FIRST_RUN" not in env and "CIRIS_CARD_STRICT" not in env, (name, step.get("name"))
+    for job, ln in _commands(wf):
+        assert "CIRIS_FIRST_RUN=" not in ln and "CIRIS_CARD_STRICT=" not in ln, (job, ln)
+
+
+@pytest.mark.parametrize("leg", LEGS)
+def test_the_card_run_s_record_lands_in_what_the_leg_uploads(wf, leg):
+    # first_run.establish writes shots/flows-<leg>/first_run_card.{json,txt}
+    # (run_platform hands run_flows `--shots`/flows-<leg> as `artifacts`), so a
+    # leg that uploads shots/ carries it, red or green.
+    uploads = [s for s in wf["jobs"][leg]["steps"] if "upload-artifact" in str(s.get("uses", ""))]
+    assert uploads and all("shots/" in s["with"]["path"] for s in uploads), leg
+    runs = [ln for job, ln in _commands(wf) if job == leg and "testing.gate.run_platform" in ln]
+    assert runs and all("--shots shots" in ln for ln in runs), runs
+
+
+def test_each_leg_s_report_records_which_first_run_made_its_session(monkeypatch):
+    import os
+
+    from testing.gate import run_platform as rp
+    for env, strict, want in (("card", "0", ("card", False)), (None, None, ("script", True))):
+        for k, v in (("CIRIS_FIRST_RUN", env), ("CIRIS_CARD_STRICT", strict)):
+            if v is None:
+                monkeypatch.delenv(k, raising=False)
+            else:
+                monkeypatch.setenv(k, v)
+        rep = rp.Report(platform="desktop", first_run=rp.run_flows_first_run_mode(),
+                        first_run_strict=os.environ.get("CIRIS_CARD_STRICT", "1") != "0")
+        assert (rep.first_run, rep.first_run_strict) == want
+        assert rp.asdict(rep)["first_run"] == want[0]
+        line = rp.board_line("linux", rep)
+        assert ("first run card (not strict)" in line) == (want[0] == "card"), line

@@ -694,6 +694,113 @@ class FivePlatformSwitch(unittest.TestCase):
     def test_unset_keeps_the_fixture(self) -> None:
         self.assertEqual(self._sign_in(None), ["fixture"])
 
+    def test_script_is_the_fixture_too(self) -> None:
+        self.assertEqual(self._sign_in("script"), ["fixture"])
+
+
+class FivePlatformCardRecord(unittest.TestCase):
+    """CIRISClient#395: a card first run on a leg leaves its own record next to the flow reports, red or green, and a
+    destination that cannot be planned (cards mid-rebuild) is a SessionUnavailable naming it, never a traceback."""
+
+    def setUp(self) -> None:
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        self.servers = []
+
+    def tearDown(self) -> None:
+        import shutil
+        for s in self.servers:
+            s.shutdown()
+            s.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _env(self, **kw):
+        import os
+        from unittest import mock
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("CIRIS_FIRST_RUN", "CIRIS_CARD_", "CIRIS_CASE_"))}
+        return mock.patch.dict(os.environ, {**base, **kw}, clear=True)
+
+    def _record(self) -> dict:
+        from testing.gate import first_run
+        rec = json.loads((self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
+        self.assertTrue((self.tmp / first_run.OUT_TEXT).read_text(encoding="utf-8").startswith("first run: card"))
+        return rec
+
+    def test_a_card_run_that_reaches_the_destination_records_its_plan_steps_and_timings(self) -> None:
+        from testing.gate import first_run
+        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}))
+        self.servers.append(srv)
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        with self._env(CIRIS_FIRST_RUN="card"):
+            first_run.establish(drv, "qaadmin", "QaAdmin!2345", log=lambda *a: None, out_dir=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["destination"], rec["stage"]), (True, "new_id", "done"))
+        self.assertEqual(len(rec["plan_lines"]), len(GOLDEN_NEW_ID))
+        self.assertEqual(len(rec["report"]["steps"]), len(GOLDEN_NEW_ID))
+        self.assertTrue(all("seconds" in s for s in rec["report"]["steps"]))
+        self.assertNotIn("QaAdmin!2345", (self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
+
+    def test_a_red_drive_still_leaves_what_was_driven(self) -> None:
+        from testing.gate import first_run
+        from testing.gate.session_fixture import SessionUnavailable
+        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}, hide={"opt_setup_without_ai_age_choice.adult"}))
+        self.servers.append(srv)
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        with self._env(CIRIS_FIRST_RUN="card"), mock_drive_timeout(1.0):
+            with self.assertRaisesRegex(SessionUnavailable, "first run \\(card\\) to new_id"):
+                first_run.establish(drv, "qaadmin", "x", log=lambda *a: None, out_dir=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["stage"]), (False, "drive"))
+        self.assertIn("opt_setup_without_ai_age_choice.adult", rec["failure"])
+        self.assertIsNotNone(rec["report"])
+
+    def test_cards_that_cannot_be_planned_are_a_session_failure_by_name_through_sign_in(self) -> None:
+        from unittest import mock
+        from testing.gate import run_flows
+        from testing.gate.session_fixture import SessionUnavailable
+        drv = mock.Mock()
+        drv.screen.return_value = "Setup"
+        with self._env(CIRIS_FIRST_RUN="card"), \
+                mock.patch.object(cp, "Journey", side_effect=KeyError("csd:view")):
+            with self.assertRaisesRegex(SessionUnavailable, "the cards could not be planned to new_id \\(KeyError"):
+                run_flows.sign_in(drv, "u", "p", artifacts=self.tmp)
+        rec = self._record()
+        self.assertEqual((rec["ok"], rec["stage"], rec["plan"]), (False, "plan", None))
+
+    def test_a_runner_that_cannot_be_imported_is_a_session_failure(self) -> None:
+        import sys
+        from unittest import mock
+        import testing.gate as pkg
+        from testing.gate import run_flows
+        from testing.gate.session_fixture import SessionUnavailable
+        drv = mock.Mock()
+        drv.screen.return_value = "Setup"
+        saved = pkg.__dict__.pop("first_run", None)
+        try:
+            with self._env(CIRIS_FIRST_RUN="card"), mock.patch.dict(sys.modules, {"testing.gate.first_run": None}):
+                with self.assertRaisesRegex(SessionUnavailable, "the card runner could not be loaded"):
+                    run_flows.sign_in(drv, "u", "p")
+        finally:
+            if saved is not None:
+                pkg.first_run = saved
+
+    def test_the_gallery_tile_says_a_card_run_and_its_verdict(self) -> None:
+        from testing.gate import build_qa_gallery as g
+        (self.tmp / "shots/flows-linux").mkdir(parents=True)
+        (self.tmp / "shots/flows-linux/first_run_card.json").write_text(json.dumps(
+            {"ok": False, "stage": "plan", "destination": "new_id", "seconds": 0.4}), encoding="utf-8")
+        line = g._first_run_line(self.tmp, "linux", {"first_run": "card", "first_run_strict": False})
+        self.assertEqual(line, "first run: card (not strict) to new_id FAIL at plan in 0.4s")
+        self.assertEqual(g._first_run_line(self.tmp, "linux", {"first_run": "script"}), "")
+
+
+def mock_drive_timeout(seconds: float):
+    """establish drives with a 60 s patience per control; a planted missing control need not wait that long."""
+    from unittest import mock
+    from testing.gate import first_run
+    real = first_run.drive_trace
+    return mock.patch.object(first_run, "drive_trace", lambda *a, **k: real(*a, **{**k, "timeout": seconds}))
+
 
 if __name__ == "__main__":
     unittest.main()
