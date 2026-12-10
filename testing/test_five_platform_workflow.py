@@ -390,6 +390,40 @@ def test_the_android_leg_gets_a_fresh_node_when_the_fixture_seeded_the_shared_on
     assert names.index("Linux desktop") < names.index("A fresh node for the Android leg")
 
 
+def test_the_seeded_step_ends_on_no_bare_test(wf):
+    """Run 48472153659: the step's last line was `[ -n "$busy" ] && { …kill… }`,
+    so under `bash -e` it exited 1 whenever the node let go of its ports in
+    time. Its own script, not the flows, turned the step red."""
+    step = next(s for s in wf["jobs"]["linux-android"]["steps"] if s.get("id") == "seeded")
+    lines = [ln.strip() for ln in str(step["run"]).splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    bare = [ln for ln in lines if ln.startswith("[") and "&&" in ln]
+    assert not bare, f"a `[ test ] && …` statement exits 1 when it is the last one run: {bare}"
+
+
+# The phone half of a runner leg, and the desktop step whose RUNNING (not
+# passing) lets it go. Run 48472153659: one red desktop flow skipped the whole
+# Android and iOS legs, and the matrix had four columns.
+_PHONE_STEPS = {
+    "linux-android": ("linux_desktop", ("Enable KVM", "Android emulator")),
+    "macos-ios": ("macos_desktop", ("Build the iOS simulator app",)),
+}
+
+
+@pytest.mark.parametrize("leg", sorted(_PHONE_STEPS))
+def test_the_phone_runs_whatever_the_desktop_verdict(wf, leg):
+    desktop, phone = _PHONE_STEPS[leg]
+    steps = wf["jobs"][leg]["steps"]
+    assert any(s.get("id") == desktop for s in steps), f"{leg}: no step with id {desktop}"
+    for name in phone:
+        step = next(s for s in steps if s.get("name") == name)
+        cond = str(step.get("if", ""))
+        assert "!cancelled()" in cond, f"{leg}/{name}: without !cancelled() a red desktop skips it: {cond!r}"
+        assert f"steps.{desktop}.outcome == 'failure'" in cond, f"{leg}/{name}: {cond!r}"
+        assert "always()" not in cond, f"{leg}/{name}: always() would also run it after a cancel"
+    ios = next(s for s in wf["jobs"]["macos-ios"]["steps"] if s.get("name") == "iOS simulator")
+    assert "steps.ios.outcome == 'success'" in str(ios.get("if", "")) and "!cancelled()" in str(ios.get("if", ""))
+
+
 
 def test_the_workflow_labels_every_trace_qa(wf):
     # CIRISClient#182: desktop and the iOS host inherit this; only a run outside
