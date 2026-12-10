@@ -13,6 +13,11 @@ A run spec declares suites by name:
         setup: ["python3 -m pip install -r requirements.txt"]   # before the mesh clock: bring-up does not count
         env: {RUST_LOG: info}
         cwd: "."                              # relative to the consumer's checkout
+        timeout_minutes: 40                   # the suite's own limit inside the mesh window (an `error` past it)
+        needs: [other]                        # run only when these suites (declared before it) passed
+
+A suite with `legs:` is a PLATFORM suite (platform_leg.py runs it on the app legs, with the same `cmd`, `report`,
+`says`, `timeout_minutes`, `needs`); the mesh job runs only the suites without `legs`.
 
 THE COMMAND is split like a shell line (`shlex`) and run with no shell. `{name}` slots are filled from the run:
 `target`, `work` (the suite's own empty directory), `server_bin`, `server_python`, `agent_bin`, `agent_python`
@@ -54,7 +59,7 @@ from ciris_harness import run_record as rr
 from ciris_harness import teardown as td
 
 FORMATS = ("native", "junit", "json", "agent")
-SUITE_KEYS = {"cmd", "report", "format", "redact", "env", "setup", "cwd", "ports", "says"}
+SUITE_KEYS = {"cmd", "report", "format", "redact", "env", "setup", "cwd", "ports", "says", "timeout_minutes", "needs"}
 #: The ports CIRISServer's harness/native takes for its own nodes (harness/native/mesh.py PORT_LO, PORT_HI).
 NATIVE_PORTS = (4600, 4799)
 STATUSES = ("pass", "fail", "unimplemented", "error")
@@ -89,6 +94,8 @@ class Suite:
     setup: tuple = ()
     cwd: str = "."
     ports: Optional[tuple] = None
+    timeout_minutes: Optional[float] = None
+    needs: tuple = ()
 
     @property
     def port_range(self) -> Optional[tuple]:
@@ -124,16 +131,29 @@ def validate(name: str, body, where: str = "run spec") -> Suite:
                                   and all(isinstance(p, int) and not isinstance(p, bool) for p in ports)
                                   and 1024 <= ports[0] <= ports[1] <= 65535):
         raise SuiteError(f"{w}: `ports` is [lo, hi], 1024 <= lo <= hi <= 65535, not {ports!r}")
+    tm = body.get("timeout_minutes")
+    if tm is not None and (isinstance(tm, bool) or not isinstance(tm, (int, float)) or tm <= 0):
+        raise SuiteError(f"{w}: `timeout_minutes` is a positive number, not {tm!r}")
+    needs = body.get("needs") or []
+    if not isinstance(needs, list) or not all(isinstance(x, str) for x in needs):
+        raise SuiteError(f"{w}: `needs` is a list of suite names")
     return Suite(name, body["cmd"], body["report"], body["format"], tuple(red),
                  {k: str(v) for k, v in env.items()}, tuple(setup), str(body.get("cwd") or "."),
-                 tuple(ports) if ports else None)
+                 tuple(ports) if ports else None, float(tm) if tm else None, tuple(needs))
 
 
 def from_spec(spec: dict, where: str = "run spec") -> list[Suite]:
+    """The mesh job's suites: those without `legs:` (a suite with `legs` is a platform leg's, platform_leg.py)."""
     suites = spec.get("suites") or {}
     if not isinstance(suites, dict):
         raise SuiteError(f"{where}: `suites` maps a suite name to {{cmd, report, format}}")
-    return [validate(str(n), b, where) for n, b in suites.items()]
+    out = [validate(str(n), b, where) for n, b in suites.items() if not (isinstance(b, dict) and "legs" in b)]
+    names = [x.name for x in out]
+    for x in out:
+        bad = [n for n in x.needs if n not in names[:names.index(x.name)]]
+        if bad:
+            raise SuiteError(f"{where}: suites.{x.name}.needs names {bad}, not mesh suites declared before it")
+    return out
 
 
 def expand(template: str, values: dict, what: str, quote: bool = True) -> str:
@@ -409,15 +429,21 @@ def run(s: Suite, values: dict, clock, work: Path, root: Path, *, env: Optional[
             td.register_process(state_work or Path(work), proc.pid)
         if on_start:
             on_start()
-        timed_out = False
+        timed_out = own = False
+        limit = clock.remaining_s()
+        if s.timeout_minutes and s.timeout_minutes * 60 < limit:
+            limit, own = s.timeout_minutes * 60, True
         try:
-            proc.wait(timeout=max(1.0, clock.remaining_s()))
+            proc.wait(timeout=max(1.0, limit))
         except subprocess.TimeoutExpired:
             timed_out = True
             _stop_group(proc)
         rec["seconds"], rec["exit"] = round(time.monotonic() - t0, 1), proc.returncode
     stdout = log.read_text(encoding="utf-8", errors="replace")
     tail = _tail(log, secrets)
+    if timed_out and own:
+        return done("error", f"suite {s.name}: TIMEOUT, still running after its {s.timeout_minutes:g} min; stopped",
+                    log_tail=tail)
     if timed_out:
         return done("error", f"suite {s.name} was still running at the mesh deadline ({clock.cap.minutes} min); "
                     "stopped", log_tail=tail)

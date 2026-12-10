@@ -18,15 +18,18 @@ from ciris_harness import teardown as td
 from ciris_harness import verdict as vd
 
 
-def test_a_mesh_job_with_nothing_to_do_and_a_platform_job_are_unimplemented_by_name(tmp_path, monkeypatch):
+def test_a_mesh_job_with_nothing_to_do_is_unimplemented_by_name_and_platform_is_not_a_mesh_kind(tmp_path,
+                                                                                                 monkeypatch):
     monkeypatch.setenv(capped.DEADLINE_ENV, "20")
     assert mesh.main(["--kind", "mesh", "--chunk", '{"chunk": "all"}', "--records", str(tmp_path),
                       "--work", str(tmp_path / "w")]) == 0
     doc = json.loads((tmp_path / "mesh-all.json").read_text(encoding="utf-8"))
     assert doc["verdict"] == "unimplemented" and doc["failure"] == mesh.NOTHING_TO_DO
     assert (doc["mesh"]["started"], doc["mesh"]["held_s"], doc["mesh"]["cap_s"]) == (None, 0.0, 1200)
-    mesh.main(["--kind", "platform", "--chunk", '{"platform": "ios"}', "--records", str(tmp_path)])
-    assert "H11" in json.loads((tmp_path / "platform-ios.json").read_text(encoding="utf-8"))["failure"]
+    with pytest.raises(SystemExit):                       # the platform job is platform_leg's, not this module's
+        mesh.main(["--kind", "platform", "--chunk", '{"platform": "ios"}', "--records", str(tmp_path)])
+    doc = mesh.hold("nothing", {}, capped.MeshClock(capped.clamp(20)), tmp_path)
+    assert doc["verdict"] == "unimplemented" and doc["failure"] == "no provider is registered for a nothing job"
 
 
 def test_a_provider_starts_the_clock_at_its_first_node_and_the_record_says_so(tmp_path):
@@ -45,9 +48,9 @@ def test_a_provider_starts_the_clock_at_its_first_node_and_the_record_says_so(tm
 
 
 def test_a_provider_that_raises_is_an_error_not_a_pass(tmp_path):
-    mesh.register("platform", lambda chunk, clock, work: 1 / 0)
+    mesh.register("mesh", lambda chunk, clock, work: 1 / 0)
     try:
-        doc = mesh.hold("platform", {}, capped.MeshClock(capped.clamp(20)), tmp_path)
+        doc = mesh.hold("mesh", {}, capped.MeshClock(capped.clamp(20)), tmp_path)
     finally:
         mesh.PROVIDERS.clear()
     assert doc["verdict"] == "error" and "ZeroDivisionError" in doc["failure"]

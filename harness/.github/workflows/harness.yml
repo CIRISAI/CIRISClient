@@ -109,6 +109,14 @@ concurrency:
 env:
   # The engine this file runs. Held to ciris_harness.__version__ by a test; a release tags the two together.
   HARNESS_VERSION: "0.1.0"
+  # The ONE install every job runs (`run: eval "$HARNESS_INSTALL"`), so the jobs cannot drift apart. The dogfood
+  # consumer (CIRISClient) carries the engine it tests under harness/ and runs THAT one, so a run of the consumer's
+  # commit tests the consumer's engine; every other consumer installs the released engine.
+  HARNESS_INSTALL: >-
+    if [ -f harness/pyproject.toml ] && grep -q '^name = "ciris-harness"' harness/pyproject.toml;
+    then python3 -m pip install --quiet ./harness;
+    else python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}";
+    fi
   HARNESS_WORK: ${{ github.workspace }}/../harness-work
 
 jobs:
@@ -130,12 +138,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install the harness
-        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+        run: eval "$HARNESS_INSTALL"
       - id: c
         name: Which consumer
         run: ciris-harness resolve consumer --github-output "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: {repository: "${{ steps.c.outputs.repository }}", ref: "${{ steps.c.outputs.ref }}"}
+      - name: Install the consumer's harness, when it carries one
+        run: eval "$HARNESS_INSTALL"
       - id: r
         name: Resolve inputs, spec, components and the cap
         run: ciris-harness resolve --records records --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
@@ -155,7 +165,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install the harness
-        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+        run: eval "$HARNESS_INSTALL"
       - name: The consumer's card gate
         env: {TARGET: "${{ inputs.target }}"}
         run: ciris-harness mesh --kind gate --records records --target "$TARGET"
@@ -185,7 +195,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install the harness
-        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+        run: eval "$HARNESS_INSTALL"
       # The components resolve decided are installed (each in a venv, checked against the decision) inside this
       # step, before the clock: the clock starts at the first node, suite or boot. Homes live under the runner temp.
       - name: Hold the mesh (the clock starts at the first node)
@@ -242,14 +252,7 @@ jobs:
         with: {python-version: "3.12"}
       - name: Install the harness
         timeout-minutes: 10
-        # The dogfood consumer (CIRISClient) carries the engine it tests under harness/ and runs THAT one, so a leg
-        # of the consumer's commit tests the consumer's engine. Every other consumer installs the released engine.
-        run: |
-          if [ -f harness/pyproject.toml ] && grep -q '^name = "ciris-harness"' harness/pyproject.toml; then
-            python3 -m pip install --quiet ./harness
-          else
-            python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
-          fi
+        run: eval "$HARNESS_INSTALL"
       - id: decl
         name: The consumer's declaration of this leg (manifest member platform_legs)
         timeout-minutes: 5
@@ -317,7 +320,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install the harness
-        run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+        run: eval "$HARNESS_INSTALL"
       - uses: actions/download-artifact@v4
         with: {pattern: "harness-records-*", path: records/}
       - id: v

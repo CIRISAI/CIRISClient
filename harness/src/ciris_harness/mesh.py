@@ -1,8 +1,8 @@
-"""The bodies of the reusable workflow's `gate`, `mesh` and `platform` jobs, each writing one record.
+"""The bodies of the reusable workflow's `gate` and `mesh` jobs, each writing one record. (The `platform` job is
+platform_leg.py's: `ciris-harness platform ...`.)
 
     ciris-harness mesh --kind gate --records records [--target new_id]
     ciris-harness mesh --kind mesh --chunk '{"chunk": "all", "mode": "suite", "spec": "..."}' --records records --work "$W"
-    ciris-harness mesh --kind platform --chunk '{"platform": "linux", ...}' --records records --work "$W"
 
 WHAT RUNS. The gate job runs the consumer's destinations check and plans the target when the manifest has cards (a
 consumer without cards has nothing to gate, and writes no gate record). The mesh job runs the built-in provider,
@@ -15,8 +15,7 @@ consumer without cards has nothing to gate, and writes no gate record). The mesh
                 a dial's `platform: api` devices driven on its nodes (api_device), then the suites, with `{nodes}`
                 naming what was started
 
-What the chunk asks and the provider cannot do is `unimplemented` by name, never a pass. The platform job needs the
-platform lift (H11) and still writes `unimplemented`.
+What the chunk asks and the provider cannot do is `unimplemented` by name, never a pass.
 
 THE CLOCK. The provider calls `MeshClock.start()` as its first node (or suite, or boot) starts, starts every node
 with the identity TTL derived at that moment, and then arms `clock.watchdog(teardown)`, which ends the mesh at the
@@ -51,8 +50,6 @@ from ciris_harness import teardown as td
 #: What each mesh-holding kind is waiting on, by build-order item, when no provider takes it.
 UNIMPLEMENTED = {
     "mesh": "no provider is registered for the mesh job",
-    "platform": "the platform bring-up (emulator, simulator, desktop app) is H11, not in the engine yet; "
-                "CIRISClient's legs still run in its own five-platform workflow",
 }
 NOTHING_TO_DO = ("the run spec gives the mesh job nothing it can do: no `suites:`, no `roll:` in roll mode, and no "
                  "topology for the native provider to boot (suite mode boots none)")
@@ -210,7 +207,8 @@ def native_provider(chunk: dict, clock: capped.MeshClock, work: Path, *, root: O
             devices = spec.get("devices") or {}
             not_api = sorted(d for d, b in devices.items() if (b or {}).get("platform") != "api")
             if not_api:
-                out["unimplemented"].append(f"device(s) {not_api} are app platforms: the platform job's (H11)")
+                out["unimplemented"].append(f"device(s) {not_api} are app platforms: the platform job's legs, "
+                                            "not the mesh job's")
             if bad:
                 verdicts.append("error")
                 out["failure"] = "; ".join(bad)
@@ -233,13 +231,22 @@ def native_provider(chunk: dict, clock: capped.MeshClock, work: Path, *, root: O
                 if api and not not_api:
                     out["dial"] = run_dial(spec, api, mesh, root, env.get("GITHUB_RUN_ID", "local"), coordinator)
                     verdicts.append(out["dial"]["verdict"])
+        passed: set = set()
         for s in suites:
+            unmet = [n for n in s.needs if n not in passed]
+            if unmet:
+                out["suites"].append({"suite": s.name, "verdict": "error", "why": f"not run: it needs {unmet}, "
+                                                                                   "which did not pass"})
+                verdicts.append("error")
+                continue
             if s.port_range:
                 values["port_lo"], values["port_hi"] = str(s.port_range[0]), str(s.port_range[1])
             r = su.run(s, values, clock, work, root, env=env, strictness=strictness, state_work=work,
                        secrets=secrets, on_start=arm)
             out["suites"].append(r)
             verdicts.append(r["verdict"])
+            if r["verdict"] == "pass":
+                passed.add(s.name)
         if sched is not None:
             sched.finish(clock.remaining_s())
             out["schedule"] = sched.log
@@ -290,7 +297,8 @@ def hold(kind: str, chunk: dict, clock: capped.MeshClock, work: Path) -> dict:
     fn = PROVIDERS.get(kind) or BUILTIN.get(kind)
     if fn is None:
         clock.end("no provider")
-        return _record(kind, "unimplemented", UNIMPLEMENTED[kind], {"chunk": chunk, "mesh": clock.as_record()})
+        return _record(kind, "unimplemented", UNIMPLEMENTED.get(kind, f"no provider is registered for a {kind} job"),
+                       {"chunk": chunk, "mesh": clock.as_record()})
     try:
         fields = fn(chunk, clock, work) or {}
         verdict = fields.pop("verdict", "pass")
@@ -305,7 +313,7 @@ def hold(kind: str, chunk: dict, clock: capped.MeshClock, work: Path) -> dict:
 
 def main(argv: Optional[list] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kind", choices=("gate", "mesh", "platform"), required=True)
+    ap.add_argument("--kind", choices=("gate", "mesh"), required=True)
     ap.add_argument("--chunk", default="{}")
     ap.add_argument("--target", default="")
     ap.add_argument("--records", default="records")
@@ -327,7 +335,7 @@ def main(argv: Optional[list] = None) -> int:
         chunk = json.loads(args.chunk or "{}")
         clock = capped.MeshClock.from_env()
         doc = hold(args.kind, chunk, clock, Path(args.work))
-        tag = chunk.get("platform") or ("roll" if chunk.get("mode") == "roll" else chunk.get("chunk")) or "all"
+        tag = ("roll" if chunk.get("mode") == "roll" else chunk.get("chunk")) or "all"
         tag = re.sub(r"[^A-Za-z0-9._-]+", "_", str(tag))[:60]      # an artifact path takes no `:` or `/`
         name = f"{args.kind}-{tag}.json"
         line = f"{args.kind} {tag}: {doc['verdict']}" + (f" ({doc['failure']})" if doc["failure"] else "") \

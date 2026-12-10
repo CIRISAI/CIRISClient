@@ -198,3 +198,18 @@ def test_the_mesh_job_runs_a_suite_spec_end_to_end(tmp_path, monkeypatch):
     assert doc["suites"][0]["suite"] == "fake" and TOKEN not in flat(doc)
     assert any(p.name.endswith("fake.log") for p in (tmp_path / "rec" / "mesh-claim-logs").iterdir())
     assert TOKEN not in "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "rec" / "mesh-claim-logs").iterdir())
+
+
+def test_a_suites_own_timeout_is_a_timeout_by_name(tmp_path):
+    r, _ = go(suite(extra="--sleep 30", timeout_minutes=0.03), tmp_path)
+    assert r["verdict"] == "error" and "TIMEOUT, still running after its 0.03 min" in r["why"]
+
+
+def test_platform_suites_are_the_platform_legs_and_needs_name_earlier_mesh_suites():
+    spec = {"suites": {"setup": {"legs": "all", "cmd": "x"},
+                       "a": {"cmd": "x", "report": "r", "format": "json"},
+                       "b": {"cmd": "x", "report": "r", "format": "json", "needs": ["a"]}}}
+    assert [s.name for s in su.from_spec(spec)] == ["a", "b"]
+    spec["suites"]["b"]["needs"] = ["setup"]
+    with pytest.raises(su.SuiteError, match=r"needs names \['setup'\], not mesh suites declared before it"):
+        su.from_spec(spec)

@@ -227,6 +227,34 @@ def mesh_problems(wf: dict) -> list[str]:
     return out
 
 
+def install_problems(wf: dict) -> list[str]:
+    """Every job installs the engine through the one shared snippet, and the snippet is the only place that names
+    the release: four copies of an install drift (one used the consumer's harness/, three did not)."""
+    out = []
+    snippet = str((wf.get("env") or {}).get("HARNESS_INSTALL", ""))
+    if "./harness" not in snippet or "CIRISHarness@v${HARNESS_VERSION}" not in snippet:
+        out.append("HARNESS_INSTALL does not prefer the consumer's harness/ and fall back to the release")
+    for jname, job in (wf.get("jobs") or {}).items():
+        runs = [str(s.get("run", "")) for s in job.get("steps") or []]
+        if not any(r.strip() == 'eval "$HARNESS_INSTALL"' for r in runs):
+            out.append(f"job {jname} does not install through HARNESS_INSTALL")
+        if any("pip install" in r and "ciris-harness" in r for r in runs):
+            out.append(f"job {jname} installs the engine its own way")
+    return out
+
+
+def test_every_job_installs_the_engine_one_way(wf):
+    assert install_problems(wf) == []
+    w = copy.deepcopy(wf)
+    w["jobs"]["verdict"]["steps"][1]["run"] = 'python3 -m pip install "ciris-harness @ git+https://x@v1"'
+    got = install_problems(w)
+    assert "job verdict does not install through HARNESS_INSTALL" in got and \
+        "job verdict installs the engine its own way" in got
+    w = copy.deepcopy(wf)
+    w["env"]["HARNESS_INSTALL"] = 'python3 -m pip install "ciris-harness @ git+https://x@v${HARNESS_VERSION}"'
+    assert any("prefer the consumer's harness/" in p for p in install_problems(w))
+
+
 def test_the_mesh_job_runs_the_provider_and_hands_teardown_its_work(wf):
     assert mesh_problems(wf) == []
 
