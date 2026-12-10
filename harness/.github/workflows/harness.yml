@@ -177,6 +177,8 @@ jobs:
       HARNESS_MESH_MINUTES: ${{ needs.resolve.outputs.minutes }}
       CIRIS_NODE_IDENTITY_TTL_S: ${{ needs.resolve.outputs.ttl_s }}
       HARNESS_COMPONENTS: ${{ needs.resolve.outputs.components }}
+      # a candidate's release assets and a roll's fixture artifact are read with the caller's token (actions: read)
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with: {repository: "${{ needs.resolve.outputs.repository }}", ref: "${{ needs.resolve.outputs.ref }}"}
@@ -184,11 +186,14 @@ jobs:
         with: {python-version: "3.12"}
       - name: Install the harness
         run: python3 -m pip install --quiet "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v${HARNESS_VERSION}"
+      # The components resolve decided are installed (each in a venv, checked against the decision) inside this
+      # step, before the clock: the clock starts at the first node, suite or boot. Homes live under the runner temp.
       - name: Hold the mesh (the clock starts at the first node)
-        env: {CHUNK: "${{ toJSON(matrix.chunk) }}"}
+        env: {CHUNK: "${{ toJSON(matrix.chunk) }}", HARNESS_WORK: "${{ runner.temp }}/harness"}
         run: ciris-harness mesh --kind mesh --chunk "$CHUNK" --records records --work "$HARNESS_WORK"
       - name: Teardown
         if: always()
+        env: {HARNESS_WORK: "${{ runner.temp }}/harness"}
         run: ciris-harness teardown --work "$HARNESS_WORK"
       - if: always()
         uses: actions/upload-artifact@v4

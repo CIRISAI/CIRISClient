@@ -1,14 +1,23 @@
-# CIRISAgent tools/qa_runner/harness_runs/longjump.yaml: a from-version boots a home, the to-version boots the same
-# home, and the agent's own state check is the oracle (H5).
+# CIRISAgent tools/qa_runner/harness_runs/longjump.yaml: boot THIS code against an OLD agent's database (H5).
+# The home is a captured fixture (an upgrade-fixture-* artifact of this repository), picked by the agent's own
+# script when the dispatch names none; the to-version is this checkout, run as the original runs it; the oracle is
+# the agent's tools/release/check_longjump_state.py.
 harness_run: 1
 run: longjump
-says: "the agent upgrades across a long jump without losing state"
-components: {agent: "build:.", server: pin, client: none}
-reach: local
-suites:
-  longjump:
-    cmd: "python3 tools/qa_runner/check_longjump_state.py --home {work}/home"
-    report: "{work}/longjump.json"
-    format: agent
-log_gate: {deny: [ERROR, CRITICAL], allow_file: tools/qa_runner/expected_incidents.json, required: true}
+says: "the agent upgrades across a long jump without losing its owner"
+components: {agent: none, server: none, client: none}
+roll:
+  component: agent
+  fixture: {pick: "python3 tools/dev/pick_upgrade_fixture.py {artifacts}"}
+  setup: ["python -m pip install --quiet --upgrade pip", "python -m pip install --quiet -r requirements.txt"]
+  # Fixtures store DBs at the bundle root or under data/; normalise (the original's `find ... -exec cp -n`).
+  prepare: "sh -c \"mkdir -p {home}/data && find {home} -maxdepth 2 -name '*.db' -exec cp -n {{}} {home}/data/ \\;\""
+  baseline: "python tools/release/check_longjump_state.py --home {home} --emit-baseline"
+  to_boot:
+    cmd: "python main.py --adapter api --mock-llm --port {port}"
+    env: {CIRIS_HOME: "{home}", CIRIS_TRACE_RUN_KIND: qa}
+    ready_url: "http://127.0.0.1:{port}/v1/system/health"
+    timeout_s: 120
+  # --home <home>/data, NOT <home>: the agent reads and writes the copies there (the original's comment says why)
+  check: "python tools/release/check_longjump_state.py --home {home}/data --baseline {baseline}"
 duration_minutes: 20

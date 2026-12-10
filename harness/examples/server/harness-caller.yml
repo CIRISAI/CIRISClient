@@ -1,14 +1,39 @@
-# CIRISServer: .github/workflows/mesh-harness.yml, replacing the current one and the `harness.native call` step in
-# ci.yml once the suite port (H4) and the native provider (H7) exist. Until then the mesh job reports
-# `unimplemented` (H7) by name.
+# CIRISServer: .github/workflows/mesh-harness.yml, replacing the current one (and, with `target: call`, the
+# `harness.native call` step in ci.yml). The spec is harness/runs/native.yaml (examples/server/native.yaml).
+#
+# What the server's mesh-harness.yml does, line by line, and what this caller does with it:
+#   workflow_dispatch include_known_red      -> the same input, forwarded (the suite's {known_red_flag})
+#   schedule cron "20 4 * * *"               -> the same
+#   pull_request paths (16 entries)          -> the same list
+#   concurrency mesh-harness-<ref>, cancel   -> the harness's own: one mesh per repository, queued, never cancelled
+#   timeout-minutes 90                       -> the mesh job's 120 (bring-up 45 + the cap 60 + teardown 15)
+#   Free disk space, apt deps, rust toolchain, sccache, rust-cache, CIRISCache keys and restore,
+#   `cargo build --profile harness --bin ciris-server`
+#                                            -> NOT COVERED. `server: build:<sha>` resolves to the commit and the
+#                                               install reports `unimplemented` (no Rust build in the harness), so
+#                                               the run's verdict is `unimplemented`, never a pass. To test a build
+#                                               today, dispatch with `server: test-X.Y.Z-<8hex>` (a candidate
+#                                               prerelease's wheels), `pypi:X.Y.Z` or `wheel:<url>#sha256=<hex>`.
+#   `harness.native all --binary ... [--include-known-red]`
+#                                            -> suite `native`, target `all` (or any of the 39 scenario names)
+#   `harness.native roll --binary B --roll-to B`
+#                                            -> suite `roll_rehearsal`, the same command
+#   upload node logs and both report.json, 7 days
+#                                            -> every node log and suite log, REDACTED, beside the record (14 days);
+#                                               the reports are ingested into the record, redacted by key and value
+#   (nothing: a red step was only a red job)  -> a merged run record, a verdict output, `known_red` still red/fixed
 name: mesh-harness
 on:
   workflow_dispatch:
     inputs:
-      include_known_red: {type: boolean, default: false}
-      target:            {type: string, default: all}
+      include_known_red: {type: boolean, default: false, description: "run the known_red steps too"}
+      target:            {type: string, default: all, description: "a scenario of harness/native, or all"}
+      server:            {type: string, default: "", description: "empty: this commit (build:, unimplemented until the harness builds); or test-X.Y.Z-<8hex> | pypi:X.Y.Z | wheel:<url>#sha256=<hex>"}
   schedule: [{cron: "20 4 * * *"}]
-  pull_request: {paths: ["Cargo.toml", "Cargo.lock", "src/**", "harness/native/**"]}
+  pull_request:
+    paths: ["Cargo.toml", "Cargo.lock", "src/compose.rs", "src/contacts_chat.rs", "src/communities.rs", "src/rooms.rs",
+            "src/room_*.rs", "src/call*.rs", "src/traces/**", "src/auth/**", "src/federation_nodecode.rs",
+            "src/self_devices.rs", "harness/native/**", ".github/workflows/mesh-harness.yml"]
 jobs:
   native:
     uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
@@ -17,5 +42,6 @@ jobs:
       spec: harness/runs/native.yaml
       mode: suite
       target: ${{ inputs.target || 'all' }}
-      server: build:${{ github.sha }}
+      server: ${{ inputs.server || format('build:{0}', github.sha) }}
       include_known_red: ${{ inputs.include_known_red == true }}
+      duration_minutes: 45
