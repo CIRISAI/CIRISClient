@@ -298,9 +298,12 @@ class DeviceDriver:
             self._fail(step, f"`{step.inst}` takes a file in place of the picker; /inject-file refused {name}: {e}")
         return {f"attached.{self.name}.{step.inst}": name}
 
-    def run(self, steps: list[cp.Step]) -> Report:
+    def run(self, steps: list[cp.Step], after_step=None) -> Report:
+        """Drive every step; `after_step(step)`, when given, is called once each step has run (stills.Camera)."""
         for st in steps:
             self.do(st)
+            if after_step is not None:
+                after_step(st)
         return self.report
 
 

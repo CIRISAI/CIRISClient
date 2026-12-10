@@ -53,6 +53,7 @@ ENGINE_MODULES = (
     "mesh",               # the bodies of the `gate`, `mesh` and `platform` jobs, each writing a record
     "teardown",           # the `if: always()` teardown: sign out, stop process groups, delete homes
     "verdict",            # the `verdict` job: merge records into one of the four statuses
+    "stills",             # stills at named moments, through the Screen seam, with a manifest beside the record
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"

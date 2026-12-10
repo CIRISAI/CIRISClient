@@ -100,6 +100,8 @@ class Host:
     failure: type = HarnessFailure
     #: None: the engine's own HTTP reader
     node_reader: Optional[NodeReader] = None
+    #: (device, Screen, path) -> bool: a still of a device whose Screen has no `screenshot` (stills.py)
+    still: Optional[Callable[[str, Any, str], bool]] = None
 
 
 _HOST: Optional[Host] = None
@@ -109,7 +111,7 @@ _LOADED_FOR: Optional[str] = None
 def register(name: str, **parts) -> Host:
     """A host's adapters module calls this once. Unknown parts are refused by name."""
     global _HOST
-    unknown = set(parts) - {"screen", "navigator", "failure", "node_reader"}
+    unknown = set(parts) - {"screen", "navigator", "failure", "node_reader", "still"}
     if unknown:
         raise hc.HarnessError(f"harness_ports.register: unknown part(s) {sorted(unknown)}")
     _HOST = Host(name=name, **parts)

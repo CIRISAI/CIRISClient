@@ -52,6 +52,7 @@ from ciris_harness import card_plan as cp
 from ciris_harness import harness_config as hc
 from ciris_harness import harness_ports as ports
 from ciris_harness import run_record as rr
+from ciris_harness import stills
 
 DEFAULT_TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "name": "gate"}
 
@@ -107,7 +108,8 @@ def _print_trace(t: cp.Trace, texts: dict, as_json: bool, queue: bool) -> None:
 
 def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: str | None = None,
                 control: str | None = None, strict: bool = True, j: cp.Journey | None = None,
-                timeout: float = 60.0, log=print, sink: dict | None = None, settle: float = 60.0) -> dict:
+                timeout: float = 60.0, log=print, sink: dict | None = None, settle: float = 60.0,
+                after_step=None) -> dict:
     """Arm the proxy queue, drive the trace, read the node. Returns the report as a dict; raises DriveFailure.
 
     `sink`, when given, receives the live `card_drive.Report` under "report" before the first step, and the armed
@@ -126,7 +128,7 @@ def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: 
     d = dr.DeviceDriver(drv, timeout=timeout, strict=strict, texts=texts, navigate=_navigator(), log=log, node=node)
     if sink is not None:
         sink["report"] = d.report
-    d.run(t.steps)
+    d.run(t.steps, after_step=after_step)
     if t.exit in j.ov.destinations and node_url:
         # The last steps are the app's own (Apply's writes, then opening the app), and the node answers them
         # after the screen has moved on, so the post-condition is read until it holds or `settle` runs out
@@ -287,12 +289,50 @@ def _request(args, command: str) -> dict:
     return out
 
 
-def _write(rec: rr.Recorder, args, command: str) -> None:
+def _write(rec: rr.Recorder, args, command: str, camera=None) -> Path | None:
+    """Write the record; with a camera, its stills' manifest beside it, naming the record's sha256."""
     path = Path(args.record) if getattr(args, "record", None) else rr.default_path(command)
+    if camera is not None:
+        taken = camera.finish()
+        rec.doc["stills"] = {"dir": stills.stills_dir(path).name, "manifest": stills.MANIFEST,
+                             "status": stills.worst([s["status"] for s in taken]), "taken": len(taken)}
     try:
-        print(f"record: {rec.write(path)}", file=sys.stderr)
+        out = rec.write(path)
+        print(f"record: {out}", file=sys.stderr)
     except OSError as e:
         print(f"record: could not write {path}: {e}", file=sys.stderr)
+        return None
+    if camera is not None:
+        m = camera.write_manifest(record_sha256=rr.sha256(out), run=command)
+        print(f"stills: {m}", file=sys.stderr)
+    return out
+
+
+def _spec(args) -> dict | None:
+    """The run spec `--spec` names (run_spec.py), or None."""
+    if not getattr(args, "spec", None):
+        return None
+    from ciris_harness import run_spec  # noqa: PLC0415
+    return run_spec.load(args.spec)
+
+
+def _camera(spec: dict | None, args, command: str, screens: dict, default: str | None):
+    """A camera for the spec's stills, writing beside the record; None when the spec names no stills."""
+    if not spec or not spec.get("stills"):
+        return None
+    from ciris_harness import run_spec  # noqa: PLC0415
+    path = Path(args.record) if getattr(args, "record", None) else rr.default_path(command)
+    names = {d: v["display_name"] for d, v in run_spec.display_names(spec).items()}
+    return stills.Camera(stills.stills_dir(path), stills.moments(spec), screens, default=default,
+                         display_names=names)
+
+
+def _spec_record(rec: rr.Recorder, spec: dict | None, args) -> None:
+    if spec is None:
+        return
+    from ciris_harness import run_spec  # noqa: PLC0415
+    rec.doc["spec"] = {"path": str(args.spec), "sha256": rr.sha256(Path(args.spec))}
+    rec.doc["display_names"] = run_spec.display_names(spec)
 
 
 def _recorder(args, command: str) -> rr.Recorder:
@@ -368,14 +408,19 @@ def cmd_run(args) -> int:
                 print(f"  after {s.n} the screen shows: " + ", ".join(
                     f"{i}" + (f"={s.states[i]['state']}" if i in s.states else "") for i in s.drawn))
         return 0
+    spec = _spec(args)
     rec = _recorder(args, "run")
     rec.provenance(j)
     rec.doc["plan"] = t.as_dict()
+    _spec_record(rec, spec, args)
     sink: dict = {}
+    camera = None
     try:
         drv = _screen(args.test_url)
+        device = next(iter((spec or {}).get("devices") or {}), "app")
+        camera = _camera(spec, args, "run", {device: drv}, device)
         rep = drive_trace(t, drv, texts, args.node_url, args.agent_url, args.control, strict=not args.lenient, j=j,
-                          timeout=args.timeout, sink=sink)
+                          timeout=args.timeout, sink=sink, after_step=camera.after_step if camera else None)
         rec.verdict(True)
     except dr.DriveFailure as e:
         rec.verdict(False, str(e))
@@ -386,7 +431,7 @@ def cmd_run(args) -> int:
         raise
     finally:
         _fill(rec, sink)
-        _write(rec, args, "run")
+        _write(rec, args, "run", camera)
     print(json.dumps(rep, indent=1) if args.json else f"PASS {t.exit}: {len(rep['steps'])} steps; " + "; ".join(
         f"{h.get('read') or ''} {h['result']}" for h in rep["holds"]))
     return 0
@@ -506,8 +551,10 @@ def cmd_dial(args) -> int:
     from ciris_harness import card_coordinator as cc  # noqa: PLC0415
     from ciris_harness import card_drive as dr  # noqa: PLC0415
     devices = json.loads(Path(args.devices).read_text(encoding="utf-8"))
+    spec = _spec(args)
     rec = _recorder(args, "dial run")
     rec.provenance(j, path)
+    _spec_record(rec, spec, args)
     rec.doc["plan"] = plan.as_dict()
     rec.doc["armed"] = []          # a dial arms nothing: every answer is the real node's (card_plan.steps_of real=True)
     secrets = [str(v) for t in plan.texts.values() for v in rr.secret_texts(t)]
@@ -528,10 +575,12 @@ def cmd_dial(args) -> int:
                                                      strict=not args.lenient, texts=plan.texts[d],
                                                      navigate=_navigator(), run=args.run,
                                                      node_url=spec.get("node_url"), node=_node_reader()))
-    rep = cc.Coordinator(ex).run(plan.steps)
+    camera = _camera(spec, args, "dial run", {d: e.driver.drv for d, e in ex.items()
+                                              if isinstance(e, cc.LocalExecutor)}, None)
+    rep = cc.Coordinator(ex).run(plan.steps, after_step=camera.after_step if camera else None)
     rec.doc["steps"], rec.doc["observations"] = rep.steps, rep.observations
     rec.verdict(rep.ok, rep.failure)
-    _write(rec, args, "dial run")
+    _write(rec, args, "dial run", camera)
     print(json.dumps(rep.as_dict(), indent=1) if args.json else
           (f"PASS dial {plan.dial} in {rep.seconds}s" if rep.ok else f"FAIL {rep.failure}"))
     if not args.json and rep.observations:
@@ -676,6 +725,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("destination")
     common(p, run=True)
     recorded(p)
+    p.add_argument("--spec", help="a run spec (run_spec.py): its `stills` are taken, its display names recorded")
     p = sub.add_parser("cover")
     common(p)
     recorded(p)
@@ -695,6 +745,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lenient", action="store_true")
     p.add_argument("--json", action="store_true")
     recorded(p)
+    p.add_argument("--spec", help="a run spec (run_spec.py): its `stills` are taken, its display names recorded")
     p = sub.add_parser("worker")
     p.add_argument("--device", required=True)
     p.add_argument("--platform")

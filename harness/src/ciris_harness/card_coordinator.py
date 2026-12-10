@@ -450,7 +450,8 @@ class Coordinator:
     def __init__(self, executors: dict, log=print, hello_timeout: float = 600.0):
         self.ex, self.log, self.hello_timeout = executors, log, hello_timeout
 
-    def run(self, steps: list[cp.Step]) -> RunReport:
+    def run(self, steps: list[cp.Step], after_step=None) -> RunReport:
+        """Drive the dial's steps in order; `after_step(step)`, when given, is called once each step has run."""
         rep = RunReport()
         t0 = time.monotonic()
         devices = sorted({s.device for s in steps if s.device} | {s.other.get("device") for s in steps
@@ -482,6 +483,8 @@ class Coordinator:
                                        f"{b['text']!r}")
                         return rep
                     rep.steps.append({"n": st.n, "device": st.device, "agree": a["text"]})
+                    if after_step is not None:
+                        after_step(st)
                     continue
                 t1 = time.monotonic()
                 res = self.ex[st.device].execute(st, rep.values)
@@ -496,6 +499,8 @@ class Coordinator:
                 if st.kind == "observe":
                     rep.observations.update(res.get("read") or {})
                 rep.steps.append(row)
+                if after_step is not None:
+                    after_step(st)
             return rep
         finally:
             rep.seconds = round(time.monotonic() - t0, 2)
