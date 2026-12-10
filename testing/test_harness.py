@@ -111,8 +111,8 @@ class Config(_Tmp):
             hc.HarnessConfig.resolve(manifest=self.manifest(registry="nope.json"), env={})
 
     def test_a_manifest_of_another_version_or_shape_fails(self) -> None:
-        with self.assertRaisesRegex(hc.HarnessError, "`harness` is 1"):
-            hc.HarnessConfig.resolve(manifest=self.manifest(harness=2), env={})
+        with self.assertRaisesRegex(hc.HarnessError, r"`harness` is 1 or 2 \(the manifest versions this engine reads\), not 3"):
+            hc.HarnessConfig.resolve(manifest=self.manifest(harness=3), env={})
         (self.tmp / "x.json").write_text("[1]", encoding="utf-8")
         with self.assertRaisesRegex(hc.HarnessError, "is a JSON object"):
             hc.HarnessConfig.resolve(manifest=self.tmp / "x.json", env={})

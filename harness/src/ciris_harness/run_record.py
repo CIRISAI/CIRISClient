@@ -55,7 +55,7 @@ def digests(cfg: hc.HarnessConfig, card_paths, overlay: Path | None, dial: Path 
     """sha256 of each input a plan is a function of."""
     return {
         "cards": {_rel(cfg, p): sha256(p) for p in sorted({Path(x) for x in card_paths})},
-        "registry": {_rel(cfg, cfg.registry): sha256(cfg.registry)},
+        "registry": {_rel(cfg, cfg.registry): sha256(cfg.registry)} if cfg.registry is not None else {},
         "overlay": {_rel(cfg, overlay): sha256(overlay)} if overlay is not None else {},
         "dial": {_rel(cfg, dial): sha256(dial)} if dial is not None else {},
     }

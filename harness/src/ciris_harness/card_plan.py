@@ -373,6 +373,7 @@ class Journey:
 
     def __init__(self, overlay: Overlay | None = None, reg: dict | None = None, cfg: hc.HarnessConfig | None = None):
         self.cfg = cfg or hc.current()
+        self.cfg.need_cards()
         self.ov = overlay or load_overlay(cfg=self.cfg)
         self.reg = reg or csd5.load_registry(self.cfg.registry)
         self._graphs: dict[str, CardGraph] = {}

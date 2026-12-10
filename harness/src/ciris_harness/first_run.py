@@ -724,11 +724,16 @@ def main(argv: list[str] | None = None) -> int:
     recorded(p)
     args = ap.parse_args(argv)
     given = {k: getattr(args, k) for k in ("cards", "destinations", "cases") if getattr(args, k)}
-    if args.manifest or given:
-        hc.use(hc.HarnessConfig.resolve(manifest=args.manifest, **given))
-    return {"destinations": cmd_destinations, "exits": cmd_destinations, "plan": cmd_plan, "run": cmd_run,
-            "cover": cmd_cover, "chaos": cmd_chaos, "dial": cmd_dial, "worker": cmd_worker,
-            "relay": cmd_relay, "reach": cmd_reach, "replay": cmd_replay}[args.cmd](args)
+    try:
+        if args.manifest or given:
+            hc.use(hc.HarnessConfig.resolve(manifest=args.manifest, **given))
+        return {"destinations": cmd_destinations, "exits": cmd_destinations, "plan": cmd_plan, "run": cmd_run,
+                "cover": cmd_cover, "chaos": cmd_chaos, "dial": cmd_dial, "worker": cmd_worker,
+                "relay": cmd_relay, "reach": cmd_reach, "replay": cmd_replay}[args.cmd](args)
+    except hc.HarnessError as e:
+        # The configuration cannot do what was asked (a member missing or wrong): named, never a traceback.
+        print(f"FAIL harness configuration: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

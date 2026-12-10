@@ -57,7 +57,9 @@ _LOADED: dict[Path, object] = {}
 
 def gate_module(cfg: hc.HarnessConfig | None = None):
     """The card model module named by the configuration (`card_model`), loaded from its path once."""
-    path = (cfg or hc.current()).card_model.resolve()
+    cfg = cfg or hc.current()
+    cfg.need_cards()
+    path = cfg.card_model.resolve()
     if path in _LOADED:
         return _LOADED[path]
     name = path.stem
