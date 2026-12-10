@@ -46,6 +46,7 @@ ENGINE_MODULES = (
     "api_device",         # a device that is a bare HTTP API, not an app
     "run_record",         # the seeded, replayable run record
     "first_run",          # the CLI, and the five-platform entry `establish`
+    "components",         # components to exact identities (server, agent, client, edge), for the record
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"

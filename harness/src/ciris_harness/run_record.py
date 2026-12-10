@@ -6,7 +6,8 @@
 Every `run`, `dial run`, `cover` and `chaos` writes one (`--record PATH`; default `harness-records/<command>-<UTC
 time>.json` under the working directory). It holds the engine's version (`engine_version`: the installed
 `ciris-harness` distribution's, from importlib.metadata, else `git describe` of the tree the package sits in), the
-consumer's (`git describe` of the tree the manifest is in), the configuration in effect, a sha256 of every card file the plan read, of the registry, of the overlay and
+consumer's (`git describe` of the tree the manifest is in), every component's identity (`components`; inside
+the reusable workflow, from `$HARNESS_COMPONENTS`), the configuration in effect, a sha256 of every card file the plan read, of the registry, of the overlay and
 of the dial, the request (destination or dial, answers, origin, context, seed), the plan, every driven step with
 its time, every answer armed on the case proxy, the node's post-condition reads, and the verdict. Secrets are
 replaced by value, never by key (`redact`), as `first_run.write_record` always did.
@@ -28,6 +29,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from ciris_harness import __version__
+from ciris_harness import components as comp
 from ciris_harness import harness_config as hc
 
 #: The distribution the engine is published as.
@@ -155,9 +157,17 @@ class Recorder:
                           "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "harness": None,
                           "plan": None, "steps": [], "armed": [], "holds": [], "observations": {},
                           "ok": False, "failure": None}
+        # Inside the reusable workflow every job's record carries the identities `resolve` decided.
+        env_components = comp.from_env()
+        if env_components is not None:
+            self.doc["components"] = env_components
 
     def provenance(self, j, dial: Path | None = None) -> None:
         self.doc["harness"] = provenance(j, dial)
+
+    def components(self, resolved: dict) -> None:
+        """Every component's identity (components.resolve_all), as the record's `components` member."""
+        self.doc["components"] = comp.identities(resolved)
 
     def verdict(self, ok: bool, failure: str | None = None) -> None:
         self.doc["ok"], self.doc["failure"] = bool(ok), failure
