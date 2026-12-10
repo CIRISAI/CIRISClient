@@ -282,6 +282,6 @@ internal fun SecondaryLink(label: String, tag: String, enabled: Boolean = true, 
 
 /** One plain sentence in the dim ink, for what a step says beside its answers. */
 @Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) {
+internal fun StepNote(text: String, modifier: Modifier = Modifier) {
     Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = modifier)
 }

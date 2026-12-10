@@ -73,7 +73,7 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
                     detail = localizedString("mobile.setup_privacy_relay_gives") + " " + localizedString("mobile.setup_privacy_relay_costs"),
                 )
             } else if (p.relayFact(s.privacyAdult)) {
-                Note(localizedString("mobile.setup_privacy_relay_fact"))
+                StepNote(localizedString("mobile.setup_privacy_relay_fact"))
             }
             if (s.tracesOnPrivate && s.reads.traceQuestionOffered) TracesQuestions(s, env, onAgent = false)
         }
@@ -85,9 +85,9 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
 private fun Shaping(s: SetupUiState, env: SetupEnv) {
     val p = s.privacy
     when (p.read) {
-        PrivacyRead.IDLE, PrivacyRead.LOADING -> Note(localizedString("mobile.setup_privacy_loading"))
+        PrivacyRead.IDLE, PrivacyRead.LOADING -> StepNote(localizedString("mobile.setup_privacy_loading"))
         PrivacyRead.FAILED -> Column {
-            Note(localizedString("mobile.setup_privacy_error"))
+            StepNote(localizedString("mobile.setup_privacy_error"))
             SecondaryLink(localizedString("mobile.common_try_again"), SetupTags.PRIVACY_RETRY) { env.vm.loadPrivacyOptions() }
         }
         PrivacyRead.OK -> {

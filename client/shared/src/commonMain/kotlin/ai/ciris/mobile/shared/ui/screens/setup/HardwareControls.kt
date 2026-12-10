@@ -32,7 +32,7 @@ internal fun HardwareControls(s: SetupUiState, env: SetupEnv) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(localizedString("mobile.setup_hw_title"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
-            Note(localizedString("mobile.setup_hw_lead"))
+            StepNote(localizedString("mobile.setup_hw_lead"))
         }
         Choice(
             tag = SetupTags.BACKEND,
@@ -92,7 +92,7 @@ private fun KeysetLine(s: SetupUiState) {
     val r = s.reads
     when (r.keysetRead) {
         ReadStatus.IDLE -> Unit
-        ReadStatus.LOADING -> Note(localizedString("mobile.setup_hw_inspecting"))
+        ReadStatus.LOADING -> StepNote(localizedString("mobile.setup_hw_inspecting"))
         ReadStatus.FAILED -> ErrorLine(localizedString("mobile.setup_hw_inspect_failed"), tag = SetupTags.KEYSET)
         ReadStatus.OK -> {
             val k = r.keyset ?: return
@@ -101,7 +101,7 @@ private fun KeysetLine(s: SetupUiState) {
             } else {
                 localizedString("mobile.setup_hw_inspect_not_importable")
             }
-            if (k.importable) Note(line, Modifier.testable(SetupTags.KEYSET, line)) else ErrorLine(line, tag = SetupTags.KEYSET)
+            if (k.importable) StepNote(line, Modifier.testable(SetupTags.KEYSET, line)) else ErrorLine(line, tag = SetupTags.KEYSET)
         }
     }
 }

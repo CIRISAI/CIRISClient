@@ -53,7 +53,7 @@ private fun Review(s: SetupUiState, env: SetupEnv) {
         if (s.hardwareControlsShown) HardwareControls(s, env)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(localizedString("mobile.setup_review_what_happens"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
-            Note(localizedString("mobile.setup_review_what_happens_lead"))
+            StepNote(localizedString("mobile.setup_review_what_happens_lead"))
             Column {
                 s.applyPreview.forEach { item ->
                     ApplyLine(SetupTags.APPLY, item.key, applyLabel(item, s), ApplyStatus.Waiting, onRetry = null)
@@ -195,7 +195,7 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
         }
         if (a.phase == ApplyPhase.STOPPED && !a.claimed) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Note(localizedString("mobile.setup_apply_finish_unclaimed_note"))
+                StepNote(localizedString("mobile.setup_apply_finish_unclaimed_note"))
                 SecondaryLink(localizedString("mobile.setup_finish_unclaimed"), SetupTags.FINISH_UNCLAIMED) { env.vm.finishWithoutClaim() }
             }
         }
@@ -203,14 +203,14 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
             CardShell(tag = "card_setup_review_owned") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(localizedString("mobile.setup_claim_owned_title"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
-                    Note(localizedString("mobile.setup_apply_owned_body"))
+                    StepNote(localizedString("mobile.setup_apply_owned_body"))
                     CirisButton(localizedString("mobile.setup_owner_sign_in"), tag = SetupTags.OWNER_SIGN_IN, onClick = { env.onOwnerSignIn?.invoke() })
                 }
             }
         }
         if (a.phase == ApplyPhase.RUNNING) {
             val line = localizedString("mobile.setup_apply_leave_open")
-            Note(line, Modifier.testable(SetupTags.APPLY_NOTE, line))
+            StepNote(line, Modifier.testable(SetupTags.APPLY_NOTE, line))
         }
     }
 }

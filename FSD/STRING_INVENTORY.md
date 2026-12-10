@@ -9,12 +9,12 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6711 keys in 29 languages.**
+**6716 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
 | client | 5294 |
-| server | 378 |
+| server | 383 |
 | agent | 216 |
 | unclaimed | 823 |
 
@@ -30,12 +30,12 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-394 English strings sit under 1077 keys.
+395 English strings sit under 1079 keys.
 
-- **Same in every language:** 90 groups, 190 keys.
+- **Same in every language:** 89 groups, 188 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 288 groups, 852 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 16 groups, 35 keys.
+- **Short, and differ in at least one language:** 289 groups, 854 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 17 groups, 37 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 131 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -46,18 +46,19 @@ Sentences that differ, most languages first:
 |---|---|---|
 | This device has no owner yet. | 2 | 28 |
 | This isn't available on this device yet. | 3 | 28 |
-| Use a different account | 2 | 28 |
-| Signed in with {provider} | 2 | 28 |
 | Households aren't available on this device yet. | 2 | 27 |
 | Your age range is set. Protective defaults are active. | 2 | 25 |
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| That request didn't come through whole. | 2 | 16 |
 | Waiting for {who} to accept | 2 | 15 |
 | You left the call. | 2 | 14 |
+| Use a different account | 2 | 14 |
 | Who can read it | 2 | 12 |
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
+| Signed in with {provider} | 2 | 9 |
 | The node has not judged its accord holders yet. This is not a re | 2 | 3 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
 

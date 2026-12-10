@@ -96,7 +96,7 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
                 )
             } else {
                 val line = localizedString("mobile.setup_agent_hosted_absent")
-                Note(line, Modifier.testable(SetupTags.HOSTED_ABSENT, line))
+                StepNote(line, Modifier.testable(SetupTags.HOSTED_ABSENT, line))
             }
             if (agent.llm.mode == LlmMode.OWN || (!s.hostedAiOffered && agent.llm.mode == null)) OwnProvider(s, env)
         }
@@ -214,13 +214,13 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
 private fun Adapters(s: SetupUiState, env: SetupEnv) {
     val r = s.reads
     when (r.adaptersRead) {
-        ReadStatus.IDLE, ReadStatus.LOADING -> Note(localizedString("mobile.setup_privacy_loading"))
-        ReadStatus.FAILED -> Note(localizedString("mobile.setup_adapters_error"))
+        ReadStatus.IDLE, ReadStatus.LOADING -> StepNote(localizedString("mobile.setup_privacy_loading"))
+        ReadStatus.FAILED -> StepNote(localizedString("mobile.setup_adapters_error"))
         ReadStatus.OK -> {
             val offered = r.adapters.filter { it.id != "api" }
-            if (offered.isEmpty()) return Note(localizedString("mobile.setup_adapters_empty"))
+            if (offered.isEmpty()) return StepNote(localizedString("mobile.setup_adapters_empty"))
             Text(localizedString("mobile.setup_agent_adapters"), style = CirisTheme.type.body, color = CirisTheme.tokens.ink)
-            Note(localizedString("mobile.setup_agent_adapters_detail"))
+            StepNote(localizedString("mobile.setup_agent_adapters_detail"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 offered.forEach { a ->
                     val on = a.id in s.changes.agent.enabledAdapterIds

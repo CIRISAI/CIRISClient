@@ -83,7 +83,7 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
 
         when (surface) {
             SignInSurface.PROVIDER -> ProviderBlock(s, env, providerWord)
-            SignInSurface.CHECKING -> Note(localizedString("mobile.setup_you_checking"))
+            SignInSurface.CHECKING -> StepNote(localizedString("mobile.setup_you_checking"))
             SignInSurface.LOCAL -> LocalForm(s, env)
             SignInSurface.EXTERNAL -> NameField(s, env, prefilledFrom = null)
         }
@@ -146,11 +146,11 @@ private fun MinorCard(s: SetupUiState, env: SetupEnv) {
     CardShell(modifier = Modifier.stepAnswer(SetupTags.STEWARD), tag = "card_setup_you_minor", accent = t.brand) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(localizedString("mobile.setup_you_minor_title"), style = type.title, color = t.ink)
-            Note(localizedString("mobile.setup_you_minor_body"))
+            StepNote(localizedString("mobile.setup_you_minor_body"))
             when {
                 st.requested -> {
                     Text(localizedString("mobile.setup_minor_handoff_title"), style = type.body.copy(fontWeight = FontWeight.SemiBold), color = t.ink)
-                    Note(localizedString("mobile.setup_you_minor_handoff"))
+                    StepNote(localizedString("mobile.setup_you_minor_handoff"))
                     st.requestPin?.let { pin ->
                         Text(localizedString("mobile.setup_minor_pin_label").uppercase(), style = type.label, color = t.mute)
                         Text(pin, style = type.signed, color = t.ink, modifier = Modifier.testable("txt_setup_you_minor_pin", pin))
@@ -159,16 +159,16 @@ private fun MinorCard(s: SetupUiState, env: SetupEnv) {
                         Text(localizedString("mobile.setup_minor_url_label").uppercase(), style = type.label, color = t.mute)
                         Text(url, style = type.signed, color = t.ink, modifier = Modifier.testable("txt_setup_you_minor_url", url))
                     }
-                    Note(localizedString("mobile.setup_you_minor_waiting"))
+                    StepNote(localizedString("mobile.setup_you_minor_waiting"))
                 }
                 st.notAvailableHere -> {
                     val line = localizedString("mobile.setup_you_minor_unavailable")
-                    Note(line, Modifier.testable("txt_setup_you_minor_unavailable", line))
+                    StepNote(line, Modifier.testable("txt_setup_you_minor_unavailable", line))
                 }
                 else -> {
-                    if (st.editionUnread) Note(localizedString("mobile.setup_minor_edition_unread"))
+                    if (st.editionUnread) StepNote(localizedString("mobile.setup_minor_edition_unread"))
                     if (st.error != null) ErrorLine(localizedString("mobile.setup_you_minor_error"), tag = "txt_setup_you_minor_error")
-                    Note(localizedString("mobile.setup_you_minor_now"))
+                    StepNote(localizedString("mobile.setup_you_minor_now"))
                     CirisButton(
                         label = localizedString(if (st.inProgress) "mobile.setup_you_minor_asking" else "mobile.setup_you_minor_ask"),
                         tag = SetupTags.STEWARD,
@@ -192,7 +192,7 @@ private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val line = localizedString("mobile.setup_you_signed_in", mapOf("provider" to providerName(held.provider)))
             Text(line, style = type.body.copy(fontWeight = FontWeight.SemiBold), color = t.ink, modifier = Modifier.testable(SetupTags.SIGNED_IN, line))
-            held.email?.let { Note(it) }
+            held.email?.let { StepNote(it) }
             SecondaryLink(localizedString("mobile.setup_you_signin_other"), SetupTags.PROVIDER_OTHER) {
                 env.vm.edit { it.copy(signIn = SignInChoice.None) }
             }
@@ -215,7 +215,7 @@ private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) 
     }
     Column(Modifier.fillMaxWidth().stepAnswer(SetupTags.PROVIDER_SIGNIN), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(localizedString("mobile.setup_you_signin_question"), style = type.title, color = t.ink)
-        Note(localizedString("mobile.setup_you_signin_help", mapOf("provider" to providerWord)))
+        StepNote(localizedString("mobile.setup_you_signin_help", mapOf("provider" to providerWord)))
         if (p.nativeApple) {
             // Apple's own control: App Review requires it (Guideline 4); it owns its touches.
             NativeAppleSignInButton(
@@ -312,9 +312,9 @@ private fun AddDeviceStep(s: SetupUiState, env: SetupEnv) {
             )
             if (mark != null) ErrorLine(mark, tag = SetupTags.CONTACT_MISSING)
         }
-        Note(localizedString("mobile.setup_join_now"))
+        StepNote(localizedString("mobile.setup_join_now"))
         Column {
-            if (a.pathLocked) Note(localizedString("mobile.setup_path_locked"))
+            if (a.pathLocked) StepNote(localizedString("mobile.setup_path_locked"))
             SecondaryLink(localizedString("mobile.setup_join_new_instead"), SetupTags.NEW_ID, enabled = !a.pathLocked) {
                 vm.chooseIdentityPath(IdentityPath.NEW)
             }

@@ -2036,7 +2036,7 @@
     "files_details_fingerprint": "လက်ဗွေ",
     "files_details_added": "ထည့်သွင်းပြီး",
     "add_device_contact_hint_6": "သင်၏ အခြား device ပေါ်တွင် Device တစ်ခု ထည့်ရန် ကို ဖွင့်ပြီး တောင်းဆိုမှုအသစ်များ လက်ခံရန် ကို ရွေးချယ်ပါ။ ၎င်းသည် ကုဒ်တစ်ခုနှင့် QR code တစ်ခုကို ပြသပါမည်။ QR code ကို စကင်ဖတ်ပါ၊ သို့မဟုတ် ကုဒ်ကို ဤနေရာတွင် ကူးထည့်ပါ။",
-    "add_device_contact_hint_7": "သင်၏ အခြား device တွင် Add a device ကို ဖွင့်ပြီး Accept new requests ကို ရွေးချယ်ပါ။ ၎င်းပြသသော QR code ကို scan လုပ်ပါ၊ သို့မဟုတ် ၎င်း၏ code ကို ဤနေရာတွင် ကူးထည့်ပါ။",
+    "add_device_contact_hint_7": "သင်၏ အခြားစက်တွင် «စက်တစ်ခု ထည့်ပါ» ကို ဖွင့်ပြီး «တောင်းဆိုမှုအသစ်များကို လက်ခံပါ» ကို ရွေးပါ။ ၎င်းပြသသော QR ကုဒ်ကို စကင်ဖတ်ပါ၊ သို့မဟုတ် ၎င်း၏ ကုဒ်ကို ဤနေရာတွင် ကူးထည့်ပါ။",
     "add_device_send_self": "ဤ device သည် scan မလုပ်နိုင်ပါက၊ သင်၏ အခြား device ပေါ်ရှိ code ဘေးတွင်ရှိသော Share သို့မဟုတ် Copy ကို အသုံးပြု၍ သင့်ကိုယ်သင် ပို့ပြီး၊ ထို့နောက် Paste ကို နှိပ်ပါ။",
     "add_device_paste": "ကူးထည့်ပါ",
     "add_device_paste_empty": "ကူးထည့်ရန် မည်သည့်အရာမျှ မရှိသေးပါ။ သင်၏ အခြား device ပေါ်ရှိ code ကို အရင် ကူးယူပါ။",
@@ -2199,7 +2199,7 @@
     "setup_review_sign_in": "ဝင်ရောက်ခြင်း",
     "setup_review_sign_in_provider": "သင်၏ {provider} account",
     "setup_review_sign_in_local": "Username {username}",
-    "setup_review_sign_in_external": "သင်၏ home system မှတစ်ဆင့်",
+    "setup_review_sign_in_external": "သင်၏ အိမ်စနစ်မှတစ်ဆင့်",
     "setup_review_age": "အသက်",
     "setup_review_every_time": "CIRIS ကို ဖွင့်တိုင်း",
     "setup_review_once": "တစ်ကြိမ်; သင်၏ device lock က ၎င်းကို ဘေးကင်းစေသည်",
@@ -2221,7 +2221,7 @@
     "setup_hw_backend_default_cost": "၎င်းတွင် ရှိသော အကောင်းဆုံး ဘေးကင်းသည့်နေရာကို အသုံးပြုပါသည်။",
     "setup_hw_backend_key": "Hardware key တစ်ခု",
     "setup_hw_backend_key_cost": "YubiKey ကဲ့သို့ ချိတ်ဆက်အသုံးပြုသော key တစ်ခု ဖြစ်ပါသည်။ ၎င်းကို ဘေးကင်းစွာ သိမ်းဆည်းပါ: လက်မှတ်ရေးထိုးရန် ၎င်းလိုအပ်ပါသည်။",
-    "setup_hw_backend_chip": "ဤ device ၏ security chip",
+    "setup_hw_backend_chip": "ဤစက်၏ လုံခြုံရေးချစ်ပ်",
     "setup_hw_backend_chip_cost": "key သည် ဤ device မှ ဘယ်တော့မှ မထွက်သွားပါ၊ ထို့ကြောင့် ၎င်းကို copy ပြုလုပ်၍ မရပါ။",
     "setup_hw_backend_software": "Software",
     "setup_hw_backend_software_cost": "နေရာတိုင်းတွင် အလုပ်လုပ်သော်လည်း key သည် ကာကွယ်မှု နည်းပါးပါသည်။",
@@ -7234,7 +7234,7 @@
   },
   "names": {
     "malformed_body": "ထိုတောင်းဆိုချက်သည် အပြည့်အစုံ ရောက်ရှိမလာခဲ့ပါ။",
-    "not_a_name": "အမည်တစ်ခုသည် plain text စာလုံး ၆၄ လုံးအထိ ဖြစ်ရပါမည်။",
+    "not_a_name": "အမည်တစ်ခုသည် စာသားသက်သက် စာလုံး ၆၄ လုံးအထိ ဖြစ်ရပါမည်။",
     "not_a_person": "ထိုအရာသည် လူတစ်ဦး၏ ID မဟုတ်ပါ။",
     "store_unavailable": "ထိုအမည်ကို ယခု သိမ်းဆည်း၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။"
   }
