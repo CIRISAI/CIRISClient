@@ -782,6 +782,7 @@ class TestAutomationServer(
                     val r = ai.ciris.mobile.shared.testing.TestAutomationHandler.handleInjectFile(
                         ai.ciris.mobile.shared.testing.InjectFileRequest(
                             request.filename, request.mediaType, request.dataBase64, request.sizeBytes,
+                            request.target,
                         )
                     )
                     val resp = ActionResponse(success = r.success, action = r.action, text = r.text, error = r.error)
@@ -1024,7 +1025,9 @@ data class InjectFileRequest(
     val filename: String,
     val mediaType: String,
     val dataBase64: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    /** `chat` (the paperclip, the default) or `files` (arm the Files screen's add, CIRISClient#395). */
+    val target: String = ai.ciris.mobile.shared.testing.InjectFileRequest.TARGET_CHAT,
 )
 
 @Serializable

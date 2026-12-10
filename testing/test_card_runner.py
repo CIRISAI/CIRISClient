@@ -569,6 +569,87 @@ class Reach(unittest.TestCase):
         self.assertEqual(rep.observations["observe.b.direct_links"], 1)
 
 
+# ─── a file added through the Files screen (CIRISClient#395) ────────────────
+
+class FileThroughTheFilesScreen(unittest.TestCase):
+    """`file_replicates`: the add's press opens the platform picker, so the runner arms it with `/inject-file`
+    target `files` and presses; the fake's add refuses a press with nothing armed, as a native picker would hang."""
+
+    def setUp(self) -> None:
+        self.servers, self.apps = [], {}
+
+    def tearDown(self) -> None:
+        for s in self.servers:
+            s.shutdown()
+            s.server_close()
+
+    @staticmethod
+    def rows_once_added(holds: bool):
+        """The node's drive answer: rows once a file was added here, or from the start on a device that holds one."""
+        def oracle(app, g, s, edges):
+            want = "true" if holds or app.added else "false"
+            for e in edges:
+                if e.member == "drive" and dict(e.carries).get("rows") == want and \
+                        all(v == "false" for k, v in e.carries if k != "rows"):
+                    return e
+            return default_oracle(app, g, s, edges)
+        return oracle
+
+    def device(self, name: str, **kw) -> dr.DeviceDriver:
+        kw.setdefault("oracle", self.rows_once_added(holds=name != "a"))
+        app = FakeApp(J, "CSD-007", {"circle": "self"}, screens={"Files": ("CSD-007", {})}, picker=True, **kw)
+        srv = serve(app)
+        self.servers.append(srv)
+        self.apps[name] = app
+        drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
+        return dr.DeviceDriver(drv, name=name, timeout=2.0, navigate=nav, run="run7")
+
+    def run_assertion(self, steps: list[cp.Step]) -> dict[str, dr.DeviceDriver]:
+        drivers = {d: self.device(d) for d in ("a", "b")}
+        values: dict = {}
+        for s in steps:
+            s.wait_seconds = min(s.wait_seconds, 2.0)
+            if s.kind == "read" and s.other.get("key"):
+                # FilesViewModel reads the listing again after its write; the fake's node answers only when asked
+                drivers[s.device].drv.click("btn_files_refresh")
+            values.update(drivers[s.device].do(s, values))
+        return drivers
+
+    def test_the_add_is_the_only_press_that_takes_a_file(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        armed = [s for s in steps if s.other.get("attach")]
+        self.assertEqual([(s.device, s.inst, s.tags[0]) for s in armed], [("a", "add", "btn_files_add")])
+        self.assertEqual(armed[0].other["attach"]["target"], "files")
+        self.assertEqual(cd.file_acts(J.graph("CSD-007")), {"add", "add_household", "add_room"})
+
+    def test_the_file_is_armed_then_the_add_pressed_and_the_row_is_waited_for_on_the_other(self) -> None:
+        drivers = self.run_assertion(cd.assertion(J, "file_replicates", "a", ["b"]))
+        a, b = self.apps["a"], self.apps["b"]
+        self.assertEqual(a.added, ["qa-run7-a.txt"])
+        self.assertEqual(len(a.injections), 1)
+        inj = a.injections[0]
+        self.assertEqual((inj["target"], inj["mediaType"], inj["sizeBytes"]), ("files", "text/plain", len(
+            "CIRIS QA file_replicates: added on device a in run run7.\n")))
+        self.assertEqual(b.injections, [], "the other device is only read")
+        self.assertTrue(any(st.get("read", {}).get("attached.a.add") == "qa-run7-a.txt"
+                            for st in drivers["a"].report.steps))
+
+    def test_without_the_arm_the_press_goes_red_naming_the_picker(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        for s in steps:
+            s.other.pop("attach", None)
+        with self.assertRaisesRegex(dr.DriveFailure, "platform picker"):
+            self.run_assertion(steps)
+
+    def test_an_app_that_refuses_the_file_goes_red_by_name(self) -> None:
+        steps = cd.assertion(J, "file_replicates", "a", ["b"])
+        drivers = {d: self.device(d, hide={"btn_files_add"}) for d in ("a",)}
+        with self.assertRaisesRegex(dr.DriveFailure, "btn_files_add"):
+            for s in steps:
+                if s.device == "a":
+                    drivers["a"].do(s)
+
+
 # ─── covering and chaos ──────────────────────────────────────────────────────
 
 class CoverAndChaos(unittest.TestCase):

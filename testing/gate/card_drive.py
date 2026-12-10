@@ -195,6 +195,9 @@ class DeviceDriver:
         if k in ("press", "pick", "confirm", "cancel"):
             what = f"{step.primitive or ''} `{step.inst}` can be {'picked' if k == 'pick' else 'pressed'} here".strip()
             tag, _ = self.wait_for(step, step.tags, what=what + f" ({' | '.join(step.tags)})")
+            attach = step.other.get("attach")
+            if attach:
+                got.update(self.arm(step, attach))
             try:
                 self.drv.click(tag)
             except Exception as e:  # noqa: BLE001 — DriverError: the app refused the click
@@ -249,6 +252,19 @@ class DeviceDriver:
             self.settle(step)
         self.report.steps.append({"n": step.n, "device": self.name, "label": step.label, "ok": True, **({"read": got} if got else {})})
         return got
+
+    def arm(self, step: cp.Step, attach: dict) -> dict:
+        """Hand the press its file before it is pressed (CIRISClient#395): the press opens the platform picker,
+        which no runner can drive, so `/inject-file` with the attach's `target` arms the add and the press takes it.
+        Returns what was added, by name, for the report."""
+        name = str(attach["name"]).replace("{run}", self.run_id)
+        data = str(attach.get("text", "")).replace("{run}", self.run_id).encode("utf-8")
+        try:
+            self.drv.inject_file(name, attach.get("media_type", "application/octet-stream"), data,
+                                 target=attach.get("target", "files"))
+        except Exception as e:  # noqa: BLE001 — DriverError: the app refused the file
+            self._fail(step, f"`{step.inst}` takes a file in place of the picker; /inject-file refused {name}: {e}")
+        return {f"attached.{self.name}.{step.inst}": name}
 
     def run(self, steps: list[cp.Step]) -> Report:
         for st in steps:

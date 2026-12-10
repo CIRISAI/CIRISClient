@@ -360,6 +360,14 @@ object TestAutomationHandler {
                 error = "File too large: ${request.sizeBytes} bytes (max ${INJECT_MAX_BYTES / (1024 * 1024)}MB)",
             )
         }
+        when (request.target) {
+            InjectFileRequest.TARGET_CHAT -> {}
+            InjectFileRequest.TARGET_FILES -> return armFilesAdd(request)
+            else -> return ActionResponse(
+                success = false, action = "inject-file",
+                error = "target is ${InjectFileRequest.TARGET_CHAT} or ${InjectFileRequest.TARGET_FILES}, not ${request.target}",
+            )
+        }
         val ta = ai.ciris.mobile.shared.platform.TestAutomation
         if (!awaitFileIdle(ta)) {
             return ActionResponse(
@@ -379,6 +387,50 @@ object TestAutomationHandler {
         return ActionResponse(
             success = true, action = "inject-file",
             text = "${request.filename} (${request.mediaType}, ${request.sizeBytes} bytes)",
+        )
+    }
+
+    /** The Files screen's add (CSD-007 `add`): the tag its press is registered under (FilesTags.ADD). */
+    const val FILES_ADD_TAG = "btn_files_add"
+
+    /**
+     * `POST /inject-file` with `target: files`: arm the Files screen's add
+     * with [request]'s file (CIRISClient#395).
+     *
+     * On Files the PRESS is the act, so this does not take the file for the
+     * screen: it arms it, and the runner then presses `btn_files_add` as a
+     * person would. That press takes the armed file in place of opening the
+     * platform picker and hands it to the same `onPicked` the picker feeds, so
+     * the upload is the screen's own, to the node, with the screen's own
+     * progress and outcome. Refused, and nothing armed, when no add is drawn:
+     * a file armed for a press that cannot happen would wait for whichever
+     * Files screen opened next.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    private fun armFilesAdd(request: InjectFileRequest): ActionResponse {
+        val ta = ai.ciris.mobile.shared.platform.TestAutomation
+        if (!ta.hasClickHandler(FILES_ADD_TAG)) {
+            return ActionResponse(
+                success = false, action = "inject-file",
+                error = "the Files screen's add ($FILES_ADD_TAG) is not drawn, so nothing could take " +
+                    "${request.filename}: open Files in a circle that can add. " + onScreenHint(),
+            )
+        }
+        val bytes = try {
+            kotlin.io.encoding.Base64.decode(request.dataBase64)
+        } catch (e: IllegalArgumentException) {
+            return ActionResponse(
+                success = false, action = "inject-file",
+                error = "dataBase64 is not base64: ${e.message}",
+            )
+        }
+        TestAutomationState.armDriveFile(
+            ai.ciris.mobile.shared.platform.PickedFileStream.ofBytes(request.filename, request.mediaType, bytes),
+        )
+        return ActionResponse(
+            success = true, action = "inject-file", element = FILES_ADD_TAG,
+            text = "armed: the next press of $FILES_ADD_TAG adds ${request.filename} " +
+                "(${request.mediaType}, ${bytes.size} bytes)",
         )
     }
 

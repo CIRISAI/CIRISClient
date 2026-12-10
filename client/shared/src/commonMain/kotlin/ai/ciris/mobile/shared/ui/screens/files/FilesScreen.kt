@@ -255,20 +255,25 @@ fun FilesScreen(
         return
     }
 
+    // What a picked file does: the platform picker feeds it, and so does a file
+    // test automation armed for the add (CIRISClient#395), so both reach the
+    // node by the same write.
+    val onPicked: (ai.ciris.mobile.shared.platform.PickedFileStream) -> Unit = { picked ->
+        picking = false
+        val rooms = viewModel.rooms
+        when {
+            viewModel.room != null -> viewModel.addStream(picked, viewModel.room)
+            viewModel.cohort == FilesCohort.SELF -> viewModel.addStream(picked)
+            viewModel.cohort == FilesCohort.FAMILY -> viewModel.addStream(picked, household?.familyId)
+            rooms.size == 1 -> viewModel.addStream(picked, rooms.single())
+            else -> choosingRoomFor = picked
+        }
+    }
+
     // Streamed, any size: the node refuses what it will not take, by name.
     ai.ciris.mobile.shared.platform.StreamedFilePickerDialog(
         show = picking,
-        onPicked = { picked ->
-            picking = false
-            val rooms = viewModel.rooms
-            when {
-                viewModel.room != null -> viewModel.addStream(picked, viewModel.room)
-                viewModel.cohort == FilesCohort.SELF -> viewModel.addStream(picked)
-                viewModel.cohort == FilesCohort.FAMILY -> viewModel.addStream(picked, household?.familyId)
-                rooms.size == 1 -> viewModel.addStream(picked, rooms.single())
-                else -> choosingRoomFor = picked
-            }
-        },
+        onPicked = onPicked,
         onDismiss = { picking = false },
     )
 
@@ -294,7 +299,15 @@ fun FilesScreen(
                         CirisTextButton(
                             label = localizedString("mobile.files_add"),
                             tag = FilesTags.ADD,
-                            onClick = { picking = true },
+                            // A file armed by `/inject-file` (target files) stands
+                            // in for the picker on this one press; otherwise the
+                            // picker opens. Only a test-mode server ever arms one.
+                            onClick = {
+                                val armed = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
+                                    ai.ciris.mobile.shared.testing.TestAutomationState.takeArmedDriveFile()
+                                } else null
+                                if (armed != null) onPicked(armed) else picking = true
+                            },
                         )
                     }
                 },

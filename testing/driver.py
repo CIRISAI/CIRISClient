@@ -208,16 +208,26 @@ class TestAutomationServer:
 
     # ---- writes -------------------------------------------------------
 
-    def inject_file(self, filename: str, media_type: str, data: bytes) -> Any:
-        """Hand `data` to the chat paperclip as if picked (`/inject-file` ->
+    def inject_file(self, filename: str, media_type: str, data: bytes, target: str = "chat") -> Any:
+        """Hand `data` to a picker as if picked. CIRISClient#217.
+
+        `target="chat"` (the default): the chat paperclip (`/inject-file` ->
         `InteractViewModel.addAttachment`, so it meets the same type, count
-        and size gate a picked file does). CIRISClient#217."""
+        and size gate a picked file does).
+        `target="files"`: ARM the Files screen's add (CIRISClient#395); the next
+        click on `btn_files_add` takes the file in place of opening the
+        platform picker, and the upload is the screen's own. The app refuses
+        it unless the add is drawn. The body for chat is unchanged, so an app
+        from before the member still answers it."""
         import base64  # noqa: PLC0415
 
-        return self._call("POST", "/inject-file", {
+        body = {
             "filename": filename, "mediaType": media_type,
             "dataBase64": base64.b64encode(data).decode("ascii"), "sizeBytes": len(data),
-        })
+        }
+        if target != "chat":
+            body["target"] = target
+        return self._call("POST", "/inject-file", body)
 
     def click(self, test_tag: str) -> Any:
         """Click, and return the app's answer: `action` says whether a
