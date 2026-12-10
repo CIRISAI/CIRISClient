@@ -32,6 +32,9 @@ fun initDebugBundleExport(context: Context) {
     appContext = context.applicationContext
 }
 
+/** The app's own files directory, once MainActivity has set the context; test mode's supplied media lives under it. */
+internal fun androidAppFilesDir(): java.io.File? = appContext?.filesDir
+
 actual fun saveDebugBundle(fileName: String, content: String): String? =
     writeToDownloads(fileName, "text/plain", content.toByteArray())
 

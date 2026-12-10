@@ -286,6 +286,7 @@ curl -X POST http://127.0.0.1:18080/v1/system/adapters/home_assistant/configure/
 | `/wait` | POST | Wait for element to appear |
 | `/element/{tag}` | GET | Get element info |
 | `/inject-file` | POST | Hand a file to a picker as if picked (`{filename, mediaType, dataBase64, sizeBytes, target}`). `target: chat` (the default): the chat paperclip; answers once the chat screen has taken it. `target: files`: arms the Files screen's add, refused unless `btn_files_add` is drawn; the next press of `btn_files_add` uploads it in place of opening the picker |
+| `/inject-media` | POST | A runner's own clip or recording for a call (test mode only): `{kind: camera\|microphone\|screen, path \| bytes (base64) \| clear: true}`. Video is Y4M 4:2:0, audio s16le mono 48 kHz (raw or WAV). Bytes are written into the test-media directory (desktop `CIRIS_TEST_MEDIA_DIR`, Android `<files dir>/test-media`, iOS `Documents/test-media`), at most 11 MB; larger files are put there and named by path. Answers once the file is read and checked; a refusal (400) names its reason (`truncated: …`, `wrong_rate: …`) |
 
 **Desktop-only endpoints:**
 

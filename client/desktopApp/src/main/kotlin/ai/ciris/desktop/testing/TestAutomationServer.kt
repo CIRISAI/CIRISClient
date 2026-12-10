@@ -800,6 +800,16 @@ class TestAutomationServer(
                     )
                 }
 
+                // A runner's own clip or recording for a call's camera, microphone or
+                // screen share (H22). The shared handler, as on Android and iOS: it reads
+                // and checks the file, and a refusal names its reason (400).
+                post("/inject-media") {
+                    val request = call.receive<ai.ciris.mobile.shared.testing.InjectMediaRequest>()
+                    val r = ai.ciris.mobile.shared.testing.TestAutomationHandler.handleInjectMedia(request)
+                    val resp = ActionResponse(success = r.success, element = r.element, action = r.action, text = r.text, error = r.error)
+                    call.respond(if (r.success) HttpStatusCode.OK else HttpStatusCode.BadRequest, resp)
+                }
+
                 // Clear all injected file attachments
                 post("/clear-attachments") {
                     // Trigger clear by injecting a sentinel (ViewModel checks for this)
