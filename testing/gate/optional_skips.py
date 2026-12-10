@@ -30,6 +30,15 @@ the board under its own verdict; counting its zero as debt paid would report
 a fixture failure twice and as the wrong thing. A flow absent from the run
 entirely (deleted) is STALE: its row must go.
 
+A FLOW THAT FAILED STOPPED EARLY. The runner ends a flow at its first failing
+step, so the steps after it were never asked, and their optional skips were
+never counted. A failed flow's count is therefore a floor: more than recorded
+is a RISE, as for any flow, but fewer is NOT debt paid down, and `--baseline`
+keeps that flow's recorded row rather than writing the partial count. Run
+48472153659: csd_005_people failed at its second step on three legs and was
+reported STALE on each (0 skipped, baseline 1) for the camera step it never
+reached, beside the failure that was the real news.
+
 A leg with no baseline row FAILS, naming the fix: the first run of a new leg
 is where its debt is written down, not where it is waived.
 """
@@ -47,6 +56,8 @@ BASELINE = REPO / "testing" / "flows" / "optional_skips_baseline.json"
 
 #: The flow verdicts under which a skip count means something (run_flows.PASS/FAIL).
 RAN = ("pass", "fail")
+#: The verdict under which the count is a floor: the flow stopped at its failing step.
+STOPPED = "fail"
 
 Counts = Dict[str, int]
 
@@ -63,6 +74,12 @@ def counts_for(flows: Iterable[Mapping]) -> Tuple[Counts, set]:
     return ran, present
 
 
+def stopped_early(flows: Iterable[Mapping]) -> set:
+    """The flows that failed, and so stopped before their last step: their skip
+    count is a floor, not a measurement (module docstring)."""
+    return {f["flow"] for f in flows if f.get("status") == STOPPED}
+
+
 def total(counts: Mapping[str, int]) -> int:
     return sum(counts.values())
 
@@ -75,15 +92,18 @@ def describe(counts: Mapping[str, int]) -> str:
 
 
 def judge(leg: str, now: Mapping[str, int], present: Iterable[str],
-          baseline: Mapping[str, Mapping[str, int]]) -> List[str]:
+          baseline: Mapping[str, Mapping[str, int]],
+          stopped: Iterable[str] = ()) -> List[str]:
     """Every way the run's counts disagree with the baseline, as sentences.
-    Empty means the ratchet holds."""
+    Empty means the ratchet holds. A flow in `stopped` failed before its last
+    step: it can RISE, but a fall is not judged."""
     problems: List[str] = []
     if leg not in baseline:
         return [f"no optional-skip baseline for leg {leg!r} — record one: "
                 f"python3 -m testing.gate.optional_skips <reports dir> --baseline"]
     base = baseline[leg]
     present = set(present)
+    stopped = set(stopped)
     for flow, n in sorted(now.items()):
         b = base.get(flow)
         if b is None:
@@ -93,7 +113,7 @@ def judge(leg: str, now: Mapping[str, int], present: Iterable[str],
         elif n > b:
             problems.append(f"RISE {flow}: {n} optional step(s) skipped, baseline {b} — a "
                             f"precondition that used to hold no longer does, hidden as optional")
-        elif n < b:
+        elif n < b and flow not in stopped:
             problems.append(f"STALE {flow}: {n} optional step(s) skipped, baseline {b} — debt "
                             f"paid down; re-record with --baseline")
     for flow, b in sorted(base.items()):
@@ -124,7 +144,7 @@ def verdict(leg: str, flows: Sequence[Mapping], baseline: Optional[Mapping] = No
     """(ok, detail) for a leg's board — the one call run_platform makes."""
     base = load_baseline() if baseline is None else baseline
     now, present = counts_for(flows)
-    problems = judge(leg, now, present, base)
+    problems = judge(leg, now, present, base, stopped_early(flows))
     recorded = base.get(leg, {})
     head = f"{describe(now)}; baseline {total(recorded)}"
     if problems:
@@ -165,7 +185,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.baseline:
         legs = dict(load_baseline(args.baseline_file))
         for leg, rep in reports.items():
-            now, _ = counts_for(rep.get("flows", []))
+            flows = rep.get("flows", [])
+            now, _ = counts_for(flows)
+            kept = legs.get(leg, {})
+            for flow in sorted(stopped_early(flows)):
+                # A failed flow's count is a floor: keep what was measured on a full run.
+                if flow in kept and now.get(flow, 0) < kept[flow]:
+                    print(f"  {leg:8s} {flow} failed before its last step: kept {kept[flow]}, "
+                          f"not the partial {now.get(flow, 0)}")
+                    now[flow] = kept[flow]
             legs[leg] = now
             print(f"  {leg:8s} {describe(now)}")
         write_baseline(legs, args.baseline_file)
