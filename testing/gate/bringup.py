@@ -472,9 +472,21 @@ def ios_simulator_plan(app_bundle: Path, bundle_id: str, udid: str = "booted") -
                 # The embedded Python reads the process environment, so the
                 # run kind crosses the same boundary the same way (#182).
                 f"SIMCTL_CHILD_{RUN_KIND_ENV_VAR}": forwarded_run_kind(),
+                # THE EMBEDDED NODE DIALS THE PRODUCTION CANONICALS (its log: `canonical_hints=2 ... bootstrap=2`;
+                # nothing here can pass it `--bootstrap none`), so every iOS leg is one more identity on the real
+                # network. It carries a stated end like every other CI node (node_env.py). CI identities with no
+                # end are what filled canonical-1 (CIRISEdge#1117, 2026-12-10).
+                **_ios_identity_ttl(),
             }),
         ],
     )
+
+
+def _ios_identity_ttl() -> dict:
+    """`SIMCTL_CHILD_CIRIS_NODE_IDENTITY_TTL_S` for the app's embedded node: the caller's value, else node_env's."""
+    from testing.gate import node_env  # noqa: PLC0415
+    ttl = os.environ.get(node_env.IDENTITY_TTL_ENV, "").strip() or node_env.IDENTITY_TTL_S
+    return {f"SIMCTL_CHILD_{node_env.IDENTITY_TTL_ENV}": ttl}
 
 
 def ios_teardown(bundle_id: str, udid: str = "booted") -> Plan:
