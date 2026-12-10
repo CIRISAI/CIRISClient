@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import time
 from importlib import metadata
@@ -139,6 +140,85 @@ def redact(value, secrets) -> object:
             return [hide(x) for x in v]
         return v
     return hide(value)
+
+
+#: A member whose NAME says it holds a secret (CIRISServer#977: a native report.json carried each node's bearer under
+#: `nodes.<n>.token`, and a by-value redactor that was never told the value let it through).
+SECRET_KEY_RE = re.compile(r"token|secret|passw(?:or)?d|authori[sz]ation|api[_-]?key|bearer|private[_-]?key|"
+                           r"cookie|credential", re.I)
+#: A secret written inside a longer string: `Bearer <t>`, `"access_token": "<t>"`, `api_key=<t>`.
+SECRET_TEXT_RES = (
+    re.compile(r"(?i)(\bbearer\s+)([A-Za-z0-9._~+/=-]{8,})"),
+    re.compile(r"(?i)((?:token|secret|password|api[_-]?key|authorization)[\"']?\s*[:=]\s*[\"']?)"
+               r"([^\s\"',}{]{8,})"),
+)
+
+
+def _secret_key(k, keys=()) -> bool:
+    return bool(SECRET_KEY_RE.search(str(k))) or str(k).lower() in keys
+
+
+def _hideable(v) -> bool:
+    """Under a secret-named key every value is hidden except a count or a flag (`tokens_used: 512`, `token_ok`)."""
+    return not (v is None or isinstance(v, (bool, int, float)))
+
+
+def secrets_by_key(value, keys=()) -> list:
+    """Every string held under a secret-named member, at any depth (so the same string elsewhere goes too)."""
+    out: list = []
+
+    def walk(v, under: bool):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, under or _secret_key(k, keys))
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x, under)
+        elif under and isinstance(v, str) and v:
+            out.append(v)
+    walk(value, False)
+    return out
+
+
+def scrub(value, secrets=(), keys=()) -> object:
+    """Redact BY KEY and BY VALUE. A member named like a token, secret, password, authorization or API key is
+    replaced whole (a dict or list under it too); every string found under such a member, and every given secret,
+    is then replaced wherever else it appears; and a bearer or `token: <t>` written inside a longer string is
+    replaced by pattern. Counts and flags under a secret-named key are kept. `keys` adds member names (a suite's
+    `redact:`) to the ones the pattern already knows."""
+    keys = tuple(str(k).lower() for k in keys)
+    found = tuple(dict.fromkeys([*secrets_by_key(value, keys), *(s for s in secrets if s)]))
+
+    def by_key(v):
+        if isinstance(v, dict):
+            return {k: (REDACTED if _secret_key(k, keys) and _hideable(x) and x != "" else by_key(x))
+                    for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [by_key(x) for x in v]
+        return v
+
+    def patterns(v):
+        if isinstance(v, str):
+            for rx in SECRET_TEXT_RES:
+                v = rx.sub(lambda m: m.group(1) + REDACTED, v)
+            return v
+        if isinstance(v, dict):
+            return {k: patterns(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [patterns(x) for x in v]
+        return v
+    return patterns(redact(by_key(value), found))
+
+
+def scrub_text(text: str, secrets=()) -> str:
+    """A log's text with the given secrets and any bearer-shaped value replaced."""
+    return scrub(text, secrets)  # type: ignore[return-value]
+
+
+def env_secrets(env) -> tuple:
+    """The values of the environment's secret-named variables (OPENROUTER_API_KEY, GH_TOKEN, ...): redacted by value
+    wherever a suite's report or a log repeats one."""
+    return tuple(v for k, v in (env or {}).items() if SECRET_KEY_RE.search(k) and isinstance(v, str) and len(v) >= 6)
 
 
 def secret_texts(texts: dict) -> tuple:

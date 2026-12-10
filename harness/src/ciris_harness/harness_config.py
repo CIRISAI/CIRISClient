@@ -56,6 +56,10 @@ ENGINE_MODULES = (
     "stills",             # stills at named moments, through the Screen seam, with a manifest beside the record
     "platform_leg",       # the platform port: one app up on one runner, in the engine's order and limits (H11)
     "fetch_retry",        # retry-on-fetch: a build retried only when it failed to fetch (packaging/gradle_retry.sh)
+    "suite",              # the suite port: a consumer's command run against the pinned components, its report ingested
+    "install",            # the resolved components installed on a runner (venvs), checked against the decision
+    "native",             # the native provider: ciris-server nodes on loopback from a topology; ports; the schedule
+    "roll",               # mode roll: the long jump (a from-version's home booted by the to-version)
 )
 #: The package the engine modules live in.
 ENGINE_PACKAGE = "ciris_harness"

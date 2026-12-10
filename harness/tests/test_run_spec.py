@@ -21,7 +21,7 @@ def test_a_spec_with_every_key_the_requirements_name_is_admitted():
                nodes={}, suites={}, faults={}, model={}, log_gate={}, budget={}, known_red="k.yaml",
                duration_minutes=20, schedule=[], repeat=2, content={}, media={}, pace={}, capture={}, ab={})
     assert rs.validate(doc) is doc
-    assert "suites" in rs.unused(doc) and "components" not in rs.unused(doc)
+    assert "faults" in rs.unused(doc) and "components" not in rs.unused(doc) and "suites" not in rs.unused(doc)
 
 
 def test_display_names_are_recorded_and_unimplemented_with_their_reason():

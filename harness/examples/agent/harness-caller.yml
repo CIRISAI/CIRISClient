@@ -1,11 +1,48 @@
-# CIRISAgent: .github/workflows/upgrade-longjump.yml (first), then cross-nat-pair.yml. `mode: roll` needs H5;
-# until then the mesh job reports `unimplemented` by name.
+# CIRISAgent: .github/workflows/upgrade-longjump.yml as a caller of the harness (spec: examples/agent/longjump.yaml).
+# The first agent workflow to go; cross-nat-pair.yml follows with the cross-runner dial (H10).
+#
+# The original, line by line, and what this caller does with it:
+#   workflow_dispatch fixture-artifact (required), fixture-run-id
+#                                    -> inputs `fixture` and `fixture_run_id`, forwarded as `target`
+#                                       (`<run id>/<name>`, or `<name>`); empty on a pull request, so the pick runs
+#   pull_request paths (6 entries)   -> the same list
+#   permissions contents read, actions read
+#                                    -> the same, on the job (the mesh job reads artifacts with the caller's token)
+#   env CIRIS_TRACE_RUN_KIND=qa      -> roll.to_boot.env
+#   timeout-minutes 25               -> the mesh job's 120
+#   setup-python 3.12, pip install -r requirements.txt
+#                                    -> the harness's setup-python 3.12, then roll.setup (before the clock)
+#   list the newest 100 artifacts as four pages of 25, each retried 5 times, failing loudly
+#                                    -> COVERED: roll.list_artifacts, the same pages and retries, an error by name
+#   pick_upgrade_fixture.py over the listing; none -> fail
+#                                    -> COVERED: roll.fixture.pick, the agent's own script; no name is an error
+#   gh run download [run id] -n NAME, else the artifact zip by id
+#                                    -> PARTLY: `gh run download [run id] -n NAME`; the zip-by-id fallback for an
+#                                       artifact whose run cannot be named is not ported
+#   record the owner BEFORE boot (--emit-baseline on the bundle root)
+#                                    -> COVERED, one step later: roll.prepare (the copy into data/) runs before
+#                                       roll.baseline; the baseline still reads the bundle root, and `cp -n` leaves
+#                                       the originals as they were
+#   python main.py --adapter api --mock-llm --port 8080 with CIRIS_HOME; healthy within 120 s, else FAILURE MODE 1
+#                                    -> COVERED: roll.to_boot, on a port from the harness's plan instead of 8080;
+#                                       never ready in 120 s is a fail naming it
+#   check_longjump_state.py --home <fixture>/data --baseline
+#                                    -> COVERED: roll.check, the oracle
+#   surface ERROR/CRITICAL lines of boot.log; upload boot.log and the fixture's logs/, 14 days
+#                                    -> the boot log's last 40 lines in the record and the log, REDACTED, beside it;
+#                                       the fixture's own logs/ directory is not uploaded
+#   (nothing)                        -> a merged run record and a verdict output
 name: upgrade-longjump
 on:
   workflow_dispatch:
     inputs:
-      fixture: {type: string, required: true, description: "<run id>/<artifact> or <url>#sha256=<hex>"}
-  pull_request: {paths: ["ciris_engine/logic/persistence/**", "ciris_engine/logic/runtime/**", "requirements.txt"]}
+      fixture:        {type: string, default: "", description: "upgrade-fixture-* artifact name (blank: the oldest that qualifies)"}
+      fixture_run_id: {type: string, default: "", description: "Run ID that produced it (blank = search recent runs)"}
+  pull_request:
+    paths: ["ciris_engine/logic/persistence/**", "ciris_engine/logic/runtime/**",
+            "ciris_engine/logic/services/infrastructure/authentication/**",
+            "ciris_engine/logic/adapters/api/routes/setup/**", "requirements.txt",
+            ".github/workflows/upgrade-longjump.yml"]
 jobs:
   longjump:
     uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
@@ -13,5 +50,5 @@ jobs:
     with:
       spec: tools/qa_runner/harness_runs/longjump.yaml
       mode: roll
-      agent: build:${{ github.sha }}
-      record: ${{ inputs.fixture }}
+      target: ${{ inputs.fixture_run_id && format('{0}/{1}', inputs.fixture_run_id, inputs.fixture) || inputs.fixture }}
+      agent: none
