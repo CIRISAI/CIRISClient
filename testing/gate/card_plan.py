@@ -114,6 +114,11 @@ class CardGraph:
         self._guards: dict = {}
         self.handoff_src = extra.get("hands_off_when")
         self.handoff = self.guard(self.handoff_src, "hands_off_when") if self.handoff_src else None
+        #: card -> (guard source, guard): a card drawn INSIDE this one while the guard holds (CSD-083's step 1 draws the
+        #: add-device section, CSD-093). Not a hand-off: the run drives the section there and comes back to this card
+        #: in the state it left, and the section's own leaving acts are this card's controls.
+        self.embeds: dict[str, tuple[str, Callable]] = {
+            str(c): (str(src), self.guard(str(src), f"embeds {c}")) for c, src in (extra.get("embeds") or {}).items()}
         self._instant = {iid for iid, i in self.by_id.items() if i["primitive"] in ("Action", "ConfirmSheet")
                          and any(e.get("issue") in m.writes and e["issue"] not in m.flights
                                  for e in m._walk((i.get("effect") or []) + (i.get("confirm") or [])))}
@@ -300,6 +305,9 @@ class Destination:
     ends_src: str
     holds: list[dict]
     unreadable: list[str]
+    #: {card, until, answers}: the card the origin embeds, driven on the way to `until` (a guard over that card)
+    #: before the origin goes on; None for a destination with no section
+    section: dict | None = None
 
 
 @dataclass
@@ -332,8 +340,15 @@ def load_overlay(path: Path = OVERLAY) -> Overlay:
         origins = {}
         for card, ctxs in body["from"].items():
             origins[card] = [dict(c or {}) for c in (ctxs if isinstance(ctxs, list) else [ctxs])]
+        section = None
+        if body.get("section") is not None:
+            sec = body["section"]
+            if not isinstance(sec, dict) or not sec.get("card") or not sec.get("until"):
+                raise PlanError(f"overlay: destination `{name}` `section:` is {{card, until, answers?}}")
+            section = {"card": str(sec["card"]), "until": str(sec["until"]), "answers": dict(sec.get("answers") or {})}
         dests[name] = Destination(name, str(body.get("says") or ""), origins, dict(body.get("answers") or {}),
-                           str(body["ends"]), list(body.get("holds") or []), [str(u) for u in body.get("unreadable") or []])
+                           str(body["ends"]), list(body.get("holds") or []), [str(u) for u in body.get("unreadable") or []],
+                           section)
     chain = None
     for card, extra in (doc.get("cards") or {}).items():
         if (extra or {}).get("hands_off_when"):
@@ -622,6 +637,9 @@ class Trace:
     finals: dict[str, dict]       # card -> its values in the state the trace ends in
     handed: dict = field(default_factory=dict)
     unarmable: list[str] = field(default_factory=list)
+    #: name -> the index in `steps` where a part of the trace ends (`section`: the first step after the embedded
+    #: card's part); a dial splits a device's trace there
+    marks: dict = field(default_factory=dict)
 
     def lines(self, texts: dict | None = None) -> list[str]:
         return [s.line(texts) for s in self.steps]
@@ -629,7 +647,7 @@ class Trace:
     def as_dict(self) -> dict:
         from dataclasses import asdict  # noqa: PLC0415
         return {"exit": self.exit, "cards": self.cards, "contexts": self.contexts, "answers": self.answers,
-                "text_keys": self.text_keys, "handed": self.handed, "unarmable": self.unarmable,
+                "text_keys": self.text_keys, "handed": self.handed, "unarmable": self.unarmable, "marks": self.marks,
                 "finals": self.finals, "steps": [asdict(s) for s in self.steps]}
 
 
@@ -732,9 +750,12 @@ def mark_settle(steps: list[Step]) -> None:
 # ─── the planner ─────────────────────────────────────────────────────────────
 
 def plan(j: Journey, exit_name: str, answers: dict | None = None, texts: dict | None = None,
-         origin: str | None = None, context: dict | None = None) -> Trace:
-    """The trace to `exit_name`: the wizard to its hand-off, then the chain to the exit's end, every node answer the
-    happy one unless `answers` names another. Deterministic: the same arguments give the same trace."""
+         origin: str | None = None, context: dict | None = None, section_answers: dict | None = None,
+         real: bool = False) -> Trace:
+    """The trace to `exit_name`: the wizard to its hand-off (driving the section it embeds, when the exit names one,
+    where the wizard draws it), then the chain to the exit's end, every node answer the happy one unless `answers`
+    (or `section_answers`, for the section's card) names another. `real`: another device answers for real, so no
+    answer is armed. Deterministic: the same arguments give the same trace."""
     ov = j.ov
     if exit_name not in ov.destinations:
         raise PlanError(f"no exit `{exit_name}`; the overlay names {sorted(ov.destinations)}")
@@ -747,11 +768,41 @@ def plan(j: Journey, exit_name: str, answers: dict | None = None, texts: dict | 
     if ctx not in ctxs:
         raise PlanError(f"exit `{exit_name}` from {origin} runs in {ctxs}, not {ctx}")
     want_all = {**ex.answers, **(answers or {})}
-    return _plan_from(j, exit_name, origin, ctx, want_all, texts or {}, ex.ends_src)
+    section = None
+    if ex.section is not None:
+        section = {**ex.section, "answers": {**ex.section["answers"], **(section_answers or {})}}
+    elif section_answers:
+        raise PlanError(f"exit `{exit_name}` names no section, and the run gives section answers")
+    return _plan_from(j, exit_name, origin, ctx, want_all, texts or {}, ex.ends_src, section, real)
+
+
+def section_reach(j: Journey, wg: CardGraph, start: tuple, w_wants: Wants, section: dict,
+                  wants_by_card: dict | None = None) -> tuple[list[Hop], list[Hop]]:
+    """The wizard to the state that draws the section, and the section's card from its start to its `until`. The
+    wizard goes on from the first of these where it was: nothing in the section changes the wizard's state."""
+    sc = section["card"]
+    if sc not in wg.embeds:
+        raise PlanError(f"overlay: the section is {sc}, and {wg.id} embeds {sorted(wg.embeds) or 'no card'} (`embeds:`)")
+    src, at_section = wg.embeds[sc]
+    w1 = search(wg, [start], Wants(defaults=w_wants.defaults, seqs=w_wants.seqs, carries=w_wants.carries),
+                goal_state=at_section)
+    if w1 is None:
+        raise PlanError(f"{wg.id}: no path to the state that draws {sc} ({src})")
+    sg = j.graph(sc)
+    s_wants, rest = split_wants(sg, section["answers"], j.ov.node_default(sc))
+    if rest:
+        raise PlanError(f"{sc}: the section's answers name {sorted(rest)}, which {sc} does not declare")
+    if wants_by_card is not None:
+        wants_by_card[sc] = s_wants
+    until = sg.guard(section["until"], "section until")
+    sh = search(sg, [sg.start({})], s_wants, goal_state=until)
+    if sh is None:
+        raise PlanError(f"{sc}: no path to the section's end ({section['until']}) with {section['answers'] or 'no answers'}")
+    return w1, sh
 
 
 def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_all: dict, texts: dict,
-               ends_src: str) -> Trace:
+               ends_src: str, section: dict | None = None, real: bool = False) -> Trace:
     wg = j.graph(origin)
     ho = j.handoff(origin)
     wants_by_card: dict[str, Wants] = {}
@@ -760,6 +811,8 @@ def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_a
     wants_by_card[origin] = w_wants
     start = wg.start(ctx)
     if ho is None:
+        if section is not None:
+            raise PlanError(f"{origin}: a section is driven inside a wizard that hands off; {origin} hands off nothing")
         ends = wg.guard(ends_src, f"exit {exit_name} ends")
         unknown = rest
         if unknown:
@@ -781,10 +834,16 @@ def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_a
         wants_by_card[chain_id] = c_wants
         if wg.handoff is None:
             raise PlanError(f"overlay: {origin} hands off to {chain_id} and the overlay gives no `hands_off_when`")
-        whops = search(wg, [start], w_wants, goal_state=wg.handoff)
+        w0: list[Hop] = []
+        shops: list[Hop] = []
+        w_from = start
+        if section is not None:
+            w0, shops = section_reach(j, wg, start, w_wants, section, wants_by_card)
+            w_from = w0[-1].after if w0 else start
+        whops = search(wg, [w_from], w_wants, goal_state=wg.handoff)
         if whops is None:
             raise PlanError(f"{origin}: no path to its hand-off ({wg.handoff_src}) with {w_wants.locals or 'no answers'}")
-        at = whops[-1].after if whops else start
+        at = whops[-1].after if whops else w_from
         handed = {p: at[wg.ex.ix[p]] for p in passes}
         cctx = j.chain_context(origin, ctx)
         contexts[chain_id] = cctx
@@ -795,7 +854,13 @@ def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_a
             raise PlanError(f"{chain_id}: no path from the hand-off ({', '.join(f'{k}={v}' for k, v in handed.items())}) "
                             f"to exit `{exit_name}` ({ends_src}) with {rest or 'no answers'} and every other node answer "
                             "the happy one")
-        wsteps, unarm1 = steps_of(j, whops, wants_by_card)
+        marks: dict = {}
+        pre, unarm0 = steps_of(j, w0 + shops, wants_by_card, real=real) if section is not None else ([], [])
+        if section is not None:
+            marks["section"] = len(pre)
+        wsteps, unarm1 = steps_of(j, whops, wants_by_card, start_n=len(pre) + 1, real=real)
+        unarm1 = unarm0 + unarm1
+        wsteps = pre + wsteps
         hand = Step(len(wsteps) + 1, chain_id, "handoff",
                     f"{origin} hands {', '.join(f'{k}={v}' for k, v in handed.items())} to {chain_id} "
                     f"({', '.join(f'{k}={v}' for k, v in cctx.items())})")
@@ -803,11 +868,18 @@ def _plan_from(j: Journey, exit_name: str | None, origin: str, ctx: dict, want_a
         hand.appear = {i: cg.tags_of(i) for i in sorted(cpresent) if cg.by_id[i]["primitive"] != "Action"}
         hand.drawn = dict(hand.appear)
         hand.states = {i: {"state": st, "tags": cg.tags_of(i, state=st)} for i, st in cg.states(cstart).items()}
-        csteps, unarm2 = steps_of(j, chops, wants_by_card, start_n=len(wsteps) + 2)
+        csteps, unarm2 = steps_of(j, chops, wants_by_card, start_n=len(wsteps) + 2, real=real)
         mark_settle(wsteps + [hand] + csteps)
-        trace = Trace(exit_name, [origin, chain_id], contexts, want_all, [], wsteps + [hand] + csteps,
-                      {origin: wg.values(at), chain_id: wg and cg.values(chops[-1].after)},
-                      handed=handed, unarmable=unarm1 + unarm2)
+        finals = {origin: wg.values(at)}
+        cards = [origin]
+        if section is not None:
+            sg = j.graph(section["card"])
+            finals[sg.id] = sg.values(shops[-1].after if shops else sg.start({}))
+            cards.append(sg.id)
+            contexts[sg.id] = {}
+        finals[chain_id] = cg.values(chops[-1].after)   # the chain last: the destination's holds read it
+        trace = Trace(exit_name, cards + [chain_id], contexts, want_all, [], wsteps + [hand] + csteps,
+                      finals, handed=handed, unarmable=unarm1 + unarm2, marks=marks)
     keys = sorted({s.text_key for s in trace.steps if s.text_key})
     trace.text_keys = keys
     # "Type it again" (CSD-083 `confirm`) is the password typed a second time: given the password, it is given.
@@ -1001,6 +1073,18 @@ def check_exits(j: Journey) -> ExitReport:
 
         r = explore(g, starts, visit)
         explored.append(f"{where}: {r.states} states, {r.edges} edges")
+    for d in ov.destinations.values():
+        if d.section is None:
+            continue
+        # A section is driven inside its wizard on the way to the destination: the wizard draws it, and the section
+        # reaches its `until` with the answers the destination gives it.
+        for origin, ctxs in d.origins.items():
+            for c in ctxs:
+                wg = j.graph(origin)
+                try:
+                    section_reach(j, wg, wg.start(c), split_wants(wg, {}, ov.node_default(origin))[0], d.section)
+                except PlanError as e:
+                    problems.append(f"destination `{d.name}` from {origin} {c}: its section is not reached: {e}")
     for d in ov.destinations.values():
         for origin, ctxs in d.origins.items():
             for c in ctxs:

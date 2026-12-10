@@ -515,8 +515,10 @@ minutes, with the line working. The model has no timer: it has the refusal when 
 * `PRIVACY` is listed whenever the answers are not a minor's; the code lists it only when there is
   something to send or keep (the node's options, rough location, a device name).
 * The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
-* The add-a-device path's request, its match code and its seat are CSD-093's; here the join is one
-  write with one outcome, and its owner session is the `session` item.
+* The add-a-device path's request and its match code are CSD-093's, drawn in step 1's section, where
+  the request is normally sent; here the join is one write with one outcome (it sends the request only
+  if none is live, then waits for the seat), and its owner session is the `session` item. A request
+  first sent here draws no match code (CSD-093 gap `no-code-when-sent-at-apply`).
 * Under 18 the agent's setup is still sent and answers that it needs a steward
   (`completion.kind = needs_steward`); nothing else is sent.
 

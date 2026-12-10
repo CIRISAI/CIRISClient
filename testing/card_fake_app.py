@@ -6,7 +6,9 @@ automation routes the driver uses (`/health`, `/screen`, `/state`, `/tree`, `/el
 and `/navigate` for the tests' navigation). `/tree` draws the derived tag of every instance the card says is
 present (a StateBlock's root carries its state as text, and its state's slot tag is drawn too), after letting the
 app do what it does by itself (the card's `auto` acts, a poll) and the node answer (an `oracle` picks the branch).
-A card's hand-off (`hands_off_when`) switches the fake to the chain with the handed values, as the app does.
+A card's hand-off (`hands_off_when`) switches the fake to the chain with the handed values, as the app does. A card
+the open card EMBEDS (`embeds:`, CSD-083's step 1 drawing CSD-093's add-device section) is drawn beside it while the
+open card's guard holds, with its own state, kept across leaving and coming back; a tag both draw is the open card's.
 
 Planted defects are arguments: `hide` (tags never drawn), `texts` (what a FieldRow says), and the oracle (what the
 node answers). Nothing here is used outside `testing/`.
@@ -63,34 +65,64 @@ class FakeApp:
         self.g = self.j.graph(card)
         self.s = self.g.start(ctx)
         self.ctx = ctx
+        self.inner: dict[str, tuple] = {}       # embedded card -> its state, from the first time it is drawn
+
+    def _embedded(self) -> list[tuple[cp.CardGraph, tuple]]:
+        """The cards drawn inside the open one in its state, each with its state (started the first time)."""
+        out = []
+        for card, (_, holds) in self.g.embeds.items():
+            if holds(self.s):
+                ig = self.j.graph(card)
+                if card not in self.inner:
+                    self.inner[card] = ig.start({})
+                out.append((ig, self.inner[card]))
+        return out
+
+    def _set(self, g: cp.CardGraph, s: tuple) -> None:
+        if g is self.g:
+            self.s = s
+        else:
+            self.inner[g.id] = s
+
+    def _cards(self) -> list[tuple[cp.CardGraph, tuple]]:
+        return [(self.g, self.s)] + self._embedded()
 
     # ── the app acting by itself ─────────────────────────────────────────────
 
     def tick(self, rounds: int = 30) -> None:
         with self.lock:
             for _ in range(rounds):
-                es = self.g.edges(self.s)
-                auto = [e for e in es if e.kind == "auto" and not e.leaves and e.target != self.s]
-                if auto:
-                    pick = [e for e in auto if not e.instant] or [self.oracle(self, self.g, self.s, auto) or auto[0]]
-                    self.s = pick[0].target
-                    continue
-                answers = [e for e in es if e.kind == "answer"]
-                if answers:
-                    e = self.oracle(self, self.g, self.s, answers)
-                    if e is not None:
-                        self.s = e.target
-                        continue
-                if self._handoff():
-                    continue
-                polls = [e for e in es if e.kind == "poll" and not e.instant]
-                # the app keeps a sheet open across its poll (CSD-094 gap poll-keeps-answer); the model would close it
-                if polls and self.polled < 1 and self.s[self.g.ex.sheet_i] == "none":
-                    self.polled += 1
-                    self.s = polls[0].target
+                if self._step_one():
                     continue
                 break
             self.polled = 0
+
+    def _step_one(self) -> bool:
+        """One thing the app does by itself (an auto act, a node answer, a hand-off, a poll), on the open card or a
+        card it embeds. False when there is nothing left to do."""
+        for g, s in self._cards():
+            es = g.edges(s)
+            auto = [e for e in es if e.kind == "auto" and not e.leaves and e.target != s]
+            if auto:
+                pick = [e for e in auto if not e.instant] or [self.oracle(self, g, s, auto) or auto[0]]
+                self._set(g, pick[0].target)
+                return True
+            answers = [e for e in es if e.kind == "answer"]
+            if answers:
+                e = self.oracle(self, g, s, answers)
+                if e is not None:
+                    self._set(g, e.target)
+                    return True
+        if self._handoff():
+            return True
+        es = self.g.edges(self.s)
+        polls = [e for e in es if e.kind == "poll" and not e.instant]
+        # the app keeps a sheet open across its poll (CSD-094 gap poll-keeps-answer); the model would close it
+        if polls and self.polled < 1 and self.s[self.g.ex.sheet_i] == "none":
+            self.polled += 1
+            self.s = polls[0].target
+            return True
+        return False
 
     def _handoff(self) -> bool:
         g = self.g
@@ -108,37 +140,50 @@ class FakeApp:
     def elements(self) -> list[dict]:
         self.tick()
         with self.lock:
-            g, s = self.g, self.s
-            out = []
-            states = g.states(s)
-            for iid in sorted(g.present(s)):
-                inst = g.by_id[iid]
-                prim = inst["primitive"]
-                if prim == "Action" and (iid in g.auto or iid in g.poll):
-                    continue
-                if prim == "Action" and not g.m.fn(inst["_enabled"])(s):
-                    continue
-                key = f".{KEY}" if inst.get("per") else ""
-                if prim == "Choice":
-                    tags = [(t, "") for t in g.tags_of(iid)]
-                elif prim == "StateBlock":
-                    root = g.tags_of(iid)[0]
-                    st = states.get(iid, "")
-                    tags = [(root, st), (g.tags_of(iid, state=st)[0], st)]
-                elif prim == "ConfirmSheet":
-                    tags = [(t, "") for t in dict(g.m.tags(inst)).values()]
-                else:
-                    tags = [(g.tags_of(iid)[0].split(".<")[0] + key, self.texts.get(iid, self.values.get(iid, iid)))]
-                for t, text in tags:
-                    if t not in self.hide:
-                        out.append({"testTag": t, "x": 0, "y": 0, "width": 10, "height": 10, "text": text,
-                                    "canClick": prim in ("Action", "Choice", "ConfirmSheet"), "canInput": prim == "Field",
-                                    "inputValue": self.values.get(iid) if prim == "Field" else None})
+            out: list[dict] = []
+            for g, s in self._cards():
+                seen = {e["testTag"] for e in out}
+                out += [e for e in self._elements_of(g, s) if e["testTag"] not in seen]
             return out
 
+    def _elements_of(self, g: cp.CardGraph, s: tuple) -> list[dict]:
+        out = []
+        states = g.states(s)
+        for iid in sorted(g.present(s)):
+            inst = g.by_id[iid]
+            prim = inst["primitive"]
+            if prim == "Action" and (iid in g.auto or iid in g.poll):
+                continue
+            if prim == "Action" and not g.m.fn(inst["_enabled"])(s):
+                continue
+            key = f".{KEY}" if inst.get("per") else ""
+            if prim == "Choice":
+                tags = [(t, "") for t in g.tags_of(iid)]
+            elif prim == "StateBlock":
+                root = g.tags_of(iid)[0]
+                st = states.get(iid, "")
+                tags = [(root, st), (g.tags_of(iid, state=st)[0], st)]
+            elif prim == "ConfirmSheet":
+                tags = [(t, "") for t in dict(g.m.tags(inst)).values()]
+            else:
+                tags = [(g.tags_of(iid)[0].split(".<")[0] + key, self.texts.get(iid, self.values.get(iid, iid)))]
+            for t, text in tags:
+                if t not in self.hide:
+                    out.append({"testTag": t, "x": 0, "y": 0, "width": 10, "height": 10, "text": text,
+                                "canClick": prim in ("Action", "Choice", "ConfirmSheet"), "canInput": prim == "Field",
+                                "inputValue": self.values.get(iid) if prim == "Field" else None})
+        return out
+
     def _find(self, tag: str):
-        g = self.g
-        for iid in g.present(self.s):
+        """(card, state, instance, option) of the instance drawn by `tag`: the open card first, then what it embeds."""
+        for g, s in self._cards():
+            iid, v = self._find_in(g, s, tag)
+            if iid is not None:
+                return g, s, iid, v
+        return None, None, None, None
+
+    def _find_in(self, g: cp.CardGraph, s: tuple, tag: str):
+        for iid in g.present(s):
             inst = g.by_id[iid]
             if inst["primitive"] == "Choice":
                 for v in g.m.domain[inst["var"]]:
@@ -154,17 +199,22 @@ class FakeApp:
     def click(self, tag: str) -> tuple[int, dict]:
         self.tick()
         with self.lock:
-            iid, val = self._find(tag)
+            g, s, iid, val = self._find(tag)
             if iid is None:
                 return 404, {"success": False, "error": f"no element {tag}"}
-            prim = self.g.by_id[iid]["primitive"]
-            es = self.g.edges(self.s)
+            prim = g.by_id[iid]["primitive"]
+            es = g.edges(s)
             if prim == "Choice":
                 cand = [e for e in es if e.kind == "pick" and e.inst == iid and e.value == val]
             elif prim == "ConfirmSheet":
                 cand = [e for e in es if e.kind == val and e.inst == iid]
             else:
-                cand = [e for e in es if e.kind == "press" and e.inst == iid]
+                # One control can be several acts of the card (CSD-083's Next: it moves on, or it marks what is
+                # missing). Take every act the tag draws, in the card's order, as the planner does; which instance
+                # `_find` met first is a set's order and must not decide.
+                same = {i for i in g.present(s) if g.by_id[i]["primitive"] == "Action"
+                        and dr.match_tag(g.tags_of(i), {tag: ""})}
+                cand = [e for e in es if e.kind == "press" and e.inst in same]
             if not cand and prim == "Choice":
                 return 200, {"success": True, "action": "click"}     # picking what is picked changes nothing
             if not cand:
@@ -174,8 +224,8 @@ class FakeApp:
                     return 409, {"success": False, "error": f"{tag} opened the platform picker and nothing was picked"}
                 self.added.append(self.armed["filename"])
                 self.armed = None
-            e = cand[0] if len(cand) == 1 else (self.oracle(self, self.g, self.s, cand) or cand[0])
-            self.s = e.target
+            e = cand[0] if len(cand) == 1 else (self.oracle(self, g, s, cand) or cand[0])
+            self._set(g, e.target)
             return 200, {"success": True, "action": "click"}
 
     def _file_acts(self) -> set[str]:
@@ -198,13 +248,13 @@ class FakeApp:
     def input(self, tag: str, text: str) -> tuple[int, dict]:
         self.tick()
         with self.lock:
-            iid, _ = self._find(tag)
+            g, s, iid, _ = self._find(tag)
             if iid is None:
                 return 404, {"success": False, "error": f"no element {tag}"}
-            es = [e for e in self.g.edges(self.s) if e.kind == "edit" and e.inst == iid
+            es = [e for e in g.edges(s) if e.kind == "edit" and e.inst == iid
                   and e.value == ("filled" if text else "blank")]
             if es:
-                self.s = es[0].target
+                self._set(g, es[0].target)
             self.values[iid] = text
             if self.on_input:
                 self.on_input(self, iid, text)

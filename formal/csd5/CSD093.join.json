@@ -5,29 +5,11 @@
   "format": 1
  },
  "card": "CSD-093",
- "surface": "add_this_device",
+ "surface": "add_device",
  "registry_draft": 5,
- "distinct_states": 119000,
+ "distinct_states": 5848,
  "context": [],
  "locals": {
-  "path": {
-   "type": "enum",
-   "values": [
-    "unset",
-    "new",
-    "existing"
-   ],
-   "lives_while": null
-  },
-  "step": {
-   "type": "enum",
-   "values": [
-    "you",
-    "last",
-    "complete"
-   ],
-   "lives_while": null
-  },
   "contact": {
    "type": "text",
    "lives_while": null
@@ -62,21 +44,7 @@
     "none",
     "answered",
     "refused",
-    "failed",
     "unsure"
-   ],
-   "lives_while": null
-  },
-  "signed_in": {
-   "type": "bool",
-   "lives_while": null
-  },
-  "collect_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "refused",
-    "failed"
    ],
    "lives_while": null
   }
@@ -120,15 +88,6 @@
       "owned_by_another",
       "refused"
      ]
-    },
-    "session": {
-     "type": "enum",
-     "values": [
-      "none",
-      "waiting",
-      "collected",
-      "unavailable"
-     ]
     }
    },
    "where": [
@@ -136,29 +95,27 @@
     "join.phase != dialling or not join.code",
     "join.kind != joined or join.person",
     "join.node = none or (join.kind = joined and join.phase in [joined, failed])",
-    "join.phase != joined or join.node != none",
-    "join.session = none or (join.kind = joined and join.phase = joined)",
-    "(join.session != waiting and join.session != collected) or join.node = bound or join.node = already_owned",
-    "join.session != unavailable or join.node != none"
-   ]
+    "join.phase != joined or join.node != none"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/add-device"
+   }
   }
  },
  "previews": {},
  "defs": {
   "joined": "join = ok and join.kind = joined",
   "live": "joined and join.phase in [dialling, waiting, approved, joined]",
-  "unsure_now": "path = existing and step in [last, complete] and unsure and not joined and not (join = ok and join.kind = resting and sent)",
+  "interrupted": "join = ok and join.kind = resting and sent",
+  "unsure_now": "unsure and not joined and not interrupted",
   "locked": "(live and result = none) or send = pending or (join = pending and sent) or unsure_now",
   "over": "joined and join.phase in [denied, expired, failed]",
-  "interrupted": "join = ok and join.kind = resting and sent",
-  "form": "path = existing",
-  "editable": "form and not locked",
-  "complete": "form and step = complete",
-  "last": "form and step in [last, complete]",
-  "shown": "last and result = none",
-  "can_ask": "last and not locked and join != pending and (result != none or (not over and not interrupted))",
-  "cancellable": "unsure_now or shown and joined and join.phase in [dialling, waiting]",
-  "shows_code": "shown and joined and join.code and join.phase = waiting"
+  "editable": "not locked",
+  "shown": "result = none",
+  "can_send": "not locked and join != pending and (result = refused or (not over and not interrupted and not live))",
+  "cancellable": "unsure_now or (shown and joined and join.phase in [dialling, waiting])",
+  "shows_code": "shown and joined and join.code and join.phase in [waiting, approved]"
  },
  "writes": {
   "send": {
@@ -179,11 +136,11 @@
      "id": "send",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_this_device_send"
+      "root": "btn_add_device_send"
      },
      "shows": [],
      "sent_from": "action",
-     "present": "can_ask",
+     "present": "can_send",
      "enabled": null,
      "per": null
     },
@@ -191,7 +148,7 @@
      "id": "new_request",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_this_device_new_request"
+      "root": "btn_add_device_new_request"
      },
      "shows": [],
      "sent_from": "action",
@@ -200,6 +157,10 @@
      "per": null
     }
    ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/add-device"
+   },
    "in_flight": true
   },
   "cancel_join": {
@@ -217,71 +178,30 @@
      "id": "cancel",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_this_device_cancel"
+      "root": "btn_add_device_cancel"
      },
      "shows": [],
      "sent_from": "action",
      "present": "cancellable",
-     "enabled": null,
+     "enabled": "cancel_line != unsure",
      "per": null
     }
-   ]
-  },
-  "collect_session": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "collect",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_add_this_device_collect"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "shown and joined and join.session = waiting and not signed_in",
-     "enabled": null,
-     "per": null
-    }
-   ]
+   ],
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/setup/add-device"
+   }
   }
  },
  "drawn": [
-  {
-   "id": "path",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_add_this_device_path"
-   }
-  },
-  {
-   "id": "locked_note",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "locked",
-   "tags": {
-    "root": "txt_add_this_device_locked_note"
-   }
-  },
   {
    "id": "card",
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "form",
+   "present": null,
    "tags": {
-    "root": "card_add_this_device_card"
+    "root": "card_add_device_card"
    }
   },
   {
@@ -291,9 +211,9 @@
     "local": "name"
    },
    "per": null,
-   "present": "form",
+   "present": null,
    "tags": {
-    "root": "input_add_this_device_name"
+    "root": "input_add_device_name"
    }
   },
   {
@@ -303,9 +223,9 @@
     "local": "contact"
    },
    "per": null,
-   "present": "form",
+   "present": null,
    "tags": {
-    "root": "input_add_this_device_contact"
+    "root": "input_add_device_contact"
    }
   },
   {
@@ -313,9 +233,9 @@
    "primitive": "QrCode",
    "bound_to": null,
    "per": null,
-   "present": "form and editable",
+   "present": "editable",
    "tags": {
-    "root": "scan_add_this_device_code"
+    "root": "scan_add_device_code"
    }
   },
   {
@@ -323,49 +243,9 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "form and editable and paste_tried and contact = blank",
+   "present": "editable and paste_tried and contact = blank",
    "tags": {
-    "root": "txt_add_this_device_paste_empty"
-   }
-  },
-  {
-   "id": "send_last",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "form and step = you",
-   "tags": {
-    "root": "txt_add_this_device_send_last"
-   }
-  },
-  {
-   "id": "unsure_line",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "unsure_now",
-   "tags": {
-    "root": "txt_add_this_device_unsure_line"
-   }
-  },
-  {
-   "id": "cancel_unsure",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "last and cancel_line = unsure and join != ok",
-   "tags": {
-    "root": "txt_add_this_device_cancel_unsure"
-   }
-  },
-  {
-   "id": "cancel_still_live",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "last and cancel_line = unsure and live",
-   "tags": {
-    "root": "txt_add_this_device_cancel_still_live"
+    "root": "txt_add_device_paste_empty"
    }
   },
   {
@@ -375,9 +255,9 @@
     "read": "send"
    },
    "per": null,
-   "present": "last and send = pending",
+   "present": "send = pending",
    "tags": {
-    "root": "txt_add_this_device_asking"
+    "root": "txt_add_device_asking"
    }
   },
   {
@@ -385,9 +265,19 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "last and result = refused",
+   "present": "result = refused",
    "tags": {
-    "root": "txt_add_this_device_refusal"
+    "root": "txt_add_device_refusal"
+   }
+  },
+  {
+   "id": "unsure_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown and unsure_now",
+   "tags": {
+    "root": "txt_add_device_unsure_line"
    }
   },
   {
@@ -399,17 +289,7 @@
    "per": null,
    "present": "shown and (joined or interrupted)",
    "tags": {
-    "root": "txt_add_this_device_status"
-   }
-  },
-  {
-   "id": "complete_waiting",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": "complete and shown and joined",
-   "tags": {
-    "root": "card_add_this_device_complete_waiting"
+    "root": "txt_add_device_status"
    }
   },
   {
@@ -421,7 +301,7 @@
    "per": null,
    "present": "shows_code",
    "tags": {
-    "root": "code_add_this_device_match"
+    "root": "code_add_device_match"
    }
   },
   {
@@ -433,7 +313,7 @@
    "per": null,
    "present": "shows_code",
    "tags": {
-    "root": "txt_add_this_device_match_words"
+    "root": "txt_add_device_match_words"
    }
   },
   {
@@ -443,9 +323,9 @@
     "read": "join"
    },
    "per": null,
-   "present": "shown and joined and join.person and join.phase in [dialling, waiting, approved, joined]",
+   "present": "shown and live and join.person",
    "tags": {
-    "root": "txt_add_this_device_owner"
+    "root": "txt_add_device_owner"
    }
   },
   {
@@ -455,9 +335,9 @@
     "read": "join"
    },
    "per": null,
-   "present": "shown and joined and join.phase = joined and join.node != none",
+   "present": "shown and joined and join.phase = joined and join.node in [owned_by_another, refused]",
    "tags": {
-    "root": "txt_add_this_device_node_owner"
+    "root": "txt_add_device_node_owner"
    }
   },
   {
@@ -467,41 +347,29 @@
     "read": "join"
    },
    "per": null,
-   "present": "shown and joined and join.phase in [denied, expired, failed]",
+   "present": "shown and over",
    "tags": {
-    "root": "txt_add_this_device_failure"
+    "root": "txt_add_device_failure"
    }
   },
   {
-   "id": "signed_in",
+   "id": "cancel_unsure",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "last and signed_in",
+   "present": "cancel_line = unsure and join != ok",
    "tags": {
-    "root": "txt_add_this_device_signed_in"
+    "root": "txt_add_device_cancel_unsure"
    }
   },
   {
-   "id": "session_unavailable",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "join"
-   },
-   "per": null,
-   "present": "shown and joined and join.phase = joined and join.session = unavailable",
-   "tags": {
-    "root": "txt_add_this_device_session_unavailable"
-   }
-  },
-  {
-   "id": "collect_refusal",
+   "id": "cancel_still_live",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "last and collect_result != none",
+   "present": "cancel_line = unsure and live",
    "tags": {
-    "root": "txt_add_this_device_collect_refusal"
+    "root": "txt_add_device_cancel_still_live"
    }
   },
   {
@@ -509,9 +377,9 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "last and cancel_line != none",
+   "present": "cancel_line in [answered, refused]",
    "tags": {
-    "root": "txt_add_this_device_cancel_line"
+    "root": "txt_add_device_cancel_line"
    }
   }
  ]
