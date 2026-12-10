@@ -359,8 +359,22 @@ def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optio
             raise session_fixture.SessionUnavailable(
                 f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None
         first_run.establish(drv, username, password, llm=llm, out_dir=artifacts)
-        if drv.screen() not in SIGNED_OUT:
-            return drv.screen()
+        # THE LAST STEP IS A PRESS, NOT A LANDING. The card run ends on `auto_open` (Apply's Open), which takes a
+        # moment to leave Setup. Run 48617347980 (macOS) read the screen 10 ms after that press, saw Setup, and
+        # fell through to the old Login form, which a Setup screen does not have. Wait for the app to leave
+        # Setup; only a Login screen goes to log_in.
+        end = time.monotonic() + 45.0
+        screen = drv.screen()
+        while screen in SIGNED_OUT and time.monotonic() < end:
+            if screen == "Login":
+                break
+            time.sleep(0.5)
+            screen = drv.screen()
+        if screen not in SIGNED_OUT:
+            return screen
+        if screen != "Login":
+            raise session_fixture.SessionUnavailable(
+                f"first run (card) passed, but the app was still on {screen!r} 45 s after Open")
         return session_fixture.log_in(drv, username, password)
     session_fixture.run_setup(drv, username, password, llm=llm)
     if llm is not None:

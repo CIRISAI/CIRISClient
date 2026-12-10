@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -327,12 +328,23 @@ class IOSPlatform:
             # already implements (`ios_physical_test_cases.py`). Not duplicated
             # here — CI uses the simulator.
             return None
-        try:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            out = _run(["xcrun", "simctl", "io", self._udid, "screenshot", str(dest)])
-            return dest if out.returncode == 0 and dest.exists() else None
-        except Exception:
-            return None
+        # RETRIED ONCE, AND THE REASON IS PRINTED. Run 48617347980's iOS leg said only "capture unavailable" after
+        # every earlier check passed: simctl's stderr was dropped, so nobody can say why. One retry after a pause
+        # (the simulator's IO service can be busy just after launch), and simctl's own words on the log.
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        for attempt in (1, 2):
+            try:
+                out = _run(["xcrun", "simctl", "io", self._udid, "screenshot", str(dest)])
+            except Exception as e:  # noqa: BLE001
+                print(f"  simctl screenshot (attempt {attempt}): {type(e).__name__}: {e}")
+            else:
+                if out.returncode == 0 and dest.exists():
+                    return dest
+                why = (getattr(out, "stderr", "") or getattr(out, "stdout", "") or "").strip()[-400:]
+                print(f"  simctl screenshot (attempt {attempt}): exit {out.returncode}: {why or '(no output)'}")
+            if attempt == 1:
+                time.sleep(5)
+        return None
 
 
 def build_platform(args) -> Platform:
