@@ -1,0 +1,25 @@
+[project]
+name = "ciris-harness"
+dynamic = ["version"]
+description = "The card-driven QA engine for CIRIS: plans from a consumer's cards, drives devices, pins components, records and replays runs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
+# The standard library and PyYAML, and nothing else: the layering test (tests/test_layering.py, and
+# CIRISClient's testing/test_harness_layering.py) fails on any other import in the package.
+dependencies = ["PyYAML>=6"]
+
+[project.scripts]
+ciris-harness = "ciris_harness.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+# The one place the version is written is ciris_harness/__init__.py; a run record reads it back through
+# importlib.metadata (run_record.engine_version), and the reusable workflow's HARNESS_VERSION is held to it by a test.
+version = { attr = "ciris_harness.__version__" }
