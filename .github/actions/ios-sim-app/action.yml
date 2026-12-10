@@ -113,9 +113,13 @@ runs:
           [ -d .agent/apps/ios/app_packages_native_sim ] && cp -R .agent/apps/ios/app_packages_native_sim "$IOS/" || true
           rm -rf "$IOS/Frameworks/CIRISVerify.xcframework"
           cp -R .agent/apps/ios/Frameworks/CIRISVerify.xcframework "$IOS/Frameworks/"
-          unzip -l "$IOS/Resources.zip" | grep -q " python/lib/python3.10/" \
+          # THE LISTING GOES TO A FILE FIRST. `unzip -l | grep -q` under pipefail is a race: grep -q exits on its
+          # first match, unzip takes SIGPIPE writing the rest, and the pipeline answers 141 — "carries no
+          # python/lib" about a zip whose line 2018 of 6046 is python/lib/python3.10/ (local run, 2026-12-10).
+          unzip -l "$IOS/Resources.zip" > "$RUNNER_TEMP/resources.lst"
+          grep -q " python/lib/python3.10/" "$RUNNER_TEMP/resources.lst" \
             || { echo "::error::the agent's Resources.zip carries no python/lib — not the bundle this expects"; exit 1; }
-          unzip -l "$IOS/Resources.zip" | grep -q " app/ciris_engine/" \
+          grep -q " app/ciris_engine/" "$RUNNER_TEMP/resources.lst" \
             || { echo "::error::the agent's Resources.zip carries no ciris_engine"; exit 1; }
 
           # THE ENGINE IN THE ZIP IS AS OLD AS THE ZIP; THE ENGINE IN THE TREE
