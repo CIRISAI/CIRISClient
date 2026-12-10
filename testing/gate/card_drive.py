@@ -80,12 +80,15 @@ class Report:
 
 
 class DeviceDriver:
-    """One running app. `drv` is a `testing.driver.TestAutomationServer` (or anything with tree/click/input)."""
+    """One running app. `drv` is a `harness_ports.Screen` (this repo's: `testing.driver.TestAutomationServer`).
+    `navigate` is a `harness_ports.Navigator`; `node` a `harness_ports.NodeReader` (default: HttpNodeReader)."""
 
     def __init__(self, drv, name: str = "app", timeout: float = 30.0, poll: float = 0.3, strict: bool = True,
-                 texts: dict | None = None, navigate=None, log=print, run: str = "local", node_url: str | None = None):
+                 texts: dict | None = None, navigate=None, log=print, run: str = "local", node_url: str | None = None,
+                 node=None):
         self.drv, self.name, self.timeout, self.poll, self.strict = drv, name, timeout, poll, strict
         self.run_id, self.node_url = run, node_url
+        self.node = node or HttpNodeReader()
         self.texts = {k: str(v).replace("{run}", run) for k, v in (texts or {}).items()}
         self.values: dict[str, str] = {}
         self.navigate_fn = navigate
@@ -264,14 +267,12 @@ class DeviceDriver:
                           what=f"`{step.inst}` keyed {key} is drawn here")
         elif k == "observe":
             # an observation, never a verdict: the node's count of direct links (card_reach.direct_links)
-            from testing.gate import card_reach  # noqa: PLC0415
             got[f"observe.{self.name}.{step.other.get('what')}"] = (
-                card_reach.direct_links(self.node_url) if self.node_url else "no node URL: not observed")
+                self.node.direct_links(self.node_url) if self.node_url else "no node URL: not observed")
         elif k == "signout":
-            from testing.gate import card_reach  # noqa: PLC0415
             if self.node_url:
-                token = login(self.node_url, self.texts.get("username", ""), self.texts.get("password", ""))
-                got[f"signout.{self.name}"] = card_reach.sign_out(self.node_url, token)
+                token = self.node.login(self.node_url, self.texts.get("username", ""), self.texts.get("password", ""))
+                got[f"signout.{self.name}"] = self.node.sign_out(self.node_url, token)
             else:
                 got[f"signout.{self.name}"] = "no node URL: not signed out"
         elif k in ("auto", "poll", "answer", "handoff"):
@@ -340,6 +341,28 @@ def login(node_url: str, username: str, password: str) -> str | None:
         return None
     doc = doc.get("data", doc) if isinstance(doc, dict) else {}
     return doc.get("access_token") if isinstance(doc, dict) else None
+
+
+class HttpNodeReader:
+    """The engine's `harness_ports.NodeReader`: the CIRIS node's routes over HTTP, standard library only."""
+
+    def login(self, node_url: str, username: str, password: str) -> str | None:
+        return login(node_url, username, password)
+
+    def get(self, url: str, token: str | None = None) -> tuple:
+        return _get(url, token)
+
+    def call(self, method: str, url: str, token: str | None = None, body: dict | None = None) -> tuple:
+        from testing.gate import card_reach  # noqa: PLC0415
+        return card_reach.call(method, url, token, body)
+
+    def direct_links(self, node_url: str, token: str | None = None) -> int | None:
+        from testing.gate import card_reach  # noqa: PLC0415
+        return card_reach.direct_links(node_url, token)
+
+    def sign_out(self, node_url: str, token: str | None) -> dict:
+        from testing.gate import card_reach  # noqa: PLC0415
+        return card_reach.sign_out(node_url, token)
 
 
 def pick(doc: Any, path: str) -> Any:

@@ -2,7 +2,9 @@
 
     python3 -m testing.gate.first_run reach --provider local --devices a,b,c,d,e --home /tmp/dial  # what to start
 
-Two providers:
+Two providers are built in, and a host may register more (`register_provider`, a `harness_ports.ReachProvider`:
+a `name` and `starts(devices, home, base_port)`); a dial's `reach:` names one of `provider_names()`. CIRISEdge's
+seeded in-process link layer is the worked example of a registered one (EXTRACTION.md).
 
   canonical  (the default) nodes start the way a shipped install starts, with NOTHING special for a test: no
              `--bootstrap`, so the dial set is the canonical seats of the genesis in force (CIRISServer
@@ -76,10 +78,37 @@ class ReachError(ValueError):
     pass
 
 
+#: name -> a registered provider (not built in)
+_REGISTERED: dict = {}
+
+
+def register_provider(provider) -> None:
+    """Add a reachability provider (a `harness_ports.ReachProvider`). A built-in name cannot be taken."""
+    name = getattr(provider, "name", None)
+    if not isinstance(name, str) or not name or name in PROVIDERS:
+        raise ReachError(f"a registered provider has its own name (not one of {PROVIDERS}), not {name!r}")
+    if not callable(getattr(provider, "starts", None)):
+        raise ReachError(f"provider {name}: has no starts(devices, home, base_port)")
+    _REGISTERED[name] = provider
+
+
+def unregister_provider(name: str) -> None:
+    _REGISTERED.pop(name, None)
+
+
+def provider_names() -> tuple:
+    return PROVIDERS + tuple(sorted(_REGISTERED))
+
+
 def starts(provider: str, devices: dict[str, dict], home: str = "/tmp/dial", base_port: int = 4910) -> list[NodeStart]:
     """The node starts for a dial's devices under `provider`. `devices` is {name: {platform}}."""
+    if provider in _REGISTERED:
+        out = list(_REGISTERED[provider].starts(devices, home, base_port))
+        if not all(isinstance(n, NodeStart) for n in out):
+            raise ReachError(f"provider {provider}: starts() returns NodeStart items")
+        return out
     if provider not in PROVIDERS:
-        raise ReachError(f"provider is one of {PROVIDERS}, not {provider!r}")
+        raise ReachError(f"provider is one of {provider_names()}, not {provider!r}")
     out = []
     if provider == "local":
         relay = NodeStart("relay", ["--home", f"{home}/relay", "--listen", f"127.0.0.1:{LOCAL_RELAY_PORT}",
@@ -113,7 +142,8 @@ def guard(provider: str, nodes: list[NodeStart]) -> None:
             raise ReachError(f"{n.device}: under `canonical` a node starts as shipped, with no --bootstrap")
 
 
-def _call(method: str, url: str, token: str | None = None, body: dict | None = None, timeout: float = 10.0):
+def call(method: str, url: str, token: str | None = None, body: dict | None = None, timeout: float = 10.0):
+    """(status, JSON body) of one node route; (None, why) when nothing answered."""
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Content-Type": "application/json",
                                           **({"Authorization": f"Bearer {token}"} if token else {})})
@@ -129,7 +159,7 @@ def _call(method: str, url: str, token: str | None = None, body: dict | None = N
 
 def label_device(node_url: str, token: str, name: str) -> dict:
     """Mark this device as a test on the person's own devices (`device:label:v1`)."""
-    status, doc = _call("POST", f"{node_url.rstrip('/')}/v1/self/occurrence/label", token, {"label": name})
+    status, doc = call("POST", f"{node_url.rstrip('/')}/v1/self/occurrence/label", token, {"label": name})
     return {"label": name, "status": status}
 
 
@@ -138,7 +168,7 @@ def direct_links(node_url: str, token: str | None = None) -> int | None:
     data.host.direct_links, src/federation_surface.rs:216-227). No route says per peer whether a link is relayed or
     direct; the per-link truth is in the node's log ("direct link ESTABLISHED" / "stays on the relay",
     src/mesh_runtime.rs:566-595)."""
-    status, doc = _call("GET", f"{node_url.rstrip('/')}/v1/federation/metrics", token)
+    status, doc = call("GET", f"{node_url.rstrip('/')}/v1/federation/metrics", token)
     if status != 200 or not isinstance(doc, dict):
         return None
     host = ((doc.get("data") or doc).get("host") or {})
@@ -147,5 +177,5 @@ def direct_links(node_url: str, token: str | None = None) -> int | None:
 
 
 def sign_out(node_url: str, token: str | None) -> dict:
-    status, _ = _call("POST", f"{node_url.rstrip('/')}/v1/auth/logout", token, {})
+    status, _ = call("POST", f"{node_url.rstrip('/')}/v1/auth/logout", token, {})
     return {"signed_out": status is not None and status < 400, "status": status}
