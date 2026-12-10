@@ -744,6 +744,17 @@ jobs:
           set +e
           mkdir -p ios-logs
           udid="${IOS_UDID:-booted}"
+          # A HUNG APP LEAVES NO CRASH RECORD, SO TAKE ITS STACKS. Run 48645372784's app stalled its main thread for
+          # 35 s after start-up (no crash, kmp_errors.log empty) and the artifact could not say on what. The
+          # simulator's app is a host process: `sample` gives every thread's stack, 5 s at 10 ms, while it is
+          # still up (this step runs before teardown).
+          pid=$(pgrep -f 'iosApp.app/iosApp' | head -1)
+          if [ -n "$pid" ]; then
+            sample "$pid" 5 -file ios-logs/iosApp-sample.txt >/dev/null 2>&1 \
+              && echo "thread sample of iosApp (pid $pid): ios-logs/iosApp-sample.txt"
+          else
+            echo "no iosApp process to sample"
+          fi
           box=$(xcrun simctl get_app_container "$udid" ai.ciris.mobile data 2>/dev/null)
           f="$box/Documents/ciris/logs/kotlin_crash.log"
           if [ -n "$box" ] && [ -f "$f" ]; then
