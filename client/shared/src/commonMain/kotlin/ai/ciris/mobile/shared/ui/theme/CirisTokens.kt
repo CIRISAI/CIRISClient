@@ -155,3 +155,61 @@ enum class Ground {
 
     val tokens: CirisTokens get() = if (this == PAPER) PaperTokens else InstrumentTokens
 }
+
+/**
+ * THE WATER, for the school band at the top of first run (ui/primitives/
+ * School.kt) and nothing else. Not tokens a screen reads: the band is the one
+ * picture in the product, and these are its paints, ported from the ciris.ai
+ * hero (`src/app/components/ocean/art.ts`, PALETTES light and dark) so the
+ * app and the site show the same water.
+ *
+ * NO TEXT IS EVER DRAWN ON THE WATER, so none of these has a contrast duty;
+ * the band fades into [CirisTokens.ground] at its foot and the step's title
+ * sits on the ground below it. Kept here because this is the one file that
+ * may name a colour (`check_colour_literals.py`).
+ */
+@Immutable
+data class OceanTokens(
+    /** The water's gradient, surface to depth. The band fades from [waterDeep] into the ground. */
+    val waterTop: Color,
+    val waterMid: Color,
+    val waterDeep: Color,
+    /** Light shafts from the surface. */
+    val beam: Color,
+    /** The soft glow under the surface. */
+    val haze: Color,
+    /** The fish: body, and the light along their flank. */
+    val shoal: Color,
+    val rim: Color,
+    /** Drifting motes. */
+    val dust: Color,
+    /** How strongly the shafts and the glow show; light water carries more of both. */
+    val lightStrength: Float,
+)
+
+val PaperOcean = OceanTokens(
+    waterTop = Color(0xFFDCEFFA),
+    waterMid = Color(0xFFA5CDEB),
+    waterDeep = Color(0xFF78AFD5),
+    beam = Color(0xFFF3FBFF),
+    haze = Color(0xFFE1F1FF),
+    shoal = Color(0xFF25527C),
+    rim = Color(0xFFDFF3FF),
+    dust = Color(0xFF326793),
+    lightStrength = 1f,
+)
+
+val InstrumentOcean = OceanTokens(
+    waterTop = Color(0xFF203B52),
+    waterMid = Color(0xFF142D44),
+    waterDeep = Color(0xFF101E33),
+    beam = Color(0xFF96C9E4),
+    haze = Color(0xFF4BA8C0),
+    shoal = Color(0xFF70A9C1),
+    rim = Color(0xFFCBF5F5),
+    dust = Color(0xFFA2E0E6),
+    lightStrength = 0.3f,
+)
+
+/** The water for this ground. */
+val Ground.ocean: OceanTokens get() = if (this == Ground.PAPER) PaperOcean else InstrumentOcean
