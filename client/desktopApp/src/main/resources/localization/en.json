@@ -7157,7 +7157,8 @@
     "already_voiced": "You have already signed this change.",
     "not_pending": "That change is not waiting on anyone.",
     "subject_may_not_voice": "You can't sign a change about yourself.",
-    "consensus_protocol_unsupported": "This device founds every room under a majority rule only."
+    "consensus_protocol_unsupported": "This device founds every room under a majority rule only.",
+    "seating": "You're still being added to this room. Try again in a moment."
   },
   "membership": {
     "consent_required": "Someone has to accept an invitation before they join. Nobody is added to a household or a community without their own yes.",
@@ -7425,5 +7426,11 @@
       "delegated_session": "Only the owner can stop or resume their agent; a delegated session can't.",
       "sign_failed": "Your key did not sign, so nothing was sent."
     }
+  },
+  "names": {
+    "malformed_body": "That request didn't come through whole.",
+    "not_a_name": "A name is up to 64 characters of plain text.",
+    "not_a_person": "That isn't a person's ID.",
+    "store_unavailable": "That name couldn't be saved right now. Try again."
   }
 }
