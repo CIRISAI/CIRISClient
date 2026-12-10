@@ -106,7 +106,7 @@ fields:
     use: display-only
     type: string
     example: "CIRIS-V4-…"
-    renders: "while the window is open and this screen holds the open answer: the person's contact code as text and `qr_payload` as a QR, with 'Give your new device this code'. A screen that holds none offers 'Show the code again' (`btn_identity_management_device_show_code`, the same POST, which restarts the window)"
+    renders: "while the window is open and this screen holds the open answer: 'On the new device, scan this QR code, or paste the code below.', `qr_payload` as a QR, and the contact code as selectable text with Copy (`btn_identity_management_device_copy_code`) and, on Android and iOS, Share (`btn_identity_management_device_share_code`, the system share sheet; absent on desktop and the web, which have none). After Copy: 'Copied. Paste it on the new device.' (`txt_identity_management_device_code_line`). Under them, one sentence for a new device that cannot scan: 'If the new device can't scan, share or copy the code to yourself and paste it there.' (CIRISClient#375). A screen that holds none offers 'Show the code again' (`btn_identity_management_device_show_code`, the same POST, which restarts the window)"
     tag: txt_identity_management_device_contact_code
   - ceg: x_private:add_device_match_code
     use: display-only
@@ -170,6 +170,7 @@ those tags are CSD-093's. The tags:
 | `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; no Stop accepting |
 | `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | none (gap `open-shows-contact-code`) |
 | `btn_identity_management_device_retry` | none (gap `failed-read-no-retry`) |
+| `btn_identity_management_device_copy_code`, `btn_identity_management_device_share_code`, `txt_identity_management_device_code_line` | the same (CIRISClient#375); Share is drawn only where the platform has a share sheet |
 | `row_identity_management_device_request.<link>` | `approve_device_request_<id>` |
 | `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only) |
 | `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>` | none (gap `six-row-shape`) |
@@ -187,6 +188,11 @@ local:
   # The contact code the open press answered with. The list never carries it, so it is held from that answer only;
   # kept while the list is asked again and let go once the node answers that the window is closed.
   code:   {type: bool, lives_while: "requests != ok or requests.open"}
+  # What the last Copy of the code did (CIRISClient#375): 'Copied. Paste it on the new device.' Local, never sent;
+  # let go with the code, and blank again when the code is re-issued. A share sheet that does not open draws
+  # 'Sharing didn't open. Copy the code instead.' on the same line; a platform fact the model does not follow
+  # (CSD5 §6), so it is not a value here.
+  code_line: {type: enum, values: [none, copied], lives_while: code}
 reads:
   # GET /v1/self/add-device (src/add_device.rs:1378, rows :541-565). `failed` is nothing readable: a transport failure,
   # or a status with no reason id (a bare 404 or a 5xx). `listed` is a 2xx; `refused` a non-2xx with a reason id.
@@ -265,6 +271,8 @@ instances:
   # The contact code and its QR, from the open answer.
   - {id: device_contact_code, primitive: FieldRow, present: "code and listed and requests.open"}
   - {id: device_contact, primitive: QrCode, prefix: qr, present: "code and listed and requests.open"}
+  # What the last Copy did (CIRISClient#375).
+  - {id: device_code_line, primitive: FieldRow, present: "code and listed and requests.open and code_line != none"}
   - {id: device_request, primitive: ItemRow, of: requests, per: request, present: has_rows, was: "approve_device_request_$id"}
   # The code both screens show: the digits and the words the row carries.
   - {id: device_match, primitive: CodeCompare, of: requests, per: request, present: has_rows, was: "text_approve_device_code_$id"}
@@ -297,12 +305,17 @@ acts:
   - {id: device_poll, effect: [{ask: requests}]}
   # Try again: a list that got no answer, or none with a reason id, is read again by hand.
   - {id: device_retry, present: "requests = failed or (requests = ok and requests.kind = refused)", effect: [{ask: requests}]}
+  # Copy and Share of the contact code (CIRISClient#375): local acts, nothing reaches the node. Share is drawn only
+  # where the platform has a share sheet (Android, iOS); on desktop and the web it is absent, not disabled, and Copy
+  # is the way. A sheet that opens speaks for itself, so Share sets no line.
+  - {id: device_copy_code, present: "code and listed and requests.open", effect: [{set: {code_line: copied}}]}
+  - {id: device_share_code, present: "code and listed and requests.open", effect: [{set: {code_line: none}}]}
   - id: device_open
     was: btn_approve_device_open
     present: "listed and not requests.open"
     effect:
       - issue: open_window
-        on_ok:      [{set: {result: none}}, {set: {code: true}}, {ask: requests}]
+        on_ok:      [{set: {result: none}}, {set: {code: true}}, {set: {code_line: none}}, {ask: requests}]
         on_refused: [{set: {result: refused}}]
         on_fail:    [{set: {result: no_answer}}, {ask: requests}]
   # The window is open and this screen holds no code (opened from another device, or the person left and came back).
@@ -311,7 +324,7 @@ acts:
     present: "listed and requests.open and not code"
     effect:
       - issue: open_window
-        on_ok:      [{set: {result: none}}, {set: {code: true}}, {ask: requests}]
+        on_ok:      [{set: {result: none}}, {set: {code: true}}, {set: {code_line: none}}, {ask: requests}]
         on_refused: [{set: {result: refused}}]
         on_fail:    [{set: {result: no_answer}}, {ask: requests}]
   # Stop accepting: DELETE closes the window now; rows already held stay.
@@ -472,6 +485,11 @@ confirm sends nothing before the sheet; confirm and deny each answer `confirmed`
 a failed read with Try again; no answer after a confirm as `no_answer` and the list read
 again. `AddDeviceWireTest`: every owner route carries the bearer; confirm and deny
 carry the link as a number; the node switch sends the next confirm to the new node.
+Copy and Share of the code (CIRISClient#375) are local and make no case:
+`ApproveDeviceViewModelTest` checks that Copy asks the node nothing and says "Copied",
+that the line survives the 3 s read and goes with the code when the window closes or the
+code is re-issued, and that a share sheet that did not open says to copy instead. The
+share sheet itself (Android's chooser, iOS's activity sheet) is not run by any test here.
 
 **The CSD/5 model (§2.1).** `check_csd5.py` walks the card's states and finds no law
 broken. It leaves out what it cannot see (CSD5 §6): the Kotlin tie, the 3 s read's
@@ -499,6 +517,18 @@ first-run.
    and no name until the person names the device (CSD-133). (b) Can `GET /v1/self/add-device`
    carry the contact code while the window is open? The card holds it from the open answer
    and offers "Show the code again" otherwise, a second POST that restarts the window.
+   (d) **A laptop added from a phone** (CIRISClient#376): the code goes one way, from this
+   device to the new one, so a new device with no camera takes it by Copy or Share and Paste,
+   or by its webcam (CSD-093 §2.2). Neither other way out of a ~330-character code exists on
+   0.6.7, and neither can be built in the client alone: the REVERSE direction (the new
+   device shows a code and this device scans it) needs an owner route that takes a code
+   from the new device and starts the join from this side, where today only the new device
+   starts it (`POST /v1/setup/add-device`, loopback, `src/add_device.rs` `join`) and the
+   owner's routes are open, list, close, confirm and deny; a first-run device also has no
+   contact code to show (`GET /v1/self/contact-code` needs an owner). A SHORT code needs
+   the node to issue one with the window (`POST /v1/self/add-device` answers only the full
+   `code` and `qr_payload`) and the new device's `join` to resolve it to the full code over
+   the mesh, since `target_of` reads only Verify's full `FedCodeE2`.
    (c) `add_device.no_transport` is 503 from the owner routes when no mesh is installed
    and 404 from confirm and deny when it stops mid-call: is the 404 meant (the card reads
    the id, so it draws it either way)?

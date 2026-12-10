@@ -7,7 +7,7 @@
  "card": "CSD-093",
  "surface": "add_this_device",
  "registry_draft": 5,
- "distinct_states": 59524,
+ "distinct_states": 119000,
  "context": [],
  "locals": {
   "path": {
@@ -34,6 +34,10 @@
   },
   "name": {
    "type": "text",
+   "lives_while": null
+  },
+  "paste_tried": {
+   "type": "bool",
    "lives_while": null
   },
   "sent": {
@@ -312,6 +316,16 @@
    "present": "form and editable",
    "tags": {
     "root": "scan_add_this_device_code"
+   }
+  },
+  {
+   "id": "paste_empty",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form and editable and paste_tried and contact = blank",
+   "tags": {
+    "root": "txt_add_this_device_paste_empty"
    }
   },
   {
