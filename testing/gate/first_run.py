@@ -179,13 +179,35 @@ def establish(drv, username: str, password: str, llm=None, log=print, out_dir: P
         record["report"] = rep.as_dict() if rep is not None else None
         record["seconds"] = round(time.monotonic() - t0, 1)
         if out:
-            write_record(Path(out), record, llm)
+            write_record(Path(out), record, llm, secrets=(password, texts.get("api_key", "")))
 
 
-def write_record(out: Path, record: dict, llm=None) -> None:
-    """The card run's own output, beside the flow reports. A provider key is scrubbed by the LLM choice."""
+def write_record(out: Path, record: dict, llm=None, secrets: tuple = ()) -> None:
+    """The card run's own output, beside the flow reports. A provider key is scrubbed by the LLM choice;
+    every other secret the run typed (the password, and its confirm, which the card models as text answers
+    since the first-run rebuild) is replaced wherever it appears, because a driven step's label quotes what
+    was typed and the record is uploaded as a CI artifact."""
     def scrub(x: str) -> str:
         return llm.scrub(x) if llm is not None and hasattr(llm, "scrub") else x
+
+    def hide(v):
+        # Values only, never keys or the text around them: a one-letter password must not eat "plan".
+        if isinstance(v, str):
+            return "[redacted]" if v in secrets else _replace_all(v)
+        if isinstance(v, dict):
+            return {k: hide(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [hide(x) for x in v]
+        return v
+
+    def _replace_all(v: str) -> str:
+        for s in secrets:
+            if s and len(s) >= 6:   # inside a longer string (a step label quoting what was typed)
+                v = v.replace(s, "[redacted]")
+        return v
+
+    secrets = tuple(s for s in secrets if s)
+    record = hide(record)
     rep = record.get("report") or {}
     lines = [f"first run: card   destination: {record['destination']}   mode: {record['mode']}   "
              f"strict: {record['strict']}   {'PASS' if record['ok'] else 'FAIL'} in {record.get('seconds')}s"]

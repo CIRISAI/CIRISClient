@@ -765,7 +765,7 @@ class FivePlatformCardRecord(unittest.TestCase):
     def test_a_red_drive_still_leaves_what_was_driven(self) -> None:
         from testing.gate import first_run
         from testing.gate.session_fixture import SessionUnavailable
-        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}, hide={"opt_setup_without_ai_age_choice.adult"}))
+        srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}, hide={"opt_setup_you_age.adult"}))
         self.servers.append(srv)
         drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
         with self._env(CIRIS_FIRST_RUN="card"), mock_drive_timeout(1.0):
@@ -773,7 +773,7 @@ class FivePlatformCardRecord(unittest.TestCase):
                 first_run.establish(drv, "qaadmin", "x", log=lambda *a: None, out_dir=self.tmp)
         rec = self._record()
         self.assertEqual((rec["ok"], rec["stage"]), (False, "drive"))
-        self.assertIn("opt_setup_without_ai_age_choice.adult", rec["failure"])
+        self.assertIn("opt_setup_you_age.adult", rec["failure"])
         self.assertIsNotNone(rec["report"])
 
     def test_cards_that_cannot_be_planned_are_a_session_failure_by_name_through_sign_in(self) -> None:
