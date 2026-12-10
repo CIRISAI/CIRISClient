@@ -369,6 +369,13 @@ jobs:
             -PcirisAgentRoot="$CIRIS_AGENT_ROOT" \
             -PcirisServerVersion=${{ needs.server.outputs.pypi }} \
             -PchaquopyBuildPython="${{ steps.py310.outputs.python-path }}" --console=plain
+          # THE BUILD'S DAEMONS DO NOT OUTLIVE THE BUILD. Runs 48584932652 and 48604356483 both lost this job in the
+          # Android step ("lost communication", then "received a shutdown signal"), and the second one listed two
+          # orphan java processes when it died: the Gradle daemon (`org.gradle.jvmargs=-Xmx8g`) and the Kotlin
+          # daemon, idle, beside a 4 GB emulator, two nodes and the desktop client on a 16 GB runner.
+          ./gradlew --stop || true
+          pkill -f KotlinCompileDaemon || true
+          free -m | sed -n 1,2p
 
       # THE CANDIDATE, NOT WHATEVER IS ON DISK. This asserts the artifact
       # carries this tree's version -- "freshest on disk" and "built from this
@@ -534,7 +541,7 @@ jobs:
           #
           # after the emulator had booted and the whole leg had been paid for.
           # It reads worse on one line and it is the form that runs.
-          script: python3 -m testing.gate.run_platform --platform android --apk "${{ steps.art.outputs.apk }}" --node-version "${{ needs.server.outputs.version }}" --shots shots --report reports/android.json --flows testing/flows ${{ inputs.candidate_version && format('--client-version {0}', inputs.candidate_version) || '' }} --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node-android" --call-video --peer-client-jar "${{ steps.art.outputs.jar }}" --call-work "$RUNNER_TEMP/call-android"; rc=$?; adb logcat -d > logcat.txt 2>&1; exit $rc
+          script: free -m | sed -n 1,2p; python3 -m testing.gate.run_platform --platform android --apk "${{ steps.art.outputs.apk }}" --node-version "${{ needs.server.outputs.version }}" --shots shots --report reports/android.json --flows testing/flows ${{ inputs.candidate_version && format('--client-version {0}', inputs.candidate_version) || '' }} --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node-android" --call-video --peer-client-jar "${{ steps.art.outputs.jar }}" --call-work "$RUNNER_TEMP/call-android"; rc=$?; adb logcat -d > logcat.txt 2>&1; exit $rc
 
       # THE PEER DIES WITH THE JOB, WHATEVER KILLED IT. The runner's `finally`
       # and its SIGTERM handler cover a failed flow and a cancelled step; this
