@@ -97,6 +97,8 @@ fun SettingsScreen(
     // The probed ClientMode (CIRISServer#479: there is no build flavor). Gates
     // the agent's plane so a node build is not offered doors the rail closed.
     hasAgent: Boolean = true,
+    /** "Require sign-in every time" (CIRISClient#387), drawn in the sign-in section; CIRISApp binds it. */
+    securityRow: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Core state
@@ -489,6 +491,8 @@ fun SettingsScreen(
                     }
                 }
 
+                Spacer(Modifier.height(8.dp))
+                securityRow()
                 Spacer(Modifier.height(4.dp))
 
                 // Logout button. onLogout() IS the logout (CIRISApp runs

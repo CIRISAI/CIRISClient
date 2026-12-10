@@ -7562,6 +7562,57 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * [hasLiveSession] with its third answer kept: true live, false refused
+     * (401/403), null could not tell (no answer, another status). TokenManager
+     * asks this before believing a 401 (CIRISClient#386), and "the node did not
+     * answer" must not read as "the node ended your session".
+     */
+    suspend fun sessionLiveness(token: String, nodeUrl: String = baseUrl): Boolean? {
+        val method = "sessionLiveness"
+        val client = federationHttpClient(requestTimeoutMillis = 10_000)
+        return try {
+            val status = client.get("$nodeUrl/v1/auth/me") {
+                header("Authorization", "Bearer $token")
+            }.status.value
+            ai.ciris.mobile.shared.auth.sessionLivenessFromStatus(status)
+                .also { logInfo(method, "session probe → HTTP $status (live=$it)") }
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            null
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/auth/refresh` — swap a LIVE session for a new one; the
+     * node revokes the one presented (CIRISServer `src/auth/session.rs`
+     * `refresh`). See `auth/SessionRenewal`.
+     */
+    suspend fun refreshSession(token: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.SessionRefreshAnswer {
+        val method = "refreshSession"
+        val client = federationHttpClient(requestTimeoutMillis = 15_000)
+        return try {
+            val response = client.post("$nodeUrl/v1/auth/refresh") {
+                header("Authorization", "Bearer $token")
+            }
+            val status = response.status.value
+            val access = if (status == 200) {
+                runCatching {
+                    Json.parseToJsonElement(response.bodyAsText()).jsonObject["access_token"]?.jsonPrimitive?.contentOrNull
+                }.getOrNull()
+            } else null
+            ai.ciris.mobile.shared.auth.sessionRefreshAnswer(status, access)
+                .also { logInfo(method, "refresh → HTTP $status (${it::class.simpleName})") }
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            ai.ciris.mobile.shared.auth.SessionRefreshAnswer.Unanswered
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * **Register an accord holder** — `POST {nodeUrl}/v1/accord/holder`
      * (owner-session-gated). Admits a holder's self-signed `accord_holder`
      * [holderRecord] (+ the optional `portable_2fa` [custodyAttestation] from
