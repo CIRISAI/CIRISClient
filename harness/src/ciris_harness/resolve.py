@@ -31,7 +31,10 @@ from typing import Optional
 from ciris_harness import capped
 from ciris_harness import components as comp
 from ciris_harness import harness_config as hc
+from ciris_harness import native
+from ciris_harness import roll as rl
 from ciris_harness import run_spec
+from ciris_harness import suite as su
 
 #: The inputs of the reusable workflow and their defaults (requirements §2.2); `consumer` is dispatch-only.
 DEFAULTS = {
@@ -136,8 +139,6 @@ NOT_YET = {
     "ab_variant": (lambda v: bool(v), "A/B arms are H26"),
     "lanes": (lambda v: str(v) != "1", "lanes and the pool are H13"),
     "record": (lambda v: bool(v), "replay of a record by the workflow is not wired yet (first_run replay is)"),
-    "topology": (lambda v: bool(v), "topologies need the native provider, H7"),
-    "include_known_red": (lambda v: v is True, "known-red steps need the suite port, H4"),
 }
 
 
@@ -172,16 +173,30 @@ def resolve(inputs: dict, root: Path, env: Optional[dict] = None, reads: Optiona
     if late:
         raise ResolveFailure("; ".join(late))
     mode = inputs["mode"]
+    engine = mesh_checks(inputs, spec, root)
     legs = platforms_of(inputs["platforms"])
     spec_comps = spec.get("components") or {}
     specs = {n: pick(inputs, spec, n, spec_comps.get(n)) for n in comp.COMPONENTS}
     used = [] if mode not in MESH_MODES else [n for n in comp.COMPONENTS if n != "client" or legs]
-    resolved = comp.resolve_all(specs, reads, host_pins(cfg) if pins is None else pins,
+    if mode == "roll":                      # a long jump uses the component that rolls, and nothing else
+        used = [engine["roll_component"]]
+    consumer_commit = "" if inputs.get("consumer") else env.get("GITHUB_SHA", "")
+    pins = host_pins(cfg) if pins is None else pins
+    resolved = comp.resolve_all(specs, reads, pins,
                                 # GITHUB_SHA is the consumer's only when it called; a hand dispatch names a ref
-                                consumer_commit="" if inputs.get("consumer") else env.get("GITHUB_SHA", ""),
-                                used=used)
+                                consumer_commit=consumer_commit, used=used)
     holds_mesh = mode in MESH_MODES
-    mesh = [{"chunk": inputs["target"] or "all", "mode": mode}] if holds_mesh and not legs else []
+    roll_from = None
+    if mode == "roll" and engine["roll_from"]:
+        roll_from = comp.resolve_component(engine["roll_component"], engine["roll_from"], reads or comp.Reads(),
+                                           pins, consumer_commit).as_dict()
+    chunk = {"chunk": inputs["target"] or "all", "mode": mode,
+             "spec": str(spec_path.relative_to(root)) if spec_path else "", "target": inputs["target"],
+             "topology": inputs["topology"], "strictness": inputs["strictness"],
+             "include_known_red": inputs["include_known_red"], "seed": inputs["seed"]}
+    if roll_from:
+        chunk["roll_from"] = roll_from
+    mesh = [chunk] if holds_mesh and not legs else []
     platform = [{"platform": p, "runs_on": RUNS_ON[p], "mode": mode, "target": inputs["target"]} for p in legs] \
         if holds_mesh else []
     reach = inputs["reach"] or spec.get("reach") or ("canonical" if len(legs) > 1 else "local")
@@ -192,9 +207,42 @@ def resolve(inputs: dict, root: Path, env: Optional[dict] = None, reads: Optiona
         "components": comp.identities(resolved), "mesh": mesh, "platform": platform,
         "unused_spec_keys": run_spec.unused(spec), "display_names": run_spec.display_names(spec),
         "strictness": inputs["strictness"], "capture": inputs["capture"], "evidence": inputs["evidence"],
-        "unimplemented": not_yet(inputs) + [f"component {c.name}: {c.note}" for c in resolved.values()
-                                            if c.status == comp.UNIMPLEMENTED],
+        "roll_from": roll_from,
+        "unimplemented": not_yet(inputs) + (engine["unimplemented"] if holds_mesh and not legs else [])
+        + [f"component {c.name}: {c.note}" for c in resolved.values() if c.status == comp.UNIMPLEMENTED],
     }
+
+
+def mesh_checks(inputs: dict, spec: dict, root: Path) -> dict:
+    """What the mesh job will be asked, checked here so a run that cannot work never starts: the topology loads,
+    the schedule names its nodes (an op this engine cannot do yet is `unimplemented` by name), a roll is declared
+    and its from-version is a form its component takes, and `include_known_red` has a suite to carry it."""
+    mode, out = inputs["mode"], {"unimplemented": [], "roll_from": None, "roll_component": "server"}
+    suites = su.from_spec(spec)
+    topo_src = inputs["topology"] or spec.get("topology")
+    t = None
+    if topo_src and mode != "suite":
+        try:
+            t = native.load_topology(topo_src, root)
+        except native.TopologyError as e:
+            raise ResolveFailure(f"topology: {e}") from None
+        out["unimplemented"] += native.unimplemented(t)
+    bad, later = native.check_schedule(spec.get("schedule"), t)
+    if bad:
+        raise ResolveFailure("; ".join(bad))
+    out["unimplemented"] += later
+    if mode == "roll":
+        if not spec.get("roll"):
+            raise ResolveFailure("mode roll needs `roll:` in the run spec (roll.py)")
+        try:
+            out["roll_from"] = rl.from_spec_value(spec["roll"], inputs["target"])
+        except comp.ResolveError as e:
+            raise ResolveFailure(f"roll: the `target` input in roll mode is the from-version: {e}") from None
+        out["roll_component"] = spec["roll"].get("component", "server")
+    if inputs["include_known_red"] and not any("{known_red_flag}" in s.cmd for s in suites):
+        out["unimplemented"].append("include_known_red=True: unimplemented (no suite in the run spec takes "
+                                    "{known_red_flag}; known-red steps are a suite's)")
+    return out
 
 
 def write_outputs(path: Path, out: dict) -> None:

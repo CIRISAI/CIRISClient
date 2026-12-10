@@ -36,7 +36,8 @@ def consumer(tmp_path):
                                                  encoding="utf-8")
     (tmp_path / "runs" / "mesh.yaml").write_text(
         "harness_run: 1\nrun: mesh\nduration_minutes: 30\ncomponents: {server: v0.6.7}\n"
-        "devices: {m: {platform: api, display_name: Maya}}\nsuites: {native: {cmd: x}}\n", encoding="utf-8")
+        "devices: {m: {platform: api, display_name: Maya}}\n"
+        "suites: {native: {cmd: x, report: r.json, format: native}}\n", encoding="utf-8")
     return tmp_path
 
 
@@ -48,11 +49,13 @@ def go(consumer, **inputs):
 def test_a_nodes_only_run_resolves_and_emits_one_mesh_chunk(consumer):
     out = go(consumer, spec="mesh", target="all")
     assert (out["host"], out["minutes"], out["ttl_s"]) == ("CIRISEdge", 30, (30 + 25) * 60)   # the spec's 30
-    assert out["mesh"] == [{"chunk": "all", "mode": "run"}] and out["platform"] == []
+    assert out["mesh"] == [{"chunk": "all", "mode": "run", "spec": "runs/mesh.yaml", "target": "all",
+                            "topology": "", "strictness": "strict", "include_known_red": False, "seed": ""}]
+    assert out["platform"] == []
     assert out["components"]["server"]["version"] == "v0.6.7"
     assert out["components"]["client"]["status"] == c.UNUSED                    # no platform: no client read
     assert out["display_names"]["m"]["status"] == "unimplemented"
-    assert out["reach"] == "local" and out["unused_spec_keys"] == ["suites"]
+    assert out["reach"] == "local" and out["unused_spec_keys"] == []
 
 
 def test_an_input_beats_the_spec_and_above_the_cap_is_clamped_not_refused(consumer):
@@ -135,7 +138,7 @@ def test_the_command_writes_outputs_a_summary_and_a_record(consumer, tmp_path, m
     assert rc == 0
     out = dict(line.split("=", 1) for line in gho.read_text(encoding="utf-8").splitlines())
     assert (out["minutes"], out["ttl_s"]) == ("60", str(capped.identity_ttl_s(60)))
-    assert json.loads(out["mesh"]) == [{"chunk": "all", "mode": "run"}]
+    assert [(m["chunk"], m["mode"], m["spec"]) for m in json.loads(out["mesh"])] == [("all", "run", "runs/mesh.yaml")]
     assert json.loads(out["components"])["server"]["version"] == "v0.6.7"
     assert "clamped to 60" in summ.read_text(encoding="utf-8")
     assert json.loads((recs / "resolve.json").read_text(encoding="utf-8"))["verdict"] == "pass"

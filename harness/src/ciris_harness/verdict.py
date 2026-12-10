@@ -19,13 +19,12 @@ from pathlib import Path
 from typing import Optional
 
 from ciris_harness import run_record as rr
+from ciris_harness import suite as su
 
 STATUSES = ("pass", "fail", "unimplemented", "error")
 #: worst first
 ORDER = ("error", "fail", "unimplemented", "pass")
 ARTIFACT = "harness-record"
-#: Keys whose values are secrets wherever they appear in an ingested record.
-SECRET_KEYS = ("token", "bearer", "password", "api_key", "authorization", "secret")
 
 
 def status_of(doc: dict) -> tuple[str, str]:
@@ -47,12 +46,9 @@ def worst(statuses) -> str:
 
 
 def redact_keys(value):
-    if isinstance(value, dict):
-        return {k: (rr.REDACTED if any(x in str(k).lower() for x in SECRET_KEYS) and isinstance(v, str) and v
-                    else redact_keys(v)) for k, v in value.items()}
-    if isinstance(value, list):
-        return [redact_keys(x) for x in value]
-    return value
+    """By key and by value (run_record.scrub): a secret-named member is hidden whole, and its string is hidden
+    wherever else it appears in the record."""
+    return rr.scrub(value)
 
 
 def merge(records: Path) -> dict:
@@ -76,6 +72,7 @@ def merge(records: Path) -> dict:
     why = "no record was written by any job" if not rows else "; ".join(
         f"{r['file']}: {r['verdict']} ({r['why']})" for r in rows if r["verdict"] != "pass" and r["why"])
     return redact_keys({"verdict": verdict, "why": why, "jobs": rows, "components": comps, "mesh": meshes,
+                        "known_red": su.known_red(list(docs.values())),
                         "records": docs})
 
 
@@ -92,7 +89,8 @@ def main(argv: Optional[list] = None) -> int:
     sha = hashlib.sha256(data).hexdigest()
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as fh:
-            fh.write(f"verdict={doc['verdict']}\nrecord={ARTIFACT}\nsha={sha}\nknown_red=[]\n")
+            fh.write(f"verdict={doc['verdict']}\nrecord={ARTIFACT}\nsha={sha}\n"
+                     f"known_red={json.dumps(doc['known_red'], separators=(',', ':'), sort_keys=True)}\n")
     line = f"verdict: {doc['verdict']}" + (f" ({doc['why']})" if doc["why"] else "")
     for k, m in doc["mesh"].items():
         line += f"\n- {k}: mesh held {m.get('held_s')} s of a {m.get('cap_s')} s cap"

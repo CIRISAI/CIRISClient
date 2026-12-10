@@ -35,7 +35,11 @@ from pathlib import Path
 
 from ciris_harness import card_plan as cp
 
-PLATFORMS = ("linux", "windows", "macos", "android", "ios")
+#: The app platforms a device runs on.
+APP_PLATFORMS = ("linux", "windows", "macos", "android", "ios")
+#: ... and `api`: a bare node with no app, driven over its routes (api_device), one per node the native provider
+#: starts (native.py). Its test name is `qa-<run>-api-<device>` like any other.
+PLATFORMS = APP_PLATFORMS + ("api",)
 #: The friendly words a dial may use for a card's own answers, and the card names they stand for.
 ALIASES = {
     "age": ("age", {"adult": "adult", "minor": "minor", "under_18": "minor", "declined": "declined"}),

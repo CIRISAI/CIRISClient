@@ -36,8 +36,8 @@ SPEC_VERSION = 1
 #: shape-checked only, not acted on by this engine yet).
 KEYS = {
     "harness_run": "check", "run": "check", "dial": "check", "scene": "check", "says": "check",
-    "components": "check", "topology": "admit", "reach": "check", "nodes": "admit", "devices": "check",
-    "assert": "admit", "texts": "admit", "suites": "admit", "faults": "admit", "model": "admit",
+    "components": "check", "topology": "check", "reach": "check", "nodes": "admit", "devices": "check",
+    "assert": "check", "texts": "check", "suites": "check", "roll": "check", "faults": "admit", "model": "admit",
     "log_gate": "admit", "budget": "admit", "known_red": "admit", "duration_minutes": "check",
     "schedule": "check", "repeat": "admit", "seed": "admit", "content": "admit", "media": "admit",
     "pace": "admit", "beats": "admit", "capture": "admit", "ab": "admit", "outputs": "admit", "stills": "check",
@@ -121,7 +121,34 @@ def validate(doc, where: str = "run spec") -> dict:
         if "display_name" in body:
             _display_name(where, d, body["display_name"])
     _stills(where, doc.get("stills"), devices)
+    _engine_parts(where, doc)
     return doc
+
+
+def _engine_parts(where: str, doc: dict) -> None:
+    """The members other modules own, checked by them, each refusal a SpecError naming the member: `suites`
+    (suite.py), `roll` (roll.py), `topology` (native.py, when it is inline), and the port plan across them."""
+    from ciris_harness import components as comp  # noqa: PLC0415
+    from ciris_harness import native  # noqa: PLC0415
+    from ciris_harness import roll as rl  # noqa: PLC0415
+    from ciris_harness import suite as su  # noqa: PLC0415
+    try:
+        suites = su.from_spec(doc, where)
+        if "roll" in doc:
+            rl.validate(doc["roll"], where)
+        t = doc.get("topology")
+        if t is not None and not isinstance(t, (str, dict)):
+            raise SpecError(f"{where}: `topology` is a built-in name, a file, or {{nodes: [...]}}")
+        if isinstance(t, dict):
+            native.load_topology(t)
+    except (su.SuiteError, rl.RollError, native.TopologyError, comp.ResolveError) as e:
+        raise SpecError(f"{where}: {e}" if not str(e).startswith(where) else str(e)) from None
+    bad = native.port_problems({s.name: s.port_range for s in suites})
+    if bad:
+        raise SpecError(f"{where}: " + "; ".join(bad))
+    for d, body in (doc.get("devices") or {}).items():
+        if (body or {}).get("platform") == "api" and "api" in body and not isinstance(body["api"], str):
+            raise SpecError(f"{where}: device `{d}`: `api` names the topology node it drives")
 
 
 def _display_name(where: str, d: str, v) -> None:

@@ -191,3 +191,74 @@ def test_the_client_example_is_this_repos_manifest():
     if mine.is_file():
         assert json.loads(mine.read_text(encoding="utf-8")) == \
             json.loads((EXAMPLES / "client" / "ciris-harness.json").read_text(encoding="utf-8"))
+
+
+# ── the mesh job does the work (H4, H5, H7, H19) ─────────────────────────────
+
+def mesh_problems(wf: dict) -> list[str]:
+    """The mesh job runs the engine's provider in the consumer's checkout, before teardown, on one work directory
+    under the runner temp that teardown is then pointed at; it reads release assets and fixtures with the caller's
+    token and no secret; the verdict job publishes the known reds the suites reported."""
+    out = []
+    job = wf["jobs"]["mesh"]
+    steps = job.get("steps") or []
+    hold = [s for s in steps if "ciris-harness mesh --kind mesh" in str(s.get("run", ""))]
+    tear = [s for s in steps if "ciris-harness teardown" in str(s.get("run", ""))]
+    if len(hold) != 1:
+        return ["the mesh job has no single `ciris-harness mesh --kind mesh` step"]
+    h = hold[0]
+    if "matrix.chunk" not in str((h.get("env") or {}).get("CHUNK")):
+        out.append("the mesh step is not given its matrix chunk")
+    work = str((h.get("env") or {}).get("HARNESS_WORK"))
+    if "runner.temp" not in work:
+        out.append("the mesh step's homes are not under the runner temp")
+    if tear and str((tear[0].get("env") or {}).get("HARNESS_WORK")) != work:
+        out.append("teardown is pointed at another work directory than the mesh step")
+    if tear and steps.index(tear[0]) < steps.index(h):
+        out.append("teardown runs before the mesh step")
+    if not any("actions/checkout" in str(s.get("uses", "")) for s in steps[:steps.index(h)]):
+        out.append("the mesh step does not run in the consumer's checkout")
+    if "github.token" not in str((job.get("env") or {}).get("GH_TOKEN")):
+        out.append("the mesh job has no GH_TOKEN for release assets and fixtures")
+    if any("secrets." in str(v) for v in (job.get("env") or {}).values()):
+        out.append("the mesh job carries a secret")
+    if "steps.v.outputs.known_red" not in str((wf["jobs"]["verdict"].get("outputs") or {}).get("known_red")):
+        out.append("the verdict job does not publish known_red")
+    return out
+
+
+def test_the_mesh_job_runs_the_provider_and_hands_teardown_its_work(wf):
+    assert mesh_problems(wf) == []
+
+
+def test_each_mesh_job_rule_is_shown_red_once(wf):
+    def plant(fn, want):
+        w = copy.deepcopy(wf)
+        fn(w)
+        got = mesh_problems(w)
+        assert any(want in p for p in got), (want, got)
+
+    def step(w, text):
+        return next(s for s in w["jobs"]["mesh"]["steps"] if text in str(s.get("run", "")))
+    plant(lambda w: step(w, "--kind mesh")["env"].update(HARNESS_WORK="/home/runner/harness"),
+          "homes are not under the runner temp")
+    plant(lambda w: step(w, "teardown")["env"].update(HARNESS_WORK="${{ runner.temp }}/other"),
+          "teardown is pointed at another work directory")
+    plant(lambda w: w["jobs"]["mesh"]["steps"].reverse(), "teardown runs before the mesh step")
+    plant(lambda w: w["jobs"]["mesh"]["env"].pop("GH_TOKEN"), "no GH_TOKEN")
+    plant(lambda w: w["jobs"]["mesh"]["env"].update(K="${{ secrets.OPENROUTER_API_KEY }}"), "carries a secret")
+    plant(lambda w: step(w, "--kind mesh")["env"].update(CHUNK="{}"), "not given its matrix chunk")
+    plant(lambda w: w["jobs"]["verdict"]["outputs"].update(known_red="[]"), "does not publish known_red")
+    plant(lambda w: w["jobs"]["mesh"]["steps"].pop(0), "does not run in the consumer's checkout")
+
+
+def test_the_server_and_agent_examples_are_suite_and_roll_callers_whose_specs_the_engine_reads():
+    server = load(EXAMPLES / "server" / "harness-caller.yml")["jobs"]
+    assert {j["with"]["mode"] for j in server.values()} == {"suite"}
+    for p in (EXAMPLES / "server" / "native.yaml", EXAMPLES / "server" / "longjump.yaml",
+              EXAMPLES / "agent" / "longjump.yaml"):
+        spec = run_spec.load(p)
+        assert spec.get("suites") or spec.get("roll"), p
+    for p in (EXAMPLES / "server" / "longjump-caller.yml", EXAMPLES / "agent" / "harness-caller.yml"):
+        (job,) = load(p)["jobs"].values()
+        assert job["with"]["mode"] == "roll" and job["permissions"]["actions"] == "read"

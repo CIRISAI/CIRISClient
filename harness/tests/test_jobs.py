@@ -18,11 +18,12 @@ from ciris_harness import teardown as td
 from ciris_harness import verdict as vd
 
 
-def test_a_mesh_job_without_a_provider_is_unimplemented_by_name(tmp_path, monkeypatch):
+def test_a_mesh_job_with_nothing_to_do_and_a_platform_job_are_unimplemented_by_name(tmp_path, monkeypatch):
     monkeypatch.setenv(capped.DEADLINE_ENV, "20")
-    assert mesh.main(["--kind", "mesh", "--chunk", '{"chunk": "all"}', "--records", str(tmp_path)]) == 0
+    assert mesh.main(["--kind", "mesh", "--chunk", '{"chunk": "all"}', "--records", str(tmp_path),
+                      "--work", str(tmp_path / "w")]) == 0
     doc = json.loads((tmp_path / "mesh-all.json").read_text(encoding="utf-8"))
-    assert doc["verdict"] == "unimplemented" and "H7" in doc["failure"]
+    assert doc["verdict"] == "unimplemented" and doc["failure"] == mesh.NOTHING_TO_DO
     assert (doc["mesh"]["started"], doc["mesh"]["held_s"], doc["mesh"]["cap_s"]) == (None, 0.0, 1200)
     mesh.main(["--kind", "platform", "--chunk", '{"platform": "ios"}', "--records", str(tmp_path)])
     assert "H11" in json.loads((tmp_path / "platform-ios.json").read_text(encoding="utf-8"))["failure"]
