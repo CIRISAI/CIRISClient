@@ -365,7 +365,7 @@ jobs:
           cd client
           # -PcirisServerVersion: the APK's embedded `ciris-server==` is the
           # run's release, not a hand-bumped literal (androidApp/build.gradle).
-          ./gradlew :desktopApp:packageUberJarForCurrentOS :androidApp:assembleDebug \
+          bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS :androidApp:assembleDebug \
             -PcirisAgentRoot="$CIRIS_AGENT_ROOT" \
             -PcirisServerVersion=${{ needs.server.outputs.pypi }} \
             -PchaquopyBuildPython="${{ steps.py310.outputs.python-path }}" --console=plain
@@ -610,7 +610,7 @@ jobs:
           echo "server ${{ needs.server.outputs.version }} (${{ needs.server.outputs.source }})"
 
       - name: Build the candidate
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the node
         uses: ./.github/actions/ciris-node
@@ -816,7 +816,7 @@ jobs:
 
       - name: Build the candidate
         shell: bash
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the node
         uses: ./.github/actions/ciris-node
@@ -916,7 +916,7 @@ jobs:
         run: python3 -m pip install --quiet pyyaml
 
       - name: Build the candidate
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Resolve the artifact
         id: art
@@ -993,7 +993,7 @@ jobs:
 
       - name: Build the candidate
         shell: bash
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the agent (the run's ONE ciris-agent, first run)
         uses: ./.github/actions/ciris-agent
