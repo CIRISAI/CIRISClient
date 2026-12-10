@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 /**
@@ -146,9 +148,22 @@ fun CirisTextField(
     enabled: Boolean = true,
     singleLine: Boolean = true,
     mono: Boolean = false,
+    /** Masking, for a password ([Field] passes it). */
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    /** Draws the outline in `danger`; the message itself is the caller's ([Field]'s `__error`). */
+    isError: Boolean = false,
+    /**
+     * A secret (a password): `/input` still types into it, but its value is
+     * never echoed to `/tree` or `/element` ([SensitiveInputs]).
+     */
+    sensitive: Boolean = false,
+    /** Inside the field at its end: [Field]'s Show/Hide. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
+    if (sensitive && enabled) rememberInputSinks(tag, sensitive = true)
     rememberTextInputDriver(tag, value, enabled, onValueChange)
     OutlinedTextField(
         value = value,
@@ -157,6 +172,10 @@ fun CirisTextField(
         singleLine = singleLine,
         textStyle = if (mono) type.signed else type.body,
         placeholder = placeholder?.let { { Text(it, style = type.body, color = t.mute) } },
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        isError = isError,
+        trailingIcon = trailing,
         shape = CirisShape.input,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = t.ink,
@@ -171,9 +190,15 @@ fun CirisTextField(
             disabledContainerColor = t.sunken,
             focusedPlaceholderColor = t.mute,
             unfocusedPlaceholderColor = t.mute,
+            errorBorderColor = t.danger,
+            errorContainerColor = t.sunken,
+            errorTextColor = t.ink,
+            errorCursorColor = t.danger,
+            errorPlaceholderColor = t.mute,
         ),
         // Position-tracked with the field's current text, so `/element` reads it back.
-        modifier = modifier.fillMaxWidth().testable(tag, value),
+        // A secret is tracked without it.
+        modifier = modifier.fillMaxWidth().testable(tag, if (sensitive) null else value),
     )
 }
 

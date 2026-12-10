@@ -5190,7 +5190,11 @@
     "approve_device_shown": "Shown {secs} s ago",
     "files_other_devices": "This file may not open on other devices yet.",
     "chat_no_answer": "This device didn't answer. Check that CIRIS is running, then refresh.",
-    "common_try_again": "Try again"
+    "common_try_again": "Try again",
+    "step_position": "{n} of {total}",
+    "step_more_below": "More below",
+    "choice_recommended": "Recommended",
+    "apply_waiting": "Waiting"
   },
   "moderation": {
     "ladder": {
