@@ -44,8 +44,12 @@ import kotlinx.coroutines.runBlocking
  */
 actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     private var _serverUrl: String = run {
-        val envUrl = System.getenv("CIRIS_API_URL")
-        println("[PythonRuntime.desktop] CIRIS_API_URL env: $envUrl")
+        // CIRIS_API_URL names an agent; with none, a CIRIS_NODE_URL the launcher or a test named IS the
+        // backend this runtime attaches to. Probing only :4243 here launched a second ciris-server in the
+        // person's real home beside the node the app was told to use (found driving two desktop apps
+        // against two loopback nodes, 2026-12-10).
+        val envUrl = System.getenv("CIRIS_API_URL") ?: System.getenv("CIRIS_NODE_URL")
+        println("[PythonRuntime.desktop] backend URL from env (CIRIS_API_URL, else CIRIS_NODE_URL): $envUrl")
         // NODE VENDOR DRIFT #15 (restored after the 2.9.28 re-vendor dropped it):
         // default to the ciris-server read API — node base :4242 → API :4243.
         // The re-vendor put back the agent's :8080, which points the whole

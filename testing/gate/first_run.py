@@ -91,7 +91,7 @@ def _print_trace(t: cp.Trace, texts: dict, as_json: bool, queue: bool) -> None:
 
 def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: str | None = None,
                 control: str | None = None, strict: bool = True, j: cp.Journey | None = None,
-                timeout: float = 60.0, log=print, sink: dict | None = None) -> dict:
+                timeout: float = 60.0, log=print, sink: dict | None = None, settle: float = 60.0) -> dict:
     """Arm the proxy queue, drive the trace, read the node. Returns the report as a dict; raises DriveFailure.
 
     `sink`, when given, receives the live `card_drive.Report` under "report" before the first step, so a caller
@@ -109,9 +109,17 @@ def drive_trace(t: cp.Trace, drv, texts: dict, node_url: str | None, agent_url: 
         sink["report"] = d.report
     d.run(t.steps)
     if t.exit in j.ov.destinations and node_url:
-        token = dr.login(node_url, texts.get("username", ""), texts.get("password", ""))
-        d.report.holds = dr.check_holds(j, t.exit, t.finals, node_url, agent_url, token)
-        bad = [h for h in d.report.holds if h["result"] == "fail"]
+        # The last steps are the app's own (Apply's writes, then opening the app), and the node answers them
+        # after the screen has moved on, so the post-condition is read until it holds or `settle` runs out
+        # (first seen on a real node: every read failed one second before the claim landed).
+        deadline = time.monotonic() + settle
+        while True:
+            token = dr.login(node_url, texts.get("username", ""), texts.get("password", ""))
+            d.report.holds = dr.check_holds(j, t.exit, t.finals, node_url, agent_url, token)
+            bad = [h for h in d.report.holds if h["result"] == "fail"]
+            if not bad or time.monotonic() >= deadline:
+                break
+            time.sleep(2.0)
         if bad:
             d.report.ok = False
             d.report.failure = "the node does not hold what the destination says: " + "; ".join(
