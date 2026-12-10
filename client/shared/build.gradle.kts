@@ -405,6 +405,10 @@ kotlin {
                 // Cisco onto their machine (calls/media/OpenH264.desktop.kt). JNA is
                 // Apache-2.0 or LGPL-2.1+, ~1.9 MB with its natives for every desktop OS.
                 implementation("net.java.dev.jna:jna:5.15.0")
+                // QR scanning with the webcam (platform/QrScanner.desktop.kt, CIRISClient#376):
+                // the call camera above gives the frames, zxing-core (Apache-2.0, pure Java,
+                // ~0.55 MB) reads them. The same decoder Android uses.
+                implementation("com.google.zxing:core:3.5.4")
                 implementation(compose.desktop.currentOs)
                 implementation("io.ktor:ktor-client-cio:3.0.3")
                 // NOTE: federation crypto (JCS canonicalization + hybrid signing)

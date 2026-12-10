@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.viewmodels.SetupViewModel
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.AddDeviceRow
+import ai.ciris.mobile.shared.platform.rememberTextShare
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.primitives.CardShell
@@ -22,6 +23,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.AddDevicePhase
 import ai.ciris.mobile.shared.viewmodels.AddDeviceSetupState
 import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
+import ai.ciris.mobile.shared.viewmodels.CodeLine
 import ai.ciris.mobile.shared.viewmodels.DeviceRequestOutcome
 import ai.ciris.mobile.shared.viewmodels.DeviceRequestRefusal
 import ai.ciris.mobile.shared.viewmodels.IdentityPath
@@ -39,17 +41,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,6 +79,9 @@ object AddDeviceTags {
     const val NAME = "input_add_device_name"
     const val CONTACT = "input_add_device_contact"
     const val SCAN = "btn_add_device_scan"
+    /** Paste from the clipboard into the code field (CIRISClient#375); the card's derived tags. */
+    const val PASTE = "btn_add_this_device_paste"
+    const val PASTE_EMPTY = "txt_add_this_device_paste_empty"
     const val SEND = "btn_add_device_send"
     const val MATCH_CODE = "text_add_device_match_code"
     const val STATUS = "text_add_device_status"
@@ -109,6 +118,10 @@ object AddDeviceTags {
     const val APPROVE_CLOSE = "btn_identity_management_device_close"
     const val APPROVE_CONTACT_CODE = "txt_identity_management_device_contact_code"
     const val APPROVE_CONTACT_QR = "qr_identity_management_device_contact"
+    /** Copy and Share beside the contact code, and the line saying what the last one did (CIRISClient#375). */
+    const val APPROVE_COPY_CODE = "btn_identity_management_device_copy_code"
+    const val APPROVE_SHARE_CODE = "btn_identity_management_device_share_code"
+    const val APPROVE_CODE_LINE = "txt_identity_management_device_code_line"
     fun requestRow(id: String) = "approve_device_request_$id"
     fun requestCode(id: String) = "text_approve_device_code_$id"
     fun requestWords(id: String) = "txt_identity_management_device_words.$id"
@@ -272,7 +285,9 @@ fun AddThisDeviceSection(
 
         Spacer(Modifier.height(12.dp))
         Text(localizedString("mobile.add_device_contact_label"), style = type.label, color = t.dim)
-        Text(localizedString("mobile.add_device_contact_hint_6"), style = type.label, color = t.mute)
+        Text(localizedString("mobile.add_device_contact_hint_7"), style = type.label, color = t.mute)
+        // The way from a phone to a laptop with no camera, in one sentence.
+        Text(localizedString("mobile.add_device_send_self"), style = type.label, color = t.mute)
         Spacer(Modifier.height(4.dp))
         CirisTextField(
             tag = AddDeviceTags.CONTACT,
@@ -283,6 +298,23 @@ fun AddThisDeviceSection(
             mono = true,
         )
         if (editable) {
+            val clipboard = LocalClipboardManager.current
+            var pasteTried by remember { mutableStateOf(false) }
+            // Paste is one press, so nobody has to long-press a 330-character field (CIRISClient#375).
+            // It feeds the same handler as typing and scanning.
+            CirisTextButton(
+                label = localizedString("mobile.add_device_paste"),
+                tag = AddDeviceTags.PASTE,
+                onClick = {
+                    pasteTried = true
+                    pastedContactCode(clipboard.getText()?.text)?.let(onContact)
+                },
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (pasteTried && state.contact.isBlank()) {
+                val line = localizedString("mobile.add_device_paste_empty")
+                Text(line, style = type.label, color = t.dim, modifier = Modifier.testable(AddDeviceTags.PASTE_EMPTY, line))
+            }
             // The same handler the paste field feeds: a scan fills the field and never sends.
             QrScanAction(
                 onScanned = { scanned -> onContact(scanned.trim()) },
@@ -593,16 +625,13 @@ fun ApproveDeviceCard(
                 Spacer(Modifier.height(8.dp))
                 val code = state.contactCode
                 if (code != null) {
-                    Text(localizedString("mobile.approve_device_give_code"), style = type.label, color = t.dim)
-                    Text(code, style = CirisTheme.type.signed, color = t.ink, modifier = Modifier.testable(AddDeviceTags.APPROVE_CONTACT_CODE, code))
-                    state.qrPayload?.let { qr ->
-                        Spacer(Modifier.height(6.dp))
-                        QrCode(
-                            value = qr,
-                            contentDescription = localizedString("mobile.approve_device_qr_description"),
-                            tag = AddDeviceTags.APPROVE_CONTACT_QR,
-                        )
-                    }
+                    ContactCodeBlock(
+                        code = code,
+                        qrPayload = state.qrPayload,
+                        line = state.codeLine,
+                        onCopied = { viewModel.codeCopied() },
+                        onShared = { opened -> viewModel.codeShared(opened) },
+                    )
                 } else {
                     // This screen holds no code (opened elsewhere, or left and came back): the same POST re-issues it.
                     CirisTextButton(
@@ -669,6 +698,96 @@ fun ApproveDeviceCard(
             tagPrefix = AddDeviceTags.CONFIRM_PREFIX,
         )
     }
+}
+
+/**
+ * The person's contact code on the approving device, for the new device to take: the QR code to scan,
+ * and the code as selectable text with Copy and, where the platform has a share sheet, Share
+ * (CIRISClient#375). Desktop and web have no share sheet, so Share is absent there, not disabled.
+ */
+@Composable
+private fun ContactCodeBlock(
+    code: String,
+    qrPayload: String?,
+    line: CodeLine?,
+    onCopied: () -> Unit,
+    onShared: (opened: Boolean) -> Unit,
+) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val clipboard = LocalClipboardManager.current
+    val share = rememberTextShare()
+    Text(localizedString("mobile.approve_device_give_code_2"), style = type.label, color = t.dim)
+    qrPayload?.let { qr ->
+        Spacer(Modifier.height(6.dp))
+        QrCode(
+            value = qr,
+            contentDescription = localizedString("mobile.approve_device_qr_description"),
+            tag = AddDeviceTags.APPROVE_CONTACT_QR,
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    SelectionContainer {
+        Text(code, style = type.signed, color = t.ink, modifier = Modifier.testable(AddDeviceTags.APPROVE_CONTACT_CODE, code))
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CirisButton(
+            label = localizedString("mobile.common_copy"),
+            tag = AddDeviceTags.APPROVE_COPY_CODE,
+            onClick = {
+                clipboard.setText(AnnotatedString(code))
+                onCopied()
+            },
+        )
+        if (share != null) {
+            Spacer(Modifier.width(8.dp))
+            CirisTextButton(
+                label = localizedString("mobile.logs_share"),
+                tag = AddDeviceTags.APPROVE_SHARE_CODE,
+                onClick = { onShared(share.share(code)) },
+            )
+        }
+    }
+    line?.let { which ->
+        val text = localizedString(
+            when (which) {
+                CodeLine.COPIED -> "mobile.approve_device_code_copied"
+                CodeLine.SHARE_FAILED -> "mobile.approve_device_share_failed"
+            },
+        )
+        Text(text, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.APPROVE_CODE_LINE, which.name.lowercase()))
+    }
+    // The way to a laptop with no camera, in one sentence.
+    Text(
+        localizedString(if (share != null) "mobile.approve_device_send_self" else "mobile.approve_device_send_self_copy"),
+        style = type.label, color = t.mute,
+    )
+}
+
+/**
+ * What a Paste puts in the code field: the contact code found in [raw], or null when the clipboard holds
+ * nothing. A code sent through a chat or a note can come back wrapped across lines or with words around
+ * it; the node reads the code alone (whitespace and dashes inside it are fine), so the code is taken from
+ * its `CIRIS-V4` prefix to its last group. A line break is followed only after a dash, where a wrapped
+ * code breaks; the words after the last group are not taken. Without the prefix the text is kept as it
+ * is, trimmed, and the node says what is wrong with it.
+ */
+fun pastedContactCode(raw: String?): String? {
+    val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val start = Regex("CIRIS-?V4", RegexOption.IGNORE_CASE).find(text)?.range?.first ?: return text
+    val out = StringBuilder()
+    var i = start
+    while (i < text.length) {
+        val c = text[i]
+        when {
+            c.isLetterOrDigit() || c == '-' -> out.append(c)
+            c.isWhitespace() && out.endsWith('-') -> Unit // a wrap after a group's dash
+            else -> break
+        }
+        i++
+    }
+    return out.toString().trimEnd('-').takeIf { it.isNotEmpty() } ?: text
 }
 
 /** The state chip's bundle key for a row's `state`; an unknown state is said as the node sent it (never guessed). */

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 196 distinct states with this model; TLC
+   The Python explorer reaches 263 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,6 +17,8 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_requests(s) == [s EXCEPT !.r_requests = "pending", !.c_requests_kind = "-", !.c_requests_any = "-", !.c_requests_open = "-", !.c_requests_phase = "-"]
 Open_device_approve(s) == [s EXCEPT !.sheet = "device_approve"]
 Set_code_true(s) == [s EXCEPT !.l_code = "true"]
+Set_code_line_copied(s) == [s EXCEPT !.l_code_line = "copied"]
+Set_code_line_none(s) == [s EXCEPT !.l_code_line = "none"]
 Set_result_closed(s) == [s EXCEPT !.l_result = "closed"]
 Set_result_confirmed(s) == [s EXCEPT !.l_result = "confirmed"]
 Set_result_denied(s) == [s EXCEPT !.l_result = "denied"]
@@ -24,18 +26,21 @@ Set_result_no_answer(s) == [s EXCEPT !.l_result = "no_answer"]
 Set_result_none(s) == [s EXCEPT !.l_result = "none"]
 Set_result_refused(s) == [s EXCEPT !.l_result = "refused"]
 Drop_code(s) == [s EXCEPT !.l_code = "false"]
+Drop_code_line(s) == [s EXCEPT !.l_code_line = "none"]
 Match_requests(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
     LET n1 == IF ((s.r_requests # "ok") \/ (s.c_requests_open = "true")) THEN s ELSE Drop_code(s)
-        n2 == IF ((((n1.r_requests = "ok") /\ (n1.c_requests_kind = "listed")) /\ (n1.c_requests_any = "true")) /\ (n1.c_requests_phase = "held")) \/ n1.sheet # "device_approve" THEN n1 ELSE Close(n1)
-    IN  n2
+        n2 == IF (n1.l_code = "true") THEN n1 ELSE Drop_code_line(n1)
+        n3 == IF ((((n2.r_requests = "ok") /\ (n2.c_requests_kind = "listed")) /\ (n2.c_requests_any = "true")) /\ (n2.c_requests_phase = "held")) \/ n2.sheet # "device_approve" THEN n2 ELSE Close(n2)
+    IN  n3
 
 Init == st =
         [l_result |-> "none",
          l_code |-> "false",
+         l_code_line |-> "none",
          r_requests |-> "idle",
          c_requests_kind |-> "-",
          c_requests_any |-> "-",
@@ -70,17 +75,29 @@ Press_device_retry ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_requests(st)}}
 
+Press_device_copy_code ==
+    /\ st.sheet = "none"
+    /\ (((st.l_code = "true") /\ ((st.r_requests = "ok") /\ (st.c_requests_kind = "listed"))) /\ (st.c_requests_open = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_code_line_copied(st)}}
+
+Press_device_share_code ==
+    /\ st.sheet = "none"
+    /\ (((st.l_code = "true") /\ ((st.r_requests = "ok") /\ (st.c_requests_kind = "listed"))) /\ (st.c_requests_open = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_code_line_none(st)}}
+
 Press_device_open ==
     /\ st.sheet = "none"
     /\ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (~(st.c_requests_open = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_no_answer(st))} \cup {Ask_requests(Set_code_true(Set_result_none(st)))} \cup {Set_result_refused(st)})}
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_no_answer(st))} \cup {Ask_requests(Set_code_line_none(Set_code_true(Set_result_none(st))))} \cup {Set_result_refused(st)})}
 
 Press_device_show_code ==
     /\ st.sheet = "none"
     /\ ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_open = "true")) /\ (~(st.l_code = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_no_answer(st))} \cup {Ask_requests(Set_code_true(Set_result_none(st)))} \cup {Set_result_refused(st)})}
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_no_answer(st))} \cup {Ask_requests(Set_code_line_none(Set_code_true(Set_result_none(st))))} \cup {Set_result_refused(st)})}
 
 Press_device_close ==
     /\ st.sheet = "none"
@@ -106,6 +123,8 @@ Next ==
     \/ Cancel_device_approve
     \/ Press_device_poll
     \/ Press_device_retry
+    \/ Press_device_copy_code
+    \/ Press_device_share_code
     \/ Press_device_open
     \/ Press_device_show_code
     \/ Press_device_close

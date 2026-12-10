@@ -38,8 +38,9 @@ import androidx.compose.ui.unit.dp
  * Every state is visible and says what it is (platform/QrScanner.kt holds the
  * machine): a scan button; the permission prompt; a live preview with a stop
  * button; permission refused — its own sentence, and a retry for after the
- * person changes it in Settings; the camera failing; and, on desktop and web,
- * one sentence saying to paste instead, with no button to press.
+ * person changes it in Settings; the camera failing; and, where there is no
+ * camera to scan with (the web, a desktop without one), one sentence saying to
+ * paste instead, with no button to press.
  *
  * Tags, all under [tag]: `[tag]` the scan / retry button, `[tag]_cancel`,
  * `[tag]_status` the sentence (its text is the sentence, for `/tree`),

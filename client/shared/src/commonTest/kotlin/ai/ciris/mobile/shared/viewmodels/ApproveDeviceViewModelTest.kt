@@ -213,6 +213,57 @@ class ApproveDeviceViewModelTest {
     }
 
     @Test
+    fun copyingTheCodeSaysSoAndTheLineGoesWithTheCode() = runBlocking {
+        // CIRISClient#375: Copy is local; nothing reaches the node, and the line is about this code only.
+        val node = OwnerNode().apply { listing = AddDeviceList(requests = listOf(held)) }
+        val vm = vm(node)
+        vm.codeCopied()
+        assertNull(vm.state.value.codeLine, "no code on screen, nothing was copied")
+
+        vm.open()
+        vm.until("open") { it.contactCode != null }
+        val before = node.calls.toList()
+        vm.codeCopied()
+        assertEquals(CodeLine.COPIED, vm.state.value.codeLine)
+        assertEquals(before, node.calls, "a copy asks the node nothing")
+
+        vm.refreshNow()
+        assertEquals(CodeLine.COPIED, vm.state.value.codeLine, "the 3 s read keeps the line while the window is open")
+
+        vm.close()
+        val s = vm.until("closed") { !it.open && it.contactCode == null }
+        assertNull(s.codeLine, "the line is let go with the code")
+    }
+
+    @Test
+    fun aReissuedCodeStartsWithNoLine(): Unit = runBlocking {
+        val node = OwnerNode()
+        val vm = vm(node)
+        vm.open()
+        vm.until("open") { it.contactCode != null }
+        vm.codeCopied()
+
+        vm.open() // "Show the code again": the node issues the code anew
+        val s = vm.until("re-issued") { !it.opening && node.calls.count { c -> c.startsWith("open") } == 2 }
+        assertNull(s.codeLine, "what was said about the last code goes with it")
+        assertNotNull(s.contactCode)
+    }
+
+    @Test
+    fun aShareSheetThatDidNotOpenSaysCopyInstead() = runBlocking {
+        val node = OwnerNode()
+        val vm = vm(node)
+        vm.open()
+        vm.until("open") { it.contactCode != null }
+
+        vm.codeShared(opened = false)
+        assertEquals(CodeLine.SHARE_FAILED, vm.state.value.codeLine)
+
+        vm.codeShared(opened = true)
+        assertNull(vm.state.value.codeLine, "a sheet that opened speaks for itself")
+    }
+
+    @Test
     fun aRefusedCloseNamesTheIdAndAnUnansweredOneIsNotRefused() = runBlocking {
         // csd-case: CSD-094 close_window=refused
         // csd-case: CSD-094 close_window=failed

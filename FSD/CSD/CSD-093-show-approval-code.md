@@ -67,7 +67,13 @@ device's name (optional, `input_add_device_name`, sent as the request's
 `label`) and the code the person's other device shows under Add a device: the QR
 (`btn_add_device_scan`, the `QrScanAction` primitive feeding the same handler as the
 paste field, so a scan fills and never sends) or the code pasted
-(`input_add_device_contact`). It does NOT ask a fedID name (`input_fedid_label` is
+(`input_add_device_contact`). **Paste** (`btn_add_this_device_paste`, CIRISClient#375) puts
+the clipboard's contact code in the field in one press, through the same handler; with
+nothing on the clipboard it says so ('There is nothing to paste yet. Copy the code on your
+other device first.', `txt_add_this_device_paste_empty`). One sentence under the hint says
+how a device that cannot scan gets the code: 'If this device can't scan, use Share or Copy
+beside the code on your other device to send it to yourself, then press Paste.'
+(`mobile.add_device_send_self`). On desktop the scan action uses the webcam (§2.2). It does NOT ask a fedID name (`input_fedid_label` is
 absent on this path), an age band (the age is the identity's, already recorded where
 it was minted), nor a local account: the join writes the owner's account on this
 device, so a password here would be stored nowhere.
@@ -209,6 +215,7 @@ yet are in the table below with the gap that owns each.
 | `txt_add_this_device_locked_note` | `txt_setup_identity_path_locked` |
 | `card_add_this_device_card` | `card_add_this_device` |
 | `input_add_this_device_name`, `input_add_this_device_contact`, `scan_add_this_device_code` | `input_add_device_name`, `input_add_device_contact`, `btn_add_device_scan` |
+| `btn_add_this_device_paste`, `txt_add_this_device_paste_empty` | the same (CIRISClient#375) |
 | `btn_add_this_device_send`, `btn_add_this_device_new_request` | `btn_add_device_send` (also the disabled 'Asking your other device…' and the refusal's Try again), `btn_add_device_new_request` |
 | `txt_add_this_device_asking` | none: the label of the disabled `btn_add_device_send` |
 | `btn_add_this_device_collect`, `txt_add_this_device_signed_in`, `txt_add_this_device_session_unavailable`, `txt_add_this_device_collect_refusal` | none: the wizard's one collect (no control); the ending's lines show in the wizard's ownership-claim panel by reason id (`mobile.add_device_session_unavailable`, `mobile.add_device_sign_in_with_key`) |
@@ -232,6 +239,9 @@ local:
   # The code field (the code the other device shows under Add a device) and the device's name. Kept when the person switches path.
   contact:     {type: text}
   name:        {type: text}
+  # Paste was pressed (CIRISClient#375). With the field still blank after it, the clipboard held nothing, and a
+  # line says so; anything it held went into the field through the same handler as typing.
+  paste_tried: {type: bool}
   # A request was sent from this wizard and has not been cancelled. The node's `idle` after
   # that is an interruption (the node restarted and lost it), not a fresh start.
   sent:        {type: bool}
@@ -328,6 +338,8 @@ instances:
   - {id: contact, primitive: Field, var: contact, present: form, enabled: editable, was: input_add_device_contact}
   # A scan fills the field and never sends.
   - {id: code, primitive: QrCode, prefix: scan, present: "form and editable", was: btn_add_device_scan}
+  # Paste found nothing on the clipboard (CIRISClient#375).
+  - {id: paste_empty, primitive: FieldRow, present: "form and editable and paste_tried and contact = blank"}
   # The write in flight's progress: drawn only while it is pending (L3). The disabled Send reads 'Asking your other device…'.
   # The line on YOU: the request is not sent here, it goes on the last step.
   - {id: send_last, primitive: FieldRow, present: "form and step = you", was: txt_add_device_send_last}
@@ -364,6 +376,10 @@ acts:
   - {id: probe, present: "join = idle", effect: [{ask: join}]}
   - {id: choose_new, enabled: "not locked", reason: mobile.setup_path_locked, effect: [{set: {path: new}}], was: btn_setup_new_identity}
   - {id: choose_existing, effect: [{set: {path: existing}}], was: btn_setup_add_this_device}
+  # Paste the clipboard into the code field (CIRISClient#375): one press instead of a long-press on a 330-character
+  # field. What it puts there is the contact code found in the clipboard (`pastedContactCode`); the field's own
+  # value is the person's, as when typed, so the model follows only that Paste was pressed.
+  - {id: paste, present: "form and editable", effect: [{set: {paste_tried: true}}]}
   - id: send
     present: can_ask
     was: btn_add_device_send
@@ -459,7 +475,18 @@ owner's half is CSD-094 §3.
   thing, a person's contact code that names a node, and refuses the rest by id
   (`add_device.malformed_code`, `.code_too_old`, `.not_a_person_code`,
   `.code_names_no_node`, `.own_node`). The hint beside the field says so
-  (`mobile.add_device_contact_hint_6`).
+  (`mobile.add_device_contact_hint_7`).
+* **A laptop with no camera, from a phone** (CIRISClient#376). The code goes one way, from
+  the other device to this one, so a device that cannot scan takes it by the other device's
+  Copy or Share and this device's Paste. Paste takes the code out of whatever it arrives in
+  (`pastedContactCode`: from its `CIRIS-V4` prefix to its last group, a line break followed
+  only after a dash, the words around it left out); the node reads the code alone and ignores
+  whitespace and dashes inside it (Verify's `FedCodeE2::decode`). On desktop the scan action
+  uses the webcam where there is one: the call camera's FFmpeg capture (CSD-134) gives the
+  frames and zxing-core reads them, as on Android. Where FFmpeg's natives did not load (they
+  come with ciris-holon) or there is no capture device, it says to paste instead. The other
+  two ways out of a long code, the reverse direction and a short code, need routes 0.6.7 does
+  not serve (CSD-094 §6, 3(d)); `0.6: pending (CIRISServer)`.
 * **What the request carries.** `code`, `label`, and `device_class`, which the client
   sends: a node that is not told states `server` on the person's device occurrence. The
   class is what this app runs on: `phone` on Android and iOS, `laptop` on desktop.
@@ -633,8 +660,16 @@ poll (the code keeps the last answer), the re-send loop, the claim, or what a ca
 says beyond answered. Read from source and not observed on a node: every `where:` clause and
 all of §3.
 
-**Not tested here.** Any run against a 0.6 node. The camera (QrScanAction's double stands
-in). NAT traversal between the two devices (edge's first contact on the opaque plane,
+**Paste and the webcam (CIRISClient#375, #376).** `AddDevicePasteTest` (commonTest): an
+empty clipboard pastes nothing; a code alone, a code with words around it, and a code wrapped
+after a dash each paste as the code; text with no code is kept for the node to refuse by name.
+`DesktopQrScanTest` (desktopTest): a full-length contact code drawn small, off-centre and
+noisy in a 640x480 luminance frame reads, mirrored and in dark mode too, and an empty frame
+reads nothing; access is granted only with FFmpeg loaded and a capture device.
+
+**Not tested here.** Any run against a 0.6 node. The camera itself, on any platform
+(QrScanAction's double, and a drawn frame for the desktop decoder). The "nothing to paste"
+line (drawn by the screen, no view model holds it). NAT traversal between the two devices (edge's first contact on the opaque plane,
 CIRISEdge#683).
 
 ## 6. Delta — card vs API vs CC

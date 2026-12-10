@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 59524 distinct states with this model; TLC
+   The Python explorer reaches 119000 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -23,6 +23,7 @@ Set_cancel_line_unsure(s) == [s EXCEPT !.l_cancel_line = "unsure"]
 Set_collect_result_failed(s) == [s EXCEPT !.l_collect_result = "failed"]
 Set_collect_result_none(s) == [s EXCEPT !.l_collect_result = "none"]
 Set_collect_result_refused(s) == [s EXCEPT !.l_collect_result = "refused"]
+Set_paste_tried_true(s) == [s EXCEPT !.l_paste_tried = "true"]
 Set_path_existing(s) == [s EXCEPT !.l_path = "existing"]
 Set_path_new(s) == [s EXCEPT !.l_path = "new"]
 Set_result_none(s) == [s EXCEPT !.l_result = "none"]
@@ -47,6 +48,7 @@ Init == st =
          l_step |-> "you",
          l_contact |-> "blank",
          l_name |-> "blank",
+         l_paste_tried |-> "false",
          l_sent |-> "false",
          l_unsure |-> "false",
          l_result |-> "none",
@@ -108,6 +110,12 @@ Press_choose_existing ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_path_existing(st)}}
 
+Press_paste ==
+    /\ st.sheet = "none"
+    /\ ((st.l_path = "existing") /\ ((st.l_path = "existing") /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_paste_tried_true(st)}}
+
 Press_send ==
     /\ st.sheet = "none"
     /\ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))) /\ (st.r_join # "pending")) /\ ((st.l_result # "none") \/ ((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
@@ -164,6 +172,7 @@ Next ==
     \/ Press_probe
     \/ Press_choose_new
     \/ Press_choose_existing
+    \/ Press_paste
     \/ Press_send
     \/ Press_new_request
     \/ Press_next
