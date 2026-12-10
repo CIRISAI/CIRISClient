@@ -334,7 +334,10 @@ class IOSPlatform:
         dest.parent.mkdir(parents=True, exist_ok=True)
         for attempt in (1, 2):
             try:
-                out = _run(["xcrun", "simctl", "io", self._udid, "screenshot", str(dest)])
+                # ABSOLUTE. simctl (Xcode 26.4) does not resolve a relative path against its own cwd: `shots/ios-screen.png`
+                # answers "The folder ios-screen.png doesn't exist" on every attempt, and the same call with the
+                # absolute path writes the file (local iOS leg, 2026-12-10).
+                out = _run(["xcrun", "simctl", "io", self._udid, "screenshot", str(dest.resolve())])
             except Exception as e:  # noqa: BLE001
                 print(f"  simctl screenshot (attempt {attempt}): {type(e).__name__}: {e}")
             else:
