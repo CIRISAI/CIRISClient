@@ -654,6 +654,12 @@ jobs:
       - name: iOS simulator
         if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
         timeout-minutes: 45   # bounded for the same reason as the Android step
+        env:
+          # THE iOS APP EMBEDS THE AGENT'S RUNTIME, so its wizard has the "Your agent" step even on a node-only
+          # leg (the setup screen asks the brain probe, not ClientMode, which still says NODE). The card's `mode`
+          # is that fact: run 48631978685 planned `node`, went Private -> Review, and the app drew Your agent at
+          # step 15. The no-AI destination in agent mode answers "Want an assistant?" with No.
+          CIRIS_CARD_MODE: agent
         run: |
           set -euo pipefail
           # `python3` is the 3.10 set up above now, not the 3.12 the macOS leg

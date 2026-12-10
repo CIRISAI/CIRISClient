@@ -222,6 +222,9 @@ class ClientPlatform:
             plan = self._android_plan(claim_pin=pin)
             done = self._plan(plan, timeout_s, plan.steps[plan.index_of("install") + 1:])
         else:
+            # The iOS app embeds the agent's runtime, so its wizard has the agent step: the card's mode is `agent`
+            # (five-platform-live-qa.yml's iOS step says why; run 48631978685). A caller's own value wins.
+            os.environ.setdefault("CIRIS_CARD_MODE", "agent")
             plan = self._ios_plan()
             steps = []
             for s in plan.steps[plan.index_of("install") + 1:]:
