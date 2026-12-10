@@ -184,7 +184,14 @@ class DeviceDriver:
                 out.append(("absent", f"`{inst}` is no longer drawn here, and {match_tag(aliases, tags)} is"))
         return out
 
+    def _input_into_view(self, tag: str, text: str) -> None:
+        """Type into a Field; iOS refuses input on a Field below the fold, so scroll to it as for a click."""
+        self._into_view(tag, lambda: self.drv.input(tag, text))
+
     def _click_into_view(self, tag: str) -> None:
+        self._into_view(tag, lambda: self.drv.click(tag))
+
+    def _into_view(self, tag: str, act) -> None:
         """Click; when the app refuses because the control is composed but off screen (below the fold, which is
         where a step's secondary links and long forms put things), scroll toward it and try again. A person
         scrolls too; the card says the control is there, not that it is above the fold. Bounded: after the
@@ -197,7 +204,7 @@ class DeviceDriver:
                 except Exception:  # noqa: BLE001 — an app with no /scroll: the next click says why
                     pass
             try:
-                self.drv.click(tag)
+                act()
                 return
             except Exception as e:  # noqa: BLE001
                 last = e
@@ -232,7 +239,7 @@ class DeviceDriver:
                                  "this run does not hold")
             tag, _ = self.wait_for(step, step.tags, what=f"the Field `{step.inst}` is drawn here ({' | '.join(step.tags)})")
             try:
-                self.drv.input(tag, text)
+                self._input_into_view(tag, text)
             except Exception as e:  # noqa: BLE001
                 self._fail(step, f"the Field `{step.inst}` takes text; input on {tag} failed: {e}")
         elif k == "navigate":

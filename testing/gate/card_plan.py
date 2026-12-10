@@ -616,7 +616,7 @@ class Step:
         text = ""
         if self.text_key is not None:
             shown = (texts or {}).get(self.text_key)
-            secret = any(x in self.text_key.lower() for x in ("password", "secret", "key", "token"))
+            secret = any(x in self.text_key.lower() for x in ("password", "confirm", "secret", "key", "token"))
             text = f" <- {self.text_key}=" + ("***" if secret else repr(shown))
         arm = ""
         if self.arm:
