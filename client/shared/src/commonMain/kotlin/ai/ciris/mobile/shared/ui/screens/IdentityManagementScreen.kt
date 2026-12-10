@@ -128,6 +128,8 @@ fun IdentityManagementScreen(
     onLogout: () -> Unit,
     /** How this device signed in, as the login flow recorded it; null = not recorded. */
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
+    /** "Require sign-in every time" (CIRISClient#387), under this device's sign-in; CIRISApp binds it. */
+    securityRow: @Composable () -> Unit = {},
 ) {
     val identityKeyId by viewModel.identityKeyId.collectAsState()
     val occurrences by viewModel.occurrences.collectAsState()
@@ -230,6 +232,8 @@ fun IdentityManagementScreen(
             }
 
             ThisDeviceSignIn(identityKeyId = identityKeyId, signInMethod = signInMethod, onLogout = onLogout)
+            Spacer(Modifier.height(8.dp))
+            securityRow()
 
             // ── Notice / error banners ────────────────────────────────────────
             notice?.let { msg ->
