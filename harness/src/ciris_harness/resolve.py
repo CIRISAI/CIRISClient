@@ -177,7 +177,9 @@ def resolve(inputs: dict, root: Path, env: Optional[dict] = None, reads: Optiona
     specs = {n: pick(inputs, spec, n, spec_comps.get(n)) for n in comp.COMPONENTS}
     used = [] if mode not in MESH_MODES else [n for n in comp.COMPONENTS if n != "client" or legs]
     resolved = comp.resolve_all(specs, reads, host_pins(cfg) if pins is None else pins,
-                                consumer_commit=env.get("GITHUB_SHA", ""), used=used)
+                                # GITHUB_SHA is the consumer's only when it called; a hand dispatch names a ref
+                                consumer_commit="" if inputs.get("consumer") else env.get("GITHUB_SHA", ""),
+                                used=used)
     holds_mesh = mode in MESH_MODES
     mesh = [{"chunk": inputs["target"] or "all", "mode": mode}] if holds_mesh and not legs else []
     platform = [{"platform": p, "runs_on": RUNS_ON[p], "mode": mode, "target": inputs["target"]} for p in legs] \
