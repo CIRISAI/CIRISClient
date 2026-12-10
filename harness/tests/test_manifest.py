@@ -23,7 +23,7 @@ def tree(tmp_path):
     for d in ("runs", "cards", "native", "formal", "catalog"):
         (tmp_path / d).mkdir()
     for f in ("bindings.json", "known_red.yaml", "incidents.json", "native/topology.py", "en.json", "ns.json",
-              "transitions.json", "catalog/requirements.yaml", "ui_primitives.json", "check_csd5.py"):
+              "transitions.json", "catalog/requirements.yaml", "ui_primitives.json", "check_csd5.py", "legs.yaml"):
         (tmp_path / f).write_text("{}", encoding="utf-8")
     return tmp_path
 
@@ -39,7 +39,8 @@ def test_every_version_2_member_resolves(tree):
     doc = {"harness": 2, "host": "CIRISServer", "runs": "runs", "topologies": "native/topology.py",
            "bindings": "bindings.json", "known_red": "known_red.yaml", "log_gate": "incidents.json",
            "baselines": "catalog", "strings": "en.json", "namespaces": "ns.json", "transitions": "transitions.json",
-           "formal": "formal", "csd4_catalog": "catalog", "csd4_requirements": "catalog/requirements.yaml"}
+           "formal": "formal", "csd4_catalog": "catalog", "csd4_requirements": "catalog/requirements.yaml",
+           "platform_legs": "legs.yaml"}
     assert set(doc) - {"harness", "host"} == set(hc.V2_MEMBERS)
     cfg = hc.HarnessConfig.resolve(manifest=_write(tree, doc), env={})
     for m in hc.V2_MEMBERS:

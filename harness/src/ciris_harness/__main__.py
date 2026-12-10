@@ -5,6 +5,8 @@
     ciris-harness components server=pin agent=none             # components to exact identities
     ciris-harness mesh --kind platform --leg '{...}'           # a mesh-holding job's body, under the run's deadline
     ciris-harness teardown --work "$RUNNER_TEMP/harness"       # sign out, stop process groups, delete homes
+    ciris-harness platform run --leg '{"platform": "ios"}'     # one platform leg through the host's bring-up (H11)
+    ciris-harness retry-on-fetch -- ./gradlew assemble         # a build retried only when it failed to fetch
     ciris-harness verdict --merge records/ --github-output "$GITHUB_OUTPUT"
     ciris-harness --version
 
@@ -20,7 +22,7 @@ from ciris_harness import __version__
 
 #: tool name -> the engine module whose main() it runs
 TOOLS = {"resolve": "resolve", "components": "components", "mesh": "mesh", "teardown": "teardown",
-         "verdict": "verdict"}
+         "verdict": "verdict", "platform": "platform_leg", "retry-on-fetch": "fetch_retry"}
 
 
 def main(argv: list[str] | None = None) -> int:
