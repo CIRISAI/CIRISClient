@@ -27,11 +27,34 @@ class LogsDownloadTest {
         override suspend fun download(tailKib: Int): LogsDownload { asked++; return answer }
     }
 
+    /** The two log reads, recorded. The node's own route answers [nodeLines], or refuses when null. */
+    private class Reads(val nodeLines: List<String>? = listOf("node line")) : ai.ciris.mobile.shared.api.LogsReadApi {
+        val asked = mutableListOf<String>()
+        private fun data(lines: List<String>) = ai.ciris.mobile.shared.api.SystemLogsData(
+            lines.map { ai.ciris.mobile.shared.api.SystemLogApiData("2026-12-09T08:12:01Z", "INFO", "svc", it) }, lines.size, false,
+        )
+        override suspend fun brainLogs(level: String?, service: String?, limit: Int): ai.ciris.mobile.shared.api.SystemLogsData {
+            asked += "brain"; throw RuntimeException("API error: HTTP 502")
+        }
+        override suspend fun nodeLogs(level: String?, service: String?, limit: Int): ai.ciris.mobile.shared.api.SystemLogsData {
+            asked += "node"; return data(nodeLines ?: throw ai.ciris.mobile.shared.api.NodeRefusal.fromBody(401, """{"reason_id":"auth.owner_gate.missing_bearer"}"""))
+        }
+    }
+
     private val saved = mutableListOf<Triple<String, String, Int>>()
-    private fun vm(agent: Agent, writes: Boolean = true) = LogsViewModel(
+    private val written = mutableListOf<String>()
+    private fun vm(
+        agent: Agent,
+        writes: Boolean = true,
+        reads: Reads = Reads(),
+        edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    ) = LogsViewModel(
         CIRISApiClient("http://127.0.0.1:9", "tok"), agent,
-        save = { n, t, b -> saved += Triple(n, t, b.size); if (writes) "Downloads/$n" else null },
+        save = { n, t, b -> saved += Triple(n, t, b.size); written += b.decodeToString(); if (writes) "Downloads/$n" else null },
         localBundle = { why -> "local.txt" to "logs download failed: $why" },
+        reads = reads,
+        edition = { edition },
+        redact = { it.replace("sekrit", "<redacted>") },
     ).also { made += it }
 
     @Test fun a_zip_is_saved_where_the_person_can_find_it() {
@@ -64,8 +87,68 @@ class LogsDownloadTest {
     // 502 from the agent still hands over what this device holds itself.
     @Test fun a_failed_download_still_saves_this_devices_own_logs_naming_the_failure() {
         val vm = vm(Agent(LogsDownload.Failed(502, null))); vm.downloadLogs()
-        assertEquals(LogsDownloadState.Saved("Downloads/local.txt", null), vm.download.value)
+        // The screen says the agent's files did not come and why; it no longer reads as the zip having saved.
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", "HTTP 502"), vm.download.value)
         assertEquals(listOf(Triple("local.txt", "text/plain", "logs download failed: HTTP 502".length)), saved)
+    }
+
+    // The field report: the node is up and answers 502 for an agent that is not answering. On a 0.6
+    // node the node's own logs have a route that does not pass through the agent, so they go in the file.
+    @Test fun when_the_node_answers_for_a_silent_agent_the_file_names_it_and_carries_the_nodes_own_logs() {
+        val reads = Reads(nodeLines = listOf("reverse proxy upstream refused", "token=sekrit"))
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
+        vm.downloadLogs()
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null), vm.download.value)
+        val file = written.single()
+        assertTrue(file.startsWith("logs download failed: " + LogsViewModel.WHY_AGENT_NOT_ANSWERING), file)
+        assertTrue("== node logs (GET /v1/node/telemetry/logs) ==" in file)
+        assertTrue("svc: reverse proxy upstream refused" in file)
+        assertTrue("sekrit" !in file, "the node's lines are redacted like the rest of the bundle")
+        assertEquals(listOf("node"), reads.asked)
+    }
+
+    @Test fun a_node_that_refuses_its_own_logs_is_said_in_the_file_and_the_file_is_still_written() {
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = Reads(nodeLines = null), edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
+        vm.downloadLogs()
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null), vm.download.value)
+        assertTrue("not read: HTTP 401 auth.owner_gate.missing_bearer" in written.single(), written.single())
+    }
+
+    @Test fun an_earlier_node_is_not_asked_for_a_route_it_does_not_serve() {
+        val reads = Reads()
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1)
+        vm.downloadLogs()
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null), vm.download.value)
+        assertTrue(reads.asked.isEmpty())
+    }
+
+    // The Node source asked the agent's route for the node's logs, so a silent agent hid a running node's logs.
+    @Test fun the_node_source_reads_the_nodes_own_route_on_edition_2_only() {
+        val e2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
+        val e1 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+        val unknown = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
+        val node = ai.ciris.mobile.shared.ui.screens.LogsSource.NODE
+        val agent = ai.ciris.mobile.shared.ui.screens.LogsSource.AGENT
+        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.NODE_OWN, ai.ciris.mobile.shared.api.logsRouteFor(node, e2))
+        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(node, e1))
+        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(node, unknown))
+        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(agent, e2))
+
+        val reads = Reads(nodeLines = listOf("node is fine"))
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = e2)
+        vm.setSource(node)
+        assertEquals(listOf("node"), reads.asked)
+        assertEquals(listOf("node is fine"), vm.state.value.logs.map { it.message })
+        assertNull(vm.state.value.error)
+        vm.setSource(agent)
+        assertEquals(listOf("node", "brain"), reads.asked)
+        assertTrue(vm.state.value.error?.contains("502") == true)
+    }
+
+    @Test fun the_nodes_gateway_502_is_told_from_one_with_words() {
+        assertTrue(ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, "upstream http://127.0.0.1:8080/v1/telemetry/logs: error"))
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, """{"detail":"The folded node did not answer"}"""))
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(500, "upstream x"))
     }
 
     @Test fun the_file_name_comes_from_content_disposition_and_never_carries_a_path() {

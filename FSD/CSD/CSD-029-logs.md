@@ -103,10 +103,40 @@ state object, and never read by the branch that decides what to draw.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the log | `GET /v1/telemetry/logs` | **both** | live on CIRISServer (`/v1/telemetry/logs`) and CIRISAgent (`telemetry.py`) |
-| the log download | `GET /v1/telemetry/logs/download?tail_kib=N` → `application/zip`, `Content-Disposition` filename `ciris-logs-<UTC>.zip`, `X-CIRIS-Log-Files` | CIRISAgent (the AGENT base URL only; the node does not proxy it) | **2.17.0**. Owner session (ADMIN): 403 otherwise; 404 on an older agent, which System Logs says is too old for a log download. Called by `downloadLogsZip` (`api/LogsDownloadApi.kt`), saved through `saveFileCopy` and shared through the agent app's `<package>.logs` FileProvider; the Interact diagnostics panel asks it too, falling back to the bundle's 32 KiB tails |
+| the log | `GET /v1/telemetry/logs` | **both** on 0.5; the AGENT's on 0.6 | 0.5: live on CIRISServer (`/v1/telemetry/logs`) and CIRISAgent (`telemetry.py`). **0.6 (edition 2, rev 21): `/v1/telemetry` is a brain prefix** (`src/brain_fold.rs` `BRAIN_PREFIXES`): the node reverse-proxies it to the agent and serves nothing there itself. The Agent source reads it on every edition |
+| the node's own log, 0.6 | `GET /v1/node/telemetry/logs?level&service&limit` | CIRISServer | **served on 0.6** (`src/telemetry_logs.rs`, operator-gated: the owner's session), same `{data: {logs[], total, has_more}}` body. The Node source reads it when the node reports `edition` 2 (`logsRouteFor`, `getNodeOwnLogs`); on an earlier node, or an unread edition, the Node source reads `/v1/telemetry/logs` as before |
+| the log download | `GET /v1/telemetry/logs/download?tail_kib=N` → `application/zip`, `Content-Disposition` filename `ciris-logs-<UTC>.zip`, `X-CIRIS-Log-Files` | CIRISAgent (a brain route; on a folded 0.6 install it is reached through the node's proxy) | **2.17.0**. Owner session (ADMIN): 403 otherwise; 404 on an older agent, which System Logs says is too old for a log download. Called by `downloadLogsZip` (`api/LogsDownloadApi.kt`), saved through `saveFileCopy` and shared through the agent app's `<package>.logs` FileProvider; the Interact diagnostics panel asks it too, falling back to the bundle's 32 KiB tails |
 | available services | same response | **both** | live; `availableServices` is derived from the returned lines |
 | the agent source on a node build | — | — | correctly refused client-side, with a sentence |
+
+### 3.1 What answers 502 (CIRISClient#374)
+
+Field report, Pixel 6, agent 3.0.2 / server 0.6.6: Download logs said "HTTP 502" and the log list
+"API error: HTTP 502", while the node's `/health` answered ok. Read against CIRISServer
+`candidate-0.6.9-c1` (`a4a24739`) and CIRISAgent `main`:
+
+* **Neither agent handler has a 502.** `download_logs` and `get_system_logs` read files and the
+  audit service; they make no call to the node. The agent's own proxy towards the node
+  (`node_proxy.py`) does answer 502, as JSON with a `detail`, but never for `/v1/telemetry`, which it
+  refuses to forward.
+* **The node's reverse proxy does** (`src/proxy.rs` `gateway_err`): when the agent behind it does not
+  answer, every brain prefix answers 502 with a plain-text body `upstream <url>: <error>`. The client
+  read `detail` from JSON only, so the person saw a bare status. So the node was up and the agent
+  behind it was not answering; the node's `/health` does not say that.
+* **The client asked the wrong route for the Node source on 0.6**: the agent's `/v1/telemetry/logs`,
+  through the proxy, so a silent agent hid a running node's logs. It now asks the node's own route.
+
+What the screen does: a 502 in the node's shape is `LogsDownload.AgentNotAnswering`. The download
+then writes this device's own debug bundle with the failure at its top and, on a 0.6 node, the node's
+own log lines after it (`GET /v1/node/telemetry/logs`, redacted like the bundle; "not read" and the
+status when the node refuses), and says `mobile.logs_download_agent_silent`. Any other failure with a
+bundle written says `mobile.logs_download_local_only` with the agent's words. Neither reads as the
+zip having been saved (`LogsDownloadTest`, `LogsDownloadWireTest`).
+
+Not the client's, written up for CIRISServer and CIRISAgent (no issue filed from here): the proxy's
+502 has no `reason_id` and its body carries the upstream URL; the node's health reads ok while its
+folded agent is down; and the issue's ask that the agent's MANIFEST name a failed node part does not
+apply as written, because the agent's bundle reads the node's log FILES and never calls the node.
 
 ## 4. Flow (how)
 

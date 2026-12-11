@@ -3585,7 +3585,9 @@ mobile.logs_auto_scroll	client	client	literal	-	-	-	-
 mobile.logs_auto_scroll_on	client	client	literal	-	-	-	-
 mobile.logs_collapse	client	client	literal	-	183	differs:9	-
 mobile.logs_download	client	client	literal	-	-	-	-
+mobile.logs_download_agent_silent	client	client	literal	-	-	-	-
 mobile.logs_download_failed	client	client	literal	-	-	-	-
+mobile.logs_download_local_only	client	client	literal	-	-	-	-
 mobile.logs_download_not_owner	client	client	literal	-	-	-	-
 mobile.logs_download_not_written	client	client	literal	-	-	-	-
 mobile.logs_download_saved	client	client	literal	-	-	-	-

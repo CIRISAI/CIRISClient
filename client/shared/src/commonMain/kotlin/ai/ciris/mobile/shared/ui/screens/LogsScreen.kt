@@ -68,6 +68,8 @@ fun LogsScreen(
     onDownload: (() -> Unit)? = null,
     /** Share the downloaded zip; null where this app cannot share (no logs FileProvider). */
     onShare: (() -> Unit)? = null,
+    /** Node or Agent was chosen: the view model reads that source's route. Null keeps a plain refresh. */
+    onSourceSelected: ((LogsSource) -> Unit)? = null,
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var expandedLogId by remember { mutableStateOf<String?>(null) }
@@ -156,11 +158,10 @@ fun LogsScreen(
             // Log source selector (Node / Agent) at the top of the screen.
             LogsSourceSelector(
                 isNodeMode = isNodeMode,
-                onSourceSelected = { _ ->
-                    // Node uses the existing getSystemLogs → /v1/telemetry/logs
-                    // path. Agent is only reachable when an agent is present;
-                    // either way we re-trigger the existing fetch.
-                    onRefresh()
+                onSourceSelected = { chosen ->
+                    // The view model reads the chosen source's route: on a 0.6 node
+                    // the node's own logs have their own (CIRISClient#374).
+                    if (onSourceSelected != null) onSourceSelected(chosen) else onRefresh()
                 }
             )
 
@@ -676,7 +677,8 @@ private fun getLogLevelColor(level: String): Color {
 
 /**
  * Log source for the top-of-screen dropdown. NODE = the local node's system
- * logs (getSystemLogs → /v1/telemetry/logs). AGENT = the CIRIS agent's logs,
+ * logs: `/v1/node/telemetry/logs` on a 0.6 node, `/v1/telemetry/logs` before
+ * (`logsRouteFor`). AGENT = the CIRIS agent's logs (`/v1/telemetry/logs`),
  * only available when the backend is a full agent (not a bare node).
  */
 enum class LogsSource { NODE, AGENT }
@@ -767,6 +769,9 @@ private fun LogsDownloadResult(state: ai.ciris.mobile.shared.viewmodels.LogsDown
         is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Saved ->
             if (state.fileCount != null) localizedString("mobile.logs_download_saved", mapOf("count" to state.fileCount.toString(), "where" to state.where))
             else localizedString("mobile.logs_download_saved_where", "where", state.where)
+        is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal ->
+            if (state.why == null) localizedString("mobile.logs_download_agent_silent", "where", state.where)
+            else localizedString("mobile.logs_download_local_only", mapOf("why" to state.why, "where" to state.where))
         is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.NotWritten -> localizedString("mobile.logs_download_not_written")
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.AgentTooOld -> localizedString("mobile.logs_download_too_old")
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.NotOwner -> localizedString("mobile.logs_download_not_owner")

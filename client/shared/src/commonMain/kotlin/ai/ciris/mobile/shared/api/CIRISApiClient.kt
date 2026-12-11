@@ -17252,7 +17252,13 @@ class CIRISApiClient internal constructor(
                 }
                 404 -> LogsDownload.AgentTooOld
                 403 -> LogsDownload.NotOwner(detailOf(response.bodyAsText()))
-                else -> LogsDownload.Failed(code, detailOf(response.bodyAsText()))
+                else -> {
+                    val body = response.bodyAsText()
+                    if (isNodeGatewayRefusal(code, body)) {
+                        logInfo(method, "502 from the node's proxy: the agent behind it did not answer")
+                        LogsDownload.AgentNotAnswering
+                    } else LogsDownload.Failed(code, detailOf(body))
+                }
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -17261,6 +17267,25 @@ class CIRISApiClient internal constructor(
         } finally {
             client.close()
         }
+    }
+
+    /**
+     * `GET {nodeUrl}/v1/node/telemetry/logs` — a 0.6 node's OWN logs (rev 21; operator-gated, so the
+     * owner's session). Asked only of a node reporting `edition` 2 ([logsRouteFor]); an earlier node
+     * serves its logs at `/v1/telemetry/logs`.
+     */
+    suspend fun getNodeOwnLogs(
+        level: String? = null,
+        service: String? = null,
+        limit: Int = 100,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): SystemLogsData {
+        val query = buildMap {
+            level?.let { put("level", it) }
+            service?.let { put("service", it) }
+            put("limit", limit.toString())
+        }
+        return parseNodeLogs(familyCall("getNodeOwnLogs", HttpMethod.Get, nodeUrl, "/v1/node/telemetry/logs", query = query))
     }
 
     /** `detail` / `error` from a JSON refusal body, else null. */

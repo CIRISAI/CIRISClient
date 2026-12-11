@@ -1031,6 +1031,8 @@
     "logs_download_too_old": "This agent is too old for a log download. It needs CIRIS Agent 2.17.0 or newer.",
     "logs_download_not_owner": "Only the owner can download the logs.",
     "logs_download_failed": "Couldn't download the logs: {why}",
+    "logs_download_local_only": "Couldn't get the agent's log files: {why}. Saved this device's own logs to {where}",
+    "logs_download_agent_silent": "The agent on this device isn't answering, so its log files aren't included. Saved this device's own logs to {where}",
     "chat_room_files": "Files",
     "chat_moderate_author": "Moderate the author…",
     "chat_flag_author": "Flag the author…",

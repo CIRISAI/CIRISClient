@@ -238,6 +238,9 @@ private fun fullLogsLine(got: ai.ciris.mobile.shared.api.LogsDownload?): String 
         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_too_old")
     is ai.ciris.mobile.shared.api.LogsDownload.NotOwner ->
         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_not_owner")
+    // The node answered for an agent that did not (#374): the bundle's own tails are what there is.
+    ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering ->
+        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_failed", mapOf("why" to "HTTP 502"))
     is ai.ciris.mobile.shared.api.LogsDownload.Failed ->
         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_failed", mapOf("why" to (got.detail ?: "HTTP ${got.status}")))
 }

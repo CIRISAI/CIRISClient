@@ -1539,7 +1539,7 @@ fun CIRISApp(
         AuditViewModel(apiClient)
     }
     val logsViewModel: LogsViewModel = viewModel {
-        LogsViewModel(apiClient)
+        LogsViewModel(apiClient, edition = { capsNow.value.edition })
     }
     val transportViewModel: ai.ciris.mobile.shared.viewmodels.TransportViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TransportViewModel(apiClient)
@@ -4322,6 +4322,7 @@ fun CIRISApp(
                         logsViewModel.downloadLogs()
                     },
                     onShare = if (logsViewModel.canShare) ({ logsViewModel.shareLogs() }) else null,
+                    onSourceSelected = { logsViewModel.setSource(it) },
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Logs] User triggered refresh")
                         logsViewModel.refresh()
