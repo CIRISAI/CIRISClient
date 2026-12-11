@@ -1,3 +1,5 @@
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -753,5 +755,74 @@ tasks.withType<Test>().configureEach {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showCauses = true
         showStackTraces = true
+    }
+}
+
+// THE TEST JVM'S RESIDENT MEMORY IS WATCHED, AND A RUNAWAY IS KILLED WITH ITS NAME.
+// Every gradle job from 2026-12-10 on lost its 16 GB Linux runner ("lost
+// communication", no test failed): the preview tests rendered Compose scenes and
+// dropped each frame's Skia Image, whose pixels are native memory, so a JVM capped
+// at -Xmx2g grew to ~15 GB in 40 s (run 48854810361) and the kernel took the runner
+// with it. -Xmx and -XX:MaxDirectMemorySize cannot see malloc'd memory; only the
+// process's RSS can. So while a Test task runs, a thread in the Gradle JVM polls the
+// RSS of every Gradle Test Executor it forked, and past the limit kills it and says
+// which tests were running: the task fails in seconds with a message, not by taking
+// the machine down. Limit: -Pciris.testRssLimitMb (default 4096; the suite peaks
+// under 1 GB once frames are closed). Not on Windows (no ps); the hosted Linux and macOS runners have it.
+val testRssLimitMb = (findProperty("ciris.testRssLimitMb") as String?)?.toLong() ?: 4096L
+tasks.withType<Test>().configureEach {
+    val running = ConcurrentHashMap<String, Long>()
+    val tripped = AtomicReference<String?>(null)
+    var watchdog: Thread? = null
+    addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) {}
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {}
+        override fun beforeTest(d: TestDescriptor) { running["${d.className}.${d.name}"] = System.currentTimeMillis() }
+        override fun afterTest(d: TestDescriptor, result: TestResult) { running.remove("${d.className}.${d.name}") }
+    })
+    doFirst {
+        if (System.getProperty("os.name").startsWith("Windows")) return@doFirst
+        val taskPath = path
+        val log = logger
+        tripped.set(null)
+        watchdog = Thread({
+            fun ps(pid: Long): Pair<Long, String>? = try {
+                val p = ProcessBuilder("ps", "-o", "rss=", "-o", "args=", "-p", pid.toString()).redirectErrorStream(true).start()
+                val line = p.inputStream.bufferedReader().readText().trim()
+                p.waitFor()
+                val rss = line.substringBefore(' ').trim().toLongOrNull()
+                if (rss == null) null else rss / 1024 to line.substringAfter(' ')
+            } catch (e: Exception) { null }
+            try {
+                while (!Thread.currentThread().isInterrupted) {
+                    ProcessHandle.current().descendants().forEach { h ->
+                        val (rssMb, args) = ps(h.pid()) ?: return@forEach
+                        if ("Gradle Test Executor" in args && rssMb > testRssLimitMb) {
+                            val now = System.currentTimeMillis()
+                            val tests = running.entries.sortedBy { it.value }
+                                .joinToString("\n") { "      ${it.key} (running ${(now - it.value) / 1000} s)" }
+                                .ifEmpty { "      (none started yet: class setup or a static initialiser)" }
+                            val msg = "[rss-watchdog] $taskPath: test JVM pid ${h.pid()} is resident at $rssMb MB, " +
+                                "over the $testRssLimitMb MB limit (-Pciris.testRssLimitMb). Killed before it takes the " +
+                                "machine. Memory outside the Java heap (Skia images, codecs, JNI) is the usual cause: " +
+                                "close what native objects you make. Running when it tripped:\n$tests"
+                            tripped.set(msg)
+                            log.error(msg)
+                            h.destroyForcibly()
+                        }
+                    }
+                    Thread.sleep(1000)
+                }
+            } catch (e: InterruptedException) { /* the task ended */ }
+        }, "ciris-test-rss-watchdog").apply { isDaemon = true; start() }
+    }
+    // A finalizer that runs even when the task fails: stop the thread, and if it
+    // tripped, make the failure say so last, where a reader of the log looks.
+    project.gradle.taskGraph.afterTask {
+        if (this == this@configureEach) {
+            watchdog?.interrupt()
+            watchdog = null
+            tripped.getAndSet(null)?.let { logger.error("\n$it\n") }
+        }
     }
 }
