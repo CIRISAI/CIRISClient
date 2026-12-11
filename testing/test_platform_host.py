@@ -208,7 +208,7 @@ def test_a_release_with_wheels_only_installs_the_wheel(tmp_path, monkeypatch):
 
     def sh(cmd, **kw):
         calls.append(cmd)
-        if cmd[:3] == ["gh", "release", "download"] and cmd[-1] == "--clobber" and cmd[6].endswith(".tar.gz"):
+        if cmd[:3] == ["gh", "release", "download"] and cmd[-1] == "--clobber" and cmd[7].endswith(".tar.gz"):
             return subprocess.CompletedProcess(cmd, 1, "", "no assets match the file pattern")
         if cmd[:3] == ["gh", "release", "download"]:
             (tmp_path / "node" / "ciris_server-0.6.9-cp310-abi3-manylinux_2_39_x86_64.whl").write_text("w")
