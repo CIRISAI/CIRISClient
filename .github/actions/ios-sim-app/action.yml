@@ -88,6 +88,8 @@ runs:
         id: agent
         env:
           GH_TOKEN: ${{ github.token }}
+          # LOCKSTEP WITH CIRISAgent: its tools/prepare_ios_build.py PY_SUPPORT_TAG fetches the same BeeWare
+          # release, so the app and this leg embed one runtime. Change both together (tell the CIRISAgent session).
           PY_TAG: "3.10-b14"
           PY_ASSET: "Python-3.10-iOS-support.b14.tar.gz"
         shell: bash
