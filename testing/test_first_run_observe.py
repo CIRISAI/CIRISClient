@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from testing.gate import card_plan as cp
-from testing.gate import first_run as fr
+from ciris_harness import card_plan as cp
+from ciris_harness import first_run as fr
 
 
 class _El:
@@ -85,7 +85,7 @@ def test_a_malformed_row_is_refused(journey):
 def test_a_caller_naming_its_app_mode_wins_over_the_legs_variable(journey, monkeypatch):
     """The iOS leg sets CIRIS_CARD_MODE=agent for ITS app; the call check's desktop peer is a node-only client and
     says `node`. Local iOS leg, 2026-12-10: the peer was planned with "Your agent" and failed at step 13."""
-    from testing.gate import harness_ports  # noqa: F401 — the failure type is the host's
+    from ciris_harness import harness_ports  # noqa: F401 — the failure type is the host's
     seen_ctx = []
 
     def plan(j, dest, answers=None, texts=None, context=None):

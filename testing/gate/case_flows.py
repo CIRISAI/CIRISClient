@@ -52,8 +52,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing.gate import csd_engine as csd5
-from testing.gate import harness_config as hc
+from ciris_harness import csd_engine as csd5
+from ciris_harness import harness_config as hc
 
 #: Paths from the harness configuration (ciris-harness.json), never from where this file sits. ROOT is the
 #: directory the manifest is in: frozen case files name cards and overlays relative to it.
@@ -864,7 +864,7 @@ def _match(patterns: list[str], tree: dict) -> str | None:
 
 
 def _rx(path: str) -> str:
-    from testing.gate.case_proxy import path_regex  # noqa: PLC0415
+    from ciris_harness.case_proxy import path_regex  # noqa: PLC0415
     return path_regex(path).pattern
 
 
@@ -1171,7 +1171,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--drive needs --obs")
         cases, digest = read_frozen(args.drive)
         from testing.driver import TestAutomationServer  # noqa: PLC0415
-        from testing.gate.case_proxy import Control  # noqa: PLC0415
+        from ciris_harness.case_proxy import Control  # noqa: PLC0415
         art = Path(args.artifact) if args.artifact else None
         manifest = {"platform": args.platform, "artifact": art.name if art else "", "artifact_sha256": _sha(art) if art and art.is_file() else "",
                     "node_version": args.node_version, "stale_cards": stale_cards(cases)}

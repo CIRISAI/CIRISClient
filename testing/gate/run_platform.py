@@ -73,10 +73,9 @@ class Report:
     #: agent version, testing/gate/agent_version.py). Its node is the agent's
     #: own pinned ciris-server, recorded as `embedded_node_version`.
     agent_version: str = ""
-    #: Which first run made the session the flows ran in (CIRISClient#395): `script` (session_fixture and
-    #: setup_outcomes) or `card` (testing/gate/first_run.py), from CIRIS_FIRST_RUN, which the workflow's
-    #: `first_run` input sets for every leg. `first_run_strict` is CIRIS_CARD_STRICT for a card run.
-    first_run: str = "script"
+    #: Which first run made the session the flows ran in (CIRISClient#395): always `card` (ciris_harness.first_run;
+    #: the scripted wizard is gone). `first_run_strict` is CIRIS_CARD_STRICT.
+    first_run: str = "card"
     first_run_strict: bool = True
     steps: list[StepResult] = field(default_factory=list)
     #: One entry per CSD flow (run_flows.FlowOutcome), when `--flows` was given.
@@ -92,12 +91,6 @@ class Report:
 ENTRY_SCREENS = frozenset({"Login", "Setup", "Interact", "Contacts", "ManageNodes"})
 
 
-def run_flows_first_run_mode() -> str:
-    """run_flows.first_run_mode, imported where it is used: run_flows is heavy and a walk-only leg skips it."""
-    from testing.gate import run_flows  # noqa: PLC0415
-    return run_flows.first_run_mode()
-
-
 def plan_for(args) -> bringup.Plan:
     if args.platform == "android":
         if not args.apk:
@@ -110,17 +103,6 @@ def plan_for(args) -> bringup.Plan:
     if args.platform == "ios":
         if not args.app:
             raise bringup.CannotRun("--app is required for ios")
-        # The agent's node-only hand-off needs a relaunch on iOS (session_fixture.RELAUNCH).
-        from testing.gate import session_fixture  # noqa: PLC0415
-
-        def relaunch(bundle=args.bundle_id, udid=args.udid) -> None:
-            import os as _os, subprocess as _sp  # noqa: PLC0415, E401
-            _sp.run(["xcrun", "simctl", "terminate", udid, bundle], check=False)
-            env = dict(_os.environ, SIMCTL_CHILD_CIRIS_TEST_MODE="true")
-            env[f"SIMCTL_CHILD_{bringup.RUN_KIND_ENV_VAR}"] = bringup.forwarded_run_kind()
-            _sp.run(["xcrun", "simctl", "launch", udid, bundle], check=False, env=env)
-
-        session_fixture.RELAUNCH = relaunch
         return bringup.ios_simulator_plan(Path(args.app), args.bundle_id, udid=args.udid)
     if args.platform == "desktop":
         if not args.jar:
@@ -348,7 +330,7 @@ def main() -> int:
     rep = Report(platform=args.platform, node_version=args.node_version,
                  embedded_node_version=args.embedded_node_version,
                  agent_version=args.agent_version if args.with_ai else "",
-                 first_run=run_flows_first_run_mode(),
+                 first_run="card",
                  first_run_strict=os.environ.get("CIRIS_CARD_STRICT", "1") != "0")
     llm = None
     if args.with_ai:
@@ -425,7 +407,6 @@ def flows(drv: TestAutomationServer, rep: Report, specs, args, platform) -> None
     walk's reason under their own names.
     """
     from testing.gate import run_flows
-    from testing.gate import setup_outcomes
     from testing.gate.session_fixture import SessionUnavailable
 
     if not all(s.ok for s in rep.steps):
@@ -446,12 +427,6 @@ def flows(drv: TestAutomationServer, rep: Report, specs, args, platform) -> None
         llm = getattr(args, "llm", None)
         why = llm.scrub(str(e)) if llm is not None else str(e)
         rep.add("flows", False, f"no session to run them in: {why}")
-        return
-    except setup_outcomes.SetupOutcomeError as e:
-        # Setup reached its last screen with a step that did not work. That is
-        # a red LEG WITH A REPORT, never a traceback: the first 0.6 dry run died
-        # here with no board line, no report and no gallery tile.
-        rep.add("flows", False, f"setup did not do what it showed: {e}")
         return
     rep.flows = [asdict(o) for o in outcomes]
     rep.add("flows", run_flows.leg_ok(outcomes), run_flows.summary(outcomes))
@@ -475,11 +450,10 @@ def call_video(drv: TestAutomationServer, rep: Report, args) -> None:
         return
     from testing.gate import call_video as cv  # noqa: PLC0415
     leg = args.report.stem if args.report else args.platform
-    from testing.gate import setup_outcomes  # noqa: PLC0415
     from testing.gate.session_fixture import SessionUnavailable  # noqa: PLC0415
     try:
         checks = cv.run(drv, args, leg)
-    except (SessionUnavailable, setup_outcomes.SetupOutcomeError) as e:
+    except SessionUnavailable as e:
         # The peer's setup is this leg's setup run a second time. When it does
         # not finish, that is a red line ON A BOARD THAT STILL PRINTS: the first
         # 0.6 dry run lost every flow result to this traceback.
@@ -524,8 +498,7 @@ def board_line(leg: str, rep: Report) -> str:
     elif rep.embedded_node_version:
         parts.append(f"embedded node {rep.embedded_node_version} (the Agent's pin; the client "
                      f"talks to this one, the run's server is its peer)")
-    if rep.first_run != "script":
-        parts.append(f"first run {rep.first_run}" + ("" if rep.first_run_strict else " (not strict)"))
+    parts.append(f"first run {rep.first_run}" + ("" if rep.first_run_strict else " (not strict)"))
     now, _ = optional_skips.counts_for(rep.flows)
     parts.append(f"optional skips {optional_skips.describe(now)}")
     return " · ".join(parts)

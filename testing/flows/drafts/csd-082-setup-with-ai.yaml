@@ -2,7 +2,7 @@ csd: CSD-082
 flow: csd_082_setup_with_ai
 title: First run with an assistant — three steps, and the claim is not a guess
 description: >-
-  CSD-082 §4, driven. session_fixture.run_setup drives exactly this sequence. The
+  CSD-082 §4, driven. session_fixture.run_setup drove exactly this sequence (deleted 2026-12-11; the card runner's new_id_with_agent drives it now). The
   claim is the part that matters: `setup_ownership_claiming` is a real loading
   state with `btn_next` gone, and it must SETTLE on `setup_ownership_claimed` —
   a wizard that skipped the claim and reported success is CIRISClient#68/#69's

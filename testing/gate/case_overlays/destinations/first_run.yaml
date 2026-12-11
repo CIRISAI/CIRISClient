@@ -2,7 +2,7 @@
 # hold after each. "Destination" is the CSD/6 word (CIRISAI/CIRISConstitution#274, "named exits and a drivable target").
 #
 # An overlay, as `../README.md` says: members a card would have to say, kept outside the gate until the standard takes
-# them. `check_csd5.py` never reads this file. `testing/gate/card_plan.py` reads it, and
+# them. `check_csd5.py` never reads this file. `ciris_harness.card_plan` (CIRISHarness) reads it, and
 # `python3 -m testing.gate.first_run destinations` checks it against the cards: every destination is reachable, no two
 # hold in one reachable state, and every reachable end is a destination or is listed under `other_ends` with the
 # reason it is not one.

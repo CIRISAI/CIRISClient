@@ -740,7 +740,7 @@ code does not draw it yet.
 
 **What a harness found on a 0.6 node, and what was changed for it (2026-12-05).** A proxy in
 front of a real 0.6 node forced one answer per case and the built desktop app was read by its
-tags (`testing/gate/case_proxy.py`). It found: a 404 with no reason id drawn as "this node is
+tags (`ciris_harness.case_proxy`, CIRISHarness). It found: a 404 with no reason id drawn as "this node is
 too old", and the first one sending the person to the node list; a refused or unanswered add
 with no Close, kept after leaving the screen, the unanswered one under the refusal's tag; an
 answered empty list drawn with no state; the add card opened over a failed and a refused read;

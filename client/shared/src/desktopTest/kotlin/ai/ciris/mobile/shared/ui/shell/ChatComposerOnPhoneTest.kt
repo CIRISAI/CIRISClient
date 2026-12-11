@@ -137,7 +137,7 @@ class ChatComposerOnPhoneTest {
             }
         }.use {
             var t = 0L
-            repeat(60) { _ -> it.render(t); t += 16_000_000L }
+            repeat(60) { _ -> it.render(t).close(); t += 16_000_000L }
             registered.toMap()
         }
     }

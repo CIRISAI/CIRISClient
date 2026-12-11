@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from testing.gate import case_flows as cf
-from testing.gate.case_proxy import Answer, ArmError, Armed, CaseProxy, Control, path_regex
+from ciris_harness.case_proxy import Answer, ArmError, Armed, CaseProxy, Control, path_regex
 
 ROOT = Path(__file__).resolve().parents[1]
 

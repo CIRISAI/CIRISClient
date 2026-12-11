@@ -61,7 +61,7 @@ class NestedSheetClickTest {
             }
         }).use { scene ->
             var t = 0L
-            fun frames(n: Int) = repeat(n) { _ -> scene.render(t); t += 16_000_000L }
+            fun frames(n: Int) = repeat(n) { _ -> scene.render(t).close(); t += 16_000_000L }
             frames(120) // both layers animate in
             val at = assertNotNull(centre, "the inner sheet's button was laid out")
             repeat(3) {

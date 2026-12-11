@@ -21,6 +21,6 @@ drivable target) for the first-run cards: the named DESTINATIONS (`new_id`, `new
 none of them (`other_ends:`, each with why); the acts a card models as Actions that the app performs by itself
 (`auto:`, `poll:`); the state in which a wizard hands off (`hands_off_when:`); the answers a 0.6 node gives when a run
 says nothing else (`node:`); the two-device conversation for adding a device; and the cross-device assertions.
-`testing/gate/card_plan.py` reads it; `python3 -m testing.gate.first_run destinations` checks it against the cards
+`ciris_harness.card_plan` (CIRISHarness) reads it; `python3 -m testing.gate.first_run destinations` checks it against the cards
 (every destination reachable from each wizard it names, none two at once, every end named). `case_flows.py` does
 not read this directory (it reads `<card>.yaml` only).

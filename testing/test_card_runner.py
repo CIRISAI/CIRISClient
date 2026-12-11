@@ -17,10 +17,10 @@ from pathlib import Path
 
 from testing.card_fake_app import FakeApp, default_oracle, nav, serve
 from testing.driver import TestAutomationServer
-from testing.gate import card_coordinator as cc
-from testing.gate import card_dial as cd
-from testing.gate import card_drive as dr
-from testing.gate import card_plan as cp
+from ciris_harness import card_coordinator as cc
+from ciris_harness import card_dial as cd
+from ciris_harness import card_drive as dr
+from ciris_harness import card_plan as cp
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "testing/fixtures"
@@ -31,7 +31,7 @@ TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "na
 #: this changes: re-read it with `python3 -m testing.gate.first_run plan new_id --mode node` and update it here.
 GOLDEN_NEW_ID = [
     "CSD-083 press open_signin",
-    "CSD-083 signin_read answered (offered=false)",
+    "CSD-083 signin_read answered (offered=false, web_hold=false)",
     "CSD-083 press use_local",
     "CSD-083 pick you_age.adult",
     "CSD-083 type you_name",
@@ -601,7 +601,7 @@ class Dials(unittest.TestCase):
 
 class Reach(unittest.TestCase):
     def test_local_names_its_relay_on_every_node_and_canonical_starts_as_shipped(self) -> None:
-        from testing.gate import card_reach as rc
+        from ciris_harness import card_reach as rc
         devs = cd.load_dial(FIVE).devices
         local = rc.starts("local", devs)
         self.assertEqual(local[0].device, "relay")
@@ -612,7 +612,7 @@ class Reach(unittest.TestCase):
         self.assertTrue(all("--bootstrap" not in n.args for n in rc.starts("canonical", devs)))
 
     def test_a_local_node_without_its_bootstrap_is_refused(self) -> None:
-        from testing.gate import card_reach as rc
+        from ciris_harness import card_reach as rc
         with self.assertRaisesRegex(rc.ReachError, "dials the canonical"):
             rc.guard("local", [rc.NodeStart("a", ["--home", "/tmp/a"])])
         with self.assertRaisesRegex(rc.ReachError, "as shipped"):
@@ -736,13 +736,15 @@ class CoverAndChaos(unittest.TestCase):
         self.assertGreater(len(walks), 1)
 
 
-class FivePlatformSwitch(unittest.TestCase):
-    """`CIRIS_FIRST_RUN=card` makes run_flows.sign_in call first_run.establish in place of session_fixture.run_setup."""
+class FivePlatformSignIn(unittest.TestCase):
+    """run_flows.sign_in makes the session with first_run.establish, whatever CIRIS_FIRST_RUN says (nothing reads it
+    now: the scripted wizard is gone)."""
 
     def _sign_in(self, env: str | None) -> list[str]:
         import os
         from unittest import mock
-        from testing.gate import first_run, run_flows, session_fixture
+        from testing.gate import run_flows, session_fixture
+        from ciris_harness import first_run
         drv = mock.Mock()
         drv.screen.side_effect = ["Setup", "Contacts", "Contacts"]
         calls: list[str] = []
@@ -751,20 +753,17 @@ class FivePlatformSwitch(unittest.TestCase):
             patched["CIRIS_FIRST_RUN"] = env
         with mock.patch.dict(os.environ, patched, clear=True), \
                 mock.patch.object(first_run, "establish", lambda *a, **k: calls.append("card")), \
-                mock.patch.object(session_fixture, "run_setup", lambda *a, **k: calls.append("fixture")), \
                 mock.patch.object(session_fixture, "log_in", lambda *a, **k: "Contacts"):
             run_flows.sign_in(drv, "u", "p")
         return calls
 
-    def test_the_switch_selects_the_card_run(self) -> None:
-        self.assertEqual(self._sign_in("card"), ["card"])
-
     def test_unset_is_the_card_runner(self) -> None:
-        # The default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone.
         self.assertEqual(self._sign_in(None), ["card"])
 
-    def test_script_is_the_fixture_too(self) -> None:
-        self.assertEqual(self._sign_in("script"), ["fixture"])
+    def test_the_old_script_switch_is_ignored(self) -> None:
+        self.assertEqual(self._sign_in("script"), ["card"])
+        from testing.gate import session_fixture
+        self.assertFalse(hasattr(session_fixture, "run_setup"), "the scripted wizard came back")
 
 
 class FivePlatformCardRecord(unittest.TestCase):
@@ -790,13 +789,13 @@ class FivePlatformCardRecord(unittest.TestCase):
         return mock.patch.dict(os.environ, {**base, **kw}, clear=True)
 
     def _record(self) -> dict:
-        from testing.gate import first_run
+        from ciris_harness import first_run
         rec = json.loads((self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
         self.assertTrue((self.tmp / first_run.OUT_TEXT).read_text(encoding="utf-8").startswith("first run: card"))
         return rec
 
     def test_a_card_run_that_reaches_the_destination_records_its_plan_steps_and_timings(self) -> None:
-        from testing.gate import first_run
+        from ciris_harness import first_run
         srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}))
         self.servers.append(srv)
         drv = TestAutomationServer(base_url=f"http://127.0.0.1:{srv.server_address[1]}", timeout=5)
@@ -810,7 +809,7 @@ class FivePlatformCardRecord(unittest.TestCase):
         self.assertNotIn("QaAdmin!2345", (self.tmp / first_run.OUT_JSON).read_text(encoding="utf-8"))
 
     def test_a_red_drive_still_leaves_what_was_driven(self) -> None:
-        from testing.gate import first_run
+        from ciris_harness import first_run
         from testing.gate.session_fixture import SessionUnavailable
         srv = serve(FakeApp(J, "CSD-083", {"mode": "node"}, hide={"opt_setup_you_age.adult"}))
         self.servers.append(srv)
@@ -839,14 +838,14 @@ class FivePlatformCardRecord(unittest.TestCase):
     def test_a_runner_that_cannot_be_imported_is_a_session_failure(self) -> None:
         import sys
         from unittest import mock
-        import testing.gate as pkg
+        import ciris_harness as pkg
         from testing.gate import run_flows
         from testing.gate.session_fixture import SessionUnavailable
         drv = mock.Mock()
         drv.screen.return_value = "Setup"
         saved = pkg.__dict__.pop("first_run", None)
         try:
-            with self._env(CIRIS_FIRST_RUN="card"), mock.patch.dict(sys.modules, {"testing.gate.first_run": None}):
+            with self._env(CIRIS_FIRST_RUN="card"), mock.patch.dict(sys.modules, {"ciris_harness.first_run": None}):
                 with self.assertRaisesRegex(SessionUnavailable, "the card runner could not be loaded"):
                     run_flows.sign_in(drv, "u", "p")
         finally:
@@ -860,13 +859,12 @@ class FivePlatformCardRecord(unittest.TestCase):
             {"ok": False, "stage": "plan", "destination": "new_id", "seconds": 0.4}), encoding="utf-8")
         line = g._first_run_line(self.tmp, "linux", {"first_run": "card", "first_run_strict": False})
         self.assertEqual(line, "first run: card (not strict) to new_id FAIL at plan in 0.4s")
-        self.assertEqual(g._first_run_line(self.tmp, "linux", {"first_run": "script"}), "")
 
 
 def mock_drive_timeout(seconds: float):
     """establish drives with a 60 s patience per control; a planted missing control need not wait that long."""
     from unittest import mock
-    from testing.gate import first_run
+    from ciris_harness import first_run
     real = first_run.drive_trace
     return mock.patch.object(first_run, "drive_trace", lambda *a, **k: real(*a, **{**k, "timeout": seconds}))
 

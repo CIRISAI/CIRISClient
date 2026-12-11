@@ -65,7 +65,7 @@ class ComposedScreenReportTest {
         ImageComposeScene(width = 400, height = 800) {
             ReportComposedScreen(composedScreen(target, brainPresent))
         }.use { scene ->
-            scene.render()
+            scene.render().close()
             assertEquals("Startup", reported.lastOrNull(), "the first frame reports what it composed")
 
             // The navigation intent moves; nothing has composed it yet.
@@ -74,18 +74,18 @@ class ComposedScreenReportTest {
             assertEquals("Startup", reported.lastOrNull(), "an intent that has not composed must not move /screen")
 
             // Composed: Setup with the brain unprobed renders StartupScreen, the iOS state in #149.
-            scene.render()
+            scene.render().close()
             assertEquals("Startup", reported.lastOrNull(), "Setup holding on StartupScreen is Startup on /screen")
 
             // The gate lands, the wizard composes, and only now does /screen say Setup.
             brainPresent = true
             Snapshot.sendApplyNotifications()
-            scene.render()
+            scene.render().close()
             assertEquals("Setup", reported.lastOrNull())
 
             target = Screen.Login
             Snapshot.sendApplyNotifications()
-            scene.render()
+            scene.render().close()
             assertEquals("Login", reported.lastOrNull())
             assertTrue(reported.zipWithNext().none { (a, b) -> a == b }, "one report per change, not per frame: $reported")
         }

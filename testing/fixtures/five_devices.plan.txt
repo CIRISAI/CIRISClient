@@ -1,5 +1,5 @@
   1  a: CSD-083  app  press open_signin  [btn_setup_open_signin]
-  2  a: CSD-083  node signin_read answered (offered=false)
+  2  a: CSD-083  node signin_read answered (offered=false, web_hold=false)
   3  a: CSD-083  app  press use_local  [btn_setup_use_local]
   4  a: CSD-083  you  pick you_age.adult  [opt_setup_you_age.adult]
   5  a: CSD-083  you  type you_name <- name='qa-{run}-linux-a'  [input_setup_you_name]

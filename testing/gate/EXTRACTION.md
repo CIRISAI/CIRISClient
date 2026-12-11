@@ -1,23 +1,141 @@
 # Lifting the card runner into CIRISHarness
 
-This is what moving the card-driven QA runner into its own repository, CIRISHarness, takes, and how far it has
-gone. The engine is now a package, `ciris-harness` (import name `ciris_harness`), laid out in `harness/` exactly as
-the CIRISHarness repository will be: `pyproject.toml`, `src/ciris_harness/`, `tests/`, `examples/`,
-`.github/workflows/harness.yml`, `README.md` and the AGPL `LICENSE` this repo carries. Lifting it is copying
-`harness/` to a new repository. This file says what moved, what stays, and what each consumer writes.
+This is what moving the card-driven QA runner into its own repository, CIRISHarness, took. The engine is a
+package, `ciris-harness` (import name `ciris_harness`), and its repository is
+[CIRISAI/CIRISHarness](https://github.com/CIRISAI/CIRISHarness): `pyproject.toml`, `src/ciris_harness/`, `tests/`,
+`examples/`, `.github/workflows/harness.yml`, `README.md` and the AGPL `LICENSE`. This repository consumes it at the
+tag `testing/requirements.txt` pins (section 0). This file says what moved, what stays, and what each consumer
+writes. Paths below that name the engine's files (`src/...`, `tests/...`, `examples/...`) are in CIRISHarness.
 
 The rule for the split (Eric): definitions stay with their owners. The cards, overlays and dials stay here, the
 adapter manifests in CIRISAgent, the topology catalogue in CIRISServer. The harness holds only the engine, pinned
 versions and dials.
 
+## 0. Done
+
+**2026-12-11, `v0.1.0`** (CIRISAI/CIRISHarness tag `v0.1.0`, commit `a5b3d7a`). The repository was split out of this
+one's `harness/` with its history (`git subtree split`), and CIRISClient now consumes it.
+
+- **Moved** (deleted here; CIRISHarness is the only source): `harness/` whole (the package `src/ciris_harness/`, its
+  `tests/`, `examples/`, `README.md`, `LICENSE`, `pyproject.toml` and the reusable workflow), the generated copy
+  `.github/workflows/harness.yml`, and its drift check `packaging/check_harness_copy.py` with its tests (the
+  condition written beside them, "delete when CIRISHarness is public", was met). `build.yml` no longer runs the
+  package's tests; CIRISHarness's `tests.yml` does, on Python 3.10 and 3.13.
+- **The pin**: `testing/requirements.txt`, one line,
+  `ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v0.1.0` (a requirements file and not a pyproject extra,
+  because PyPI refuses a published distribution with a direct URL dependency). The caller's `uses:` names the same
+  tag; `testing/test_harness_layering.py` fails when the two or the installed version disagree. Every CI job that
+  runs engine code installs it with `python3 -m pip install -r testing/requirements.txt`.
+- **Stayed**: one shim, `testing/gate/first_run.py` (bound to the installed package, so `python3 -m
+  testing.gate.first_run ...`, the command the cards and dials cite, works unchanged; the other eleven shims were
+  deleted once every caller imported `ciris_harness` directly), `ciris-harness.json`, the
+  host adapters (`host_adapters.py`, `platform_host.py`), the cards, overlays, dials, `harness_legs.yaml`,
+  `harness_runs/`, the setup hook `.github/actions/harness-platform`, and the tests that plan from this repository's
+  cards (`test_harness.py`, `test_card_runner.py`, `test_harness_stills.py`, `test_first_run_observe.py`,
+  `test_harness_caller.py`, the consumer half of `test_harness_layering.py`).
+
+**What v0.1.0 still assumes of this repository** (bugs to fix in CIRISHarness, not patched around here):
+
+1. `examples/*/harness-caller.yml` and `tests/test_workflow.py` / `tests/test_platform_workflow.py` tell a consumer to
+   call `CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1`. There is no `v1` tag (only `v0.1.0`), so a consumer
+   that copies an example gets a workflow that does not resolve.
+2. The reusable workflow's `HARNESS_INSTALL` still prefers a consumer's `harness/` directory ("the dogfood consumer
+   (CIRISClient) carries the engine it tests under harness/"). No consumer carries one now; the branch is dead and
+   its comment is wrong.
+3. `tests/test_resolve.py::test_this_repos_adapters_say_what_pin_means` and
+   `tests/test_native.py::test_a_dial_of_api_devices_runs_on_the_nodes_with_each_owner_session` look for
+   CIRISClient two directories up (`parents[2]`) and skip when it is not there, so standalone they always skip:
+   the adapters' `pins()` and the `platform: api` dial planned from real cards are now exercised nowhere.
+   `tests/test_engine_version.py` still describes `pip install -e harness`.
+4. Docstrings in the package still describe CIRISClient's paths as "this repo's" (`harness_ports.Screen`,
+   `card_drive`), which reads wrong from CIRISHarness.
+
+### The inventory: what is engine, what is adapter, what was the old runner
+
+Taken 2026-12-11 after the switch, over every runner and orchestration file, workflow, action and test in this
+repository (Eric: "our existing harness needs to be aggressively deleted so we stop maintaining/using it, only the
+new central harness is to be used"). Three classes. ENGINE is in CIRISHarness and is deleted here. HOST ADAPTER is
+this repository's knowledge that a harness port calls, and stays, slimmed to what the port calls; each row names the
+port. LEGACY RUNNER is orchestration the harness now does, and is deleted. Rows marked *last commit* go in the
+separate final commit "ci: retire five-platform-live-qa.yml (the harness caller replaces it)", because
+`five-platform-live-qa.yml` is the only gate proven on runners and they are what it runs; drop that commit and they
+stay, working.
+
+**ENGINE (deleted here; CIRISHarness)**
+
+| file | what happened |
+|---|---|
+| `harness/` (package, tests, examples, workflow) | deleted; installed from the pin |
+| `.github/workflows/harness.yml`, `packaging/check_harness_copy.py` | deleted; the caller uses CIRISHarness's workflow |
+| `testing/gate/{api_device, card_coordinator, card_dial, card_drive, card_plan, card_reach, case_proxy, csd_engine, harness_config, harness_ports, run_record}.py` | shims, deleted: every caller imports `ciris_harness` |
+| `testing/gate/first_run.py` | the one shim kept: `python3 -m testing.gate.first_run` is the CLI the cards and dials cite |
+
+**HOST ADAPTER (kept; the port that calls it)**
+
+| file | port, and what it is called for |
+|---|---|
+| `ciris-harness.json` | the manifest every engine command resolves from |
+| `testing/gate/host_adapters.py` | `adapters`: `register_host()` (screen, navigator, failure, platform) and `pins()` for `resolve` |
+| `testing/driver.py` | `screen` (`harness_ports.Screen`): the app's automation server |
+| `testing/gate/nav_map.py`, `flow_helper.py`, `run_flows.navigate` | `navigator`: reach a card's screen the way the flows do |
+| `testing/gate/session_fixture.py` (129 lines, was 738) | `failure` (`SessionUnavailable`); `log_in` for `run_flows.sign_in` after the card run lands on Login |
+| `testing/gate/platform_host.py` | `platform` (`PlatformHost`: boot, install, node, launch, health, entry, teardown) |
+| `testing/gate/bringup.py` | `platform`: the emulator, simulator and desktop plans `platform_host` runs (boot, launch, teardown) |
+| `testing/gate/platforms.py` | `platform.entry`: the screenshot capture of the walk |
+| `testing/gate/run_platform.py` (slimmed in the last commit to `Report`, `state_problems`, `walk`) | `platform.entry`: the smoke walk |
+| `testing/gate/candidate_artifacts.py` | `platform.install`: the candidate's jar, APK or app |
+| `testing/gate/node_guard.py`, `node_env.py` | `platform.node`: ports free, the mesh guard, the node's environment |
+| `testing/gate/server_version.py` | `pins()`: the server pin `client/VENDORING.md` §1 records |
+| `testing/gate/run_flows.py`, `flow_spec.py`, `csd_doc.py`, `attachment_fixtures.py`, `two_node.py`, `console.py` | the `flows` suite the caller declares (`harness_runs/five_platform.yaml`); `two_node down` also in `platform.teardown` |
+| `testing/gate/harness_legs.yaml`, `harness_runs/`, `case_overlays/`, `dials/`, `testing/flows/` | definitions: the legs' builds, the run spec, overlays, destinations, dials, flows |
+| `.github/actions/harness-platform`, `apt`, `ios-sim-app` | the platform job's setup hook and what it uses |
+| `testing/card_fake_app.py` | the fake `Screen` the card tests drive |
+
+**KEPT, NOT A RUNNER THE HARNESS REPLACES**
+
+| file | why it stays |
+|---|---|
+| `testing/run_e2e.py`, `testing/node_fixture.py`, `testing/gate/node_fixture.py`, `testing/cases.py` | build.yml's `e2e-desktop`: the desktop client against four node configurations on every push. The harness has no such matrix; moving it is a run spec with a topology per corner |
+| `testing/gate/case_flows.py` | per-case derive, freeze, drive and score through the case proxy (AGENTS.md). The engine plans cases (`cover`, `chaos`) but has no per-case arm-and-score; its drive path is this repo's (section 2) |
+| `testing/gate/screen_atlas.py`, `build_screen_atlas_site.py`, `atlas_context.py`, `atlas_explainer.py` | the screen atlas, a documentation generator, not a runner |
+| `packaging/gradle_retry.sh` | `ios-sim-app` still builds through it (the engine's `retry-on-fetch` is its port for the legs) |
+
+**LEGACY RUNNER (deleted)**
+
+| file | lines | why |
+|---|---|---|
+| `session_fixture.run_setup` and everything only it used | 609 of 738 | the scripted first run; the card runner makes every session |
+| `testing/gate/setup_outcomes.py` | 78 | the scripted first run's step checks |
+| `run_flows.first_run_mode`, `CIRIS_FIRST_RUN`, the `script` option of `first_run` | - | the switch between the two first runs |
+| `testing/gate/platform_procs.py` | 125 | vendored, never imported |
+| `testing/test_setup_outcomes.py`, `test_session_fixture_with_ai.py`, the `run_setup` tests | 69 + 219 + ~250 | tested only the above |
+| *last commit:* `.github/workflows/five-platform-live-qa.yml` | 1214 | the old gate; the caller replaces it, schedule included |
+| *last commit:* `run_platform.py`'s CLI, leg orchestration, flows and call hooks and board | ~340 of 508 | `platform_leg` owns the order, the limits and the board |
+| *last commit:* `testing/gate/call_video.py`, `optional_skips.py`, `build_qa_gallery.py`, `agent_version.py`, `secret_scan.py`, `testing/flows/optional_skips_baseline.json`, `session_fixture.LlmChoice` | 673 + 213 + 294 + 91 + 110 + 76 | read the old report shape or serve only the old workflow's legs (call check, skip ratchet, gallery, with-AI legs); each is a gap below |
+| *last commit:* `.github/actions/ciris-agent`, `.github/actions/ciris-node` | 115 + 167 | used only by the old workflow (`platform_host.node` starts the node itself) |
+| *last commit:* `test_five_platform_workflow.py`, `test_five_platform_with_ai.py`, `test_call_video.py`, `test_optional_skips.py`, `test_agent_version.py`, `test_secret_scan.py`, and the old-workflow halves of `test_node_env.py`, `test_node_guard.py`, `test_flows.py`, `test_flow_attach.py` | | tested only the above |
+
+**What the caller cannot express yet** (for CIRISClient#400; each was covered by the old workflow):
+
+1. **With-AI legs** (`linux-ai`, `windows-ai`, `ios-ai`, the release gate): the caller can pass `agent` and `model`, but
+   the engine reports a `run` with a model other than `mock` `unimplemented`. Needs: the agent installed per leg, the
+   key handling (the old `LlmChoice`, the secret scan before upload), `new_id_with_agent` driven on a leg.
+2. **Call-video** (CSD-134, `--call-video`): a second desktop client on the peer. Needs a suite with its own CLI and
+   a placeholder for the leg's desktop jar (and a jar on the mobile legs).
+3. **The screenshot gallery**: `capture: stills` is `unimplemented` in the workflow (H20 needs the platform job).
+4. **The optional-skip ratchet**: a suite with `needs: [flows]` judging `flows.json`, and a ratchet over all legs in
+   `verdict`.
+5. **`candidate_version`** (flows' `client: >X` floors): no input or placeholder for `--client-version`.
+6. **`ios_agent_ref`**: the hook builds the iOS app against the agent's default branch only.
+7. **The peer's evidence** (`peer.log`, `values.json` of the two-node fixture): in the work dir, not uploaded.
+
 ## 1. What moved: the engine
 
-The list is `ENGINE_MODULES` in `harness/src/ciris_harness/harness_config.py`, and the package is exactly that list
-(the layering tests fail otherwise). `harness/src/ciris_harness/` is the engine's only source here: each old name,
-`testing/gate/<module>.py`, is a shim that binds `testing.gate.<module>` to `ciris_harness.<module>` (the same module
-object, so a patch of one is a patch of the other) and defines nothing. `testing/__init__.py` puts `harness/src`
-first on the import path, so `python3 -m testing.gate.first_run`, the workflows and the tests run this tree's engine
-with nothing installed, and an older `ciris-harness` in the interpreter cannot stand in for it.
+The list is `ENGINE_MODULES` in CIRISHarness's `src/ciris_harness/harness_config.py`, and the package is exactly that
+list (its layering test fails otherwise). The installed package is the engine's only source, and this repository's
+code imports it as `ciris_harness`. One old name stays, `testing/gate/first_run.py`, a shim that binds
+`testing.gate.first_run` to `ciris_harness.first_run` (the same module object) and defines nothing, for the CLI. `testing/__init__.py` touches no import path;
+when the engine is not installed, importing it fails naming `python3 -m pip install -r testing/requirements.txt`.
 
 | module | what it is |
 |---|---|
@@ -43,16 +161,18 @@ with nothing installed, and an older `ciris-harness` in the interpreter cannot s
 
 The console entry is `ciris-harness` (`python -m ciris_harness`): the card runner's commands, plus `resolve`,
 `components`, `mesh`, `teardown`, `verdict`, `platform` and `retry-on-fetch`.
-`testing/test_harness_layering.py` keeps the package liftable. It reads every import in the package with `ast`,
-including imports inside functions, and fails on anything that is not the standard library, PyYAML or another
-module on the list, on a relative import and on any use of `sys.path`; it fails when the package and the list
-differ, and when a shim carries code of its own. Its plants: eight kinds of import, a shim with a `def`, a shim
-that does not bind itself. The package carries its own copy, `harness/tests/test_layering.py`, for when it stands
-alone.
+CIRISHarness's `tests/test_layering.py` keeps the package standalone: it reads every import in the package with
+`ast`, including imports inside functions, and fails on anything that is not the standard library, PyYAML or another
+module on the list, on a relative import and on any use of `sys.path`, and when the package and the list differ.
+This repository's `testing/test_harness_layering.py` holds the consumer's half: a shim that carries code of its own,
+any copy of the engine in this tree (a `ciris_harness` directory, or a file named after an engine module outside the
+shims), the engine imported from this tree, and a pin that disagrees with the caller's tag or the installed version.
+Its plants: a shim with a `def`, a shim that does not bind itself, a vendored package and a stray module, and five
+pin disagreements.
 
 The move's only edit inside the modules was the package name (`from testing.gate import card_plan` became
-`from ciris_harness import card_plan`). The package's own tests are in `harness/tests/` and need nothing of this
-repo. The tests that plan from this repo's cards stay here (`test_card_runner.py`, `test_case_proxy.py`,
+`from ciris_harness import card_plan`). The package's own tests are in CIRISHarness's `tests/` and need nothing of
+this repo (but see section 0, "What v0.1.0 still assumes of this repository"). The tests that plan from this repo's cards stay here (`test_card_runner.py`, `test_case_proxy.py`,
 `test_case_proxy_queue.py`, `test_harness.py`, `test_harness_stills.py`, the fake app `card_fake_app.py`); in
 CIRISHarness they need a pinned copy of the cards as a fixture (section 5).
 
@@ -79,7 +199,7 @@ CIRISHarness they need a pinned copy of the cards as a fixture (section 5).
 ## 3. The engine and the gate: a facade, not a split
 
 The planner needs only the card loader and the explorer, not the Kotlin scan, the TLA writer, the baselines or the
-CLI. The boundary is `testing/gate/csd_engine.py`.
+CLI. The boundary is `ciris_harness.csd_engine` (CIRISHarness).
 
 - It names exactly what the runner uses (`EXPORTS`, plus three private helpers under public names in `RENAMED`).
   Any other name raises `AttributeError ... is the gate's, not the runner's`.
@@ -251,13 +371,13 @@ Edge has no such binary today (open question 4).
 
 ## 8. The reusable workflow, the cap and the components
 
-`harness/.github/workflows/harness.yml` is the one workflow a consumer calls (`workflow_call`, 23 inputs, four
+CIRISHarness's `.github/workflows/harness.yml` is the one workflow a consumer calls (`workflow_call`, 23 inputs, four
 secrets named one by one) or runs by hand against any consumer (`workflow_dispatch`, the same plus `consumer`, 24
 of 25). Jobs: `resolve` (inputs, manifest, run spec, components and the cap, once), `gate` (the destinations check
 and the target's plan, when the consumer has cards), `mesh` and `platform` (the mesh-holding jobs), and `verdict`
 (`if: always()`, the worst of the four statuses, outputs `verdict`, `record`, `record_sha256`, `known_red`).
-`harness/examples/` holds the caller, manifest and run spec for this repo, the server, the agent and edge;
-`harness/tests/test_workflow.py` checks them all statically.
+CIRISHarness's `examples/` holds the caller, manifest and run spec for this repo, the server, the agent and edge;
+its `tests/test_workflow.py` checks them all statically.
 
 **The cap is the time the mesh is held** (Eric, 2026-12-10). `duration_minutes` defaults to 20 and is clamped to 60
 (clamped and said so, never refused). The mesh clock starts when the first node starts, so builds, downloads and
@@ -306,11 +426,10 @@ step. The manifest names `testing/gate/harness_legs.yaml` (the build per platfor
 (`five_platform.yaml`: the `flows` suite). `.github/actions/harness-platform` is the setup hook (apt, the agent
 checkout and Chaquopy's Python for Android, `ios-sim-app` for iOS).
 
-**The caller** is `.github/workflows/harness-five-platform.yml`, dispatch only, `uses: ./.github/workflows/harness.yml`.
-That file is a generated copy of `harness/.github/workflows/harness.yml`, because a reusable workflow must sit in
-`.github/workflows/`; `packaging/check_harness_copy.py` fails on any drift (`--write` regenerates), and
-`testing/test_harness_caller.py` runs it and a planted drift. Delete the copy and its check when CIRISHarness is
-public.
+**The caller** is `.github/workflows/harness-five-platform.yml`, dispatch only,
+`uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v<pin>`. `testing/test_harness_caller.py` checks the
+inputs it passes against that workflow at the pinned tag (a clone named by `CIRIS_HARNESS_CHECKOUT`; build.yml
+makes one).
 
 **What the caller covers of five-platform-live-qa.yml, and what it does not yet.**
 
@@ -325,7 +444,7 @@ public.
 | Resolve the artifacts (`candidate_artifacts`) | covered (`install`) | |
 | Start the node (`ciris-node`: ports free, `--home`, `--bootstrap none`, `laptop`, TTL, `/health`, mesh guard) | covered (`ClientPlatform.node`); the TTL now comes from the mesh clock, not the fixed 10800 s | |
 | the smoke walk (`/health`, UI composed, entry screen, `/state`, `/undrivable`, ghosts, screenshot) | covered (`health`, and `entry` runs `run_platform.walk`) | |
-| the first session (`first_run: card` / `card-lenient`) | covered (the engine's first run to `new_id`, `--lenient` from `strictness`) | `first_run: script` (session_fixture) is not offered |
+| the first session (`first_run: card` / `card-lenient`) | covered (the engine's first run to `new_id`, `--lenient` from `strictness`) | (the scripted first run, `first_run: script`, is deleted) |
 | the CSD flows (`--flows testing/flows`) | covered (suite `flows`: `run_flows` against the same app, reusing the session) | `candidate_version` (`--client-version`) has no input; it needs a spec value or a placeholder |
 | the two-node fixture (`fixture: two_node` flows, `--node-binary`, the peer torn down under `always()`) | covered in part: the flows suite passes the leg's server binary and a peer work dir, and the leg's teardown runs `two_node down` | the peer's `peer.log` and `values.json` sit in the work dir, which is not uploaded; moving them needs `--peer-work` under `evidence/` without the peer's home |
 | "Was the node seeded" and a fresh node for Android | not needed: every leg is its own runner with its own node | |
@@ -345,9 +464,8 @@ workflow; that the emulator boots under the plan, within 20 minutes, without rea
 hook built launches from `CIRIS_IOS_APP` and its embedded node takes the TTL through `SIMCTL_CHILD_`; that
 `cmd.exe /c gradlew.bat` builds on the Windows runner; that a node started by `ClientPlatform.node` is torn down by
 the engine's process-group teardown; that the flows suite finds the session the card first run made; that a step's
-`timeout-minutes` leaves the `always()` steps time to upload. The `resolve`, `gate` and `verdict` jobs install
-`ciris-harness` from CIRISHarness@v0.1.0, which does not exist yet, so a dispatch of the caller is red at `resolve`
-until those jobs install the consumer's own `harness/` as the `platform` job does, or the release exists.
+`timeout-minutes` leaves the `always()` steps time to upload. Every job installs
+`ciris-harness` from CIRISHarness@v0.1.0 (this repository has no `harness/` for `HARNESS_INSTALL` to prefer).
 
 ## 11. The mesh job: the suite port (H4), the native provider (H7), the long jump (H5), the schedule (H19)
 
@@ -356,12 +474,12 @@ is involved: CIRISClient's own runs keep to the platform job. What a peer gets, 
 
 | item | in the engine | proven by |
 |---|---|---|
-| H4 suite port | `suite.py`: the command, the slots, the window, the formats (native, agent qa_runner, junit, json), redaction by key and value | `harness/tests/test_suite.py` with a fake suite and a planted bearer; and CIRISServer-067's own `harness/native` scenarios run through it against a real 0.6.7 binary on this desktop (below) |
-| component install | `install.py`: tag, candidate, `pypi:` (sha256 against resolve's), `wheel:` (sha256), checked by `--version`; `build:`/`edge:` unimplemented | `harness/tests/test_install.py` (fake processes; no network) |
-| H7 native provider | `native.py`: topology (the server's built-ins and format), port plan 5100-5299, boot, console claim, teardown registration, TTL per node from the clock | `harness/tests/test_native.py` on a stub node; `harness/tests/test_native_real.py` on a real 0.6.7 (`HARNESS_REAL_SERVER_BIN`): a pair booted, claimed, `mesh_started`, restarted on its home with the same node key, killed and restarted, torn down |
+| H4 suite port | `suite.py`: the command, the slots, the window, the formats (native, agent qa_runner, junit, json), redaction by key and value | `tests/test_suite.py` with a fake suite and a planted bearer; and CIRISServer-067's own `harness/native` scenarios run through it against a real 0.6.7 binary on this desktop (below) |
+| component install | `install.py`: tag, candidate, `pypi:` (sha256 against resolve's), `wheel:` (sha256), checked by `--version`; `build:`/`edge:` unimplemented | `tests/test_install.py` (fake processes; no network) |
+| H7 native provider | `native.py`: topology (the server's built-ins and format), port plan 5100-5299, boot, console claim, teardown registration, TTL per node from the clock | `tests/test_native.py` on a stub node; `tests/test_native_real.py` on a real 0.6.7 (`HARNESS_REAL_SERVER_BIN`): a pair booted, claimed, `mesh_started`, restarted on its home with the same node key, killed and restarted, torn down |
 | H19 minimal | `native.Scheduler`: add, kill, restart at `t+<n>`; refusals in `resolve` | stub tests; the real test's restart and kill |
-| H5 roll | `roll.py`: from-version or fixture, baseline, deny, ready, the consumer's check | `harness/tests/test_roll.py` on stubs; a real 0.6.7 -> 0.6.7 jump with CIRISServer's `check_longjump_state.py` as the oracle |
-| `seat_peer_memory` (CIRISEdge#1117) | `peer_churn.py`: one seat (`--bootstrap none`, claimed), `churn` throwaway peers `churn_wave` at a time, each bootstrapped only to the seat's loopback transport (a guard refuses anything else), claimed, announced, waited for until the seat knows it, SIGKILLed, home deleted; the seat's `mallinfo2.uordblks` and sessions read at the baseline, every `sample_every` peers, after the last and after `settle`; known-red marks per version; returning peers after the settle and after a seat restart (the forced drop is `unimplemented` by name); `resolve` refuses a churn that cannot fit the cap. It mirrors CIRISServer `next/0.6.8` f67af51b's own case, whose suite-port form is `examples/server/seat-peer-memory-suite.yaml` | `harness/tests/test_peer_churn.py` on the stub node (a seat whose heap grows per session, one whose heap stays flat, one with no mallinfo2; known red still red and fixed; the cap refusal; each settings refusal and the loopback guard with a planted red; teardown after a failed run). Run for real on this desktop with 0.6.7 and 30 peers: macOS answers `mallinfo2: null`, so the verdict is `unimplemented`. The memory verdict needs a Linux runner |
+| H5 roll | `roll.py`: from-version or fixture, baseline, deny, ready, the consumer's check | `tests/test_roll.py` on stubs; a real 0.6.7 -> 0.6.7 jump with CIRISServer's `check_longjump_state.py` as the oracle |
+| `seat_peer_memory` (CIRISEdge#1117) | `peer_churn.py`: one seat (`--bootstrap none`, claimed), `churn` throwaway peers `churn_wave` at a time, each bootstrapped only to the seat's loopback transport (a guard refuses anything else), claimed, announced, waited for until the seat knows it, SIGKILLed, home deleted; the seat's `mallinfo2.uordblks` and sessions read at the baseline, every `sample_every` peers, after the last and after `settle`; known-red marks per version; returning peers after the settle and after a seat restart (the forced drop is `unimplemented` by name); `resolve` refuses a churn that cannot fit the cap. It mirrors CIRISServer `next/0.6.8` f67af51b's own case, whose suite-port form is `examples/server/seat-peer-memory-suite.yaml` | `tests/test_peer_churn.py` on the stub node (a seat whose heap grows per session, one whose heap stays flat, one with no mallinfo2; known red still red and fixed; the cap refusal; each settings refusal and the loopback guard with a planted red; teardown after a failed run). Run for real on this desktop with 0.6.7 and 30 peers: macOS answers `mallinfo2: null`, so the verdict is `unimplemented`. The memory verdict needs a Linux runner |
 | `platform: api` dial | `card_dial` takes `api`; `mesh.run_dial` plans from the consumer's cards, one `ApiDevice` per node with its owner session | planned from this repository's cards with a recording coordinator; NOT driven on a node: the server's route bindings for the cards (H9) do not exist |
 
 **What was run against a real binary, and what was not.** On this desktop (macOS), with

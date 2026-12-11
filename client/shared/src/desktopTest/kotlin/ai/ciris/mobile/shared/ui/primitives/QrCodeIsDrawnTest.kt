@@ -61,9 +61,9 @@ class QrCodeIsDrawnTest {
         return ImageComposeScene(width = 600, height = 400, density = Density(1f), content = content).use {
             var t = 0L
             var img = it.render(t)
-            repeat(5) { _ -> t += 16_000_000L; img = it.render(t) }
+            repeat(5) { _ -> t += 16_000_000L; img.close(); img = it.render(t) }
             seen = registered.toMap()
-            Bitmap.makeFromImage(img)
+            Bitmap.makeFromImage(img).also { img.close() }
         }
     }
 

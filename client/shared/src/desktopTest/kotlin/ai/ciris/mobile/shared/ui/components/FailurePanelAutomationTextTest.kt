@@ -47,8 +47,8 @@ class FailurePanelAutomationTextTest {
         return ImageComposeScene(width = 900, height = 1600) {
             FailurePanel(title = title, detail = detail, kind = kind, context = "first-run claim")
         }.use {
-            it.render()
-            it.render() // onGloballyPositioned lands after the first layout pass
+            it.render().close()
+            it.render().close() // onGloballyPositioned lands after the first layout pass
             registered.toMap()
         }
     }

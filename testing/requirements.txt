@@ -1,0 +1,15 @@
+# What testing/ needs installed: the QA runner, the five-platform legs and this repo's tests.
+#
+#     python3 -m pip install -r testing/requirements.txt          (CI adds pytest for the test steps)
+#
+# A requirements file and not a pyproject extra ON PURPOSE: ciris-client is published to PyPI, and PyPI refuses a
+# distribution whose metadata carries a direct URL dependency, which the engine pin below is until ciris-harness is
+# on an index.
+#
+# THE ENGINE PIN. The card runner's engine is the `ciris-harness` package from CIRISAI/CIRISHarness, pinned by tag;
+# testing/gate/<module>.py are shims bound to it, and this repository carries no copy (testing/test_harness_layering.py).
+# Bumping it is this one line, plus the same tag on the `uses:` of .github/workflows/harness-five-platform.yml, which
+# a workflow cannot read from a file; testing/test_harness_layering.py fails when the two tags disagree or when the
+# installed engine is not this version.
+ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v0.2.1
+PyYAML>=6

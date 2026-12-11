@@ -1,6 +1,6 @@
 {
   "harness": 2,
-  "$comment": "Where the card runner finds what it runs: testing/gate/harness_config.py, and testing/gate/EXTRACTION.md.",
+  "$comment": "Where the card runner finds what it runs: ciris_harness.harness_config, and testing/gate/EXTRACTION.md.",
   "host": "CIRISClient",
   "cards": "FSD/CSD",
   "registry": "packaging/csd5/ui_primitives.json",

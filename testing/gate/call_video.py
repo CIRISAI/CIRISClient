@@ -538,7 +538,7 @@ def run_node_call(drv: TestAutomationServer, *, binary: Path, jar: Path, node_ur
     peer_drv: Optional[TestAutomationServer] = None
     keep_peer = False
     try:
-        from testing.gate import first_run  # noqa: PLC0415
+        from ciris_harness import first_run  # noqa: PLC0415
         node.start()
         peer_drv = client.start()
         # The peer's first run is the card's, like the leg's own (first_run.establish): the rebuilt wizard ends

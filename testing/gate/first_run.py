@@ -1,4 +1,5 @@
-"""Moved to the engine package: `ciris_harness.first_run` (harness/src/ciris_harness/first_run.py) is the only source.
+"""Moved to the engine package: `ciris_harness.first_run` (CIRISAI/CIRISHarness, src/ciris_harness/first_run.py; the pinned tag is in
+testing/requirements.txt) is the only source.
 
 This name stays so this repo's imports (`from testing.gate import first_run`) and `python3 -m testing.gate.first_run` keep
 working. It is the same module object, not a copy: the import binds `testing.gate.first_run` to `ciris_harness.first_run`,

@@ -20,8 +20,8 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from testing.gate import card_drive as dr
-from testing.gate import card_plan as cp
+from ciris_harness import card_drive as dr
+from ciris_harness import card_plan as cp
 
 KEY = "r1"   # the key a `per:` instance is drawn with
 
@@ -233,7 +233,7 @@ class FakeApp:
             return 200, {"success": True, "action": "click"}
 
     def _file_acts(self) -> set[str]:
-        from testing.gate.card_dial import file_acts  # noqa: PLC0415
+        from ciris_harness.card_dial import file_acts  # noqa: PLC0415
         return file_acts(self.g)
 
     def inject_file(self, doc: dict) -> tuple[int, dict]:

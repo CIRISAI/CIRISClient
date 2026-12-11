@@ -391,7 +391,7 @@ the flow steps in §4 are not in `testing/flows/csd-008-notes-to-self.yaml`.
 
 **CSD/5 (§2.1): what was observed and what was read from source.** On a 0.6
 node on 2026-12-05, a harness that forces one node answer per case
-(`testing/gate/case_proxy.py`) drove the built app: no answer drew
+(`ciris_harness.case_proxy`, CIRISHarness) drove the built app: no answer drew
 `notes_error` and neither `notes_empty` nor the list; a 403 with an id drew
 `notes_error` with the node's words; `{notes: []}` drew `notes_empty`; a real
 save was read again and blanked the draft. The same run found the app clearing

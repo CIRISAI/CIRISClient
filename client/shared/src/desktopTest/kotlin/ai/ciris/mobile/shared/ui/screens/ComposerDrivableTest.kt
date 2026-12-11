@@ -61,14 +61,14 @@ class ComposerDrivableTest {
                 sseConnected = true,
             )
         }.use { scene ->
-            scene.render()
+            scene.render().close()
             assertTrue(
                 TestAutomation.hasClickHandler("input_message"),
                 "input_message is tagged but has no click handler — /click on iOS and Android answers " +
                     "\"No click handler for: input_message\"",
             )
             assertTrue(TestAutomation.triggerClick("input_message"), "the handler did not run")
-            scene.render()
+            scene.render().close()
             assertTrue(focused, "a click on input_message did not focus the field")
         }
     }
