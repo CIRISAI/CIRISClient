@@ -182,6 +182,7 @@ fun ChatScreen(
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
+    val unsent by viewModel.unsent.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
     val isRoom = contactKeyId == null
@@ -620,6 +621,10 @@ fun ChatScreen(
                             ) { Text(localizedString("mobile.chat_attachment_remove")) }
                         }
                     }
+                    // What the node did not take, held at the end of the conversation (CIRISClient#371).
+                    unsent.forEach { u ->
+                        UnsentRow(u, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                    }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
                     val canSend = !sending && (draft.isNotBlank() || attached != null) &&
@@ -888,6 +893,51 @@ private fun FileAddedRow(
 @Composable
 private fun senderText(n: ai.ciris.mobile.shared.models.chat.RoomName): String =
     n.name ?: localizedString("mobile.chat_sender_unnamed", "key", n.shortKey)
+
+/** The tags of a held, unsent message (CSD-091 `unsent`, `unsent_retry`, `unsent_remove`), keyed by its local id. */
+internal object ChatUnsentTags {
+    fun row(id: String) = "txt_chat_unsent.$id"
+    fun retry(id: String) = "btn_chat_unsent_retry.$id"
+    fun remove(id: String) = "btn_chat_unsent_remove.$id"
+}
+
+/**
+ * A message the node did not take (CIRISClient#371): its words, "Not sent" and the node's reason, and the
+ * two things a person can do. While it is being tried it reads "Sending…" and offers neither.
+ */
+@Composable
+private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, onRetry: () -> Unit, onRemove: () -> Unit) {
+    val state = localizedString(if (u.sending) "mobile.chat_sending" else "mobile.chat_not_sent")
+    val reason = localizedString(u.reasonId).takeIf { it != u.reasonId } ?: u.detail.orEmpty()
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), "$state: ${u.body}"),
+    ) {
+        val ink = if (u.sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            if (u.body.isNotEmpty()) Text(u.body, fontSize = 14.sp, color = ink)
+            u.attached?.let { f ->
+                Text(localizedString("mobile.chat_attached", "name", f.name ?: localizedString("mobile.files_untitled")), fontSize = 12.sp, color = ink)
+            }
+            Text(state, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink)
+            // Why, in the node's words for its reason; not while it is still being tried.
+            if (!u.sending && reason.isNotBlank()) Text(reason, fontSize = 11.sp, color = ink.copy(alpha = 0.85f))
+            if (!u.sending) {
+                Row {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.testableClickable(ChatUnsentTags.retry(u.id)) { onRetry() },
+                    ) { Text(localizedString("mobile.common_try_again")) }
+                    TextButton(
+                        onClick = onRemove,
+                        modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { onRemove() },
+                    ) { Text(localizedString("mobile.common_remove")) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CallNoteRow(message: CegChatMessage, names: RoomNames) {

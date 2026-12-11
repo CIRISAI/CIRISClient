@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "Menunggu kunci orang ini",
     "contacts_add_pending_unnamed": "Orang ini belum menjadi kontak: kunci mereka belum sampai ke perangkat ini. Kode tersebut disimpan dan diminta lagi secara otomatis; mereka akan muncul di daftar setelah kunci itu tiba.",
     "device_unnamed_title": "Perangkat yang belum Anda beri nama",
-    "contacts_added_unnamed": "Orang ini sekarang menjadi kontak."
+    "contacts_added_unnamed": "Orang ini sekarang menjadi kontak.",
+    "chat_not_sent": "Tidak dikirim"
   },
   "moderation": {
     "ladder": {

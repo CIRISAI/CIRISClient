@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "Bu kişinin anahtarı bekleniyor",
     "contacts_add_pending_unnamed": "Bu kişi henüz bir kişi değil: anahtarı bu cihaza henüz ulaşmadı. Kod saklanır ve kendiliğinden tekrar istenir; anahtar ulaştığında listede görünür.",
     "device_unnamed_title": "Henüz ad vermediğiniz bir cihaz",
-    "contacts_added_unnamed": "Bu kişi artık kişileriniz arasında."
+    "contacts_added_unnamed": "Bu kişi artık kişileriniz arasında.",
+    "chat_not_sent": "Gönderilmedi"
   },
   "moderation": {
     "ladder": {

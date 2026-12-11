@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "이 사람의 키를 기다리는 중",
     "contacts_add_pending_unnamed": "이 사람은 아직 연락처가 아닙니다: 상대방의 키가 아직 이 기기에 도착하지 않았습니다. 코드는 보관되며 자동으로 다시 요청됩니다; 키가 도착하면 목록에 나타납니다.",
     "device_unnamed_title": "아직 이름을 붙이지 않은 기기",
-    "contacts_added_unnamed": "이 사람이 연락처에 추가되었습니다."
+    "contacts_added_unnamed": "이 사람이 연락처에 추가되었습니다.",
+    "chat_not_sent": "전송되지 않음"
   },
   "moderation": {
     "ladder": {

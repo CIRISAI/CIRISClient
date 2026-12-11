@@ -18,7 +18,7 @@
   "CSD-083": 24,
   "CSD-085": 24,
   "CSD-088": 0,
-  "CSD-091": 11,
+  "CSD-091": 14,
   "CSD-093": 23,
   "CSD-094": 38,
   "CSD-095": 16,
@@ -3261,6 +3261,33 @@
    "id": "CSD-091 send=failed",
    "card": "CSD-091",
    "member": "send",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=done",
+   "card": "CSD-091",
+   "member": "send_again",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=refused",
+   "card": "CSD-091",
+   "member": "send_again",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=failed",
+   "card": "CSD-091",
+   "member": "send_again",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

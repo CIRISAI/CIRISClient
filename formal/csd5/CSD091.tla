@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2564 distinct states with this model; TLC
+   The Python explorer reaches 5124 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -23,6 +23,8 @@ Set_revealing_false(s) == [s EXCEPT !.l_revealing = "false"]
 Set_revealing_true(s) == [s EXCEPT !.l_revealing = "true"]
 Set_revise_note_false(s) == [s EXCEPT !.l_revise_note = "false"]
 Set_revise_note_true(s) == [s EXCEPT !.l_revise_note = "true"]
+Set_unsent_false(s) == [s EXCEPT !.l_unsent = "false"]
+Set_unsent_true(s) == [s EXCEPT !.l_unsent = "true"]
 Set_write_refused_false(s) == [s EXCEPT !.l_write_refused = "false"]
 Set_write_refused_true(s) == [s EXCEPT !.l_write_refused = "true"]
 Drop_draft(s) == [s EXCEPT !.l_draft = "blank"]
@@ -38,6 +40,7 @@ Init == st \in {
          l_attached |-> "false",
          l_files_open |-> "false",
          l_write_refused |-> "false",
+         l_unsent |-> "false",
          l_revise_note |-> "false",
          l_revealing |-> "false",
          r_room |-> "idle",
@@ -106,7 +109,19 @@ Press_send ==
     /\ st.sheet = "none"
     /\ (~(((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open")))
     /\ (((st.l_draft # "blank") \/ (st.l_attached = "true")) /\ (((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")))
-    /\ st' \in {Norm(t) : t \in ({Ask_room(Set_revise_note_true(st))} \cup {Ask_room(Set_write_refused_false(Set_attached_false(Drop_draft(st))))} \cup {Set_write_refused_true(st)})}
+    /\ st' \in {Norm(t) : t \in ({Ask_room(Set_revise_note_true(st))} \cup {Ask_room(Set_write_refused_false(Set_attached_false(Drop_draft(st))))} \cup {Set_attached_false(Drop_draft(Set_unsent_true(st)))})}
+
+Press_unsent_retry ==
+    /\ st.sheet = "none"
+    /\ ((st.l_unsent = "true") /\ (~(((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open"))))
+    /\ (((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open"))
+    /\ st' \in {Norm(t) : t \in ({Ask_room(st)} \cup {Ask_room(Set_unsent_false(st))} \cup {Set_unsent_true(st)})}
+
+Press_unsent_remove ==
+    /\ st.sheet = "none"
+    /\ ((st.l_unsent = "true") /\ (~(((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_unsent_false(st)}}
 
 Press_withdraw ==
     /\ st.sheet = "none"
@@ -178,6 +193,8 @@ Next ==
     \/ Press_refresh
     \/ Press_room_poll
     \/ Press_send
+    \/ Press_unsent_retry
+    \/ Press_unsent_remove
     \/ Press_withdraw
     \/ Press_recant
     \/ Press_revise_note_dismiss

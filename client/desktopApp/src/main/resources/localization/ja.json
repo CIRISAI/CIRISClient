@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "この人の鍵を待っています",
     "contacts_add_pending_unnamed": "この人はまだ連絡先ではありません：相手の鍵がまだこのデバイスに届いていません。コードは保持され、自動的に再度問い合わせが行われます。鍵が届くと、相手は一覧に表示されます。",
     "device_unnamed_title": "まだ名前を付けていないデバイス",
-    "contacts_added_unnamed": "この人が連絡先になりました。"
+    "contacts_added_unnamed": "この人が連絡先になりました。",
+    "chat_not_sent": "未送信"
   },
   "moderation": {
     "ladder": {

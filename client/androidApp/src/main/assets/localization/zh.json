@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "正在等待此人的密钥",
     "contacts_add_pending_unnamed": "此人尚不是联系人：对方的密钥尚未到达此设备。该代码会被保留并自动重新请求；一旦密钥到达，对方将出现在列表中。",
     "device_unnamed_title": "您尚未命名的设备",
-    "contacts_added_unnamed": "此人现在已是联系人。"
+    "contacts_added_unnamed": "此人现在已是联系人。",
+    "chat_not_sent": "未发送"
   },
   "moderation": {
     "ladder": {

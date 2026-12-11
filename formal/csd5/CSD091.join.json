@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 5,
- "distinct_states": 2564,
+ "distinct_states": 5124,
  "context": [
   "window"
  ],
@@ -25,6 +25,10 @@
    "lives_while": null
   },
   "write_refused": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "unsent": {
    "type": "bool",
    "lives_while": null
   },
@@ -117,6 +121,40 @@
      "present": "not joining",
      "enabled": "(draft != blank or attached) and open_room",
      "per": null
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/messages"
+   }
+  },
+  "send_again": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "unsent"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unsent_retry",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_unsent_retry.<held>"
+     },
+     "shows": [
+      "unsent"
+     ],
+     "sent_from": "action",
+     "present": "unsent and not joining",
+     "enabled": "open_room",
+     "per": "held"
     }
    ],
    "entered_at": "community",
@@ -321,6 +359,16 @@
    "present": "write_refused",
    "tags": {
     "root": "txt_chat_write_refusal"
+   }
+  },
+  {
+   "id": "unsent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "held",
+   "present": "unsent and not joining",
+   "tags": {
+    "root": "txt_chat_unsent.<held>"
    }
   },
   {

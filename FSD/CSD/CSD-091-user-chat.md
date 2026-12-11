@@ -147,6 +147,12 @@ fields:
     example: "mobile.chat_op_no_route"
     renders: "Replace / Withdraw / Recant are enabled exactly where the row's `viewer_ops` lists them (the node's judgement: author-only, live-only; the node signs as the author with the person key it holds). Otherwise they are SHOWN AND DISABLED with the node's reason, never hidden: no `viewer_ops` → 'This node can't do this yet' (`mobile.chat_op_no_route`); listed without the op → 'Only the person who wrote this message can do this, and only while it's live' (`mobile.chat_op_not_permitted`)"
     tag: "chat_msg_*"
+  - ceg: x_private:unsent_message
+    use: display-only
+    type: string
+    example: "Not sent"
+    renders: "a message the node refused, held at the end of the conversation, above the composer (CIRISClient#371): its words, then 'Not sent' and the node's reason for the refusal (its `reason_id` localized; its English detail when the bundle has no line), then 'Try again' (`btn_chat_unsent_retry.<id>`) and 'Remove' (`btn_chat_unsent_remove.<id>`). While the node says 'not yet' and the send is tried again by itself, and during a 'Try again', it reads 'Sending…' and offers neither. Nothing was written, so Remove withdraws nothing. A refusal is never a banner over the room and never loses the words. Each refused message is its own row; they belong to the room and are there on coming back to it, for as long as the app runs (they are not stored)"
+    tag: "txt_chat_unsent.*"
   - ceg: x_private:draft_bytes
     use: display-only
     type: int
@@ -419,6 +425,9 @@ local:
   attached:      {type: bool}
   files_open:    {type: bool}
   write_refused: {type: bool}
+  # A message the node refused is held at the end of the conversation as "Not sent", with the node's reason,
+  # "Try again" and "Remove" (CIRISClient#371). The code holds each refused message; the model holds whether any is.
+  unsent:        {type: bool}
   # what a withdraw or recant did, said after it and dismissed by the person (txt_chat_revise_note)
   revise_note:   {type: bool}
   # CSD-065's reveal confirm for a withheld row, drawn over the transcript
@@ -459,6 +468,8 @@ writes:
   # A message typed in this room's composer, at this room's scope, does not widen, so it takes one
   # step (L6; the pinned table's `widens_when`): placed at the scope of the surface it is entered on.
   send: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
+  # "Try again" on a held message: the same words to the same room, by the same route (CIRISClient#371).
+  send_again: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [unsent], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
   # One step (CC's cell, and the owner, 2026-12-02): no sheet in front. The author's node keeps the body.
   # On a 0.5 node the person may have picked a reason code in the message's menu: each code is its own
   # menu item and so its own press; a 0.6 node reads none, and the screen sends none.
@@ -505,6 +516,8 @@ instances:
   - {id: unopened, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_msg_unopened_${message.attestationId}"}
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_moderation_note_${message.attestationId}"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
+  # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
+  - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
   - {id: attached, primitive: FieldRow, present: "attached and not joining", was: chat_attached}
   # Disabled Send says why, and only then (the over-ceiling case is the counter's, not modelled: a text is blank or filled).
   # The header's line under the title (txt_chat_roster); always drawn. Its three wordings are in §2.4.
@@ -536,6 +549,12 @@ acts:
   - {id: room_poll, present: open_room, effect: [{ask: room}]}
   # No answer: the screen says it does not know (mobile.chat_send_unknown, in the revise note), re-reads the
   # room, keeps the draft in the box and resends nothing.
+  # Refused (CIRISClient#371): the node wrote nothing, and the message is held in the conversation as "Not
+  # sent" with the node's reason (`unsent`), not put back under a banner and never dropped. A refusal the node
+  # marks "not yet" (409 `community.seating`, 0.6.6's 404 `community.not_found`, or any reasoned 409 / 503 with
+  # `Retry-After`) is tried again by itself, waiting the node's `Retry-After` (at most 30 s) or 5 s, up to nine
+  # tries; from the first of those the message reads "Sending…" in the conversation, and it becomes "Not sent"
+  # only when the tries run out. Not modelled: those tries are one `send` whose answer is its last.
   - id: send
     present: "not joining"
     enabled: "(draft != blank or attached) and open_room"
@@ -544,8 +563,23 @@ acts:
     effect:
       - issue: send
         on_ok: [{set: {draft: blank, attached: false, write_refused: false}}, {ask: room}]
-        on_refused: [{set: {write_refused: true}}]
+        # Refused: nothing was written. The words leave the box and stay in the conversation as not sent.
+        on_refused: [{set: {unsent: true, draft: blank, attached: false}}]
         on_fail: [{set: {revise_note: true}}, {ask: room}]
+  # A held message: "Try again" sends it once more; "Remove" lets it go (nothing was written, nothing is withdrawn).
+  - id: unsent_retry
+    per: held
+    was: "btn_chat_unsent_retry.$id"
+    present: "unsent and not joining"
+    enabled: open_room
+    reason: mobile.chat_send_reason_room_not_open
+    shows: [unsent]
+    effect:
+      - issue: send_again
+        on_ok: [{set: {unsent: false}}, {ask: room}]
+        on_refused: [{set: {unsent: true}}]
+        on_fail: [{ask: room}]
+  - {id: unsent_remove, per: held, was: "btn_chat_unsent_remove.$id", present: "unsent and not joining", effect: [{set: {unsent: false}}]}
   # One step, from the message's menu (mi_chat_withdraw_<code>_<id>, mi_chat_recant_<code>_<id>); the note says what it did.
   - id: withdraw
     per: message

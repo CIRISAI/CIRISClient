@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "En attente de la clé de cette personne",
     "contacts_add_pending_unnamed": "Cette personne n'est pas encore un contact : sa clé n'a pas encore atteint cet appareil. Le code est conservé et redemandé automatiquement ; elle apparaîtra dans la liste dès qu'elle arrivera.",
     "device_unnamed_title": "Un appareil que vous n'avez pas encore nommé",
-    "contacts_added_unnamed": "Cette personne est désormais un contact."
+    "contacts_added_unnamed": "Cette personne est désormais un contact.",
+    "chat_not_sent": "Non envoyé"
   },
   "moderation": {
     "ladder": {

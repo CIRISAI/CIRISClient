@@ -160,6 +160,82 @@ class UserChatViewModel(
         if (room == null) m.map { RoomRow.Message(it) } else roomTimeline(room, m, f)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /**
+     * WHAT THE NODE REFUSED TO TAKE (CIRISClient#371). A send the node refuses wrote nothing, and the words
+     * used to go back to the composer under a banner, or (before 0.6.7's retry) simply vanish. They are held
+     * here, per room, and drawn in the conversation as "Not sent" with the node's reason, a "Try again" and a
+     * "Remove". Kept for the life of the view model: leaving the room and coming back shows them again.
+     */
+    private val _unsentAll = MutableStateFlow<List<UnsentMessage>>(emptyList())
+
+    /** This room's unsent messages, oldest first. */
+    val unsent: StateFlow<List<UnsentMessage>> = combine(_unsentAll, _community) { all, c ->
+        val room = c?.communityId
+        if (room == null) emptyList() else all.filter { it.roomId == room }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private var unsentSeq = 0
+
+    private fun hold(roomId: String, body: String, attached: AttachedFile?, e: NodeRefusal?, sending: Boolean): String {
+        unsentSeq += 1
+        val id = "u$unsentSeq"
+        _unsentAll.value = _unsentAll.value + UnsentMessage(
+            id = id, roomId = roomId, body = body, attached = attached,
+            reasonId = e?.reasonId ?: CHAT_NO_ANSWER, detail = e?.takeIf { it.reasonId != null }?.detail, sending = sending,
+        )
+        return id
+    }
+
+    private fun markUnsent(id: String, reasonId: String?, detail: String?) {
+        _unsentAll.value = _unsentAll.value.map {
+            if (it.id == id) it.copy(reasonId = reasonId ?: CHAT_NO_ANSWER, detail = detail.takeIf { reasonId != null }, sending = false) else it
+        }
+    }
+
+    private fun dropUnsent(id: String) {
+        _unsentAll.value = _unsentAll.value.filterNot { it.id == id }
+    }
+
+    /** "Remove": the held words are let go. Nothing was written, so nothing is withdrawn. */
+    fun removeUnsent(id: String) {
+        if (_unsentAll.value.firstOrNull { it.id == id }?.sending == true) return
+        dropUnsent(id)
+    }
+
+    /**
+     * "Try again": the same words to the same room. A refusal keeps the row with the new reason. No answer at
+     * all leaves it "Not sent" with the no-answer sentence and reads the room again, because the message may
+     * have landed: the person looks before pressing again, and nothing is sent again by itself.
+     */
+    fun retryUnsent(id: String) {
+        val u = _unsentAll.value.firstOrNull { it.id == id } ?: return
+        if (u.sending) return
+        if (_community.value?.communityId != u.roomId || _pairPhase.value != PairPhase.OPEN) return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        _unsentAll.value = _unsentAll.value.map { if (it.id == id) it.copy(sending = true) else it }
+        viewModelScope.launch {
+            try {
+                sendWithRetry {
+                    if (u.attached != null) chat.sendAttachment(node, u.roomId, u.body, u.attached.attestationId)
+                    else chat.send(node, u.roomId, u.body)
+                }
+                dropUnsent(id)
+                loadMessages(node, u.roomId, epoch)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(tag, "[send again] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                markUnsent(id, e.reasonId, e.detail)
+                if (e.reasonId == null) loadMessages(node, u.roomId, epoch)
+            } catch (e: Exception) {
+                PlatformLogger.e(tag, "[send again] ${e.message}", e)
+                markUnsent(id, null, null)
+                loadMessages(node, u.roomId, epoch)
+            }
+        }
+    }
+
     /** True once a transcript load has completed — tells "empty" from "not asked yet". */
     private val _transcriptLoaded = MutableStateFlow(false)
     val transcriptLoaded: StateFlow<Boolean> = _transcriptLoaded.asStateFlow()
@@ -501,6 +577,31 @@ class UserChatViewModel(
             _sending.value = true
             clearRefusal()
             _reviseNote.value = null
+            // The row this send is held in while the node says "not yet", if it came to that.
+            var heldId: String? = null
+            // Out of the box and into the conversation, once: the box is free for the next message.
+            fun moveToConversation(e: NodeRefusal, sending: Boolean) {
+                val h = heldId
+                if (h != null) {
+                    if (!sending) markUnsent(h, e.reasonId, e.detail)
+                    return
+                }
+                heldId = hold(id, text, attached, e, sending)
+                if (epochAtSend == entryEpoch) {
+                    _draft.value = ""
+                    _attached.value = null
+                }
+            }
+            // No answer after the words left the box: back into the box if it is empty, so the "not known"
+            // sentence ("your text is still in the box") stays true and nothing is sent again by itself.
+            fun backToBox() {
+                val h = heldId ?: return
+                dropUnsent(h)
+                if (epochAtSend == entryEpoch && _draft.value.isBlank() && _attached.value == null) {
+                    _draft.value = text
+                    _attached.value = attached
+                }
+            }
             try {
                 val editing = _editing.value
                 if (editing != null) {
@@ -520,7 +621,21 @@ class UserChatViewModel(
                 // file stands as its own row, listed beside the messages, and
                 // only the words, if any, are sent.
                 if (attached != null && edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
-                    if (text.isNotBlank()) chat.send(node, id, text)
+                    if (text.isNotBlank()) {
+                        try {
+                            chat.send(node, id, text)
+                        } catch (e: NodeRefusal) {
+                            if (e.statusCode >= 500 && e.reasonId == null) throw e
+                            // The words were refused; the file already stands as its own row. Held as not sent.
+                            heldId = hold(id, text, null, e, sending = false)
+                            if (epochAtSend == entryEpoch) {
+                                _draft.value = ""
+                                _attached.value = null
+                            }
+                            loadRoomFiles(node, id, epochAtSend)
+                            return@launch
+                        }
+                    }
                     if (epochAtSend == entryEpoch) {
                         _draft.value = ""
                         _attached.value = null
@@ -529,11 +644,22 @@ class UserChatViewModel(
                     loadRoomFiles(node, id, epochAtSend)
                     return@launch
                 }
-                val result = sendWithRetry {
-                    if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)
-                    else chat.send(node, id, text)
+                val result = try {
+                    sendWithRetry(onNotYet = { e -> moveToConversation(e, sending = true) }) {
+                        if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)
+                        else chat.send(node, id, text)
+                    }
+                } catch (e: NodeRefusal) {
+                    // A status with no reason is "not known" and is handled below. A reason is the node's
+                    // answer: nothing was written, and the message stays in the conversation as not sent
+                    // (CIRISClient#371), with that reason and a way to try again.
+                    if (e.statusCode >= 500 && e.reasonId == null) throw e
+                    PlatformLogger.w(tag, "[send] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}; held as not sent")
+                    moveToConversation(e, sending = false)
+                    return@launch
                 }
-                if (epochAtSend == entryEpoch) {
+                heldId?.let { dropUnsent(it) }
+                if (epochAtSend == entryEpoch && heldId == null) {
                     _draft.value = ""
                     _attached.value = null
                 }
@@ -548,11 +674,15 @@ class UserChatViewModel(
                 loadMessages(node, id, epochAtSend)
             } catch (e: NodeRefusal) {
                 if (e.statusCode >= 500 && e.reasonId == null) {
+                    backToBox()
                     sendNotKnown(node, id, epochAtSend)
                 } else if (epochAtSend == entryEpoch) recordRefusal("send", e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // No answer (a timeout, a dropped connection): the message may have landed.
                 PlatformLogger.e(tag, "[send] ${e.message}", e)
+                backToBox()
                 sendNotKnown(node, id, epochAtSend)
             } finally {
                 // Unconditional: a stale completion clearing the spinner is
@@ -579,14 +709,17 @@ class UserChatViewModel(
      * Right after a pair-room invitation is accepted the node refuses sends
      * with `community.not_found` until the seat is confirmed, about 25 s in the
      * field report (CIRISServer#960). The send stays "sending" across those
-     * tries; if they run out the refusal is recorded as before and the draft is
-     * still in the composer, so nothing a person typed is lost.
+     * tries, and from the first "not yet" the message is in the conversation as
+     * "Sending…" ([onNotYet]); if the tries run out it stays there as "Not sent"
+     * with the node's reason, so nothing a person typed is lost.
      *
      * Only a refusal is retried. The node refused, so nothing was written and a
      * second try cannot duplicate. A transport failure is NOT retried here: the
      * write may have landed, and trying again could post the message twice.
+     * The wait is the node's `Retry-After` when it sent one (at most
+     * [SEND_RETRY_AFTER_CAP_S] seconds), else [sendRetryDelayMs].
      */
-    private suspend fun <T> sendWithRetry(attempt: suspend () -> T): T {
+    private suspend fun <T> sendWithRetry(onNotYet: (NodeRefusal) -> Unit = {}, attempt: suspend () -> T): T {
         var tries = 0
         while (true) {
             try {
@@ -595,7 +728,8 @@ class UserChatViewModel(
                 tries += 1
                 if (!sendIsRetryable(e) || tries >= SEND_RETRY_TRIES) throw e
                 PlatformLogger.i(tag, "[send] not yet (${e.statusCode} ${e.reasonId}); retry $tries")
-                kotlinx.coroutines.delay(sendRetryDelayMs)
+                onNotYet(e)
+                kotlinx.coroutines.delay(sendRetryWaitMs(e.retryAfterSeconds, sendRetryDelayMs))
             }
         }
     }
@@ -896,6 +1030,21 @@ class UserChatViewModel(
 /** A room file chosen for the next send. */
 data class AttachedFile(val attestationId: String, val name: String?)
 
+/**
+ * A message the node did not take (CIRISClient#371), held in the conversation. [reasonId] is the node's
+ * `reason_id` (a bundle key), or the no-answer sentence's key; [detail] is the node's English beside it.
+ * [sending] is true while it is being tried: the first "not yet" tries of a send, or a "Try again".
+ */
+data class UnsentMessage(
+    val id: String,
+    val roomId: String,
+    val body: String,
+    val attached: AttachedFile?,
+    val reasonId: String,
+    val detail: String?,
+    val sending: Boolean = false,
+)
+
 private fun ai.ciris.mobile.shared.models.chat.ChatHistoryStep.toHistoryEntry() = HistoryEntry(
     attestationId = attestationId,
     step = when (op) {
@@ -943,4 +1092,14 @@ internal const val SEND_RETRY_TRIES = 9
  */
 internal fun sendIsRetryable(e: NodeRefusal): Boolean =
     (e.reasonId == "community.seating" && e.statusCode == 409) ||
-        (e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409))
+        (e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409)) ||
+        // The node's own mark of "not yet": a reasoned 409 or 503 that carries `Retry-After`.
+        (e.reasonId != null && e.retryAfterSeconds != null && e.statusCode in setOf(409, 503))
+
+/** The longest a `Retry-After` is honoured for between tries of one send. */
+internal const val SEND_RETRY_AFTER_CAP_S = 30
+
+/** How long to wait before the next try: the node's `Retry-After` (capped), else [fallbackMs]. */
+internal fun sendRetryWaitMs(retryAfterSeconds: Int?, fallbackMs: Long): Long =
+    if (retryAfterSeconds == null || fallbackMs == 0L) fallbackMs
+    else retryAfterSeconds.coerceIn(1, SEND_RETRY_AFTER_CAP_S) * 1000L

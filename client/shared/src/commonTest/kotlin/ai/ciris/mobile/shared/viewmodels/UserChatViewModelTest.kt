@@ -132,8 +132,12 @@ class UserChatViewModelTest {
         assertEquals("", vm.draft.value, "it landed, so the draft is cleared")
     }
 
+    // A SEND THE NODE REFUSES STAYS IN THE CONVERSATION AS NOT SENT (CIRISClient#371). The field report:
+    // two messages refused with 404 right after an invitation was accepted, and both vanished.
+
+    // csd-case: CSD-091 send=refused
     @Test
-    fun aSendTheNodeRefusesOutrightIsNotRetriedAndKeepsTheDraft() {
+    fun aSendTheNodeRefusesOutrightIsHeldAsNotSentWithTheReason() {
         val no = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
         val chat = FakeChat(sendRefusals = mutableListOf(no))
         val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
@@ -141,11 +145,18 @@ class UserChatViewModelTest {
         vm.setDraft("hello")
         vm.send()
         assertEquals(1, chat.sendCalls.size, "a real refusal is not asked twice")
-        assertEquals("hello", vm.draft.value, "what the person typed is still there to send again")
+        val held = vm.unsent.value.single()
+        assertEquals("hello", held.body, "what the person typed is in the conversation, not lost")
+        assertEquals("chat.not_a_member", held.reasonId, "with the node's reason")
+        assertEquals("not on the roster", held.detail)
+        assertEquals(false, held.sending)
+        assertEquals("", vm.draft.value, "and the box is free for the next message")
+        assertNull(vm.refusalReasonId.value, "the reason is on the message, not on a banner over the room")
     }
 
+    // csd-case: CSD-091 send=refused
     @Test
-    fun aNotYetThatNeverClearsGivesUpAndKeepsTheDraft() {
+    fun aNotYetThatNeverClearsGivesUpAndHoldsTheMessageAsNotSent() {
         val notYet = NodeRefusal(reasonId = "community.not_found", detail = null, statusCode = 409)
         val chat = FakeChat(sendRefusals = MutableList(50) { notYet })
         val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
@@ -153,7 +164,76 @@ class UserChatViewModelTest {
         vm.setDraft("hello")
         vm.send()
         assertEquals(SEND_RETRY_TRIES, chat.sendCalls.size)
-        assertEquals("hello", vm.draft.value)
+        val held = vm.unsent.value.single()
+        assertEquals("hello", held.body)
+        assertEquals("community.not_found", held.reasonId)
+        assertEquals(false, held.sending, "the tries ran out: not sent, no longer sending")
+        assertEquals("", vm.draft.value)
+    }
+
+    // csd-case: CSD-091 send_again=done
+    @Test
+    fun tryAgainSendsTheHeldMessageAndItLeavesTheUnsentRows() {
+        val no = NodeRefusal(reasonId = "community.not_found", detail = null, statusCode = 404)
+        // Nine not-yets use up the first send; the tenth call, the person's "Try again", lands.
+        val chat = FakeChat(sendRefusals = MutableList(SEND_RETRY_TRIES) { no })
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("first")
+        vm.send()
+        vm.setDraft("second")
+        vm.send()
+        assertEquals(listOf("first"), vm.unsent.value.map { it.body }, "the second landed; the first is still held")
+        val before = chat.sendCalls.size
+        vm.retryUnsent(vm.unsent.value.single().id)
+        assertEquals(before + 1, chat.sendCalls.size)
+        assertEquals(Triple(NODE_URL, ROOM, "first"), chat.sendCalls.last(), "the same words to the same room on the same node")
+        assertTrue(vm.unsent.value.isEmpty(), "it landed")
+    }
+
+    // csd-case: CSD-091 send_again=refused
+    @Test
+    fun tryAgainThatIsRefusedKeepsTheMessageWithTheNewReason() {
+        val first = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
+        val second = NodeRefusal(reasonId = "community.dissolved", detail = "the room is closed", statusCode = 409)
+        val chat = FakeChat(sendRefusals = mutableListOf(first, second))
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        vm.retryUnsent(vm.unsent.value.single().id)
+        val held = vm.unsent.value.single()
+        assertEquals("community.dissolved", held.reasonId)
+        assertEquals("hello", held.body)
+        vm.removeUnsent(held.id)
+        assertTrue(vm.unsent.value.isEmpty(), "Remove lets the words go; nothing was written, so nothing is withdrawn")
+        assertEquals(2, chat.sendCalls.size, "and nothing is sent by removing")
+    }
+
+    @Test
+    fun anUnsentMessageBelongsToItsRoomAndIsThereOnComingBack() {
+        val no = NodeRefusal(reasonId = "chat.not_a_member", detail = null, statusCode = 403)
+        val chat = FakeChat(sendRefusals = mutableListOf(no))
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        vm.send()
+        vm.enter(PAIR, "contact-1")
+        assertTrue(vm.unsent.value.isEmpty(), "another room does not show it")
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        assertEquals(listOf("hello"), vm.unsent.value.map { it.body })
+    }
+
+    @Test
+    fun theNodesOwnNotYetIsTriedAgainAndItsRetryAfterIsTheWait() {
+        val seating = NodeRefusal(reasonId = "community.seating", detail = null, statusCode = 409, retryAfterSeconds = 2)
+        assertTrue(sendIsRetryable(seating))
+        assertTrue(sendIsRetryable(NodeRefusal(reasonId = "node.busy", detail = null, statusCode = 503, retryAfterSeconds = 5)), "a reasoned 503 with Retry-After")
+        assertEquals(false, sendIsRetryable(NodeRefusal(reasonId = "chat.not_a_member", detail = null, statusCode = 403, retryAfterSeconds = 5)))
+        assertEquals(false, sendIsRetryable(NodeRefusal(reasonId = null, detail = null, statusCode = 503, retryAfterSeconds = 5)), "no reason: not known, never sent again by itself")
+        assertEquals(2_000L, sendRetryWaitMs(2, 5_000))
+        assertEquals(SEND_RETRY_AFTER_CAP_S * 1000L, sendRetryWaitMs(600, 5_000), "capped")
+        assertEquals(5_000L, sendRetryWaitMs(null, 5_000))
     }
 
     @Test

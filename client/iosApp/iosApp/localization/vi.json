@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "Đang chờ khóa của người này",
     "contacts_add_pending_unnamed": "Người này chưa phải là liên hệ: khóa của họ vẫn chưa đến thiết bị này. Mã được giữ lại và sẽ tự hỏi lại; họ sẽ xuất hiện trong danh sách khi khóa đến.",
     "device_unnamed_title": "Một thiết bị bạn chưa đặt tên",
-    "contacts_added_unnamed": "Người này hiện đã là liên hệ."
+    "contacts_added_unnamed": "Người này hiện đã là liên hệ.",
+    "chat_not_sent": "Chưa gửi"
   },
   "moderation": {
     "ladder": {

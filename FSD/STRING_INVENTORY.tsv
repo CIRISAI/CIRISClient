@@ -1962,6 +1962,7 @@ mobile.chat_moderate_author	client	client	literal	-	167	same	-
 mobile.chat_moderation_not_on_this_node	client	client	literal	-	158	differs:28	-
 mobile.chat_moderator_badge	client	client	literal	-	-	-	-
 mobile.chat_no_answer	client	client	literal	-	-	-	-
+mobile.chat_not_sent	client	client	literal	-	-	-	-
 mobile.chat_op_no_route	client	client	literal	-	158	differs:28	-
 mobile.chat_op_not_permitted	client	client	literal	-	-	-	-
 mobile.chat_pair_awaiting_body	client	client	literal	-	-	-	-

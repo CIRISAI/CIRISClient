@@ -4976,7 +4976,8 @@
     "contacts_pending_title_unnamed": "في انتظار مفتاح هذا الشخص",
     "contacts_add_pending_unnamed": "هذا الشخص ليس جهة اتصال بعد: مفتاحه لم يصل إلى هذا الجهاز. يُحتفظ بالرمز ويُطلب مجددًا من تلقاء نفسه؛ يظهر في القائمة عند وصوله.",
     "device_unnamed_title": "جهاز لم تُسمِّه بعد",
-    "contacts_added_unnamed": "هذا الشخص أصبح الآن جهة اتصال."
+    "contacts_added_unnamed": "هذا الشخص أصبح الآن جهة اتصال.",
+    "chat_not_sent": "لم يُرسل"
   },
   "moderation": {
     "ladder": {
