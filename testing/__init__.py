@@ -1,15 +1,28 @@
-"""CIRISClient's QA code. The card runner's engine is not here: it is the `ciris_harness` package, whose only source
-in this repository is harness/src/ciris_harness/ (the future CIRISHarness repository, laid out as it will be).
+"""CIRISClient's QA code. The card runner's engine is not here: it is the `ciris_harness` package, from the
+CIRISHarness repository (https://github.com/CIRISAI/CIRISHarness), installed at the tag pinned in
+testing/requirements.txt. testing/gate/<module>.py for an engine module is a shim bound to the installed package.
 
-Until the client pins a published `ciris-harness`, this package puts that in-tree source first on the import path,
-so `python3 -m testing.gate.first_run ...`, the workflows and the tests run this tree's engine with nothing
-installed, and an older `ciris-harness` installed in the interpreter can never stand in for it. This is the one
-place the path is touched; the engine itself never does (testing/test_harness_layering.py).
+Nothing here touches the import path. When the engine is not installed, importing it fails with the command that
+installs it, and only code that needs the engine fails: the rest of this package (the driver, the nav map, the node
+guard) still imports without it, so packaging/check_csd_v3.py and the ciris-node action do not need the engine.
 """
 
+import importlib.abc as _abc
 import sys as _sys
-from pathlib import Path as _Path
 
-_ENGINE_SRC = str(_Path(__file__).resolve().parent.parent / "harness" / "src")
-if _Path(_ENGINE_SRC).is_dir() and _ENGINE_SRC not in _sys.path:
-    _sys.path.insert(0, _ENGINE_SRC)
+INSTALL = "python3 -m pip install -r testing/requirements.txt"
+
+
+class _EngineNotInstalled(_abc.MetaPathFinder):
+    """Last on sys.meta_path, so it is asked only after every real finder failed to find `ciris_harness`."""
+
+    def find_spec(self, name, path=None, target=None):
+        if name == "ciris_harness":
+            raise ModuleNotFoundError(
+                "the card runner's engine, ciris-harness, is not installed in this interpreter "
+                f"({_sys.executable}). Install the pinned version with: {INSTALL}", name=name)
+        return None
+
+
+if not any(isinstance(f, _EngineNotInstalled) for f in _sys.meta_path):
+    _sys.meta_path.append(_EngineNotInstalled())

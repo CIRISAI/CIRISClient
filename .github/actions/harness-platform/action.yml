@@ -2,7 +2,7 @@ name: CIRISClient's harness platform hook
 description: >
   What a CIRISClient platform leg needs on its runner before the harness builds and brings it up, and that only an
   Action can do: the hardened apt, the agent checkout and the Chaquopy Python for Android, the simulator app for iOS.
-  The harness's platform job runs this when it exists (.github/workflows/harness.yml, the consumer's setup hook).
+  The harness's platform job runs this when it exists (CIRISAI/CIRISHarness .github/workflows/harness.yml, the consumer's setup hook).
 
 # THE HARNESS OWNS THE LEG; THIS OWNS WHAT IS THIS REPO'S. The reusable workflow cannot know that the Android build
 # stages wheels from a CIRISAgent checkout or that the iOS app is built by ./.github/actions/ios-sim-app, and it

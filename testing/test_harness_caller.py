@@ -1,24 +1,25 @@
-"""CIRISClient as the harness's first caller (H3, H11): the caller workflow, its run spec and declaration, the setup
-hook, and the generated copy of the reusable workflow that the caller has to use until CIRISHarness is a repository.
+"""CIRISClient as the harness's first caller (H3, H11): the caller workflow, its run spec and declaration, and the
+setup hook.
 
-The copy is held byte for byte to harness/.github/workflows/harness.yml by packaging/check_harness_copy.py; the check
-is run here, and shown red on a planted drift (an extra line, a changed line, a missing copy). The caller passes only
-inputs the workflow takes, no secrets, read-only permissions, and a spec and a destination that exist. The hook's
-apt goes through .github/actions/apt, and nothing it runs splices an expression into a shell line. The legs it
-declares build only with what the hook and the harness export. The old gate stays where it is.
+The reusable workflow is CIRISAI/CIRISHarness's, at the tag testing/requirements.txt pins (the caller's `uses:`
+names the same tag; testing/test_harness_layering.py holds the two together). The caller passes only inputs that
+workflow takes, read from a checkout of CIRISHarness at that tag named by CIRIS_HARNESS_CHECKOUT (build.yml clones
+it; locally: git clone --branch v<pin> https://github.com/CIRISAI/CIRISHarness), no secrets, read-only permissions,
+and a spec and a destination that exist. The hook's apt goes through .github/actions/apt, and nothing it runs splices
+an expression into a shell line. The legs it declares build only with what the hook and the harness export. The old
+gate stays where it is.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import os
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 import yaml
 
-import testing  # noqa: F401  (puts harness/src on the path)
+import testing  # noqa: F401  (a missing engine fails naming its install command)
 from ciris_harness import harness_config as hc
 from ciris_harness import platform_leg as pl
 from ciris_harness import run_spec
@@ -27,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows"
 CALLER = WF / "harness-five-platform.yml"
 HOOK = ROOT / ".github" / "actions" / "harness-platform" / "action.yml"
+UPSTREAM = "CIRISAI/CIRISHarness/.github/workflows/harness.yml@v"
 
 
 def _load(p: Path) -> dict:
@@ -35,37 +37,9 @@ def _load(p: Path) -> dict:
     return doc
 
 
-def _check():
-    spec = importlib.util.spec_from_file_location("check_harness_copy", ROOT / "packaging" / "check_harness_copy.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-# ── the generated copy ───────────────────────────────────────────────────────
-
-def test_the_copy_is_the_source_byte_for_byte():
-    chk = _check()
-    assert chk.drift() == "", chk.drift()
-    assert chk.main([]) == 0
-
-
-def test_a_planted_drift_is_named_by_line(tmp_path):
-    chk = _check()
-    src = tmp_path / "harness.yml"
-    shutil.copy(chk.SOURCE, src)
-    copy = tmp_path / "copy.yml"
-    text = src.read_text(encoding="utf-8")
-    copy.write_text(text.replace("timeout-minutes: 120", "timeout-minutes: 360", 1), encoding="utf-8")
-    why = chk.drift(src, copy)
-    line = text.splitlines().index(next(x for x in text.splitlines() if "timeout-minutes: 120" in x)) + 1
-    assert f"at line {line}" in why and "360" in why and "--write" in why
-    copy.write_text(text + "# a hand edit\n", encoding="utf-8")
-    assert "<end of file>" in chk.drift(src, copy)
-    copy.write_bytes(src.read_bytes().replace(b"\n", b"\r\n"))
-    assert "line endings" in chk.drift(src, copy)
-    copy.unlink()
-    assert "does not exist" in chk.drift(src, copy)
+def _pin() -> str:
+    (pin,) = re.findall(r"CIRISHarness@v(\d+\.\d+\.\d+)", (ROOT / "testing" / "requirements.txt").read_text("utf-8"))
+    return pin
 
 
 # ── the caller ───────────────────────────────────────────────────────────────
@@ -77,12 +51,20 @@ def caller() -> dict:
 
 @pytest.fixture(scope="module")
 def harness() -> dict:
-    return _load(WF / "harness.yml")
+    """The reusable workflow at the pinned tag, from a CIRISHarness checkout. In CI the checkout is required."""
+    co = os.environ.get("CIRIS_HARNESS_CHECKOUT", "")
+    if not co:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            pytest.fail("CIRIS_HARNESS_CHECKOUT is not set: build.yml clones CIRISHarness at the pinned tag for this test")
+        pytest.skip("set CIRIS_HARNESS_CHECKOUT to a checkout of CIRISHarness at the pinned tag")
+    doc = _load(Path(co) / ".github" / "workflows" / "harness.yml")
+    assert doc["env"]["HARNESS_VERSION"] == _pin(), (co, doc["env"]["HARNESS_VERSION"], "is not the pinned tag")
+    return doc
 
 
-def test_the_caller_uses_the_local_copy_with_inputs_it_takes(caller, harness):
+def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(caller, harness):
     (job,) = caller["jobs"].values()
-    assert job["uses"] == "./.github/workflows/harness.yml"
+    assert job["uses"] == UPSTREAM + _pin()
     assert set(job["with"]) <= set(harness["on"]["workflow_call"]["inputs"]), set(job["with"])
     assert job["permissions"] == {"contents": "read"} and caller["permissions"] == {"contents": "read"}
     assert "secrets" not in job and "secrets: inherit" not in CALLER.read_text(encoding="utf-8")
@@ -90,10 +72,11 @@ def test_the_caller_uses_the_local_copy_with_inputs_it_takes(caller, harness):
     assert "schedule" not in caller["on"], "an unproven caller must not run nightly"
 
 
-def test_the_caller_says_why_the_copy_exists_and_when_it_goes():
+def test_the_copy_is_gone_and_the_caller_says_where_the_workflow_comes_from():
+    assert not (WF / "harness.yml").exists(), "the generated copy came back; the caller uses CIRISHarness's"
+    assert not (ROOT / "packaging" / "check_harness_copy.py").exists()
     text = CALLER.read_text(encoding="utf-8")
-    assert "GENERATED COPY" in text and "packaging/check_harness_copy.py" in text
-    assert "WHEN CIRISHarness IS PUBLIC" in text
+    assert "testing/requirements.txt" in text and "GENERATED COPY" not in text
 
 
 def test_the_spec_and_destination_the_caller_names_exist(caller):

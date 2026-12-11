@@ -1,22 +1,25 @@
-"""The engine stays liftable, and it has one source.
+"""The engine has one source, and it is not this repository.
 
-Every module of the `ciris_harness` package (harness/src/ciris_harness/, the future CIRISHarness repository) imports
-only the standard library, PyYAML, and other engine modules. Nothing of this repository's QA code (the driver, the
-nav map, the flows, the session fixture, the gate, anything under `testing.`) and no `sys.path` edit. The modules
-in the package are exactly `harness_config.ENGINE_MODULES`, so the list cannot drift from the package.
+The card runner's engine is the `ciris_harness` package from CIRISAI/CIRISHarness, installed at the tag in
+testing/requirements.txt. That repository holds the package's own layering test (its tests/test_layering.py: every
+import in the package is the standard library, PyYAML or another engine module). What this repository has to prove
+is the consumer's half:
 
-The old names under testing/gate/ are shims: each binds `testing.gate.<module>` to `ciris_harness.<module>` and
-defines nothing, so there is no second copy of the engine to keep in step (`test_the_shims_define_nothing...`).
+- the old names under testing/gate/ are shims: each binds `testing.gate.<module>` to `ciris_harness.<module>` and
+  defines nothing, so there is no second copy of any engine module here;
+- the engine that runs is the installed one, imported and not copied: no `ciris_harness` package and no engine
+  module with code of its own anywhere in this tree, and the installed distribution is the pinned version;
+- the pin is one tag, and the caller workflow names the same one.
 
-Every import is read, at any depth (a lazy import inside a function is still an import), from the source with
-`ast`, so the test needs nothing installed and runs on Python 3.10. Each refusal is shown red on a planted defect
-below, and the same checks are the ones the real modules pass.
+Each refusal is shown red on a planted defect below, and the same checks are the ones the real tree passes.
 """
 
 from __future__ import annotations
 
 import ast
 import importlib
+import importlib.metadata
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -24,47 +27,14 @@ from pathlib import Path
 from testing.gate import harness_config as hc
 
 REPO = Path(__file__).resolve().parents[1]
-PKG = REPO / "harness" / "src" / hc.ENGINE_PACKAGE
 GATE = Path(__file__).resolve().parent / "gate"
-THIRD_PARTY = {"yaml"}
-STDLIB = set(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
-#: Files of the package that are not modules on the list: the package itself and its console entry.
-PACKAGE_FILES = {"__init__", "__main__"}
-
-
-def violations(src: str, name: str, engine=hc.ENGINE_MODULES, package: str = hc.ENGINE_PACKAGE) -> list[str]:
-    """Every import in `src` that is not stdlib, PyYAML or an engine module; and every `sys.path` use."""
-    out = []
-    tree = ast.parse(src, filename=name)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for a in node.names:
-                if not _ok(a.name, engine, package):
-                    out.append(f"{name}:{node.lineno} imports {a.name}")
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                out.append(f"{name}:{node.lineno} uses a relative import (from {'.' * node.level}{node.module or ''})")
-                continue
-            mod = node.module or ""
-            if mod == package:
-                for a in node.names:
-                    if a.name not in engine and a.name != "__version__":
-                        out.append(f"{name}:{node.lineno} imports {package}.{a.name}, which is not an engine module")
-            elif not _ok(mod, engine, package):
-                out.append(f"{name}:{node.lineno} imports from {mod}")
-        elif isinstance(node, ast.Attribute) and node.attr == "path" and isinstance(node.value, ast.Name) \
-                and node.value.id == "sys":
-            out.append(f"{name}:{node.lineno} touches sys.path")
-    return out
-
-
-def _ok(mod: str, engine, package: str) -> bool:
-    top = mod.split(".")[0]
-    if top in STDLIB or top in THIRD_PARTY:
-        return True
-    if mod.startswith(package + "."):
-        return mod[len(package) + 1:].split(".")[0] in engine
-    return False
+REQUIREMENTS = Path(__file__).resolve().parent / "requirements.txt"
+CALLER = REPO / ".github" / "workflows" / "harness-five-platform.yml"
+#: Not this repo's tree: other repositories' artifacts, the Kotlin client, and what a build or a venv leaves.
+SKIP_DIRS = {".git", "client", "node_modules", "build", "dist", ".venv", "venv", "__pycache__", ".claude",
+             ".pytest_cache", ".gradle"}
+PIN_RE = re.compile(r"^ciris-harness @ git\+https://github\.com/CIRISAI/CIRISHarness@v(\d+\.\d+\.\d+)\s*$", re.M)
+USES_RE = re.compile(r"^\s*uses:\s*CIRISAI/CIRISHarness/\.github/workflows/harness\.yml@v(\d+\.\d+\.\d+)\s*$", re.M)
 
 
 def shim_violations(src: str, name: str, module: str, package: str = hc.ENGINE_PACKAGE) -> list[str]:
@@ -92,46 +62,64 @@ def shim_violations(src: str, name: str, module: str, package: str = hc.ENGINE_P
     return out
 
 
-class Layering(unittest.TestCase):
-    def test_python_knows_its_standard_library(self) -> None:
-        # Python 3.10 added sys.stdlib_module_names; without it every import would look foreign.
-        self.assertIn("json", STDLIB)
+def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGINE_PACKAGE,
+                   shims: Path | None = None) -> list[str]:
+    """Every copy of the engine under `root`: a `<package>` directory (a vendored package or an in-tree source), or
+    a file named after an engine module anywhere but the shim directory. The shims themselves are held by
+    shim_violations; a file of that name elsewhere is a copy whatever it holds."""
+    out = []
+    stack = [root]
+    while stack:
+        d = stack.pop()
+        for p in sorted(d.iterdir()):
+            if p.is_dir():
+                if p.name == package:
+                    out.append(f"{p.relative_to(root)}/ is a copy of the engine package")
+                elif p.name not in SKIP_DIRS and not p.is_symlink():
+                    stack.append(p)
+            elif p.suffix == ".py" and p.stem in engine and (shims is None or p.parent != shims):
+                out.append(f"{p.relative_to(root)} is named after the engine module {p.stem}")
+    return out
 
-    def test_the_package_is_exactly_the_engine_list(self) -> None:
-        have = {p.stem for p in PKG.glob("*.py")} - PACKAGE_FILES
-        self.assertEqual(sorted(have - set(hc.ENGINE_MODULES)), [], "modules in the package that are not on the list")
-        self.assertEqual(sorted(set(hc.ENGINE_MODULES) - have), [], "ENGINE_MODULES names modules not in the package")
 
-    def test_the_engine_imports_only_the_stdlib_yaml_and_itself(self) -> None:
-        bad = []
-        for p in sorted(PKG.glob("*.py")):
-            bad += violations(p.read_text(encoding="utf-8"), p.name)
-        self.assertEqual(bad, [], "the engine reaches outside itself:\n" + "\n".join(bad))
+def pin_problems(requirements: str, caller: str, installed: str | None) -> list[str]:
+    """The one pin, the caller's tag and the installed engine agree; else each disagreement, by name."""
+    pins, uses = PIN_RE.findall(requirements), USES_RE.findall(caller)
+    if len(pins) != 1:
+        return [f"testing/requirements.txt names the engine {len(pins)} times; it must pin it exactly once by tag"]
+    out = []
+    if uses != [pins[0]]:
+        out.append(f"the caller uses CIRISHarness at {uses or 'no tag'}, but testing/requirements.txt pins "
+                   f"v{pins[0]}: bump both in one commit")
+    if installed is None:
+        out.append("ciris-harness is not installed as a distribution: "
+                   "python3 -m pip install -r testing/requirements.txt")
+    elif installed != pins[0]:
+        out.append(f"the installed ciris-harness is {installed}, the pin is {pins[0]}: "
+                   "python3 -m pip install -r testing/requirements.txt")
+    return out
 
-    def test_a_planted_host_import_is_named(self) -> None:
-        src = (PKG / "card_plan.py").read_text(encoding="utf-8")
-        for plant, want in (
-                ("from testing.gate import nav_map\n", "imports from testing.gate"),
-                ("from ciris_harness import nav_map\n", "imports ciris_harness.nav_map, which is not an engine"),
-                ("from testing.driver import TestAutomationServer\n", "imports from testing.driver"),
-                ("import check_csd5\n", "imports check_csd5"),
-                ("def f():\n    from testing.gate.session_fixture import SessionUnavailable\n",
-                 "imports from testing.gate.session_fixture"),
-                ("import sys\nsys.path.insert(0, 'packaging')\n", "touches sys.path"),
-                ("from .card_dial import Dial\n", "uses a relative import"),
-                ("import requests\n", "imports requests")):
-            got = violations(src + "\n" + plant, "card_plan.py")
-            self.assertTrue(any(want in v for v in got), f"{plant!r} was not caught: {got}")
 
+def _installed() -> str | None:
+    try:
+        return importlib.metadata.version("ciris-harness")
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+class Shims(unittest.TestCase):
     def test_the_shims_define_nothing_and_are_the_engine(self) -> None:
-        bad = []
+        bad, seen = [], 0
         for m in hc.ENGINE_MODULES:
             shim = GATE / f"{m}.py"
             if shim.is_file():
+                seen += 1
                 bad += shim_violations(shim.read_text(encoding="utf-8"), f"testing/gate/{m}.py", m)
                 self.assertIs(importlib.import_module(f"testing.gate.{m}"),
                               importlib.import_module(f"{hc.ENGINE_PACKAGE}.{m}"), m)
         self.assertEqual(bad, [], "a shim carries code of its own:\n" + "\n".join(bad))
+        # A loader that found no shim at all would pass vacuously; this repo's own imports need these.
+        self.assertGreaterEqual(seen, 12, "the shims under testing/gate/ were not found")
 
     def test_a_planted_copy_in_a_shim_is_named(self) -> None:
         src = (GATE / "card_plan.py").read_text(encoding="utf-8")
@@ -140,16 +128,49 @@ class Layering(unittest.TestCase):
         got = shim_violations(src.replace("sys.modules[__name__] = _engine", "pass"), "card_plan.py", "card_plan")
         self.assertTrue(any("does not bind itself" in v for v in got), got)
 
-    def test_the_engine_is_found_in_this_tree_not_an_installed_copy(self) -> None:
-        import ciris_harness
-        self.assertEqual(Path(ciris_harness.__file__).resolve().parent, PKG.resolve())
 
-    def test_the_host_adapters_are_not_engine(self) -> None:
-        # The adapters are where this repo's imports belong; were they on the list the check would be vacuous.
-        self.assertNotIn("host_adapters", hc.ENGINE_MODULES)
-        got = violations((GATE / "host_adapters.py").read_text(encoding="utf-8"), "host_adapters.py")
-        self.assertTrue(any("testing.gate" in v for v in got), got)
+class ImportedNotCopied(unittest.TestCase):
+    def test_the_engine_is_the_installed_package_not_this_tree(self) -> None:
+        import ciris_harness
+        where = Path(ciris_harness.__file__).resolve().parent
+        self.assertNotIn(REPO.resolve(), where.parents, f"ciris_harness was imported from this tree: {where}")
+        self.assertEqual(where.name, hc.ENGINE_PACKAGE)
+
+    def test_no_copy_of_the_engine_is_in_this_tree(self) -> None:
+        got = copies_in_tree(REPO, shims=GATE)
+        self.assertEqual(got, [], "the engine is copied into this repository:\n" + "\n".join(got))
+
+    def test_a_planted_copy_in_the_tree_is_named(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "harness" / "src" / hc.ENGINE_PACKAGE).mkdir(parents=True)
+            (root / "packaging").mkdir()
+            (root / "packaging" / "card_plan.py").write_text("def plan(): pass\n", encoding="utf-8")
+            (root / "testing" / "gate").mkdir(parents=True)
+            (root / "testing" / "gate" / "card_plan.py").write_text("# a shim\n", encoding="utf-8")
+            got = copies_in_tree(root, shims=root / "testing" / "gate")
+        self.assertTrue(any("harness/src/ciris_harness/ is a copy" in v for v in got), got)
+        self.assertTrue(any("packaging/card_plan.py is named after the engine module" in v for v in got), got)
+        self.assertFalse(any(v.startswith("testing/gate/") for v in got), got)
+
+    def test_the_pin_is_one_tag_the_caller_names_and_the_one_installed(self) -> None:
+        got = pin_problems(REQUIREMENTS.read_text(encoding="utf-8"), CALLER.read_text(encoding="utf-8"),
+                           _installed())
+        self.assertEqual(got, [], "\n".join(got))
+
+    def test_a_planted_pin_disagreement_is_named(self) -> None:
+        req = REQUIREMENTS.read_text(encoding="utf-8")
+        caller = CALLER.read_text(encoding="utf-8")
+        (pin,) = PIN_RE.findall(req)
+        bumped = req.replace(f"@v{pin}", "@v9.9.9")
+        self.assertTrue(any("bump both" in v for v in pin_problems(bumped, caller, "9.9.9")))
+        self.assertTrue(any("the installed ciris-harness is 0.0.1" in v for v in pin_problems(req, caller, "0.0.1")))
+        self.assertTrue(any("not installed" in v for v in pin_problems(req, caller, None)))
+        self.assertTrue(any("exactly once" in v for v in pin_problems(req + req, caller, pin)))
+        self.assertTrue(any("exactly once" in v for v in
+                            pin_problems(req.replace("@v", "@"), caller, pin)), "an untagged pin is refused")
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.exit(unittest.main())

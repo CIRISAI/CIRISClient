@@ -162,14 +162,22 @@ jobs:
         # defects this driver has met were in the transport itself — a POST body
         # arriving in a second TCP segment, and a response that was not valid
         # JSON — and a mocked transport passes both.
+        #
+        # The card runner's engine is the ciris-harness package at the tag
+        # testing/requirements.txt pins; its own tests run in CIRISHarness's CI,
+        # not here. The caller test reads the reusable workflow's inputs from a
+        # clone of CIRISHarness at that same tag (CIRIS_HARNESS_CHECKOUT).
+        env:
+          CIRIS_HARNESS_CHECKOUT: ${{ runner.temp }}/CIRISHarness
         run: |
-          python3 -m pip install --quiet pytest pyyaml
+          python3 -m pip install --quiet -r testing/requirements.txt pytest
+          tag=$(sed -n 's|^ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@||p' testing/requirements.txt)
+          git clone --quiet --depth 1 --branch "$tag" https://github.com/CIRISAI/CIRISHarness "$CIRIS_HARNESS_CHECKOUT"
           python3 -m pytest testing/test_driver_rules.py testing/test_gate_vendoring.py \
             testing/test_bringup.py testing/test_five_platform_workflow.py \
             testing/test_flows.py testing/test_csd_state_tags.py \
             testing/test_publish_ios_leg.py testing/test_harness_layering.py \
-            testing/test_platform_host.py testing/test_harness_caller.py \
-            harness/tests -q
+            testing/test_platform_host.py testing/test_harness_caller.py -q
 
       - name: A published version must offer a universal wheel
         # Only for versions already on the index — a PR's VERSION is normally
@@ -993,6 +1001,9 @@ jobs:
         with:
           name: gradle-client
           path: jars
+
+      - name: The QA runner's dependencies (the engine server_version resolves with)
+        run: python3 -m pip install --quiet -r testing/requirements.txt
 
       - name: The node this client will be a client of
         id: node

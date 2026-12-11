@@ -1,6 +1,6 @@
 """H20 on this repo's cards and the fake app: a `run --spec` takes the spec's named stills through the Screen seam
 (the automation server's `/screenshot`), stores them beside the run record with a manifest (name, device, step,
-sha256, display name), and names every still it could not take. The engine's own tests are harness/tests/."""
+sha256, display name), and names every still it could not take. The engine's own tests are in CIRISAI/CIRISHarness (tests/)."""
 
 from __future__ import annotations
 
