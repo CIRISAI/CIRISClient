@@ -275,15 +275,19 @@ def test_the_ios_leg_names_a_gradle_task_that_exists():
     # saying why the pin left 0.5.188, and a CIRIS_HOME guard passed on a
     # mention). Filter the comments out and assert on what actually executes.
     # The build moved into .github/actions/ios-sim-app (both iOS legs use it).
+    # Since 1f67d789 the leg links only the slice the Xcode project uses (`linkDebugFrameworkIosSimulatorArm64`,
+    # the path its "Link the correct shared.framework" phase reads), when neither the cache nor the prebuilt has it.
     commands = _action_commands(IOS_APP_ACTION)
-    gradle = [ln for ln in commands if "XCFramework" in ln]
-    assert gradle, "the iOS leg assembles no XCFramework at all"
-    assert any("assembleSharedDebugXCFramework" in ln for ln in gradle), (
-        f"the iOS leg names no valid XCFramework task: {gradle}"
+    gradle = [ln for ln in commands if ":shared:" in ln and ("Framework" in ln)]
+    assert gradle, "the iOS leg builds no shared framework at all"
+    assert any(":shared:linkDebugFrameworkIosSimulatorArm64" in ln for ln in gradle), (
+        f"the iOS leg names no valid simulator framework task: {gradle}"
     )
     assert not any(":shared:assembleDebugXCFramework" in ln for ln in gradle), (
         f"':shared:assembleDebugXCFramework' is ambiguous and does not exist: {gradle}"
     )
+    project = (WF.parents[2] / "client/iosApp/iosApp.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+    assert "iosSimulatorArm64/debugFramework" in project, "the Xcode project no longer links the slice this leg builds"
 
 
 def test_no_step_can_leak_its_working_directory():
@@ -388,6 +392,40 @@ def test_the_android_leg_gets_a_fresh_node_when_the_fixture_seeded_the_shared_on
     assert fresh["with"]["home"] != "", "a fresh node needs a fresh home"
     assert names.index("A fresh node for the Android leg") < names.index("Android emulator")
     assert names.index("Linux desktop") < names.index("A fresh node for the Android leg")
+
+
+def test_the_seeded_step_ends_on_no_bare_test(wf):
+    """Run 48472153659: the step's last line was `[ -n "$busy" ] && { …kill… }`,
+    so under `bash -e` it exited 1 whenever the node let go of its ports in
+    time. Its own script, not the flows, turned the step red."""
+    step = next(s for s in wf["jobs"]["linux-android"]["steps"] if s.get("id") == "seeded")
+    lines = [ln.strip() for ln in str(step["run"]).splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    bare = [ln for ln in lines if ln.startswith("[") and "&&" in ln]
+    assert not bare, f"a `[ test ] && …` statement exits 1 when it is the last one run: {bare}"
+
+
+# The phone half of a runner leg, and the desktop step whose RUNNING (not
+# passing) lets it go. Run 48472153659: one red desktop flow skipped the whole
+# Android and iOS legs, and the matrix had four columns.
+_PHONE_STEPS = {
+    "linux-android": ("linux_desktop", ("Enable KVM", "Android emulator")),
+    "macos-ios": ("macos_desktop", ("Build the iOS simulator app",)),
+}
+
+
+@pytest.mark.parametrize("leg", sorted(_PHONE_STEPS))
+def test_the_phone_runs_whatever_the_desktop_verdict(wf, leg):
+    desktop, phone = _PHONE_STEPS[leg]
+    steps = wf["jobs"][leg]["steps"]
+    assert any(s.get("id") == desktop for s in steps), f"{leg}: no step with id {desktop}"
+    for name in phone:
+        step = next(s for s in steps if s.get("name") == name)
+        cond = str(step.get("if", ""))
+        assert "!cancelled()" in cond, f"{leg}/{name}: without !cancelled() a red desktop skips it: {cond!r}"
+        assert f"steps.{desktop}.outcome == 'failure'" in cond, f"{leg}/{name}: {cond!r}"
+        assert "always()" not in cond, f"{leg}/{name}: always() would also run it after a cancel"
+    ios = next(s for s in wf["jobs"]["macos-ios"]["steps"] if s.get("name") == "iOS simulator")
+    assert "steps.ios.outcome == 'success'" in str(ios.get("if", "")) and "!cancelled()" in str(ios.get("if", ""))
 
 
 
@@ -608,3 +646,69 @@ def test_the_ios_ai_leg_keeps_the_key_out_and_the_crash_record_in(wf):
 
 def test_the_gallery_waits_for_the_ios_ai_leg(wf):
     assert IOS_AI in wf["jobs"]["gallery"]["needs"]
+
+
+# ── which first run makes the session (CIRISClient#395) ──────────────────────
+
+#: The two values the harness reads (run_flows.first_run_mode), from the one input.
+FIRST_RUN_ENV = "${{ inputs.first_run == 'script' && 'script' || 'card' }}"
+CARD_STRICT_ENV = "${{ inputs.first_run == 'card-lenient' && '0' || '1' }}"
+
+
+def test_the_first_run_input_offers_the_card_runner_by_default_and_the_script(wf):
+    on = wf.get("on") or wf.get(True)
+    fr = on["workflow_dispatch"]["inputs"]["first_run"]
+    assert fr["type"] == "choice" and fr["default"] == "card", fr
+    assert {"script", "card", "card-lenient"} == set(fr["options"]), fr
+
+
+def test_the_first_run_reaches_every_leg_from_the_workflow_env(wf):
+    # Workflow-level, like CIRIS_TRACE_RUN_KIND: the mobile legs' harness (the
+    # emulator-runner script, the iOS host) inherits it, and no leg can forget.
+    # `schedule` has no inputs, so both expressions fall to the defaults: the card runner, strict.
+    assert wf["env"].get("CIRIS_FIRST_RUN") == FIRST_RUN_ENV
+    assert wf["env"].get("CIRIS_CARD_STRICT") == CARD_STRICT_ENV
+
+
+def test_no_job_or_step_overrides_the_first_run(wf):
+    # One input, one place: a leg that set its own would run a different first
+    # run from the one its dispatch asked for.
+    for name, job in wf["jobs"].items():
+        assert "CIRIS_FIRST_RUN" not in (job.get("env") or {}), name
+        assert "CIRIS_CARD_STRICT" not in (job.get("env") or {}), name
+        for step in job.get("steps", []):
+            env = step.get("env") or {}
+            assert "CIRIS_FIRST_RUN" not in env and "CIRIS_CARD_STRICT" not in env, (name, step.get("name"))
+    for job, ln in _commands(wf):
+        assert "CIRIS_FIRST_RUN=" not in ln and "CIRIS_CARD_STRICT=" not in ln, (job, ln)
+
+
+@pytest.mark.parametrize("leg", LEGS)
+def test_the_card_run_s_record_lands_in_what_the_leg_uploads(wf, leg):
+    # first_run.establish writes shots/flows-<leg>/first_run_card.{json,txt}
+    # (run_platform hands run_flows `--shots`/flows-<leg> as `artifacts`), so a
+    # leg that uploads shots/ carries it, red or green.
+    uploads = [s for s in wf["jobs"][leg]["steps"] if "upload-artifact" in str(s.get("uses", ""))]
+    assert uploads and all("shots/" in s["with"]["path"] for s in uploads), leg
+    runs = [ln for job, ln in _commands(wf) if job == leg and "testing.gate.run_platform" in ln]
+    assert runs and all("--shots shots" in ln for ln in runs), runs
+
+
+def test_each_leg_s_report_records_which_first_run_made_its_session(monkeypatch):
+    import os
+
+    from testing.gate import run_platform as rp
+    for env, strict, want in (("card", "0", ("card", False)), ("script", None, ("script", True)),
+                              (None, None, ("card", True))):
+        for k, v in (("CIRIS_FIRST_RUN", env), ("CIRIS_CARD_STRICT", strict)):
+            if v is None:
+                monkeypatch.delenv(k, raising=False)
+            else:
+                monkeypatch.setenv(k, v)
+        rep = rp.Report(platform="desktop", first_run=rp.run_flows_first_run_mode(),
+                        first_run_strict=os.environ.get("CIRIS_CARD_STRICT", "1") != "0")
+        assert (rep.first_run, rep.first_run_strict) == want
+        assert rp.asdict(rep)["first_run"] == want[0]
+        line = rp.board_line("linux", rep)
+        assert ("first run card" in line) == (want[0] == "card"), line
+        assert ("(not strict)" in line) == (want == ("card", False)), line

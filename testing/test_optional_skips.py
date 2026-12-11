@@ -65,6 +65,30 @@ def test_a_refused_or_cannot_start_flow_is_not_judged_twice():
     assert osk.judge("linux", {"wallet": 3, "receipt": 1}, {"wallet", "receipt", "people"}, BASE) == []
 
 
+def test_a_failed_flow_stopped_early_so_a_fall_is_not_STALE_but_a_rise_is_red():
+    # Run 48472153659: csd_005_people failed at step 2 and never reached its
+    # optional camera step; 0 against a baseline of 1 is not debt paid down.
+    flows = [_flow("wallet", 3), _flow("receipt", 0, status="fail"), _flow("people", 0)]
+    ok, detail = osk.verdict("linux", flows, BASE)
+    assert ok, detail
+    # ...but a failed flow that already skipped MORE than recorded is a rise
+    ok, detail = osk.verdict("linux", [_flow("wallet", 3), _flow("receipt", 2, status="fail"),
+                                       _flow("people", 0)], BASE)
+    assert not ok and "RISE receipt: 2" in detail
+    # and the same fall on a flow that PASSED is still STALE
+    ok, detail = osk.verdict("linux", [_flow("wallet", 3), _flow("receipt", 0), _flow("people", 0)], BASE)
+    assert not ok and "STALE receipt" in detail
+
+
+def test_re_recording_keeps_a_failed_flows_row(tmp_path, capsys):
+    bl = tmp_path / "baseline.json"
+    bl.write_text(json.dumps(BASE))
+    flows = [_flow("wallet", 2), _flow("receipt", 0, status="fail"), _flow("people", 0)]
+    assert osk.main([str(_reports(tmp_path, linux=flows)), "--baseline-file", str(bl), "--baseline"]) == 0
+    assert json.loads(bl.read_text()) == {"linux": {"people": 0, "receipt": 1, "wallet": 2}}
+    assert "receipt failed before its last step: kept 1" in capsys.readouterr().out
+
+
 def test_a_new_flow_with_skips_and_no_row_is_a_rise_and_one_with_none_is_not():
     assert osk.judge("linux", {"wallet": 3, "receipt": 1, "people": 0, "fresh": 2},
                      {"wallet", "receipt", "people", "fresh"}, BASE)[0].startswith("RISE fresh")

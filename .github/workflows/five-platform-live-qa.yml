@@ -139,6 +139,19 @@ on:
         required: false
         default: ""
         type: string
+      # WHICH FIRST RUN MAKES THE SESSION (CIRISClient#395). `script` is
+      # session_fixture + setup_outcomes, as every run before this input.
+      # `card` drives the wizard from its cards to the destination and reads
+      # the node's post-condition (testing/gate/first_run.py); `card-lenient`
+      # is the same with CIRIS_CARD_STRICT=0, for while screens still draw old
+      # tags. Every leg reads it (workflow `env:` below) and records it in its
+      # report and on its board line. `schedule` has no inputs: always script.
+      first_run:
+        description: "How each leg makes its first session: card (the card runner, testing/gate/first_run.py; the default since the first-run rebuild, which session_fixture cannot drive), card-lenient (card, missing tags a warning), or script (session_fixture, the old wizard)"
+        required: false
+        default: "card"
+        type: choice
+        options: [script, card, card-lenient]
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
   # slow and too costly to gate every commit. A nightly failure lands before the
   # next tag, which is the moment that matters.
@@ -176,6 +189,14 @@ env:
   # cannot set the environment of the process it launches — see bringup.py's
   # ANDROID_TEST_SENTINEL), which is why that leg does not depend on this.
   CIRIS_TEST_MODE: "true"
+  # THE FIRST RUN, FOR EVERY LEG (the `first_run` input). Workflow-level for
+  # the reason CIRIS_TRACE_RUN_KIND is: the harness on each runner reads it
+  # (run_flows.sign_in), including the Android leg's emulator-runner script
+  # and the iOS legs, and no leg can be the one that forgot. The app never
+  # reads it. A card run writes its own record to
+  # shots/flows-<leg>/first_run_card.{json,txt}, which the leg's upload takes.
+  CIRIS_FIRST_RUN: ${{ inputs.first_run == 'script' && 'script' || 'card' }}
+  CIRIS_CARD_STRICT: ${{ inputs.first_run == 'card-lenient' && '0' || '1' }}
 
 jobs:
   # THE ONE PLACE THE SERVER VERSION IS DECIDED. Every leg `needs:` this job
@@ -344,10 +365,17 @@ jobs:
           cd client
           # -PcirisServerVersion: the APK's embedded `ciris-server==` is the
           # run's release, not a hand-bumped literal (androidApp/build.gradle).
-          ./gradlew :desktopApp:packageUberJarForCurrentOS :androidApp:assembleDebug \
+          bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS :androidApp:assembleDebug \
             -PcirisAgentRoot="$CIRIS_AGENT_ROOT" \
             -PcirisServerVersion=${{ needs.server.outputs.pypi }} \
             -PchaquopyBuildPython="${{ steps.py310.outputs.python-path }}" --console=plain
+          # THE BUILD'S DAEMONS DO NOT OUTLIVE THE BUILD. Runs 48584932652 and 48604356483 both lost this job in the
+          # Android step ("lost communication", then "received a shutdown signal"), and the second one listed two
+          # orphan java processes when it died: the Gradle daemon (`org.gradle.jvmargs=-Xmx8g`) and the Kotlin
+          # daemon, idle, beside a 4 GB emulator, two nodes and the desktop client on a 16 GB runner.
+          ./gradlew --stop || true
+          pkill -f KotlinCompileDaemon || true
+          free -m | sed -n 1,2p
 
       # THE CANDIDATE, NOT WHATEVER IS ON DISK. This asserts the artifact
       # carries this tree's version -- "freshest on disk" and "built from this
@@ -377,6 +405,7 @@ jobs:
       # said, below it). On the with-AI legs it probes the agent's forwarding of
       # the call WebSocket: an expected failure (403) until ciris-agent 2.23.2.
       - name: Linux desktop
+        id: linux_desktop
         run: |
           python3 -m testing.gate.run_platform --platform desktop --xvfb \
             --jar "${{ steps.art.outputs.jar }}" \
@@ -391,6 +420,14 @@ jobs:
       # contacts yet") would then fail for the desktop's reason. So when the
       # fixture ran (it writes values.json), the Android leg gets a fresh node
       # on a fresh home, and claims it through its own wizard like any first run.
+      #
+      # `if`, NEVER `[ test ] && { … }` AS A STATEMENT. Under the runner's
+      # `bash -e`, a false test in an && list does not stop the script, but
+      # when it is the LAST command its 1 is the step's exit. The old last line
+      # was `[ -n "$busy" ] && { …kill -9… }`, so the step went green only when
+      # the node held its ports past 30 s and was killed, and RED whenever it
+      # let go in time: run 48472153659 (v0.6.4) printed "stopping the seeded
+      # node on :4242" and exited 1 six seconds later, with nothing wrong.
       - name: Was the node seeded by the two-node fixture?
         id: seeded
         if: always()
@@ -400,23 +437,41 @@ jobs:
             echo "seeded=true" >> "$GITHUB_OUTPUT"
             for port in 4242 4243; do
               pids=$(sudo lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)
-              [ -n "$pids" ] && { echo "stopping the seeded node on :$port ($pids)"; sudo kill $pids || true; }
+              if [ -n "$pids" ]; then
+                echo "stopping the seeded node on :$port ($pids)"
+                sudo kill $pids || true
+              fi
             done
             # Wait until the ports are FREE, not a fixed 2 s: a 0.5.255 node (edge 45.3.1)
             # took longer to let go, and the Android leg's fresh node then failed with
             # "Address already in use" (run 46221630919). After 30 s, it is killed.
+            busy=""
             for _ in $(seq 1 30); do
               busy=$(sudo lsof -ti tcp:4242 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti tcp:4243 -sTCP:LISTEN 2>/dev/null; sudo lsof -ti udp:4242 2>/dev/null || true)
-              [ -z "$busy" ] && break
+              if [ -z "$busy" ]; then
+                echo "the node ports are free"
+                break
+              fi
               sleep 1
             done
-            [ -n "$busy" ] && { echo "still holding the node ports after 30 s: $busy; killing"; sudo kill -9 $busy || true; sleep 2; }
+            if [ -n "$busy" ]; then
+              echo "still holding the node ports after 30 s: $busy; killing"
+              sudo kill -9 $busy || true
+              sleep 2
+            fi
           else
             echo "seeded=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # THE PHONE RUNS WHATEVER THE DESKTOP'S VERDICT. Without the `if:`s below
+      # every step after a red "Linux desktop" was skipped, so one failing
+      # desktop flow took the Android leg with it: run 48472153659 never booted
+      # the emulator, and the five-way comparison this workflow exists for
+      # (fail-fast is OFF for exactly this) had four columns. The condition is
+      # "the desktop step RAN" (its outcome is success or failure), so a build
+      # or bring-up that failed still stops the leg, and a cancel still cancels.
       - name: A fresh node for the Android leg
-        if: steps.seeded.outputs.seeded == 'true'
+        if: ${{ !cancelled() && steps.seeded.outputs.seeded == 'true' }}
         uses: ./.github/actions/ciris-node
         with:
           home: ${{ runner.temp }}/ciris-home-android
@@ -439,6 +494,7 @@ jobs:
       # client. The udev rule is what reactivecircus/android-emulator-runner
       # documents for ubuntu runners.
       - name: Enable KVM
+        if: ${{ !cancelled() && (steps.linux_desktop.outcome == 'success' || steps.linux_desktop.outcome == 'failure') }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -446,6 +502,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Android emulator
+        if: ${{ !cancelled() && (steps.linux_desktop.outcome == 'success' || steps.linux_desktop.outcome == 'failure') }}
+        # A BOUND, SO A HANG LEAVES A LOG. Run 48584932652 sat in this step for 46 minutes and then the hosted
+        # runner "lost communication with the server": no log, no artifact, nothing to read. A step that ends at
+        # its own limit still uploads what it has. A good run of this step is under 30 minutes.
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -480,7 +541,7 @@ jobs:
           #
           # after the emulator had booted and the whole leg had been paid for.
           # It reads worse on one line and it is the form that runs.
-          script: python3 -m testing.gate.run_platform --platform android --apk "${{ steps.art.outputs.apk }}" --node-version "${{ needs.server.outputs.version }}" --shots shots --report reports/android.json --flows testing/flows ${{ inputs.candidate_version && format('--client-version {0}', inputs.candidate_version) || '' }} --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node-android" --call-video --peer-client-jar "${{ steps.art.outputs.jar }}" --call-work "$RUNNER_TEMP/call-android"; rc=$?; adb logcat -d > logcat.txt 2>&1; exit $rc
+          script: free -m | sed -n 1,2p; python3 -m testing.gate.run_platform --platform android --apk "${{ steps.art.outputs.apk }}" --node-version "${{ needs.server.outputs.version }}" --shots shots --report reports/android.json --flows testing/flows ${{ inputs.candidate_version && format('--client-version {0}', inputs.candidate_version) || '' }} --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node-android" --call-video --peer-client-jar "${{ steps.art.outputs.jar }}" --call-work "$RUNNER_TEMP/call-android"; rc=$?; adb logcat -d > logcat.txt 2>&1; exit $rc
 
       # THE PEER DIES WITH THE JOB, WHATEVER KILLED IT. The runner's `finally`
       # and its SIGTERM handler cover a failed flow and a cancelled step; this
@@ -556,12 +617,13 @@ jobs:
           echo "server ${{ needs.server.outputs.version }} (${{ needs.server.outputs.source }})"
 
       - name: Build the candidate
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the node
         uses: ./.github/actions/ciris-node
 
       - name: macOS desktop
+        id: macos_desktop
         run: |
           python3 -m testing.gate.run_platform --platform desktop \
             --jar "$(python3 -m testing.gate.candidate_artifacts --kind desktop | tail -1)" \
@@ -574,8 +636,11 @@ jobs:
       # agent's substrate, the simulator natives, the XCFramework and the app,
       # then :4242/:4243/:8080 freed (this job's desktop node held them) and an
       # iPhone booted. The node-only leg embeds the agent's default branch.
+      # WHATEVER THE macOS DESKTOP'S VERDICT, as the Android leg above: run
+      # 48472153659 skipped the whole iOS leg because one macOS flow failed.
       - name: Build the iOS simulator app
         id: ios
+        if: ${{ !cancelled() && (steps.macos_desktop.outcome == 'success' || steps.macos_desktop.outcome == 'failure') }}
         uses: ./.github/actions/ios-sim-app
         with:
           # Empty = the agent's default branch. An unreleased agent's branch tests the node
@@ -587,6 +652,14 @@ jobs:
       # iOS is the leg most likely to be red for reasons of its own, and it runs
       # LAST so a macOS desktop result exists either way.
       - name: iOS simulator
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        timeout-minutes: 45   # bounded for the same reason as the Android step
+        env:
+          # THE iOS APP EMBEDS THE AGENT'S RUNTIME, so its wizard has the "Your agent" step even on a node-only
+          # leg (the setup screen asks the brain probe, not ClientMode, which still says NODE). The card's `mode`
+          # is that fact: run 48631978685 planned `node`, went Private -> Review, and the app drew Your agent at
+          # step 15. The no-AI destination in agent mode answers "Want an assistant?" with No.
+          CIRIS_CARD_MODE: agent
         run: |
           set -euo pipefail
           # `python3` is the 3.10 set up above now, not the 3.12 the macOS leg
@@ -671,6 +744,17 @@ jobs:
           set +e
           mkdir -p ios-logs
           udid="${IOS_UDID:-booted}"
+          # A HUNG APP LEAVES NO CRASH RECORD, SO TAKE ITS STACKS. Run 48645372784's app stalled its main thread for
+          # 35 s after start-up (no crash, kmp_errors.log empty) and the artifact could not say on what. The
+          # simulator's app is a host process: `sample` gives every thread's stack, 5 s at 10 ms, while it is
+          # still up (this step runs before teardown).
+          pid=$(pgrep -f 'iosApp.app/iosApp' | head -1)
+          if [ -n "$pid" ]; then
+            sample "$pid" 5 -file ios-logs/iosApp-sample.txt >/dev/null 2>&1 \
+              && echo "thread sample of iosApp (pid $pid): ios-logs/iosApp-sample.txt"
+          else
+            echo "no iosApp process to sample"
+          fi
           box=$(xcrun simctl get_app_container "$udid" ai.ciris.mobile data 2>/dev/null)
           f="$box/Documents/ciris/logs/kotlin_crash.log"
           if [ -n "$box" ] && [ -f "$f" ]; then
@@ -756,7 +840,7 @@ jobs:
 
       - name: Build the candidate
         shell: bash
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the node
         uses: ./.github/actions/ciris-node
@@ -856,7 +940,7 @@ jobs:
         run: python3 -m pip install --quiet pyyaml
 
       - name: Build the candidate
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Resolve the artifact
         id: art
@@ -933,7 +1017,7 @@ jobs:
 
       - name: Build the candidate
         shell: bash
-        run: cd client && ./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain
+        run: cd client && bash ../packaging/gradle_retry.sh :desktopApp:packageUberJarForCurrentOS --console=plain
 
       - name: Start the agent (the run's ONE ciris-agent, first run)
         uses: ./.github/actions/ciris-agent

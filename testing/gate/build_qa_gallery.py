@@ -84,6 +84,22 @@ def _shot_for(root: Path, leg: str, report: Optional[dict]) -> Optional[Path]:
     return None
 
 
+def _first_run_line(root: Path, leg: str, report: dict) -> str:
+    """A card-driven first run (CIRISClient#395) says so on its tile, with what its own record says
+    (`shots/flows-<leg>/first_run_card.json`, testing/gate/first_run.py). A scripted one says nothing."""
+    if report.get("first_run", "script") == "script":
+        return ""
+    line = f"first run: {report.get('first_run')}" + ("" if report.get("first_run_strict", True) else " (not strict)")
+    for f in root.rglob(f"flows-{leg}/first_run_card.json"):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return line + " · its record is unreadable"
+        verdict = "PASS" if rec.get("ok") else f"FAIL at {rec.get('stage')}"
+        return line + f" to {rec.get('destination')} {verdict} in {rec.get('seconds')}s"
+    return line + " · no record (it never started)"
+
+
 def _tiles(root: Path) -> List[Tile]:
     reports = _find_reports(root)
     tiles: List[Tile] = []
@@ -104,6 +120,9 @@ def _tiles(root: Path) -> List[Tile]:
                 detail += " · no screenshot captured"
         else:
             detail = "FAILED: " + "; ".join(f"{s.get('name')}: {str(s.get('detail', ''))[:160]}" for s in failed)
+        card = _first_run_line(root, leg, rep)
+        if card:
+            detail = f"{card} · {detail}"
         tiles.append(Tile(leg, image, passed, detail, server=str(rep.get("node_version", "")),
                           embedded=str(rep.get("embedded_node_version", "")), skips=skips))
     return tiles

@@ -286,14 +286,14 @@ def guard_names(tree) -> set[str]:
 # ─── the registry ────────────────────────────────────────────────────────────
 
 def load_registry(path: Path = REGISTRY) -> dict:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def check_registry_pin(path: Path = REGISTRY, pin: Path = REGISTRY_PIN) -> list[str]:
     """The registry is CC's file at a pinned commit, byte for byte. A local edit is drift."""
     if not pin.exists():
         return [f"registry: {pin.name} is missing; the registry is CC's and must be pinned"]
-    rows = [l.split("\t") for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+    rows = [l.split("\t") for l in pin.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
     files = [r for r in rows if r[0] == "file" and len(r) >= 4 and r[1] == path.name]
     if len(files) != 1:
         return [f"registry: {pin.name} pins no `{path.name}`"]
@@ -336,7 +336,7 @@ _TRANSITIONS: dict | None = None
 def _cells(family: str, verb: str) -> list[dict]:
     global _TRANSITIONS
     if _TRANSITIONS is None:
-        doc = json.loads(TRANSITIONS.read_text())
+        doc = json.loads(TRANSITIONS.read_text(encoding="utf-8"))
         _TRANSITIONS = {r["family"]: r.get("transitions", []) for r in doc.get("rows", []) if r.get("family")}
     return [t for t in _TRANSITIONS.get(family, []) if t.get("verb") == verb]
 
@@ -448,7 +448,7 @@ def families() -> set[str]:
     """Every family prefix in the pinned namespace registry."""
     global _FAMILIES
     if _FAMILIES is None:
-        doc = json.loads(NAMESPACES.read_text())
+        doc = json.loads(NAMESPACES.read_text(encoding="utf-8"))
         _FAMILIES = {f["prefix"] for f in doc.get("families", []) if isinstance(f, dict) and f.get("prefix")}
         if not _FAMILIES:
             raise CardError(f"{NAMESPACES.name}: no family parsed; a write's `row:` cannot be checked")
@@ -459,7 +459,7 @@ def families() -> set[str]:
 
 def read_blocks(path: Path) -> dict:
     out = {}
-    for name, body in BLOCK.findall(path.read_text()):
+    for name, body in BLOCK.findall(path.read_text(encoding="utf-8")):
         try:
             out[name] = yaml.safe_load(body)
         except yaml.YAMLError as e:
@@ -490,7 +490,7 @@ ROWLESS_BASELINE = ROOT / "packaging/csd5/rowless_confirm_baseline.json"
 
 def rowless_baseline() -> dict[str, dict[str, str]]:
     """{card: {write: reason}}: a confirmed write with no row that is recorded, not allowed. May only shrink."""
-    return json.loads(ROWLESS_BASELINE.read_text()) if ROWLESS_BASELINE.exists() else {}
+    return json.loads(ROWLESS_BASELINE.read_text(encoding="utf-8")) if ROWLESS_BASELINE.exists() else {}
 
 
 def rowless_stale(models: list) -> list[str]:
@@ -511,14 +511,14 @@ def dead_end_problems(counts: dict[str, int], examples: dict[str, str], write: b
     """Dead ends (a reachable state with no act that changes anything, no present Action that leaves, and no match for
     the card's `terminal:` guard) may only fall, per card, in both directions. CHECK_DEADLOCK is FALSE in every
     generated cfg, so TLC cannot see them; this is the explorer's own count."""
-    rec = json.loads(DEAD_ENDS_BASELINE.read_text()) if DEAD_ENDS_BASELINE.exists() else None
+    rec = json.loads(DEAD_ENDS_BASELINE.read_text(encoding="utf-8")) if DEAD_ENDS_BASELINE.exists() else None
     if write:
         new = dict(rec or {})
         new.update({c: n for c, n in counts.items() if n})
         for c, n in counts.items():
             if not n:
                 new.pop(c, None)
-        DEAD_ENDS_BASELINE.write_text(json.dumps(dict(sorted(new.items())), indent=1) + "\n")
+        DEAD_ENDS_BASELINE.write_text(json.dumps(dict(sorted(new.items())), indent=1) + "\n", encoding="utf-8")
         return []
     if rec is None:
         return [f"L14 ratchet: {DEAD_ENDS_BASELINE.relative_to(ROOT)} is missing; record it with --write-baseline"]
@@ -631,7 +631,7 @@ def bool_gate_hits(path: Path) -> list[tuple[int, str, str]]:
                            naming the member, exactly as a `not_served` value does.
     Unclassified is `unclassified`; a `facet: data` that masks refused is `masks_refused`; an `absent_route` with no
     backing is `unbacked`. `refused` itself (the read's own carried refusal bool) is exempt."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     try:
         blocks = read_blocks(path)
     except CardError:
@@ -671,10 +671,10 @@ def bool_gate_hits(path: Path) -> list[tuple[int, str, str]]:
 
 def unmounted_outcome_problems(path: Path, strict: bool = False) -> list[str]:
     card = path.name[:7]
-    rd = lambda f: {} if strict or not f.exists() else json.loads(f.read_text())
+    rd = lambda f: {} if strict or not f.exists() else json.loads(f.read_text(encoding="utf-8"))
     base = rd(UNMOUNTED_BASELINE).get(card, [])
     kbase = rd(REFUSED_BASELINE).get(card, [])
-    hits = outcome_hits(path.read_text()) + bool_gate_hits(path)
+    hits = outcome_hits(path.read_text(encoding="utf-8")) + bool_gate_hits(path)
     out = []
     for ln, kind, txt in hits:
         if kind == "unkeyed":
@@ -714,7 +714,7 @@ def unmounted_outcome_problems(path: Path, strict: bool = False) -> list[str]:
 
 
 def is_csd5(path: Path) -> bool:
-    return "```yaml csd:inputs" in path.read_text()
+    return "```yaml csd:inputs" in path.read_text(encoding="utf-8")
 
 
 #: Reads nothing observes are not given a status (see `Model.collapsed`). Switched off only to compare.
@@ -1625,7 +1625,7 @@ _EN: dict | None = None
 def _text_exists(key: str) -> bool:
     global _EN
     if _EN is None:
-        _EN = json.loads(EN_JSON.read_text()) if EN_JSON.exists() else {}
+        _EN = json.loads(EN_JSON.read_text(encoding="utf-8")) if EN_JSON.exists() else {}
     node = _EN
     for part in key.split("."):
         if not isinstance(node, dict) or part not in node:
@@ -2546,18 +2546,27 @@ class Explorer:
                 if of in m.previews and s[ix[of]] != "taken":
                     self.flag(f"L3 {card}: {prim} {iid} is drawn from the preview `{of}` while none is held", s)
 
+    def initial(self, values: dict | None = None) -> tuple:
+        """The start state with `values` (context keys and taken locals) set, normalised as `explore` starts.
+        `explore` starts from one of these per valuation; the QA runner (`testing/gate/card_plan.py`) starts from
+        the one valuation a run is given. A name or value the card does not declare is a CardError."""
+        m = self.m
+        s = [m.init[n] for n in m.slots]
+        for name, v in (values or {}).items():
+            v = str(v).lower() if isinstance(v, bool) else str(v)
+            if name not in self.ix or v not in m.domain.get(name, ()):
+                raise CardError(f"{m.card}: no start with `{name} = {v}`; the card declares "
+                                f"{m.domain.get(name, 'no such input')}")
+            s[self.ix[name]] = v
+        return self.norm(tuple(s))
+
     def explore(self, until: str | None = None):
         """Every reachable state. `until` stops at the first violation whose message
         starts with it; the self-test uses that, the gate never does."""
         m = self.m
         ctx_names = m.context
-        inits = []
         free = ctx_names + [t for t in m.takes if t not in ctx_names]
-        for vals in itertools.product(*[m.domain[c] for c in free]):
-            s = [m.init[n] for n in m.slots]
-            for c, v in zip(free, vals):
-                s[self.ix[c]] = v
-            inits.append(self.norm(tuple(s)))
+        inits = [self.initial(dict(zip(free, vals))) for vals in itertools.product(*[m.domain[c] for c in free])]
         queue = deque(inits)
         for s in inits:
             self.parent[s] = (None, "start")
@@ -2805,7 +2814,7 @@ def _all_objects(roots=None) -> dict[str, list[dict]]:
     if key not in _FILE_OBJECTS:
         merged: dict[str, list[dict]] = {}
         for f in _tree_files(roots):
-            for n, decls in _parse_objects(f.read_text()).items():
+            for n, decls in _parse_objects(f.read_text(encoding="utf-8")).items():
                 merged.setdefault(n, []).extend(decls)
         _FILE_OBJECTS[key] = merged
     return _FILE_OBJECTS[key]
@@ -3031,7 +3040,7 @@ def _blanked(path: Path) -> tuple[str, str]:
     """(raw text, text with comments blanked), read and blanked once per file."""
     if path in _BLANKED:
         return _BLANKED[path]
-    raw = path.read_text()
+    raw = path.read_text(encoding="utf-8")
     out = (raw, _blank_comments(raw))
     if path in _TREE_SET():
         _BLANKED[path] = out
@@ -3624,7 +3633,7 @@ def draft_ids(path: Path) -> set[str]:
     pinned). The one thing read from it is which ids it names, so a Kotlin tag
     whose instance is drafted is reported as drafted and not as unaccounted. A tag
     is excused only by an id that is really written in such a fence."""
-    return {i for body in DRAFT_FENCE.findall(path.read_text()) for i in DRAFT_ID.findall(body)}
+    return {i for body in DRAFT_FENCE.findall(path.read_text(encoding="utf-8")) for i in DRAFT_ID.findall(body)}
 
 
 def mine_tags(m: "Model", tags) -> set[str]:
@@ -3895,11 +3904,15 @@ class Tla:
             # a read that carries nothing is answered one way: `[]` is no record type in TLA+
             body.append(f"Answers_{r} == {{a \\in [{fields}] : {where}}}" if carries else f"Answers_{r} == {{0}}")
             sets = ", ".join([f'!.{self.f(r)} = "ok"'] + [f"!.{self.f(f'{r}.{c}')} = a.{c}" for c in carries])
+            # Built outside the f-strings: a backslash inside an f-string's expression is a SyntaxError before
+            # Python 3.12, and the five-platform runners (3.10) import this module through the card runner.
+            failed_st = nk('[st EXCEPT !.' + self.f(r) + ' = "failed"]')
+            answered_st = nk('[st EXCEPT ' + sets + ']')
             body.append(
                 f"Answer_{r} ==\n"
                 f"    /\\ st.{self.f(r)} = \"pending\"\n"
-                f"    /\\ \\/ st' = {nk(f'[st EXCEPT !.{self.f(r)} = \"failed\"]')}\n"
-                f"       \\/ \\E a \\in Answers_{r} : st' = {nk(f'[st EXCEPT {sets}]')}")
+                f"    /\\ \\/ st' = {failed_st}\n"
+                f"       \\/ \\E a \\in Answers_{r} : st' = {answered_st}")
             actions.append(f"Answer_{r}")
         # writes in flight ended by the node
         for w in m.flights:
@@ -4317,14 +4330,14 @@ def generated(m: "Model", ex: "Explorer", n: int) -> list[tuple[str, str]]:
 def write_tla(m: "Model", ex: "Explorer", n: int, formal: Path) -> None:
     formal.mkdir(parents=True, exist_ok=True)
     for name, text in generated(m, ex, n):
-        (formal / name).write_text(text)
+        (formal / name).write_text(text, encoding="utf-8")
 
 
 def tla_drift(m: "Model", ex: "Explorer", n: int, formal: Path) -> list[str]:
     """The committed files are the generated ones, byte for byte, or the gate fails."""
     for name, want in generated(m, ex, n):
         path = formal / name
-        if not path.exists() or path.read_text() != want:
+        if not path.exists() or path.read_text(encoding="utf-8") != want:
             kind = "Join" if name.endswith(".json") else "TLA+"
             return [f"{kind} {m.card}: {name} under {formal.name}/ is not what the card generates; "
                     "run packaging/check_csd5.py --write-tla"]
@@ -4582,7 +4595,7 @@ def write_cases(out: Path) -> int:
         print(f"FAIL cases: {e}")
         return 1
     doc = doc
-    out.write_text(json.dumps(doc, indent=1) + "\n")
+    out.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     print(f"cases: {len(doc['cases'])} case(s) on {len(doc['counts'])} card(s) -> {out}")
     return 0
 
@@ -4594,8 +4607,8 @@ def check_cases() -> int:
         print(f"FAIL cases: {e}")
         return 1
     want = json.dumps(doc, indent=1) + "\n"
-    if not CASES_FILE.exists() or CASES_FILE.read_text() != want:
-        have = json.loads(CASES_FILE.read_text()) if CASES_FILE.exists() else {"cases": []}
+    if not CASES_FILE.exists() or CASES_FILE.read_text(encoding="utf-8") != want:
+        have = json.loads(CASES_FILE.read_text(encoding="utf-8")) if CASES_FILE.exists() else {"cases": []}
         a, b = {c["id"] for c in have.get("cases", [])}, {c["id"] for c in doc["cases"]}
         print(f"FAIL cases: {CASES_FILE.relative_to(ROOT)} is not what the cards generate "
               f"(+{len(b - a)} new, -{len(a - b)} gone, rest of the drift in tags/confirm). "
@@ -4743,7 +4756,7 @@ def gate(args) -> int:
     cards = [Path(args.card)] if args.card else csd5_cards()
     if not cards:
         problems.append("no card carries a csd:inputs block; CSD/5 checks nothing")
-    baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {"unowned_prefixes": {}, "undrawn_reasons": {}}
+    baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {"unowned_prefixes": {}, "undrawn_reasons": {}}
     debts: dict[str, list[str]] = {}
     via_missing: dict[str, list[str]] = {}
     outcomes: dict[str, dict[str, str]] = {}
@@ -4833,7 +4846,7 @@ def gate(args) -> int:
         new, rises = build_baseline(baseline, unowned, debts, unreadable, via_missing, unclaimed or {}, args.debts, outcomes)
         for r in rises:
             print(r)
-        BASELINE.write_text(json.dumps(new, indent=1) + "\n")
+        BASELINE.write_text(json.dumps(new, indent=1) + "\n", encoding="utf-8")
         print(f"baseline written: {sum(unowned.values())} tags under {len(unowned)} unowned prefixes; "
               f"{sum(len(v) for v in unreadable.values())} unreadable tag expressions in {len(unreadable)} files; "
               f"{sum(len(v) for v in (unclaimed or {}).values())} unclaimed tags in {len(unclaimed or {})} files; "
@@ -4911,7 +4924,7 @@ def show_unclaimed(card_id: str) -> int:
     n = 0
     for rel in mine.kotlin:
         tags = out.get(rel, [])
-        src = (ROOT / rel).read_text() if (ROOT / rel).exists() else ""
+        src = (ROOT / rel).read_text(encoding="utf-8") if (ROOT / rel).exists() else ""
         print(f"{rel}: {len(tags)} unclaimed")
         for t in tags:
             ln = tag_line(src, t)
@@ -4979,7 +4992,7 @@ def tag_pattern(tag: str) -> str:
 
 def registry_pin_commit(pin: Path = REGISTRY_PIN) -> str:
     """The CC commit the registry is pinned to, from the same file `check_registry_pin` reads."""
-    rows = [l.split("\t") for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+    rows = [l.split("\t") for l in pin.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
     commits = [r[1] for r in rows if r[0] == "commit" and len(r) >= 2]
     if len(commits) != 1:
         raise CardError(f"{pin.name}: expected exactly one `commit` row, found {len(commits)}")
@@ -5039,7 +5052,7 @@ def export_card(m: "Model", literals: set[str] | None = None, srcs: dict[str, st
             if (ROOT / rel).exists():
                 literals |= kotlin_tag_refs(ROOT / rel).tags
     if srcs is None:
-        srcs = {rel: (ROOT / rel).read_text() for rel in m.kotlin if (ROOT / rel).exists()}
+        srcs = {rel: (ROOT / rel).read_text(encoding="utf-8") for rel in m.kotlin if (ROOT / rel).exists()}
     pats = [re.compile(tag_pattern(l)) for l in literals if "$" in l]
     before = len(m.problems)
     tagmap = m.all_tags()
@@ -5105,7 +5118,7 @@ PAIRS_WITH = re.compile(r"^\*\*Pairs with\*\*:([^\n]*)", re.M)
 
 
 def pairs_of(path: Path) -> set[str]:
-    return set(re.findall(r"CSD-\d{3}", " ".join(PAIRS_WITH.findall(path.read_text()))))
+    return set(re.findall(r"CSD-\d{3}", " ".join(PAIRS_WITH.findall(path.read_text(encoding="utf-8")))))
 
 
 def cross_card(cards: dict, pairs: dict[str, set[str]]) -> dict[str, list[str]]:
@@ -5144,7 +5157,7 @@ def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, al
     pairs: dict[str, set[str]] = {}
     for path in sorted(cards_dir.glob("CSD-*.md")):
         cid = path.name[:7]
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         if is_csd5(path):
             pairs[cid] = pairs_of(path)
             try:
@@ -5192,7 +5205,7 @@ def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, al
                "drawn_as_null": sum(1 for _, _, v in allt if v["drawn_as"] is None),
                "keyed": sum(v["keyed"] for _, _, v in allt), "templates": sum(v["template"] for _, _, v in allt),
                "failing_cards": len(failing)}
-    doc = {"schema": 2, "schema_doc": EXPORT_SCHEMA_DOC, "client_version": (ROOT / "VERSION").read_text().strip(),
+    doc = {"schema": 2, "schema_doc": EXPORT_SCHEMA_DOC, "client_version": (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
            "registry_pin": registry_pin_commit(), "cards": cards, "drafts": sorted(drafts),
            "not_gated": sorted(not_gated), "failing": failing,
            "advisory": {c: l for c, l in advisory.items() if l}, "summary": summary,
@@ -5720,7 +5733,7 @@ def self_test(tlc: str | None = None) -> int:
         src = "object T {\n" + "\n".join(body) + "\n}\nfun draw() {\n" + "\n".join("    " + u for u in uses) + "\n}\n" + extra_src
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "Fixture.kt"
-            f.write_text(src)
+            f.write_text(src, encoding="utf-8")
             m2 = copy.copy(m)
             m2.kotlin = [str(f)]
             return [f"Kotlin {x}" for x in check_kotlin(m2)]
@@ -5854,7 +5867,7 @@ def self_test(tlc: str | None = None) -> int:
              "`btn_SURF_rowok`", absent="`btn_SURF_${tag}_standing`")
         with tempfile.TemporaryDirectory() as tmp3:
             f3 = Path(tmp3) / "U.kt"
-            f3.write_text('fun x() { Modifier.testable("btn_zzother_x") }\n')
+            f3.write_text('fun x() { Modifier.testable("btn_zzother_x") }\n', encoding="utf-8")
             m3 = copy.copy(m)
             m3.kotlin = [str(f3)]
             extra.append(("L1 ratchet", "a tag in a file a card names that no card accounts for",
@@ -5892,7 +5905,7 @@ def self_test(tlc: str | None = None) -> int:
                                        'fun another() { Note("a", "Some display text") }\n')
             extra.append(("L1 ratchet", "a `when`, and display text, passed to a helper's tag parameter",
                           ratchet({}, {}, held0, {k: v for k, v in scan_unreadable([root]).items() if k.endswith("C.kt")})))
-            (root / "D.kt").write_text('object SwTags { const val X = "zzsweep_x" }\nfun f() { Box(loadingTag = SwTags.X) }\n')
+            (root / "D.kt").write_text('object SwTags { const val X = "zzsweep_x" }\nfun f() { Box(loadingTag = SwTags.X) }\n', encoding="utf-8")
             extra.append(("L1 ratchet", "an unowned prefix reached only by a `loadingTag = Obj.X` argument",
                           ratchet(scan_prefixes(reg, [root]), {}, {"unowned_prefixes": {"zzzprefix": 1}})))
             extra.append(("L1 ratchet", "an expression the gate cannot read, passed to a helper's tag parameter",
@@ -5902,7 +5915,7 @@ def self_test(tlc: str | None = None) -> int:
     def reads(src: str, name: str = "F.kt") -> "Scan":
         with tempfile.TemporaryDirectory() as td:
             f = Path(td) / name
-            f.write_text(src)
+            f.write_text(src, encoding="utf-8")
             return kotlin_tag_refs(f)
 
     def says(what: str, ok: bool, law: str = "Kotlin") -> None:
@@ -5977,8 +5990,8 @@ def self_test(tlc: str | None = None) -> int:
         with tempfile.TemporaryDirectory() as tmp5:
             cards5 = Path(tmp5) / "cards"
             cards5.mkdir()
-            txt = path.read_text()
-            (cards5 / path.name).write_text(txt.replace("```yaml csd:acts\n", "```yaml csd:acts\nx: [\n", 1))
+            txt = path.read_text(encoding="utf-8")
+            (cards5 / path.name).write_text(txt.replace("```yaml csd:acts\n", "```yaml csd:acts\nx: [\n", 1), encoding="utf-8")
             mod.CARDS, mod.BASELINE = cards5, Path(tmp5) / "baseline.json"
             import contextlib
             import io
@@ -5987,14 +6000,14 @@ def self_test(tlc: str | None = None) -> int:
                 rc5 = gate(types.SimpleNamespace(card=None, write_tla=False, write_baseline=True, debts=False, tlc=None))
             says("--write-baseline refuses to write when a card does not load, and writes nothing",
                  rc5 == 1 and not mod.BASELINE.exists(), "L1 ratchet")
-            (cards5 / path.name).write_text(txt)
+            (cards5 / path.name).write_text(txt, encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 rc6 = gate(types.SimpleNamespace(card=str(cards5 / path.name), write_tla=False, write_baseline=True,
                                                  debts=False, tlc=None))
             says("--write-baseline refuses when it is given one card, and writes nothing",
                  rc6 == 1 and not mod.BASELINE.exists(), "L1 ratchet")
             (cards5 / path.name).unlink()
-            (cards5 / "CSD-103-half.md").write_text("```yaml csd:inputs\nreads: [\n```\n")
+            (cards5 / "CSD-103-half.md").write_text("```yaml csd:inputs\nreads: [\n```\n", encoding="utf-8")
             (cards5 / "CSD-104-shape.md").write_text("```yaml csd:inputs\nx: 1\n```\n```yaml csd:view\n42\n```\n"
                                                     "```yaml csd:acts\n7\n```\n")
             buf = io.StringIO()
@@ -6007,7 +6020,7 @@ def self_test(tlc: str | None = None) -> int:
             out7 = buf.getvalue()
             says("a half-written or wrongly shaped card is a problem line for that card, and the gate goes on",
                  not crashed and rc7 == 1 and "CSD-103" in out7 and "CSD-104" in out7, "L1")
-            (cards5 / path.name).write_text(txt)
+            (cards5 / path.name).write_text(txt, encoding="utf-8")
             buf = io.StringIO()
             try:
                 with contextlib.redirect_stdout(buf):
@@ -6191,7 +6204,7 @@ def self_test(tlc: str | None = None) -> int:
             write_tla(sm, sm.parts_run[0][2], sum_n, fp)
             files = sorted(x.name for x in fp.iterdir())
             fresh_drift = tla_drift(sm, sm.parts_run[0][2], sum_n, fp)
-            (fp / next(f for f in files if f.endswith(".tla"))).write_text("tampered")
+            (fp / next(f for f in files if f.endswith(".tla"))).write_text("tampered", encoding="utf-8")
             tampered = tla_drift(sm, sm.parts_run[0][2], sum_n, fp)
             jn = json.loads(join_export(sm, sum_n))
             extra.append(("TLA+", "one module per part, each regenerated byte for byte, and the join export names the parts",
@@ -6204,16 +6217,16 @@ def self_test(tlc: str | None = None) -> int:
         write_tla(m, ex, n, formal)
         fresh = tla_drift(m, ex, n, formal)
         mod = formal / f"{Tla(m, ex).name}.tla"
-        text = mod.read_text()
+        text = mod.read_text(encoding="utf-8")
         cut = "\n".join(l for l in text.splitlines() if not l.startswith("Inv_L7")) + "\n"
-        mod.write_text(cut)
+        mod.write_text(cut, encoding="utf-8")
         extra.append(("TLA+", "the committed module has lost its L7 invariant",
                       [] if fresh or cut == text else tla_drift(m, ex, n, formal)))
-        mod.write_text(text)
+        mod.write_text(text, encoding="utf-8")
         jf = formal / f"{Tla(m, ex).name}.join.json"
-        jtext = jf.read_text()
+        jtext = jf.read_text(encoding="utf-8")
         flipped = jtext.replace('"confirm": true', '"confirm": false', 1)
-        jf.write_text(flipped)
+        jf.write_text(flipped, encoding="utf-8")
         extra.append(("Join", "the committed join export says a confirmed write is not confirmed",
                       [] if fresh or flipped == jtext else tla_drift(m, ex, n, formal)))
     with tempfile.TemporaryDirectory() as tmp:
@@ -6487,8 +6500,8 @@ def self_test(tlc: str | None = None) -> int:
                                          for i in ex_m.instances for _, t in ex_m.tags(i)),
                         "an export of CSD-070 names each tag's primitive and instance"))
         brk = tmpd / path.name
-        brk.write_text(path.read_text().replace("```yaml csd:view", "```yaml csd:view\n  : [broken", 1))
-        (tmpd / "o.json").write_text("stale")
+        brk.write_text(path.read_text(encoding="utf-8").replace("```yaml csd:view", "```yaml csd:view\n  : [broken", 1))
+        (tmpd / "o.json").write_text("stale", encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = export(tmpd / "o.json", cards_dir=tmpd, reg=reg)
         exp_res.append((rc == 1 and not (tmpd / "o.json").exists() and path.name[:7] in buf.getvalue(),
@@ -6542,12 +6555,12 @@ def self_test(tlc: str | None = None) -> int:
                         "a tag two cards claim is refused unless both list each other under Pairs with"))
         sp = tmpd / "sp"
         sp.mkdir()
-        (sp / "CSD-999-x.md").write_text("# x\n```yaml csd:inputz\ncontext: []\n```\n```yaml csd:input\n```\n")
+        (sp / "CSD-999-x.md").write_text("# x\n```yaml csd:inputz\ncontext: []\n```\n```yaml csd:input\n```\n", encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as sb:
             rc = export(sp / "o.json", cards_dir=sp, reg=reg)
         exp_res.append((rc == 1 and "CSD-999" in sb.getvalue(), "a misspelled csd:inputs fence fails the export"))
         pin = tmpd / "PIN.tsv"
-        pin.write_text("repo\tx\ncommit\t" + "0" * 40 + "\nfile\tui_primitives.json\t" + "0" * 64 + "\tp\n")
+        pin.write_text("repo\tx\ncommit\t" + "0" * 40 + "\nfile\tui_primitives.json\t" + "0" * 64 + "\tp\n", encoding="utf-8")
         exp_res.append((bool(check_registry_pin(REGISTRY, pin)), "a registry that is not the pinned copy is refused"))
     um_dir = Path(tempfile.mkdtemp())
     um = um_dir / "CSD-999-x.md"
@@ -6607,7 +6620,7 @@ def self_test(tlc: str | None = None) -> int:
                     "a `facet: data` bool that gates the read's `refused` is refused (it is a route-absent flag)"))
     exp_res.append((not bool_red("mounted: {type: bool, absent_route: true, served_by: agent}", "contacts = ok and contacts.mounted and contacts.refused"),
                     "the same guard with the bool declared absent_route and backed is green"))
-    um.write_text("```yaml csd:code_gaps\n- id: age\n  card: 'x'\n  code: 'the route is not mounted; refused includes a bare 404'\n```\n")
+    um.write_text("```yaml csd:code_gaps\n- id: age\n  card: 'x'\n  code: 'the route is not mounted; refused includes a bare 404'\n```\n", encoding="utf-8")
     exp_res.append((not unmounted_outcome_problems(um, strict=True), "the same words inside csd:code_gaps are the declared gap, green"))
     # Composition: a wizard hands off to the shared completion card; both sides declare the interface.
     def comp(mut=None):
@@ -6776,7 +6789,7 @@ def self_test(tlc: str | None = None) -> int:
     kept_db = mod_.DEAD_ENDS_BASELINE
     with _tf.TemporaryDirectory() as td_:
         mod_.DEAD_ENDS_BASELINE = Path(td_) / "d.json"
-        mod_.DEAD_ENDS_BASELINE.write_text('{"CSD-000": 1}')
+        mod_.DEAD_ENDS_BASELINE.write_text('{"CSD-000": 1}', encoding="utf-8")
         try:
             exp_res.append((not dead_end_problems({"CSD-000": 1}, {}, False), "a dead-end count equal to the baseline is green"))
             exp_res.append((bool(dead_end_problems({"CSD-000": 2}, {"CSD-000": "x=y"}, False)), "a card with MORE dead ends than the baseline records is refused"))
@@ -6840,7 +6853,7 @@ def self_test(tlc: str | None = None) -> int:
     kept_rb = mod_.ROWLESS_BASELINE
     with _tf.TemporaryDirectory() as td2_:
         mod_.ROWLESS_BASELINE = Path(td2_) / "r.json"
-        mod_.ROWLESS_BASELINE.write_text('{"CSD-000": {"act": "local row, no family; with CC"}}')
+        mod_.ROWLESS_BASELINE.write_text('{"CSD-000": {"act": "local row, no family; with CC"}}', encoding="utf-8")
         try:
             exp_res.append((not rowless("CSD-000", "act"), "a recorded rowless confirm (baseline entry with its reason) is green"))
             exp_res.append((bool(rowless("CSD-000", "other")), "...another write on the same card is not covered by it"))

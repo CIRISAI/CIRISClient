@@ -15,9 +15,12 @@ import androidx.compose.ui.Modifier
  *  - Android: CameraX preview + zxing-core decoding frames on-device. No
  *    Google Play Services, so it works on de-Googled devices.
  *  - iOS: AVFoundation's own QR metadata output. No third-party code.
- *  - Desktop and web: no camera scanning. [QrCameraAccess.Unavailable] says
- *    so as DATA the UI renders as a sentence — never an exception, never a
- *    button that does nothing.
+ *  - Desktop: the webcam, through the call camera's FFmpeg capture and
+ *    zxing-core (CIRISClient#376). Where FFmpeg did not load or there is no
+ *    capture device, access is Unavailable, as on the web.
+ *  - Web: no camera scanning. [QrCameraAccess.Unavailable] says so as DATA
+ *    the UI renders as a sentence — never an exception, never a button that
+ *    does nothing.
  */
 
 /** Why scanning cannot happen here at all. Each has its own sentence. */
@@ -64,8 +67,8 @@ expect fun rememberQrScanPlatform(): QrScanPlatform
 /**
  * A live camera preview that reports the FIRST QR code it reads through
  * [onScanned], once, on the main thread; [onFailed] if the camera will not
- * start. Only composed after access is [QrCameraAccess.Granted]. Desktop and
- * web never compose it (their access is always Unavailable).
+ * start. Only composed after access is [QrCameraAccess.Granted]. The web
+ * never composes it (its access is always Unavailable).
  */
 @Composable
 expect fun QrCameraPreview(

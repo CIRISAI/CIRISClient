@@ -1,0 +1,293 @@
+package ai.ciris.mobile.shared.ui.screens.setup
+
+import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.CommunicationAdapter
+import ai.ciris.mobile.shared.models.ConsentDisclosure
+import ai.ciris.mobile.shared.models.ToolDisclosureReport
+import ai.ciris.mobile.shared.models.ValidateLlmRequest
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.SchoolBand
+import ai.ciris.mobile.shared.ui.primitives.StepFlow
+import ai.ciris.mobile.shared.ui.primitives.StepMissing
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
+import ai.ciris.mobile.shared.viewmodels.OwnerSession
+import ai.ciris.mobile.shared.viewmodels.SetupAnswer
+import ai.ciris.mobile.shared.viewmodels.SetupUiState
+import ai.ciris.mobile.shared.viewmodels.SetupViewModel
+import ai.ciris.mobile.shared.viewmodels.WizardStep
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/**
+ * THE FIRST-RUN WIZARD's tags, in the CSD/5 grammar (`FSD/CSD5.md` §3), surface word `setup`.
+ *
+ * Every step is a [StepFlow] whose root is the step's own tag (`step_setup_you` ...) keyed by the step, so
+ * the parts derive `step_setup_you.you`, `step_setup_you__next.you`, `step_setup_you__back.you` and
+ * `step_setup_you__more.you`. Choices are `opt_setup_*`, fields `input_setup_*`, actions `btn_setup_*`,
+ * review and apply rows `row_setup_review.<answer>` and `row_setup_apply.<item>`. No tag carries text.
+ */
+object SetupTags {
+    const val STEP_YOU = "step_setup_you"
+    const val STEP_SECURE = "step_setup_secure"
+    const val STEP_PRIVATE = "step_setup_private"
+    const val STEP_AGENT = "step_setup_agent"
+    const val STEP_REVIEW = "step_setup_review"
+
+    // You
+    const val AGE = "opt_setup_you_age"
+    const val PROVIDER_SIGNIN = "btn_setup_you_signin"
+    /** The held browser sign-in (CIRISServer#980) where the platform has no native control: "Continue with Google". */
+    const val PROVIDER_SIGNIN_WEB = "btn_setup_you_signin_web"
+    const val PROVIDER_OTHER = "btn_setup_you_signin_other"
+    const val USE_LOCAL = "btn_setup_you_local"
+    const val USE_PROVIDER = "btn_setup_you_provider"
+    const val ADD_DEVICE = "btn_setup_you_add_device"
+    const val NEW_ID = "btn_setup_you_new_id"
+    const val NAME = "input_setup_you_name"
+    const val USERNAME = "input_setup_you_username"
+    const val PASSWORD = "input_setup_you_password"
+    const val CONFIRM = "input_setup_you_confirm"
+    const val STEWARD = "btn_setup_you_steward"
+    const val CONTACT = "input_setup_you_contact"
+    const val SIGNED_IN = "txt_setup_you_signed_in"
+    const val SIGNIN_ERROR = "txt_setup_you_signin_error"
+    /** The line Next draws beside an answer the parts do not mark themselves (a Choice or Field draws its own `__error`). */
+    const val SIGNIN_MISSING = "txt_setup_you_signin_missing"
+    const val STEWARD_MISSING = "txt_setup_you_steward_missing"
+    const val CONTACT_MISSING = "txt_setup_you_contact_missing"
+
+    // Secure
+    const val REQUIRE_SIGNIN = "opt_setup_secure_signin"
+    const val SECURE_ADVANCED = "btn_setup_secure_advanced"
+    const val DEVICE_NAME = "input_setup_secure_device_name"
+    const val HARDWARE = "opt_setup_secure_hardware"
+
+    // Private
+    const val VISIBILITY = "opt_setup_private_visibility"
+    const val PRIVATE_ADVANCED = "btn_setup_private_advanced"
+    const val SHAPING = "opt_setup_private_shaping"
+    const val PRIVACY_RETRY = "btn_setup_private_retry"
+    const val LOCATION = "opt_setup_private_location"
+    const val RELAY = "opt_setup_private_relay"
+
+    // Your agent
+    const val WANT = "opt_setup_agent_want"
+    const val MODE = "opt_setup_agent_mode"
+    const val HOSTED_ABSENT = "txt_setup_agent_hosted_absent"
+    const val LLM_PROVIDER = "opt_setup_agent_provider"
+    const val MORE_PROVIDERS = "chip_setup_agent_providers"
+    const val API_KEY = "input_setup_agent_key"
+    const val BASE_URL = "input_setup_agent_base_url"
+    const val MODEL = "input_setup_agent_model"
+    const val TEST = "btn_setup_agent_test"
+    const val TEST_RESULT = "txt_setup_agent_test_result"
+    const val AGENT_ADVANCED = "btn_setup_agent_advanced"
+    const val ADAPTERS = "chip_setup_agent_adapters"
+
+    /** Traces and scoring, on the agent step or (no agent) under Private's Advanced. */
+    const val AGENT_TRACES = "opt_setup_agent_traces"
+    const val PRIVATE_TRACES = "opt_setup_private_traces"
+    const val AGENT_SCORED = "opt_setup_agent_scored"
+    const val PRIVATE_SCORED = "opt_setup_private_scored"
+    fun traces(onAgent: Boolean) = if (onAgent) AGENT_TRACES else PRIVATE_TRACES
+    fun scored(onAgent: Boolean) = if (onAgent) AGENT_SCORED else PRIVATE_SCORED
+
+    // Review and apply
+    const val REVIEW = "row_setup_review_answer"
+    const val APPLY = "row_setup_apply"
+    const val BACKEND = "opt_setup_review_backend"
+    const val SECOND_FACTOR = "opt_setup_review_second_factor"
+    const val LINK_KEY = "input_setup_review_link_key"
+    const val IMPORT_DIR = "input_setup_review_import_dir"
+    const val INSPECT = "btn_setup_review_inspect"
+    const val KEYSET = "txt_setup_review_keyset"
+    const val FINISH_UNCLAIMED = "btn_setup_review_finish_unclaimed"
+    const val OWNER_SIGN_IN = "btn_setup_review_owner_sign_in"
+    const val APPLY_NOTE = "txt_setup_review_apply_note"
+
+    fun step(step: WizardStep): String = when (step) {
+        WizardStep.YOU -> STEP_YOU
+        WizardStep.SECURE -> STEP_SECURE
+        WizardStep.PRIVATE -> STEP_PRIVATE
+        WizardStep.AGENT -> STEP_AGENT
+        WizardStep.REVIEW -> STEP_REVIEW
+    }
+}
+
+/** The key a step goes by in the bar's position and in its derived tags. */
+internal val WizardStep.key: String
+    get() = when (this) {
+        WizardStep.YOU -> "you"
+        WizardStep.SECURE -> "secure"
+        WizardStep.PRIVATE -> "private"
+        WizardStep.AGENT -> "agent"
+        WizardStep.REVIEW -> "review"
+    }
+
+/**
+ * Provider sign-in on this device: the platform's own control (Apple on iOS, Google on Android). [start]
+ * runs it and reports back: [ProviderSignInResult.Held] once the wizard holds the token, a sentence on
+ * failure, or nothing when the person cancelled.
+ */
+class ProviderSignIn(
+    /** `apple` or `google`: the id the node lists in `GET /v1/auth/signin-state` `providers`. */
+    val provider: String,
+    /** Draw Apple's own control (iOS: App Review requires it). */
+    val nativeApple: Boolean,
+    val start: (done: (ProviderSignInResult) -> Unit) -> Unit,
+)
+
+sealed interface ProviderSignInResult {
+    data object Held : ProviderSignInResult
+    data object Cancelled : ProviderSignInResult
+    data class Failed(val message: String) : ProviderSignInResult
+}
+
+/**
+ * The reads the steps make that are not the view model's own (the agent's lists, a test call). Each is a
+ * read: nothing here writes. Null = this build cannot make that read, and the step says nothing of it.
+ */
+class SetupSources(
+    val consentDisclosure: (suspend () -> ConsentDisclosure)? = null,
+    val adapters: (suspend () -> List<CommunicationAdapter>)? = null,
+    val toolDisclosure: (suspend () -> ToolDisclosureReport)? = null,
+    val validateLlm: (suspend (ValidateLlmRequest) -> LlmValidationResult)? = null,
+)
+
+/** What the steps are handed besides the view model and its state. */
+internal class SetupEnv(
+    val vm: SetupViewModel,
+    val sources: SetupSources,
+    val providerSignIn: ProviderSignIn?,
+    val claimPin: suspend () -> String?,
+    val nodeCode: suspend () -> String?,
+    val onFinished: (OwnerSession?) -> Unit,
+    val onOwnerSignIn: (() -> Unit)?,
+    /** Opens an address in the system browser (the held sign-in); false when no browser took it. */
+    val openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
+)
+
+/** One step of the wizard: the shared [StepFlow] with this wizard's bar, keys and tags. */
+@Composable
+internal fun SetupStep(
+    s: SetupUiState,
+    env: SetupEnv,
+    /** The step's own tag, one of [SetupTags]' `STEP_*` (each step file passes its constant, so the tag scan reads it). */
+    tag: String,
+    title: String,
+    eyebrow: String,
+    lead: String?,
+    missing: StepMissing?,
+    hero: Boolean = false,
+    nextLabel: String = localizedString("mobile.common_next"),
+    showNext: Boolean = true,
+    onNext: () -> Unit = { env.vm.next() },
+    backEnabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    StepFlow(
+        tag = tag,
+        steps = s.steps.map { it.key },
+        current = s.step.key,
+        title = title,
+        eyebrow = eyebrow,
+        lead = lead,
+        missing = missing,
+        // The view model's answers as they are now, not as last drawn (StepFlow's `stillMissing`).
+        stillMissing = { env.vm.state.value.missing.isNotEmpty() },
+        onNext = onNext,
+        onBack = if (s.isFirst || !backEnabled) null else ({ env.vm.back() }),
+        nextLabel = nextLabel,
+        showNext = showNext,
+        hero = if (hero) ({ SchoolBand() }) else null,
+        content = content,
+    )
+}
+
+/**
+ * The first missing answer in the order the screen draws them, as a mark for [StepFlow]. The view
+ * model lists them in its own order; the screen puts age near the top, so the screen's order decides
+ * which one Next scrolls to.
+ */
+@Composable
+internal fun firstMissing(s: SetupUiState, order: List<SetupAnswer>): StepMissing? {
+    val first = order.firstOrNull { it in s.missing } ?: s.missing.firstOrNull() ?: return null
+    return StepMissing(missingTag(first, s), localizedString(missingKey(first)))
+}
+
+/** The screen order of step 1's answers: age first, then how you sign in, then the form. */
+internal val YOU_ORDER = listOf(
+    SetupAnswer.ADD_DEVICE_CONTACT,
+    SetupAnswer.AGE,
+    SetupAnswer.STEWARD,
+    SetupAnswer.SIGN_IN,
+    SetupAnswer.NAME,
+    SetupAnswer.NAME_GENERIC,
+    SetupAnswer.USERNAME,
+    SetupAnswer.USERNAME_RESERVED,
+    SetupAnswer.PASSWORD,
+    SetupAnswer.PASSWORD_SHORT,
+    SetupAnswer.PASSWORD_MISMATCH,
+)
+
+internal val AGENT_ORDER = listOf(
+    SetupAnswer.WANTS_ASSISTANT,
+    SetupAnswer.LLM_MODE,
+    SetupAnswer.HOSTED_NEEDS_TOKEN,
+    SetupAnswer.LLM_PROVIDER,
+    SetupAnswer.LLM_API_KEY,
+)
+
+internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
+    SetupAnswer.SIGN_IN -> if (s.webHoldProvider != null) SetupTags.PROVIDER_SIGNIN_WEB else SetupTags.PROVIDER_SIGNIN
+    SetupAnswer.NAME, SetupAnswer.NAME_GENERIC -> SetupTags.NAME
+    SetupAnswer.AGE -> SetupTags.AGE
+    SetupAnswer.STEWARD -> SetupTags.STEWARD
+    SetupAnswer.USERNAME, SetupAnswer.USERNAME_RESERVED -> SetupTags.USERNAME
+    SetupAnswer.PASSWORD, SetupAnswer.PASSWORD_SHORT -> SetupTags.PASSWORD
+    SetupAnswer.PASSWORD_MISMATCH -> SetupTags.CONFIRM
+    SetupAnswer.ADD_DEVICE_CONTACT -> SetupTags.CONTACT
+    SetupAnswer.WANTS_ASSISTANT -> SetupTags.WANT
+    SetupAnswer.LLM_MODE, SetupAnswer.HOSTED_NEEDS_TOKEN -> if (s.hostedAiOffered) SetupTags.MODE else SetupTags.LLM_PROVIDER
+    SetupAnswer.LLM_PROVIDER -> SetupTags.LLM_PROVIDER
+    SetupAnswer.LLM_API_KEY -> SetupTags.API_KEY
+}
+
+internal fun missingKey(a: SetupAnswer): String = "mobile.setup_missing_" + when (a) {
+    SetupAnswer.SIGN_IN -> "sign_in"
+    SetupAnswer.NAME -> "name"
+    SetupAnswer.NAME_GENERIC -> "name_generic"
+    SetupAnswer.AGE -> "choose"
+    SetupAnswer.STEWARD -> "steward"
+    SetupAnswer.USERNAME -> "username"
+    SetupAnswer.USERNAME_RESERVED -> "username_reserved"
+    SetupAnswer.PASSWORD -> "password"
+    SetupAnswer.PASSWORD_SHORT -> "password_short"
+    SetupAnswer.PASSWORD_MISMATCH -> "password_mismatch"
+    SetupAnswer.ADD_DEVICE_CONTACT -> "contact"
+    SetupAnswer.WANTS_ASSISTANT -> "choose"
+    SetupAnswer.LLM_MODE -> "llm_mode"
+    SetupAnswer.HOSTED_NEEDS_TOKEN -> "hosted_token"
+    SetupAnswer.LLM_PROVIDER -> "llm_provider"
+    SetupAnswer.LLM_API_KEY -> "api_key"
+}
+
+/** A quiet secondary action: a text button whose word lines up with the text above it. */
+@Composable
+internal fun SecondaryLink(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.offset(x = (-12).dp)) {
+        CirisTextButton(label, tag = tag, onClick = onClick, enabled = enabled)
+    }
+}
+
+/** One plain sentence in the dim ink, for what a step says beside its answers. */
+@Composable
+internal fun StepNote(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = modifier)
+}

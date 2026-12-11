@@ -1,0 +1,157 @@
+package ai.ciris.mobile.shared.viewmodels
+
+import ai.ciris.mobile.shared.config.CIRISConfig
+import ai.ciris.mobile.shared.models.CompleteSetupRequest
+
+/** Canonical provider id for on-device Gemma 4 inference. */
+const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
+
+/** The older display label for it, still mapped. */
+const val LOCAL_ON_DEVICE_DISPLAY_NAME = "Mobile Local (On-Device)"
+
+/** Default model for on-device inference. */
+const val LOCAL_ON_DEVICE_DEFAULT_MODEL = "gemma-4-e2b"
+
+/** Loopback of the on-device OpenAI-compatible server (`MobileLocalLLMConfig.base_url()` on the Python side). */
+const val LOCAL_ON_DEVICE_BASE_URL = "http://127.0.0.1:8091/v1"
+
+/** Providers that point at a local OpenAI-compatible Ollama server; picking one prefills [LOCAL_OLLAMA_BASE_URL]. */
+val LOCAL_OLLAMA_PROVIDER_IDS = listOf("local", "openai_compatible")
+const val LOCAL_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+const val LOCAL_OLLAMA_DEFAULT_MODEL = "gemma4:e2b-it-qat"
+
+/** The providers offered for "your own provider", keyless first (a person with no key has working choices at the top). */
+val SETUP_LLM_PROVIDERS: List<Pair<String, String>> = listOf(
+    "local_inference" to "Local Inference Server",
+    "local" to "Local (Ollama)",
+    "openai" to "OpenAI",
+    "anthropic" to "Anthropic",
+    "google" to "Google AI",
+    "openrouter" to "OpenRouter",
+    "groq" to "Groq",
+    "together" to "Together AI",
+    "mistral" to "Mistral",
+    "cohere" to "Cohere",
+    "deepseek" to "DeepSeek",
+    "deepinfra" to "DeepInfra",
+    "xai" to "xAI (Grok)",
+    "azure" to "Azure OpenAI",
+    "openai_compatible" to "OpenAI Compatible",
+    "other" to "Other",
+)
+
+/** A provider value as `/v1/setup/complete` takes it; legacy display labels map to their ids. */
+fun canonicalProviderId(value: String): String = when (value) {
+    "" -> "openai"
+    "OpenAI" -> "openai"
+    "Anthropic" -> "anthropic"
+    "Google AI" -> "google"
+    "OpenRouter" -> "openrouter"
+    "Groq" -> "groq"
+    "Together AI" -> "together"
+    "Azure OpenAI" -> "other"
+    "LocalAI", "Local LLM" -> "local"
+    "OpenAI Compatible" -> "openai_compatible"
+    LOCAL_ON_DEVICE_DISPLAY_NAME -> LOCAL_ON_DEVICE_PROVIDER_ID
+    else -> value
+}
+
+/** Choosing a provider for "your own provider": a local server's defaults fill only empty fields. */
+fun LlmAnswers.withProvider(provider: String): LlmAnswers {
+    val local = provider in LOCAL_OLLAMA_PROVIDER_IDS
+    return copy(
+        mode = LlmMode.OWN,
+        provider = provider,
+        baseUrl = if (local && baseUrl.isEmpty()) LOCAL_OLLAMA_BASE_URL else baseUrl,
+        model = if (local && model.isEmpty()) LOCAL_OLLAMA_DEFAULT_MODEL else model,
+    )
+}
+
+/** On-device inference: no key, the loopback server, its default model. */
+fun LlmAnswers.onDevice(): LlmAnswers = copy(
+    mode = LlmMode.OWN,
+    provider = LOCAL_ON_DEVICE_PROVIDER_ID,
+    apiKey = "",
+    baseUrl = LOCAL_ON_DEVICE_BASE_URL,
+    model = LOCAL_ON_DEVICE_DEFAULT_MODEL,
+)
+
+/**
+ * The agent's `POST /v1/setup/complete` body, from the change set. Pure: [adminPassword] is the random
+ * system-admin password the caller generates (the person never sets it).
+ */
+fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword: String): CompleteSetupRequest {
+    val agent = changes.agent
+    val llm = agent.llm
+    val provider = changes.signIn as? SignInChoice.Provider
+    val local = changes.signIn as? SignInChoice.Local
+    val traces = changes.traces.share == true
+    val enabledAdapters = buildList {
+        addAll(agent.enabledAdapterIds)
+        if (traces) add("ciris_accord_metrics")
+        if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) { add("navigation"); add("weather") }
+        if (llm.provider == LOCAL_ON_DEVICE_PROVIDER_ID || llm.provider == LOCAL_ON_DEVICE_DISPLAY_NAME) add("mobile_local_llm")
+    }.distinct()
+    val adapterConfig = buildMap {
+        if (traces) {
+            put("CIRIS_ACCORD_METRICS_CONSENT", "true")
+            put("CIRIS_ACCORD_METRICS_TRACE_LEVEL", "detailed")
+        }
+        if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) put("PUBLIC_API_CONTACT_EMAIL", agent.publicApiEmail)
+        for ((_, config) in agent.configuredAdapterData) putAll(config)
+    }
+    val place = changes.privacy.location
+    val oauthProvider = when {
+        build.haAddon -> "home_assistant"
+        provider != null -> provider.provider
+        else -> null
+    }
+    val adminUsername = when {
+        build.haAddon -> "ha_admin"
+        provider != null -> "oauth_${provider.provider}_user"
+        else -> local?.username?.trim()?.ifEmpty { null } ?: "admin"
+    }
+    val hosted = agent.wantsAssistant == true && llm.mode == LlmMode.HOSTED && provider != null
+    val providerId = canonicalProviderId(llm.provider)
+    return CompleteSetupRequest(
+        llm_provider = if (hosted) "other" else providerId,
+        llm_api_key = when {
+            hosted -> provider?.idToken ?: ""
+            providerId == LOCAL_ON_DEVICE_PROVIDER_ID -> ""
+            llm.apiKey.isEmpty() && providerId == "local" -> "local"
+            else -> llm.apiKey
+        },
+        llm_base_url = if (hosted) CIRISConfig.CIRIS_LLM_PROXY_URL else llm.baseUrl.takeIf { it.isNotEmpty() },
+        llm_model = if (hosted) "default" else llm.model.takeIf { it.isNotEmpty() },
+        backup_llm_api_key = if (hosted) provider?.idToken else null,
+        backup_llm_base_url = if (hosted) CIRISConfig.CIRIS_LLM_PROXY_URL_EU else null,
+        backup_llm_model = if (hosted) "default" else null,
+        template_id = agent.templateId,
+        enabled_adapters = enabledAdapters,
+        adapter_config = adapterConfig,
+        agent_port = 8080,
+        system_admin_password = adminPassword,
+        admin_username = adminUsername,
+        // A provider or host sign-in has no password; the agent generates one it never uses.
+        admin_password = if (oauthProvider != null) null else local?.password,
+        oauth_provider = oauthProvider,
+        oauth_external_id = provider?.subject,
+        oauth_email = provider?.email,
+        preferred_language = agent.preferredLanguage,
+        location_country = place?.country,
+        location_region = place?.region,
+        location_city = place?.city,
+        location_latitude = place?.latitude,
+        location_longitude = place?.longitude,
+        timezone = place?.timezone,
+        trace_analyze = changes.traces.scored,
+        run_without_ai = agent.runWithoutAi,
+        signing_key_provisioned = false,
+    )
+}
+
+/** The system-admin password the agent requires and nobody types: 32 random characters. */
+fun generateAdminPassword(): String {
+    val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#\$%^&*"
+    return (1..32).map { chars.random() }.joinToString("")
+}

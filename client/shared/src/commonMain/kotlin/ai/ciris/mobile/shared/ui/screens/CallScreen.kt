@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.calls.media.withSuppliedMedia
 import ai.ciris.mobile.shared.calls.personKeyOf
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.CallKind
@@ -474,11 +475,16 @@ private fun LiveCall(
                 ) { Text(localizedString("mobile.call_rejoin")) }
             }
             val audioUnavailable by call.audioUnavailable.collectAsState()
+            // In test mode a supplied file that was refused is the reason, carried in the tag.
+            val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
             if (audioUnavailable) {
                 Text(
                     localizedString("mobile.call_audio_unavailable_here"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_audio_unavailable"),
+                    modifier = Modifier.testable(
+                        "txt_call_audio_unavailable",
+                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.MICROPHONE],
+                    ),
                 )
             }
             if (!s.videoAllowed) {
@@ -492,7 +498,10 @@ private fun LiveCall(
                 Text(
                     localizedString("mobile.call_video_unavailable_here"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_video_unavailable"),
+                    modifier = Modifier.testable(
+                        "txt_call_video_unavailable",
+                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.CAMERA],
+                    ),
                 )
             }
             // Until the node says ready nothing goes out: say so, rather than look like a
@@ -780,7 +789,10 @@ private fun RelayRow(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, s: a
  */
 @Composable
 private fun ShareControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel) {
-    val picker = ai.ciris.mobile.shared.calls.media.rememberSharePicker()
+    val platformPicker = ai.ciris.mobile.shared.calls.media.rememberSharePicker()
+    // Test mode only: a supplied screen clip is one more choice, so a runner shares without the OS picker.
+    val picker = remember(platformPicker) { platformPicker.withSuppliedMedia() }
+    val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
     val share by call.shareState.collectAsState()
     var choosing by remember { mutableStateOf(false) }
     var sharedKind by remember { mutableStateOf<ai.ciris.mobile.shared.calls.media.VideoKind?>(null) }
@@ -831,11 +843,13 @@ private fun ShareControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel)
                     }
                 }
             }
-            if (picker.unavailable != null) {
+            val screenRefused = suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.SCREEN]
+            if (picker.unavailable != null || screenRefused != null) {
+                // A supplied screen clip that was refused: sharing cannot go on as asked, and the tag says why.
                 Text(
                     localizedString("mobile.call_share_unavailable_here"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_share_unavailable_here"),
+                    modifier = Modifier.testable("txt_call_share_unavailable_here", screenRefused),
                 )
             } else {
                 OutlinedButton(

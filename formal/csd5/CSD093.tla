@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 59524 distinct states with this model; TLC
+   The Python explorer reaches 5848 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,24 +15,16 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_join(s) == [s EXCEPT !.r_join = "pending", !.c_join_kind = "-", !.c_join_phase = "-", !.c_join_code = "-", !.c_join_person = "-", !.c_join_node = "-", !.c_join_session = "-"]
+Ask_join(s) == [s EXCEPT !.r_join = "pending", !.c_join_kind = "-", !.c_join_phase = "-", !.c_join_code = "-", !.c_join_person = "-", !.c_join_node = "-"]
 Set_cancel_line_answered(s) == [s EXCEPT !.l_cancel_line = "answered"]
 Set_cancel_line_none(s) == [s EXCEPT !.l_cancel_line = "none"]
 Set_cancel_line_refused(s) == [s EXCEPT !.l_cancel_line = "refused"]
 Set_cancel_line_unsure(s) == [s EXCEPT !.l_cancel_line = "unsure"]
-Set_collect_result_failed(s) == [s EXCEPT !.l_collect_result = "failed"]
-Set_collect_result_none(s) == [s EXCEPT !.l_collect_result = "none"]
-Set_collect_result_refused(s) == [s EXCEPT !.l_collect_result = "refused"]
-Set_path_existing(s) == [s EXCEPT !.l_path = "existing"]
-Set_path_new(s) == [s EXCEPT !.l_path = "new"]
+Set_paste_tried_true(s) == [s EXCEPT !.l_paste_tried = "true"]
 Set_result_none(s) == [s EXCEPT !.l_result = "none"]
 Set_result_refused(s) == [s EXCEPT !.l_result = "refused"]
 Set_sent_false(s) == [s EXCEPT !.l_sent = "false"]
 Set_sent_true(s) == [s EXCEPT !.l_sent = "true"]
-Set_signed_in_true(s) == [s EXCEPT !.l_signed_in = "true"]
-Set_step_complete(s) == [s EXCEPT !.l_step = "complete"]
-Set_step_last(s) == [s EXCEPT !.l_step = "last"]
-Set_step_you(s) == [s EXCEPT !.l_step = "you"]
 Set_unsure_false(s) == [s EXCEPT !.l_unsure = "false"]
 Set_unsure_true(s) == [s EXCEPT !.l_unsure = "true"]
 Start_send(s) == [s EXCEPT !.w_send = "pending"]
@@ -43,32 +35,28 @@ Match_join(s) == TRUE
 Norm(s) == s
 
 Init == st =
-        [l_path |-> "unset",
-         l_step |-> "you",
-         l_contact |-> "blank",
+        [l_contact |-> "blank",
          l_name |-> "blank",
+         l_paste_tried |-> "false",
          l_sent |-> "false",
          l_unsure |-> "false",
          l_result |-> "none",
          l_cancel_line |-> "none",
-         l_signed_in |-> "false",
-         l_collect_result |-> "none",
          r_join |-> "idle",
          c_join_kind |-> "-",
          c_join_phase |-> "-",
          c_join_code |-> "-",
          c_join_person |-> "-",
          c_join_node |-> "-",
-         c_join_session |-> "-",
          w_send |-> "idle",
          sheet |-> "none"]
 
-Answers_join == {a \in [kind : {"resting", "joined", "refused"}, phase : {"dialling", "waiting", "approved", "joined", "denied", "expired", "failed"}, code : {"false", "true"}, person : {"false", "true"}, node : {"none", "bound", "already_owned", "owned_by_another", "refused"}, session : {"none", "waiting", "collected", "unavailable"}] : ((a.kind = "joined") \/ ((((a.phase = "dialling") /\ (~(a.code = "true"))) /\ (~(a.person = "true"))) /\ (a.node = "none"))) /\ ((a.phase # "dialling") \/ (~(a.code = "true"))) /\ ((a.kind # "joined") \/ (a.person = "true")) /\ ((a.node = "none") \/ ((a.kind = "joined") /\ (a.phase \in {"joined", "failed"}))) /\ ((a.phase # "joined") \/ (a.node # "none")) /\ ((a.session = "none") \/ ((a.kind = "joined") /\ (a.phase = "joined"))) /\ ((((a.session # "waiting") /\ (a.session # "collected")) \/ (a.node = "bound")) \/ (a.node = "already_owned")) /\ ((a.session # "unavailable") \/ (a.node # "none"))}
+Answers_join == {a \in [kind : {"resting", "joined", "refused"}, phase : {"dialling", "waiting", "approved", "joined", "denied", "expired", "failed"}, code : {"false", "true"}, person : {"false", "true"}, node : {"none", "bound", "already_owned", "owned_by_another", "refused"}] : ((a.kind = "joined") \/ ((((a.phase = "dialling") /\ (~(a.code = "true"))) /\ (~(a.person = "true"))) /\ (a.node = "none"))) /\ ((a.phase # "dialling") \/ (~(a.code = "true"))) /\ ((a.kind # "joined") \/ (a.person = "true")) /\ ((a.node = "none") \/ ((a.kind = "joined") /\ (a.phase \in {"joined", "failed"}))) /\ ((a.phase # "joined") \/ (a.node # "none"))}
 
 Answer_join ==
     /\ st.r_join = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_join = "failed"])
-       \/ \E a \in Answers_join : st' = Norm([st EXCEPT !.r_join = "ok", !.c_join_kind = a.kind, !.c_join_phase = a.phase, !.c_join_code = a.code, !.c_join_person = a.person, !.c_join_node = a.node, !.c_join_session = a.session])
+       \/ \E a \in Answers_join : st' = Norm([st EXCEPT !.r_join = "ok", !.c_join_kind = a.kind, !.c_join_phase = a.phase, !.c_join_code = a.code, !.c_join_person = a.person, !.c_join_node = a.node])
 
 Outcome_send ==
     /\ st.w_send = "pending"
@@ -76,16 +64,16 @@ Outcome_send ==
 
 Edit_name ==
     /\ st.sheet = "none"
-    /\ (st.l_path = "existing")
-    /\ ((st.l_path = "existing") /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))))
+    /\ TRUE
+    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_name /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_name = c]}}
 
 Edit_contact ==
     /\ st.sheet = "none"
-    /\ (st.l_path = "existing")
-    /\ ((st.l_path = "existing") /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))))
+    /\ TRUE
+    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_contact /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_contact = c]}}
@@ -96,65 +84,41 @@ Press_probe ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_join(st)}}
 
-Press_choose_new ==
+Press_paste ==
     /\ st.sheet = "none"
+    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
     /\ TRUE
-    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
-    /\ st' \in {Norm(t) : t \in {Set_path_new(st)}}
-
-Press_choose_existing ==
-    /\ st.sheet = "none"
-    /\ TRUE
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_path_existing(st)}}
+    /\ st' \in {Norm(t) : t \in {Set_paste_tried_true(st)}}
 
 Press_send ==
     /\ st.sheet = "none"
-    /\ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))) /\ (st.r_join # "pending")) /\ ((st.l_result # "none") \/ ((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
+    /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"}))))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_send(Set_cancel_line_none(Set_unsure_false(Set_result_none(st))))}}
 
 Press_new_request ==
     /\ st.sheet = "none"
-    /\ ((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))
+    /\ ((st.l_result = "none") /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_send(Set_cancel_line_none(Set_unsure_false(Set_result_none(st))))}}
 
-Press_next ==
-    /\ st.sheet = "none"
-    /\ ((st.l_path = "existing") /\ (st.l_step = "you"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_step_last(st)}}
-
-Press_to_complete ==
-    /\ st.sheet = "none"
-    /\ (((st.l_path = "existing") /\ (st.l_step = "last")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_step_complete(st)}}
-
-Press_finish_retry ==
-    /\ st.sheet = "none"
-    /\ (((((st.l_path = "existing") /\ (st.l_step = "complete")) /\ (((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none"))) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"dialling", "waiting", "approved"}))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_join(st)}}
-
-Press_back ==
-    /\ st.sheet = "none"
-    /\ ((st.l_path = "existing") /\ (st.l_step = "last"))
-    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
-    /\ st' \in {Norm(t) : t \in {Set_step_you(st)}}
-
-Press_collect ==
-    /\ st.sheet = "none"
-    /\ ((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_session = "waiting")) /\ (~(st.l_signed_in = "true")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_join(Set_collect_result_failed(Set_collect_result_none(st)))} \cup {Set_signed_in_true(Set_collect_result_none(st))} \cup {Set_collect_result_refused(Set_collect_result_none(st))})}
-
 Press_cancel ==
     /\ st.sheet = "none"
-    /\ ((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"dialling", "waiting"})))
-    /\ TRUE
+    /\ ((((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) \/ (((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"dialling", "waiting"})))
+    /\ (st.l_cancel_line # "unsure")
     /\ st' \in {Norm(t) : t \in ({Ask_join(Set_cancel_line_unsure(st))} \cup {Ask_join(Set_cancel_line_answered(Set_sent_false(st)))} \cup {Set_cancel_line_refused(st)})}
+
+Press_next ==
+    /\ st.sheet = "none"
+    /\ ((st.l_contact # "blank") \/ (((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_new_id ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))
+    /\ st' \in {Norm(t) : t \in {st}}
 
 Next ==
     \/ Answer_join
@@ -162,35 +126,30 @@ Next ==
     \/ Edit_name
     \/ Edit_contact
     \/ Press_probe
-    \/ Press_choose_new
-    \/ Press_choose_existing
+    \/ Press_paste
     \/ Press_send
     \/ Press_new_request
-    \/ Press_next
-    \/ Press_to_complete
-    \/ Press_finish_retry
-    \/ Press_back
-    \/ Press_collect
     \/ Press_cancel
+    \/ Press_next
+    \/ Press_new_id
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_join # "idle" => Match_join(st))
 Inv_L12_send_from_send_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_unsure = "true")) /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))))) /\ (st.r_join # "pending")) /\ ((st.l_result # "none") \/ ((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ TRUE) =>
-    /\ ((st.l_path = "existing"))
-    /\ ((st.l_path = "existing"))
+    (st.sheet = "none" /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))))) /\ TRUE) =>
+    /\ (TRUE)
+    /\ (TRUE)
 Inv_L12_send_from_new_request_shown_is_sent ==
-    (st.sheet = "none" /\ ((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ TRUE) =>
-    /\ ((st.l_path = "existing"))
-    /\ ((st.l_path = "existing"))
+    (st.sheet = "none" /\ ((st.l_result = "none") /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ TRUE) =>
+    /\ (TRUE)
+    /\ (TRUE)
 Inv_L3_drawn_only_when_answered ==
-    ((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.w_send = "pending")) => st.w_send = "pending")
-    /\ (((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) => st.r_join = "ok")
-    /\ (((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_code = "true")) /\ (st.c_join_phase = "waiting")) => st.r_join = "ok")
-    /\ (((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_code = "true")) /\ (st.c_join_phase = "waiting")) => st.r_join = "ok")
-    /\ (((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_person = "true")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) => st.r_join = "ok")
-    /\ (((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase = "joined")) /\ (st.c_join_node # "none")) => st.r_join = "ok")
-    /\ ((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) => st.r_join = "ok")
-    /\ (((((((st.l_path = "existing") /\ (st.l_step \in {"last", "complete"})) /\ (st.l_result = "none")) /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase = "joined")) /\ (st.c_join_session = "unavailable")) => st.r_join = "ok")
+    ((st.w_send = "pending") => st.w_send = "pending")
+    /\ (((st.l_result = "none") /\ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) => st.r_join = "ok")
+    /\ (((((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_code = "true")) /\ (st.c_join_phase \in {"waiting", "approved"})) => st.r_join = "ok")
+    /\ (((((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_code = "true")) /\ (st.c_join_phase \in {"waiting", "approved"})) => st.r_join = "ok")
+    /\ ((((st.l_result = "none") /\ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"}))) /\ (st.c_join_person = "true")) => st.r_join = "ok")
+    /\ (((((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase = "joined")) /\ (st.c_join_node \in {"owned_by_another", "refused"})) => st.r_join = "ok")
+    /\ (((st.l_result = "none") /\ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) => st.r_join = "ok")
 ================================================================

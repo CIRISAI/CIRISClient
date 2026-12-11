@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6694 keys in 29 languages.**
+**6448 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5307 |
-| server | 378 |
-| agent | 216 |
-| unclaimed | 793 |
+| client | 5302 |
+| server | 383 |
+| agent | 23 |
+| unclaimed | 740 |
 
 ## Held in the app
 
@@ -30,12 +30,12 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-394 English strings sit under 1084 keys.
+390 English strings sit under 1060 keys.
 
-- **Same in every language:** 95 groups, 202 keys.
+- **Same in every language:** 92 groups, 193 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 285 groups, 851 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 14 groups, 31 keys.
+- **Short, and differ in at least one language:** 281 groups, 830 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 17 groups, 37 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 131 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -51,11 +51,14 @@ Sentences that differ, most languages first:
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| That request didn't come through whole. | 2 | 16 |
 | Waiting for {who} to accept | 2 | 15 |
 | You left the call. | 2 | 14 |
+| Use a different account | 2 | 14 |
 | Who can read it | 2 | 12 |
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
+| Signed in with {provider} | 2 | 9 |
 | The node has not judged its accord holders yet. This is not a re | 2 | 3 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
 
@@ -69,11 +72,10 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | Section | Keys |
 |---|---|
 | `adapters` | 88 |
-| `prompts` | 65 |
 | `operator` | 64 |
 | `commons_surface` | 58 |
+| `setup` | 57 |
 | `admin` | 56 |
-| `setup` | 45 |
 | `drive` | 37 |
 | `mesh_config` | 34 |
 | `network` | 34 |
@@ -86,12 +88,10 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `errors` | 20 |
 | `moderation` | 19 |
 | `membership` | 14 |
-| `agent` | 11 |
-| `add_device` | 10 |
+| `add_device` | 11 |
 | `community` | 10 |
 | `contacts` | 10 |
 | `notes` | 9 |
-| `conscience` | 7 |
 | `custody` | 7 |
 | `mesh` | 7 |
 | `startup` | 6 |
@@ -111,7 +111,24 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh_shape_file_too_large` | 1 |
 | `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
+| `onion_tier_unavailable_floor` | 1 |
+| `onion_tier_unavailable_liveness` | 1 |
+| `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
+| `setup_seat_must_relay` | 1 |
+| `setup_validation_age_required` | 1 |
+| `setup_validation_api_key_required` | 1 |
+| `setup_validation_fedid_label_generic` | 1 |
+| `setup_validation_fedid_label_required` | 1 |
+| `setup_validation_google_required` | 1 |
+| `setup_validation_minor_steward_required` | 1 |
+| `setup_validation_password_length` | 1 |
+| `setup_validation_password_mismatch` | 1 |
+| `setup_validation_password_required` | 1 |
+| `setup_validation_proxy_needs_token` | 1 |
+| `setup_validation_select_provider` | 1 |
 | `setup_validation_trace_consent_required` | 1 |
+| `setup_validation_username_required` | 1 |
+| `setup_validation_username_reserved` | 1 |
 | `write_author_has_no_wrap_target` | 1 |

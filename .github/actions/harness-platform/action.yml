@@ -1,0 +1,102 @@
+name: CIRISClient's harness platform hook
+description: >
+  What a CIRISClient platform leg needs on its runner before the harness builds and brings it up, and that only an
+  Action can do: the hardened apt, the agent checkout and the Chaquopy Python for Android, the simulator app for iOS.
+  The harness's platform job runs this when it exists (.github/workflows/harness.yml, the consumer's setup hook).
+
+# THE HARNESS OWNS THE LEG; THIS OWNS WHAT IS THIS REPO'S. The reusable workflow cannot know that the Android build
+# stages wheels from a CIRISAgent checkout or that the iOS app is built by ./.github/actions/ios-sim-app, and it
+# should not. It runs this hook at a fixed path, after setup-java (the declaration's `java`) and before the build
+# (testing/gate/harness_legs.yaml). It reads HARNESS_SERVER_VERSION / _PYPI / _CANDIDATE, which the harness's
+# `platform declare` exported from the run's ONE resolved server, and exports what the build line and
+# testing/gate/platform_host.py read: CIRIS_AGENT_ROOT and CIRIS_CHAQUOPY_PYTHON (Android), CIRIS_IOS_APP,
+# CIRIS_IOS_UDID and CIRIS_IOS_EMBEDDED (iOS).
+#
+# Every step's reason is the one five-platform-live-qa.yml records beside the same step; they are not repeated in
+# full here, only named.
+
+inputs:
+  platform:
+    description: "linux | windows | macos | android | ios"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Compose Desktop needs a display, and a runner has no X server: xvfb-run. nasm for the Android natives.
+    # Through ./.github/actions/apt, as every apt-get in this repo is (AGENTS.md "CI").
+    - if: inputs.platform == 'linux' || inputs.platform == 'android'
+      uses: ./.github/actions/apt
+      with:
+        packages: xvfb xauth nasm
+
+    # The Android build stages a Python runtime and the §2 wheels from a CIRISAgent checkout; this tree
+    # deliberately does not vendor them (client/VENDORING.md §2).
+    - if: inputs.platform == 'android'
+      uses: actions/checkout@v4
+      with:
+        repository: CIRISAI/CIRISAgent
+        path: .agent
+
+    # CHAQUOPY NEEDS A REAL 3.10, AND THE IMAGE STOPPED HAVING ONE (ubuntu-latest moved to 24.04 and 3.12).
+    - if: inputs.platform == 'android'
+      id: py310
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+
+    # REHYDRATE THE ANDROID WHEELS: copied from the checkout above, staged not carried (VENDORING.md §2). A
+    # silently empty stage fails later as a confusing pip error, so zero is an error here.
+    - if: inputs.platform == 'android'
+      shell: bash
+      env:
+        PY310: ${{ steps.py310.outputs.python-path }}
+      run: |
+        set -euo pipefail
+        echo "CIRIS_AGENT_ROOT=$GITHUB_WORKSPACE/.agent" >> "$GITHUB_ENV"
+        echo "CIRIS_CHAQUOPY_PYTHON=$PY310" >> "$GITHUB_ENV"
+        src=.agent/apps/android/wheels
+        test -d "$src" || { echo "::error::$src is absent: CIRISAgent's layout moved, and androidApp cannot build without the §2 wheels"; exit 1; }
+        mkdir -p client/androidApp/wheels
+        cp "$src"/*.whl client/androidApp/wheels/
+        count=$(find client/androidApp/wheels -maxdepth 1 -name '*.whl' | wc -l | tr -d ' ')
+        test "$count" -gt 0 || { echo "::error::staged no wheels"; exit 1; }
+        echo "staged $count wheel(s) from $src"
+
+    # A CANDIDATE SERVER IS ON NO INDEX: a `test-X.Y.Z-<8 hex>` prerelease's Android wheels are its release assets.
+    - if: inputs.platform == 'android' && env.HARNESS_SERVER_CANDIDATE == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        gh release download "$HARNESS_SERVER_VERSION" -R CIRISAI/CIRISServer \
+          -p "ciris_server-${HARNESS_SERVER_PYPI}-*android_24_*.whl" -D client/androidApp/wheels --clobber
+        count=$(find client/androidApp/wheels -maxdepth 1 -name "ciris_server-${HARNESS_SERVER_PYPI}-*android_24_*.whl" | wc -l | tr -d ' ')
+        test "$count" -gt 0 || { echo "::error::$HARNESS_SERVER_VERSION carries no Android wheel for ciris-server $HARNESS_SERVER_PYPI"; exit 1; }
+
+    # THE iOS APP, BUILT THE ONE WAY: the agent's substrate, the simulator natives, the XCFramework and the app,
+    # the embedded runtime's ports freed, an iPhone booted. The node-only leg embeds the agent's default branch.
+    - if: inputs.platform == 'ios'
+      id: ios
+      uses: ./.github/actions/ios-sim-app
+      with:
+        agent-ref: ""
+        run-server-version: ${{ env.HARNESS_SERVER_VERSION }}
+
+    - if: inputs.platform == 'ios'
+      shell: bash
+      env:
+        APP: ${{ steps.ios.outputs.app }}
+        UDID: ${{ steps.ios.outputs.udid }}
+        EMBEDDED: ${{ steps.ios.outputs.embedded }}
+      run: |
+        set -euo pipefail
+        test -n "$APP" || { echo "::error::ios-sim-app built no app"; exit 1; }
+        case "$APP" in /*) ;; *) APP="$GITHUB_WORKSPACE/$APP" ;; esac
+        {
+          echo "CIRIS_IOS_APP=$APP"
+          echo "CIRIS_IOS_UDID=$UDID"
+          echo "CIRIS_IOS_EMBEDDED=$EMBEDDED"
+        } >> "$GITHUB_ENV"
+        echo "ios: $APP on $UDID (embedded node $EMBEDDED, the run's server ${HARNESS_SERVER_VERSION})"

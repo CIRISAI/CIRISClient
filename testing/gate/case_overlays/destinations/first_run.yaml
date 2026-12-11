@@ -1,0 +1,307 @@
+# DESTINATIONS for first run: the named ends a run of the first-run cards can be dialled TO, and what the node must
+# hold after each. "Destination" is the CSD/6 word (CIRISAI/CIRISConstitution#274, "named exits and a drivable target").
+#
+# An overlay, as `../README.md` says: members a card would have to say, kept outside the gate until the standard takes
+# them. `check_csd5.py` never reads this file. `testing/gate/card_plan.py` reads it, and
+# `python3 -m testing.gate.first_run destinations` checks it against the cards: every destination is reachable, no two
+# hold in one reachable state, and every reachable end is a destination or is listed under `other_ends` with the
+# reason it is not one.
+#
+# Guards are the cards' own grammar (`check_csd5.parse_guard`) over the named card's inputs and defs. Nothing here
+# changes a card. An answer sequence (`claim: [failed, done]`) is the node's answers to that member in order; an item
+# that is a mapping is an answer that carries those values (`{kind: resting}`); every listed answer must happen.
+
+journey: first_run
+
+# The members CSD/5 has no word for yet, per card.
+cards:
+  CSD-083:
+    # The state in which the wizard hands its answers to Review and apply (`hands_off:`, the card's `terminal:`).
+    hands_off_when: "step = review"
+    # A card drawn INSIDE this one, and the state it is drawn in: step 1 on the add-a-device path draws CSD-093's
+    # section in place of the form. A run drives the section there and the wizard goes on where it was. Not a
+    # hand-off (that is the wizard's end); the section's `next` and `new_id` are this card's `you_next` and `you_new_id`.
+    embeds:
+      CSD-093: "step = you and path = existing"
+    # The reads the wizard makes as a step opens, and the form chosen for the person where there is no provider sign-in
+    # (the card: "Not controls").
+    auto: [open_signin, open_options, open_disclosure, open_adapters, use_local]
+    # Acts that are a slot of a part and derive no tag of their own: the bar's Next and Back (StepFlow,
+    # `step_<surface>_<step>__next.<step>`). Next is two or more acts on the card (it moves on, or it marks what is missing).
+    drawn_by:
+      you_next: step_setup_you__next.you
+      you_next_steward: step_setup_you__next.you
+      you_next_signin: step_setup_you__next.you
+      you_next_other: step_setup_you__next.you
+      you_next_contact: step_setup_you__next.you
+      secure_next: step_setup_secure__next.secure
+      secure_back: step_setup_secure__back.secure
+      private_next: step_setup_private__next.private
+      private_next_review: step_setup_private__next.private
+      private_back: step_setup_private__back.private
+      agent_next: step_setup_agent__next.agent
+      agent_next_missing: step_setup_agent__next.agent
+      agent_back: step_setup_agent__back.agent
+  CSD-147:
+    # Acts the card models as Actions that the app performs BY ITSELF (the card: "the app does each item by itself, in
+    # order. Not controls"). A run never presses one; it waits for what it does, and the person waits too.
+    auto: [run_identity, run_claim, skip_claim, run_join, run_session, skip_answers, run_age, run_visibility, run_privacy,
+           run_scoring, run_traces, skip_traces, run_agent, run_anchor, drop_anchor, auto_open]
+    # Members answered by the agent's port, not the node's; the case proxy in front of the node cannot arm them.
+    agent_host: [complete, setup_seen, completion, deferrals_seen, anchor]
+    # Apply, Back and Open are the bar's Next and Back; Change and Try again are an ItemRow's `act` slot.
+    drawn_by:
+      review_apply: step_setup_review__next.review
+      review_back: step_setup_review__back.review
+      review_open: step_setup_review__next.review
+      review_change: "row_setup_review_answer__act.<answer>"
+      retry_identity: row_setup_apply__act.identity
+      retry_claim: row_setup_apply__act.claim
+      retry_join: row_setup_apply__act.join
+      retry_session: row_setup_apply__act.owner_session
+      retry_age: row_setup_apply__act.age
+      retry_visibility: row_setup_apply__act.visibility
+      retry_privacy: row_setup_apply__act.privacy
+      retry_scoring: row_setup_apply__act.scoring
+      retry_traces: row_setup_apply__act.traces
+      retry_agent: row_setup_apply__act.agent_setup
+  CSD-093:
+    # "The wizard asks once when it opens ... Not a control".
+    auto: [probe]
+    # The section's two ways out are the wizard's own controls on step 1 (CSD-083 `you_next`, `you_new_id`).
+    drawn_by:
+      next: step_setup_you__next.you
+      new_id: btn_setup_you_new_id
+  CSD-094:
+    # "The card's own 3 s read ... it is not a control": the app polls, and a poll never stands in the person's way.
+    poll: [device_poll]
+  CSD-007:
+    # `refresh` is the pull-to-refresh the person may do; the screen also reads on open. A run waiting for a file
+    # that replicates presses it while it waits.
+    wait_by: [refresh]
+
+# What a 0.6 node answers a read with when the run says nothing else (the carried values the path assumes). Each is
+# read from CIRISServer source at ~/CIRISServer-067; a run on a node that answers otherwise fails at that step and
+# says which answer it assumed.
+node:
+  CSD-083:
+    disclosure: {trace: true}                                 # src/peer.rs consent_disclosure_json: grants replication and analyze
+    # A desktop has no native provider control; `web_hold` is empty on a node older than 0.6.8 and on one with no Google
+    # client (CIRISServer#980 src/auth/oauth.rs signin_state). `observe:` below corrects both from what step 1 draws.
+    signin_read: {offered: false, web_hold: false}
+    edition: {kind: two}                                      # a 0.6 node reports edition 2
+    adapters: {any: true}
+  CSD-093:
+    # src/add_device.rs Progress on a fresh device: `idle` (resting) before anything is sent.
+    join: {kind: resting, phase: dialling, code: false, person: false, node: none}
+  CSD-094:
+    requests: {kind: listed, any: false, open: false, phase: held}
+  CSD-147:
+    owner_probe: {kind: fresh}
+  CSD-007:
+    edition: {two: true}
+    households: {refused: false, picked: false}
+    drive: {refused: false, rows: true, withheld: false, limited: false}
+
+# What the runner LOOKS AT before it plans, because the request cannot know it: whether this node offers this
+# platform's provider (the iOS simulator's embedded node offers Apple; a desktop offers nothing). The first row whose
+# tag is drawn gives the answers the plan starts from. Run 48584932652 planned "not offered" on a simulator that
+# drew the provider's button, and stopped at step 3. A CI run has no provider account, so it takes the local form.
+#
+# The held browser sign-in (CSD-083 `hold_flow`, CIRISServer#980) needs a person in a browser, so a run never presses
+# it on its own: where it is offered the run takes the local form too. A run with a person at the browser is told so
+# with `--answers signin_read.web_hold=true,hold_flow=done`: the plan then presses "Continue with Google"
+# (`btn_setup_you_signin_web`) and waits on the step for the held answer while the person signs in.
+observe:
+  - drawn: btn_setup_you_signin_web
+    says: this node offers a held browser sign-in here (web_hold); a CI run has no Google account, so it uses the local form
+    answers: {signin_read.web_hold: true, signin: local}
+  - drawn: btn_setup_you_signin
+    says: this node offers the platform's provider here; the run uses the local form
+    answers: {signin_read.offered: true, signin: local}
+  - drawn: input_setup_you_name
+    says: no provider is offered here; the local form is already drawn
+    answers: {}
+
+# What the case proxy answers for a non-default outcome. A refusal is a status with the member the card keys it on;
+# a read's carried valuation needs a body, and one with no body here cannot be armed (the planner says so).
+wire:
+  refused:
+    default: {status: 409, keyed_on: reason_id, id: case_proxy.refused}
+    CSD-147:
+      complete: {status: 409, keyed_on: error, id: case_proxy.refused}
+  reads:
+    CSD-147:
+      # GET /v1/setup/owned-nodes (src/auth/bootstrap.rs OwnedNodesResponse {owner, nodes}); too_old is a bare 404.
+      owner_probe:
+        - {carries: {kind: fresh}, status: 200, body: {owner: null, nodes: []}}
+        - {carries: {kind: owned}, status: 200, body: {owner: case-proxy-owner, nodes: [{key_id: case-proxy-node, is_self: true}]}}
+        - {carries: {kind: too_old}, status: 404}
+    CSD-083:
+      disclosure:                                             # wrapped in {"data": ...} (src/auth/bootstrap.rs)
+        - {carries: {trace: true}, pass: true}
+        - {carries: {trace: false}, status: 200, body: {data: {grants: []}}}
+    CSD-093:
+      # GET /v1/setup/add-device, Progress (src/add_device.rs `status`): the pairing code shown, the person named.
+      join:
+        - {carries: {kind: joined, phase: waiting, code: true, person: true, node: none}, status: 200,
+           body: {state: waiting_for_owner, digits: ["482", "913"], words: [harbor, lantern, quartz], person: case-proxy-person}}
+
+destinations:
+  new_id:
+    says: "a new CIRIS ID: this device's node has an owner, the person who ran the wizard, 18 or over, and no assistant runs"
+    from: {CSD-083: [{mode: node}, {mode: agent}]}
+    answers: {age: adult}
+    ends: "path = new and claim_result = done and not unclaimed_finish and (mode = node or (want = no and agent_result = done))"
+    holds: &owned
+      - {read: GET /v1/setup/status, pick: data.setup_required, is: false, says: "the node is no longer first-run"}
+      - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
+      - {read: GET /v1/setup/owned-nodes, pick: "nodes[is_self].announced", when: "visibility_result = done or visibility = only_added",
+         is: {local: visibility, map: {visible: true, only_added: false}}, says: "visible to the network as the person chose"}
+      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
+         known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
+      - {read: GET /v1/self/consent/capacity-analysis, auth: owner, pick: stance, is: granted, when: "scoring_result = done",
+         says: "Be scored was granted"}
+      - {read: GET /v1/config/traces.capture, auth: owner, pick: value, is: true, when: "traces_result = done",
+         says: "traces are captured on this node"}
+    unreadable: &owned_unreadable
+      - "the privacy options POST /v1/setup/options sends: GET /v1/setup/options serves the node's defaults and facts
+         (src/setup_options.rs options_json), not the choices it keeps in setup_options.json, so nothing reads them back"
+      - "the announce on a refusal or no answer: owned-nodes `announced` is checked only when the card says it landed"
+      - "traces on the node client (mode node): Apply sends no capture write there (the item is skipped)"
+  new_id_with_agent:
+    says: "a new CIRIS ID with the assistant on this device set up"
+    from: {CSD-083: [{mode: agent}]}
+    answers: {age: adult, want: "yes"}
+    ends: "path = new and claim_result = done and not unclaimed_finish and want = yes and agent_result = done"
+    holds:
+      - {read: GET /v1/setup/status, pick: data.setup_required, is: false, says: "the node is no longer first-run"}
+      - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
+      - {read: GET /v1/setup/owned-nodes, pick: "nodes[is_self].announced", when: "visibility_result = done or visibility = only_added",
+         is: {local: visibility, map: {visible: true, only_added: false}}, says: "visible to the network as the person chose"}
+      - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
+         known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
+      - {read: GET /v1/setup/status, host: agent, pick: data.setup_required, is: false, says: "the agent is set up"}
+    unreadable: *owned_unreadable
+  add_device:
+    says: "this device joined a CIRIS ID the person already has (approved on a device of theirs), its node is theirs,
+           and the wizard finished signed in as them"
+    # The wizard (CSD-083) on the add-a-device path: step 1 draws the section (CSD-093), where the request is sent
+    # and the code shown; then Next through the steps to Review, and Apply's join item finds the seat (CSD-147).
+    from: {CSD-083: [{mode: node}, {mode: agent}]}
+    answers: {path: existing}
+    # The section, driven where step 1 draws it, to the request sent and the code shown. Alone (no approving
+    # device), the node's answers are assumed; in a dial the approving device answers for real (the `add_device`
+    # conversation below), and confirms before this device goes on.
+    section:
+      card: CSD-093
+      until: "sent and joined and join.code and join.phase = waiting"
+      answers:
+        send: [done]
+        join: [{kind: resting}, {kind: joined, phase: waiting, code: true, person: true}]
+    ends: "path = existing and claim_result = done and session_result = done and (mode = node or agent_result = done)"
+    takes_text: [contact, name]
+    holds:
+      - {read: GET /v1/setup/add-device, pick: state, is: seated, says: "the join seated"}
+      - {read: GET /v1/setup/add-device, pick: node_owner, in: [bound, already_owned], says: "this device's node is the person's"}
+      - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
+    unreadable:
+      - "that the session pickup signed this device in: the node keeps no read of a collected session but `session` on the progress"
+  minor_waiting:
+    says: "under 18: nothing is claimed and a steward was asked for"
+    # From both builds now: the wizard hands a minor's answers to Review and apply like anyone's (the runner found the
+    # with-AI pass never did, CSD-082, retired).
+    from: {CSD-083: [{mode: node}, {mode: agent}]}
+    answers: {age: minor, steward: requested}
+    ends: "claim_result = skipped and steward = requested"
+    holds: &unclaimed
+      - {read: GET /v1/setup/status, pick: data.setup_required, is: true, says: "the node is still first-run (nothing was claimed)"}
+      - {read: GET /v1/setup/owned-nodes, pick: owner, is: null, says: "the node names no owner"}
+    unreadable:
+      - "the steward request: on a 0.6 node POST /v1/auth/device/delegate is pending (CIRISServer), and no route reads a pending request back"
+      - "the age answer: GET /v1/self/age needs an owner session, and there is no owner"
+  not_claimed:
+    says: "the CIRIS ID or the claim did not land (refused, or no answer and no owner found) and the person finished without it"
+    from: {CSD-083: [{mode: node}, {mode: agent}]}
+    answers: {age: adult, claim: [refused]}
+    ends: "path = new and unclaimed_finish and claim_result != done and not owned"
+    holds: *unclaimed
+    unreadable:
+      - "why the claim failed: the reason is the client's line; the node keeps no record of a refused claim"
+
+# Reachable ends that are none of the destinations, each with why it is not one. An end the check finds that no
+# destination and no entry here names FAILS the check (the ratchet): name it, or say here why it is not one.
+other_ends:
+  back_to_the_wizard:
+    card: CSD-147
+    ends: "not started"
+    why: "Back or Change on Review returns to the wizard's step (CSD-083); nothing was sent, and the person goes on from there"
+  owned_by_another:
+    card: CSD-147
+    ends: "owned"
+    why: "the node already had an owner (the owner read found one): the run signs in as that owner, which is the
+          sign-in card's door (CSD-081), not a first run that made one"
+  owned_agent_not_set_up:
+    card: CSD-147
+    ends: "path = new and claim_result = done and not unclaimed_finish and mode = agent and agent_result in [refused, failed]"
+    why: "the node is claimed and the agent's setup was refused or got no answer: owned, but the agent is not set up;
+          Open leaves once every item has settled"
+  claimed_after_finishing_without:
+    card: CSD-147
+    ends: "path = new and unclaimed_finish and claim_result = done"
+    why: "the person chose to finish without the claim, then pressed Try again on the claim's line and it landed: the
+          node is theirs, but the items that needed the claim had already left the list, so no owner session was taken
+          and none of the held answers was sent; the person signs in from Login (CSD-081)"
+  minor_unavailable:
+    card: CSD-147
+    ends: "claim_result = skipped and steward = unavailable"
+    why: "under 18 on a node that cannot take a steward request yet (0.6: pending): nothing is claimed and nothing is
+          waited for"
+  joined_not_finished:
+    card: CSD-147
+    ends: "path = existing and started and not (claim_result = done and session_result = done and (mode = node or agent_result = done))"
+    why: "the add-a-device path where the join did not seat (refused, failed, or a request that ended: Try again on
+          the join's line sends a new one), or it seated and no owner session came of it (the node is not the
+          person's, or the pickup was refused or lost: the person signs in with their key), or the agent's setup
+          did not land"
+
+# Two-device conversations: one destination reached by two running apps, each on its own card, in phases. A phase
+# drives one role until its guard holds; `take` reads a value one device DRAWS (by the instance's tags, from the
+# screen) and types it into the other's Field; `agree` reads one instance on each device and fails unless both
+# draw the same text. Everything else comes from the two cards.
+conversations:
+  add_device:
+    destination: add_device
+    roles:
+      approver: {card: CSD-094, needs: owned}         # a device of the ID, signed in, on its IdentityManagement screen
+      # a device on its first run, taken to the destination: the wizard (CSD-083), its step-1 section (CSD-093), Apply (CSD-147)
+      joiner:   {destination: add_device, fresh: true}
+    phases:
+      - role: approver
+        until: "code and listed and requests.open"
+        answers: {open_window: [done], requests: [{open: false}, {open: true}]}
+      # The joiner's run as far as its section's end: step 1, the code typed, Send, the digits and words drawn.
+      - role: joiner
+        take: {contact: {from: approver, instance: device_contact_code}}
+        until: section
+        answers: {send: [done], join: [{kind: resting}, {kind: joined, phase: waiting, code: true, person: true}]}
+      - agree: [{approver: device_match, joiner: match}]
+        says: "both screens show the same number and words"
+      - role: approver
+        until: "result = confirmed"
+        answers: {requests: [{open: true, any: true, phase: held}, {open: true, any: true, phase: confirmed}], approve: [done]}
+      # The rest of the joiner's run: Next through the wizard, Review, Apply; the join item finds the seat.
+      - role: joiner
+        until: end
+
+# Assertions a dial can make across devices, each driven from a card the same way.
+assertions:
+  file_replicates:
+    says: "a file added on one device in the Just-me circle is listed on each other device, with nobody touching them"
+    card: CSD-007
+    context: {circle: self}
+    # The source reads its list twice: empty when Files opens on a new ID, then listing the new file once the add
+    # is done (the screen re-reads after an add, FilesViewModel.addStream; CSD-007's add asks the drive on done).
+    on_source: {until: "add = done and add_result = none and has_rows", answers: {drive: [{rows: false}, {rows: true}], add: [done]}}
+    on_each: {until: "has_rows", answers: {drive: [{rows: true}]}, wait_seconds: 600}
+    agree_key: file_row                                # the row's key (its attestation id) is the same on every device

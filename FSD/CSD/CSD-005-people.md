@@ -85,7 +85,7 @@ fields:
     use: display-only
     type: "enum[trusted,untrusted,blocked,unknown]"
     example: "trusted"
-    renders: "a chip on the row naming this node's stance on the contact's KEY: Key accepted / Key not accepted / Blocked / Key not decided — never 'trusted', because a contact is not a trust edge (CC, 2026-11-27); tagged per row (PeopleTags.rowTrust) so the state is readable without opening the receipt"
+    renders: "a chip on the row naming this node's stance on the contact's KEY: Key accepted / Key not accepted / Blocked / Key not decided — never 'trusted', because a contact is not a trust edge (CC, 2026-11-27); tagged per row (PeopleTags.rowTrust) so the state is readable without opening the receipt. Drawn ONLY when the node's row carries a `trust` member (`contacts.trust_sent`, §2.1). A 0.6 row has none (CIRISServer v0.6.7 `src/contacts_chat.rs` `list_contacts`), and an absent member is no chip, never 'Key not decided': that would be a stance nobody took (CIRISClient#372)"
     tag: "contacts_row_trust_*"
   - ceg: x_private:contact_input
     use: emit
@@ -315,11 +315,19 @@ reads:
       keys_missing: {type: bool, facet: data}
       held:         {type: bool, facet: data}
       flagged:      {type: bool, facet: data}
+      # The row carries a `trust` member: the node's stance on the contact's key. A 0.5
+      # row (LocalPeerState) carries one. A 0.6 row does not: CIRISServer v0.6.7
+      # src/contacts_chat.rs `list_contacts` builds each row from display_name, alias,
+      # given_name, mutual, key_id, fed_id, node, identity, kind, dial_hints,
+      # recorded_at, contact and, when known, chat_community_id and chat_started, and no
+      # `trust`. Absent is not "undecided" (CIRISClient#372): no chip is drawn.
+      trust_sent:   {type: bool, facet: data}
     where:
       - "not contacts.refused or not contacts.rows"
       - "contacts.rows or not contacts.keys_missing"
       - "contacts.rows or not contacts.flagged"
       - "not contacts.refused or not contacts.held"
+      - "contacts.rows or not contacts.trust_sent"
   # GET /v1/self/invites, pair-room rows only (src/membership_invites.rs::inbox, 0.5.218; served
   # on 0.6 with the same route, §3.1).
   invites:
@@ -372,7 +380,9 @@ longer project. A 0.6 row always carries `kind`, so it never has the flag, and t
 code draws the flag from the row alone (`Contact.projectionMissing`), never from the
 edition. The model therefore reads no edition: nothing the screen draws is chosen by
 it except the wording named in §3.1, which the model does not branch on. `flagged` is
-an over-approximation on 0.6, whose rows carry no reach, stale or grant.
+an over-approximation on 0.6, whose rows carry no reach, stale or grant. `trust_sent`
+is read off the row the same way, never off the edition: the trust chip is drawn when
+the row carries a `trust` member and not otherwise, and a 0.6 row never carries one.
 
 ```yaml csd:view
 kotlin:
@@ -415,7 +425,8 @@ instances:
   # Pressing the row does what its chip does: Open chat, or the accept sheet while an
   # invitation waits (`contactPress`); a device's row has nothing to press.
   - {id: contact, primitive: ItemRow, per: contact, present: has_rows, was: "contacts_row_$keyId"}
-  - {id: trust, primitive: Chip, of: contacts, per: contact, present: has_rows, was: "contacts_row_trust_$keyId"}
+  # Only a stance the node sent: a 0.6 row has no `trust` member, and no chip is drawn for it.
+  - {id: trust, primitive: Chip, of: contacts, per: contact, present: "has_rows and contacts.trust_sent", was: "contacts_row_trust_$keyId"}
   - {id: reach, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_reach_$keyId"}
   - {id: stale, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_stale_$keyId"}
   - {id: not_covered, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_chat_ineligible_$keyId"}
@@ -597,7 +608,7 @@ requests 503 (observed 2026-12-02). Anything the client does not do is a code ga
 | add by a user's contact code (V4, kind `user`) | the same route; one record per node the code embeds, all under the person's identity (`kind: user`) |
 | add by a bare fed-ID | **0.6: pending (CIRISServer).** Today the route answers 404 `contacts.unknown_fed_id` ("We can't find them yet. Ask them for their contact code and paste that instead") for every input that is not a V4 code, before any lookup: 0.6 takes no bare federation ID at all, known to this node or not. Resolving a fed-ID waits on persist 62.0.3 and the edge roll (#921, the introduction), the server owner's word, not in the source. A 404 with this body is a refusal, never "not served". Until then the screen offers the contact code and the node code |
 | every refusal the add can answer | 400 `contacts.malformed_body` (empty input, or a body that is not `{"key_id": …}`, with a different detail; the bundle shows the operator sentence "key_id must be a non-empty federation key id"), 400 `contacts.code_without_pqc_commitment` (a pre-V4 code), 404 `contacts.unknown_fed_id`, 400 `contacts.malformed_code`, 400 `contacts.self_contact` (also when the code names this node among its nodes), 400 `contacts.unresolvable` (a code of an agent, a family or a community), 400 `contacts.code_names_no_node`, 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable` (nothing changed); and, before any of these, 401 `auth.owner_gate.missing_bearer` / `invalid_session`, 403 `auth.owner_gate.not_owner`, 503 `auth.owner_gate.store_unavailable`. All have English in the bundle |
-| the list, `GET /v1/contacts` | `{contacts: [{key_id, node, identity, kind, dial_hints, recorded_at, contact}], total}`, with no pubkeys, no `grant`, no `reach`, no `stale`, no `mutual`. **One row per node a code named**: `key_id` is the person's `identity` when the row has one, else the node, so a person added by a code that names two nodes is two rows with the same `key_id`. The client shows one row per person: records with one `key_id` are folded (`mergeContactsByKey`), keeping every node (`contacts_nodes`). A 0.6 row without keys is an ordinary row, never "can no longer resolve". The client folds the rows by `key_id` into one person row that keeps every node. It reads a row so: `Contact.projectionMissing` is true only for a row with no `kind` and no Ed25519 key, and every 0.6 row carries `kind` (`Contact.kt`). 503 `contacts.store_unavailable` when the directory cannot be read; 403 `contacts.delegation_denied`, and the four `auth.owner_gate.*` before them |
+| the list, `GET /v1/contacts` | `{contacts: [{key_id, node, identity, kind, dial_hints, recorded_at, contact}], total}`, with no pubkeys, no `grant`, no `reach`, no `stale`, no `mutual`, and no `trust` (still none at v0.6.7, `list_contacts`: a row with no `trust` draws no trust chip, §2.1). **One row per node a code named**: `key_id` is the person's `identity` when the row has one, else the node, so a person added by a code that names two nodes is two rows with the same `key_id`. The client shows one row per person: records with one `key_id` are folded (`mergeContactsByKey`), keeping every node (`contacts_nodes`). A 0.6 row without keys is an ordinary row, never "can no longer resolve". The client folds the rows by `key_id` into one person row that keeps every node. It reads a row so: `Contact.projectionMissing` is true only for a row with no `kind` and no Ed25519 key, and every 0.6 row carries `kind` (`Contact.kt`). 503 `contacts.store_unavailable` when the directory cannot be read; 403 `contacts.delegation_denied`, and the four `auth.owner_gate.*` before them |
 | remove a contact, `DELETE /v1/contacts/{key_id}` | removes every dial-hint record whose node or identity is `key_id` (a person's identity removes each of their nodes). Answers 200 `{key_id, removed: [node, …]}`; there is no `withdrawn` and no `remaining_grants`. Signs nothing and withdraws no consent: a contact on 0.6 is a local directory entry. 404 `contacts.no_contact_record` ("They aren't one of your contacts on this node"), the four `auth.owner_gate.*`, 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable`. One step, no confirm (CC's ruling) |
 | contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error. The client reads it so: a 503 whose reason or detail contains `awaits_persist` is `ContactRequestsRead.NotOnThisNode` (`ContactRequestsViewModel.load`) |
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`; it can embed only this node on 0.6. This is the only route that answers a person's code (CIRISServer, 2026-12-05). The `contact_code`, `contact_qr_payload` and `contact_code_unavailable` members of the node-code answer (`GET /v1/federation/node-code`; V4, CIRISServer 844c0a74) name a NODE, for adding a device and for claiming, never for "add me": pasted into People's add they answer `kind: node`. The candidate answered 404 on `GET /v1/self/node-code` (observed 2026-12-04) and 200 on `GET /v1/federation/node-code` (the 0.5 node code) |
@@ -687,13 +698,18 @@ bare federation ID 404 `contacts.unknown_fed_id`.
 Scan instead of paste: `btn_scan_contact_code` fills `input_contacts_add_key`
 and does not submit; `btn_contacts_add_submit` is still the act.
 
-Every row carries the node's stance on that contact's key as a chip. It never says
-"trusted": a contact is not a trust edge, and "trust" on a person's row means a row in
-their trust set (CC, 2026-11-27).
+A row carries the node's stance on that contact's key as a chip only when the node sent
+one (`trust` on the row; `contacts.trust_sent` in §2.1). It never says "trusted": a
+contact is not a trust edge, and "trust" on a person's row means a row in their trust set
+(CC, 2026-11-27). A 0.6 row has no `trust` member (CIRISServer v0.6.7
+`src/contacts_chat.rs` `list_contacts`), so on a 0.6 node the row and its hamburger are
+there and the chip is not: an absent stance is never drawn as "Key not decided"
+(CIRISClient#372).
 
 ```yaml
 expect:
-  count: {of: "contacts_row_trust_*", min: 1}
+  visible: ["contacts_row_<keyId>", "btn_receipt_<keyId>"]
+  absent: ["contacts_row_trust_<keyId>"]
 ```
 
 Search for a string no contact matches → `contacts_empty`; clear it → the list
@@ -714,9 +730,11 @@ five-platform gate leans on; no tag it drives has changed.
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses on `contacts` and `invites` are read from the 0.5 server source §3 cites.
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
-0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks 175,212
-states of §2.1 (past the 150,000 aim, under the 300,000 bound: the held codes, the row lines and the
-scanner read each multiply the contacts answer) and the thirteen laws hold in each. TLC has not run on the regenerated
+0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every
+state of §2.1 and prints how many (over the 300,000 one part may have and under the 3,000,000 ceiling
+for a card explored whole: the held codes, the row lines, the scanner read and whether a row carries
+a trust state each multiply the contacts answer; `--parts CSD-005` would split off only the back
+action, so the card is explored whole) and the thirteen laws hold in each. TLC has not run on the regenerated
 `formal/csd5/CSD005.tla` yet: that is CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 

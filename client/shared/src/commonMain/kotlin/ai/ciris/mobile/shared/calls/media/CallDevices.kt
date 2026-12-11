@@ -21,11 +21,31 @@ expect fun platformCallMediaDevices(): CallMediaDevices
  * camera and mostly no microphone, so test mode sends a 440 Hz tone and a moving
  * test pattern, the same on every platform. Playback stays the real speaker, so
  * on Linux it goes to the runner's virtual device.
+ *
+ * Where the runner supplied its own clip or recording ([SuppliedMedia]), that is
+ * sent instead, through the same pipeline. A supplied file that cannot be read is
+ * refused, and this device then has no camera or microphone (the call says so),
+ * never the pattern or the tone in its place.
  */
-class TestModeDevices(private val real: CallMediaDevices, private val scope: kotlinx.coroutines.CoroutineScope) : CallMediaDevices {
-    override suspend fun microphone(): AudioSource = ToneSource(scope)
+class TestModeDevices(
+    private val real: CallMediaDevices,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val supplied: SuppliedMedia = SuppliedMedia.shared,
+) : CallMediaDevices {
+    override suspend fun microphone(): AudioSource? = when (val s = supplied.microphone(scope)) {
+        Supply.None -> ToneSource(scope)
+        is Supply.Ready -> s.source
+        is Supply.Refused -> null
+    }
+
     override fun speaker(): AudioSink? = real.speaker()
-    override suspend fun camera(): VideoSource = TestPatternSource(scope)
+
+    override suspend fun camera(): VideoSource? =
+        when (val s = supplied.video(SuppliedKind.CAMERA, scope, SuppliedMedia.CAMERA_MAX_W, SuppliedMedia.CAMERA_MAX_H)) {
+            Supply.None -> TestPatternSource(scope)
+            is Supply.Ready -> s.source
+            is Supply.Refused -> null
+        }
 }
 
 /**

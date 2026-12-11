@@ -46,6 +46,7 @@ import argparse
 import asyncio
 import re
 import json
+import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -332,14 +333,49 @@ def summary(outcomes: Sequence[FlowOutcome]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n) or "no flows"
 
 
-def sign_in(drv, username: str, password: str, llm: Any = None) -> str:
+def first_run_mode() -> str:
+    """Which first run this process makes: `script` only when CIRIS_FIRST_RUN=script, otherwise `card` (the
+    default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone).
+    The five-platform workflow's `first_run` input sets it for every leg and each leg's report records it."""
+    return "script" if os.environ.get("CIRIS_FIRST_RUN") == "script" else "card"
+
+
+def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optional[Path] = None) -> str:
     """Reuse the session if the client has one; make one if it does not.
-    `llm` (session_fixture.LlmChoice) makes it the with-AI wizard."""
+    `llm` (session_fixture.LlmChoice) makes it the with-AI wizard. `artifacts` is where the card run, when it is
+    the one, leaves its own record (first_run.OUT_JSON / OUT_TEXT), next to the flow reports."""
     from testing.gate import session_fixture  # noqa: PLC0415
 
     screen = drv.screen()
     if screen not in SIGNED_OUT:
         return screen
+    if first_run_mode() == "card":
+        # The card-driven first run (testing/gate/first_run.py): the wizard and the completion chain driven from
+        # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition, in place of
+        # session_fixture.run_setup and setup_outcomes. Raises SessionUnavailable like the fixture.
+        try:
+            from testing.gate import first_run  # noqa: PLC0415
+        except Exception as e:  # noqa: BLE001 — a runner that cannot load is a leg with a reason, not a traceback
+            raise session_fixture.SessionUnavailable(
+                f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None
+        first_run.establish(drv, username, password, llm=llm, out_dir=artifacts)
+        # THE LAST STEP IS A PRESS, NOT A LANDING. The card run ends on `auto_open` (Apply's Open), which takes a
+        # moment to leave Setup. Run 48617347980 (macOS) read the screen 10 ms after that press, saw Setup, and
+        # fell through to the old Login form, which a Setup screen does not have. Wait for the app to leave
+        # Setup; only a Login screen goes to log_in.
+        end = time.monotonic() + 45.0
+        screen = drv.screen()
+        while screen in SIGNED_OUT and time.monotonic() < end:
+            if screen == "Login":
+                break
+            time.sleep(0.5)
+            screen = drv.screen()
+        if screen not in SIGNED_OUT:
+            return screen
+        if screen != "Login":
+            raise session_fixture.SessionUnavailable(
+                f"first run (card) passed, but the app was still on {screen!r} 45 s after Open")
+        return session_fixture.log_in(drv, username, password)
     session_fixture.run_setup(drv, username, password, llm=llm)
     if llm is not None:
         # CONFIGURED, THE BRAIN IS THE AGENT. Before the wizard ClientMode
@@ -387,7 +423,7 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
     helper = helper or SyncFlowHelper(drv)
     runnable = [s for s in specs if not check_client_floor(s.client_floor, client_version)]
     if runnable and establish_session and drv is not None:
-        landed = sign_in(drv, username, password, llm=llm)
+        landed = sign_in(drv, username, password, llm=llm, artifacts=artifacts)
         print(f"  session: signed in, on {landed!r}")
 
     hops, flow_only = None, frozenset()

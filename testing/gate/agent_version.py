@@ -32,102 +32,33 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
-import subprocess
 import sys
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Optional, Sequence
 
-AGENT_REPO = "CIRISAI/CIRISAgent"
-PYPI_NAME = "ciris-agent"
+# THE DECISION IS THE ENGINE'S (ciris_harness.components, lifted from this file for the reusable workflow). What
+# stays here is the command line this repo's workflow calls, with its output names.
+from ciris_harness import components as comp
+from ciris_harness.components import AgentResolution, ResolveError, server_pin  # noqa: F401
 
-#: A release tag as CIRISAgent writes it (`v2.16.2-stable`), or the PyPI form a
-#: person types (`2.16.2`, `v2.16.2`). Nothing else names an installable build.
-VERSION_RE = re.compile(r"^v?(\d+\.\d+\.\d+)(?:-stable)?$")
-#: The node the agent wheel pins, from its PyPI `requires_dist`.
-SERVER_PIN_RE = re.compile(r"^ciris-server\s*==\s*(\d+\.\d+\.\d+)\s*(?:;.*)?$")
-
-INPUT, LATEST = "input", "latest-release"
-
-
-class ResolveError(Exception):
-    """The run cannot name one installable agent. The workflow must FAIL on it."""
-
-
-@dataclass(frozen=True)
-class AgentResolution:
-    tag: str        # the GitHub release tag, always v2.16.2-stable whichever form was typed
-    pypi: str       # what `pip install ciris-agent==` takes: 2.16.2
-    server: str     # the ciris-server the agent pins and folds in: 0.5.229
-    source: str     # INPUT | LATEST
-
-
-def pypi_version(tag: str) -> str:
-    """`v2.16.2-stable` -> `2.16.2`, or ResolveError for anything that is not one."""
-    m = VERSION_RE.match((tag or "").strip())
-    if not m:
-        raise ResolveError(f"agent version {tag!r} is not a release (want v2.16.2-stable or 2.16.2)")
-    return m.group(1)
-
-
-def server_pin(requires_dist: Sequence[str]) -> str:
-    pins = [m.group(1) for r in requires_dist or () if (m := SERVER_PIN_RE.match(r.strip()))]
-    if len(pins) != 1:
-        raise ResolveError(
-            f"{PYPI_NAME}'s metadata pins ciris-server {len(pins)} times ({pins}); the board "
-            f"cannot name the node the agent folds in")
-    return pins[0]
-
-
-def resolve(*, override: Optional[str], latest: Callable[[], str],
-            pypi_meta: Callable[[str], Optional[dict]]) -> AgentResolution:
-    """Decide the run's agent, raising ResolveError when there is none.
-
-    `latest()` is CIRISAgent's latest release tag — read ONLY without an
-    override. `pypi_meta(version)` is that version's PyPI `info` (None when PyPI
-    has no such release)."""
-    if override and override.strip():
-        tag, source = override.strip(), INPUT
-    else:
-        tag, source = latest().strip(), LATEST
-    version = pypi_version(tag)
-    # ONE SPELLING OF THE TAG. The iOS leg checks CIRISAgent out at `tag`, and
-    # CIRISAgent has no ref named `2.21.0` — run 43438260138 typed the PyPI form
-    # the input's own description offers and the checkout failed three times.
-    tag = f"v{version}-stable"
-    info = pypi_meta(version)
-    if info is None:
-        raise ResolveError(
-            f"{PYPI_NAME}=={version} (from {tag}) is not on PyPI — nothing a leg could install")
-    if str(info.get("version", "")).strip() != version:
-        raise ResolveError(f"PyPI answered {info.get('version')!r} for {PYPI_NAME}=={version}")
-    return AgentResolution(tag, version, server_pin(info.get("requires_dist") or ()), source)
+AGENT_REPO = comp.AGENT_REPO
+PYPI_NAME = comp.AGENT_PYPI
+VERSION_RE = comp.AGENT_VERSION_RE
+SERVER_PIN_RE = comp.SERVER_PIN_RE
+INPUT, LATEST = comp.AGENT_INPUT, comp.AGENT_LATEST
+pypi_version = comp.agent_pypi_version
+resolve = comp.resolve_agent
 
 
 # ── the two reads ───────────────────────────────────────────────────────────
 
 def gh_latest() -> str:
-    p = subprocess.run(["gh", "api", f"repos/{AGENT_REPO}/releases/latest", "--jq", ".tag_name"],
-                       capture_output=True, text=True)
-    if p.returncode != 0:
-        raise ResolveError(f"could not read {AGENT_REPO}'s latest release: {p.stderr.strip()}")
-    return p.stdout.strip()
+    return comp.gh_latest(AGENT_REPO)
 
 
 def pypi_info(version: str) -> Optional[dict]:
-    url = f"https://pypi.org/pypi/{PYPI_NAME}/{version}/json"
-    try:
-        with urllib.request.urlopen(url, timeout=30) as r:
-            return json.loads(r.read().decode("utf-8")).get("info") or {}
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise ResolveError(f"PyPI {url}: HTTP {e.code}") from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ResolveError(f"PyPI {url}: {e}") from e
+    doc = comp.pypi_release(PYPI_NAME, version)
+    return None if doc is None else (doc.get("info") or {})
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

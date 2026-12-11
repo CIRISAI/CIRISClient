@@ -28,6 +28,17 @@ class PickedFileStream(
     companion object {
         /** Enough for every format the sniff knows (`RenderTier`). */
         const val HEAD_BYTES = 4096
+
+        /**
+         * A file already in memory, as the picker would hand it over: its exact
+         * length, its first [HEAD_BYTES] for the sniff, and a fresh stream each
+         * time. For test automation's injected file (CIRISClient#395), which is
+         * capped well below anything a phone cannot hold.
+         */
+        fun ofBytes(name: String, mediaType: String, bytes: ByteArray): PickedFileStream =
+            PickedFileStream(name, mediaType, bytes.size.toLong(), bytes.copyOf(minOf(bytes.size, HEAD_BYTES))) {
+                ByteReadChannel(bytes)
+            }
     }
 }
 

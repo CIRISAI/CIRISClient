@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.auth.SilentSignInResult
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.auth.TokenState
 import ai.ciris.mobile.shared.auth.adoptBillingIdToken
+import ai.ciris.mobile.shared.auth.asSignInLockStore
 import ai.ciris.mobile.shared.auth.collectBrowserSignIn
 import ai.ciris.mobile.shared.auth.newAppNonce
 import ai.ciris.mobile.shared.auth.refreshBillingCredentialFromBrowser
@@ -685,32 +686,112 @@ fun CIRISApp(
     // Track when CIRIS token exchange completes after silent refresh
     var tokenExchangeComplete by remember { mutableStateOf(false) }
 
+    // ─── Sign in once, on a phone (CIRISClient#386, #387, #388) ──────────────
+    // The device setting "Require sign-in every time", and the decisions that
+    // read it, live in auth/SignInLock.kt. Desktop, web and a phone pointed at
+    // a node on another machine read it as fixed ON, which keeps their sign-in
+    // exactly as it was.
+    val signInLock = remember {
+        ai.ciris.mobile.shared.auth.SignInLock(
+            store = secureStorage.asSignInLockStore(),
+            platform = ai.ciris.mobile.shared.platform.getPlatform(),
+            nodeIsLocal = ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeBaseUrl),
+        ).also { ai.ciris.mobile.shared.auth.SignInLock.setShared(it) }
+    }
+    // Keep a live node session from lapsing while the app is used (SessionRenewal),
+    // at the client's base: the server that minted the session renews it.
+    val sessionRenewal = remember {
+        ai.ciris.mobile.shared.auth.SessionRenewal(refresh = { token -> apiClient.refreshSession(token) })
+    }
+    // The sign-in sheet: open with a reason, null when closed. Drawn over the app
+    // (never over Login or the wizard) next to the other global sheets below.
+    var signInSheetReason by remember { mutableStateOf<ai.ciris.mobile.shared.auth.SignInSheetReason?>(null) }
+    var signInSheetBusy by remember { mutableStateOf(false) }
+    var signInSheetStatus by remember { mutableStateOf<String?>(null) }
+    var signInSheetError by remember { mutableStateOf<String?>(null) }
+    // Hold a session: on the client, in this composition, in secure storage, and
+    // for MainActivity's BillingManager — the four places every sign-in path sets.
+    val adoptSession: suspend (String) -> Unit = { token ->
+        apiClient.setAccessToken(token)
+        currentAccessToken = token
+        onTokenUpdated?.invoke(token)
+        secureStorage.saveAccessToken(token)
+            .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${e.message}") }
+    }
+    // Where a launch lands, from auth's one decision (launchRoute).
+    fun launchScreenFor(route: ai.ciris.mobile.shared.auth.LaunchRoute): Screen = when (route) {
+        ai.ciris.mobile.shared.auth.LaunchRoute.LOGIN -> Screen.Login
+        ai.ciris.mobile.shared.auth.LaunchRoute.HOME -> homeTarget()
+        ai.ciris.mobile.shared.auth.LaunchRoute.HOME_WITH_SIGN_IN_SHEET -> {
+            platformLog(TAG, "[INFO][auth] the node ended the session and nothing renewed it — home, with the sign-in sheet")
+            signInSheetReason = ai.ciris.mobile.shared.auth.sheetReasonFor(tokenManager.sessionEndReason.value)
+            homeTarget()
+        }
+    }
+    // A surface says the session ended (Interact's 401s, a banner's "sign in
+    // again"). On a phone: the sheet if TokenManager already concluded so, else
+    // let it conclude — it asks the server first and tries the silent path —
+    // and its flag opens the sheet. Never the bare Login. True when handled.
+    fun sessionEndedOnPhone(): Boolean {
+        if (ai.ciris.mobile.shared.auth.sessionEndedDoor(signInLock.state.value) !=
+            ai.ciris.mobile.shared.auth.SessionEndedDoor.SHEET
+        ) return false
+        if (tokenManager.needsInteractiveLogin.value) {
+            signInSheetReason = ai.ciris.mobile.shared.auth.sheetReasonFor(tokenManager.sessionEndReason.value)
+        } else {
+            tokenManager.on401Error()
+        }
+        return true
+    }
+    // "Require sign-in every time" — the Security row on Settings and My Identity
+    // (CIRISClient#387). Off takes one sign-in: the sheet confirms it.
+    val requireSignInRow: @Composable () -> Unit = {
+        val lockState by signInLock.state.collectAsState()
+        ai.ciris.mobile.shared.ui.components.RequireSignInRow(
+            state = lockState,
+            onChange = { want ->
+                coroutineScope.launch {
+                    if (want) {
+                        signInLock.turnOn()
+                    } else if (signInLock.requestTurnOff() == ai.ciris.mobile.shared.auth.TurnOffAnswer.NEEDS_SIGN_IN) {
+                        signInSheetError = null
+                        signInSheetReason = ai.ciris.mobile.shared.auth.SignInSheetReason.CONFIRM_TURN_OFF
+                    }
+                }
+            },
+        )
+    }
+    // A 401 is believed only when the server that refused it refuses the
+    // session held NOW — asked at the client's own base, where its 401s and
+    // its sessions come from.
+    LaunchedEffect(tokenManager) {
+        tokenManager.setSessionCheck {
+            val held = apiClient.getAccessToken()
+            if (held.isNullOrBlank()) null else apiClient.sessionLiveness(held)
+        }
+    }
+
     // Set up silent sign-in callback
     LaunchedEffect(googleSignInCallback) {
         if (googleSignInCallback != null) {
             tokenManager.setSilentSignInCallback {
+                // A password owner has no provider path: Google's silentSignIn
+                // would answer for whatever account the phone holds, and the
+                // exchange would sign this device in as that account.
+                val method = ai.ciris.mobile.shared.models.SignInMethod.fromStored(
+                    secureStorage.get(ai.ciris.mobile.shared.models.SignInMethod.STORAGE_KEY).getOrNull(),
+                )
+                if (!ai.ciris.mobile.shared.auth.providerSilentPathApplies(method)) {
+                    SilentSignInResult.NeedsInteractiveLogin(4)
+                } else {
                 // This is called from a coroutine, but onSilentSignInRequested uses callbacks
-                // We need to bridge the two
+                // We need to bridge the two. The mapping (including the iOS
+                // host's APPLE_ID_REMOVED, CIRISClient#388) is auth/SessionSignIn.kt.
                 kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
                     googleSignInCallback.onSilentSignInRequested { result ->
-                        val silentResult = when (result) {
-                            is NativeSignInResult.Success -> {
-                                SilentSignInResult.Success(result.idToken, result.email, result.provider)
-                            }
-                            is NativeSignInResult.Error -> {
-                                // Error code 4 = SIGN_IN_REQUIRED
-                                if (result.message.contains("SIGN_IN_REQUIRED") || result.message.startsWith("4:")) {
-                                    SilentSignInResult.NeedsInteractiveLogin(4)
-                                } else {
-                                    SilentSignInResult.Error(result.message)
-                                }
-                            }
-                            NativeSignInResult.Cancelled -> {
-                                SilentSignInResult.NeedsInteractiveLogin(12500)
-                            }
-                        }
-                        continuation.resumeWith(Result.success(silentResult))
+                        continuation.resumeWith(Result.success(ai.ciris.mobile.shared.auth.silentResultFromNative(result)))
                     }
+                }
                 }
             }
 
@@ -816,20 +897,7 @@ fun CIRISApp(
     //
     // `brainPresent` is folded && reachable — is there a brain here to
     // configure — and null still means nobody has asked.
-    val setupHasAgent = brainPresent == true
-    val setupViewModel: SetupViewModel =
-        viewModel(key = "setup-$setupHasAgent") {
-            SetupViewModel(
-                apiClient,
-                setupHasAgent,
-                // "Local communities near you": the answer is kept on this device only and sent nowhere.
-                localCommunityIntentStore = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage),
-            )
-        }
-    // Set HA addon mode if running in Home Assistant addon context
-    if (isHAAddonMode) {
-        setupViewModel.setHAAddonMode(true)
-    }
+    // The first-run wizard's view model is built below, after `capsNow`: it reads the node's edition.
     val interactViewModel: InteractViewModel = viewModel {
         InteractViewModel(apiClient)
     }
@@ -886,9 +954,21 @@ fun CIRISApp(
                 platformLog(TAG, "[WARN][auth] session expired and no silent path — surfacing sign-in on Interact and Billing")
                 interactViewModel.onSessionExpired()
                 billingViewModel.onSessionExpired()
+                // On a phone on its own node: one sheet over the app, never a
+                // bare Login (CIRISClient#386). Elsewhere the banners keep
+                // their door to Login, as before.
+                if (ai.ciris.mobile.shared.auth.sessionEndedDoor(signInLock.state.value) ==
+                    ai.ciris.mobile.shared.auth.SessionEndedDoor.SHEET &&
+                    signInSheetReason != ai.ciris.mobile.shared.auth.SignInSheetReason.CONFIRM_TURN_OFF
+                ) {
+                    signInSheetReason = ai.ciris.mobile.shared.auth.sheetReasonFor(tokenManager.sessionEndReason.value)
+                }
             } else {
                 interactViewModel.onSessionRestored()
                 billingViewModel.onSessionRestored()
+                if (signInSheetReason != ai.ciris.mobile.shared.auth.SignInSheetReason.CONFIRM_TURN_OFF) {
+                    signInSheetReason = null
+                }
             }
         }
     }
@@ -1078,6 +1158,42 @@ fun CIRISApp(
         nodeBaseUrl
     }
 
+    // A phone pointed at a node on another machine keeps sign-in as it was
+    // (CIRISClient#386): the setting reads fixed ON there.
+    LaunchedEffect(effectiveNodeUrl) {
+        signInLock.setNodeIsLocal(ai.ciris.mobile.shared.platform.isLoopbackUrl(effectiveNodeUrl))
+    }
+
+    // BACKGROUND AND BACK (CIRISClient#386, #387). With "Require sign-in every
+    // time" on, more than SignInLock.BACKGROUND_GRACE_MS away shows Login; and
+    // on a phone a live session is renewed on the way back so a day of use never
+    // lets it lapse. Desktop and web: onForeground never answers true.
+    val appLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(appLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> signInLock.onBackground()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    if (signInLock.onForeground() && isSignedInSurface(currentScreen)) {
+                        platformLog(TAG, "[INFO][auth] back after more than five minutes with sign-in every time on — Login")
+                        signInSheetReason = null
+                        currentScreen = Screen.Login
+                    } else if (signInLock.state.value.changeable) {
+                        coroutineScope.launch {
+                            sessionRenewal.renewIfDue(currentAccessToken)?.let { renewed ->
+                                platformLog(TAG, "[INFO][auth] session renewed on return to the foreground")
+                                adoptSession(renewed)
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        appLifecycle.addObserver(observer)
+        onDispose { appLifecycle.removeObserver(observer) }
+    }
+
     // A one-shot probe strands the UI: UNREACHABLE and UNDETERMINED are both
     // transient, the copy tells the operator to try again, and nothing could.
     var capabilityProbeAttempt by remember { mutableStateOf(0) }
@@ -1088,6 +1204,25 @@ fun CIRISApp(
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
+    val setupHasAgent = brainPresent == true
+    val setupViewModel: SetupViewModel =
+        viewModel(key = "setup-$setupHasAgent") {
+            SetupViewModel(
+                apiClient,
+                setupHasAgent,
+                // "Local communities near you": the answer is kept on this device only and sent nowhere.
+                localCommunityIntentStore = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage),
+                // "Require sign-in every time", kept on this device when Apply starts (auth/SignInLock).
+                signInLockChooser = { ai.ciris.mobile.shared.auth.SignInLock.shared?.chooseAtFirstRun(it) },
+                // The node's edition, for the under-18 request and scoring. Production never passed it, so the
+                // request always read UNKNOWN and sent nothing (CIRISClient#378).
+                nodeEditionProvider = { capsNow.value.edition },
+            )
+        }
+    // Set HA addon mode if running in Home Assistant addon context
+    if (isHAAddonMode) {
+        setupViewModel.setHAAddonMode(true)
+    }
     LaunchedEffect(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch) {
         // Asked again until the node answers (CIRISClient#254): UNREACHABLE on a
         // cold launch usually means "not bound yet", and nobody should have to
@@ -1801,6 +1936,12 @@ fun CIRISApp(
 
             startupViewModel.setKeepTimerAlive(false)
             platformLog(TAG, "[INFO] First run check result: $isFirstRun")
+            // The device's sign-in setting, read (or migrated) once the node has
+            // said whether this is a new install (auth/SignInLock.kt).
+            isFirstRun?.let { first ->
+                signInLock.load(isFirstRun = first)
+                platformLog(TAG, "[INFO][auth] sign-in setting: ${signInLock.state.value}")
+            }
 
             if (isFirstRun == null) {
                 // Server unreachable after all retries - show error
@@ -1811,17 +1952,12 @@ fun CIRISApp(
                 startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
                 return@LaunchedEffect
             } else if (isFirstRun == true) {
-                // First run
-                val firstRunScreen = if (isHAAddonMode) {
-                    // HA Addon mode - skip login, go directly to setup
-                    // HA handles auth via SUPERVISOR_TOKEN
-                    platformLog(TAG, "[INFO] First run in HA Addon mode, skipping login, navigating to Setup")
-                    Screen.Setup
-                } else {
-                    // Normal mode - show login screen first
-                    platformLog(TAG, "[INFO] First run detected, navigating to Login")
-                    Screen.Login
-                }
+                // First run: a device with no owner opens the wizard, never Login
+                // (CIRISClient#384). "Local Login" read as "log in to an existing
+                // account" to a Play reviewer with one phone and no account; step 1
+                // of the wizard now carries provider sign-in itself.
+                platformLog(TAG, "[INFO] First run detected (haAddon=$isHAAddonMode), navigating to Setup")
+                val firstRunScreen = Screen.Setup
                 // A CLEAN-MESH UPGRADE IS A FIRST RUN THAT NEEDS SAYING (CSD-088 §2.3).
                 // Server 0.6 resets an existing 0.5.x home to a new mesh and says so
                 // in `prior_mesh` until setup completes. Without this the person
@@ -1858,10 +1994,24 @@ fun CIRISApp(
                 // Login, and threw away the session setup had just minted. #125
                 // forbids resurrecting a token across launches; keeping the one
                 // this process is holding is exactly what #125 says to keep.
-                val liveSession = currentAccessToken
+                //
+                // AND ON A PHONE, THE PERSON SIGNS IN ONCE (CIRISClient#386).
+                // Where the device's setting says so (a phone on its own node,
+                // "Require sign-in every time" off) the session kept in secure
+                // storage IS opened at launch: the owner signed in at first run,
+                // and the node, not a fresh launch, decides when that ends.
+                // Everywhere else #125 stands. The decision is sessionToTry.
+                val lockAtLaunch = signInLock.state.value
                 val tokenResult = try {
                     kotlinx.coroutines.withTimeout(5000) {
-                        Result.success<String?>(liveSession)
+                        val kept = if (currentAccessToken == null && lockAtLaunch.signInOnce) {
+                            secureStorage.getAccessToken().getOrNull()
+                        } else null
+                        val tried = ai.ciris.mobile.shared.auth.sessionToTry(lockAtLaunch, currentAccessToken, kept)
+                        if (kept != null && tried == kept) {
+                            platformLog(TAG, "[INFO][auth] sign-in-once: opening the session kept on this device")
+                        }
+                        Result.success<String?>(tried)
                     }
                 } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                     startupViewModel.setStatus("Token load timeout!")
@@ -1924,6 +2074,14 @@ fun CIRISApp(
                                         onTokenUpdated?.invoke(storedToken)
                                         currentAccessToken = storedToken
                                         apiClient.logTokenState()
+                                        // Renew it while it is live, so a phone used daily
+                                        // never meets a sign-in (auth/SessionRenewal).
+                                        if (signInLock.state.value.changeable) {
+                                            sessionRenewal.renewIfDue(storedToken)?.let { renewed ->
+                                                platformLog(TAG, "[INFO][auth] session renewed at launch")
+                                                adoptSession(renewed)
+                                            }
+                                        }
                                     } catch (e: Exception) {
                                         val errorMsg = e.message ?: ""
                                         if (errorMsg.contains("401") || errorMsg.contains("Unauthorized", ignoreCase = true)) {
@@ -2061,12 +2219,19 @@ fun CIRISApp(
                                     }
                                 }
 
-                                // A session the node refused, with no silent path, is a sign-in.
-                                currentScreen = if (tokenManager.needsInteractiveLogin.value) Screen.Login else homeTarget()
+                                // A session the node refused, with no silent path, is a
+                                // sign-in: Login, or on a phone the sheet over the app.
+                                currentScreen = launchScreenFor(
+                                    ai.ciris.mobile.shared.auth.launchRoute(
+                                        signInLock.state.value, storedToken, tokenManager.needsInteractiveLogin.value,
+                                    ),
+                                )
                             } else {
                                 // Token invalid and couldn't refresh - need interactive login
                                 PlatformLogger.i(TAG, " Token invalid/expired and silent refresh failed - redirecting to login")
-                                currentScreen = Screen.Login
+                                currentScreen = launchScreenFor(
+                                    ai.ciris.mobile.shared.auth.launchRoute(signInLock.state.value, storedToken, needsSignIn = true),
+                                )
                             }
                         } else {
                             platformLog(TAG, "[WARN] No stored token found, redirecting to login")
@@ -2307,6 +2472,10 @@ fun CIRISApp(
 
                                                     // Handle new token with TokenManager for periodic refresh
                                                     tokenManager.handleNewToken(result.idToken, result.provider)
+                                                    // A sign-in by hand: the session is new, and it
+                                                    // counts as the sign-in a lock turn-off needs.
+                                                    sessionRenewal.onFreshSession()
+                                                    signInLock.onInteractiveSignIn()
 
                                                     // Check for degraded mode first - skip WORK state wait if no LLM
                                                     loginStatusMessage =
@@ -2509,6 +2678,12 @@ fun CIRISApp(
                                     platformLog(TAG, "[WARN][onGoogleSignIn] the node never saw the browser for this nonce in ${result.waitedSeconds}s — did a browser open at $signInUrl?")
                                     return@launch
                                 }
+                                // Not asked for here (Login never sends `intent=hold`): a held answer has no session.
+                                is BrowserSignInResult.Held -> {
+                                    loginErrorMessage = LocalizationHelper.getString("mobile.auth_oauth_intent_invalid")
+                                    platformLog(TAG, "[WARN][onGoogleSignIn] the hand-off answered held to a sign-in that did not ask to hold")
+                                    return@launch
+                                }
                                 is BrowserSignInResult.Collected -> result.handoff
                             }
                             run {
@@ -2610,6 +2785,12 @@ fun CIRISApp(
                                     .onSuccess { PlatformLogger.i(TAG, " CIRIS token saved to secure storage") }
                                     .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token: ${e.message}") }
                                 settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
+                                // The session is renewed by a person: retire the
+                                // "sign in again" state (only the OAuth path did,
+                                // via handleNewToken) and note the sign-in.
+                                tokenManager.clearInteractiveLoginNeeded()
+                                sessionRenewal.onFreshSession()
+                                signInLock.onInteractiveSignIn()
 
                                 // Check for degraded mode first - skip WORK state wait if no LLM
                                 // THIS LOG LINE IS THE DIAGNOSIS (CIRISClient#48). It read
@@ -3035,7 +3216,6 @@ fun CIRISApp(
                 }
                 platformLog(TAG, "[DEBUG][Screen.Setup] Rendering setup screen (hasAgent=$setupHasAgent)")
                 SetupScreen(
-                    hasAgent = setupHasAgent,
                     viewModel = setupViewModel,
                     apiClient = apiClient,
                     // The one-time ownership CLAIM PIN, from the node's FILE and
@@ -3053,8 +3233,42 @@ fun CIRISApp(
                             pythonRuntimeProtocol.readLocalClaimPin()
                         }
                     },
-                    onSetupComplete = {
-                        platformLog(TAG, "[INFO] onSetupComplete called - exchanging tokens...")
+                    // Step 1's provider sign-in: the platform's native control (Apple on iOS,
+                    // Google on Android). Its token is HELD by the wizard and used at Apply;
+                    // nothing reaches the node here. Desktop and web have no native control,
+                    // and their browser flow writes to the node, so there step 1 is the form.
+                    providerSignIn = googleSignInCallback?.let { cb ->
+                        ai.ciris.mobile.shared.ui.screens.setup.nativeSignInProvider()?.let { provider ->
+                            ai.ciris.mobile.shared.ui.screens.setup.ProviderSignIn(
+                                provider = provider,
+                                nativeApple = provider == "apple" && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton,
+                            ) { done ->
+                                cb.onGoogleSignInRequested(forceAccountChooser = true) { result ->
+                                    when (result) {
+                                        is NativeSignInResult.Success -> {
+                                            platformLog(TAG, "[INFO][setup] provider sign-in held for Apply (provider=${result.provider})")
+                                            pendingIdToken = result.idToken
+                                            pendingUserId = result.userId
+                                            pendingProvider = result.provider
+                                            tokenManager.setCurrentProvider(result.provider)
+                                            setupViewModel.holdProviderSignIn(
+                                                result.provider, result.idToken, result.userId, result.email, result.displayName,
+                                            )
+                                            done(ai.ciris.mobile.shared.ui.screens.setup.ProviderSignInResult.Held)
+                                        }
+                                        is NativeSignInResult.Error -> done(
+                                            ai.ciris.mobile.shared.ui.screens.setup.ProviderSignInResult.Failed(
+                                                LocalizationHelper.getString("mobile.setup_you_signin_failed"),
+                                            )
+                                        )
+                                        NativeSignInResult.Cancelled -> done(ai.ciris.mobile.shared.ui.screens.setup.ProviderSignInResult.Cancelled)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onSetupComplete = { session ->
+                        platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
                         // THE HAND-OFF MOMENT (CIRISClient#43). A run-without-AI
                         // setup replaces the AGENT process with the node: :8080
                         // goes away and :4243 starts serving. The CLIENT is not
@@ -3093,116 +3307,49 @@ fun CIRISApp(
                             val endpoint = syncBackendFromEnv(envFileUpdater, apiClient)
                             platformLog(TAG, "[INFO][BACKEND] after setup the backend is :${endpoint.port} — gate discarded, it described the previous backend")
                         }
-                        // After setup completes, exchange OAuth ID token for CIRIS access token
-                        // Run on IO dispatcher to avoid blocking main thread during network/file operations
                         coroutineScope.launch {
+                            // THE SESSION APPLY RETURNED IS THE OWNER'S SIGN-IN (CIRISClient#384).
+                            // It is kept here exactly as a sign-in keeps one (secure storage, the
+                            // client, the method), so a new owner is not asked for the same
+                            // credentials again. Before, this path threw the wizard's session away
+                            // and signed in a second time with the password it still held, or
+                            // exchanged the held provider token a second time. If the node's
+                            // restart (a with-AI setup restarts the agent) did invalidate it, the
+                            // launch check finds that and Login is the fallback, as before.
+                            val held = setupViewModel.state.value.changes.signIn as? ai.ciris.mobile.shared.viewmodels.SignInChoice.Provider
                             try {
-                                val idToken = pendingIdToken
-                                val userId = pendingUserId
-                                val provider = pendingProvider
-
-                                if (idToken != null) {
-                                    // Network and file operations on IO dispatcher
-                                    val cirisToken = withContext(Dispatchers.Default) {
-                                        PlatformLogger.i(TAG, " Exchanging OAuth ID token for CIRIS access token (provider=$provider)")
-                                        val authResponse = apiClient.nativeAuth(idToken, userId, provider)
-                                        val token = authResponse.access_token
-                                        PlatformLogger.i(TAG, " Got CIRIS access token: ${token.take(8)}...${token.takeLast(4)}")
-
-                                        // Store token for future sessions
-                                        secureStorage.saveAccessToken(token)
-                                            .onSuccess { PlatformLogger.i(TAG, " Token saved to secure storage") }
-                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token to secure storage: ${e.message}") }
-                                        settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.fromProvider(provider))
-
-                                        // Update .env file with fresh OAuth ID token for billing
-                                        PlatformLogger.i(TAG, " Writing OAuth ID token to .env for Python billing...")
-                                        envFileUpdater.updateEnvWithToken(idToken)
-                                            .onSuccess { updated ->
-                                                if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
-                                            }
-                                            .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${e.message}") }
-
-                                        token
+                                if (session != null) {
+                                    withContext(Dispatchers.Default) {
+                                        secureStorage.saveAccessToken(session.accessToken)
+                                            .onSuccess { PlatformLogger.i(TAG, " Owner session saved to secure storage") }
+                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save owner session: ${e.message}") }
                                     }
-
-                                    // UI updates on main thread
-                                    apiClient.setAccessToken(cirisToken)
-                                    onTokenUpdated?.invoke(cirisToken) // Notify MainActivity for BillingManager
-                                    currentAccessToken = cirisToken
-                                    apiClient.logTokenState() // Debug: confirm token was set
-
-                                    // Wait for Python to detect .config_reload and reload .env
-                                    PlatformLogger.i(TAG, " Waiting 1.5s for Python to reload billing token...")
-                                    kotlinx.coroutines.delay(1500)
-                                    PlatformLogger.i(TAG, " Python reload wait complete")
-
-                                    // Store OAuth token in TokenManager for billing purchases
-                                    tokenManager.handleNewToken(idToken, provider ?: "apple")
-
-                                    // Trigger data loading now that we have auth AND Python has reloaded
-                                    PlatformLogger.i(TAG, " Triggering billingViewModel.loadBalance()...")
+                                    apiClient.setAccessToken(session.accessToken)
+                                    onTokenUpdated?.invoke(session.accessToken)
+                                    currentAccessToken = session.accessToken
+                                    apiClient.logTokenState()
+                                    settingsViewModel.recordSignIn(
+                                        held?.let { ai.ciris.mobile.shared.models.SignInMethod.fromProvider(it.provider) }
+                                            ?: ai.ciris.mobile.shared.models.SignInMethod.PASSWORD
+                                    )
+                                } else {
+                                    PlatformLogger.w(TAG, " Apply finished with no owner session; the app opens on sign-in")
+                                }
+                                // Hosted AI is paid with the provider's ID token: hand it to billing.
+                                val idToken = held?.idToken
+                                if (held != null && !idToken.isNullOrBlank()) {
+                                    adoptBillingIdToken(idToken, held.provider, envFileUpdater, tokenManager)
+                                        .onSuccess { PlatformLogger.i(TAG, " Provider ID token written for billing") }
+                                        .onFailure { e -> PlatformLogger.e(TAG, " Could not write the provider ID token for billing: ${e.message}") }
+                                }
+                                pendingIdToken = null
+                                pendingUserId = null
+                                if (session != null) {
                                     billingViewModel.loadBalance()
                                     adaptersViewModel.fetchAdapters()
-
-                                    // Clear pending tokens
-                                    pendingIdToken = null
-                                    pendingUserId = null
-                                } else {
-                                    PlatformLogger.i(TAG, " No pending OAuth token, using local auth")
-                                    // For local login, authenticate with the admin credentials from setup
-                                    val setupState = setupViewModel.state.value
-                                    val username = setupState.username.ifEmpty { "admin" }
-                                    val password = setupState.userPassword
-
-                                    if (password.isNotEmpty()) {
-                                        PlatformLogger.i(TAG, " Logging in with local credentials: $username")
-                                        val cirisToken = withContext(Dispatchers.Default) {
-                                            val authResponse = apiClient.login(username, password)
-                                            val token = authResponse.access_token
-                                            PlatformLogger.i(TAG, " Got CIRIS access token: ${token.take(8)}...${token.takeLast(4)}")
-
-                                            // Store token for future sessions
-                                            secureStorage.saveAccessToken(token)
-                                                .onSuccess { PlatformLogger.i(TAG, " Token saved to secure storage") }
-                                                .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token to secure storage: ${e.message}") }
-                                            settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
-
-                                            token
-                                        }
-
-                                        // UI updates on main thread
-                                        apiClient.setAccessToken(cirisToken)
-                                        currentAccessToken = cirisToken
-                                        apiClient.logTokenState()
-                                    } else {
-                                        // THE ADD-DEVICE PATH (CSD-093): this device joined an
-                                        // existing CIRIS ID, the wizard collected the owner
-                                        // session claimed-session held for it, and on a node
-                                        // without an agent there is no password to fall back
-                                        // to. Take that session here and persist it like any
-                                        // other sign-in, or the paired device lands on Login
-                                        // (Codex, PR #189).
-                                        val handed = setupViewModel.takeCollectedSession()
-                                        if (handed != null) {
-                                            PlatformLogger.i(TAG, " Signed in with the session the add-device claim left for this device (role=${handed.role})")
-                                            withContext(Dispatchers.Default) {
-                                                secureStorage.saveAccessToken(handed.accessToken)
-                                                    .onSuccess { PlatformLogger.i(TAG, " Token saved to secure storage") }
-                                                    .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token to secure storage: ${e.message}") }
-                                            }
-                                            apiClient.setAccessToken(handed.accessToken)
-                                            onTokenUpdated?.invoke(handed.accessToken)
-                                            currentAccessToken = handed.accessToken
-                                            apiClient.logTokenState()
-                                        } else {
-                                            PlatformLogger.w(TAG, " No password set for local user, skipping auto-login")
-                                        }
-                                    }
                                 }
                             } catch (e: Exception) {
-                                PlatformLogger.e(TAG, " Post-setup sign-in refused: ${loginRefusalText(e) ?: "${e::class.simpleName}: ${e.message}"}")
-                                PlatformLogger.e(TAG, " Stack trace: ${e.stackTraceToString().take(500)}")
+                                PlatformLogger.e(TAG, " Keeping the owner session failed: ${e::class.simpleName}: ${e.message}")
                             }
 
                             // Reload the node switcher now that the local node is
@@ -3227,11 +3374,6 @@ fun CIRISApp(
                             currentScreen = Screen.Startup
                         }
                     },
-                    onBackToLogin = {
-                        platformLog(TAG, "[INFO] Back to login from setup wizard")
-                        setupViewModel.resetState()  // Clear any partial setup state
-                        currentScreen = Screen.Login
-                    },
                     // THE NODE ALREADY HAS AN OWNER (CIRISClient#184 item 3). No
                     // claim PIN exists to read, and the wizard's setup session is
                     // not the owner's. Leave first-run for the owner's sign-in:
@@ -3240,7 +3382,7 @@ fun CIRISApp(
                     // Federation ID, which mints (POST /v1/self/identity) and
                     // re-roots (POST /v1/self/upgrade-owner) on the owner session.
                     onOwnerSignIn = {
-                        val outcome = setupViewModel.state.value.ownershipClaim.errorId
+                        val outcome = setupViewModel.state.value.apply.ownerSignIn
                         platformLog(TAG, "[INFO] Setup → owner sign-in ($outcome): the node already has an owner")
                         setupViewModel.resetState()
                         currentAccessToken = null
@@ -3346,6 +3488,10 @@ fun CIRISApp(
                                 // owns navigation. Don't flash Interact then
                                 // bounce to Login here — that's the cycle.
                                 platformLog(TAG, "[INFO] Session-expired suppressed — reconfiguring hold owns navigation")
+                            } else if (sessionEndedOnPhone()) {
+                                // A phone keeps its screen and its kept session; the
+                                // sign-in sheet is the door (CIRISClient#386).
+                                platformLog(TAG, "[INFO] Session expired - sign-in sheet over the app, not Login")
                             } else {
                                 // Navigate to login screen when session expires
                                 platformLog(TAG, "[INFO] Session expired - navigating to login")
@@ -3423,6 +3569,7 @@ fun CIRISApp(
                         currentScreen = Screen.Setup
                     },
                     onNavigateBack = { currentScreen = homeTarget() },
+                    securityRow = requireSignInRow,
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
                         signOut.now()
@@ -3538,7 +3685,10 @@ fun CIRISApp(
 
                                         if (attempt < maxRetries) {
                                             PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            tokenManager.on401Error()
+                                            // A purchase needs the BILLING credential: its staleness is
+                                            // a credits state, never a session sign-in (CIRISClient#171,
+                                            // #386). This was on401Error(), the SESSION door.
+                                            tokenManager.onBillingCredentialRejected()
                                             delay(2000)
                                         }
                                     }
@@ -3570,10 +3720,13 @@ fun CIRISApp(
                     // SESSION only — a stale billing token takes the door below.
                     onSignInAgain = {
                         platformLog(TAG, "[INFO][Billing] sign in again — session expired")
-                        interactViewModel.resetState()
-                        currentAccessToken = null
-                        coroutineScope.launch { secureStorage.deleteAccessToken() }
-                        currentScreen = Screen.Login
+                        // A phone opens the sign-in sheet and keeps its session.
+                        if (!sessionEndedOnPhone()) {
+                            interactViewModel.resetState()
+                            currentAccessToken = null
+                            coroutineScope.launch { secureStorage.deleteAccessToken() }
+                            currentScreen = Screen.Login
+                        }
                     },
                     billingCredentialStale = billingCredentialStale,
                     billingRefreshInProgress = billingRefreshInProgress,
@@ -4776,6 +4929,7 @@ fun CIRISApp(
                         signOut.now()
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
+                    securityRow = requireSignInRow,
                 )
             }
 
@@ -5792,6 +5946,118 @@ fun CIRISApp(
                 )
             }
             ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut)
+
+            // ─── The sign-in sheet (CIRISClient#386, #388) ──────────────────
+            // Over the app only: Login and the wizard are sign-in surfaces of
+            // their own. Offers the way this device signed in at first run.
+            val sheetReason = signInSheetReason
+            if (sheetReason != null && isSignedInSurface(currentScreen)) {
+                val recordedMethod by settingsViewModel.signInMethod.collectAsState()
+                val nativeProvider = when {
+                    googleSignInCallback == null -> null
+                    isIOS() -> ai.ciris.mobile.shared.models.SignInMethod.APPLE
+                    ai.ciris.mobile.shared.platform.isAndroid() -> ai.ciris.mobile.shared.models.SignInMethod.GOOGLE
+                    else -> null
+                }
+                // The person signed in by hand: hold the session, retire the
+                // "sign in again" state, finish a pending lock turn-off, and
+                // start what a sign-in starts. Closes the sheet.
+                suspend fun signedIn(method: ai.ciris.mobile.shared.models.SignInMethod?) {
+                    settingsViewModel.recordSignIn(method)
+                    tokenManager.clearInteractiveLoginNeeded()
+                    sessionRenewal.onFreshSession()
+                    signInLock.onInteractiveSignIn()
+                    handOffToInteract(interactViewModel, billingViewModel, adaptersViewModel)
+                    signInSheetReason = null
+                }
+                ai.ciris.mobile.shared.ui.components.SignInSheet(
+                    reason = sheetReason,
+                    offer = ai.ciris.mobile.shared.auth.signInSheetOffer(recordedMethod, nativeProvider),
+                    busy = signInSheetBusy,
+                    status = signInSheetStatus,
+                    error = signInSheetError,
+                    onProvider = {
+                        val cb = googleSignInCallback
+                        if (cb != null && !signInSheetBusy) {
+                            signInSheetBusy = true
+                            signInSheetError = null
+                            signInSheetStatus = LocalizationHelper.getString(
+                                "mobile.status_signing_in", mapOf("provider" to getOAuthProviderName()),
+                            )
+                            cb.onGoogleSignInRequested(forceAccountChooser = false) { result ->
+                                when (result) {
+                                    is NativeSignInResult.Success -> coroutineScope.launch {
+                                        try {
+                                            val auth = apiClient.nativeAuth(result.idToken, result.userId, result.provider)
+                                            adoptSession(auth.access_token)
+                                            // The same ID token is billing's credential (.env).
+                                            envFileUpdater.updateEnvWithToken(result.idToken)
+                                                .onFailure { e -> platformLog(TAG, "[ERROR][auth] could not write the billing token: ${e.message}") }
+                                            // Already exchanged: tell TokenManager without a second exchange.
+                                            tokenManager.handleNewToken(result.idToken, result.provider, exchange = false)
+                                            signedIn(ai.ciris.mobile.shared.models.SignInMethod.fromProvider(result.provider))
+                                            platformLog(TAG, "[INFO][auth] signed in again from the sheet (${result.provider})")
+                                        } catch (e: Exception) {
+                                            platformLog(TAG, "[ERROR][auth] sheet sign-in exchange failed: ${e::class.simpleName}: ${e.message}")
+                                            signInSheetError = loginRefusalText(e)
+                                                ?: if ((e.message ?: "").contains("auth_personal_install_observer_blocked"))
+                                                    LocalizationHelper.getString("mobile.login_wrong_account_body_generic")
+                                                else LocalizationHelper.getString("mobile.session_sheet_failed")
+                                        } finally {
+                                            signInSheetBusy = false
+                                            signInSheetStatus = null
+                                        }
+                                    }
+                                    is NativeSignInResult.Error -> {
+                                        platformLog(TAG, "[WARN][auth] sheet sign-in failed: ${result.message}")
+                                        signInSheetBusy = false
+                                        signInSheetStatus = null
+                                        signInSheetError = LocalizationHelper.getString("mobile.session_sheet_failed")
+                                    }
+                                    NativeSignInResult.Cancelled -> {
+                                        signInSheetBusy = false
+                                        signInSheetStatus = null
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onPassword = { username, password ->
+                        if (!signInSheetBusy) {
+                            signInSheetBusy = true
+                            signInSheetError = null
+                            signInSheetStatus = LocalizationHelper.getString("mobile.status_logging_in")
+                            coroutineScope.launch {
+                                try {
+                                    val token = withContext(Dispatchers.Default) { apiClient.login(username, password).access_token }
+                                    adoptSession(token)
+                                    signedIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
+                                    platformLog(TAG, "[INFO][auth] signed in again from the sheet (password)")
+                                } catch (e: Exception) {
+                                    platformLog(TAG, "[ERROR][auth] sheet password sign-in failed: ${e::class.simpleName}: ${e.message}")
+                                    signInSheetError = loginRefusalText(e)
+                                        ?: LocalizationHelper.getString("mobile.login_error_invalid_credentials")
+                                } finally {
+                                    signInSheetBusy = false
+                                    signInSheetStatus = null
+                                }
+                            }
+                        }
+                    },
+                    onOpenLogin = {
+                        signInSheetReason = null
+                        signInLock.cancelTurnOff()
+                        currentScreen = Screen.Login
+                    },
+                    onDismiss = {
+                        // Not now: the session stays ended, and the banners on
+                        // Interact and Billing keep the way back to this sheet.
+                        if (sheetReason == ai.ciris.mobile.shared.auth.SignInSheetReason.CONFIRM_TURN_OFF) signInLock.cancelTurnOff()
+                        signInSheetError = null
+                        signInSheetReason = null
+                    },
+                )
+            }
             if (showStop) {
                 ai.ciris.mobile.shared.ui.shell.StopSheet(
                     hasAgent = hasAgentNow,
@@ -5814,6 +6080,16 @@ fun CIRISApp(
 // reason: it charges what the call reaches to Screen.<Screen> instead, so the
 // name moves a route to its card and cannot hide one. CSD-081 §3 lists what
 // Login itself calls.
+
+/**
+ * A screen inside the app, as opposed to the sign-in surfaces and their kin
+ * (Startup, Login, the wizard, the mesh-upgrade notice, server connection) —
+ * the same set the shell is drawn for. The sign-in sheet is only drawn over
+ * these, and the five-minute lock only takes the person from these to Login.
+ */
+private fun isSignedInSurface(screen: Screen): Boolean =
+    screen !is Screen.Startup && screen !is Screen.Login && screen !is Screen.MeshUpgraded &&
+        screen !is Screen.Setup && screen !is Screen.ServerConnection
 
 /**
  * Start the signed-in session: the chat poll Interact renders (history, the

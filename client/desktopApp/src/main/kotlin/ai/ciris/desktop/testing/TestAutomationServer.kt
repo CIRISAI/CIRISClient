@@ -340,6 +340,10 @@ class TestAutomationServer(
                             when {
                                 t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
                                     !TestAutomation.hasClickHandler(t)
+                                // A Field's slot (`input_x__reveal`, Show/Hide) is driven by a click. The same rule
+                                // as the shared handler (TestAutomationHandler.handleUndrivable), kept in step by hand.
+                                t.startsWith("input_") && t.contains("__") ->
+                                    !TestAutomation.hasClickHandler(t) && !TestAutomation.hasInputSink(t)
                                 t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
                                     !TestAutomation.hasInputSink(t)
                                 else -> false
@@ -782,6 +786,7 @@ class TestAutomationServer(
                     val r = ai.ciris.mobile.shared.testing.TestAutomationHandler.handleInjectFile(
                         ai.ciris.mobile.shared.testing.InjectFileRequest(
                             request.filename, request.mediaType, request.dataBase64, request.sizeBytes,
+                            request.target,
                         )
                     )
                     val resp = ActionResponse(success = r.success, action = r.action, text = r.text, error = r.error)
@@ -793,6 +798,16 @@ class TestAutomationServer(
                         },
                         resp,
                     )
+                }
+
+                // A runner's own clip or recording for a call's camera, microphone or
+                // screen share (H22). The shared handler, as on Android and iOS: it reads
+                // and checks the file, and a refusal names its reason (400).
+                post("/inject-media") {
+                    val request = call.receive<ai.ciris.mobile.shared.testing.InjectMediaRequest>()
+                    val r = ai.ciris.mobile.shared.testing.TestAutomationHandler.handleInjectMedia(request)
+                    val resp = ActionResponse(success = r.success, element = r.element, action = r.action, text = r.text, error = r.error)
+                    call.respond(if (r.success) HttpStatusCode.OK else HttpStatusCode.BadRequest, resp)
                 }
 
                 // Clear all injected file attachments
@@ -1024,7 +1039,9 @@ data class InjectFileRequest(
     val filename: String,
     val mediaType: String,
     val dataBase64: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    /** `chat` (the paperclip, the default) or `files` (arm the Files screen's add, CIRISClient#395). */
+    val target: String = ai.ciris.mobile.shared.testing.InjectFileRequest.TARGET_CHAT,
 )
 
 @Serializable

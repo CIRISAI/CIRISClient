@@ -162,6 +162,11 @@ data class ScrollOutcome(val from: Int, val to: Int, val max: Int)
 /**
  * `POST /inject-file` — a file handed to the chat paperclip as if picked
  * (CIRISClient#222). The same shape on every platform's server.
+ *
+ * [target] says which picker it stands in for: [TARGET_CHAT] (the default, and
+ * the only one before CIRISClient#395) is the chat paperclip, which takes it at
+ * once; [TARGET_FILES] arms the Files screen's add, whose next press takes it
+ * in place of the platform picker (CSD-007 `add`).
  */
 @Serializable
 data class InjectFileRequest(
@@ -169,6 +174,33 @@ data class InjectFileRequest(
     val mediaType: String,
     val dataBase64: String,
     val sizeBytes: Long,
+    val target: String = TARGET_CHAT,
+) {
+    companion object {
+        const val TARGET_CHAT = "chat"
+        const val TARGET_FILES = "files"
+    }
+}
+
+/**
+ * `POST /inject-media` — a runner's own clip or recording for this device's
+ * camera, microphone or screen share in a call (test mode only). The same shape
+ * on every platform's server.
+ *
+ * [kind] is `camera`, `microphone` or `screen`. Give ONE of [path] (a file the
+ * app can read where it is: on a phone, inside its own files) or [bytes]
+ * (base64; written into the app's test-media directory, at most
+ * [TestAutomationHandler.INJECT_MEDIA_MAX_BYTES]). [clear] forgets a named file
+ * for [kind], back to the test pattern or tone. Video is Y4M 4:2:0; audio is
+ * s16le mono 48 kHz, raw or WAV. The file is read and checked before the answer:
+ * a refusal names its reason, and nothing is supplied.
+ */
+@Serializable
+data class InjectMediaRequest(
+    val kind: String,
+    val path: String? = null,
+    val bytes: String? = null,
+    val clear: Boolean = false,
 )
 
 @Serializable

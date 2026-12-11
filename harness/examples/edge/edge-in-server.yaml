@@ -1,0 +1,13 @@
+# CIRISEdge harness/edge-in-server.yaml: the server's suite, run against a server built with this edge rev.
+harness_run: 1
+run: edge_in_server
+says: "the server's call, room_file and link_flap scenarios on a server built with this edge"
+components: {server: "v0.6.7", client: none, agent: none}
+reach: local
+suites:
+  native:
+    cmd: "python3 -m harness.native {target} --binary {server_bin} --work {work}"
+    report: "{work}/report.json"
+    format: native
+    redact: [token]
+duration_minutes: 20

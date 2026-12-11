@@ -99,6 +99,15 @@ suspend fun refreshBillingCredentialFromBrowser(
             log("the node never saw the browser in ${result.waitedSeconds}s (CIRISClient#284)")
             BillingCredentialRefreshOutcome.TimedOut(result.waitedSeconds)
         }
+        // Not asked for here (no `intent=hold`); its ID token is as good as a session's.
+        is BrowserSignInResult.Held -> {
+            val idToken = result.held.idToken
+            if (idToken.isNullOrBlank()) return BillingCredentialRefreshOutcome.NodeTooOld
+            adoptBillingIdToken(idToken, result.held.provider, envFileUpdater, tokenManager).fold(
+                onSuccess = { BillingCredentialRefreshOutcome.Refreshed },
+                onFailure = { e -> BillingCredentialRefreshOutcome.WriteFailed(e.message ?: e::class.simpleName ?: "unknown") },
+            )
+        }
         is BrowserSignInResult.Collected -> {
             val idToken = result.handoff.idToken
             if (idToken.isNullOrBlank()) {

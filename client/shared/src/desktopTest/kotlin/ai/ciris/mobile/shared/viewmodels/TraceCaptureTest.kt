@@ -415,112 +415,10 @@ class TraceCaptureTest {
 
     // ── The wizard: the node write after the claim ───────────────────────────
 
-    private fun setupVm(node: Node, asked: Boolean): SetupViewModel {
-        val vm = SetupViewModel(api(node), hasAgent = true, claimSettleTimeoutMs = 20_000).also { made += it }
-        vm.setAnnounceOwnership(false)
-        vm.setAccordMetricsConsent(asked)
-        return vm
-    }
-
     /** The node's calls already made when the agent's completion was asked, per run (CIRISClient#366). */
     private var callsAtCompletion: List<String>? = null
 
-    private suspend fun SetupViewModel.runWith(result: SetupCompletionResult, node: Node? = null): SetupFormState {
-        callsAtCompletion = null
-        retryClaim(claimPinProvider = { "7F3K-Q9MZ" }, nodeCodeProvider = { "CIRIS-V1-NODE" }, submit = {
-            if (callsAtCompletion == null) callsAtCompletion = node?.calls?.toList()
-            result
-        })
-        return withContext(Dispatchers.Default) {
-            withTimeout(15_000) {
-                state.first { s ->
-                    val p = s.ownershipClaim.setupComplete.phase
-                    !s.ownershipClaim.inProgress && p != SetupCompletePhase.NOT_ASKED && p != SetupCompletePhase.ASKING
-                }
-            }
-        }
-    }
-
     private val notApplied = SetupCompletionResult(true, "ok", traceCaptureNotApplied = CaptureNotApplied("unset", true))
-
-    // csd-case: CSD-147 capture=done @CSD-082(mode=agent)
-    // csd-case: CSD-147 capture_result=applied @CSD-082(mode=agent)
-    @Test
-    fun theNodeRowIsWrittenAfterTheClaimAndBeforeTheCompletion() = runBlocking {
-        val node = Node()
-        val s = setupVm(node, asked = true).runWith(notApplied, node)
-        assertEquals(StepOutcomeKind.DONE, s.ownershipClaim.capture.kind, "the node answered 200")
-        val claimAt = node.calls.indexOf("POST /v1/setup/claim-remote")
-        val putAt = node.calls.indexOf("PUT /v1/config/traces.capture")
-        assertTrue(claimAt >= 0 && putAt > claimAt, "after the claim: ${node.calls}")
-        // CIRISClient#366: a run-without-AI agent hands over to the node right after completing, so the
-        // write is sent before the completion is asked, never after it.
-        assertTrue("PUT /v1/config/traces.capture" in (callsAtCompletion ?: emptyList()), "before the completion: $callsAtCompletion")
-        assertEquals(1, node.calls.count { it == "PUT /v1/config/traces.capture" }, "written once: ${node.calls}")
-        assertEquals("""{"value":true}""", node.bodies[putAt])
-        assertTrue(node.auths[putAt]?.startsWith("Bearer ") == true, "sent with a session")
-        assertEquals(SetupCompletePhase.DONE, s.ownershipClaim.setupComplete.phase)
-    }
-
-    // csd-case: CSD-147 capture=refused @CSD-082(mode=agent)
-    // csd-case: CSD-147 capture_result=refused @CSD-082(mode=agent)
-    @Test
-    fun aRefusedNodeWriteIsNotAppliedWithItsReasonAndHoldsTheLeave() = runBlocking {
-        val node = Node().apply { put = { Reply(403, """{"error":"x","reason_id":"config.delegated_session"}""") } }
-        val s = setupVm(node, asked = true).runWith(notApplied)
-        val c = s.ownershipClaim
-        assertEquals(StepOutcomeKind.REFUSED, c.capture.kind)
-        assertEquals("config.delegated_session", c.capture.reasonId)
-        assertEquals(403, c.capture.status)
-        assertTrue(c.hasPendingStepNote, "the line is read before leaving")
-        assertFalse(shouldAutoFinishSetup(c, addDevicePath = false, needsSetupComplete = true))
-    }
-
-    // csd-case: CSD-147 capture=failed @CSD-082(mode=agent)
-    // csd-case: CSD-147 capture_result=failed @CSD-082(mode=agent)
-    @Test
-    fun aNodeWriteWithNoAnswerIsNeverDrawnAsApplied() = runBlocking {
-        val node = Node().apply { put = { null } }
-        val s = setupVm(node, asked = true).runWith(notApplied)
-        assertEquals(StepOutcomeKind.FAILED, s.ownershipClaim.capture.kind)
-        assertTrue(s.ownershipClaim.hasPendingStepNote)
-    }
-
-    // csd-case: CSD-147 capture_result=not_served @CSD-082(mode=agent)
-    @Test
-    fun aBareFourOhFourOnTheNodeRowIsNotServedAndNotARefusal() = runBlocking {
-        val node = Node().apply { put = { Reply(404, "") } }
-        val s = setupVm(node, asked = true).runWith(notApplied)
-        assertEquals(StepOutcomeKind.NOT_SERVED, s.ownershipClaim.capture.kind)
-        assertEquals(listOf("agent.test GET /v1/wa/deferrals"), node.hostCalls.filter { it.startsWith("agent.test") }, "only the base-link read goes to the agent (CSD-082 anchor); every node row went to the node base: ${node.hostCalls}")
-    }
-
-    // csd-case: CSD-147 capture=done @CSD-082(mode=agent)
-    @Test
-    fun theRowGoesToTheNodeBaseAndNotTheAgentsOwn() = runBlocking {
-        val node = Node()
-        setupVm(node, asked = true).runWith(notApplied)
-        // The agent's own deferral list is read once for the template base link (CSD-082 anchor); nothing else is.
-        assertEquals(listOf("agent.test GET /v1/wa/deferrals"), node.hostCalls.filter { it.startsWith("agent.test") }, "nothing but the base-link read went to the agent base: ${node.hostCalls}")
-        assertTrue(node.hostCalls.any { it == "node.test PUT /v1/config/traces.capture" }, "the row went to the node base: ${node.hostCalls}")
-    }
-
-    @Test
-    fun aSkippedClaimWithACaptureLineStillHasAWayOut() {
-        val c = NodeOwnershipClaimState(
-            skipped = true,
-            capture = StepOutcome(StepOutcomeKind.FAILED, SetupViewModel.NO_OWNER_SESSION),
-            setupComplete = SetupCompleteOutcome(SetupCompletePhase.DONE),
-        )
-        assertTrue("continue" in completeActions(c, needsSetupComplete = true))
-        assertFalse(shouldAutoFinishSetup(c, addDevicePath = false, needsSetupComplete = true), "the line is read first")
-        // a claim that landed with no session behind it: the same
-        val landed = c.copy(skipped = false, claimed = true)
-        assertTrue("continue" in completeActions(landed, needsSetupComplete = true))
-        // nothing pending: no button, it leaves by itself
-        val clean = landed.copy(capture = StepOutcome())
-        assertFalse("continue" in completeActions(clean, needsSetupComplete = true))
-    }
 
     @Test
     fun aRealTwoHundredBodyThroughCompleteSetupWithAndWithoutTheMember() = runBlocking {
@@ -543,29 +441,4 @@ class TraceCaptureTest {
         assertNull(without.traceCaptureNotApplied)
     }
 
-    @Test
-    fun theRowIsWrittenWhetherOrNotTheCompletionSaysNotApplied() = runBlocking {
-        // The write goes before the completion, so it cannot wait on what the completion says.
-        val node = Node()
-        val s = setupVm(node, asked = true).runWith(SetupCompletionResult(true, "ok"), node)
-        assertEquals(StepOutcomeKind.DONE, s.ownershipClaim.capture.kind)
-        assertEquals(1, node.calls.count { it == "PUT /v1/config/traces.capture" })
-    }
-
-    @Test
-    fun ifTheyDidNotAskForTracesNothingIsWritten() = runBlocking {
-        val node = Node()
-        val s = setupVm(node, asked = false).runWith(notApplied)
-        assertEquals(StepOutcomeKind.NONE, s.ownershipClaim.capture.kind)
-        assertFalse("PUT /v1/config/traces.capture" in node.calls)
-    }
-
-    @Test
-    fun noOwnerSessionMeansTheRowWasNotSentAndSaysSo() = runBlocking {
-        val node = Node().apply { claim = { Reply(200, """{"wa_id":"wa-1","role":"SYSTEM_ADMIN"}""") } }
-        val s = setupVm(node, asked = true).runWith(notApplied)
-        assertEquals(StepOutcomeKind.FAILED, s.ownershipClaim.capture.kind)
-        assertEquals(SetupViewModel.NO_OWNER_SESSION, s.ownershipClaim.capture.reasonId)
-        assertFalse("PUT /v1/config/traces.capture" in node.calls)
-    }
 }

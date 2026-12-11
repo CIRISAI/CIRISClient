@@ -1121,6 +1121,34 @@ def check_placeholder_parity(root: Path, langs: Sequence[str], en: dict) -> Resu
     return msgs, examined
 
 
+#: Sections the ENGINE owns (the agent's prompts, handler and conscience text, its Discord adapter). The agent
+#: reads them from its own package (`ciris_engine/data/localized`), never from this bundle, and no client code
+#: referenced a key in them; the client's copies had gone stale (CIRISClient#397, Eric 2026-12-10: "we should
+#: only have client strings not engine strings").
+ENGINE_SECTIONS: Tuple[str, ...] = ("prompts", "handlers", "conscience", "agent", "discord")
+
+
+def check_no_engine_sections(root: Path, langs: Sequence[str]) -> Result:
+    """ERROR: a bundle carries a top-level section the engine owns."""
+    msgs: List[str] = []
+    canonical = root / MIRROR_BUNDLES[0]
+    examined = 0
+    for lang in langs:
+        f = canonical / f"{lang}.json"
+        if not f.exists():
+            continue  # manifest-coverage's job
+        try:
+            doc = load_json(f)
+        except Exception:  # json-validity already reported it
+            continue
+        examined += 1
+        found = [s for s in ENGINE_SECTIONS if s in doc]
+        if found:
+            msgs.append(f"{lang}.json carries engine-owned section(s) {', '.join(found)}: the engine ships these "
+                        "in its own package; delete them here (CIRISClient#397)")
+    return msgs, examined
+
+
 def check_translation_drift(root: Path, langs: Sequence[str], en: dict) -> Result:
     """WARNING: each locale should carry en.json's full key set, non-empty."""
     msgs: List[str] = []
@@ -1266,6 +1294,9 @@ def run_checks(root: Path, *, debt_list_applies: bool = True) -> Report:
             msgs, n = check_known_unlocalized_list_is_current(root, en)
             rep.record("unlocalized-debt-current", msgs, n, severity="error", unit="known id(s)")
 
+    msgs, n = check_no_engine_sections(root, langs)
+    rep.record("no-engine-sections", msgs, n, severity="error", unit="bundle(s)")
+
     msgs, n = check_placeholder_parity(root, langs, en)
     rep.record("placeholder-parity", msgs, n, severity="error", unit="value compare(s)")
 
@@ -1379,6 +1410,13 @@ def _mutations() -> List[Tuple[str, str, Any, str]]:
         p = root / MIRROR_BUNDLES[0] / "de.json"
         doc = load_json(p)
         del doc["nav"]["home"]
+        _write_json(p, doc)
+        _resync(root)
+
+    def engine_section_returns(root: Path) -> None:
+        p = root / MIRROR_BUNDLES[0] / "de.json"
+        doc = load_json(p)
+        doc["prompts"] = {"language_guidance": "x"}
         _write_json(p, doc)
         _resync(root)
 
@@ -1573,6 +1611,7 @@ def _mutations() -> List[Tuple[str, str, Any, str]]:
         _declare(root, _sha("Home, the operator landing surface."))
 
     return [
+        ("an engine-owned section back in a bundle", "error", engine_section_returns, "engine-owned section"),
         ("a divergence nobody declared", "error", undeclared_divergence, "not declared"),
         ("a truncated value WITH a divergence row", "error", declared_truncation, "can never be declared"),
         ("a divergence row whose hash is not the server's current text", "error", declared_stale_hash, "STALE"),

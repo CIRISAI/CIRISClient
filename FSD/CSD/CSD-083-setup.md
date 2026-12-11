@@ -1,0 +1,520 @@
+# CSD-083 — First run: You, Secure, Private, Your agent
+
+**CSD**: CSD-083 · **Standard**: CSD/5 (`CSD5.md`; the model is §2.1) · **Origin**: the Locked Spec, B10 (the setup wizard); rebuilt for CIRISClient#384 (2026-12-10)
+**Pairs with**: CSD-147 (Review and apply, the page this card hands its answers to), CSD-093 (adding this device to a CIRIS ID the person already has, entered from step 1), CSD-088 (the order of first run and what every choice gives and costs), CSD-081 (sign-in after first run, and the "Require sign-in every time" row)
+**Folds in**: CSD-082 (the with-AI pass) and CSD-148 (the privacy step), both retired in `numbers.tsv`
+**Flow**: the card-driven run, `python3 -m testing.gate.first_run plan new_id` (destinations in `testing/gate/case_overlays/destinations/first_run.yaml`); the old drafts under `testing/flows/drafts/` drive the screens this card replaced and do not run
+
+```yaml csd:stage
+stage: building
+day_one: true
+owner: CIRISClient
+```
+
+## 1. Mission (why)
+
+**A person with one phone and no account can finish first run, and nothing is written for them
+before they say Apply.** Google Play rejected Android 3.0.4 because a reviewer could not get past
+step 1: "Local Login" read as signing in to an account they did not have, a required age question
+sat below the fold behind a disabled Next, and "add this device" was an equal first choice and a
+dead end. This card is the rebuilt first run: four steps that each ask one thing, a Next that is
+never greyed out, and one change set that only Apply (CSD-147) sends.
+
+Two constitutional rules shape it. **CC 3.4.11**: the age band is what the person said, so
+"Prefer not to say" is a real answer and it is treated as under 18, never as adult by silence.
+**CC 4.5.13**: a choice shows what each answer gives and costs before it is made; visible to the
+network starts on and says what turning it off costs; sending traces starts unanswered.
+
+## 2. Surface (what)
+
+```yaml csd:surface
+surface: null
+screen: Setup
+flow_only: true
+entry: "a device whose node has no owner opens here, never on Login (`CIRISApp`); Startup under the HA add-on; ServerConnection after a node switch"
+exit: "Next on the last step opens Review and apply (CSD-147), which this card hands its answers to"
+```
+
+The steps are **You · Secure · Private · Your agent · Review and apply**. Your agent is present only
+on a build that can run an agent (`mode = agent`); on a node client the bar counts four steps, not
+five, and Next on Private opens Review. A step that does not apply is absent, never greyed.
+
+What the person can do on each step:
+
+* **You.** Say how old they are (first on the page), then sign in. Where the node offers this
+  phone's provider, they press "Sign in with Apple" or "Sign in with Google"; the token is held on
+  this device and nothing is sent to the node. On a desktop (no native control) whose node offers a
+  **held** sign-in (`signin-state` `web_hold`, CIRISServer#980, 0.6.8), they press "Continue with
+  Google": the browser opens on the node's sign-in, the node verifies them with Google and creates
+  nothing (no user, no session, no claim), and the wizard keeps what it hands back (a one-use hold
+  value, the ID token, who they are) until Apply presents it (CSD-147). The step then reads "Signed in
+  with Google", their email and their name, with "Use a different account" to undo it. Where neither
+  is offered they type a name, a username and a password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
+  CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form. Under
+  18, or "Prefer not to say": they ask an adult to look after the account. That request is one of
+  the two acts that cannot wait for Apply, and the card says so in one sentence.
+* **Secure.** Turn "Require sign-in every time" on or off. On desktop, on the web and for a node on
+  another machine it is on and cannot be changed, and one sentence says why (`SignInLock`, CSD-081).
+  Under Advanced: a device name, and one box for a hardware key or a stored identity, whose controls
+  appear on Review and nowhere else.
+* **Private.** Choose who can find them: visible to the network (on and recommended) or only people
+  they add. Each answer says what it gives and costs. It is not asked under 18. Under Advanced: hide
+  when I'm active (the node's own choices), rough location, help others connect, and on a node
+  client the traces question.
+* **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
+  person who signed in with Apple or Google (anyone else reads one sentence saying why it is
+  absent), or their own provider and key, with a test of the connection. Then "Share reasoning
+  traces?" (starts unanswered; "Have them scored too?" appears only after Yes). Under Advanced:
+  what the assistant can use.
+
+**The bar.** Back · "2 of 5" · Next, at the bottom of every step. Next is never disabled: pressed
+with an answer missing, it scrolls to the first missing answer, marks it and puts one sentence
+beside it, and stays on the step.
+
+```yaml csd:shows
+registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
+fields:
+  - ceg: "age_self_declared:band:{band}:{version}"
+    bind: {band: adult, version: v1}
+    use: emit
+    type: "enum[adult,minor,declined]"
+    example: "adult"
+    renders: "'How old are you?' first on step 1, nothing preselected: 18 or over, Under 18, Prefer not to say, each of the last two with what it means. The answer is held and sent at Apply (CSD-147)"
+    tag: opt_setup_you_age
+  - ceg: x_private:username
+    use: emit
+    type: string
+    example: "qaadmin"
+    renders: "the username of the account on this device, asked only where there is no provider sign-in; held and sent with the claim at Apply"
+    tag: input_setup_you_username
+  - ceg: x_private:federation_label
+    use: emit
+    type: string
+    example: "Ada Lovelace"
+    renders: "the person's name; it names the CIRIS ID. Prefilled from the provider's display name after a provider sign-in, and editable"
+    tag: input_setup_you_name
+  - ceg: "consent:{kind}"
+    bind: {kind: replication}
+    use: display-only
+    type: bool
+    example: true
+    renders: "'Share reasoning traces?', unanswered until picked, on Your agent (or under Private's Advanced on a node client); asked only where the node's consent disclosure carries the replication grant, or could not be read"
+    tag: opt_setup_agent_traces
+  - ceg: x_private:setup_step
+    use: display-only
+    type: "enum[you,secure,private,agent,review]"
+    example: "private"
+    renders: "the bar: Back, 'n of m' counting only the steps present, Next"
+    tag: step_setup_you
+```
+
+```yaml csd:states
+populated: {tag: step_setup_you, renders: "the step's question and answers, with the bar at the bottom"}
+empty:     {tag: txt_setup_agent_hosted_absent, renders: "an answer the person cannot have here is absent and says why in one sentence: hosted AI without a provider sign-in"}
+loading:   {tag: "proposed:txt_setup_you_checking", renders: "'Checking how you can sign in…' while the node's sign-in providers are read (untagged today)"}
+error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did not finish: one sentence, and the button again"}
+```
+
+**Code gaps.** Where this card and the client code disagree today, each proven against the tree by
+`packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
+
+```yaml csd:code_gaps
+- id: steward-no-answer-reread
+  card: 'a steward request that got no answer reads the node''s edition again at once, so the step can say whether a request can be sent here, and never sends the request twice'
+  code: 'no answer draws "The request did not go through" and the button; the edition is read again only when the person presses it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'error = STEWARD_NO_ANSWER'
+- id: held-signin-lapse
+  card: 'the model holds no clock: a held sign-in stays held until Apply'
+  code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'HOLD_APPLY_MARGIN_MS'
+- id: provider-name-prefill
+  card: 'a provider sign-in fills the name from the provider''s display name, which the model cannot write (a text is blank or filled), so the model asks the person to type it'
+  code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'fun holdProviderSignIn'
+# The two below moved here from CSD-148 (retired) with the privacy step.
+- id: phone-networks-not-drawn
+  card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
+  code: 'nothing draws a network control; the build sends one position for both networks'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/PrivateStep.kt
+  open_until: 'PrivacyNetworkChoice'
+  blocked_on: 'CIRISEdge#942'
+- id: phone-device-state-not-reported
+  card: 'a phone reports its network and charging state to the node before the table is read (`shaping_set_device_state`), so the node''s class and the Wi-Fi-while-charging help line are right, and the person may override with the cost stated'
+  code: 'the client never calls shaping_set_device_state; a phone is reported phone_wifi whatever the network, and the override is not drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'shaping_set_device_state'
+  blocked_on: 'CIRISEdge#942'
+```
+
+## 2.1 The screen as a function of its inputs (CSD/5)
+
+One card for the four steps, with `mode` as context. The with-AI and without-AI passes used to be
+two cards (CSD-082, CSD-083) because they were two screens; they are one screen now, and the only
+difference is whether Your agent is present, which `mode` decides. The privacy step used to be its
+own card (CSD-148) with its own read; it is one step of this screen now, its read is made when the
+wizard opens, and its tags are on this card's surface. Both numbers are retired in `numbers.tsv`.
+
+The flow id is `setup`, so derived tags read `<prefix>_setup_<instance>`, and every instance id
+starts with its step (`you_age` → `opt_setup_you_age`). CSD-147 shares the surface and declares the
+Review page's instances.
+
+**What the model holds.** Each answer is a local. Next is two acts: `*_next` is present when nothing
+is missing and moves on; the `*_next_*` acts are present when something is missing, move nothing,
+and set which line is marked (`mark`). Both are the one Next control the bar draws
+(`step_setup_<step>__next.<step>`; `testing/gate/case_overlays/destinations/first_run.yaml` says so for
+the runner). The missing answers are the code's (`SetupSteps.missing`), in the screen's order: age,
+the steward request, sign-in, name, then the account fields. **Nothing in this card writes to the
+node**: the only writes are the provider sign-in (this device's own control, `via: local`) and the
+steward request, which cannot wait because an adult answers it on their own device.
+
+```yaml csd:inputs
+context: [mode]
+hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, steward, visibility, traces, scored, hardware, want]}
+terminal: "step = review"
+terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there"
+local:
+  step:      {type: enum, values: [you, secure, private, agent, review]}
+  # A new CIRIS ID, or this device added to one ("Already use CIRIS on another device?", CSD-093's section in place of the form).
+  path:      {type: enum, values: [new, existing]}
+  # How the owner signs in: nothing yet, a provider sign-in held on this device, or the local form.
+  signin:    {type: enum, values: [none, provider, local], lives_while: "path = new"}
+  signin_error: {type: bool, lives_while: "step = you and signin = none"}
+  name:      {type: text, lives_while: "path = new"}
+  # The local form's fields; they go when the person turns to a provider sign-in (`SignInChoice.Local` is dropped).
+  username:  {type: text, lives_while: "path = new and signin = local"}
+  password:  {type: text, lives_while: "path = new and signin = local"}
+  confirm:   {type: text, lives_while: "path = new and signin = local"}
+  age:       {type: enum, values: [unanswered, adult, minor, declined], lives_while: "path = new"}
+  # The steward request (under 18, or not said). `steward` is what the chain is handed; `steward_result` is the last request's end.
+  steward:   {type: enum, values: [not_asked, requested, unavailable], lives_while: "age in [minor, declined]"}
+  steward_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id, lives_while: "age in [minor, declined]"}
+  # Which line Next marked, for the answers the parts do not mark themselves (a Choice or a Field draws its own mark).
+  mark:      {type: enum, values: [none, steward, signin, contact], lives_while: "step = you"}
+  secure_open:  {type: bool, lives_while: "step = secure"}
+  # The answers below are kept by the code until Apply; the model keeps each only while the part that asks it is drawn,
+  # because no guard reads it anywhere else (Review shows them: CSD-147).
+  require_signin: {type: enum, values: ["no", "yes"], lives_while: "step = secure"}
+  hardware:  {type: enum, values: ["no", "yes"]}
+  # Visible to the network is ON and recommended (Eric 2026-12-05; CC 4.5.13 "Announcing starts on, its cost on screen").
+  visibility: {type: enum, values: [visible, only_added]}
+  private_open: {type: bool, lives_while: "step = private"}
+  shaping:   {type: enum, values: [none, off, offering, shaped_only], lives_while: "step = private and private_open and options = ok"}
+  location:  {type: enum, values: [unanswered, "yes", "no"], lives_while: "step = private and private_open"}
+  relay:     {type: enum, values: ["yes", "no"], lives_while: "step = private and private_open and options = ok"}
+  traces:    {type: enum, values: [unanswered, "yes", "no"]}
+  scored:    {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes"}
+  # The assistant's answers. The code keeps them until Apply; the model keeps them from Your agent to the hand-off, and lets them go
+  # when the person goes Back from Your agent, because no guard on an earlier step reads them. Coming back, the model draws them
+  # unanswered where the code draws them as they were.
+  want:      {type: enum, values: [unanswered, "yes", "no"], lives_while: "step in [agent, review]"}
+  # Where the assistant runs. Hosted only with a provider sign-in (`SetupChanges.normalized` drops it otherwise).
+  llm:       {type: enum, values: [none, hosted, own], lives_while: "step in [agent, review] and (signin = provider or llm != hosted)"}
+  # `local` stands for every provider that needs no key, `openai` for every one that does; `other_provider` opens the rest as chips.
+  provider:  {type: enum, values: [none, local, openai, other_provider], lives_while: "step in [agent, review]"}
+  api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
+  agent_open: {type: bool, lives_while: "step = agent"}
+reads:
+  # GET /v1/auth/signin-state: which providers the node offers. `offered`: this phone's own provider is listed and the platform
+  # has its native control. On desktop and the web there is none; the model reads that as `offered` false.
+  # `web_hold`: the platform has no native control and the node lists a provider in `web_hold` (CIRISServer#980): a browser
+  # sign-in it verifies and HOLDS, creating nothing. Never read from `providers` (that browser flow claims the node).
+  signin_read:
+    via: {verb: GET, path: /v1/auth/signin-state}
+    of: []
+    carries:
+      offered: {type: bool, facet: data}
+      web_hold: {type: bool, facet: data}
+  # GET /v1/setup/options (CIRISServer src/setup_options.rs): the node's positions for "hide when I'm active" and its relay facts.
+  options:
+    via: {verb: GET, path: /v1/setup/options}
+    of: []
+  # GET /v1/setup/consent-disclosure: `trace`, the disclosure carries the replication grant.
+  disclosure:
+    via: {verb: GET, path: /v1/setup/consent-disclosure}
+    of: []
+    carries:
+      trace: {type: bool, facet: data}
+  # GET /v1/setup/adapters on the agent: `any`, at least one adapter other than `api` can run here.
+  adapters:
+    via: {verb: GET, path: /v1/setup/adapters}
+    of: []
+    carries:
+      any: {type: bool, facet: data}
+  # GET /v1/federation/conformance, read when the steward request is pressed: edition 1 sends it, edition 2 cannot yet.
+  edition:
+    via: {verb: GET, path: /v1/federation/conformance}
+    of: []
+    carries:
+      kind: {type: enum, values: [one, two]}
+  # POST /v1/setup/validate-llm on the agent: a check of the provider, not a write.
+  test:
+    via: {verb: POST, path: /v1/setup/validate-llm}
+    of: [provider, api_key]
+writes:
+  # The platform's own sign-in (Apple on iOS, Google on Android). The token is held on this device; nothing reaches the node.
+  # Done is held; refused is the person cancelling; failed is the platform's error.
+  signin_flow: {via: local, sends: [], row: null, confirm: false}
+  # The held browser sign-in (CIRISServer#980): the browser opens on `GET /v1/auth/oauth/{provider}/login?app_nonce=…&intent=hold`
+  # and the app polls the hand-off for that nonce. Done is `status: held` (the hold value, the ID token and who the person is are
+  # kept on this device; the node made no user, session or claim); refused is the node's reason id (`auth.oauth.*`); failed is
+  # no answer in the poll's budget (`auth.browser_signin.timed_out`, `never_arrived`). Presented at Apply (CSD-147 `session`).
+  hold_flow: {via: {verb: GET, path: /v1/auth/oauth/handoff}, sends: [], row: null, confirm: false}
+  # POST /v1/auth/device/delegate: the steward request, edition 1 only (0.6: pending, CIRISServer; CIRISPersist#1296). Never a self-claim.
+  # Its answer has two kinds: `requested` (an offer with a URL and a PIN) and `unavailable` (edition 2, or `auth.delegation_unavailable`).
+  delegate: {via: {verb: POST, path: /v1/auth/device/delegate}, sends: [], row: null, confirm: false, answers: [requested, unavailable], observed_by: edition}
+defs:
+  minor_path:  "age in [minor, declined]"
+  # The provider surface: the node offers this phone's provider, or (no native control) a held browser sign-in.
+  native_offered: "signin_read = ok and signin_read.offered"
+  web_offered: "signin_read = ok and signin_read.web_hold and not signin_read.offered"
+  offered:     "native_offered or web_offered"
+  need_age:    "age = unanswered"
+  need_steward: "minor_path and steward = not_asked"
+  need_signin: "signin = none"
+  need_account: "signin = local and (username = blank or password = blank or confirm = blank)"
+  you_ready:   "path = existing or (not need_age and not need_steward and not need_signin and name != blank and not need_account)"
+  first_steward: "path = new and not need_age and need_steward"
+  first_signin:  "path = new and not need_age and not need_steward and need_signin"
+  trace_asked: "not (disclosure = ok and not disclosure.trace)"
+  own_drawn:   "want = yes and (llm = own or (signin != provider and llm = none))"
+  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/SetupFrame.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/SecureStep.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/PrivateStep.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
+flow: setup
+instances:
+  # ── the bar, one StepFlow per step, keyed by the step (`step_setup_you.you`, `step_setup_you__next.you`)
+  - {id: you,     primitive: StepFlow, per: step, slots: [next, back], present: "step = you", was: step_setup_you}
+  - {id: secure,  primitive: StepFlow, per: step, slots: [next, back], present: "step = secure", was: step_setup_secure}
+  - {id: private, primitive: StepFlow, per: step, slots: [next, back], present: "step = private", was: step_setup_private}
+  - {id: agent,   primitive: StepFlow, per: step, slots: [next, back], present: "mode = agent and step = agent", was: step_setup_agent}
+
+  # ── You, a new CIRIS ID
+  - {id: you_age, primitive: Choice, var: age, slots: [cost], present: "step = you and path = new", was: opt_setup_you_age}
+  - {id: you_minor, primitive: CardShell, present: "step = you and path = new and minor_path"}
+  - {id: you_minor_pin, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = requested"}
+  - {id: you_minor_url, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = requested"}
+  - {id: you_minor_unavailable, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = unavailable"}
+  - {id: you_minor_error, primitive: FieldRow, present: "step = you and path = new and need_steward and steward_result in [refused, failed]"}
+  - {id: you_steward_missing, primitive: FieldRow, present: "step = you and mark = steward and first_steward"}
+  - {id: you_signed_in, primitive: FieldRow, present: "step = you and path = new and signin = provider"}
+  - {id: you_signin_error, primitive: FieldRow, present: "step = you and path = new and signin = none and offered and signin_error"}
+  - {id: you_signin_missing, primitive: FieldRow, present: "step = you and mark = signin and first_signin and offered"}
+  - {id: you_name, primitive: Field, var: name, present: "step = you and path = new and signin in [provider, local]"}
+  - {id: you_username, primitive: Field, var: username, present: "step = you and path = new and signin = local"}
+  - {id: you_password, primitive: Field, var: password, present: "step = you and path = new and signin = local"}
+  - {id: you_confirm, primitive: Field, var: confirm, present: "step = you and path = new and signin = local"}
+  # ── You, this device added to a CIRIS ID: CSD-093's section is drawn here; the field it holds is CSD-093's `contact`.
+  - {id: you_contact, primitive: Field, untracked: true, present: "step = you and path = existing"}
+  - {id: you_contact_missing, primitive: FieldRow, present: "step = you and path = existing and mark = contact"}
+
+  # ── Secure
+  - {id: secure_signin, primitive: Choice, var: require_signin, present: "step = secure", was: opt_setup_secure_signin}
+  - {id: secure_device_name, primitive: Field, untracked: true, present: "step = secure and secure_open"}
+  - {id: secure_hardware, primitive: Choice, var: hardware, present: "step = secure and secure_open", was: opt_setup_secure_hardware}
+
+  # ── Private
+  - {id: private_visibility, primitive: Choice, var: visibility, slots: [cost], present: "step = private and not minor_path", was: opt_setup_private_visibility}
+  - {id: private_shaping, primitive: Choice, var: shaping, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_shaping}
+  - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
+  - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
+  - {id: private_traces, primitive: Choice, var: traces, present: "mode = node and step = private and private_open and trace_asked", was: opt_setup_private_traces}
+  - {id: private_scored, primitive: Choice, var: scored, present: "mode = node and step = private and private_open and trace_asked and traces = yes", was: opt_setup_private_scored}
+
+  # ── Your agent
+  - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
+  - {id: agent_mode, primitive: Choice, var: llm, present: "mode = agent and step = agent and want = yes and signin = provider", was: opt_setup_agent_mode}
+  - {id: agent_hosted_absent, primitive: FieldRow, present: "mode = agent and step = agent and want = yes and signin != provider"}
+  - {id: agent_provider, primitive: Choice, var: provider, present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}], was: opt_setup_agent_provider}
+  - {id: agent_providers, primitive: Chip, per: provider, present: "mode = agent and step = agent and own_drawn and provider = other_provider",
+     was: [chip_setup_agent_providers, "${SetupTags.MORE_PROVIDERS}.$id"]}
+  - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}]}
+  - {id: agent_base_url, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local"}
+  - {id: agent_model, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"}
+  - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok"}
+  - {id: agent_traces, primitive: Choice, var: traces, present: "mode = agent and step = agent and trace_asked", was: opt_setup_agent_traces}
+  - {id: agent_scored, primitive: Choice, var: scored, present: "mode = agent and step = agent and trace_asked and traces = yes", was: opt_setup_agent_scored}
+  - {id: agent_adapters, primitive: Chip, per: adapter, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
+     was: [chip_setup_agent_adapters, "${SetupTags.ADAPTERS}.${a.id}"]}
+```
+
+```yaml csd:acts
+acts:
+  # The reads the wizard makes once, when it opens (`SetupWizard`). Not controls.
+  # The model asks each when the step that draws it opens, and lets it go when the step closes (§2.1). Not controls.
+  - {id: open_signin, present: "step = you and signin_read = idle", effect: [{ask: signin_read}]}
+  - {id: open_options, present: "step = private and options = idle", effect: [{ask: options}]}
+  - {id: open_disclosure, present: "((mode = node and step = private) or (mode = agent and step = agent)) and disclosure = idle", effect: [{ask: disclosure}]}
+  - {id: open_adapters, present: "mode = agent and step = agent and agent_open and adapters = idle", effect: [{ask: adapters}]}
+  # No provider here: the form is the answer, so nobody has to choose it (YouStep's LaunchedEffect). Not a control.
+  - {id: use_local, present: "step = you and path = new and signin = none and (signin_read = failed or (signin_read = ok and not offered))", effect: [{set: {signin: local}}]}
+
+  # ── You
+  - id: you_signin
+    present: "step = you and path = new and signin = none and native_offered"
+    effect:
+      - set: {signin_error: false}
+      - issue: signin_flow
+        on_ok:      [{set: {signin: provider}}]
+        on_refused: [{set: {signin_error: false}}]
+        on_fail:    [{set: {signin_error: true}}]
+  # "Continue with Google" on a desktop: the held browser sign-in. A refusal and a run out of time are both said on the step,
+  # each in its own sentence, with the button again. Nothing is written for any of them.
+  - id: you_signin_web
+    present: "step = you and path = new and signin = none and web_offered"
+    effect:
+      - set: {signin_error: false}
+      - issue: hold_flow
+        on_ok:      [{set: {signin: provider}}]
+        on_refused: [{set: {signin_error: true}}]
+        on_fail:    [{set: {signin_error: true}}]
+  - {id: you_signin_other, present: "step = you and path = new and signin = provider", effect: [{set: {signin: none}}]}
+  - {id: you_local, present: "step = you and path = new and signin = none and offered", effect: [{set: {signin: local}}]}
+  - {id: you_provider, present: "step = you and path = new and signin = local and offered", effect: [{set: {signin: none}}]}
+  - {id: you_add_device, present: "step = you and path = new", effect: [{set: {path: existing}}]}
+  # Back to a new CIRIS ID. The code disables it while a request to the other device is live (CSD-093's `locked`); the model does not hold that.
+  - {id: you_new_id, present: "step = you and path = existing", effect: [{set: {path: new}}]}
+  # Under 18 or not said: ask an adult. The press reads the node's edition and sends the request on edition 1; on edition 2 nothing
+  # is sent and the answer is `unavailable` (SetupViewModel.requestSteward).
+  - id: you_steward
+    present: "step = you and path = new and need_steward"
+    enabled: "edition != pending"
+    reason: mobile.setup_you_minor_asking
+    effect:
+      - drop: [edition]
+      - issue: delegate
+        on_ok:      {requested: [{set: {steward: requested}}, {set: {steward_result: none}}], unavailable: [{set: {steward: unavailable}}, {set: {steward_result: none}}]}
+        on_refused: [{set: {steward_result: refused}}]
+        on_fail:    [{set: {steward_result: failed}}, {ask: edition}]
+  # Next. Moves on only when nothing is missing; otherwise marks the first missing answer and stays.
+  - {id: you_next, present: "step = you and you_ready", effect: [{set: {step: secure}}, {drop: [signin_read, edition]}]}
+  - {id: you_next_steward, present: "step = you and not you_ready and first_steward", effect: [{set: {mark: steward}}]}
+  - {id: you_next_signin, present: "step = you and not you_ready and first_signin", effect: [{set: {mark: signin}}]}
+  - {id: you_next_other, present: "step = you and not you_ready and not first_steward and not first_signin", effect: [{set: {mark: none}}]}
+  # On the add-a-device path the missing answer is the other device's CIRIS ID, in CSD-093's field: the model does not hold that
+  # field, so Next may mark it or move on.
+  - {id: you_next_contact, present: "step = you and path = existing", effect: [{set: {mark: contact}}]}
+
+  # ── Secure
+  - {id: secure_advanced, present: "step = secure", effect: [{toggle: secure_open}]}
+  - {id: secure_next, present: "step = secure", effect: [{set: {step: private}}]}
+  - {id: secure_back, present: "step = secure", effect: [{set: {step: you}}]}
+
+  # ── Private
+  - {id: private_advanced, present: "step = private", effect: [{toggle: private_open}]}
+  - {id: private_retry, present: "step = private and private_open and options = failed", effect: [{ask: options}]}
+  - {id: private_next, present: "step = private and mode = agent", effect: [{set: {step: agent}}, {drop: [options, disclosure]}]}
+  # On a node client Private is the last step before Review: Next hands the answers to CSD-147.
+  - {id: private_next_review, present: "step = private and mode = node", effect: [{set: {step: review}}, {drop: [options, disclosure]}]}
+  - {id: private_back, present: "step = private", effect: [{set: {step: secure}}, {drop: [options, disclosure]}]}
+
+  # ── Your agent
+  - {id: agent_advanced, present: "mode = agent and step = agent", effect: [{toggle: agent_open}, {drop: [adapters]}]}
+  - id: agent_test
+    present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"
+    enabled: "test != pending"
+    reason: mobile.setup_testing
+    effect: [{ask: test}]
+  - {id: agent_next, present: "mode = agent and step = agent and agent_ready", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test]}]}
+  - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
+  - {id: agent_back, present: "mode = agent and step = agent", effect: [{set: {step: private}}, {drop: [disclosure, adapters, test]}]}
+```
+
+### 2.2 The five defects the card-driven runner found, and what became of each
+
+The runner (`python3 -m testing.gate.first_run destinations`, CIRISClient#393) walked the old cards
+and named five defects. Each is now fixed in this model or impossible by construction, and the
+destinations check passes with no entry for any of them in `other_ends`.
+
+| defect (old cards) | now |
+|---|---|
+| the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **impossible by construction.** There is one wizard; a minor goes through every step like anyone, and Next on the last step hands `age` and `steward` to CSD-147, where the claim is skipped and the agent's setup says it needs a steward. `minor_waiting` is reached from both builds |
+| Finish could hand over an unanswered age (CSD-083's Finish did not require it) | **impossible by construction.** Age is a missing answer of step 1 (`need_age`), and Next does not leave the step while anything is missing; Apply also refuses and returns to the step with the gap (`SetupViewModel.apply`) |
+| Continue was offered while writes were still pending on an agent build | **impossible by construction**, in CSD-147: Open is drawn only once every listed item has settled (`finished`), and nothing leaves while an item is in flight or can start (`running`). The model then found the opposite defect, a dead end: after the assistant's setup failed, the base link waited for it forever with nothing to press. **Fixed in the code** (`SetupApplyRunner`: the item leaves the list, as it does when there is nothing to approve) and modelled as `drop_anchor`; `SetupWizardTest.aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes` covers it |
+| `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome; the code's "not on this node yet" line is a declared gap on each (`age-not-served`, `grant-not-served`, `capture-not-served`) |
+| name, username and password were not modelled | **fixed in this model.** `name`, `username`, `password` and `confirm` are text locals, each a missing answer of step 1 in the screen's order, and each a Field the runner types into |
+
+### 2.3 Where the model is coarser than the screen
+
+* A text is blank or filled. The code also refuses a generic name (`ciris-client`), the username
+  `admin`, a password under eight characters and a confirmation that differs; each is its own line,
+  and none changes what the screen draws beyond that line.
+* The marks a Choice or a Field draws itself (`__error`) are the parts'; the model follows only the
+  three lines the step draws (`txt_setup_you_*_missing`).
+* The model asks each read when the step that draws it opens, and lets it go when the step closes;
+  the code asks them all once, when the wizard opens, and keeps them. What a step draws from a read
+  is the same.
+* Answers no later guard reads are kept only while their part is drawn (the Advanced choices, "Require
+  sign-in every time", the assistant's answers before Your agent). Back to a step, the model draws
+  them unanswered; the code draws them as they were. CSD-147 shows them all on Review.
+* The provider sign-in is this device's own control, so it is a write `via: local`: done is held,
+  refused is cancelled, failed is the platform's error. The held browser sign-in (`hold_flow`) is
+  the hand-off the app polls: done is held, refused is the node's reason, failed is no answer; the
+  model does not hold the wait in between (the step says "finish signing in in your browser"), nor
+  the clock that makes a hold lapse (gap `held-signin-lapse`). The model has no way to fill the name from
+  it (gap `provider-name-prefill`). Hosted AI that needs a fresh token (`HOSTED_NEEDS_TOKEN`) is not
+  modelled.
+* On the add-a-device path the missing answer is the other device's CIRIS ID, in CSD-093's field, so
+  Next may mark it or move on (`you_next_contact`, `you_next`). "Make a new CIRIS ID instead" is
+  disabled in the code while a request is live; the model draws it always. CSD-093 models that
+  section (the request sent from it, the code, Cancel, the lock), and the card runner drives it where
+  this card draws it (`embeds:` in `testing/gate/case_overlays/destinations/first_run.yaml`); it is
+  not a hand-off, because the wizard goes on from step 1 afterwards.
+* `local` stands for every provider that needs no key and `openai` for every one that does; the
+  chips under "Another provider" are drawn and not followed.
+
+### 2.4 Old tags
+
+The screens were rebuilt, so the old tags (`age_band_*`, `trace_consent_*`, `opt_run_with_ai`,
+`btn_next`, `input_fedid_label`, `setup_step_indicators` and the rest of CSD-082's and CSD-083's
+`was:` lists) are gone from the Kotlin, and the flows under `testing/flows/drafts/` that drive them
+do not run. The `was:` entries above name the bare root a part is drawn with (`opt_setup_you_age`
+for a Choice whose answers are `opt_setup_you_age.<answer>`), not an older name.
+
+## 3. Contracts (who)
+
+| value | endpoint | owner | state |
+|---|---|---|---|
+| which providers the node offers, and which it holds a browser sign-in for (`web_hold`) | `GET /v1/auth/signin-state` | CIRISServer | live; `web_hold` from 0.6.8 (CIRISServer#980) |
+| the held browser sign-in | `GET /v1/auth/oauth/{provider}/login?app_nonce=…&intent=hold`, then `GET /v1/auth/oauth/handoff?app_nonce=…` | CIRISServer `src/auth/oauth.rs` | 0.6.8, loopback only; creates nothing until Apply |
+| the privacy options | `GET /v1/setup/options` | CIRISServer `src/setup_options.rs` | live; the contract is CSD-088 §3.1 |
+| what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
+| what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
+| test the assistant's provider | `POST /v1/setup/validate-llm` | CIRISAgent | live |
+| which edition the node is | `GET /v1/federation/conformance` | CIRISServer | live |
+| ask an adult to look after the account | `POST /v1/auth/device/delegate` | CIRISServer | edition 1 only; 0.6: pending (CIRISServer), CIRISPersist#1296 |
+| everything Apply sends | CSD-147 §3 | | |
+
+### 3.1 Every route this screen calls (generated)
+
+<!-- generated: python3 packaging/check_csd_routes.py --print CSD-083 (screen Setup; heuristic) -->
+| value | endpoint | owner | state |
+|---|---|---|---|
+| `getCredits` | `GET /v1/api/billing/credits` | CIRISAgent (front door) | called — `viewmodels/BillingViewModel.kt:239` |
+| `getSigninState` | `GET /v1/auth/signin-state` | CIRISServer | called — `viewmodels/SetupNode.kt:105` |
+| `getSetupAdapters` | `GET /v1/setup/adapters` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:47` |
+| `getConsentDisclosure` | `GET /v1/setup/consent-disclosure` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:39` |
+| `setupOptionsRead`, `read` | `GET /v1/setup/options` | CIRISServer | called — `api/SetupOptionsApi.kt:27` |
+| `getOwnedNodes` | `GET /v1/setup/owned-nodes` | CIRISServer | called — `viewmodels/NodeSwitcherViewModel.kt:160` |
+| `getSetupToolDisclosure` | `GET /v1/setup/tool-disclosure` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:49` |
+| `validateLlmConfiguration` | `POST /v1/setup/validate-llm` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:50` |
+| `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/AdaptersViewModel.kt:219` |
+
+## 4. QA
+
+Read from source, not observed on a node: every `via:` and branch above. Driven from the model by the
+card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan new_id_with_agent
+--mode agent` and `plan minor_waiting` give the traces a run drives; each step a person takes is a tag
+the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The view model is
+covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
+covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.
+What a pass does not say: anything about the Kotlin beyond the tags, and nothing observed on a node.

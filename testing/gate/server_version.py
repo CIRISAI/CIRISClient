@@ -43,137 +43,40 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
-import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Optional, Sequence
+
+# THE DECISION IS THE ENGINE'S (ciris_harness.components, lifted from this file for the reusable workflow). What
+# stays here is this repo's: where its pin is recorded (VENDORING.md §1), and the command line its workflow calls.
+from ciris_harness import components as comp
+from ciris_harness.components import (CANDIDATE_RE, INPUT, LATEST_FALLBACK, PIN, TAG_RE,  # noqa: F401
+                                      Resolution, ResolveError)
 
 REPO = Path(__file__).resolve().parents[2]
-SERVER_REPO = "CIRISAI/CIRISServer"
-
-#: A release tag, and nothing else: `v0.5.231`. A branch name or a bare sha is
-#: not a version a leg can download.
-TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
-
-#: A CANDIDATE: a GitHub PRERELEASE of an unreleased server, `test-0.6.0-ab12cd34`
-#: (the version it will release as, then 8 hex of the server commit). It is on
-#: no index: there is no `v*` tag (that would publish to PyPI), so its wheels
-#: come from the release's assets. Accepted ONLY as the dispatch input — the
-#: pin and the latest-release fallback never resolve to one, so a nightly can
-#: not drift onto a test build.
-CANDIDATE_RE = re.compile(r"^test-(\d+\.\d+\.\d+)-[0-9a-f]{8}$")
-
-PIN, INPUT, LATEST_FALLBACK = "pin", "input", "latest-fallback"
+SERVER_REPO = comp.SERVER_REPO
+#: Where this repo records the server it pins to, as the messages name it.
+PIN_WHERE = "client/VENDORING.md §1"
 
 
-class ResolveError(Exception):
-    """The run cannot name one server version. The workflow must FAIL on it —
-    a leg that picks its own version is the defect this module removes."""
-
-
-@dataclass(frozen=True)
-class Resolution:
-    version: str          # the release tag every leg uses: v0.5.231
-    source: str           # PIN | INPUT | LATEST_FALLBACK
-    pin_sha: str          # what VENDORING.md §1 records (empty for INPUT)
-    pin_label: str        # the tag or branch §1 records beside it
-    warning: str = ""     # non-empty when the run is NOT against the pin
-
-    @property
-    def candidate(self) -> bool:
-        """A test prerelease: its wheels are release assets, never on an index."""
-        return bool(CANDIDATE_RE.match(self.version))
-
-    @property
-    def pypi(self) -> str:
-        """The pip spelling, for `ciris-server==`: the tag without its `v`, or
-        the version a candidate tag names (`test-0.6.0-ab12cd34` -> `0.6.0`)."""
-        m = CANDIDATE_RE.match(self.version)
-        return m.group(1) if m else self.version[1:]
-
-
-def resolve(*, pin_sha: str, pin_label: str, tags: Sequence[tuple[str, str]],
-            is_release: Callable[[str], bool], latest: Callable[[], str],
-            override: Optional[str] = None) -> Resolution:
-    """Decide the run's server version from the facts, raising ResolveError
-    when there is none.
-
-    `tags` is CIRISServer's (name, commit sha) list; `is_release(tag)` says
-    whether a release exists for a tag (a tag with no release has no binary);
-    `latest()` is the latest release's tag, read ONLY when the pin cannot be
-    used — so a run against the pin never consults a moving target at all.
-    """
-    if override:
-        override = override.strip()
-        if not (TAG_RE.match(override) or CANDIDATE_RE.match(override)):
-            raise ResolveError(
-                f"server_version {override!r} is not a release tag "
-                f"(want vX.Y.Z, or a candidate test-X.Y.Z-<8 hex>)")
-        if not is_release(override):
-            raise ResolveError(
-                f"server_version {override!r} is not a {SERVER_REPO} release")
-        return Resolution(override, INPUT, "", "")
-
-    if not pin_sha:
-        raise ResolveError("VENDORING.md §1 records no CIRISServer commit to pin to")
-    at_pin = sorted(
-        name for name, sha in tags
-        if TAG_RE.match(name) and (sha.startswith(pin_sha) or pin_sha.startswith(sha))
-    )
-    released = [t for t in at_pin if is_release(t)]
-    if released:
-        # Several release tags on one commit would be a server-side oddity;
-        # the highest is the one its users get.
-        return Resolution(_highest(released), PIN, pin_sha, pin_label)
-
-    fallback = latest().strip()
-    if not TAG_RE.match(fallback):
-        raise ResolveError(f"the latest {SERVER_REPO} release is {fallback!r}, not a vX.Y.Z tag")
-    why = (f"tagged {', '.join(at_pin)} but no release carries a binary for it"
-           if at_pin else "not a released tag")
-    warning = (
-        f"the compat pin (CIRISServer {pin_sha[:8]}, `{pin_label}`) is {why}; "
-        f"every leg runs against the latest release {fallback} instead. "
-        f"Re-pin client/VENDORING.md §1 to the server's tag once that release ships."
-    )
-    return Resolution(fallback, LATEST_FALLBACK, pin_sha, pin_label, warning)
-
-
-def _highest(tags: Sequence[str]) -> str:
-    return max(tags, key=lambda t: tuple(int(x) for x in t[1:].split(".")))
+def resolve(**kw) -> Resolution:
+    """components.resolve_server, with this repo's pin named in its messages."""
+    kw.setdefault("pin_where", PIN_WHERE)
+    return comp.resolve_server(**kw)
 
 
 # ── the three GitHub reads ──────────────────────────────────────────────────
 
-def _gh(*args: str) -> str:
-    p = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if p.returncode != 0:
-        raise ResolveError(f"gh {' '.join(args)} failed: {p.stderr.strip() or p.stdout.strip()}")
-    return p.stdout
-
-
 def gh_tags() -> list[tuple[str, str]]:
-    """Every tag with the commit it points at (annotated tags peeled by the API)."""
-    out = _gh("api", f"repos/{SERVER_REPO}/tags", "--paginate",
-              "--jq", ".[] | [.name, .commit.sha] | @tsv")
-    pairs = []
-    for ln in out.splitlines():
-        if "\t" in ln:
-            name, sha = ln.split("\t", 1)
-            pairs.append((name.strip(), sha.strip()))
-    return pairs
+    return comp.gh_tags(SERVER_REPO)
 
 
 def gh_is_release(tag: str) -> bool:
-    p = subprocess.run(["gh", "api", f"repos/{SERVER_REPO}/releases/tags/{tag}", "--jq", ".tag_name"],
-                       capture_output=True, text=True)
-    return p.returncode == 0 and p.stdout.strip() == tag
+    return comp.gh_is_release(SERVER_REPO, tag)
 
 
 def gh_latest() -> str:
-    return _gh("api", f"repos/{SERVER_REPO}/releases/latest", "--jq", ".tag_name").strip()
+    return comp.gh_latest(SERVER_REPO)
 
 
 def pinned() -> tuple[str, str]:

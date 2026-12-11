@@ -115,6 +115,14 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
                     call.respond(if (resp.success) HttpStatusCode.OK else HttpStatusCode.Conflict, resp)
                 }
 
+                // A runner's own clip or recording for a call (H22): bytes are written
+                // into the app's files dir (test-media/); a path must be one the app reads.
+                post("/inject-media") {
+                    val request = call.receive<InjectMediaRequest>()
+                    val resp = TestAutomationHandler.handleInjectMedia(request)
+                    call.respond(if (resp.success) HttpStatusCode.OK else HttpStatusCode.BadRequest, resp)
+                }
+
                 // Scroll the screen (recovery after an off-screen refusal)
                 //
                 // ANDROID HAD NO SUCH ROUTE while desktop and iOS did, though

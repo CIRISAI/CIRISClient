@@ -253,7 +253,8 @@ def check(root: Path, listing: bool = False, day_one: tuple[str, ...] | None = N
     d1_open = [e for e in gaps if e["_card"][:7] in day_one]
     d1_cards = sorted({e["_card"][:7] for e in d1_open})
     print(f"day-one open gaps: {len(d1_open)} on {len(d1_cards)} of {len(day_one)} day-one card(s)"
-          + (f" ({', '.join(f'{c} {sum(1 for e in d1_open if e['_card'][:7] == c)}' for c in d1_cards)})" if d1_cards else ""))
+          + (" (" + ", ".join(f"{c} {sum(1 for e in d1_open if e['_card'][:7] == c)}" for c in d1_cards) + ")"
+             if d1_cards else ""))
     if bad:
         print(f"[FAIL] csd:code_gaps: {bad} of {len(gaps)} entries need attention")
         return 1

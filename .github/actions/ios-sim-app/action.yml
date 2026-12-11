@@ -113,9 +113,13 @@ runs:
           [ -d .agent/apps/ios/app_packages_native_sim ] && cp -R .agent/apps/ios/app_packages_native_sim "$IOS/" || true
           rm -rf "$IOS/Frameworks/CIRISVerify.xcframework"
           cp -R .agent/apps/ios/Frameworks/CIRISVerify.xcframework "$IOS/Frameworks/"
-          unzip -l "$IOS/Resources.zip" | grep -q " python/lib/python3.10/" \
+          # THE LISTING GOES TO A FILE FIRST. `unzip -l | grep -q` under pipefail is a race: grep -q exits on its
+          # first match, unzip takes SIGPIPE writing the rest, and the pipeline answers 141 — "carries no
+          # python/lib" about a zip whose line 2018 of 6046 is python/lib/python3.10/ (local run, 2026-12-10).
+          unzip -l "$IOS/Resources.zip" > "$RUNNER_TEMP/resources.lst"
+          grep -q " python/lib/python3.10/" "$RUNNER_TEMP/resources.lst" \
             || { echo "::error::the agent's Resources.zip carries no python/lib — not the bundle this expects"; exit 1; }
-          unzip -l "$IOS/Resources.zip" | grep -q " app/ciris_engine/" \
+          grep -q " app/ciris_engine/" "$RUNNER_TEMP/resources.lst" \
             || { echo "::error::the agent's Resources.zip carries no ciris_engine"; exit 1; }
 
           # THE ENGINE IN THE ZIP IS AS OLD AS THE ZIP; THE ENGINE IN THE TREE
@@ -179,14 +183,21 @@ runs:
           for v in "$V_PYDC" "$V_CRYPTO" "$V_AIO" "$V_CFFI"; do [ -n "$v" ] || { echo "::error::could not read a bundled version from Resources.zip"; exit 1; }; done
 
           # --- 1. the three C extensions: BeeWare's prebuilt simulator wheels ---
+          # PATIENT WITH THE INDEX. Run 48708223862 lost the iOS leg because pypi.anaconda.org did not answer within
+          # pip's 15 s read timeout three times running, and "could not find a version" was then read as missing.
+          # 60 s, 5 pip retries, and three whole attempts with a pause; a wheel that truly is not there still
+          # fails the MANIFEST check below.
           fetch_wheel() { # name version
-            if python -m pip download -q --no-deps --only-binary :all: --index-url "$BEEWARE_INDEX" \
-                 --platform "$IOS_SIM_TAG" --python-version 3.10 --implementation cp --abi cp310 \
-                 "$1==$2" -d "$WORK/wheels" 2>&1 | tail -5; then
-              status+=("$1=fetched")
-            else
-              status+=("$1=MISSING-ON-INDEX"); echo "::warning::no cp310 $IOS_SIM_TAG wheel for $1==$2 on $BEEWARE_INDEX"
-            fi
+            for attempt in 1 2 3; do
+              if python -m pip download -q --no-deps --only-binary :all: --index-url "$BEEWARE_INDEX" \
+                   --timeout 60 --retries 5 \
+                   --platform "$IOS_SIM_TAG" --python-version 3.10 --implementation cp --abi cp310 \
+                   "$1==$2" -d "$WORK/wheels" 2>&1 | tail -5 && ls "$WORK/wheels"/"${1//-/_}"-"$2"-*.whl >/dev/null 2>&1; then
+                status+=("$1=fetched"); return 0
+              fi
+              echo "::warning::$1==$2 not fetched from $BEEWARE_INDEX (attempt $attempt of 3)"; sleep $((attempt * 30))
+            done
+            status+=("$1=MISSING-ON-INDEX"); echo "::warning::no cp310 $IOS_SIM_TAG wheel for $1==$2 on $BEEWARE_INDEX"
           }
           fetch_wheel cffi "$V_CFFI"
           fetch_wheel aiohttp "$V_AIO"
@@ -241,9 +252,48 @@ runs:
           $ok || { echo "::error::not every simulator native is present and simulator-built — see MANIFEST.txt"; exit 1; }
 
 
+      # THE SIMULATOR SLICE ONLY, AND NOT TWICE FOR THE SAME SOURCES. The Xcode project links exactly one thing,
+      # shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework (its "Link the correct shared.framework"
+      # phase and FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]). This step used to build the whole debug
+      # XCFramework (device, x86_64 and simulator slices) on every run: 41 minutes of run 48617347980's leg, for one
+      # slice, rebuilt even when only testing/ had changed. Now: the actions cache by the same inputs publish.yml
+      # keys its framework on; then the `xcframework-prebuilt` release, under `shared-simdebug-<key>.framework.zip`,
+      # which a Mac writes with packaging/build_sim_framework_local.sh (`packaging/xcframework_key.py` is the key
+      # on both sides); then the one link task.
+      - name: Simulator framework cache
+        id: simfw-cache
+        uses: actions/cache@v4
+        with:
+          path: client/shared/build/bin/iosSimulatorArm64/debugFramework
+          key: simfw-debug-${{ runner.os }}-${{ hashFiles('client/shared/src/commonMain/**', 'client/shared/src/iosMain/**', 'client/shared/src/iosArm64Main/**', 'client/shared/src/iosSimulatorArm64Main/**', 'client/generated-api/src/**', 'client/shared/src/nativeInterop/**', 'client/shared/build.gradle.kts', 'client/generated-api/build.gradle.kts', 'client/build.gradle.kts', 'client/gradle.properties', 'VERSION', 'packaging/aom/build_libaom.sh', 'packaging/aom/aomedia-release-key.asc') }}
+
+      - name: Prebuilt simulator framework
+        id: simfw-prebuilt
+        if: steps.simfw-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          key=$(python3 packaging/xcframework_key.py)
+          asset="shared-simdebug-${key}.framework.zip"
+          dest=client/shared/build/bin/iosSimulatorArm64/debugFramework
+          if gh release download xcframework-prebuilt --pattern "$asset" --dir "$RUNNER_TEMP/simfw" 2>/dev/null \
+             && mkdir -p "$dest" && unzip -q "$RUNNER_TEMP/simfw/$asset" -d "$dest" \
+             && [ -f "$dest/shared.framework/shared" ]; then
+            echo "restored $asset; skipping the link"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "$dest"
+            echo "no prebuilt $asset; linking"
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build the simulator app
         id: build
         shell: bash
+        env:
+          SIMFW_HIT: ${{ steps.simfw-cache.outputs.cache-hit == 'true' || steps.simfw-prebuilt.outputs.hit == 'true' }}
         run: |
           set -euo pipefail
           # THE TASK NAME, AND THE DIRECTORY, BOTH WRONG — AND THE SECOND HID THE FIRST.
@@ -263,7 +313,14 @@ runs:
           #
           # A subshell cannot leak a directory no matter how the command inside
           # it ends.
-          ( cd client && ./gradlew :shared:assembleSharedDebugXCFramework --console=plain )
+          if [ "$SIMFW_HIT" = "true" ]; then
+            echo "shared.framework restored; no Gradle link"
+          else
+            ( cd client && bash ../packaging/gradle_retry.sh :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain \
+                -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.native.disableCompilerDaemon=true -Pkotlin.native.jvmArgs=-Xmx8g )
+          fi
+          test -f client/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework/shared \
+            || { echo "::error::no simulator shared.framework"; exit 1; }
           # ONE ARCHITECTURE, THE RUNNER'S. `-sdk iphonesimulator` with no
           # destination builds BOTH simulator slices, and the shared framework
           # the link phase picks up is iosSimulatorArm64 alone — so ld ignored

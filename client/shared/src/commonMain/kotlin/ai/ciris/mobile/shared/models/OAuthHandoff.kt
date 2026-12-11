@@ -45,6 +45,30 @@ data class OAuthHandoff(
 )
 
 /**
+ * A HELD browser sign-in, collected by the app that started it (CIRISServer#980, 0.6.8): the node verified
+ * the provider's answer and stopped. No user row, no session, no claim. [hold] is a one-use value that
+ * `POST /v1/auth/native/{provider}` `{"hold": …}` turns into the ordinary sign-in answer at Apply, within
+ * [expiresIn] seconds. [idToken] is the provider's ID token (the hosted-AI billing credential).
+ * The secrets are left out of [toString].
+ */
+@Serializable
+data class HeldHandoff(
+    val hold: String,
+    val provider: String = "",
+    @SerialName("external_id")
+    val externalId: String = "",
+    val email: String? = null,
+    val name: String? = null,
+    @SerialName("id_token")
+    val idToken: String? = null,
+    @SerialName("expires_in")
+    val expiresIn: Long = 0,
+) {
+    override fun toString(): String =
+        "HeldHandoff(provider=$provider, hold=<held>, token=${if (idToken.isNullOrBlank()) "<none>" else "<held>"}, expiresIn=$expiresIn)"
+}
+
+/**
  * The node's terminal error body on the OAuth hand-off endpoint, e.g.
  * `{"reason_id":"auth.oauth.store_unavailable","status":"..."}`. Human message
  * is derived from [reasonId] client-side (the body carries no prose).
@@ -77,6 +101,9 @@ sealed class OAuthHandoffPoll {
     /** The node handed the session over. */
     data class Ready(val handoff: OAuthHandoff) : OAuthHandoffPoll()
 
+    /** A held sign-in (`status: "held"`, CIRISServer#980): verified, nothing created. Handed over once. */
+    data class Held(val held: HeldHandoff) : OAuthHandoffPoll()
+
     /** The node reported a terminal failure for this flow. Stop and show it. */
     data class Failed(val reasonId: String?, val status: String?) : OAuthHandoffPoll()
 
@@ -99,6 +126,11 @@ sealed class OAuthHandoffPoll {
             val err = runCatching { json.decodeFromString(OAuthHandoffError.serializer(), body) }.getOrNull()
             if (statusCode in 200..299) {
                 if (err?.status == "failed") return Failed(err.reasonId, err.status)
+                // A held sign-in carries no access_token, so it is read before the session shape: read as a session
+                // it was Unclear, and the next poll was told the flow had expired (the node hands it over once).
+                if (err?.status == "held") {
+                    return runCatching { Held(json.decodeFromString(HeldHandoff.serializer(), body)) }.getOrDefault(Unclear)
+                }
                 return runCatching { Ready(json.decodeFromString(OAuthHandoff.serializer(), body)) }
                     .getOrDefault(Unclear)
             }

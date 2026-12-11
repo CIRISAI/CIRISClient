@@ -7,7 +7,7 @@
  "card": "CSD-094",
  "surface": "identity_management",
  "registry_draft": 5,
- "distinct_states": 196,
+ "distinct_states": 263,
  "context": [],
  "locals": {
   "result": {
@@ -25,6 +25,14 @@
   "code": {
    "type": "bool",
    "lives_while": "requests != ok or requests.open"
+  },
+  "code_line": {
+   "type": "enum",
+   "values": [
+    "none",
+    "copied"
+   ],
+   "lives_while": "code"
   }
  },
  "reads": {
@@ -287,6 +295,16 @@
    "present": "code and listed and requests.open",
    "tags": {
     "root": "qr_identity_management_device_contact"
+   }
+  },
+  {
+   "id": "device_code_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "code and listed and requests.open and code_line != none",
+   "tags": {
+    "root": "txt_identity_management_device_code_line"
    }
   },
   {

@@ -48,19 +48,19 @@ import asyncio
 import copy
 import json
 import re
-import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "packaging"))
+from testing.gate import csd_engine as csd5
+from testing.gate import harness_config as hc
 
-import check_csd5 as csd5  # noqa: E402
-
-OVERLAYS = ROOT / "testing/gate/case_overlays"
-CASES_FILE = ROOT / "packaging/csd5/cases.json"
+#: Paths from the harness configuration (ciris-harness.json), never from where this file sits. ROOT is the
+#: directory the manifest is in: frozen case files name cards and overlays relative to it.
+_CFG = hc.current()
+ROOT = _CFG.manifest.parent if _CFG.manifest is not None else Path.cwd()
+OVERLAYS = _CFG.need("overlays")
+CASES_FILE = _CFG.need("cases")
 #: Members this prototype proposes. Stripped before the card's Model is built, so the gate's own
 #: reading of the card is unchanged by them.
 PROPOSED_READ = ("answers", "asked")
@@ -144,7 +144,7 @@ class Card:
 
 
 def card_path(card_id: str) -> Path:
-    hits = sorted(csd5.CARDS.glob(f"{card_id}-*.md"))
+    hits = _CFG.card_files(card_id)
     if len(hits) != 1:
         raise SystemExit(f"{card_id}: expected one card file, found {len(hits)}")
     return hits[0]
@@ -161,7 +161,7 @@ def load_card(card_id: str, overlay: Path | None = None, reg: dict | None = None
     import yaml  # check_csd5's own dependency
     path = card_path(card_id)
     text = path.read_text(encoding="utf-8")
-    reg = reg or csd5.load_registry()
+    reg = reg or csd5.load_registry(_CFG.registry)
     try:
         blocks = csd5.read_blocks(path)
     except csd5.CardError as e:
@@ -452,7 +452,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         elif case.kind == "read" and "." not in case.member and case.outcome == "ok":
             env[read] = "ok"
             plan.answer = {"kind": "pass"}
-        elif case.kind == "state" and csd5.load_registry()["states"].get(case.outcome, {}).get("outcome") == "pending":
+        elif case.kind == "state" and csd5.load_registry(_CFG.registry)["states"].get(case.outcome, {}).get("outcome") == "pending":
             env[read] = "pending"
             plan.answer = {"kind": "pass", "delay": PENDING_HOLD}
             plan.hold = True
@@ -784,7 +784,8 @@ def read_frozen(path: Path) -> tuple[list[dict], str]:
     if not side.exists():
         raise SystemExit(f"{path}: no {side.name} beside it; a case file is frozen with its digest")
     if side.read_text(encoding="utf-8").split()[0] != digest:
-        raise SystemExit(f"{path}: sha256 is {digest[:16]}…, {side.name} says {side.read_text(encoding="utf-8").split()[0][:16]}…: the file changed after it was frozen")
+        said = side.read_text(encoding="utf-8").split()[0]
+        raise SystemExit(f"{path}: sha256 is {digest[:16]}…, {side.name} says {said[:16]}…: the file changed after it was frozen")
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()], digest
 
 

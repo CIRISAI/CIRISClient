@@ -24,6 +24,15 @@ data class SigninState(
     val sessionDelivery: String? = null,
     @SerialName("new_identity")
     val newIdentity: NewIdentityOutcome? = null,
+    /**
+     * Where a HELD sign-in is offered to this caller (CIRISServer#980, 0.6.8): the providers whose browser
+     * sign-in stops after the provider's answer is verified (`GET /v1/auth/oauth/{provider}/login?app_nonce=…
+     * &intent=hold`), with no user, session or claim. Empty for a caller not on the node's machine and for a
+     * provider the node has no client for; absent on an older node. First run on a platform with no native
+     * provider control offers sign-in from this list and nothing else (never from [providers]).
+     */
+    @SerialName("web_hold")
+    val webHold: List<String> = emptyList(),
 )
 
 /**

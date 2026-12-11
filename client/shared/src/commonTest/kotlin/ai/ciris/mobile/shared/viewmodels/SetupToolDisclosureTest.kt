@@ -51,7 +51,8 @@ class SetupToolDisclosureTest {
     // CIRISApiClientProtocol has ~30 abstract members; none of them are exercised
     // here because loadToolDisclosure takes the fetch as a parameter. Reusing the
     // existing stub in this source set beats duplicating all of them.
-    private fun viewModel() = SetupViewModel(FakeCIRISApiClientForBilling())
+    private fun viewModel() = SetupViewModel(FakeCIRISApiClientForBilling(), signInAlwaysRequired = false, nativeProviderSignIn = false)
+    private fun SetupViewModel.isToolDisclosureExpanded(id: String) = id in state.value.reads.expandedToolGroups
 
     private fun report() = ToolDisclosureReport(
         adapters = listOf(
@@ -107,8 +108,8 @@ class SetupToolDisclosureTest {
         vm.loadToolDisclosure { report() }
 
         val state = vm.state.value
-        assertFalse(state.toolDisclosureLoading)
-        assertEquals(2, state.toolDisclosure?.total_tools)
+        assertTrue(state.reads.toolsRead != ReadStatus.LOADING)
+        assertEquals(2, state.reads.tools?.total_tools)
         assertEquals(1, vm.alwaysOnToolDisclosures().size)
     }
 
@@ -118,11 +119,12 @@ class SetupToolDisclosureTest {
         vm.loadToolDisclosure { throw RuntimeException("network down") }
 
         val state = vm.state.value
-        assertFalse(state.toolDisclosureLoading)
+        assertTrue(state.reads.toolsRead != ReadStatus.LOADING)
         // Null means "we could not find out", which the UI renders as such.
         // An empty report would read as "these choices grant nothing" -- the exact
         // false assurance this feature exists to remove.
-        assertNull(state.toolDisclosure)
+        assertNull(state.reads.tools)
+        assertEquals(ReadStatus.FAILED, state.reads.toolsRead)
         assertTrue(vm.alwaysOnToolDisclosures().isEmpty())
     }
 
@@ -152,7 +154,7 @@ class SetupToolDisclosureTest {
     @Test
     fun toggleToolDisclosureExpanded_togglesAndDoesNotChangeEnabledAdapters() = runTest {
         val vm = viewModel()
-        val enabledBefore = vm.state.value.enabledAdapterIds
+        val enabledBefore = vm.state.value.changes.agent.enabledAdapterIds
 
         assertFalse(vm.isToolDisclosureExpanded("api"))
         vm.toggleToolDisclosureExpanded("api")
@@ -161,7 +163,7 @@ class SetupToolDisclosureTest {
         assertFalse(vm.isToolDisclosureExpanded("api"))
 
         // Reading the disclosure must never be a gate on the capability.
-        assertEquals(enabledBefore, vm.state.value.enabledAdapterIds)
+        assertEquals(enabledBefore, vm.state.value.changes.agent.enabledAdapterIds)
     }
 
     @Test

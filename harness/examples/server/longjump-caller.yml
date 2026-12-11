@@ -1,0 +1,55 @@
+# CIRISServer: .github/workflows/upgrade-longjump.yml as a caller of the harness (spec: examples/server/longjump.yaml).
+#
+# The original, line by line, and what this caller does with it:
+#   workflow_dispatch from-version (default "0.5.240")
+#                                    -> input `from_version`, forwarded as `target` (roll mode: the from-version);
+#                                       the spec's default is the same 0.5.240. GitHub input names with a hyphen
+#                                       need inputs['from-version'] in an expression, hence the rename.
+#   pull_request paths (7 entries)   -> the same list, with this file's name
+#   concurrency longjump-<ref>, cancel-in-progress
+#                                    -> the harness's: one mesh per repository, queued
+#   timeout-minutes 45               -> the mesh job's 120
+#   apt deps, rust toolchain, sccache
+#                                    -> not needed for the from-version (a wheel); see the build below
+#   venv-old, pip install ciris-server==$FROM_VERSION, refused by name when not installable
+#                                    -> COVERED: `resolve` asks PyPI for exactly that version (refused by name when
+#                                       it is not there), the mesh job installs it in its own venv and checks the
+#                                       file's sha256 against the one resolve recorded
+#   boot it on /tmp/fixture with CIRIS_ENVIRONMENT=production --key-id longjump-node until a ready line, then kill;
+#   fail when no *.db was produced  -> COVERED: roll.boot `from` (the same command, env and ready pattern), on a home
+#                                       under the runner temp; an empty home is an error by name. The original's
+#                                       check is "a *.db exists"; the harness's is "the home is not empty", and the
+#                                       state check that follows reads the db itself
+#   check_longjump_state.py --emit-baseline
+#                                    -> COVERED: roll.baseline (the BASELINE= line is kept, redacted, in the record)
+#   maturin build --release of THIS commit, with the four OAuth client secrets injected
+#                                    -> NOT COVERED: `server: build:<sha>` is unimplemented (no Rust or maturin
+#                                       build in the harness), so this caller's verdict is `unimplemented` until the
+#                                       harness has a build job. A candidate prerelease (`server: test-X.Y.Z-<8hex>`)
+#                                       or a wheel URL runs the jump today. The OAuth secrets are not passed: the
+#                                       harness names secrets one by one and has none for a build.
+#   boot the new wheel on the same home; FAIL on checksum mismatch|divergent|RuntimeError|Traceback; FAIL if never
+#   ready                            -> COVERED: roll.boot `to` with roll.deny (case-blind, as grep -i) and ready
+#   check_longjump_state.py --baseline
+#                                    -> COVERED: roll.check, the oracle; its exit decides pass or fail
+#   surface ERROR lines of the new boot log in the summary; upload both boot logs 14 days
+#                                    -> the last 40 lines of each boot log in the record, and both logs, REDACTED,
+#                                       beside it (14 days). The summary does not grep for ERROR lines.
+name: upgrade-longjump
+on:
+  workflow_dispatch:
+    inputs:
+      from_version: {type: string, default: "0.5.240", description: "Released ciris-server version to upgrade FROM"}
+      server:       {type: string, default: "", description: "empty: this commit (build:, unimplemented); or test-X.Y.Z-<8hex> | wheel:<url>#sha256=<hex>"}
+  pull_request:
+    paths: ["Cargo.toml", "Cargo.lock", "src/compose.rs", "src/config.rs", "src/graph_config.rs",
+            "tools/release/check_longjump_state.py", ".github/workflows/upgrade-longjump.yml"]
+jobs:
+  longjump:
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v1
+    permissions: {contents: read, actions: read}
+    with:
+      spec: harness/runs/longjump.yaml
+      mode: roll
+      target: ${{ format('pypi:{0}', inputs.from_version || '0.5.240') }}
+      server: ${{ inputs.server || format('build:{0}', github.sha) }}

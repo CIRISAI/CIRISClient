@@ -91,70 +91,9 @@ class ClaimAnchorPathsTest {
         override suspend fun cancel() = AddDeviceProgress(state = "cancelled")
     }
 
-    private suspend fun SetupViewModel.until(pred: (SetupFormState) -> Boolean): SetupFormState =
-        withContext(Dispatchers.Default) { withTimeout(10_000) { state.first(pred) } }
-
-    private suspend fun claimedWizard(anchor: ClaimAnchor): SetupViewModel {
-        val vm = SetupViewModel(
-            FakeCIRISApiClientForBilling(), hasAgent = true, addDeviceApiOverride = Node(), addDevicePollMs = 5,
-            ownerStandingAskMs = 1, ownerStandingMaxAskMs = 1, ownerStandingWindowMs = 3, claimAnchorOverride = anchor,
-        ).also { made += it }
-        vm.setRunWithoutAi(true)
-        vm.chooseIdentityPath(IdentityPath.EXISTING)
-        vm.setDeviceName("S23 Phone")
-        vm.setAddDeviceContact("CIRIS-V3-EXAMPLE-LONG-FORM")
-        vm.sendAddDeviceRequest()
-        vm.setUsername("qaadmin")
-        vm.setUserPassword("hunter2hunter2")
-        vm.setUserPasswordConfirm("hunter2hunter2")
-        vm.until { it.addDevice.phase == AddDevicePhase.APPLIED }
-        vm.nextStep()
-        vm.setAccordMetricsConsent(false)
-        vm.finishAgentSetup(claimPinProvider = { "7F3K-Q9MZ" }, submit = { SetupCompletionResult(true, "ok") })
-        vm.until { it.ownershipClaim.setupComplete.phase == SetupCompletePhase.DONE }
-        return vm
-    }
-
     private fun anchor(api: Api) = ClaimAnchor(api, pollMs = 1, windowMs = 5)
 
     @BeforeTest fun forget() { ClaimAnchor.forgetWrittenForTests() }
-
-    @Test
-    fun theWizardApprovesOnceWithTheOwnerSessionAndNamesTheTemplate() = runBlocking<Unit> {
-        val api = Api(listOf(deferral))
-        val vm = claimedWizard(anchor(api))
-        // the join collected the owner session (applyNodeOptionsAfterClaim keeps it), so the first completion already approved once
-        assertEquals(1, api.resolves.size)
-        assertTrue(vm.ownerSessionKept)
-        vm.runSetupComplete { SetupCompletionResult(true, "ok") }
-        assertEquals(listOf<List<Any?>>(listOf("d-base", "approve", ResolveSubject.BaseLinkDigest(digest))), api.resolves)
-        assertEquals(StepOutcome(StepOutcomeKind.DONE), vm.state.value.ownershipClaim.anchor)
-        assertEquals("default 3.0 (cccccccc…cccc)", vm.state.value.ownershipClaim.anchorTemplate)
-        assertEquals(digest, vm.state.value.ownershipClaim.anchorDigest, "the revealed digest is the one the resolve sent")
-        // a second completion event does not post again
-        vm.runSetupComplete { SetupCompletionResult(true, "ok") }
-        assertEquals(1, api.resolves.size)
-    }
-
-    @Test
-    fun theWizardDrawsARefusalByItsReasonId() = runBlocking<Unit> {
-        val api = Api(listOf(deferral)).also { it.answer = { throw NodeRefusal("wa.base_link_digest_mismatch", null, 400, null) } }
-        val vm = claimedWizard(anchor(api))
-        vm.ownerSessionKept = true
-        vm.runSetupComplete { SetupCompletionResult(true, "ok") }
-        assertEquals(StepOutcome(StepOutcomeKind.REFUSED, "wa.base_link_digest_mismatch"), vm.state.value.ownershipClaim.anchor)
-        assertEquals(true, vm.state.value.ownershipClaim.hasPendingStepNote, "a refusal holds COMPLETE to be read")
-    }
-
-    @Test
-    fun theWizardDrawsNothingWhenThereIsNothingToApprove() = runBlocking<Unit> {
-        val api = Api(emptyList())
-        val vm = claimedWizard(anchor(api))
-        vm.ownerSessionKept = true
-        vm.runSetupComplete { SetupCompletionResult(true, "ok") }
-        assertEquals(StepOutcome(), vm.state.value.ownershipClaim.anchor)
-        assertEquals(0, api.resolves.size)
-    }
 
     // csd-case: CSD-085 claim_result=claimed
     // csd-case: CSD-085 session_seen=ok
@@ -186,17 +125,4 @@ class ClaimAnchorPathsTest {
         assertEquals(1, api.resolves.size, "the same claim never posts twice")
     }
 
-    // csd-case: CSD-085 anchor=done
-    @Test
-    fun theWizardAndARemoteClaimOnTheSameNodeShareOneGuard() = runBlocking<Unit> {
-        val agent = CIRISApiClient(baseUrl = "http://agent.invalid:8080")
-        val remoteApi = Api(listOf(deferral))
-        val vm = NodeSwitcherViewModel(agent, claimAnchorOverride = anchor(remoteApi), sessionWaIdReader = { "wa-claimer" }).also { made += it }
-        vm.anchorAfterRemoteClaim("http://agent.invalid:8080", "wa-claimer")
-        assertEquals(1, remoteApi.resolves.size)
-        // a second path on that node, with its own instance and its own fake, writes nothing
-        val other = Api(listOf(deferral))
-        assertEquals(ClaimAnchorResult.AlreadyRan, anchor(other).run("http://agent.invalid:8080"))
-        assertEquals(0, other.resolves.size)
-    }
 }

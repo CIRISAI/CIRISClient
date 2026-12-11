@@ -112,6 +112,27 @@ class TokenManager(
     private val _billingCredentialStale = MutableStateFlow(false)
     val billingCredentialStale: StateFlow<Boolean> = _billingCredentialStale.asStateFlow()
 
+    /**
+     * WHY the session needs a person, when it does (CIRISClient#388): the node
+     * ended it, or the provider says this app was removed from the person's
+     * account. The sign-in sheet says which. Null while the session is fine.
+     */
+    private val _sessionEndReason = MutableStateFlow<SessionEndReason?>(null)
+    val sessionEndReason: StateFlow<SessionEndReason?> = _sessionEndReason.asStateFlow()
+
+    /**
+     * Asks the node whether the CURRENT session is live: true live, false
+     * refused, null could not tell. Consulted before a 401 is believed, because
+     * a 401 can belong to a request that left with a session since replaced
+     * (a renewal, a sign-in) — and believing it would ask a signed-in person to
+     * sign in again.
+     */
+    private var sessionCheck: (suspend () -> Boolean?)? = null
+
+    fun setSessionCheck(check: suspend () -> Boolean?) {
+        sessionCheck = check
+    }
+
     /** Which credential a refresh is on behalf of — decides which flag a failure raises. */
     private enum class CredentialUse { SESSION, BILLING }
 
@@ -247,6 +268,7 @@ class TokenManager(
                     // be cleared, or the banner outlives the problem.
                     _needsInteractiveLogin.value = false
                     _billingCredentialStale.value = false
+                    _sessionEndReason.value = null
                     currentProvider = result.provider
                     handleNewToken(result.idToken, result.provider)
                     true
@@ -254,7 +276,11 @@ class TokenManager(
                 is SilentSignInResult.NeedsInteractiveLogin -> {
                     logInfo(method, "Silent sign-in requires interactive login (code: ${result.errorCode}, for: $use)")
                     _tokenState.value = TokenState.NEEDS_INTERACTIVE
-                    needsPerson(use)
+                    needsPerson(
+                        use,
+                        if (result.errorCode == SilentSignInResult.PROVIDER_REMOVED) SessionEndReason.PROVIDER_REMOVED
+                        else SessionEndReason.NODE_ENDED,
+                    )
                     false
                 }
                 is SilentSignInResult.Error -> {
@@ -273,9 +299,12 @@ class TokenManager(
     }
 
     /** Raise the flag for the credential that could not be renewed — and only that one. */
-    private fun needsPerson(use: CredentialUse) {
+    private fun needsPerson(use: CredentialUse, reason: SessionEndReason = SessionEndReason.NODE_ENDED) {
         when (use) {
-            CredentialUse.SESSION -> _needsInteractiveLogin.value = true
+            CredentialUse.SESSION -> {
+                _sessionEndReason.value = reason
+                _needsInteractiveLogin.value = true
+            }
             CredentialUse.BILLING -> _billingCredentialStale.value = true
         }
     }
@@ -284,8 +313,12 @@ class TokenManager(
      * Handle a newly obtained token (from silent or interactive sign-in).
      * @param idToken The OAuth ID token
      * @param provider The OAuth provider ("google" or "apple")
+     * @param exchange hand it to [setOnTokenRefreshed]'s callback, which
+     *   exchanges it for a session and writes it for billing. False when the
+     *   caller has already done both (the sign-in sheet), so the node is not
+     *   asked for a second session it would mint and nobody would hold.
      */
-    fun handleNewToken(idToken: String, provider: String = currentProvider) {
+    fun handleNewToken(idToken: String, provider: String = currentProvider, exchange: Boolean = true) {
         val method = "handleNewToken"
         logInfo(method, "Processing new token (length: ${idToken.length}, provider: $provider)")
 
@@ -294,6 +327,7 @@ class TokenManager(
         _tokenState.value = TokenState.VALID
         _needsInteractiveLogin.value = false
         _billingCredentialStale.value = false
+        _sessionEndReason.value = null
 
         // Log token diagnostics
         val expiry = getTokenExpiry(idToken)
@@ -301,7 +335,7 @@ class TokenManager(
         logInfo(method, "New token expiry: $expiry (${remaining}s remaining)")
 
         // Notify callback with provider
-        onTokenRefreshed?.invoke(idToken, provider)
+        if (exchange) onTokenRefreshed?.invoke(idToken, provider)
 
         // Start/restart periodic refresh
         startPeriodicRefresh()
@@ -321,6 +355,18 @@ class TokenManager(
         _tokenState.value = TokenState.EXPIRED
 
         scope.launch {
+            // Believe the 401 only if the node refuses the session held NOW.
+            val live = try {
+                sessionCheck?.invoke()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            }
+            if (live == true) {
+                logInfo(method, "the current session is live - the 401 was for a session since replaced; nothing to do")
+                if (_tokenState.value == TokenState.EXPIRED) _tokenState.value = TokenState.VALID
+                return@launch
+            }
             attemptSilentRefresh(CredentialUse.SESSION)
         }
     }
@@ -413,6 +459,7 @@ class TokenManager(
      */
     fun clearInteractiveLoginNeeded() {
         _needsInteractiveLogin.value = false
+        _sessionEndReason.value = null
     }
 
     /** Not a JWT: a compact JWT is three parts, and its header starts `eyJ`. */
@@ -512,4 +559,17 @@ sealed class SilentSignInResult {
     data class Success(val idToken: String, val email: String? = null, val provider: String = "google") : SilentSignInResult()
     data class NeedsInteractiveLogin(val errorCode: Int) : SilentSignInResult()
     data class Error(val message: String, val errorCode: Int = -1) : SilentSignInResult()
+
+    companion object {
+        /** [NeedsInteractiveLogin.errorCode]: the provider says this app was removed from the account. */
+        const val PROVIDER_REMOVED = 16
+    }
+}
+
+/** Why the session needs a person. */
+enum class SessionEndReason {
+    /** The node refused the session and nothing renewed it silently. */
+    NODE_ENDED,
+    /** The provider reports the app removed from the person's account (Apple: revoked / not found). */
+    PROVIDER_REMOVED,
 }

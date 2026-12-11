@@ -73,6 +73,12 @@ fields:
     example: false
     renders: "when false the provider button is greyed AND explained — 'Sign-in with Google isn't available on this install.' A dead control with no sentence was the defect"
     tag: txt_google_unavailable
+  - ceg: x_private:require_sign_in
+    use: emit
+    type: bool
+    example: false
+    renders: "'Require sign-in every time', the Security row on Settings and My Identity (`RequireSignInRow`, bound to `SignInLock`, CIRISClient#387). Off on a phone signs in once; on shows Login at every launch. Where it cannot be changed (desktop, web, a node on another machine) it reads on, is drawn disabled, and `txt_require_sign_in_desc` says why in one sentence. Turning it off takes one sign-in, in the session sheet (`sheet_session_sign_in`). First run asks the same question on Secure (CSD-083, `opt_setup_secure_signin`). The tag was `switch_require_sign_in` (a prefix no primitive owns); it is now `opt_`, a Choice's"
+    tag: opt_require_sign_in
   - ceg: x_private:login_error
     use: display-only
     type: string

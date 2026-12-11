@@ -22,6 +22,17 @@ data class DeviceRequestRefusal(val reasonId: String?, val detail: String?, val 
 /** The act the confirm sheet is about to perform: confirming the code on [row]. (Deny takes one step.) */
 data class DeviceRequestConfirm(val row: AddDeviceRow)
 
+/**
+ * What the last Copy or Share of the contact code did, for the line under it (CIRISClient#375). Local to
+ * this screen: neither reaches the node. Let go with the code it was about.
+ */
+enum class CodeLine {
+    /** The code is on this device's clipboard. */
+    COPIED,
+    /** The share sheet did not open; Copy is the way. A sheet that opened needs no line. */
+    SHARE_FAILED,
+}
+
 /** What the last act did, for the line under the list. */
 sealed interface DeviceRequestOutcome {
     /** The confirm was released. The device is added when its row reads `seated`; never "added" here. */
@@ -61,6 +72,8 @@ data class ApproveDeviceUiState(
     val fetchedAtMs: Long = 0,
     val contactCode: String? = null,
     val qrPayload: String? = null,
+    /** What the last Copy or Share of [contactCode] did; null once that code is let go or re-issued. */
+    val codeLine: CodeLine? = null,
     val opening: Boolean = false,
     val closing: Boolean = false,
     val confirming: DeviceRequestConfirm? = null,
@@ -125,6 +138,7 @@ class ApproveDeviceViewModel(
                     // The code is let go once the node says the window is closed, and only then.
                     contactCode = if (r.open) s.contactCode else null,
                     qrPayload = if (r.open) s.qrPayload else null,
+                    codeLine = if (r.open) s.codeLine else null,
                     // A sheet for a row that is no longer held has nothing to confirm.
                     confirming = s.confirming?.takeIf { c -> r.requests.any { it.link == c.row.link && it.state == "held" } },
                 )
@@ -170,7 +184,8 @@ class ApproveDeviceViewModel(
             try {
                 val r = api.open(seconds)
                 PlatformLogger.i(TAG, "window open for ${r.windowSecs}s")
-                _state.value = _state.value.copy(opening = false, contactCode = r.code.ifBlank { null }, qrPayload = r.qrPayload.ifBlank { null })
+                // A re-issued code is a new code: what was said about the last one goes with it.
+                _state.value = _state.value.copy(opening = false, contactCode = r.code.ifBlank { null }, qrPayload = r.qrPayload.ifBlank { null }, codeLine = null)
                 refreshNow()
             } catch (e: NodeRefusal) {
                 _state.value = _state.value.copy(opening = false, refusal = DeviceRequestRefusal(e.reasonId, e.detail, e.statusCode))
@@ -269,6 +284,18 @@ class ApproveDeviceViewModel(
             }
             refreshNow()
         }
+    }
+
+    /** Copy put the code on the clipboard (the screen does the copy; this says so). Nothing without a code. */
+    fun codeCopied() {
+        if (_state.value.contactCode == null) return
+        _state.value = _state.value.copy(codeLine = CodeLine.COPIED)
+    }
+
+    /** The share sheet opened ([opened]) or did not. An open sheet speaks for itself, so it leaves no line. */
+    fun codeShared(opened: Boolean) {
+        if (_state.value.contactCode == null) return
+        _state.value = _state.value.copy(codeLine = if (opened) null else CodeLine.SHARE_FAILED)
     }
 
     fun clearOutcome() {

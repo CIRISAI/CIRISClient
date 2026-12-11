@@ -1,0 +1,20 @@
+# The five-platform run, as a harness run spec (.github/workflows/harness-five-platform.yml names it).
+#
+# The workflow's inputs carry the mode (`run`), the destination (`target: new_id`) and the platforms; this file
+# carries what has no input. On each leg the harness brings the app up (testing/gate/platform_host.py), runs its own
+# first run to the destination by card, then the suites below that name the leg.
+harness_run: 1
+run: five_platform
+says: "the candidate on five platforms against the run's one server: first run by card to new_id, then every CSD flow"
+components: {server: pin, client: pin, agent: none}
+# Minutes the leg may hold its node (the first run and the flows), from the node's start; clamped to 60.
+duration_minutes: 50
+suites:
+  flows:
+    says: "every CSD flow (testing/flows) in the app the first run signed in, as run_platform --flows ran them"
+    legs: all
+    # run_flows reuses the session the first run made (run_flows.sign_in); `fixture: two_node` flows stand up the
+    # peer from the run's server binary the leg staged, and the leg's teardown takes it down.
+    cmd: "{python} -m testing.gate.run_flows --platform {client_platform} --url {test_url} --flows testing/flows --report {evidence}/flows.json --artifacts {evidence}/shots/flows --node-binary {node_binary} --node-url {node_url} --peer-work {work}/two-node"
+    report: "{evidence}/flows.json"
+    timeout_minutes: 40
