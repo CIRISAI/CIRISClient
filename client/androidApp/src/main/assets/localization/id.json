@@ -373,7 +373,11 @@
       "state_invalid": "status oauth tidak valid atau telah kedaluwarsa",
       "store_unavailable": "Perangkat ini tidak dapat membaca penyimpanan identitasnya, sehingga proses masuk tidak dapat diselesaikan. Ini adalah masalah pada perangkat ini, bukan pada akun Anda.",
       "unsafe_redirect": "redirect_uri tidak aman",
-      "flow_unknown": "Peramban Anda tidak pernah mencapai halaman masuk, jadi tidak ada yang diubah. Coba lagi."
+      "flow_unknown": "Peramban Anda tidak pernah mencapai halaman masuk, jadi tidak ada yang diubah. Coba lagi.",
+      "hold_expired": "Proses masuk Anda kedaluwarsa sebelum digunakan. Masuk lagi.",
+      "hold_unknown": "Proses masuk Anda sudah digunakan, atau perangkat ini dimulai ulang. Masuk lagi.",
+      "hold_wrong_provider": "Proses masuk itu dilakukan dengan penyedia lain. Masuk lagi.",
+      "intent_invalid": "Tautan masuk itu tidak valid. Masuk lagi."
     },
     "oauth_link": {
       "already_has_identity": "Akun tersebut sudah memiliki identitas masuk yang tertaut. Hapus dulu jika Anda ingin menggantinya.",

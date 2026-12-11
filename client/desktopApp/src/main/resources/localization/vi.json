@@ -373,7 +373,11 @@
       "state_invalid": "trạng thái oauth không hợp lệ hoặc đã hết hạn",
       "store_unavailable": "Thiết bị này không thể đọc kho lưu trữ danh tính của nó, nên không thể hoàn tất đăng nhập. Đây là vấn đề của thiết bị này, không phải của tài khoản bạn.",
       "unsafe_redirect": "redirect_uri không an toàn",
-      "flow_unknown": "Trình duyệt của bạn chưa bao giờ đến được trang đăng nhập, nên không có gì thay đổi. Hãy thử lại."
+      "flow_unknown": "Trình duyệt của bạn chưa bao giờ đến được trang đăng nhập, nên không có gì thay đổi. Hãy thử lại.",
+      "hold_expired": "Lần đăng nhập của bạn đã hết hạn trước khi được dùng. Hãy đăng nhập lại.",
+      "hold_unknown": "Lần đăng nhập của bạn đã được dùng, hoặc thiết bị này đã khởi động lại. Hãy đăng nhập lại.",
+      "hold_wrong_provider": "Lần đăng nhập đó dùng một nhà cung cấp khác. Hãy đăng nhập lại.",
+      "intent_invalid": "Liên kết đăng nhập đó không hợp lệ. Hãy đăng nhập lại."
     },
     "oauth_link": {
       "already_has_identity": "Tài khoản đó đã có danh tính đăng nhập được liên kết. Hãy gỡ bỏ trước nếu bạn muốn thay thế.",

@@ -75,7 +75,11 @@ echo
 echo "==> $TASK"
 # `--no-daemon` matches CI. The build is long and single-shot; a resident daemon
 # holding 8 GB afterwards is not worth the configuration time it saves.
-( cd client && ./gradlew --no-daemon "$TASK" --console=plain )
+# THE SAME HEAP BUDGET AS publish.yml's iOS leg (AGENTS.md "CI"): KGP 2.0.21 runs the release link inside the Gradle
+# JVM unless told otherwise, and with gradle.properties' -Xmx8g it ran out ("GC overhead limit exceeded" in
+# linkReleaseFrameworkIosArm64, 0.6.7 on a 16 GB M4). The link gets its own 8 GB JVM; Gradle keeps 2 GB.
+( cd client && ./gradlew --no-daemon "$TASK" --console=plain \
+    -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.native.disableCompilerDaemon=true -Pkotlin.native.jvmArgs=-Xmx8g )
 
 xcf="$(find client/shared/build/XCFrameworks/release -maxdepth 1 -name '*.xcframework' | head -1)"
 test -n "$xcf" || { echo "::error:: no XCFramework produced" >&2; exit 1; }
