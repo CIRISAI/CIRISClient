@@ -174,7 +174,7 @@ jobs:
           tag=$(sed -n 's|^ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@||p' testing/requirements.txt)
           git clone --quiet --depth 1 --branch "$tag" https://github.com/CIRISAI/CIRISHarness "$CIRIS_HARNESS_CHECKOUT"
           python3 -m pytest testing/test_driver_rules.py testing/test_gate_vendoring.py \
-            testing/test_bringup.py testing/test_five_platform_workflow.py \
+            testing/test_bringup.py \
             testing/test_flows.py testing/test_csd_state_tags.py \
             testing/test_publish_ios_leg.py testing/test_harness_layering.py \
             testing/test_platform_host.py testing/test_harness_caller.py -q

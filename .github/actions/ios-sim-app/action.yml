@@ -2,8 +2,8 @@ name: Build the iOS simulator app
 description: >
   Materialize the iOS substrate the way CIRISAgent's gate does, build the
   simulator app against it, free the ports its embedded runtime binds, and boot
-  an iPhone simulator. One bring-up for both iOS legs of five-platform-live-qa
-  (node-only `macos-ios`, with-AI `ios-ai`).
+  an iPhone simulator. The harness caller's iOS leg runs it through the setup hook
+  (.github/actions/harness-platform).
 
 # WHY AN ACTION. The recipe below took a dozen red runs to get right (each of
 # its comments is one of them). The with-AI iOS leg (CIRISClient#50) needs the

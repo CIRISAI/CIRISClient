@@ -25,13 +25,6 @@ def test_both_fixtures_start_their_node_with_it():
         assert "env=node_env()" in (root / f).read_text(encoding="utf-8"), f
 
 
-def test_the_workflow_node_action_starts_a_laptop():
-    """The leg's own node is started by the composite action, not a fixture."""
-    root = Path(__file__).resolve().parent.parent
-    action = (root / ".github/actions/ciris-node/action.yml").read_text(encoding="utf-8")
-    assert "CIRIS_DEVICE_CLASS: laptop" in action
-
-
 # -- CIRIS_NODE_IDENTITY_TTL_S (ciris-server 0.5.247) -------------------------
 
 def test_a_ci_node_states_an_end_for_its_identity():
@@ -53,36 +46,12 @@ def test_an_end_already_chosen_is_kept():
     assert env["CIRIS_NODE_IDENTITY_TTL_S"] == "900"
 
 
-def test_the_end_outlasts_the_longest_leg():
-    """A row that lapses while its leg still runs fails the leg for a reason
-    nobody would look for. Every job limit in the workflow fits inside it."""
-    import re
-    from testing.gate.node_env import IDENTITY_TTL_S
-    root = Path(__file__).resolve().parent.parent
-    wf = (root / ".github/workflows/five-platform-live-qa.yml").read_text(encoding="utf-8")
-    limits = [int(m) for m in re.findall(r"^\s+timeout-minutes:\s*(\d+)\s*$", wf, re.M)]
-    assert limits, "no job limits parsed from the workflow"
-    assert max(limits) * 60 < int(IDENTITY_TTL_S)
-    assert int(IDENTITY_TTL_S) >= 600  # the server's own floor
-
-
 def test_the_peer_console_calls_carry_the_same_environment():
     """`identity create` and `claim` sign the owner's key and binding in their
     own process: without the variable there, those rows get no end."""
     root = Path(__file__).resolve().parent.parent
     src = (root / "testing/gate/two_node.py").read_text(encoding="utf-8")
     assert "subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=node_env())" in src
-
-
-def test_the_workflow_actions_state_the_same_end():
-    """The leg's own node and the with-AI leg's agent are started by composite
-    actions, which do not pass through node_env()."""
-    from testing.gate.node_env import IDENTITY_TTL_S
-    root = Path(__file__).resolve().parent.parent
-    node = (root / ".github/actions/ciris-node/action.yml").read_text(encoding="utf-8")
-    agent = (root / ".github/actions/ciris-agent/action.yml").read_text(encoding="utf-8")
-    assert f'CIRIS_NODE_IDENTITY_TTL_S: "{IDENTITY_TTL_S}"' in node
-    assert f"CIRIS_NODE_IDENTITY_TTL_S={IDENTITY_TTL_S}" in agent
 
 
 def test_the_e2e_node_lets_the_server_pick_its_key():

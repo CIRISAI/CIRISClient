@@ -12,8 +12,8 @@ description: >
 # testing/gate/platform_host.py read: CIRIS_AGENT_ROOT and CIRIS_CHAQUOPY_PYTHON (Android), CIRIS_IOS_APP,
 # CIRIS_IOS_UDID and CIRIS_IOS_EMBEDDED (iOS).
 #
-# Every step's reason is the one five-platform-live-qa.yml records beside the same step; they are not repeated in
-# full here, only named.
+# Every step's reason was recorded beside the same step in five-platform-live-qa.yml (retired; see git history and
+# testing/gate/EXTRACTION.md section 0); they are named here, not repeated.
 
 inputs:
   platform:

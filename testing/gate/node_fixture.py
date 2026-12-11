@@ -3,8 +3,8 @@
     python3 -m testing.gate.node_fixture --version v0.5.204 --home /tmp/n
     python3 -m testing.gate.node_fixture --binary ./node/ciris-server --home /tmp/n
 
-THE SAME NODE THE GATE STANDS UP, available locally. `.github/actions/ciris-node`
-does this in CI; a developer wanting to run a CSD flow on their own machine had
+THE SAME NODE THE GATE STANDS UP, available locally. The harness leg
+(platform_host.ClientPlatform.node) does this in CI; a developer wanting to run a CSD flow on their own machine had
 to reproduce it by hand, and every hand-reproduction is a chance to get one of
 the two things wrong that took a day to find:
 

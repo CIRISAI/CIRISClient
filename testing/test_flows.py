@@ -24,7 +24,7 @@ from testing.gate.flow_spec import FlowSpec, SpecError
 
 REPO = Path(__file__).resolve().parents[1]
 FLOWS = REPO / "testing" / "flows"
-#: The with-AI legs' flows (five-platform-live-qa.yml `--flows testing/flows/agent`):
+#: The with-AI flows (testing/flows/agent; no leg runs them until the harness drives with-AI legs):
 #: held to the same load and tag checks as the ones every leg runs.
 AGENT_FLOWS = FLOWS / "agent"
 
@@ -756,53 +756,6 @@ def test_state_with_no_csd_map_fails_rather_than_passing(tmp_path):
     runner = FlowRunner(FakeHelper("Thing", {"thing_empty": ""}))
     assert asyncio.run(runner.run(spec)) is False
     assert "cannot be checked" in runner.results[-1].detail
-
-
-# ── the workflow runs them on every leg ─────────────────────────────────────
-
-def test_every_leg_of_the_matrix_runs_the_flows():
-    wf = yaml.safe_load((REPO / ".github" / "workflows" / "five-platform-live-qa.yml").read_text())
-    legs = 0
-    for job in wf["jobs"].values():
-        for step in job.get("steps", []):
-            body = str(step.get("run", "")) + str((step.get("with") or {}).get("script", ""))
-            body = body.replace("\\\n", " ")  # one logical command per line
-            for call in re.findall(r"testing\.gate\.run_platform[^;\n]*", body):
-                legs += 1
-                assert "--flows testing/flows" in call, f"a leg runs the smoke walk without flows: {call}"
-    # Five node-only legs, and the three with-AI legs a `with_ai` dispatch adds
-    # — two desktops and the iOS simulator (CIRISClient#50) — which run
-    # testing/flows/agent; no Android with AI — see the workflow.
-    assert legs == 8, f"expected eight run_platform legs (5 node-only + 3 with AI), found {legs}"
-
-
-# ── run_platform: flows ride the smoke walk, never ahead of it ──────────────
-
-def test_a_flow_that_does_not_load_stops_the_leg_before_anything_boots(tmp_path, monkeypatch):
-    from testing.gate import run_platform
-    bad = tmp_path / "flows"
-    bad.mkdir()
-    _flow(bad, GOOD.replace("CSD-900", "CSD-999"))
-    booted = []
-    monkeypatch.setattr(run_platform, "plan_for", lambda a: booted.append(a))
-    report = tmp_path / "r.json"
-    monkeypatch.setattr("sys.argv", ["run_platform", "--platform", "desktop", "--jar", "x.jar",
-                                     "--shots", str(tmp_path / "s"), "--report", str(report),
-                                     "--flows", str(bad)])
-    assert run_platform.main() == 1
-    assert booted == [], "a spec error must be found before the app is brought up"
-    got = yaml.safe_load(report.read_text())
-    assert got["steps"][0]["name"] == "flows-load" and not got["ok"]
-
-
-def test_flows_do_not_run_after_a_failed_smoke_walk(tmp_path):
-    from types import SimpleNamespace
-    from testing.gate import run_platform
-    rep = run_platform.Report(platform="desktop")
-    rep.add("ui-composed", False, "never composed")
-    run_platform.flows(None, rep, [_spec(tmp_path)], SimpleNamespace(), None)
-    assert rep.steps[-1].name == "flows" and not rep.steps[-1].ok
-    assert "not run" in rep.steps[-1].detail
 
 
 # ── navigation: the runner walks to a flow's first screen ───────────────────

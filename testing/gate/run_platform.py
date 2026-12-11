@@ -1,51 +1,27 @@
-"""Drive one platform end to end: bring up, prove reachable, walk, capture.
+"""The smoke walk of one platform leg: the app composed, reached an entry screen, `/state` sane, nothing undrivable,
+no ghosts, a screenshot.
 
-    python3 -m testing.gate.run_platform --platform android --apk <path> --report out.json
-
-This is the thin piece that ties the three halves together — `bringup` (ours),
-`driver` (ours, carrying the vendored gate's rules) and `platforms.capture`
-(vendored) — so the workflow has one entry point per leg instead of a page of
-shell per matrix entry.
+What is left of the old leg runner. The harness's platform job owns the leg now (`ciris_harness.platform_leg`: the
+order, the limits, the mesh clock, teardown, the record and the board line); this repository's adapter,
+`platform_host.ClientPlatform`, calls `walk` as its `entry` step. The CLI, the leg orchestration, the flows and call
+hooks and the board line went with five-platform-live-qa.yml (testing/gate/EXTRACTION.md section 0).
 
 WHAT MAKES THIS A GATE RATHER THAN A REPORT
 
-Each of these exists because its absence already let something pass while the
-product was broken:
-
-  * A PLATFORM THAT CANNOT RUN FAILS, unless it was explicitly excluded. A
-    silent skip and a pass are the same colour on a dashboard, and the whole
-    point of five legs is that a missing one is visible.
-
-  * REACHABILITY IS PROVEN, NOT ASSUMED. `/health` must answer before anything
-    is driven. Their gate spent four runs on an app that never answered it, and
-    the runs still had to be read carefully to notice.
-
-  * THE SCREEN IS CHECKED FOR GHOSTS. `/tree` can describe a screen that is not
-    on screen — CIRISClient#30 — so the walk asserts on live controls, not on
-    presence. This is the rule this repo learned the hard way and their driver
-    does not have yet.
-
-  * SCREENSHOTS ARE CAPTURED ON SUCCESS TOO. The green run is the baseline the
-    red one is read against, and capturing only failures means the first
-    regression has nothing to compare with.
-
-  * THE REPORT RECORDS WHAT RAN. Which node, which artifact, which platform —
-    a result that cannot say what produced it cannot be acted on.
+  * REACHABILITY IS PROVEN, NOT ASSUMED. `/health` must answer before anything is driven.
+  * THE SCREEN IS CHECKED FOR GHOSTS. `/tree` can describe a screen that is not on screen (CIRISClient#30), so the
+    walk asserts on live controls, not on presence.
+  * SCREENSHOTS ARE CAPTURED ON SUCCESS TOO. The green run is the baseline the red one is read against.
 """
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
-import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from testing.driver import DriverError, TestAutomationServer
-from testing.gate import bringup
-from testing.gate.console import utf8_console
 from testing.gate.platforms import CaptureKind
 
 
@@ -59,70 +35,23 @@ class StepResult:
 
 @dataclass
 class Report:
+    """The walk's steps on one platform (`platform_host.ClientPlatform.entry` reads them)."""
     platform: str
     ok: bool = False
-    artifact: str = ""
-    #: The run's ONE server version (testing/gate/server_version.py): the node
-    #: this leg downloaded and talks to, and the two-node peer.
-    node_version: str = ""
-    #: iOS only: the simulator app embeds CIRISAgent's pinned ciris-server, which
-    #: is NOT the run's version. The board says both; it never claims the run's
-    #: version for a node the leg did not run (CIRISClient#166).
-    embedded_node_version: str = ""
-    #: With-AI legs only: the `ciris-agent==` this leg installed (the run's ONE
-    #: agent version, testing/gate/agent_version.py). Its node is the agent's
-    #: own pinned ciris-server, recorded as `embedded_node_version`.
-    agent_version: str = ""
-    #: Which first run made the session the flows ran in (CIRISClient#395): always `card` (ciris_harness.first_run;
-    #: the scripted wizard is gone). `first_run_strict` is CIRIS_CARD_STRICT.
-    first_run: str = "card"
-    first_run_strict: bool = True
     steps: list[StepResult] = field(default_factory=list)
-    #: One entry per CSD flow (run_flows.FlowOutcome), when `--flows` was given.
-    flows: list[dict] = field(default_factory=list)
 
     def add(self, name: str, ok: bool, detail: str = "", shot: str | None = None) -> None:
         self.steps.append(StepResult(name, ok, detail, shot))
 
 
-#: Where the app may land once it reaches its node (`walk`'s entry check, and the harness's `entry` step through
+#: Where the app may land once it reaches its node (`walk`'s entry check, the harness's `entry` step through
 #: platform_host.py): Setup for a node with no owner yet, Login for one with, and Interact / Contacts / ManageNodes
 #: for a session that survived a previous pass.
 ENTRY_SCREENS = frozenset({"Login", "Setup", "Interact", "Contacts", "ManageNodes"})
 
 
-def plan_for(args) -> bringup.Plan:
-    if args.platform == "android":
-        if not args.apk:
-            raise bringup.CannotRun("--apk is required for android")
-        # The node is on THIS host; the app is not. Carry its claim PIN across
-        # (bringup.android_plan) — None when the node is already owned.
-        pin = bringup.node_claim_pin(args.node_url)
-        return bringup.android_plan(Path(args.apk), args.package, serial=args.serial,
-                                    activity=args.activity, claim_pin=pin)
-    if args.platform == "ios":
-        if not args.app:
-            raise bringup.CannotRun("--app is required for ios")
-        return bringup.ios_simulator_plan(Path(args.app), args.bundle_id, udid=args.udid)
-    if args.platform == "desktop":
-        if not args.jar:
-            raise bringup.CannotRun("--jar is required for desktop")
-        return bringup.desktop_plan(Path(args.jar), display_wrapped=args.xvfb)
-    raise bringup.CannotRun(f"unknown platform {args.platform!r}")
-
-
-def teardown_for(args) -> bringup.Plan | None:
-    if args.platform == "android":
-        return bringup.android_teardown(args.package, serial=args.serial)
-    if args.platform == "ios":
-        return bringup.ios_teardown(args.bundle_id, udid=args.udid)
-    return None
-
-
-
-def state_problems(mode: str, node_url: str, with_ai: bool = False) -> list[str]:
-    """What is wrong with `/state` for a client driven against a BARE node —
-    or, on a with-AI leg, against a running agent.
+def state_problems(mode: str, node_url: str) -> list[str]:
+    """What is wrong with `/state` for a client driven against a BARE node.
 
     Split out of [walk] so it is testable without a device — the assertions this
     gate makes are exactly the ones worth having a red path for, and one needing
@@ -134,24 +63,15 @@ def state_problems(mode: str, node_url: str, with_ai: bool = False) -> list[str]
     would punish the client for being honest.
     """
     problems: list[str] = []
-    if with_ai:
-        # BEFORE THE WIZARD, NODE IS THE HONEST ANSWER. A first-run agent is
-        # an UNCONFIGURED brain, and ClientMode.kt maps `brainUnconfigured ->
-        # NODE` on purpose (the agent-only pollers would 503 against SETUP).
-        # Run 39151935379 showed exactly that: clientMode=NODE at Login with
-        # the agent serving SETUP. So nothing is asserted here; the with-AI
-        # assertions are that the wizard OFFERS `opt_run_with_ai` (the client
-        # found the brain) and that the client is AGENT once signed in
-        # (run_flows.sign_in) — both where the state is decided.
-        return problems
     if mode.upper() == "AGENT":
         problems.append("clientMode=AGENT against a bare node (no brain is folded here)")
     if node_url and ":8080" in node_url:
         problems.append(f"pointed at the agent port: {node_url}")
     return problems
 
+
 def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
-         args_timeout: float = 120.0, with_ai: bool = False) -> None:
+         args_timeout: float = 120.0) -> None:
     """The smallest walk that would have caught every defect of the last month.
 
     Deliberately not a product tour. Each assertion here maps to a real
@@ -246,7 +166,7 @@ def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
     state = drv.state()
     mode = str(state.get("clientMode", "unset"))
     node_url = str(state.get("nodeUrl", ""))
-    problems = state_problems(mode, node_url, with_ai=with_ai)
+    problems = state_problems(mode, node_url)
     detail = f"clientMode={mode} node={node_url}"
     rep.add("state", not problems, detail if not problems else f"{detail} — {'; '.join(problems)}")
 
@@ -268,241 +188,3 @@ def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
     shot = platform.capture(CaptureKind.SCREENSHOT, shots / f"{rep.platform}-screen.png")
     rep.add("screenshot", shot is not None, str(shot) if shot else "capture unavailable",
             str(shot) if shot else None)
-
-
-def main() -> int:
-    utf8_console()
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--platform", required=True, choices=("desktop", "android", "ios"))
-    ap.add_argument("--apk"); ap.add_argument("--app"); ap.add_argument("--jar")
-    ap.add_argument("--package", default="ai.ciris.mobile.debug")
-    ap.add_argument("--activity", default=bringup.ANDROID_ACTIVITY,
-                    help="fully-qualified activity class; NOT relative to --package")
-    ap.add_argument("--bundle-id", default="ai.ciris.mobile")
-    ap.add_argument("--serial"); ap.add_argument("--udid", default="booted")
-    ap.add_argument("--xvfb", action="store_true", help="wrap desktop in xvfb-run")
-    ap.add_argument("--shots", type=Path, default=Path("shots"))
-    ap.add_argument("--report", type=Path)
-    ap.add_argument("--node-version", default="",
-                    help="the run's server version (testing/gate/server_version.py) — the node this "
-                         "leg talks to and the peer it stands up")
-    ap.add_argument("--embedded-node-version", default="",
-                    help="iOS: the ciris-server the simulator app EMBEDS (CIRISAgent's pin), which is "
-                         "the node the client actually talks to there; recorded beside --node-version")
-    ap.add_argument("--timeout", type=float, default=120.0)
-    # WITH AI (the release gate, CIRISClient#166). The leg runs a pip-installed
-    # `ciris-agent==<the run's version>` instead of a bare node; the wizard
-    # answers "with an AI assistant" and is given a real provider key. The key
-    # is read from the environment by NAME — never a command-line value.
-    ap.add_argument("--with-ai", action="store_true",
-                    help="drive the with-AI wizard against a running agent (see --llm-*)")
-    ap.add_argument("--agent-version", default="",
-                    help="with-AI: the ciris-agent version this leg installed, for the board")
-    ap.add_argument("--llm-provider", default="anthropic")
-    ap.add_argument("--llm-model", default="claude-sonnet-5-5",
-                    help="the model to pick from the provider's live list; never substituted")
-    ap.add_argument("--llm-key-env", default="ANTHROPIC_API_KEY",
-                    help="the environment variable that holds the provider key")
-    ap.add_argument("--flows", action="append",
-                    help="after the smoke walk, run these CSD flows (a file or a directory; "
-                         "repeatable) against the same app — see testing/flows/README.md")
-    ap.add_argument("--client-version", default=None,
-                    help="the version under test, for flows' `client:` floors (default: VERSION)")
-    ap.add_argument("--username", default="qaadmin")
-    ap.add_argument("--password", default="QaAdmin!2345")
-    # `fixture: two_node` flows: the leg's own ciris-server binary, and where
-    # the node the client uses answers from this host (testing/gate/two_node.py).
-    from testing.gate.run_flows import add_fixture_args
-    add_fixture_args(ap)
-    # The call check (testing/gate/call_video.py): two clients in one video
-    # call on a node leg; on a with-AI leg, the agent's WebSocket forwarding.
-    ap.add_argument("--call-video", action="store_true",
-                    help="after the flows, run the two-client call check (CSD-134)")
-    ap.add_argument("--peer-client-jar", type=Path,
-                    help="the desktop jar the call check's second client runs (default: --jar)")
-    ap.add_argument("--agent-url", default="http://127.0.0.1:8080",
-                    help="with-AI legs: the agent whose call-WebSocket forwarding the call check probes")
-    ap.add_argument("--call-work", type=Path,
-                    help="where the call check's peer node and client keep their homes and logs")
-    args = ap.parse_args()
-
-    rep = Report(platform=args.platform, node_version=args.node_version,
-                 embedded_node_version=args.embedded_node_version,
-                 agent_version=args.agent_version if args.with_ai else "",
-                 first_run="card",
-                 first_run_strict=os.environ.get("CIRIS_CARD_STRICT", "1") != "0")
-    llm = None
-    if args.with_ai:
-        from testing.gate.session_fixture import LlmChoice, SessionUnavailable
-        try:
-            llm = LlmChoice.from_env(args.llm_provider, args.llm_model, args.llm_key_env)
-        except SessionUnavailable as e:
-            rep.add("with-ai", False, str(e))
-            return _finish(args, rep)
-        rep.add("with-ai", True, f"provider {llm.provider}, model {llm.model}, key from ${args.llm_key_env}")
-    args.llm = llm
-    args.shots.mkdir(parents=True, exist_ok=True)
-
-    from testing.gate.platforms import build_platform
-    platform = build_platform(args)
-
-    # FLOWS LOAD BEFORE ANYTHING BOOTS. A flow that does not parse, or names a
-    # CSD that does not, is found in a second — not after the emulator.
-    specs = None
-    if args.flows:
-        from testing.gate import run_flows
-        from testing.gate.flow_spec import SpecError
-        try:
-            specs = run_flows.load_flows(args.flows)
-        except SpecError as e:
-            rep.add("flows-load", False, str(e))
-            return _finish(args, rep)
-
-    plan = None
-    try:
-        plan = plan_for(args)
-        rep.artifact = str(args.apk or args.app or args.jar or "")
-        bringup.run(plan)
-        rep.add("bring-up", True, " -> ".join(plan.names()))
-
-        drv = TestAutomationServer(base_url=plan.test_url)
-        # PROVEN, NOT ASSUMED.
-        drv.wait_for_server(timeout=args.timeout)
-        walk(drv, rep, args.shots, platform, args_timeout=args.timeout, with_ai=args.with_ai)
-        if specs is not None:
-            flows(drv, rep, specs, args, platform)
-        if args.call_video:
-            call_video(drv, rep, args)
-        rep.ok = all(s.ok for s in rep.steps)
-    except bringup.CannotRun as e:
-        # LOUD. Not a skip: the caller decides what to exclude, and it does so
-        # by not asking for the platform at all.
-        rep.add("bring-up", False, str(e))
-    except DriverError as e:
-        rep.add("drive", False, str(e))
-        # The failing screen is the most valuable artifact of a red run.
-        try:
-            platform.capture(CaptureKind.SCREENSHOT, args.shots / f"{args.platform}-failure.png")
-        except Exception:  # noqa: BLE001
-            pass
-    finally:
-        # Reap anything spawned with background=True. CI tears the runner down
-        # anyway; a developer running this locally would otherwise accumulate a
-        # Compose window per invocation.
-        bringup.terminate_background()
-        td = teardown_for(args)
-        if td is not None:
-            # check=False: teardown runs after failures too, and one that fails
-            # must not hide the failure that caused it.
-            bringup.run(td, check=False)
-    return _finish(args, rep)
-
-
-def flows(drv: TestAutomationServer, rep: Report, specs, args, platform) -> None:
-    """The CSD flows, in the SAME app the walk just proved — no second bring-up.
-
-    Only after a clean walk: the walk is what proves there is a composed app on
-    a real node to drive, and flows run on anything less would fail for the
-    walk's reason under their own names.
-    """
-    from testing.gate import run_flows
-    from testing.gate.session_fixture import SessionUnavailable
-
-    if not all(s.ok for s in rep.steps):
-        rep.add("flows", False, "not run — the smoke walk above failed, so there is no app to drive")
-        return
-    # Per LEG, not per platform: the linux desktop and the android emulator
-    # share a runner and a `shots/` directory, and must not overwrite each other.
-    leg = args.report.stem if args.report else args.platform
-    version = args.client_version if args.client_version is not None else run_flows.default_client_version()
-    try:
-        outcomes = run_flows.run_all(specs, drv, platform=platform,
-                                     artifacts=args.shots / f"flows-{leg}",
-                                     client_version=version, username=args.username,
-                                     password=args.password,
-                                     fixtures=run_flows.fixture_factory(args, leg=leg),
-                                     llm=getattr(args, "llm", None))
-    except SessionUnavailable as e:
-        llm = getattr(args, "llm", None)
-        why = llm.scrub(str(e)) if llm is not None else str(e)
-        rep.add("flows", False, f"no session to run them in: {why}")
-        return
-    rep.flows = [asdict(o) for o in outcomes]
-    rep.add("flows", run_flows.leg_ok(outcomes), run_flows.summary(outcomes))
-    # THE QUIET PASS, JUDGED HERE, beside the verdict it hides in. An optional
-    # step skipped is a step that did not run; the count per flow is compared
-    # with testing/flows/optional_skips_baseline.json, and a rise OR a fall
-    # reddens the leg (CIRISClient#168 — testing/gate/optional_skips.py).
-    from testing.gate import optional_skips
-    ok, detail = optional_skips.verdict(leg, rep.flows)
-    rep.add("optional-skips", ok, detail)
-
-
-def call_video(drv: TestAutomationServer, rep: Report, args) -> None:
-    """One board line per check: `call-video:<name>`. An expected failure
-    (xfail) and a refusal by floor are green and say so; anything else red."""
-    # The app must be up and walked; a failed FLOW does not stop a call (the
-    # flows have their own lines, and a model out of credit is not a call bug).
-    needed = [s for s in rep.steps if s.name not in ("flows", "optional-skips")]
-    if not all(s.ok for s in needed):
-        rep.add("call-video", False, "not run — the bring-up or walk failed, so there is no app to call from")
-        return
-    from testing.gate import call_video as cv  # noqa: PLC0415
-    leg = args.report.stem if args.report else args.platform
-    from testing.gate.session_fixture import SessionUnavailable  # noqa: PLC0415
-    try:
-        checks = cv.run(drv, args, leg)
-    except SessionUnavailable as e:
-        # The peer's setup is this leg's setup run a second time. When it does
-        # not finish, that is a red line ON A BOARD THAT STILL PRINTS: the first
-        # 0.6 dry run lost every flow result to this traceback.
-        rep.add("call-video", False, f"the peer client's setup did not finish: {e}")
-        return
-    for c in checks:
-        rep.add(f"call-video:{c.name}", c.ok, f"[{c.status.upper()}] {c.detail}")
-
-
-def _finish(args, rep: Report) -> int:
-    rep.ok = rep.ok and all(s.ok for s in rep.steps)
-    if args.report:
-        # MAKE THE DIRECTORY. `--report reports/<platform>.json` names a path in a
-        # directory nothing creates: the workflow passes it, the artifact upload
-        # collects it, and no step mkdirs it. The whole run — build, node, launch,
-        # drive — completed and then died on
-        # `FileNotFoundError: 'reports\\windows.json'` at the last line, throwing
-        # away the result it had just spent five minutes earning, and reporting a
-        # driving failure that had not happened.
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(asdict(rep), indent=2), encoding="utf-8")
-    for s in rep.steps:
-        print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}")
-    print(board_line(args.report.stem if args.report else args.platform, rep))
-    return 0 if rep.ok else 1
-
-
-def board_line(leg: str, rep: Report) -> str:
-    """`linux: PASS · server v0.5.231 · optional skips 10` — the one line a
-    reader scans five of. The server version is the run's (one per run,
-    CIRISClient#166); the skip count is what "0 FAIL" was hiding (#168)."""
-    from testing.gate import optional_skips  # noqa: PLC0415
-    parts = [f"{leg}: {'PASS' if rep.ok else 'FAIL'}",
-             f"server {rep.node_version or 'unknown'}"]
-    if rep.agent_version:
-        # With AI: the brain is the run's ONE agent, and the node the client
-        # talks to is the one that agent pins and folds in — not the run's
-        # server, which is this leg's two-node peer.
-        parts.append(f"agent ciris-agent {rep.agent_version} (with AI)")
-        if rep.embedded_node_version:
-            parts.append(f"agent's node {rep.embedded_node_version} (its pin; the run's server is the peer)")
-    elif rep.embedded_node_version:
-        parts.append(f"embedded node {rep.embedded_node_version} (the Agent's pin; the client "
-                     f"talks to this one, the run's server is its peer)")
-    parts.append(f"first run {rep.first_run}" + ("" if rep.first_run_strict else " (not strict)"))
-    now, _ = optional_skips.counts_for(rep.flows)
-    parts.append(f"optional skips {optional_skips.describe(now)}")
-    return " · ".join(parts)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
