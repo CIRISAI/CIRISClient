@@ -1602,6 +1602,8 @@
     "logs_download_too_old": "Bu ajan günlük indirme için çok eski. CIRIS Agent 2.17.0 veya daha yenisini gerektirir.",
     "logs_download_not_owner": "Günlükleri yalnızca sahip indirebilir.",
     "logs_download_failed": "Günlükler indirilemedi: {why}",
+    "logs_download_local_only": "Ajanın günlük dosyaları alınamadı: {why}. Bu cihazın kendi günlükleri {where} konumuna kaydedildi",
+    "logs_download_agent_silent": "Bu cihazdaki ajan yanıt vermiyor, bu nedenle ajanın günlük dosyaları dahil edilmedi. Bu cihazın kendi günlükleri {where} konumuna kaydedildi",
     "chat_room_files": "Dosyalar",
     "chat_moderate_author": "Yazarı modere et…",
     "chat_flag_author": "Yazarı işaretle…",
