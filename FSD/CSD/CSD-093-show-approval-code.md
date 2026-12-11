@@ -239,6 +239,7 @@ name is not the derived one, the instance says so with `was:`:
 |---|---|
 | `card_add_device_card` | `card_add_this_device` |
 | `scan_add_device_code` | `btn_add_device_scan` (the `QrScanAction`) |
+| `scan_add_device_code_paste` | `btn_add_device_scan_status`: the `QrScanAction`'s one sentence on a device that cannot scan (no camera, or a build without the scanner), drawn with no button (CIRISClient#415). The screen names this tag itself (`AddDeviceTags.SCAN_STATUS`) so the gate can read it |
 | `btn_add_device_paste`, `txt_add_device_paste_empty` | `btn_add_this_device_paste`, `txt_add_this_device_paste_empty` (CIRISClient#375) |
 | `txt_add_device_refusal` | `txt_add_this_device_refusal` |
 | `txt_add_device_status` (value: the phase) | `text_add_device_status` (value `requested`, `applied`, `denied`, … `unsure`) |
@@ -296,6 +297,15 @@ reads:
       # `node_owner` is set when the join ends `seated` (0.6, :989-996), or `failed` with `refused` (:978-999).
       - "join.node = none or (join.kind = joined and join.phase in [joined, failed])"
       - "join.phase != joined or join.node != none"
+  # Whether this device can scan a code: a fact of the device, read from the platform and from no route
+  # (`QrScanPlatform.access`), as CSD-005 reads it. CSD/5 has no context key for it (CSD-005 open question 7).
+  # A run that drives this card is told neither: the planner has no answer for a read with no route, so it
+  # asserts neither control and takes what the device draws (`testing/test_csd093_scan_variant.py`).
+  scanner:
+    via: local
+    of: []
+    carries:
+      camera: {type: bool, facet: data}
 writes:
   # POST /v1/setup/add-device {code, label?, device_class}, 202 Progress. In flight from the press until the node answers. The POST
   # puts no row; the join it starts does, on the other device when it confirms and on this device when the join seats (§3.2, C1).
@@ -303,6 +313,8 @@ writes:
   # DELETE /v1/setup/add-device: it stops this device's task and tells nobody.
   cancel_join: {via: {verb: DELETE, path: /v1/setup/add-device}, sends: [], row: null, confirm: false}
 defs:
+  can_scan:    "scanner = ok and scanner.camera"
+  cannot_scan: "scanner = ok and not scanner.camera"
   joined:      "join = ok and join.kind = joined"
   # A request is out and alive (REQUESTED or APPLIED): the fields lock and so does the way back to a new CIRIS ID (Codex, PR #189).
   live:        "joined and join.phase in [dialling, waiting, approved, joined]"
@@ -335,7 +347,11 @@ instances:
   - {id: name, primitive: Field, var: name, enabled: editable}
   - {id: contact, primitive: Field, var: contact, enabled: editable}
   # A scan fills the field and never sends.
-  - {id: code, primitive: QrCode, prefix: scan, present: editable, was: btn_add_device_scan}
+  # The scan control, on a device that can scan. A device that cannot (a desktop with no camera, a build without
+  # the scanner) draws its one sentence that says to paste instead, and no button (CIRISClient#415: the strict
+  # dial failed on a desktop that drew `btn_add_device_scan_status` where this card said `btn_add_device_scan`).
+  - {id: code, primitive: QrCode, prefix: scan, present: "editable and can_scan", was: btn_add_device_scan}
+  - {id: code_paste, primitive: QrCode, prefix: scan, present: "editable and cannot_scan", was: btn_add_device_scan_status}
   # Paste found nothing on the clipboard (CIRISClient#375).
   - {id: paste_empty, primitive: FieldRow, present: "editable and paste_tried and contact = blank", was: txt_add_this_device_paste_empty}
   # The write in flight's progress: drawn only while it is pending (L3). The disabled Send reads 'Asking your other device…'.
@@ -363,7 +379,7 @@ acts:
   # The wizard asks once when it opens (`probeAddDevice`). Not a control. The section's own 2.5 s poll is NOT
   # modelled: the grammar drops an answer when it asks again, and the code keeps the last answer (phase, match
   # code, owner) through a poll that is pending or fails (`startPolling` `continue`s). §2.1 says so.
-  - {id: probe, present: "join = idle", effect: [{ask: join}]}
+  - {id: probe, present: "join = idle", effect: [{ask: join}, {ask: scanner}]}
   # Paste the clipboard into the code field (CIRISClient#375): one press instead of a long-press on a 330-character
   # field. What it puts there is the contact code found in the clipboard (`pastedContactCode`); the field's own
   # value is the person's, as when typed, so the model follows only that Paste was pressed.

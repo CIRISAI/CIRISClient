@@ -19,7 +19,7 @@
   "CSD-085": 24,
   "CSD-088": 0,
   "CSD-091": 14,
-  "CSD-093": 23,
+  "CSD-093": 25,
   "CSD-094": 38,
   "CSD-095": 16,
   "CSD-102": 41,
@@ -3371,6 +3371,24 @@
    "id": "CSD-093 join=failed",
    "card": "CSD-093",
    "member": "join",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-093 scanner=ok",
+   "card": "CSD-093",
+   "member": "scanner",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-093 scanner=failed",
+   "card": "CSD-093",
+   "member": "scanner",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

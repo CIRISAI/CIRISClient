@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 5848 distinct states with this model; TLC
+   The Python explorer reaches 26392 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,6 +16,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_join(s) == [s EXCEPT !.r_join = "pending", !.c_join_kind = "-", !.c_join_phase = "-", !.c_join_code = "-", !.c_join_person = "-", !.c_join_node = "-"]
+Ask_scanner(s) == [s EXCEPT !.r_scanner = "pending", !.c_scanner_camera = "-"]
 Set_cancel_line_answered(s) == [s EXCEPT !.l_cancel_line = "answered"]
 Set_cancel_line_none(s) == [s EXCEPT !.l_cancel_line = "none"]
 Set_cancel_line_refused(s) == [s EXCEPT !.l_cancel_line = "refused"]
@@ -29,6 +30,7 @@ Set_unsure_false(s) == [s EXCEPT !.l_unsure = "false"]
 Set_unsure_true(s) == [s EXCEPT !.l_unsure = "true"]
 Start_send(s) == [s EXCEPT !.w_send = "pending"]
 Match_join(s) == TRUE
+Match_scanner(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -48,6 +50,8 @@ Init == st =
          c_join_code |-> "-",
          c_join_person |-> "-",
          c_join_node |-> "-",
+         r_scanner |-> "idle",
+         c_scanner_camera |-> "-",
          w_send |-> "idle",
          sheet |-> "none"]
 
@@ -57,6 +61,13 @@ Answer_join ==
     /\ st.r_join = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_join = "failed"])
        \/ \E a \in Answers_join : st' = Norm([st EXCEPT !.r_join = "ok", !.c_join_kind = a.kind, !.c_join_phase = a.phase, !.c_join_code = a.code, !.c_join_person = a.person, !.c_join_node = a.node])
+
+Answers_scanner == {a \in [camera : {"false", "true"}] : TRUE}
+
+Answer_scanner ==
+    /\ st.r_scanner = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_scanner = "failed"])
+       \/ \E a \in Answers_scanner : st' = Norm([st EXCEPT !.r_scanner = "ok", !.c_scanner_camera = a.camera])
 
 Outcome_send ==
     /\ st.w_send = "pending"
@@ -82,7 +93,7 @@ Press_probe ==
     /\ st.sheet = "none"
     /\ (st.r_join = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_join(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_scanner(Ask_join(st))}}
 
 Press_paste ==
     /\ st.sheet = "none"
@@ -122,6 +133,7 @@ Press_new_id ==
 
 Next ==
     \/ Answer_join
+    \/ Answer_scanner
     \/ Outcome_send
     \/ Edit_name
     \/ Edit_contact
@@ -136,6 +148,7 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_join # "idle" => Match_join(st))
+    /\ (st.r_scanner # "idle" => Match_scanner(st))
 Inv_L12_send_from_send_shown_is_sent ==
     (st.sheet = "none" /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))))) /\ TRUE) =>
     /\ (TRUE)

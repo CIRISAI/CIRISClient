@@ -427,6 +427,7 @@
   "CSD-093 join.phase=joined",
   "CSD-093 join=ok",
   "CSD-093 result=refused",
+  "CSD-093 scanner=failed",
   "CSD-093 send=failed"
  ],
  "CSD-095": [
