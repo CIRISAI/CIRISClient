@@ -4975,7 +4975,8 @@
     "device_of": "Gerät von {who}",
     "contacts_pending_title_unnamed": "Warte auf den Schlüssel dieser Person",
     "contacts_add_pending_unnamed": "Diese Person ist noch kein Kontakt: Ihr Schlüssel hat dieses Gerät noch nicht erreicht. Der Code wird aufbewahrt und von selbst erneut angefragt; die Person erscheint in der Liste, sobald er eintrifft.",
-    "device_unnamed_title": "Ein Gerät, dem Sie noch keinen Namen gegeben haben"
+    "device_unnamed_title": "Ein Gerät, dem Sie noch keinen Namen gegeben haben",
+    "contacts_added_unnamed": "Diese Person ist jetzt ein Kontakt."
   },
   "moderation": {
     "ladder": {

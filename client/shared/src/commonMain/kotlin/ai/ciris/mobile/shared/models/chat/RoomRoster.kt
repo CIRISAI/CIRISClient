@@ -69,6 +69,19 @@ class RoomNames(
     val isPairRoom: Boolean get() = isPair
 
     /**
+     * Whether a duty ("(moderator)") is drawn beside an author here: in a room of more than two only
+     * (CSD-091). A two-person chat has no one to moderate, and that holds for a chat entered by its room id
+     * too: the room row says it is a pair, or counts two people (CIRISClient#414). A room whose row is not
+     * read yet is taken at the screen's word.
+     */
+    val showsDuties: Boolean
+        get() {
+            if (isPair) return false
+            val room = (read as? RoomRosterRead.Known)?.room ?: return true
+            return !room.isPair && maxOf(room.memberCount, room.members.size) > 2
+        }
+
+    /**
      * [key] is the speaker's key as the row names it; [person] is `author_person` when the node sent it. The
      * roster maps a room key to a person, and the person to the contact's name.
      */

@@ -4975,7 +4975,8 @@
     "device_of": "kifaa cha {who}",
     "contacts_pending_title_unnamed": "Inasubiri ufunguo wa mtu huyu",
     "contacts_add_pending_unnamed": "Mtu huyu si anwani bado: ufunguo wao haujafika kwenye kifaa hiki. Msimbo unahifadhiwa na kuombwa tena wenyewe; wataonekana kwenye orodha ufunguo wao utakapofika.",
-    "device_unnamed_title": "Kifaa ambacho bado hujakipa jina"
+    "device_unnamed_title": "Kifaa ambacho bado hujakipa jina",
+    "contacts_added_unnamed": "Mtu huyu sasa ni anwani."
   },
   "moderation": {
     "ladder": {

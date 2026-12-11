@@ -65,7 +65,8 @@ contact row does. A request has no expiry of its own: it lasts as long as its
 grant, so no date is drawn.
 
 **Accept is behind a ConfirmSheet with three facts.** *Who*: the requester's
-key id, and their self-given label marked as theirs when sent. *What*: "You'll be each other's
+self-given label marked as theirs when sent, else "Someone", then the head of
+their key (never the whole urn, CIRISClient#414). *What*: "You'll be each other's
 contacts." *What it means*: "They can message you and see that you're a
 contact. You can remove them later from their receipt." Confirming POSTs the
 entry's own `accept` body to `accept.path` (`POST /v1/contacts {key_id}`), the

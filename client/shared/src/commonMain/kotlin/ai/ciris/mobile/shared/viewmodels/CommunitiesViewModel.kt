@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.models.federation.CommunityPendingChange
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
 import ai.ciris.mobile.shared.ui.screens.MEMBERSHIP_CONSENT_REQUIRED
@@ -728,6 +729,31 @@ class CommunitiesViewModel(
             if (!room.isPair) null
             else contacts.firstOrNull { room.chatWith != null && it.keyId == room.chatWith }
                 ?: contacts.firstOrNull { it.chatCommunityId == room.communityId }
+
+        /**
+         * The contact whose chat this room is, whatever the room row says about being a pair
+         * (CIRISClient#414). A contact row names its chat (`chat_community_id` with `chat_started`, server
+         * 0.6.7), and a device that follows the room without having opened it is served the room with
+         * `is_pair_room: false` and the founding name "chat", which nobody chose.
+         */
+        fun chatContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
+            pairContact(room, contacts)
+                ?: contacts.firstOrNull { it.chatStarted && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
+
+        /**
+         * What a Chats row is titled, or null where the screen says its stated fallback ("Someone you
+         * haven't named yet" for a two-person chat, "Conversation" for a room). Never a key and never
+         * the room's id (CIRISClient#414: a row read `JNQtJsMCAIVq…`). A two-person chat is called by the
+         * person: its founding name is the node's own word, so only the name the node SERVED for it counts.
+         */
+        fun chatRowTitle(room: CommunityRoom, contact: Contact?): String? {
+            fun String?.name() = this?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("urn:") }
+            contact?.knownName().name()?.let { return it }
+            if (room.isPair) return room.servedName.name()
+            // Its contact's chat, served as a plain room: the name served for it is the founding name.
+            if (contact != null) return null
+            return room.servedName.name() ?: room.name.name()
+        }
 
         /**
          * A member who joined after the room was founded: on the widening plane,

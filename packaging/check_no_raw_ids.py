@@ -20,6 +20,16 @@ A slot is RAW when it is fed straight by a key producer (`keyLabel(`, `shortKey(
 `.communityId`, `.occurrenceKeyId`, `.nodeKeyId`, `.urn`). A mono meta line, a receipt, a copy
 button and a details sheet are not primary slots and are not scanned.
 
+THE LEFTOVERS (CIRISClient#414), the same rule on the forms the first pass did not read:
+  - a FALLBACK: a slot whose expression ends in a key when the name is missing
+    (`title = contact?.name ?: shortKey(id)`, `room.name.ifBlank { shortKey(room.communityId) }`, a
+    `when` branch `else -> shortKey(...)`). The Chats row read `JNQtJsMCAIVq…` through exactly that.
+  - a NAMER: a one-expression function called `...name...`, `...title...`, `...label...` or `who...`
+    that falls back to a key producer; every slot it feeds then shows a key with no producer in sight.
+  - a FACT: `ConfirmFact(label, value)` whose value is a whole id (`c.keyId`, or `"$who · ${req.requesterKeyId}"`).
+    The accept sheets' first fact was the urn. A fact names the person (`personFact`), which may add
+    the key's head; the whole key is behind the receipt.
+
 In a card (FSD/CSD/*.md), the `csd:states` and `csd:view` blocks say what the screen draws; a
 literal `urn:ietf:` or a 64-hex string there is a raw id written into what a person reads.
 
@@ -49,6 +59,88 @@ SLOTS = [
     ("title", re.compile(rf"\b(?:title|headline)\s*=\s*{RAW}")),
     ("sentence", re.compile(rf"localizedString\([^\n]*?\"(?:who|name|names|owner)\"\s*(?:,|to)\s*{RAW}")),
 ]
+# The forms #414 added. A slot's whole expression is read (balanced, to its top-level comma), so a
+# fallback three lines down a `when` is still that slot's.
+SLOT_START = [
+    ("Text", re.compile(r"\bText\(")),
+    ("title", re.compile(r"\b(?:title|headline)\s*=\s*")),
+]
+ID_TAIL = r"[A-Za-z_]\w*(?:[?!]*\.[A-Za-z_]\w*)*[?!]*\.(?:\w*[kK]eyId|attestationId|deferralId|communityId|urn)\b(?!\s*[.(\w?!])"
+FALLBACK = re.compile(rf"(?:\?:|\bifBlank\s*\{{|\bifEmpty\s*\{{|->)\s*(?:{PRODUCER}|{ID_TAIL})")
+NAMER = re.compile(r"\bfun\s+(?:[\w.<>?, ]+\.)?(\w*(?:[Nn]ame|[Tt]itle|[Ll]abel)\w*|who\w*)\s*\([^)]*\)[^={\n]*=")
+NAMER_FALLBACK = re.compile(rf"\?:\s*{PRODUCER}")
+FACT = re.compile(r"\bConfirmFact\(")
+# The value IS a whole id, or a template that prints one.
+FACT_RAW = re.compile(rf"^\s*{ID_TAIL}\s*$|\$\{{\s*{ID_TAIL}\s*\}}|\$[A-Za-z_]\w*\.(?:\w*[kK]eyId|urn)\b")
+
+
+def expression(code: str, start: int, limit: int = 1500) -> str:
+    """The expression that starts at `start`, to its top-level comma or the bracket that closes its call."""
+    depth, i, end = 0, start, min(len(code), start + limit)
+    while i < end:
+        c = code[i]
+        if c == '"':
+            if code.startswith('"""', i):
+                j = code.find('"""', i + 3)
+                i = (j + 3) if j >= 0 else end
+                continue
+            i += 1
+            while i < end and code[i] != '"':
+                i += 2 if code[i] == "\\" else 1
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == "," and depth == 0:
+            break
+        i += 1
+    return code[start:i]
+
+
+def squeeze(s: str) -> str:
+    return " ".join(s.split())
+
+
+def leftover_findings(rel: str, code: str) -> list[str]:
+    out = []
+    for name, rx in SLOT_START:
+        for m in rx.finditer(code):
+            expr = expression(code, m.end())
+            f = FALLBACK.search(expr)
+            if not f:
+                continue
+            at = m.end() + f.start()
+            ls = code.rfind("\n", 0, at) + 1
+            le = code.find("\n", at)
+            line = squeeze(code[ls:le if le >= 0 else None])
+            head = squeeze(code[m.start():code.find("\n", m.start())])
+            out.append(f"{rel}|{name} fallback|{head if ls <= m.start() else head + ' … ' + line}")
+    for m in NAMER.finditer(code):
+        stop = code.find("\n\n", m.end())
+        body = code[m.end():stop if stop >= 0 else None][:600]
+        nxt = re.search(r"\n\s*(?:@\w+|(?:private |internal |public )?fun |(?:private |internal )?(?:val|var|class|object) )", body)
+        if nxt:
+            body = body[:nxt.start()]
+        if NAMER_FALLBACK.search(body):
+            out.append(f"{rel}|namer|fun {m.group(1)}: {squeeze(body)[:160]}")
+    for m in FACT.finditer(code):
+        close = m.end()
+        args = []
+        while True:
+            arg = expression(code, close)
+            args.append(arg)
+            close += len(arg)
+            if close >= len(code) or code[close] != ",":
+                break
+            close += 1
+        value = args[1] if len(args) > 1 else ""
+        if FACT_RAW.search(value):
+            out.append(f"{rel}|fact|ConfirmFact({squeeze(','.join(args))[:200]})")
+    return out
+
+
 CARD_BLOCK = re.compile(r"```yaml csd:(states|view)\n(.*?)```", re.S)
 CARD_RAW = [
     ("urn", re.compile(r"urn:ietf:")),
@@ -69,6 +161,7 @@ def kotlin_findings(root: Path) -> list[str]:
                 # The slot through the end of the line its id is on: the finding names what is drawn.
                 end = code.find("\n", m.end())
                 out.append(f"{rel}|{name}|{' '.join(code[m.start():end if end >= 0 else None].split())}")
+        out.extend(leftover_findings(rel, code))
     return out
 
 
@@ -121,6 +214,14 @@ def self_test() -> int:
         "parts += localizedString(\"mobile.accord_attested_by\", \"who\", ai.ciris.mobile.shared.ceg.keyLabel(it))": "sentence",
         "localizedString(\"mobile.x\", mapOf(\"names\" to pair.others.joinToString { keyLabel(it) }))": None,
         "title = localizedString(\"mobile.contacts_pending_title\", \"who\", room.communityId)": "sentence",
+        # CIRISClient#414: the Chats row, a room's title, a helper that names by key, the accept sheets.
+        "title = when {\n        contact != null -> nameOf(contact.keyId, contacts)\n        room.name.isNotBlank() -> room.name\n        else -> shortKey(room.communityId)\n    },": "title fallback",
+        "title = room.name.ifBlank { shortKey(room.communityId) },": "title fallback",
+        "Text(peer.aliasOverride ?: keyLabel(peer.keyId), fontSize = 12.sp)": "Text fallback",
+        "headline = contact?.name ?: contact.keyId,": "title fallback",
+        "val x = 1\n}\nprivate fun nameOf(key: String, contacts: List<Contact>): String =\n    contacts.firstOrNull { it.keyId == key }?.aliasOverride ?: shortKey(key, head = 12, tail = 0)\nfun g() {": "namer",
+        "ConfirmFact(localizedString(\"mobile.contacts_chat_invite_fact_from\"), c.keyId, mono = true),": "fact",
+        "ConfirmFact(localizedString(\"mobile.contact_requests_fact_who\"), \"$who · ${req.requesterKeyId}\", mono = false),": "fact",
     }
     clean = [
         "Text(personName(contact.keyId))",
@@ -128,6 +229,12 @@ def self_test() -> int:
         "meta = shortKey(contact.keyId, head = 16, tail = 0),",
         "localizedString(\"mobile.accord_attested_by\", \"who\", signer)",
         "Text(names[it.keyId] ?: unnamedPerson())",
+        "title = rowTitle,",
+        "title = contact?.knownName() ?: unnamedPersonTitle(),\n    meta = shortKey(contact.keyId, head = 16, tail = 0),",
+        "ConfirmFact(localizedString(\"mobile.contacts_chat_invite_fact_from\"), personFact(c.knownName(), c.keyId)),",
+        "ConfirmFact(label, value)\n    Text(other, modifier = Modifier.clickable { open(c.keyId) })",
+        "val x = 1\n}\nprivate fun nameOf(key: String): String = names[key] ?: unnamedPerson()\nfun g() {",
+        "val x = 1\n}\nprivate fun shortId(key: String): String = labels[key] ?: shortKey(key)\nfun g() {",
     ]
     bad = 0
     with tempfile.TemporaryDirectory() as d:
@@ -141,7 +248,7 @@ def self_test() -> int:
             kt.write_text(f"fun f() {{\n    {plant}\n}}\n", encoding="utf-8")
             got = kotlin_findings(root)
             want_red = slot is not None
-            if bool(got) != want_red or (want_red and slot not in got[0]):
+            if bool(got) != want_red or (want_red and not any(f.split("|")[1] == slot or (slot in ("Text", "title", "sentence") and f.split("|")[1] == slot) for f in got)):
                 print(f"[FAIL] self-test: {plant!r} -> {got}")
                 bad += 1
             elif want_red and check(root) == 0:

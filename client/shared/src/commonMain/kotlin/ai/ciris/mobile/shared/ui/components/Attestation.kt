@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -407,6 +408,8 @@ fun AttestationCard(
     onOp: (AttOp) -> Unit,
     modifier: Modifier = Modifier,
     extraOps: List<ExtraOp> = emptyList(),
+    /** Drawn on the header line, straight after the headline: a role beside the author's name (CSD-091). */
+    headlineTrailing: (@Composable RowScope.() -> Unit)? = null,
     inlineSlot: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val style = attestationStyle(att.kind, att.styleKey, att.status)
@@ -433,8 +436,14 @@ fun AttestationCard(
                     color = style.onContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    // The name takes what it needs and what follows sits beside it, not at the far edge.
+                    modifier = Modifier.weight(1f, fill = headlineTrailing == null),
                 )
+                if (headlineTrailing != null) {
+                    Spacer(Modifier.width(4.dp))
+                    headlineTrailing()
+                    Spacer(Modifier.weight(1f))
+                }
                 Spacer(Modifier.width(6.dp))
                 TrustBadge(att, style)
                 Box {

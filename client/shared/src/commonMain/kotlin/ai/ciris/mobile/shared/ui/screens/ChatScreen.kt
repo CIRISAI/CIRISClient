@@ -1017,22 +1017,25 @@ private fun MessageRow(
                 viewer = ViewerAuthority(isHolder = message.mine),
                 onOp = onOp,
                 extraOps = extraOps,
-            ) {
                 // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never
-                // off author_role. A two-person chat has no one to moderate, so the label is not drawn
-                // there (CIRISClient#406: "You" then "(moderator)" on its own line in a 1:1 chat).
-                if (message.moderates && !names.isPairRoom) {
-                    // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`):
-                    // the duty the node resolved from the live chain, readable
-                    // by the gate without parsing the author line.
-                    val badge = localizedString("mobile.chat_moderator_badge")
-                    Text(
-                        badge,
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("chat_msg_duty_badge_${message.attestationId}", badge),
-                    )
-                }
+                // off author_role. Drawn BESIDE the author, on the header line (CSD-091; CIRISClient#414:
+                // it sat on a line of its own), and in a room of more than two only: a two-person chat
+                // has no one to moderate (CIRISClient#406).
+                headlineTrailing = if (message.moderates && names.showsDuties) {
+                    {
+                        // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`): the duty the node
+                        // resolved from the live chain, readable by the gate without parsing the author line.
+                        val duty = localizedString("mobile.chat_moderator_badge")
+                        Text(
+                            duty,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("chat_msg_duty_badge_${message.attestationId}", duty),
+                        )
+                    }
+                } else null,
+            ) {
                 Spacer(Modifier.height(2.dp))
                 // A row whose body did not open is NOT a row that says nothing
                 // (0.5.218, CIRISServer#602): the token picks the sentence, the

@@ -4975,7 +4975,8 @@
     "device_of": "የ{who} መሣሪያ",
     "contacts_pending_title_unnamed": "የዚህን ሰው ቁልፍ በመጠበቅ ላይ",
     "contacts_add_pending_unnamed": "ይህ ሰው ገና እውቂያ አይደለም፦ የእነሱ ቁልፍ ገና ወደዚህ መሣሪያ አልደረሰም። ኮዱ ተቀምጦ በራሱ እንደገና ይጠየቃል፤ ሲደርስ በዝርዝሩ ውስጥ ይታያሉ።",
-    "device_unnamed_title": "እስካሁን ያልሰየምከው መሣሪያ"
+    "device_unnamed_title": "እስካሁን ያልሰየምከው መሣሪያ",
+    "contacts_added_unnamed": "ይህ ሰው አሁን እውቂያ ነው።"
   },
   "moderation": {
     "ladder": {

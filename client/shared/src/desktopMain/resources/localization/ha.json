@@ -4975,7 +4975,8 @@
     "device_of": "na'urar {who}",
     "contacts_pending_title_unnamed": "Ana jiran maɓallin wannan mutumin",
     "contacts_add_pending_unnamed": "Wannan mutumin ba mai alaƙa ba ne tukuna: maɓallinsu bai isa wannan na'urar ba tukuna. Ana ajiye lambar, kuma ana sake tambaya da kanta; za su bayyana a jerin lokacin da ya isa.",
-    "device_unnamed_title": "Na'urar da ba ku riga kun sa mata suna ba"
+    "device_unnamed_title": "Na'urar da ba ku riga kun sa mata suna ba",
+    "contacts_added_unnamed": "Wannan mutumin yanzu lamba ne."
   },
   "moderation": {
     "ladder": {

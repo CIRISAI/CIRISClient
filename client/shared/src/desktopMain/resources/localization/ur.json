@@ -4975,7 +4975,8 @@
     "device_of": "{who} کا آلہ",
     "contacts_pending_title_unnamed": "اس شخص کی کلید کا انتظار",
     "contacts_add_pending_unnamed": "یہ شخص ابھی رابطہ نہیں ہے: ان کی کلید ابھی اس آلے تک نہیں پہنچی۔ کوڈ محفوظ رکھا جاتا ہے اور خود بخود دوبارہ مانگا جاتا ہے؛ جب وہ پہنچ جائے گی تو وہ فہرست میں نظر آئیں گے۔",
-    "device_unnamed_title": "ایسا آلہ جسے آپ نے ابھی نام نہیں دیا"
+    "device_unnamed_title": "ایسا آلہ جسے آپ نے ابھی نام نہیں دیا",
+    "contacts_added_unnamed": "یہ شخص اب ایک رابطہ ہے۔"
   },
   "moderation": {
     "ladder": {

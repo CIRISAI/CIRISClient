@@ -58,7 +58,7 @@ fields:
     use: display-only
     type: string
     example: "Allotment"
-    renders: "a room's name; a pair room is titled by the contact it is with (alias, else the short key), because a pair room's record has no name of its own (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
+    renders: "a room's name; a pair room is titled by the contact it is with (their name, else 'Someone you haven't named yet'; never a key or the room's id, CIRISClient#414), because a pair room's record has no name of its own: the founding name a 0.6 node gives one ('chat') is nobody's choice and is not shown, only the `display_name` the node serves for it. A room whose id is a contact's `chat_community_id` is that contact's chat whatever its row says about being a pair (`CommunitiesViewModel.chatContact`, `chatRowTitle`). A room of more than two with no name is 'Conversation' (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
     tag: "community_chat_row_*"
   - ceg: x_private:pair_room_contact
     use: display-only
@@ -317,7 +317,8 @@ non-founder in a room of three may not be told who the third person is.
 
 * **A pair names the other person from `chat_with`**, read from the room row, not
   worked out from who has written: "You and {name}", `name` the contact's name,
-  else their short key. The count never appears for a pair.
+  else "someone you haven't named yet" (never their key, CIRISClient#406). The
+  count never appears for a pair.
 * **A room of more than two says how many and who it can name:** "{count} people:
   {names}"; with some unnamed, "{count} people: {names}, and {unnamed} this
   device can't name yet"; with none named, "{count} people. You are one of them.

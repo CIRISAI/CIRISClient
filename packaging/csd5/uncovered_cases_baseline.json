@@ -577,8 +577,7 @@
   "CSD-110 rooms.kind=listed",
   "CSD-110 rooms.kind=not_mounted",
   "CSD-110 rooms.kind=refused",
-  "CSD-110 rooms=failed",
-  "CSD-110 rooms=ok"
+  "CSD-110 rooms=failed"
  ],
  "CSD-133": [
   "CSD-133 roster=failed",

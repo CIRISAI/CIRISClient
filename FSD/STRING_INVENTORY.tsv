@@ -2415,6 +2415,7 @@ mobile.contacts_add_submit_busy	client	client	literal	-	-	-	-
 mobile.contacts_add_submit_reason	client	client	literal	-	-	-	-
 mobile.contacts_add_title	client	client	literal	-	-	-	-
 mobile.contacts_added	client	client	literal	-	-	-	-
+mobile.contacts_added_unnamed	client	client	literal	-	-	-	-
 mobile.contacts_badge_canonical	client	client	literal	-	109	differs:24	-
 mobile.contacts_chat_accept	client	client	literal	-	203	differs:4	-
 mobile.contacts_chat_accept_signs_value	client	client	literal	-	-	-	-

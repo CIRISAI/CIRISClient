@@ -5117,7 +5117,8 @@
     "device_of": "{who}'s device",
     "contacts_pending_title_unnamed": "Waiting for this person's key",
     "contacts_add_pending_unnamed": "This person isn't a contact yet: their key hasn't reached this device. The code is kept and asked again on its own; they appear in the list when it arrives.",
-    "device_unnamed_title": "A device you haven't named yet"
+    "device_unnamed_title": "A device you haven't named yet",
+    "contacts_added_unnamed": "This person is now a contact."
   },
   "moderation": {
     "ladder": {

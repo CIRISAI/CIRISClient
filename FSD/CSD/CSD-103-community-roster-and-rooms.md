@@ -485,7 +485,7 @@ observed on a running node.** The exact shapes are §3.2.
   card: 'a member is titled by the contact''s alias when this node has one'
   code: 'names compare the contact''s key with the member row''s key, which on a 0.6 private room is a room key, and a 0.6 contact has no alias; this closes only when the node sends a person key and an alias'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'contacts\.firstOrNull \{ it\.keyId == key \}\?\.aliasOverride'
+  open_while: 'contacts\.firstOrNull \{ it\.keyId == key \}\?\.knownName\(\)'
   blocked_on: '0.6: next wheel (CIRISServer): names come from the member entry''s `person`; a 0.6 contact stores no alias and will not in 0.6.0 unless Eric asks, so any alias is a client-local label keyed by key_id'
   decides: 'CIRISServer'
   asked: 2026-12-05

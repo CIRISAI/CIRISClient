@@ -4975,7 +4975,8 @@
     "device_of": "{who}၏ စက်ပစ္စည်း",
     "contacts_pending_title_unnamed": "ဤသူ၏ key ကို စောင့်ဆိုင်းနေသည်",
     "contacts_add_pending_unnamed": "ဤသူသည် contact တစ်ဦး မဖြစ်သေးပါ- ၎င်းတို့၏ key သည် ဤစက်သို့ မရောက်ရှိသေးပါ။ Code ကို သိမ်းထားပြီး အလိုအလျောက် ထပ်မံတောင်းဆိုမည်ဖြစ်သည်; ၎င်း ရောက်ရှိလာသောအခါ စာရင်းတွင် ပေါ်လာပါမည်။",
-    "device_unnamed_title": "သင် အမည်မပေးရသေးသော စက်ပစ္စည်း"
+    "device_unnamed_title": "သင် အမည်မပေးရသေးသော စက်ပစ္စည်း",
+    "contacts_added_unnamed": "ဤသူသည် ယခု contact ဖြစ်သွားပါပြီ။"
   },
   "moderation": {
     "ladder": {
