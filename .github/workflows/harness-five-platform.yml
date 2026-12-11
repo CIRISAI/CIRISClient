@@ -1,8 +1,9 @@
 # The five-platform run through the harness: CIRISClient as the reusable workflow's first caller (H3, H11).
 #
-# BESIDE five-platform-live-qa.yml, NOT INSTEAD OF IT. That workflow stays the gate, untouched, until this caller has
-# been proven in CI; the steps it covers and the ones this does not yet cover are in testing/gate/EXTRACTION.md §10.
-# Dispatch only: no schedule, so nothing nightly depends on an unproven path.
+# THE GATE. five-platform-live-qa.yml is retired (its runner code with it); this caller replaces it, nightly schedule
+# included. What the old workflow covered that the harness cannot express yet (the with-AI legs, call-video, the
+# gallery, the optional-skip ratchet, candidate_version, ios_agent_ref) is listed in testing/gate/EXTRACTION.md
+# section 0 and in CIRISClient#400.
 #
 # THE ENGINE AND ITS WORKFLOW COME FROM CIRISAI/CIRISHarness, at the tag testing/requirements.txt pins. A `uses:`
 # cannot read a file, so the tag is written twice: there and on the `uses:` below. testing/test_harness_layering.py
@@ -35,6 +36,10 @@ on:
         required: false
         default: 50
         type: number
+  # Nightly, not per push: it boots an emulator and a simulator. A nightly failure lands before the next tag, which is
+  # the moment that matters. `schedule` has no inputs, so every `with:` below falls back to the dispatch defaults.
+  schedule:
+    - cron: "0 6 * * *"
 
 permissions:
   contents: read
@@ -43,14 +48,14 @@ jobs:
   qa:
     uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.2.1
     # Nothing on the platform path writes: no rendezvous (the cross-runner dial, H10, will need issues: write), no
-    # attestation. No secrets: these legs are node-only (`model: mock`); the with-AI legs are not wired (§10).
+    # attestation. No secrets: these legs are node-only (`model: mock`); the with-AI legs are not wired (section 0).
     permissions:
       contents: read
     with:
       spec: five_platform
       mode: run
       target: new_id
-      platforms: ${{ inputs.platforms }}
+      platforms: ${{ inputs.platforms || 'all' }}
       server: ${{ inputs.server_version || 'pin' }}
       client: pin
       agent: none

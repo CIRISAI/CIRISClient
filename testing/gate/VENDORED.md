@@ -27,7 +27,6 @@ prevent. So the split is deliberate and recorded rather than left to inference.
 
 | here | upstream | how |
 |---|---|---|
-| `build_qa_gallery.py` | `tools/dev/build_qa_gallery.py` | **adapted** — reads this repo's `reports/<leg>.json` (run_platform's Report) rather than the agent's `chat-*.json`, and carries the server version and optional-skip count per row (CIRISClient#166, #168) |
 | `platforms.py` | `tools/qa_runner/modules/web_ui/platforms.py` | **adapted** — capture transplants, bring-up could not. See below |
 | `candidate_artifacts.py` | `tools/fetch_client_artifacts.py` | **the seam**, adapted — see below |
 | `flow_spec.py` | `tools/qa_runner/modules/web_ui/flow_spec.py` | **extended** — the CSD/3 §3 predicates added; everything else verbatim. See below |
@@ -35,9 +34,8 @@ prevent. So the split is deliberate and recorded rather than left to inference.
 | `attachment_fixtures.py` | `tools/qa_runner/attachment_fixtures.py` @ `221ff4e42` (branch `fix/interact-attachments`; was `380455879`, whose "code word" sentence live models declined to recite) | verbatim below a provenance header — hand-built PDF/DOCX/PNG/text carrying a sentinel, for `flow_spec.py`'s LOCAL DELTA verb `attach:` (CIRISClient#217) |
 
 `platform_procs.py` (port ownership, `tools/qa_runner/platform_procs.py` verbatim) was deleted 2026-12-11: nothing
-in this repository ever imported it. `build_qa_gallery.py` was, until it
-turned out to read a report shape this repo never writes (run 39023854089:
-five green legs, five "did not run" tiles).
+in this repository ever imported it. `build_qa_gallery.py` (`tools/dev/build_qa_gallery.py`, adapted to
+`reports/<leg>.json`) was deleted with five-platform-live-qa.yml, whose report shape it read.
 
 ### `flow_spec.py` — the one that could be taken whole, and why it was extended
 

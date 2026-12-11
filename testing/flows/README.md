@@ -1,7 +1,7 @@
 # CSD flows
 
 A CSD's §4 says what its surface must do. A flow here is that §4 made
-executable, and the five-platform gate (`five-platform-live-qa.yml`) runs every
+executable, and the five-platform gate (`harness-five-platform.yml`, its `flows` suite) runs every
 flow in this directory on every leg — Linux, macOS and Windows desktops, the
 Android emulator, the iOS simulator — against a real `ciris-server`.
 
@@ -297,15 +297,11 @@ A step with `optional_step: true` is **skipped**, not failed, when its
 has not shipped. The runner prints `SKIP (optional)` and the leg stays green,
 which is exactly why the count is watched (CIRISClient#168):
 
-- every leg's board line and the gallery row say `optional skips N (flow n, …)`;
-- `optional_skips_baseline.json` here records `{leg: {flow: count}}` from the
-  last recorded run, and run_platform's `optional-skips` step judges each leg
-  against it — a flow that skips **more** is a RISE and reddens the leg; a flow
-  that skips **fewer** (a node release turned a skip into a pass) is STALE and
-  reddens it too, until the baseline is re-recorded, like `check_csd_routes.py`;
-- re-record from a run's downloaded artifacts:
-  `python3 -m testing.gate.optional_skips <artifacts dir> --baseline`, and say
-  in the commit which flow's debt moved and why.
+- the ratchet that judged each leg's skips against a recorded baseline
+  (`optional_skips.py`, `optional_skips_baseline.json`) was retired with
+  five-platform-live-qa.yml. Until the harness carries it as a suite (CIRISClient#400,
+  testing/gate/EXTRACTION.md section 0), the skips are in each leg's `flows.json`
+  and nothing reddens on a rise.
 
 Only flows that ran (`pass` / `fail`) are judged; a `refused` or `cannot-start`
 flow is already on the board under its own verdict.

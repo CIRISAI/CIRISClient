@@ -11,7 +11,7 @@ the node binary comes from, which screens count as arrived, and what a red leg s
     install   the candidate artifact, verified to be this tree's; the run's ciris-server binary downloaded into the
               leg's work directory (also the two-node peer's binary on iOS). Android: test mode armed, the run kind
               declared, the APK installed (bringup.android_plan up to `install`). iOS: uninstall, install.
-    node      the run's node, started as .github/actions/ciris-node starts it (--home in the leg's work directory,
+    node      the run's node, started as the retired .github/actions/ciris-node started it (--home in the leg's work directory,
               --bootstrap none, CIRIS_DEVICE_CLASS=laptop, the identity TTL the engine derived), its ports free first,
               /health on :4243, and node_guard's mesh check. iOS: the app embeds its own node (the agent's pin), so
               none is started here; the TTL crosses into the app at launch instead.
@@ -50,7 +50,7 @@ ANDROID_PACKAGE = "ai.ciris.mobile.debug"
 IOS_BUNDLE = "ai.ciris.mobile"
 #: What the setup hook (.github/actions/harness-platform) exports for the iOS leg.
 IOS_APP_ENV, IOS_UDID_ENV, IOS_EMBEDDED_ENV = "CIRIS_IOS_APP", "CIRIS_IOS_UDID", "CIRIS_IOS_EMBEDDED"
-#: The release asset per platform, `ciris-server-<tag>-<triple>.tar.gz` (five-platform-live-qa.yml's downloads).
+#: The release asset per platform, `ciris-server-<tag>-<triple>.tar.gz` (what the retired five-platform-live-qa.yml downloaded).
 NODE_TRIPLE = {"linux": "x86_64-unknown-linux-gnu", "android": "x86_64-unknown-linux-gnu",
                "windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin", "ios": "aarch64-apple-darwin"}
 #: The platform names run_flows / run_platform / platforms.build_platform take.
@@ -223,7 +223,7 @@ class ClientPlatform:
             done = self._plan(plan, timeout_s, plan.steps[plan.index_of("install") + 1:])
         else:
             # The iOS app embeds the agent's runtime, so its wizard has the agent step: the card's mode is `agent`
-            # (five-platform-live-qa.yml's iOS step says why; run 48631978685). A caller's own value wins.
+            # (run 48631978685). A caller's own value wins.
             os.environ.setdefault("CIRIS_CARD_MODE", "agent")
             os.environ.setdefault("HARNESS_CARD_MODE", "agent")  # what CIRISHarness >= 0.1.6 reads
             plan = self._ios_plan()

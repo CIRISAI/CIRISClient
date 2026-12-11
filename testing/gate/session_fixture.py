@@ -7,42 +7,13 @@ flows suite call:
 
   SessionUnavailable   the host's failure type (host_adapters.register_host, `failure`): raised, never swallowed
   log_in               run_flows.sign_in, when the card run lands on Login (an owned node), and the flows' re-sign-in
-  LlmChoice            the with-AI legs' provider, key and model (five-platform-live-qa.yml only; retired with it)
 """
 
 from __future__ import annotations
 
-import os
 import time
-from dataclasses import dataclass, field
 
 from testing.driver import DriverError, TestAutomationServer
-from testing.gate.secret_scan import redact
-
-@dataclass(frozen=True)
-class LlmChoice:
-    """What the wizard's AI step is given on a with-AI leg (CIRISClient#166's
-    release gate): a BYOK provider, its key, and the ONE model to pick.
-
-    THE KEY IS NEVER PRINTED. `repr` hides it, every message this module
-    composes passes through `redact`, and the field it is typed into is a
-    sensitive sink (the client never echoes it on /tree). It comes from the
-    environment by NAME (`from_env`) so it is never on a command line either.
-    """
-    provider: str
-    model: str
-    key: str = field(repr=False)
-
-    @classmethod
-    def from_env(cls, provider: str, model: str, env: str) -> "LlmChoice":
-        key = os.environ.get(env, "").strip()
-        if not key:
-            raise SessionUnavailable(f"--with-ai needs the provider key in ${env}, and it is empty")
-        return cls(provider=provider, model=model, key=key)
-
-    def scrub(self, text: str) -> str:
-        return redact(text, [self.key])
-
 
 class SessionUnavailable(RuntimeError):
     """No session could be established. Raised, never swallowed into a skip."""

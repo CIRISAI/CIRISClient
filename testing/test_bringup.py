@@ -396,19 +396,6 @@ def test_a_first_run_node_whose_pin_cannot_be_read_fails_loudly(tmp_path):
         node.close()
 
 
-def test_the_android_leg_asks_its_node_for_the_pin(monkeypatch):
-    from testing.gate import run_platform
-
-    asked = []
-    monkeypatch.setattr(bringup, "node_claim_pin", lambda url, **kw: asked.append(url) or PIN)
-    args = type("A", (), dict(platform="android", apk=str(APK), package=PKG, serial=None,
-                              activity=bringup.ANDROID_ACTIVITY,
-                              node_url="http://127.0.0.1:4243"))()
-    plan = run_platform.plan_for(args)
-    assert asked == ["http://127.0.0.1:4243"]
-    assert "hand-over-claim-pin" in plan.names()
-
-
 # ---- CIRISClient#182: every harness run labels its traces --------------------
 #
 # Only a run outside a harness counts as `production`. The day a promoted flow

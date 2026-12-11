@@ -6,8 +6,8 @@ names the same tag; testing/test_harness_layering.py holds the two together). Th
 workflow takes, read from a checkout of CIRISHarness at that tag named by CIRIS_HARNESS_CHECKOUT (build.yml clones
 it; locally: git clone --branch v<pin> https://github.com/CIRISAI/CIRISHarness), no secrets, read-only permissions,
 and a spec and a destination that exist. The hook's apt goes through .github/actions/apt, and nothing it runs splices
-an expression into a shell line. The legs it declares build only with what the hook and the harness export. The old
-gate stays where it is.
+an expression into a shell line. The legs it declares build only with what the hook and the harness export. It is
+the gate now: five-platform-live-qa.yml and its runner are retired, and the caller runs nightly.
 """
 
 from __future__ import annotations
@@ -69,7 +69,11 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     assert job["permissions"] == {"contents": "read"} and caller["permissions"] == {"contents": "read"}
     assert "secrets" not in job and "secrets: inherit" not in CALLER.read_text(encoding="utf-8")
     assert (job["with"]["mode"], job["with"]["target"], job["with"]["model"]) == ("run", "new_id", "mock")
-    assert "schedule" not in caller["on"], "an unproven caller must not run nightly"
+    # The gate now: nightly, as five-platform-live-qa.yml was. `schedule` has no inputs, so every input the caller
+    # forwards falls back to a literal (an empty `platforms` would run no leg at all).
+    assert [s["cron"] for s in caller["on"]["schedule"]] == ["0 6 * * *"]
+    assert job["with"]["platforms"].endswith("|| 'all' }}") and job["with"]["duration_minutes"].endswith("|| '50') }}")
+    assert job["with"]["server"].endswith("|| 'pin' }}")
 
 
 def test_the_copy_is_gone_and_the_caller_says_where_the_workflow_comes_from():
@@ -100,9 +104,12 @@ def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():
         assert used <= engine | host, (name, used - engine - host)
 
 
-def test_the_old_gate_is_still_the_gate():
-    old = _load(WF / "five-platform-live-qa.yml")
-    assert {"linux-android", "macos-ios", "windows"} <= set(old["jobs"])
+def test_the_old_gate_is_retired_and_its_runner_with_it():
+    assert not (WF / "five-platform-live-qa.yml").exists(), "the caller is the gate; the old workflow came back"
+    gone = ("call_video", "optional_skips", "build_qa_gallery", "agent_version", "secret_scan", "setup_outcomes")
+    assert [m for m in gone if (ROOT / "testing" / "gate" / f"{m}.py").exists()] == []
+    assert not (ROOT / ".github" / "actions" / "ciris-node").exists()
+    assert not (ROOT / ".github" / "actions" / "ciris-agent").exists()
 
 
 # ── the declaration and the hook ─────────────────────────────────────────────
