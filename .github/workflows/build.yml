@@ -455,11 +455,22 @@ jobs:
         # runner lost communication" (no test failed; the runner went). gradle.properties' -Xmx8g Gradle JVM, a
         # Kotlin daemon beside it and the test JVM's default quarter of RAM overcommit the 16 GB runner once the
         # call-media tests encode and decode video. Here: Gradle 3 GB, the compiler in that process, no daemon.
+        # STILL LOST AFTER BOUNDING GRADLE (48842058777, 48810893851): the runner went silent a few minutes into the
+        # tests with no test failing. So the TEST JVM is bounded too (JAVA_TOOL_OPTIONS reaches every forked JVM;
+        # the Gradle JVM's own -Xmx below comes later on its command line and wins there), workers are capped,
+        # and memory, swap and the top processes are logged every 20 s so the next loss names its cause.
+        env:
+          JAVA_TOOL_OPTIONS: -Xmx2g -XX:MaxMetaspaceSize=512m
         run: |
           ./gradlew --stop || true
-          ./gradlew --no-daemon :shared:desktopTest \
+          ( while true; do echo "[mem] $(date -u +%T) $(free -m | awk 'NR==2{print "used="$3"MB avail="$7"MB"} NR==3{print "swap="$3"MB"}' | tr '\n' ' ') top: $(ps -eo rss,comm --sort=-rss | sed -n 2,4p | awk '{printf "%s:%dMB ", $2, $1/1024}')"; sleep 20; done ) &
+          MON=$!
+          ./gradlew --no-daemon --max-workers=2 :shared:desktopTest \
             -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process
+          rc=$?
+          kill $MON 2>/dev/null || true
           free -m | sed -n 1,2p
+          exit $rc
 
       - name: Clicks reach a sheet opened from a panel, in a real window
         # 2026-11-27: Eric's desktop window froze with a sheet open inside a sheet. The
