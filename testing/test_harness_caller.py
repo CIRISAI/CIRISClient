@@ -72,7 +72,7 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     # The gate now: nightly, as five-platform-live-qa.yml was. `schedule` has no inputs, so every input the caller
     # forwards falls back to a literal (an empty `platforms` would run no leg at all).
     assert [s["cron"] for s in caller["on"]["schedule"]] == ["0 6 * * *"]
-    assert job["with"]["platforms"].endswith("|| 'all' }}") and job["with"]["duration_minutes"].endswith("|| 50 }}")
+    assert job["with"]["platforms"].endswith("|| 'all' }}") and job["with"]["duration_minutes"].endswith("|| '50') }}")
     assert job["with"]["server"].endswith("|| 'pin' }}")
 
 
