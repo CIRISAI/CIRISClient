@@ -196,3 +196,35 @@ def test_a_red_walk_fails_entry_with_each_red_line(env, monkeypatch):
 def test_the_entry_screens_are_one_set():
     from testing.gate import run_platform
     assert {"Login", "Setup"} <= run_platform.ENTRY_SCREENS
+
+
+def test_a_release_with_wheels_only_installs_the_wheel(tmp_path, monkeypatch):
+    """candidate-0.6.9-c1 shipped one manylinux wheel and no tarball: the leg installs the wheel into a venv."""
+    import subprocess
+    from types import SimpleNamespace
+    from testing.gate import platform_host as ph
+
+    calls = []
+
+    def sh(cmd, **kw):
+        calls.append(cmd)
+        if cmd[:3] == ["gh", "release", "download"] and cmd[-1] == "--clobber" and cmd[6].endswith(".tar.gz"):
+            return subprocess.CompletedProcess(cmd, 1, "", "no assets match the file pattern")
+        if cmd[:3] == ["gh", "release", "download"]:
+            (tmp_path / "node" / "ciris_server-0.6.9-cp310-abi3-manylinux_2_39_x86_64.whl").write_text("w")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if "venv" in cmd and cmd[1:3] == ["-m", "venv"]:
+            (Path(cmd[3]) / "bin").mkdir(parents=True)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if "pip" in cmd:
+            (Path(cmd[0]).parent / "ciris-server").write_text("#!/bin/sh\n")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.CompletedProcess(cmd, 1, "", "unexpected")
+
+    from pathlib import Path
+    monkeypatch.delenv("HARNESS_SERVER_BIN", raising=False)
+    monkeypatch.setattr(ph, "_server_tag", lambda env=None: "candidate-0.6.9-c1")
+    host = ph.ClientPlatform("linux", sh=sh)
+    got = host._download_node(SimpleNamespace(work=str(tmp_path)), 60)
+    assert got.name == "ciris-server" and "venv" in str(got)
+    assert any("manylinux" in " ".join(c) for c in calls)
