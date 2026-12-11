@@ -5,8 +5,9 @@ testing/requirements.txt. That repository holds the package's own layering test 
 import in the package is the standard library, PyYAML or another engine module). What this repository has to prove
 is the consumer's half:
 
-- the old names under testing/gate/ are shims: each binds `testing.gate.<module>` to `ciris_harness.<module>` and
-  defines nothing, so there is no second copy of any engine module here;
+- one old name stays as a shim, `testing/gate/first_run.py`, so `python3 -m testing.gate.first_run ...` (the command
+  the cards and the dials cite) keeps working: it binds `testing.gate.first_run` to `ciris_harness.first_run` and
+  defines nothing. Every other caller imports `ciris_harness` directly, and no other engine module has a file here;
 - the engine that runs is the installed one, imported and not copied: no `ciris_harness` package and no engine
   module with code of its own anywhere in this tree, and the installed distribution is the pinned version;
 - the pin is one tag, and the caller workflow names the same one.
@@ -24,7 +25,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from testing.gate import harness_config as hc
+from ciris_harness import harness_config as hc
 
 REPO = Path(__file__).resolve().parents[1]
 GATE = Path(__file__).resolve().parent / "gate"
@@ -33,6 +34,8 @@ CALLER = REPO / ".github" / "workflows" / "harness-five-platform.yml"
 #: Not this repo's tree: other repositories' artifacts, the Kotlin client, and what a build or a venv leaves.
 SKIP_DIRS = {".git", "client", "node_modules", "build", "dist", ".venv", "venv", "__pycache__", ".claude",
              ".pytest_cache", ".gradle"}
+#: The shims this repository keeps, by module: only the CLI name the cards cite.
+SHIMS = {"first_run"}
 PIN_RE = re.compile(r"^ciris-harness @ git\+https://github\.com/CIRISAI/CIRISHarness@v(\d+\.\d+\.\d+)\s*$", re.M)
 USES_RE = re.compile(r"^\s*uses:\s*CIRISAI/CIRISHarness/\.github/workflows/harness\.yml@v(\d+\.\d+\.\d+)\s*$", re.M)
 
@@ -63,10 +66,10 @@ def shim_violations(src: str, name: str, module: str, package: str = hc.ENGINE_P
 
 
 def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGINE_PACKAGE,
-                   shims: Path | None = None) -> list[str]:
+                   shims: Path | None = None, keep=frozenset(SHIMS)) -> list[str]:
     """Every copy of the engine under `root`: a `<package>` directory (a vendored package or an in-tree source), or
-    a file named after an engine module anywhere but the shim directory. The shims themselves are held by
-    shim_violations; a file of that name elsewhere is a copy whatever it holds."""
+    a file named after an engine module anywhere but a kept shim (`keep`, in the shim directory). The kept shims are
+    held by shim_violations; any other file of an engine module's name is a copy whatever it holds."""
     out = []
     stack = [root]
     while stack:
@@ -77,7 +80,7 @@ def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGIN
                     out.append(f"{p.relative_to(root)}/ is a copy of the engine package")
                 elif p.name not in SKIP_DIRS and not p.is_symlink():
                     stack.append(p)
-            elif p.suffix == ".py" and p.stem in engine and (shims is None or p.parent != shims):
+            elif p.suffix == ".py" and p.stem in engine and not (p.parent == shims and p.stem in keep):
                 out.append(f"{p.relative_to(root)} is named after the engine module {p.stem}")
     return out
 
@@ -108,24 +111,22 @@ def _installed() -> str | None:
 
 
 class Shims(unittest.TestCase):
-    def test_the_shims_define_nothing_and_are_the_engine(self) -> None:
-        bad, seen = [], 0
-        for m in hc.ENGINE_MODULES:
+    def test_the_kept_shims_define_nothing_and_are_the_engine(self) -> None:
+        bad = []
+        self.assertTrue(SHIMS <= set(hc.ENGINE_MODULES), SHIMS)
+        for m in sorted(SHIMS):
             shim = GATE / f"{m}.py"
-            if shim.is_file():
-                seen += 1
-                bad += shim_violations(shim.read_text(encoding="utf-8"), f"testing/gate/{m}.py", m)
-                self.assertIs(importlib.import_module(f"testing.gate.{m}"),
-                              importlib.import_module(f"{hc.ENGINE_PACKAGE}.{m}"), m)
+            self.assertTrue(shim.is_file(), f"testing/gate/{m}.py, the CLI name the cards cite, is gone")
+            bad += shim_violations(shim.read_text(encoding="utf-8"), f"testing/gate/{m}.py", m)
+            self.assertIs(importlib.import_module(f"testing.gate.{m}"),
+                          importlib.import_module(f"{hc.ENGINE_PACKAGE}.{m}"), m)
         self.assertEqual(bad, [], "a shim carries code of its own:\n" + "\n".join(bad))
-        # A loader that found no shim at all would pass vacuously; this repo's own imports need these.
-        self.assertGreaterEqual(seen, 12, "the shims under testing/gate/ were not found")
 
     def test_a_planted_copy_in_a_shim_is_named(self) -> None:
-        src = (GATE / "card_plan.py").read_text(encoding="utf-8")
-        got = shim_violations(src + "\ndef plan(j, d):\n    return None\n", "card_plan.py", "card_plan")
+        src = (GATE / "first_run.py").read_text(encoding="utf-8")
+        got = shim_violations(src + "\ndef plan(j, d):\n    return None\n", "first_run.py", "first_run")
         self.assertTrue(any("is more than a shim (def plan" in v for v in got), got)
-        got = shim_violations(src.replace("sys.modules[__name__] = _engine", "pass"), "card_plan.py", "card_plan")
+        got = shim_violations(src.replace("sys.modules[__name__] = _engine", "pass"), "first_run.py", "first_run")
         self.assertTrue(any("does not bind itself" in v for v in got), got)
 
 
@@ -148,11 +149,13 @@ class ImportedNotCopied(unittest.TestCase):
             (root / "packaging").mkdir()
             (root / "packaging" / "card_plan.py").write_text("def plan(): pass\n", encoding="utf-8")
             (root / "testing" / "gate").mkdir(parents=True)
-            (root / "testing" / "gate" / "card_plan.py").write_text("# a shim\n", encoding="utf-8")
+            (root / "testing" / "gate" / "first_run.py").write_text("# the kept shim\n", encoding="utf-8")
+            (root / "testing" / "gate" / "card_plan.py").write_text("# a shim nothing needs\n", encoding="utf-8")
             got = copies_in_tree(root, shims=root / "testing" / "gate")
         self.assertTrue(any("harness/src/ciris_harness/ is a copy" in v for v in got), got)
         self.assertTrue(any("packaging/card_plan.py is named after the engine module" in v for v in got), got)
-        self.assertFalse(any(v.startswith("testing/gate/") for v in got), got)
+        self.assertTrue(any("testing/gate/card_plan.py is named after" in v for v in got), "a shim come back")
+        self.assertFalse(any("first_run" in v for v in got), got)
 
     def test_the_pin_is_one_tag_the_caller_names_and_the_one_installed(self) -> None:
         got = pin_problems(REQUIREMENTS.read_text(encoding="utf-8"), CALLER.read_text(encoding="utf-8"),

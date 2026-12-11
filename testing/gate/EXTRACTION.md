@@ -26,8 +26,9 @@ one's `harness/` with its history (`git subtree split`), and CIRISClient now con
   because PyPI refuses a published distribution with a direct URL dependency). The caller's `uses:` names the same
   tag; `testing/test_harness_layering.py` fails when the two or the installed version disagree. Every CI job that
   runs engine code installs it with `python3 -m pip install -r testing/requirements.txt`.
-- **Stayed**: the shims `testing/gate/<module>.py` (bound to the installed package, so `python3 -m
-  testing.gate.first_run ...` and `from testing.gate import card_plan` work unchanged), `ciris-harness.json`, the
+- **Stayed**: one shim, `testing/gate/first_run.py` (bound to the installed package, so `python3 -m
+  testing.gate.first_run ...`, the command the cards and dials cite, works unchanged; the other eleven shims were
+  deleted once every caller imported `ciris_harness` directly), `ciris-harness.json`, the
   host adapters (`host_adapters.py`, `platform_host.py`), the cards, overlays, dials, `harness_legs.yaml`,
   `harness_runs/`, the setup hook `.github/actions/harness-platform`, and the tests that plan from this repository's
   cards (`test_harness.py`, `test_card_runner.py`, `test_harness_stills.py`, `test_first_run_observe.py`,
@@ -52,9 +53,9 @@ one's `harness/` with its history (`git subtree split`), and CIRISClient now con
 ## 1. What moved: the engine
 
 The list is `ENGINE_MODULES` in CIRISHarness's `src/ciris_harness/harness_config.py`, and the package is exactly that
-list (its layering test fails otherwise). The installed package is the engine's only source: each old name,
-`testing/gate/<module>.py`, is a shim that binds `testing.gate.<module>` to `ciris_harness.<module>` (the same module
-object, so a patch of one is a patch of the other) and defines nothing. `testing/__init__.py` touches no import path;
+list (its layering test fails otherwise). The installed package is the engine's only source, and this repository's
+code imports it as `ciris_harness`. One old name stays, `testing/gate/first_run.py`, a shim that binds
+`testing.gate.first_run` to `ciris_harness.first_run` (the same module object) and defines nothing, for the CLI. `testing/__init__.py` touches no import path;
 when the engine is not installed, importing it fails naming `python3 -m pip install -r testing/requirements.txt`.
 
 | module | what it is |
@@ -119,7 +120,7 @@ CIRISHarness they need a pinned copy of the cards as a fixture (section 5).
 ## 3. The engine and the gate: a facade, not a split
 
 The planner needs only the card loader and the explorer, not the Kotlin scan, the TLA writer, the baselines or the
-CLI. The boundary is `testing/gate/csd_engine.py`.
+CLI. The boundary is `ciris_harness.csd_engine` (CIRISHarness).
 
 - It names exactly what the runner uses (`EXPORTS`, plus three private helpers under public names in `RENAMED`).
   Any other name raises `AttributeError ... is the gate's, not the runner's`.

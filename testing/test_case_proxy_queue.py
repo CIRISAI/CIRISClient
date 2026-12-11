@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from testing.gate.case_proxy import ArmError
+from ciris_harness.case_proxy import ArmError
 from testing.test_case_proxy import ProxyCase
 
 CLAIM, OWNED = "/v1/setup/claim-remote", "/v1/setup/owned-nodes"

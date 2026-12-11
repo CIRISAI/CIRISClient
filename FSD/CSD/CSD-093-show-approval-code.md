@@ -215,7 +215,7 @@ not, or if the one it sent ended (`needsNewRequest`, `IDLE`, `REFUSED`), and wai
 `run_session`). Neither the join item nor the session is drawn in this section. The runner says the
 same in its overlay: `cards.CSD-083.embeds` names this card and the state it is drawn in, and the
 destination `add_device` drives CSD-083 to step 1, this section to the code shown, CSD-083 on to
-Review, and CSD-147 to the seat (`testing/gate/card_plan.py`). This is not a `hands_off:`: a
+Review, and CSD-147 to the seat (`ciris_harness.card_plan`, CIRISHarness). This is not a `hands_off:`: a
 hand-off is a wizard's terminal state handing its answers to a chain (CSD5.md, composition), and
 the section is drawn inside step 1, before the wizard ends; the join at Apply is CSD-147's own
 write (`join`, `join_seen`), which takes `path` from CSD-083's hand-off.

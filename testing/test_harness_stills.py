@@ -13,10 +13,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from testing.gate import card_plan as cp
-from testing.gate import first_run as fr
-from testing.gate import harness_config as hc
-from testing.gate import run_record as rr
+from ciris_harness import card_plan as cp
+from ciris_harness import first_run as fr
+from ciris_harness import harness_config as hc
+from ciris_harness import run_record as rr
 
 
 class Stills(unittest.TestCase):

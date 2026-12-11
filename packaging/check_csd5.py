@@ -2548,7 +2548,7 @@ class Explorer:
 
     def initial(self, values: dict | None = None) -> tuple:
         """The start state with `values` (context keys and taken locals) set, normalised as `explore` starts.
-        `explore` starts from one of these per valuation; the QA runner (`testing/gate/card_plan.py`) starts from
+        `explore` starts from one of these per valuation; the QA runner (`ciris_harness.card_plan`, CIRISHarness) starts from
         the one valuation a run is given. A name or value the card does not declare is a CardError."""
         m = self.m
         s = [m.init[n] for n in m.slots]

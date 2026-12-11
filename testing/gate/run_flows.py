@@ -354,7 +354,7 @@ def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optio
         # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition, in place of
         # session_fixture.run_setup and setup_outcomes. Raises SessionUnavailable like the fixture.
         try:
-            from testing.gate import first_run  # noqa: PLC0415
+            from ciris_harness import first_run  # noqa: PLC0415
         except Exception as e:  # noqa: BLE001 — a runner that cannot load is a leg with a reason, not a traceback
             raise session_fixture.SessionUnavailable(
                 f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None

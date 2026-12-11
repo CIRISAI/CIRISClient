@@ -1,4 +1,4 @@
-"""CIRISClient's implementations of the harness ports (testing/gate/harness_ports.py). Not engine: this stays here.
+"""CIRISClient's implementations of the harness ports (ciris_harness.harness_ports). Not engine: this stays here.
 
 The manifest (`ciris-harness.json`, member `adapters`) names this module; the engine imports it by that name the
 first time it needs a host part and calls `register_host()`. Every import of this repo's QA code is here, inside
@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import os
 
-from testing.gate import harness_ports as ports
+from ciris_harness import harness_ports as ports
 
 
 def screen(base_url: str):
