@@ -31,7 +31,7 @@ internal fun SecureStep(s: SetupUiState, env: SetupEnv) {
             question = localizedString("mobile.signin_lock_title"),
             value = s.requireSignInEveryTime,
             onChange = { v -> vm.edit { it.copy(requireSignInEveryTime = v) } },
-            detail = if (s.requireSignInChangeable) localizedString("mobile.signin_lock_desc") else null,
+            detail = if (s.requireSignInChangeable) localizedString(ai.ciris.mobile.shared.auth.signInLockDescKey(ai.ciris.mobile.shared.platform.getPlatform())) else null,
             locked = if (s.requireSignInChangeable) null else localizedString(fixedReasonKey()),
         )
         val name = c.deviceName.trim()
@@ -68,7 +68,7 @@ private fun fixedReasonKey(): String {
     val lock = SignInLock.shared?.state?.collectAsState()?.value
     lock?.fixedReason?.let { return it.key }
     return when (getPlatform()) {
-        Platform.DESKTOP -> "mobile.signin_lock_fixed_desktop"
+        Platform.DESKTOP -> "mobile.signin_lock_fixed_shared_computer"
         Platform.WEB -> "mobile.signin_lock_fixed_web"
         else -> "mobile.signin_lock_fixed_remote"
     }

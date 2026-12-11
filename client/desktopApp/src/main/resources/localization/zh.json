@@ -1184,7 +1184,6 @@
     "session_sheet_failed": "登录未成功。请重试。",
     "signin_lock_title": "要求每次登录",
     "signin_lock_desc": "关闭时，由手机自身的锁屏保护此应用；开启时，您每次打开应用都需要登录。",
-    "signin_lock_fixed_desktop": "在计算机上，每次打开应用都需要登录。",
     "signin_lock_fixed_web": "在浏览器中，每次打开应用都需要登录。",
     "signin_lock_fixed_remote": "此应用使用另一台设备上的节点，因此每次打开它都需要登录。",
     "signin_lock_off_title": "关闭每次登录",
@@ -4943,7 +4942,9 @@
     "setup_apply_skipped_minor": "未发送：需先有成年人同意。",
     "setup_private_summary_shaping": "活动状态：{choice}",
     "setup_apply_title_partial": "即将完成",
-    "contacts_code_newer": "此代码来自较新版本的 CIRIS。请更新 CIRIS 以添加此联系人。"
+    "contacts_code_newer": "此代码来自较新版本的 CIRIS。请更新 CIRIS 以添加此联系人。",
+    "signin_lock_desc_desktop": "关闭时，应用打开时不会询问：任何能在这台计算机上使用您账户的人都能打开它。开启时，您每次打开应用都需要登录。",
+    "signin_lock_fixed_shared_computer": "这台计算机上的其他账户可能读取已保存的登录，因此每次打开应用都需要登录。"
   },
   "moderation": {
     "ladder": {

@@ -1227,7 +1227,6 @@
     "session_sheet_failed": "サインインに失敗しました。もう一度お試しください。",
     "signin_lock_title": "毎回サインインを要求する",
     "signin_lock_desc": "オフの場合、スマートフォン自体のロックがアプリを保護します。オンの場合、開くたびにサインインが必要です。",
-    "signin_lock_fixed_desktop": "コンピューターでは、アプリを開くたびにサインインします。",
     "signin_lock_fixed_web": "ブラウザでは、アプリを開くたびにサインインします。",
     "signin_lock_fixed_remote": "このアプリは別のデバイス上のノードを使用するため、開くたびにサインインします。",
     "signin_lock_off_title": "毎回のサインインをオフにする",
@@ -4943,7 +4942,9 @@
     "install_node": "ノード",
     "install_app": "アプリ",
     "install_python": "Python",
-    "contacts_code_newer": "このコードは新しいバージョンの CIRIS のものです。この連絡先を追加するには CIRIS を更新してください。"
+    "contacts_code_newer": "このコードは新しいバージョンの CIRIS のものです。この連絡先を追加するには CIRIS を更新してください。",
+    "signin_lock_desc_desktop": "オフの場合、アプリは確認なしで開きます。このコンピューターであなたのアカウントを使える人は誰でも開けます。オンの場合、開くたびにサインインが必要です。",
+    "signin_lock_fixed_shared_computer": "このコンピューターの別のアカウントが保存されたサインインを読み取れるため、アプリを開くたびにサインインします。"
   },
   "moderation": {
     "ladder": {

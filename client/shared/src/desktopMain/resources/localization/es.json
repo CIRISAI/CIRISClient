@@ -1207,7 +1207,6 @@
     "session_sheet_failed": "Ese inicio de sesión no funcionó. Inténtalo de nuevo.",
     "signin_lock_title": "Requerir inicio de sesión cada vez",
     "signin_lock_desc": "Cuando esto está desactivado, el bloqueo de tu teléfono protege la app; cuando está activado, inicias sesión cada vez que la abres.",
-    "signin_lock_fixed_desktop": "En una computadora inicias sesión cada vez que abres la app.",
     "signin_lock_fixed_web": "En un navegador inicias sesión cada vez que abres la app.",
     "signin_lock_fixed_remote": "Esta app usa un nodo en otro dispositivo, así que inicias sesión cada vez que la abres.",
     "signin_lock_off_title": "Desactivar el inicio de sesión cada vez",
@@ -4943,7 +4942,9 @@
     "data_receipt_verdict_label": "Firma",
     "data_receipt_valid": "Comprueba: firmado con la clave de este agente",
     "data_receipt_invalid": "No comprueba",
-    "contacts_code_newer": "Este código es de una versión más reciente de CIRIS. Actualiza CIRIS para añadir este contacto."
+    "contacts_code_newer": "Este código es de una versión más reciente de CIRIS. Actualiza CIRIS para añadir este contacto.",
+    "signin_lock_desc_desktop": "Cuando esto está desactivado, la app se abre sin preguntar: cualquiera que pueda usar tu cuenta en esta computadora puede abrirla. Cuando está activado, inicias sesión cada vez que la abres.",
+    "signin_lock_fixed_shared_computer": "Otra cuenta de esta computadora podría leer un inicio de sesión guardado, así que inicias sesión cada vez que abres la app."
   },
   "moderation": {
     "ladder": {

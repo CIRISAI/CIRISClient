@@ -1192,7 +1192,6 @@
     "session_sheet_failed": "Cette connexion n'a pas fonctionné. Réessayez.",
     "signin_lock_title": "Exiger une connexion à chaque fois",
     "signin_lock_desc": "Lorsque ceci est désactivé, le verrouillage de votre téléphone protège l'application ; lorsque c'est activé, vous vous connectez à chaque ouverture.",
-    "signin_lock_fixed_desktop": "Sur un ordinateur, vous vous connectez à chaque ouverture de l'application.",
     "signin_lock_fixed_web": "Dans un navigateur, vous vous connectez à chaque ouverture de l'application.",
     "signin_lock_fixed_remote": "Cette application utilise un nœud sur un autre appareil, vous vous connectez donc à chaque ouverture.",
     "signin_lock_off_title": "Désactiver la connexion à chaque fois",
@@ -4943,7 +4942,9 @@
     "add_device_cancel_failed": "La demande n'a pas pu être annulée.",
     "add_device_cancelled": "Demande annulée. Votre autre appareil a été prévenu de l'abandonner.",
     "call_alert_ring": "Les faire sonner",
-    "contacts_code_newer": "Ce code provient d'une version plus récente de CIRIS. Mettez CIRIS à jour pour ajouter ce contact."
+    "contacts_code_newer": "Ce code provient d'une version plus récente de CIRIS. Mettez CIRIS à jour pour ajouter ce contact.",
+    "signin_lock_desc_desktop": "Lorsque ceci est désactivé, l'application s'ouvre sans rien demander : toute personne qui peut utiliser votre compte sur cet ordinateur peut l'ouvrir. Lorsque c'est activé, vous vous connectez à chaque ouverture.",
+    "signin_lock_fixed_shared_computer": "Un autre compte de cet ordinateur pourrait lire une connexion conservée, vous vous connectez donc à chaque ouverture de l'application."
   },
   "moderation": {
     "ladder": {

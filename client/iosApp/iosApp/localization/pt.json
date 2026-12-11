@@ -1376,7 +1376,6 @@
     "setup_apply_title_partial": "Quase lá",
     "signin_lock_title": "Exigir login a cada vez",
     "signin_lock_desc": "Quando isto está desativado, o próprio bloqueio do seu telefone protege o aplicativo; quando está ativado, você entra toda vez que o abre.",
-    "signin_lock_fixed_desktop": "Em um computador, você entra toda vez que abre o aplicativo.",
     "signin_lock_fixed_web": "Em um navegador, você entra toda vez que abre o aplicativo.",
     "signin_lock_fixed_remote": "Este aplicativo usa um nó em outro dispositivo, portanto você entra toda vez que o abre.",
     "signin_lock_off_title": "Desativar o login a cada vez",
@@ -4943,7 +4942,9 @@
     "setup_you_minor_now": "Este pedido sai agora, antes da última etapa, porque o adulto responde no próprio dispositivo.",
     "setup_you_minor_handoff": "Mostre isto ao adulto. Ele abre o link no próprio dispositivo e digita o PIN.",
     "setup_you_minor_waiting": "Sua conta fica pausada até o adulto dizer sim. Você pode terminar a configuração agora.",
-    "contacts_code_newer": "Este código é de uma versão mais recente do CIRIS. Atualize o CIRIS para adicionar este contacto."
+    "contacts_code_newer": "Este código é de uma versão mais recente do CIRIS. Atualize o CIRIS para adicionar este contacto.",
+    "signin_lock_desc_desktop": "Quando isto está desativado, o aplicativo abre sem perguntar: qualquer pessoa que possa usar sua conta neste computador pode abri-lo. Quando está ativado, você entra toda vez que o abre.",
+    "signin_lock_fixed_shared_computer": "Outra conta neste computador poderia ler um login guardado, por isso você entra toda vez que abre o aplicativo."
   },
   "moderation": {
     "ladder": {

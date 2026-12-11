@@ -55,11 +55,16 @@ class SignInOnceTest {
         }
     }
 
+    /** A computer that may not sign in once: its node elsewhere, or its kept session readable by another account. */
+    private fun fixedDesktop(store: SignInLockStore, clock: FakeClock = FakeClock()) =
+        SignInLock(store, Platform.DESKTOP, nodeIsLocal = true, now = clock.now, storeIsPrivate = false)
+
     @Test
-    fun desktop_and_web_keep_sign_in_as_it_was() = runTest {
+    fun web_and_a_shared_computer_keep_sign_in_as_it_was() = runTest {
         for (platform in listOf(Platform.DESKTOP, Platform.WEB)) {
             val store = MapStore(mutableMapOf(SignInLock.KEY to "false"))
-            val lock = SignInLock(store, platform).also { it.load(isFirstRun = false) }.state.value
+            val lock = (if (platform == Platform.DESKTOP) fixedDesktop(store) else SignInLock(store, platform))
+                .also { it.load(isFirstRun = false) }.state.value
             assertTrue(lock.required, "$platform: shown as on")
             assertFalse(lock.changeable, "$platform: and not changeable")
             assertNull(sessionToTry(lock, liveSession = null, storedSession = session), "$platform: a fresh launch signs in")
@@ -68,8 +73,57 @@ class SignInOnceTest {
             assertEquals(SessionEndedDoor.LOGIN, sessionEndedDoor(lock))
             assertEquals(LaunchRoute.LOGIN, launchRoute(lock, session, needsSignIn = true))
         }
-        val desktop = SignInLock(MapStore(), Platform.DESKTOP).also { it.load(false) }
+        val desktop = fixedDesktop(MapStore()).also { it.load(false) }
         assertEquals(SignInLockFixedReason.DESKTOP, desktop.state.value.fixedReason)
+        assertEquals("mobile.signin_lock_fixed_shared_computer", desktop.state.value.fixedReason?.key)
+    }
+
+    // ── A computer whose node is on it (CIRISClient#407) ─────────────────────
+
+    @Test
+    fun a_computer_with_its_own_node_and_a_private_store_signs_in_once_like_a_phone() = runTest {
+        // New install: off by default, kept, and the kept session opens at launch.
+        val store = MapStore()
+        val lock = SignInLock(store, Platform.DESKTOP, nodeIsLocal = true, storeIsPrivate = true).also { it.load(isFirstRun = true) }
+        val s = lock.state.value
+        assertTrue(s.changeable, "a computer whose node is on it may turn it off")
+        assertFalse(s.required, "off by default for a new install")
+        assertEquals("false", store.map[SignInLock.KEY], "stored, so the next launch is not taken for an old install")
+        assertEquals(session, sessionToTry(s, liveSession = null, storedSession = session))
+        assertEquals(LaunchRoute.HOME, launchRoute(s, session, needsSignIn = false))
+        assertEquals(SessionEndedDoor.SHEET, sessionEndedDoor(s))
+        assertEquals("mobile.signin_lock_desc_desktop", signInLockDescKey(Platform.DESKTOP), "the row says who else could open it")
+    }
+
+    @Test
+    fun a_computer_installed_before_407_keeps_sign_in_every_time_until_turned_off_with_one_sign_in() = runTest {
+        for (method in listOf(SignInMethod.PASSWORD, SignInMethod.GOOGLE, null)) {
+            val store = MapStore(method?.let { mutableMapOf(SignInMethod.STORAGE_KEY to it.stored) } ?: mutableMapOf())
+            val clock = FakeClock()
+            val lock = SignInLock(store, Platform.DESKTOP, nodeIsLocal = true, now = clock.now, storeIsPrivate = true)
+                .also { it.load(isFirstRun = false) }
+            assertTrue(lock.state.value.required, "$method: a computer never opened without asking before")
+            assertEquals("true", store.map[SignInLock.KEY])
+            assertNull(sessionToTry(lock.state.value, null, session), "$method: a fresh launch still signs in")
+            assertEquals(TurnOffAnswer.NEEDS_SIGN_IN, lock.requestTurnOff(), "$method: off takes one sign-in")
+            lock.onInteractiveSignIn()
+            assertFalse(lock.state.value.required, "$method: off after the sign-in")
+            assertEquals("false", store.map[SignInLock.KEY])
+        }
+    }
+
+    @Test
+    fun a_computer_on_a_node_elsewhere_stays_fixed_on() = runTest {
+        val lock = SignInLock(MapStore(mutableMapOf(SignInLock.KEY to "false")), Platform.DESKTOP, nodeIsLocal = false, storeIsPrivate = true)
+            .also { it.load(false) }
+        assertEquals(SignInLockFixedReason.REMOTE_NODE, lock.state.value.fixedReason)
+        assertTrue(lock.state.value.required)
+        assertNull(sessionToTry(lock.state.value, null, session))
+        // And a switch to its own node opens the choice.
+        lock.setNodeIsLocal(true)
+        assertTrue(lock.state.value.changeable)
+        lock.setNodeIsLocal(false)
+        assertEquals(SignInLockFixedReason.REMOTE_NODE, lock.state.value.fixedReason)
     }
 
     @Test
@@ -85,7 +139,7 @@ class SignInOnceTest {
 
     @Test
     fun a_session_this_process_already_holds_is_kept_everywhere() = runTest {
-        val desktop = SignInLock(MapStore(), Platform.DESKTOP).also { it.load(false) }.state.value
+        val desktop = fixedDesktop(MapStore()).also { it.load(false) }.state.value
         assertEquals(session, sessionToTry(desktop, liveSession = session, storedSession = null))
     }
 
@@ -258,9 +312,9 @@ class SignInOnceTest {
     }
 
     @Test
-    fun desktop_never_locks_on_return() = runTest {
+    fun a_fixed_computer_never_locks_on_return() = runTest {
         val clock = FakeClock()
-        val lock = SignInLock(MapStore(), Platform.DESKTOP, now = clock.now).also { it.load(false) }
+        val lock = fixedDesktop(MapStore(), clock).also { it.load(false) }
         lock.onBackground()
         clock.ms += 60L * 60 * 1000
         assertFalse(lock.onForeground(), "desktop sign-in is unchanged: no new lock")
@@ -343,7 +397,7 @@ class SignInOnceTest {
         lock.turnOn()
         assertTrue(lock.state.value.required)
 
-        val desktop = SignInLock(MapStore(), Platform.DESKTOP).also { it.load(false) }
+        val desktop = fixedDesktop(MapStore()).also { it.load(false) }
         assertEquals(TurnOffAnswer.NOT_CHANGEABLE, desktop.requestTurnOff())
         desktop.chooseAtFirstRun(false)
         assertTrue(desktop.state.value.required)

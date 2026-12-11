@@ -21,10 +21,17 @@ import kotlinx.datetime.Clock
  * [SignInLock.KEY]. It is not a node setting and the node's own auth does not
  * change; sign-out does not clear it (it is not in [SESSION_KEYS]).
  *
- * Where it cannot be changed — desktop, web, or a phone pointed at a node on
- * another machine — it reads as ON with [SignInLockState.fixedReason] saying
- * why, and those clients keep sign-in exactly as it was: no stored session is
- * opened at launch, and a session that ends goes to Login.
+ * Where it cannot be changed — web, a phone or a computer pointed at a node on
+ * another machine, or a computer whose stored session another account could
+ * read — it reads as ON with [SignInLockState.fixedReason] saying why, and
+ * those clients keep sign-in exactly as it was: no stored session is opened at
+ * launch, and a session that ends goes to Login.
+ *
+ * A COMPUTER WHOSE NODE IS ON IT (CIRISClient#407) is treated as a phone with a
+ * local node: off by default for a new install, turnable off with one sign-in.
+ * An install from before #407 had sign-in every time and keeps it ON until the
+ * person turns it off (a computer never opened without asking before; the
+ * phone migration's OFF for a provider sign-in does not carry over).
  *
  * THE API THE SETTINGS ROW AND THE WIZARD BIND TO
  *  - read:       [SignInLock.state] → [SignInLockState.required]
@@ -37,17 +44,26 @@ import kotlinx.datetime.Clock
  *                anyone owns the node, so there is nobody to sign in as yet
  */
 enum class SignInLockFixedReason(val key: String) {
-    DESKTOP("mobile.signin_lock_fixed_desktop"),
+    /** A computer whose stored session another account could read ([ai.ciris.mobile.shared.platform.sessionStoreIsPrivate]). */
+    DESKTOP("mobile.signin_lock_fixed_shared_computer"),
     WEB("mobile.signin_lock_fixed_web"),
     REMOTE_NODE("mobile.signin_lock_fixed_remote"),
 }
 
 /** Why the switch is fixed on here, or null when this device may change it. */
-fun signInLockFixedReason(platform: Platform, nodeIsLocal: Boolean): SignInLockFixedReason? = when (platform) {
-    Platform.DESKTOP -> SignInLockFixedReason.DESKTOP
+fun signInLockFixedReason(platform: Platform, nodeIsLocal: Boolean, storeIsPrivate: Boolean = true): SignInLockFixedReason? = when (platform) {
     Platform.WEB -> SignInLockFixedReason.WEB
+    Platform.DESKTOP -> when {
+        !nodeIsLocal -> SignInLockFixedReason.REMOTE_NODE
+        !storeIsPrivate -> SignInLockFixedReason.DESKTOP
+        else -> null
+    }
     Platform.ANDROID, Platform.IOS -> if (nodeIsLocal) null else SignInLockFixedReason.REMOTE_NODE
 }
+
+/** The sentence under the switch where it can be changed: a computer says who else could open the app. */
+fun signInLockDescKey(platform: Platform): String =
+    if (platform == Platform.DESKTOP) "mobile.signin_lock_desc_desktop" else "mobile.signin_lock_desc"
 
 data class SignInLockState(
     /** Is a sign-in required at every launch? Always true where [fixedReason] is set. */
@@ -96,6 +112,8 @@ class SignInLock(
     private val platform: Platform,
     nodeIsLocal: Boolean = true,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /** Whether a session kept in secure storage is this account's alone ([ai.ciris.mobile.shared.platform.sessionStoreIsPrivate]). */
+    private val storeIsPrivate: Boolean = true,
 ) {
     companion object {
         /** Secure-storage key. Not a session key: sign-out leaves it. */
@@ -125,7 +143,7 @@ class SignInLock(
     private val _state = MutableStateFlow(
         // Until the stored value is read, say ON: nothing is opened without
         // asking on the strength of a value nobody has read.
-        SignInLockState(required = true, fixedReason = signInLockFixedReason(platform, nodeIsLocal)),
+        SignInLockState(required = true, fixedReason = signInLockFixedReason(platform, nodeIsLocal, storeIsPrivate)),
     )
     val state: StateFlow<SignInLockState> = _state.asStateFlow()
 
@@ -135,6 +153,9 @@ class SignInLock(
     private var backgroundedAt: Long? = null
 
     private val isPhone: Boolean get() = platform == Platform.ANDROID || platform == Platform.IOS
+
+    /** A device that keeps its own answer: a phone, or a computer (#407). Web never does. */
+    private val keepsAnswer: Boolean get() = isPhone || platform == Platform.DESKTOP
 
     private fun publish(loaded: Boolean = _state.value.loaded, pending: Boolean = _state.value.turnOffPending) {
         _state.update { s ->
@@ -159,7 +180,9 @@ class SignInLock(
         val value = store.read(KEY)?.trim()?.lowercase()?.toBooleanStrictOrNull()
         stored = when {
             value != null -> value
-            isFirstRun -> false.also { if (isPhone) store.write(KEY, "false") }
+            isFirstRun -> false.also { if (keepsAnswer) store.write(KEY, "false") }
+            // A computer installed before #407 signed in every time: it keeps that.
+            platform == Platform.DESKTOP -> true.also { store.write(KEY, "true") }
             else -> {
                 val method = SignInMethod.fromStored(store.read(SignInMethod.STORAGE_KEY))
                 (method == SignInMethod.PASSWORD).also { if (isPhone) store.write(KEY, it.toString()) }
@@ -170,7 +193,7 @@ class SignInLock(
 
     /** The node this client talks to moved (a node switch). Elsewhere than this device → fixed on. */
     fun setNodeIsLocal(local: Boolean) {
-        _state.update { it.copy(fixedReason = signInLockFixedReason(platform, local)) }
+        _state.update { it.copy(fixedReason = signInLockFixedReason(platform, local, storeIsPrivate)) }
         publish()
     }
 
@@ -231,7 +254,7 @@ class SignInLock(
     /**
      * The app came back. True when Login must show: the setting is on, this
      * device may honour it, and the app was away longer than [BACKGROUND_GRACE_MS].
-     * Desktop and web never answer true: their sign-in is unchanged.
+     * Web and a fixed computer never answer true: their sign-in is unchanged.
      */
     fun onForeground(): Boolean {
         val at = backgroundedAt ?: return false
@@ -246,8 +269,8 @@ class SignInLock(
 /**
  * The session a launch tries: the one this process already holds, else — only
  * where the person signs in once — the one kept in secure storage. Everywhere
- * else (desktop, web, a remote node, the setting on) a fresh launch signs in,
- * as it always has.
+ * else (web, a remote node, a computer whose store is not private, the setting
+ * on) a fresh launch signs in, as it always has.
  */
 fun sessionToTry(lock: SignInLockState, liveSession: String?, storedSession: String?): String? =
     liveSession ?: storedSession?.takeIf { lock.signInOnce && it.isNotBlank() }

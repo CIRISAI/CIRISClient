@@ -1018,7 +1018,6 @@
     "session_sheet_failed": "That sign-in did not work. Try again.",
     "signin_lock_title": "Require sign-in every time",
     "signin_lock_desc": "When this is off, your phone's own lock protects the app; when it is on, you sign in each time you open it.",
-    "signin_lock_fixed_desktop": "On a computer you sign in each time you open the app.",
     "signin_lock_fixed_web": "In a browser you sign in each time you open the app.",
     "signin_lock_fixed_remote": "This app uses a node on another device, so you sign in each time you open it.",
     "signin_lock_off_title": "Turn off sign-in every time",
@@ -5085,7 +5084,9 @@
     "setup_apply_skipped_minor": "Not sent: an adult needs to say yes first.",
     "setup_private_summary_shaping": "Activity: {choice}",
     "setup_apply_title_partial": "Nearly there",
-    "contacts_code_newer": "This code is from a newer version of CIRIS. Update CIRIS to add this contact."
+    "contacts_code_newer": "This code is from a newer version of CIRIS. Update CIRIS to add this contact.",
+    "signin_lock_desc_desktop": "When this is off, the app opens without asking: anyone who can use your account on this computer can open it. When it is on, you sign in each time you open it.",
+    "signin_lock_fixed_shared_computer": "Another account on this computer could read a kept sign-in, so you sign in each time you open the app."
   },
   "moderation": {
     "ladder": {

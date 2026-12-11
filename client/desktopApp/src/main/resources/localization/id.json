@@ -1195,7 +1195,6 @@
     "session_sheet_failed": "Proses masuk itu tidak berhasil. Coba lagi.",
     "signin_lock_title": "Wajibkan masuk setiap kali",
     "signin_lock_desc": "Saat ini nonaktif, kunci ponsel Anda sendiri yang melindungi aplikasi; saat ini aktif, Anda masuk setiap kali membukanya.",
-    "signin_lock_fixed_desktop": "Di komputer, Anda masuk setiap kali membuka aplikasi.",
     "signin_lock_fixed_web": "Di peramban, Anda masuk setiap kali membuka aplikasi.",
     "signin_lock_fixed_remote": "Aplikasi ini menggunakan node di perangkat lain, sehingga Anda masuk setiap kali membukanya.",
     "signin_lock_off_title": "Nonaktifkan masuk setiap kali",
@@ -4943,7 +4942,9 @@
     "call_rung_declined": "{who} menolak.",
     "call_rung_unreachable": "{who} tidak dapat dihubungi saat ini.",
     "call_rung_refused": "Perangkat {who} tidak dapat menerima panggilan ini. Perangkat itu mungkin belum memiliki ruang ini.",
-    "contacts_code_newer": "Kode ini berasal dari versi CIRIS yang lebih baru. Perbarui CIRIS untuk menambahkan kontak ini."
+    "contacts_code_newer": "Kode ini berasal dari versi CIRIS yang lebih baru. Perbarui CIRIS untuk menambahkan kontak ini.",
+    "signin_lock_desc_desktop": "Saat ini nonaktif, aplikasi terbuka tanpa bertanya: siapa pun yang dapat memakai akun Anda di komputer ini dapat membukanya. Saat ini aktif, Anda masuk setiap kali membukanya.",
+    "signin_lock_fixed_shared_computer": "Akun lain di komputer ini dapat membaca proses masuk yang tersimpan, jadi Anda masuk setiap kali membuka aplikasi."
   },
   "moderation": {
     "ladder": {

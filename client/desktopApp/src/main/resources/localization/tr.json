@@ -1136,7 +1136,6 @@
     "session_sheet_failed": "Bu oturum açma işlemi çalışmadı. Tekrar deneyin.",
     "signin_lock_title": "Her seferinde oturum açmayı gerektir",
     "signin_lock_desc": "Bu kapalıyken telefonunuzun kendi kilidi uygulamayı korur; açık olduğunda uygulamayı her açtığınızda oturum açarsınız.",
-    "signin_lock_fixed_desktop": "Bir bilgisayarda uygulamayı her açtığınızda oturum açarsınız.",
     "signin_lock_fixed_web": "Bir tarayıcıda uygulamayı her açtığınızda oturum açarsınız.",
     "signin_lock_fixed_remote": "Bu uygulama başka bir cihazdaki bir düğümü kullanır, bu yüzden uygulamayı her açtığınızda oturum açarsınız.",
     "signin_lock_off_title": "Her seferinde oturum açmayı kapat",
@@ -4943,7 +4942,9 @@
     "call_reach_in_call": "{who} şu anda bu aramada.",
     "call_reach_now": "{who}'ya şimdi ulaşılabilir.",
     "install_app_mismatch": "Bu uygulamanın sürümü {running}, ancak bu kurulumdaki uygulama {installed} sürümünde. Bu bilgisayardaki başka bir CIRIS kopyası bu uygulamayı başlatıyor olabilir.",
-    "contacts_code_newer": "Bu kod CIRIS'in daha yeni bir sürümünden. Bu kişiyi eklemek için CIRIS'i güncelleyin."
+    "contacts_code_newer": "Bu kod CIRIS'in daha yeni bir sürümünden. Bu kişiyi eklemek için CIRIS'i güncelleyin.",
+    "signin_lock_desc_desktop": "Bu kapalıyken uygulama sormadan açılır: bu bilgisayarda hesabınızı kullanabilen herkes onu açabilir. Açık olduğunda uygulamayı her açtığınızda oturum açarsınız.",
+    "signin_lock_fixed_shared_computer": "Bu bilgisayardaki başka bir hesap saklanan oturum açmayı okuyabilir, bu yüzden uygulamayı her açtığınızda oturum açarsınız."
   },
   "moderation": {
     "ladder": {

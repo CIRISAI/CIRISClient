@@ -1299,7 +1299,6 @@
     "setup_agent_adapters": "Những gì nó có thể dùng",
     "signin_lock_title": "Yêu cầu đăng nhập mỗi lần",
     "signin_lock_desc": "Khi tắt, khóa riêng của điện thoại sẽ bảo vệ ứng dụng; khi bật, bạn sẽ đăng nhập mỗi lần mở ứng dụng.",
-    "signin_lock_fixed_desktop": "Trên máy tính, bạn đăng nhập mỗi lần mở ứng dụng.",
     "signin_lock_fixed_web": "Trong trình duyệt, bạn đăng nhập mỗi lần mở ứng dụng.",
     "signin_lock_fixed_remote": "Ứng dụng này dùng một nút trên thiết bị khác, nên bạn đăng nhập mỗi lần mở nó.",
     "signin_lock_off_title": "Tắt đăng nhập mỗi lần",
@@ -4943,7 +4942,9 @@
     "setup_apply_agent_plain": "Khởi động tác nhân của bạn",
     "setup_apply_anchor": "Phê duyệt mẫu cho tác nhân của bạn",
     "setup_apply_not_served": "Thiết bị này chưa hỗ trợ việc này.",
-    "contacts_code_newer": "Mã này đến từ một phiên bản CIRIS mới hơn. Hãy cập nhật CIRIS để thêm liên hệ này."
+    "contacts_code_newer": "Mã này đến từ một phiên bản CIRIS mới hơn. Hãy cập nhật CIRIS để thêm liên hệ này.",
+    "signin_lock_desc_desktop": "Khi tắt, ứng dụng mở mà không hỏi: bất kỳ ai dùng được tài khoản của bạn trên máy tính này đều có thể mở nó. Khi bật, bạn sẽ đăng nhập mỗi lần mở ứng dụng.",
+    "signin_lock_fixed_shared_computer": "Một tài khoản khác trên máy tính này có thể đọc được lần đăng nhập đã lưu, nên bạn đăng nhập mỗi lần mở ứng dụng."
   },
   "moderation": {
     "ladder": {

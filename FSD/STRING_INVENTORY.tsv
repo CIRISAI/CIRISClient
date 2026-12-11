@@ -4595,8 +4595,9 @@ mobile.sign_out_fact_stays	client	client	literal	-	-	-	fact
 mobile.sign_out_stays	client	client	literal	-	-	-	-
 mobile.sign_out_title	client	client	literal	-	-	-	-
 mobile.signin_lock_desc	client	client	literal	-	-	-	-
-mobile.signin_lock_fixed_desktop	client	client	literal	-	-	-	-
+mobile.signin_lock_desc_desktop	client	client	literal	-	-	-	-
 mobile.signin_lock_fixed_remote	client	client	literal	-	-	-	-
+mobile.signin_lock_fixed_shared_computer	client	client	literal	-	-	-	-
 mobile.signin_lock_fixed_web	client	client	literal	-	-	-	-
 mobile.signin_lock_off_body	client	client	literal	-	-	-	-
 mobile.signin_lock_off_title	client	client	literal	-	-	-	-

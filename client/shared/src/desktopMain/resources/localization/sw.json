@@ -1397,7 +1397,6 @@
     "session_sheet_failed": "Kuingia huko hakukufanya kazi. Jaribu tena.",
     "signin_lock_title": "Hitaji kuingia kila wakati",
     "signin_lock_desc": "Hili likiwa limezimwa, kufuli ya simu yako yenyewe hulinda programu; likiwa limewashwa, unaingia kila unapoifungua.",
-    "signin_lock_fixed_desktop": "Kwenye kompyuta unaingia kila unapofungua programu.",
     "signin_lock_fixed_web": "Kwenye kivinjari unaingia kila unapofungua programu.",
     "signin_lock_fixed_remote": "Programu hii hutumia nodi iliyo kwenye kifaa kingine, hivyo unaingia kila unapoifungua.",
     "signin_lock_off_title": "Zima kuingia kila wakati",
@@ -4943,7 +4942,9 @@
     "trust_root_eval_error": "Haikuweza kutathminiwa: {error}",
     "files_custody_footnote_remove": "Chaguo la kuondoa nakala litakapopatikana, halitafuta kamwe nakala ya mwisho iliyobaki ya faili ambayo hujaiondoa.",
     "contacts_reach_sent": "Imetumwa: inasubiri jibu lao",
-    "contacts_code_newer": "Msimbo huu unatoka kwa toleo jipya zaidi la CIRIS. Sasisha CIRIS ili uongeze anwani hii."
+    "contacts_code_newer": "Msimbo huu unatoka kwa toleo jipya zaidi la CIRIS. Sasisha CIRIS ili uongeze anwani hii.",
+    "signin_lock_desc_desktop": "Hili likiwa limezimwa, programu hufunguka bila kuuliza: mtu yeyote anayeweza kutumia akaunti yako kwenye kompyuta hii anaweza kuifungua. Likiwa limewashwa, unaingia kila unapoifungua.",
+    "signin_lock_fixed_shared_computer": "Akaunti nyingine kwenye kompyuta hii ingeweza kusoma kuingia kulikohifadhiwa, kwa hivyo unaingia kila unapofungua programu."
   },
   "moderation": {
     "ladder": {

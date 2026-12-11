@@ -77,7 +77,7 @@ fields:
     use: emit
     type: bool
     example: false
-    renders: "'Require sign-in every time', the Security row on Settings and My Identity (`RequireSignInRow`, bound to `SignInLock`, CIRISClient#387). Off on a phone signs in once; on shows Login at every launch. Where it cannot be changed (desktop, web, a node on another machine) it reads on, is drawn disabled, and `txt_require_sign_in_desc` says why in one sentence. Turning it off takes one sign-in, in the session sheet (`sheet_session_sign_in`). First run asks the same question on Secure (CSD-083, `opt_setup_secure_signin`). The tag was `switch_require_sign_in` (a prefix no primitive owns); it is now `opt_`, a Choice's"
+    renders: "'Require sign-in every time', the Security row on Settings and My Identity (`RequireSignInRow`, bound to `SignInLock`, CIRISClient#387). Off on a phone, or on a computer whose node is on it (CIRISClient#407), signs in once; on shows Login at every launch. On a computer the sentence under it says plainly who else could open the app: 'anyone who can use your account on this computer' (`mobile.signin_lock_desc_desktop`). Where it cannot be changed (web; a phone or computer whose node is on another machine, `REMOTE_NODE`; a computer whose kept session another account could read, `mobile.signin_lock_fixed_shared_computer`) it reads on, is drawn disabled, and `txt_require_sign_in_desc` says why in one sentence. A new install on a computer starts off; a computer installed before #407 starts on (it never opened without asking) whatever its sign-in method. Turning it off takes one sign-in, in the session sheet (`sheet_session_sign_in`). First run asks the same question on Secure (CSD-083, `opt_setup_secure_signin`). The tag was `switch_require_sign_in` (a prefix no primitive owns); it is now `opt_`, a Choice's"
     tag: opt_require_sign_in
   - ceg: x_private:login_error
     use: display-only
@@ -221,6 +221,36 @@ Arrive here straight from a completed wizard.
 ```yaml
 expect:
   visible: [banner_setup_complete_relogin, txt_owner_hint]
+```
+
+### 4.1 Sign in once on a computer (CIRISClient#407)
+
+**Settled here, for the card.** A computer whose node is on it (the app's own
+node, a loopback URL) is a phone with a local node: "Require sign-in every
+time" is off by default on a new install, on for an install from before #407,
+and turning it off takes one sign-in. A computer pointed at a node on another
+machine stays fixed on (`REMOTE_NODE`); web stays fixed. Hosted AI still asks
+for the provider's sign-in when its credential is stale (#389): opening the app
+without asking opens the node session, not the provider's.
+
+**Where the kept session lives at rest.** `SecureStorage` on desktop is
+`java.util.prefs` under the user's own account: `HKEY_CURRENT_USER` on Windows,
+`~/Library/Preferences` on macOS, `~/.java/.userPrefs` on Linux (which the JDK
+creates 0700). Its AES layer is keyed by the user and OS names and protects
+nothing by itself; the privacy is the account's permissions. So sign-in once is
+offered only when `sessionStoreIsPrivate()` finds a directory between the store
+and home shut to group and others (always on Windows); otherwise the row is
+fixed on with "Another account on this computer could read a kept sign-in"
+(`SignInLockFixedReason.DESKTOP`). Tests: `SignInOnceTest` (the computer cases),
+`SessionStorePrivacyTest`. It is not the OS keychain, which the codebase has no
+binding for: declared below.
+
+```yaml csd:code_gaps
+- id: desktop-session-not-in-keychain
+  card: 'a session a computer opens without asking is kept where other users of the computer cannot read it: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux)'
+  code: 'it is kept in java.util.prefs under the user''s account, offered only when the account''s permissions shut the store to other accounts (sessionStoreIsPrivate); an administrator, or anyone holding a copy of the account''s files, can read it'
+  where: client/shared/src/desktopMain/kotlin/ai/ciris/mobile/shared/platform/SecureStorage.desktop.kt
+  open_while: 'Preferences\.userNodeForPackage'
 ```
 
 ## 5. QA plan

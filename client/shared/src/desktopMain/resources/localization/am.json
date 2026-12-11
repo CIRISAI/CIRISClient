@@ -4938,12 +4938,13 @@
     "accord_coscrub_save_failed": "ወደ {dir} ማስቀመጥ አልተቻለም (ይህ መድረክ ፋይል መጻፍን ላይደግፍ ይችላል)።",
     "call_audio_unavailable_here": "የጥሪ ድምፅ ለዚህ መሣሪያ ገና አልተዘጋጀም፤ ስለዚህ እዚህ ሌሎችን አይሰሙም፣ እርስዎም አይሰሙም።",
     "signin_lock_desc": "ይህ ሲጠፋ የስልክዎ ቁልፍ መተግበሪያውን ይጠብቃል፤ ሲበራ ደግሞ በከፈቱት ቁጥር ይገባሉ።",
-    "signin_lock_fixed_desktop": "በኮምፒውተር ላይ መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።",
     "signin_lock_fixed_web": "በአሳሽ ውስጥ መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።",
     "signin_lock_fixed_remote": "ይህ መተግበሪያ በሌላ መሣሪያ ላይ ያለ ኖድ ይጠቀማል፤ ስለዚህ በከፈቱት ቁጥር ይገባሉ።",
     "setup_review_every_time": "CIRISን በከፈቱ ቁጥር",
     "setup_apply_refused": "ይህ ውድቅ ተደርጓል።",
-    "contacts_code_newer": "ይህ ኮድ ከአዲስ የCIRIS ስሪት የመጣ ነው። ይህን እውቂያ ለማከል CIRISን ያዘምኑ።"
+    "contacts_code_newer": "ይህ ኮድ ከአዲስ የCIRIS ስሪት የመጣ ነው። ይህን እውቂያ ለማከል CIRISን ያዘምኑ።",
+    "signin_lock_desc_desktop": "ይህ ሲጠፋ መተግበሪያው ሳይጠይቅ ይከፈታል፤ በዚህ ኮምፒውተር ላይ መለያዎን መጠቀም የሚችል ማንኛውም ሰው ሊከፍተው ይችላል። ሲበራ ደግሞ በከፈቱት ቁጥር ይገባሉ።",
+    "signin_lock_fixed_shared_computer": "በዚህ ኮምፒውተር ላይ ያለ ሌላ መለያ የተቀመጠ መግቢያን ሊያነብ ስለሚችል መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።"
   },
   "moderation": {
     "ladder": {

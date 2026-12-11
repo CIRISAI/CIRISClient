@@ -1081,7 +1081,6 @@
     "session_sheet_failed": "Die Anmeldung hat nicht funktioniert. Versuchen Sie es erneut.",
     "signin_lock_title": "Anmeldung bei jedem Öffnen verlangen",
     "signin_lock_desc": "Wenn dies deaktiviert ist, schützt die Sperre Ihres Telefons die App; wenn es aktiviert ist, melden Sie sich jedes Mal an, wenn Sie sie öffnen.",
-    "signin_lock_fixed_desktop": "Auf einem Computer melden Sie sich jedes Mal an, wenn Sie die App öffnen.",
     "signin_lock_fixed_web": "In einem Browser melden Sie sich jedes Mal an, wenn Sie die App öffnen.",
     "signin_lock_fixed_remote": "Diese App nutzt einen Knoten auf einem anderen Gerät, daher melden Sie sich jedes Mal an, wenn Sie sie öffnen.",
     "signin_lock_off_title": "Anmeldung bei jedem Öffnen deaktivieren",
@@ -4943,7 +4942,9 @@
     "community_moderation_pick_unreadable": "Ihre Communities konnten nicht gelesen werden. Geben Sie stattdessen oben den Community-Schlüssel ein.",
     "adapter_remove_what": "Ihr Agent handelt ab sofort nicht mehr über {name}, und was es dem Agenten gegeben hat, geht mit. Wenn es so gespeichert war, dass es mit dem Agenten startet, kann es beim nächsten Neustart zurückkommen; diese Karte liest das nicht.",
     "manage_consent_open_data": "Daten öffnen",
-    "contacts_code_newer": "Dieser Code stammt aus einer neueren Version von CIRIS. Aktualisieren Sie CIRIS, um diesen Kontakt hinzuzufügen."
+    "contacts_code_newer": "Dieser Code stammt aus einer neueren Version von CIRIS. Aktualisieren Sie CIRIS, um diesen Kontakt hinzuzufügen.",
+    "signin_lock_desc_desktop": "Wenn dies deaktiviert ist, öffnet sich die App ohne Nachfrage: Jeder, der Ihr Konto auf diesem Computer nutzen kann, kann sie öffnen. Wenn es aktiviert ist, melden Sie sich jedes Mal an, wenn Sie sie öffnen.",
+    "signin_lock_fixed_shared_computer": "Ein anderes Konto auf diesem Computer könnte eine gespeicherte Anmeldung lesen, daher melden Sie sich jedes Mal an, wenn Sie die App öffnen."
   },
   "moderation": {
     "ladder": {

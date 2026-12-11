@@ -1131,7 +1131,6 @@
     "session_sheet_failed": "Ìwọlé yẹn kò ṣiṣẹ́. Gbìyànjú lẹ́ẹ̀kan síi.",
     "signin_lock_title": "Béèrè ìwọlé ní gbogbo ìgbà",
     "signin_lock_desc": "Nígbà tí èyí bá pa, ìdíwọ́ fóònù rẹ fúnra rẹ̀ ní ó ń dáàbò bo app náà; nígbà tí ó bá ṣí, o máa wọlé ní gbogbo ìgbà tí o bá ṣí i.",
-    "signin_lock_fixed_desktop": "Lórí kọ̀mpútà, o máa wọlé ní gbogbo ìgbà tí o bá ṣí app náà.",
     "signin_lock_fixed_web": "Nínú awárí (browser), o máa wọlé ní gbogbo ìgbà tí o bá ṣí app náà.",
     "signin_lock_fixed_remote": "App yìí ń lo node kan tí ó wà lórí ẹ̀rọ mìíràn, nítorí náà o máa wọlé ní gbogbo ìgbà tí o bá ṣí i.",
     "signin_lock_off_title": "Pa ìwọlé ní gbogbo ìgbà",
@@ -4943,7 +4942,9 @@
     "moderation_note_revealed": "Olùdarí kan fi àmì sí èyí gẹ́gẹ́ bí {flag}. O yàn láti rí i.",
     "moderation_note_cleared": "Wọ́n ti pa àmì olùmójútó kan rẹ́ lórí èyí.",
     "wa_update_not_allowed": "Olùṣàkóso tàbí ALÁṢẸ ỌLỌ́GBỌ́N nìkan ló lè pinnu lórí àbá tí ó ń dúró. Àkàǹtì yìí kò lè ṣe bẹ́ẹ̀.",
-    "contacts_code_newer": "Kóòdù yìí wá láti ẹ̀yà CIRIS tó túbọ̀ tuntun. Ṣe àtúnṣe CIRIS kí o lè fi olùbásọ̀rọ̀ yìí kún un."
+    "contacts_code_newer": "Kóòdù yìí wá láti ẹ̀yà CIRIS tó túbọ̀ tuntun. Ṣe àtúnṣe CIRIS kí o lè fi olùbásọ̀rọ̀ yìí kún un.",
+    "signin_lock_desc_desktop": "Nígbà tí èyí bá pa, app náà máa ṣí láìbéèrè: ẹnikẹ́ni tó bá lè lo àkáǹtì rẹ lórí kọ̀mpútà yìí lè ṣí i. Nígbà tí ó bá ṣí, o máa wọlé ní gbogbo ìgbà tí o bá ṣí i.",
+    "signin_lock_fixed_shared_computer": "Àkáǹtì mìíràn lórí kọ̀mpútà yìí lè ka ìwọlé tí a pa mọ́, nítorí náà o máa wọlé ní gbogbo ìgbà tí o bá ṣí app náà."
   },
   "moderation": {
     "ladder": {

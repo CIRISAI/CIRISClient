@@ -197,9 +197,16 @@ class SetupViewModel(
             else -> "laptop"
         }
     },
-    /** Desktop, web, and a node on another machine require sign-in every time. */
-    signInAlwaysRequired: Boolean = getPlatform().let { it == Platform.DESKTOP || it == Platform.WEB } ||
-        !isLoopbackUrl(CIRISApiClient.LOCAL_NODE_URL),
+    /**
+     * Web, a node on another machine, and a computer whose kept session another
+     * account could read require sign-in every time (the one rule:
+     * [ai.ciris.mobile.shared.auth.signInLockFixedReason], CIRISClient#407).
+     */
+    signInAlwaysRequired: Boolean = ai.ciris.mobile.shared.auth.signInLockFixedReason(
+        getPlatform(),
+        isLoopbackUrl(CIRISApiClient.LOCAL_NODE_URL),
+        ai.ciris.mobile.shared.platform.sessionStoreIsPrivate(),
+    ) != null,
     /** Android and iOS have the native Google / Apple control. */
     nativeProviderSignIn: Boolean = getPlatform().let { it == Platform.ANDROID || it == Platform.IOS },
     addDevicePollMs: Long = 2_500,

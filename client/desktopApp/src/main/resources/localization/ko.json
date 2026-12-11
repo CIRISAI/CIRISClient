@@ -1107,7 +1107,6 @@
     "session_sheet_failed": "로그인이 실패했습니다. 다시 시도해 주세요.",
     "signin_lock_title": "매번 로그인 요구",
     "signin_lock_desc": "이 설정이 꺼져 있으면 휴대폰 자체 잠금이 앱을 보호하며, 켜져 있으면 열 때마다 로그인해야 합니다.",
-    "signin_lock_fixed_desktop": "컴퓨터에서는 앱을 열 때마다 로그인합니다.",
     "signin_lock_fixed_web": "브라우저에서는 앱을 열 때마다 로그인합니다.",
     "signin_lock_fixed_remote": "이 앱은 다른 기기의 노드를 사용하므로, 열 때마다 로그인합니다.",
     "signin_lock_off_title": "매번 로그인 끄기",
@@ -4943,7 +4942,9 @@
     "data_receipt_records_verified": "삭제된 레코드",
     "trust_root_bounded_label": "유효 기한",
     "call_save": "이 통화에서 내 쪽 저장",
-    "contacts_code_newer": "이 코드는 더 새로운 버전의 CIRIS에서 만들어졌습니다. 이 연락처를 추가하려면 CIRIS를 업데이트하세요."
+    "contacts_code_newer": "이 코드는 더 새로운 버전의 CIRIS에서 만들어졌습니다. 이 연락처를 추가하려면 CIRIS를 업데이트하세요.",
+    "signin_lock_desc_desktop": "이 설정이 꺼져 있으면 앱이 묻지 않고 열립니다. 이 컴퓨터에서 내 계정을 쓸 수 있는 사람은 누구나 열 수 있습니다. 켜져 있으면 열 때마다 로그인해야 합니다.",
+    "signin_lock_fixed_shared_computer": "이 컴퓨터의 다른 계정이 저장된 로그인을 읽을 수 있으므로 앱을 열 때마다 로그인합니다."
   },
   "moderation": {
     "ladder": {

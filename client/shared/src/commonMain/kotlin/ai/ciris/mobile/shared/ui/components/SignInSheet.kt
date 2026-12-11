@@ -196,7 +196,7 @@ fun RequireSignInRow(state: SignInLockState, onChange: (Boolean) -> Unit, modifi
                 Text(localizedString("mobile.signin_lock_title"), style = type.body, color = t.ink)
                 Spacer(Modifier.height(4.dp))
                 val desc = state.fixedReason?.let { localizedString(it.key) }
-                    ?: localizedString("mobile.signin_lock_desc")
+                    ?: localizedString(ai.ciris.mobile.shared.auth.signInLockDescKey(ai.ciris.mobile.shared.platform.getPlatform()))
                 Text(desc, style = type.label, color = t.dim, modifier = Modifier.testable("txt_require_sign_in_desc", desc))
             }
             Spacer(Modifier.width(12.dp))

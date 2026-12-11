@@ -1440,7 +1440,6 @@
     "session_sheet_failed": "Quell'accesso non ha funzionato. Riprova.",
     "signin_lock_title": "Richiedi l'accesso ogni volta",
     "signin_lock_desc": "Quando è disattivato, il blocco del tuo telefono protegge l'app; quando è attivato, accedi ogni volta che la apri.",
-    "signin_lock_fixed_desktop": "Su un computer accedi ogni volta che apri l'app.",
     "signin_lock_fixed_web": "In un browser accedi ogni volta che apri l'app.",
     "signin_lock_fixed_remote": "Questa app usa un nodo su un altro dispositivo, quindi accedi ogni volta che la apri.",
     "signin_lock_off_title": "Disattiva l'accesso ogni volta",
@@ -4943,7 +4942,9 @@
     "call_reach_not_now_heard_just_now": "Al momento non è possibile raggiungere {who}. L'ultimo contatto risale a pochi istanti fa.",
     "setup_review_traces_scored": "Sì, e valutate",
     "setup_apply_not_served": "Questo dispositivo non lo supporta ancora.",
-    "contacts_code_newer": "Questo codice proviene da una versione più recente di CIRIS. Aggiorna CIRIS per aggiungere questo contatto."
+    "contacts_code_newer": "Questo codice proviene da una versione più recente di CIRIS. Aggiorna CIRIS per aggiungere questo contatto.",
+    "signin_lock_desc_desktop": "Quando è disattivato, l'app si apre senza chiedere: chiunque possa usare il tuo account su questo computer può aprirla. Quando è attivato, accedi ogni volta che la apri.",
+    "signin_lock_fixed_shared_computer": "Un altro account su questo computer potrebbe leggere un accesso conservato, quindi accedi ogni volta che apri l'app."
   },
   "moderation": {
     "ladder": {

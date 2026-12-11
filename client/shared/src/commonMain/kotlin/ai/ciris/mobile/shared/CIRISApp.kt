@@ -696,6 +696,9 @@ fun CIRISApp(
             store = secureStorage.asSignInLockStore(),
             platform = ai.ciris.mobile.shared.platform.getPlatform(),
             nodeIsLocal = ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeBaseUrl),
+            // A computer whose node is on it signs in once too (#407), where the
+            // kept session is this account's alone.
+            storeIsPrivate = ai.ciris.mobile.shared.platform.sessionStoreIsPrivate(),
         ).also { ai.ciris.mobile.shared.auth.SignInLock.setShared(it) }
     }
     // Keep a live node session from lapsing while the app is used (SessionRenewal),
