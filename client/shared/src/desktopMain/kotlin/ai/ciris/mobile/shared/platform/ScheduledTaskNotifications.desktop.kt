@@ -40,20 +40,47 @@ actual object ScheduledTaskNotifications {
     fun initialize() {
         if (isInitialized) return
         isInitialized = true
-
-        val supported = try { SystemTray.isSupported() } catch (e: Throwable) { false }
-        if (!supported) {
-            PlatformLogger.w("ScheduledTaskNotifications", "System tray not supported on this platform")
-            return
-        }
-        EventQueue.invokeLater {
-            try {
+        installTray(
+            supported = { SystemTray.isSupported() },
+            onEventThread = { EventQueue.invokeLater(it) },
+            add = {
                 val icon = TrayIcon(trayImage(), "CIRIS").apply { isImageAutoSize = true }
                 SystemTray.getSystemTray().add(icon)
                 trayIcon = icon
-            } catch (e: Throwable) {
-                PlatformLogger.e("ScheduledTaskNotifications", "Failed to initialize system tray: ${e::class.simpleName}")
-            }
+            },
+        )
+    }
+
+    /**
+     * The order [initialize] keeps, with the three AWT calls passed in so a test drives it without a
+     * tray. [add] builds the icon and touches AppKit on macOS: it runs only inside what
+     * [onEventThread] is handed, never on the caller's thread, and nothing it or [supported] throws
+     * reaches the caller. Returns whether the tray was handed to the event thread.
+     */
+    internal fun installTray(
+        supported: () -> Boolean,
+        onEventThread: (Runnable) -> Unit,
+        add: () -> Unit,
+    ): Boolean {
+        val ok = try { supported() } catch (e: Throwable) { false }
+        if (!ok) {
+            PlatformLogger.w("ScheduledTaskNotifications", "System tray not supported on this platform")
+            return false
+        }
+        return try {
+            onEventThread(
+                Runnable {
+                    try {
+                        add()
+                    } catch (e: Throwable) {
+                        PlatformLogger.e("ScheduledTaskNotifications", "Failed to initialize system tray: ${e::class.simpleName}")
+                    }
+                },
+            )
+            true
+        } catch (e: Throwable) {
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to reach the event thread: ${e::class.simpleName}")
+            false
         }
     }
 
