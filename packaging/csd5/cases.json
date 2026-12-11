@@ -15,7 +15,7 @@
   "CSD-066": 12,
   "CSD-067": 26,
   "CSD-070": 13,
-  "CSD-083": 21,
+  "CSD-083": 24,
   "CSD-085": 24,
   "CSD-088": 0,
   "CSD-091": 11,
@@ -2898,6 +2898,33 @@
    "id": "CSD-083 signin_flow=failed",
    "card": "CSD-083",
    "member": "signin_flow",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-083 hold_flow=done",
+   "card": "CSD-083",
+   "member": "hold_flow",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-083 hold_flow=refused",
+   "card": "CSD-083",
+   "member": "hold_flow",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-083 hold_flow=failed",
+   "card": "CSD-083",
+   "member": "hold_flow",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

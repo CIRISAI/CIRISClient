@@ -44,6 +44,26 @@ def test_a_provider_on_screen_plans_the_local_link(journey):
     assert not any(label.startswith("press you_signin") for label in labels), "a CI run has no provider account"
 
 
+def test_a_held_sign_in_offered_plans_the_local_link(journey):
+    """A desktop on a 0.6.8 node draws "Continue with Google" (web_hold, CIRISServer#980): a CI run has no Google
+    account, so it takes the local form and never presses the browser button."""
+    seen = fr.observe(journey, _App(["btn_setup_you_signin_web", "btn_setup_you_local"]), timeout=1)
+    assert seen["drawn"] == "btn_setup_you_signin_web"
+    labels = _labels(journey, seen)
+    assert "press you_local" in labels and "press use_local" not in labels
+    assert not any(label.startswith("press you_signin") for label in labels), "a CI run has no provider account"
+
+
+def test_a_run_told_a_person_signs_in_plans_the_held_sign_in_and_no_form(journey):
+    """With a person at the browser (a live proof on a real node), the run is told the held sign-in completes: the
+    plan presses "Continue with Google" and asks for no account form."""
+    seen = {"answers": {"signin_read.web_hold": True, "hold_flow": ["done"]}}
+    labels = _labels(journey, seen)
+    assert "press you_signin_web (hold_flow done)" in labels, labels
+    assert "press you_local" not in labels and "press use_local" not in labels
+    assert not any("username" in label or "password" in label for label in labels), labels
+
+
 def test_the_local_form_on_screen_keeps_the_default_plan(journey):
     seen = fr.observe(journey, _App(["input_setup_you_name"]), timeout=1)
     assert seen["drawn"] == "input_setup_you_name" and seen["answers"] == {}

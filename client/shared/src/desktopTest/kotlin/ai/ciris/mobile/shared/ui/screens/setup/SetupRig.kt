@@ -29,6 +29,8 @@ internal class SetupRig(
     val options = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(OPTIONS)))
     val join = RecordingAddDevice()
     val kept = mutableMapOf<String, String>()
+    /** Every address the wizard asked the browser to open (no browser is opened in a test). */
+    val opened = mutableListOf<String>()
     var finished: OwnerSession? = null
     var finishedCalls = 0
 
@@ -46,6 +48,7 @@ internal class SetupRig(
         ownerStandingAskMs = 1,
         ownerStandingMaxAskMs = 2,
         ownerStandingWindowMs = 6,
+        heldPollMs = 5,
     )
 
     val provider: ProviderSignIn? = if (!nativeProvider) null else ProviderSignIn("google", nativeApple = false) { done ->
@@ -78,6 +81,7 @@ internal class SetupRig(
                     onFinished = { finished = it; finishedCalls++ },
                     providerSignIn = provider,
                     claimPin = { "PIN-1234" },
+                    openBrowser = { opened += it; true },
                 )
             }
         }

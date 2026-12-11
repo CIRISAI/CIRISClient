@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.ui.screens.AddThisDeviceSection
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
+import ai.ciris.mobile.shared.viewmodels.HeldSignInPhase
 import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.ReadStatus
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
@@ -37,22 +38,29 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Where step 1 stands on sign-in: the provider's control, the local form, or a read still out. */
-internal enum class SignInSurface { PROVIDER, LOCAL, CHECKING, EXTERNAL }
+/** Where step 1 stands on sign-in: the provider's control, the held browser sign-in, the local form, or a read still out. */
+internal enum class SignInSurface { PROVIDER, WEB, LOCAL, CHECKING, EXTERNAL }
 
 /**
  * Step 1 shows provider sign-in only where the node offers it ON THIS BUILD: the platform has the native
- * control, the app handed one over ([ProviderSignIn]), and `signin-state` lists that provider. Everywhere
- * else it is the local form (desktop and web have no native control, and their browser flow would write to
- * the node before Apply).
+ * control, the app handed one over ([ProviderSignIn]), and `signin-state` lists that provider. A platform with
+ * no native control (desktop, web) offers the node's HELD browser sign-in (CIRISServer#980) for a provider in
+ * `signin-state` `web_hold`, and only there: its ordinary browser flow would write to the node before Apply.
+ * Everywhere else it is the local form.
  */
 internal fun signInSurface(s: SetupUiState, provider: ProviderSignIn?): SignInSurface {
     val c = s.changes.signIn
+    val reading = s.reads.signinRead == ReadStatus.IDLE || s.reads.signinRead == ReadStatus.LOADING
     return when {
         c == SignInChoice.External || s.build.haAddon -> SignInSurface.EXTERNAL
         c is SignInChoice.Provider -> SignInSurface.PROVIDER
         c is SignInChoice.Local -> SignInSurface.LOCAL
-        provider == null || !s.build.nativeProviderSignIn -> SignInSurface.LOCAL
+        !s.build.nativeProviderSignIn -> when {
+            reading -> SignInSurface.CHECKING
+            s.webHoldProvider != null -> SignInSurface.WEB
+            else -> SignInSurface.LOCAL
+        }
+        provider == null -> SignInSurface.LOCAL
         s.reads.signinRead == ReadStatus.IDLE || s.reads.signinRead == ReadStatus.LOADING -> SignInSurface.CHECKING
         s.reads.signin?.providers?.any { it.equals(provider.provider, ignoreCase = true) } == true -> SignInSurface.PROVIDER
         else -> SignInSurface.LOCAL
@@ -68,7 +76,7 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
     LaunchedEffect(surface, s.changes.signIn) {
         if (surface == SignInSurface.LOCAL && s.changes.signIn == SignInChoice.None) vm.useLocalSignIn()
     }
-    val providerWord = providerName(env.providerSignIn?.provider)
+    val providerWord = providerName(env.providerSignIn?.provider ?: s.webHoldProvider)
     val local = surface == SignInSurface.LOCAL
     SetupStep(
         s = s, env = env, tag = SetupTags.STEP_YOU,
@@ -83,18 +91,19 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
 
         when (surface) {
             SignInSurface.PROVIDER -> ProviderBlock(s, env, providerWord)
+            SignInSurface.WEB -> WebHoldBlock(s, env, providerWord)
             SignInSurface.CHECKING -> StepNote(localizedString("mobile.setup_you_checking"))
             SignInSurface.LOCAL -> LocalForm(s, env)
             SignInSurface.EXTERNAL -> NameField(s, env, prefilledFrom = null)
         }
 
         Column {
-            if (surface == SignInSurface.PROVIDER && s.changes.signIn == SignInChoice.None) {
+            if ((surface == SignInSurface.PROVIDER || surface == SignInSurface.WEB) && s.changes.signIn == SignInChoice.None) {
                 SecondaryLink(localizedString("mobile.setup_you_without_provider"), SetupTags.USE_LOCAL) { vm.useLocalSignIn() }
             }
-            if (local && env.providerSignIn != null && s.build.nativeProviderSignIn &&
+            val nativeOffered = env.providerSignIn != null && s.build.nativeProviderSignIn &&
                 s.reads.signin?.providers?.any { it.equals(env.providerSignIn.provider, true) } == true
-            ) {
+            if (local && (nativeOffered || s.webHoldProvider != null)) {
                 SecondaryLink(
                     localizedString("mobile.setup_you_use_provider", mapOf("provider" to providerWord)),
                     SetupTags.USE_PROVIDER,
@@ -186,20 +195,21 @@ private fun MinorCard(s: SetupUiState, env: SetupEnv) {
 private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    val p = env.providerSignIn ?: return
     val held = s.changes.signIn as? SignInChoice.Provider
     if (held != null) {
+        // A native sign-in and a held browser one are drawn alike: who signed in, and the way to undo it.
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val line = localizedString("mobile.setup_you_signed_in", mapOf("provider" to providerName(held.provider)))
             Text(line, style = type.body.copy(fontWeight = FontWeight.SemiBold), color = t.ink, modifier = Modifier.testable(SetupTags.SIGNED_IN, line))
             held.email?.let { StepNote(it) }
             SecondaryLink(localizedString("mobile.setup_you_signin_other"), SetupTags.PROVIDER_OTHER) {
-                env.vm.edit { it.copy(signIn = SignInChoice.None) }
+                env.vm.clearProviderSignIn()
             }
         }
         NameField(s, env, prefilledFrom = providerName(held.provider))
         return
     }
+    val p = env.providerSignIn ?: return
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val mark = rememberStepMark(SetupTags.PROVIDER_SIGNIN)
@@ -236,6 +246,51 @@ private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) 
         error?.let { ErrorLine(it, tag = SetupTags.SIGNIN_ERROR) }
         if (mark != null) ErrorLine(mark, tag = SetupTags.SIGNIN_MISSING)
     }
+}
+
+/**
+ * The held browser sign-in (CIRISServer#980): one button opens the browser on the node's sign-in, which verifies
+ * the person and creates nothing; this step waits for the node's answer and keeps it for Apply. While it waits,
+ * one sentence says to finish in the browser (and the address, when no browser opened); pressing again starts over.
+ */
+@Composable
+private fun WebHoldBlock(s: SetupUiState, env: SetupEnv, providerWord: String) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val h = s.held
+    val mark = rememberStepMark(SetupTags.PROVIDER_SIGNIN_WEB)
+    Column(Modifier.fillMaxWidth().stepAnswer(SetupTags.PROVIDER_SIGNIN_WEB), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(localizedString("mobile.setup_you_signin_question"), style = type.title, color = t.ink)
+        StepNote(localizedString("mobile.setup_you_signin_help", mapOf("provider" to providerWord)))
+        CirisButton(
+            label = localizedString(if (s.webHoldProvider == "apple") "mobile.login_signin_apple" else "mobile.login_signin_google"),
+            tag = SetupTags.PROVIDER_SIGNIN_WEB,
+            onClick = { env.vm.startHeldSignIn(env.openBrowser) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (h.phase == HeldSignInPhase.WAITING) {
+            StepNote(localizedString("auth.browser_signin.waiting"))
+            if (!h.browserOpened && h.url != null) {
+                StepNote(localizedString("auth.browser_signin.no_browser", mapOf("url" to h.url)))
+            }
+        }
+        if (h.phase == HeldSignInPhase.FAILED) {
+            ErrorLine(heldReason(h.reasonId), tag = SetupTags.SIGNIN_ERROR)
+        }
+        if (mark != null) ErrorLine(mark, tag = SetupTags.SIGNIN_MISSING)
+    }
+}
+
+/** A held sign-in's end, in the client's words: the node's `auth.oauth.hold_*` ids are English on the wire. */
+@Composable
+private fun heldReason(id: String?): String {
+    val key = when {
+        id == null -> "mobile.setup_you_signin_failed"
+        id.startsWith("auth.oauth.") -> "mobile." + id.replace('.', '_')
+        else -> id
+    }
+    val v = localizedString(key)
+    return if (v != key && v.isNotBlank()) v else localizedString("mobile.setup_you_signin_failed")
 }
 
 @Composable

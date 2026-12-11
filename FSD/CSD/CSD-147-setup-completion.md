@@ -211,6 +211,10 @@ writes:
   # POST /v1/setup/claim-remote, cohort `self`, with the account or the provider pair the wizard holds.
   claim:    {via: {verb: POST, path: /v1/setup/claim-remote}, sends: [], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: owner_probe}
   # The owner session: the claim's own, else POST /v1/auth/login with the password, else the held provider token exchanged.
+  # A held browser sign-in (CSD-083 `hold_flow`, CIRISServer#980) is presented here as POST /v1/auth/native/{provider}
+  # {"hold": …} whether or not the claim brought a session (one use; the node first makes anything of it here). Refused by
+  # its reason id (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`); with the claim's own session in hand a
+  # refusal leaves that session standing and the item done.
   session:  {via: {verb: POST, path: /v1/auth/login}, sends: [], row: null, confirm: false, in_flight: true, observed_by: session_seen}
   # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
@@ -417,6 +421,11 @@ acts:
 ```
 
 ```yaml csd:code_gaps
+- id: held-signin-refusal-no-retry
+  card: 'a refused owner session offers Try again (`retry_session`)'
+  code: 'a held browser sign-in the node refused at Apply (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`) offers none: the same one-use hold cannot be redeemed again, and the line says to sign in again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'o\.copy\(retryable = false\)'
 - id: mint-no-confirm
   card: 'the Review page shows the four facts for key:record attest read from the impact lookup in transitions.json (what moves, where it goes, whether it widens, whether it can be undone) before Apply; Apply is the press that signs'
   code: 'the item''s line names the act ("Make your CIRIS ID") and shows no impact facts'
@@ -561,7 +570,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the claim PIN | the node's 0600 `claim_pin` file, never a route or a log (CIRISClient#184) | CIRISServer | read from the file only (`ClaimPinFile`) |
 | claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
-| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged | CIRISServer | live |
+| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}` | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |

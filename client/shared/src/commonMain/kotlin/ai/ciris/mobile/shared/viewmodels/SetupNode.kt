@@ -40,6 +40,14 @@ interface SetupNode {
     /** `GET /v1/setup/status` on the agent: is setup still required? Null = no answer. */
     suspend fun setupRequired(): Boolean?
 
+    // ── The held browser sign-in (CIRISServer#980): verified by the node, nothing created ───────
+    /** The browser URL that starts a held sign-in for [provider], bound to [nonce]. Opening it creates no user, session or claim. */
+    fun heldSignInUrl(provider: String, nonce: String): String =
+        "${CIRISApiClient.LOCAL_NODE_URL}/v1/auth/oauth/$provider/login?app_nonce=$nonce&intent=hold"
+    /** `GET /v1/auth/oauth/handoff?app_nonce=` for that sign-in. Its answer is handed over once; it writes nothing. */
+    suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll =
+        ai.ciris.mobile.shared.models.OAuthHandoffPoll.Unclear
+
     // ── Allowed before Apply, and said so on the step ───────────────────────────────────────────
     /** The under-18 steward request (interim transport: a delegation offer with a `steward:*` scope). */
     suspend fun requestSteward(label: String): CreateDelegationResponse
@@ -65,6 +73,9 @@ interface SetupNode {
     suspend fun loginOwner(username: String, password: String): String
     /** The held provider ID token exchanged for a session (`/v1/auth/native/{provider}`): an owner session token. */
     suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String
+    /** A held browser sign-in redeemed (`POST /v1/auth/native/{provider}` `{"hold": …}`): an owner session token. */
+    suspend fun redeemHold(provider: String, hold: String): String =
+        throw UnsupportedOperationException("this node port cannot redeem a held sign-in")
     /** Use [token] for every later call (the owner session). */
     fun useSession(token: String)
     /** `POST /v1/self/age`. */
@@ -116,6 +127,12 @@ class ClientSetupNode(
 
     override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
 
+    override fun heldSignInUrl(provider: String, nonce: String): String =
+        client?.oauthHoldLoginUrl(provider, nonce, node) ?: super.heldSignInUrl(provider, nonce)
+
+    override suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll =
+        client?.pollOAuthHandoff(nonce, node, allowUnbound = false) ?: ai.ciris.mobile.shared.models.OAuthHandoffPoll.Unclear
+
     override suspend fun requestSteward(label: String): CreateDelegationResponse =
         need().createDelegation(label = label, mode = "create", scope = listOf(SetupViewModel.STEWARD_SCOPE), nodeUrl = node)
 
@@ -149,6 +166,8 @@ class ClientSetupNode(
 
     override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String =
         api.nativeAuth(idToken, subject, provider).access_token
+
+    override suspend fun redeemHold(provider: String, hold: String): String = need().redeemHeldSignIn(provider, hold, node)
 
     override fun useSession(token: String) {
         api.setAccessToken(token)

@@ -2678,6 +2678,12 @@ fun CIRISApp(
                                     platformLog(TAG, "[WARN][onGoogleSignIn] the node never saw the browser for this nonce in ${result.waitedSeconds}s — did a browser open at $signInUrl?")
                                     return@launch
                                 }
+                                // Not asked for here (Login never sends `intent=hold`): a held answer has no session.
+                                is BrowserSignInResult.Held -> {
+                                    loginErrorMessage = LocalizationHelper.getString("mobile.auth_oauth_intent_invalid")
+                                    platformLog(TAG, "[WARN][onGoogleSignIn] the hand-off answered held to a sign-in that did not ask to hold")
+                                    return@launch
+                                }
                                 is BrowserSignInResult.Collected -> result.handoff
                             }
                             run {

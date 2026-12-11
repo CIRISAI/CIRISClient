@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1028500 distinct states with this model; TLC
+   The Python explorer reaches 1271060 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,7 +18,7 @@ Ask_adapters(s) == [s EXCEPT !.r_adapters = "pending", !.c_adapters_any = "-"]
 Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_trace = "-"]
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_kind = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending"]
-Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-"]
+Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
 Ask_test(s) == [s EXCEPT !.r_test = "pending", !.q_test_provider = s.l_provider, !.q_test_api_key = IF s.l_api_key = "blank" THEN "blank" ELSE "same"]
 Set_mark_contact(s) == [s EXCEPT !.l_mark = "contact"]
 Set_mark_none(s) == [s EXCEPT !.l_mark = "none"]
@@ -66,7 +66,7 @@ Drop_secure_open(s) == [s EXCEPT !.l_secure_open = "false"]
 Drop_shaping(s) == [s EXCEPT !.l_shaping = "none"]
 Drop_signin(s) == [s EXCEPT !.l_signin = "none"]
 Drop_signin_error(s) == [s EXCEPT !.l_signin_error = "false"]
-Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-"]
+Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
 Drop_steward(s) == [s EXCEPT !.l_steward = "not_asked"]
 Drop_steward_result(s) == [s EXCEPT !.l_steward_result = "none"]
 Drop_test(s) == [s EXCEPT !.r_test = "idle", !.q_test_provider = "-", !.q_test_api_key = "-"]
@@ -137,6 +137,7 @@ Init == st \in {
          l_agent_open |-> "false",
          r_signin_read |-> "idle",
          c_signin_read_offered |-> "-",
+         c_signin_read_web_hold |-> "-",
          r_options |-> "idle",
          r_disclosure |-> "idle",
          c_disclosure_trace |-> "-",
@@ -150,12 +151,12 @@ Init == st \in {
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_signin_read == {a \in [offered : {"false", "true"}] : TRUE}
+Answers_signin_read == {a \in [offered : {"false", "true"}, web_hold : {"false", "true"}] : TRUE}
 
 Answer_signin_read ==
     /\ st.r_signin_read = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_signin_read = "failed"])
-       \/ \E a \in Answers_signin_read : st' = Norm([st EXCEPT !.r_signin_read = "ok", !.c_signin_read_offered = a.offered])
+       \/ \E a \in Answers_signin_read : st' = Norm([st EXCEPT !.r_signin_read = "ok", !.c_signin_read_offered = a.offered, !.c_signin_read_web_hold = a.web_hold])
 
 Answers_options == {0}
 
@@ -356,7 +357,7 @@ Press_open_adapters ==
 
 Press_use_local ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "failed") \/ ((st.r_signin_read = "ok") /\ (~(st.c_signin_read_offered = "true")))))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "failed") \/ ((st.r_signin_read = "ok") /\ (~(((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
 
@@ -366,6 +367,12 @@ Press_you_signin ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_signin_error_true(Set_signin_error_false(st))} \cup {Set_signin_provider(Set_signin_error_false(st))} \cup {Set_signin_error_false(Set_signin_error_false(st))})}
 
+Press_you_signin_web ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Set_signin_error_true(Set_signin_error_false(st))} \cup {Set_signin_provider(Set_signin_error_false(st))} \cup {Set_signin_error_true(Set_signin_error_false(st))})}
+
 Press_you_signin_other ==
     /\ st.sheet = "none"
     /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "provider"))
@@ -374,13 +381,13 @@ Press_you_signin_other ==
 
 Press_you_local ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
 
 Press_you_provider ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_none(st)}}
 
@@ -542,6 +549,7 @@ Next ==
     \/ Press_open_adapters
     \/ Press_use_local
     \/ Press_you_signin
+    \/ Press_you_signin_web
     \/ Press_you_signin_other
     \/ Press_you_local
     \/ Press_you_provider

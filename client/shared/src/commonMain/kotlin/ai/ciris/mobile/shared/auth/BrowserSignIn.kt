@@ -23,6 +23,9 @@ sealed class BrowserSignInResult {
     /** The node handed the session over; [OAuthHandoff.idToken] is the provider's ID token when it issued one. */
     data class Collected(val handoff: OAuthHandoff) : BrowserSignInResult()
 
+    /** A held sign-in (CIRISServer#980): the node verified the person and created nothing. */
+    data class Held(val held: ai.ciris.mobile.shared.models.HeldHandoff) : BrowserSignInResult()
+
     /** The node said STOP — `reason_id` is a localisation key (e.g. `auth.oauth.no_local_identity`). */
     data class Refused(val reasonId: String) : BrowserSignInResult()
 
@@ -80,6 +83,11 @@ suspend fun collectBrowserSignIn(
     intervalMs: Long = 2000,
     unboundAfterAttempts: Int = 10,
     unseenGraceAttempts: Int = 30,
+    /**
+     * False for a HELD sign-in: its outcome is parked for this nonce only, so a stray tab's ordinary sign-in
+     * (which DID create a session) must never be taken in its place.
+     */
+    allowUnbound: Boolean = true,
     log: (String) -> Unit = {},
 ): BrowserSignInResult {
     var attempts = 0
@@ -88,12 +96,13 @@ suspend fun collectBrowserSignIn(
     while (attempts < maxAttempts) {
         delay(intervalMs)
         attempts++
-        val answer = poll(nonce, attempts > unboundAfterAttempts)
+        val answer = poll(nonce, allowUnbound && attempts > unboundAfterAttempts)
         // Every answer, every time: in CIRISClient#284 the app log said nothing
         // and the diagnosis had to come from the node's log alone.
         log("poll n=$attempts ${describe(answer)}")
         when (answer) {
             is OAuthHandoffPoll.Ready -> return BrowserSignInResult.Collected(answer.handoff)
+            is OAuthHandoffPoll.Held -> return BrowserSignInResult.Held(answer.held)
             // A `reason_id` is the server saying STOP; the old loop polled
             // through three of them (CIRISClient#57). The one exception is
             // "unknown or expired" for a flow the node has never acknowledged:
@@ -132,5 +141,6 @@ private fun describe(answer: OAuthHandoffPoll): String = when (answer) {
     OAuthHandoffPoll.Pending -> "status=204 waiting"
     OAuthHandoffPoll.Unclear -> "status=unreadable"
     is OAuthHandoffPoll.Ready -> "status=ready"
+    is OAuthHandoffPoll.Held -> "status=held"
     is OAuthHandoffPoll.Failed -> "status=${answer.status ?: "refused"} reason=${answer.reasonId}"
 }

@@ -1761,6 +1761,10 @@ mobile.audit_showing	client	client	dynamic	-	22	differs:16	-
 mobile.audit_signature	client	client	dynamic	-	23	differs:3	-
 mobile.audit_tool_execution	client	client	dynamic	-	24	differs:4	-
 mobile.audit_try_filters	client	client	dynamic	-	-	-	-
+mobile.auth_oauth_hold_expired	client	client	dynamic	-	-	-	-
+mobile.auth_oauth_hold_unknown	client	client	dynamic	-	-	-	-
+mobile.auth_oauth_hold_wrong_provider	client	client	dynamic	-	-	-	-
+mobile.auth_oauth_intent_invalid	client	client	literal	-	-	-	-
 mobile.back	client	client	literal	-	38	differs:7	-
 mobile.backend_choose_node	client	client	literal	-	-	-	-
 mobile.backend_down	client	client	literal	-	-	-	-
