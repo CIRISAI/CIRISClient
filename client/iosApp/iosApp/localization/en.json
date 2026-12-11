@@ -5105,7 +5105,15 @@
     "own_id_rename_not": "Anyone you share no chat with",
     "own_id_rename_confirm": "Change name",
     "own_id_rename_done": "Your name is now {name}.",
-    "own_id_rename_no_answer": "No answer came back, so your name may not have changed. Try again."
+    "own_id_rename_no_answer": "No answer came back, so your name may not have changed. Try again.",
+    "person_unnamed": "someone you haven't named yet",
+    "person_unnamed_title": "Someone you haven't named yet",
+    "device_yours_named": "your {device}",
+    "device_yours": "your device",
+    "device_of": "{who}'s device",
+    "contacts_pending_title_unnamed": "Waiting for this person's key",
+    "contacts_add_pending_unnamed": "This person isn't a contact yet: their key hasn't reached this device. The code is kept and asked again on its own; they appear in the list when it arrives.",
+    "device_unnamed_title": "A device you haven't named yet"
   },
   "moderation": {
     "ladder": {

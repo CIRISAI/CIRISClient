@@ -119,7 +119,7 @@ data class ViewerAuthority(
  * canonical, invocation, withdrawal) into this shape; nothing here is a server type.
  */
 data class Attestation(
-    /** The subject / object id shown mono in the header + used in test tags. */
+    /** The subject / object id: used in test tags, and shown mono in the header unless [headline] is set. */
     val id: String,
     val kind: AttKind,
     val status: AttStatus,
@@ -156,6 +156,16 @@ data class Attestation(
     val authorKeyId: String? = null,
     /** RFC-3339 instant or null. */
     val timestamp: String? = null,
+    /**
+     * What the header says in place of [id] (CIRISClient#406): a chat message's header is who said it,
+     * never its 64-hex row hash, which stays in the details the card opens. Null keeps the id.
+     */
+    val headline: String? = null,
+    /**
+     * The signer is one of this person's own devices (a message they sent: the node that carried it is
+     * theirs), so "attested by" names it as "your device", never by its key (CIRISClient#406).
+     */
+    val attesterIsOwnDevice: Boolean = false,
     /** m — signers so far (for a threshold object), or null. */
     val signed: Int? = null,
     /** n — the threshold (for a threshold object), or null → 1-of-1. */
@@ -416,10 +426,10 @@ fun AttestationCard(
                 KindBadge(att.badge, style)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    att.id,
+                    att.headline ?: att.id,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = if (att.headline != null) FontFamily.Default else FontFamily.Monospace,
                     color = style.onContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -490,7 +500,17 @@ private fun buildProvenance(att: Attestation): String {
         parts += localizedString("mobile.accord_written_by", "who", ai.ciris.mobile.shared.ceg.personName(author))
     }
     att.attesterKeyId?.takeIf { it.isNotBlank() }?.let {
-        parts += localizedString("mobile.accord_attested_by", "who", ai.ciris.mobile.shared.ceg.personName(it))
+        // A device is named as a device (CIRISClient#406): "your laptop" when this person named it, "your
+        // device" when it is theirs and unnamed, "{person}'s device" when the author is someone else, never
+        // its key (the key is in the details the card opens).
+        val signer = ai.ciris.mobile.shared.ceg.DeviceNames.of(it)?.let { label -> localizedString("mobile.device_yours_named", "device", label) }
+            ?: if (att.attesterIsOwnDevice) localizedString("mobile.device_yours")
+            // The signer carried someone else's words: their device.
+            else if (author != null) ai.ciris.mobile.shared.ceg.PersonNames.known(it)
+                ?: localizedString("mobile.device_of", "who", ai.ciris.mobile.shared.ceg.personName(author))
+            // The signer is the author (an accord row, a holder): a person.
+            else ai.ciris.mobile.shared.ceg.personName(it)
+        parts += localizedString("mobile.accord_attested_by", "who", signer)
     }
     att.timestamp?.takeIf { it.isNotBlank() }?.let { parts += it }
     if (att.arrivedViaGossip) parts += localizedString("mobile.accord_gossip")

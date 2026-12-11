@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "あなたとチャットを共有していない人",
     "own_id_rename_confirm": "名前を変更",
     "own_id_rename_done": "名前は {name} になりました。",
-    "own_id_rename_no_answer": "応答がなかったため、名前は変更されていない可能性があります。もう一度お試しください。"
+    "own_id_rename_no_answer": "応答がなかったため、名前は変更されていない可能性があります。もう一度お試しください。",
+    "person_unnamed": "まだ名前を付けていない相手",
+    "person_unnamed_title": "まだ名前を付けていない相手",
+    "device_yours_named": "あなたの{device}",
+    "device_yours": "あなたのデバイス",
+    "device_of": "{who}さんのデバイス",
+    "contacts_pending_title_unnamed": "この人の鍵を待っています",
+    "contacts_add_pending_unnamed": "この人はまだ連絡先ではありません：相手の鍵がまだこのデバイスに届いていません。コードは保持され、自動的に再度問い合わせが行われます。鍵が届くと、相手は一覧に表示されます。",
+    "device_unnamed_title": "まだ名前を付けていないデバイス"
   },
   "moderation": {
     "ladder": {

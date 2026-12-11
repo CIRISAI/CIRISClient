@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Siapa pun yang tidak berbagi obrolan dengan Anda",
     "own_id_rename_confirm": "Ubah nama",
     "own_id_rename_done": "Nama Anda sekarang {name}.",
-    "own_id_rename_no_answer": "Tidak ada jawaban, jadi nama Anda mungkin belum berubah. Coba lagi."
+    "own_id_rename_no_answer": "Tidak ada jawaban, jadi nama Anda mungkin belum berubah. Coba lagi.",
+    "person_unnamed": "seseorang yang belum Anda beri nama",
+    "person_unnamed_title": "Seseorang yang belum Anda beri nama",
+    "device_yours_named": "{device} Anda",
+    "device_yours": "perangkat Anda",
+    "device_of": "perangkat {who}",
+    "contacts_pending_title_unnamed": "Menunggu kunci orang ini",
+    "contacts_add_pending_unnamed": "Orang ini belum menjadi kontak: kunci mereka belum sampai ke perangkat ini. Kode tersebut disimpan dan diminta lagi secara otomatis; mereka akan muncul di daftar setelah kunci itu tiba.",
+    "device_unnamed_title": "Perangkat yang belum Anda beri nama"
   },
   "moderation": {
     "ladder": {

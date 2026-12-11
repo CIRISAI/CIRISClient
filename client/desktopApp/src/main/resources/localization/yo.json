@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Ẹnikẹ́ni tí ẹ kò jọ ní ìjíròrò kankan",
     "own_id_rename_confirm": "Yí orúkọ padà",
     "own_id_rename_done": "Orúkọ rẹ ti di {name} báyìí.",
-    "own_id_rename_no_answer": "Kò sí èsì tó padà, nítorí náà orúkọ rẹ lè máà tíì yí padà. Tún gbìyànjú."
+    "own_id_rename_no_answer": "Kò sí èsì tó padà, nítorí náà orúkọ rẹ lè máà tíì yí padà. Tún gbìyànjú.",
+    "person_unnamed": "ẹnìkan tí o kò tíì fún ní orúkọ",
+    "person_unnamed_title": "Ẹnìkan tí o kò tíì fún ní orúkọ",
+    "device_yours_named": "{device} rẹ",
+    "device_yours": "ẹ̀rọ rẹ",
+    "device_of": "ẹ̀rọ {who}",
+    "contacts_pending_title_unnamed": "Ń dúró de kọ́kọ́rọ́ ẹni yìí",
+    "contacts_add_pending_unnamed": "Ẹni yìí kò tíì jẹ́ olùbásọ̀rọ̀: kọ́kọ́rọ́ wọn kò tíì dé ẹ̀rọ yìí. A ó pa kóòdù náà mọ́, á sì tún béèrè fúnra rẹ̀; wọn yóò farahàn nínú àtòjọ nígbà tí ó bá dé.",
+    "device_unnamed_title": "Ẹ̀rọ kan tí o kò tíì fún ní orúkọ"
   },
   "moderation": {
     "ladder": {

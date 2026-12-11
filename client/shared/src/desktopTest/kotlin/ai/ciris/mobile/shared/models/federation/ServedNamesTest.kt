@@ -19,10 +19,10 @@ class ServedNamesTest {
     }
 
     @Test
-    fun a066RowWithoutANameFallsBackToTheShortKeyNeverTheUrn() {
+    fun a066RowWithoutANameIsSaidAsUnnamedNeverTheKey() {
         val c = json.decodeFromString(Contact.serializer(), """{"key_id":"$urn","fed_id":"$urn"}""").withServedName()
         assertNull(c.aliasOverride)
-        assertEquals("AbCdEf012345…", c.displayName())
+        assertEquals("Someone you haven't named yet", c.displayName(), "CIRISClient#406: a stated fallback, never the key")
     }
 
     @Test

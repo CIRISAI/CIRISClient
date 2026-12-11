@@ -229,6 +229,21 @@ steps:
       visible: [contacts_add_refusal]
       text: {contacts_add_refusal: "come through whole"}
 
+  - step_id: an_existing_contact_added_by_federation_id_is_that_contact
+    title: Adding a listed person by their federation ID is "already in your contacts", not a second pending row
+    description: >-
+      CIRISClient#406 (Windows, 2026-12-11): adding by federation ID a person who
+      was already a contact made a pending row reading "Waiting for urn:…'s key"
+      that never resolved. The fixture's contact is held under the person's key
+      (${PEER_KEY_ID}); pasting that key resolves to the listed contact on the
+      person key, with no request and no pending row, and no line names a urn.
+    do:
+      - input: {input_contacts_add_key: "${PEER_KEY_ID}"}
+      - click: btn_contacts_add_submit
+    expect:
+      visible: [contacts_add_already]
+      absent: [contacts_add_refusal, contacts_add_pending]
+
   - step_id: the_code_card_is_reachable_from_the_header
     title: Share my contact code opens from the People header
     description: >-

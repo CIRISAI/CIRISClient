@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Alle, mit denen Sie keinen Chat teilen",
     "own_id_rename_confirm": "Namen ändern",
     "own_id_rename_done": "Ihr Name ist jetzt {name}.",
-    "own_id_rename_no_answer": "Es kam keine Antwort, daher hat sich Ihr Name möglicherweise nicht geändert. Versuchen Sie es erneut."
+    "own_id_rename_no_answer": "Es kam keine Antwort, daher hat sich Ihr Name möglicherweise nicht geändert. Versuchen Sie es erneut.",
+    "person_unnamed": "jemand, dem Sie noch keinen Namen gegeben haben",
+    "person_unnamed_title": "Jemand, dem Sie noch keinen Namen gegeben haben",
+    "device_yours_named": "Ihr {device}",
+    "device_yours": "Ihr Gerät",
+    "device_of": "Gerät von {who}",
+    "contacts_pending_title_unnamed": "Warte auf den Schlüssel dieser Person",
+    "contacts_add_pending_unnamed": "Diese Person ist noch kein Kontakt: Ihr Schlüssel hat dieses Gerät noch nicht erreicht. Der Code wird aufbewahrt und von selbst erneut angefragt; die Person erscheint in der Liste, sobald er eintrifft.",
+    "device_unnamed_title": "Ein Gerät, dem Sie noch keinen Namen gegeben haben"
   },
   "moderation": {
     "ladder": {

@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Mtu yeyote msiyeshiriki naye gumzo lolote",
     "own_id_rename_confirm": "Badilisha jina",
     "own_id_rename_done": "Jina lako sasa ni {name}.",
-    "own_id_rename_no_answer": "Hakuna jibu lililorudi, kwa hivyo huenda jina lako halijabadilika. Jaribu tena."
+    "own_id_rename_no_answer": "Hakuna jibu lililorudi, kwa hivyo huenda jina lako halijabadilika. Jaribu tena.",
+    "person_unnamed": "mtu ambaye bado hujampa jina",
+    "person_unnamed_title": "Mtu ambaye bado hujampa jina",
+    "device_yours_named": "{device} chako",
+    "device_yours": "kifaa chako",
+    "device_of": "kifaa cha {who}",
+    "contacts_pending_title_unnamed": "Inasubiri ufunguo wa mtu huyu",
+    "contacts_add_pending_unnamed": "Mtu huyu si anwani bado: ufunguo wao haujafika kwenye kifaa hiki. Msimbo unahifadhiwa na kuombwa tena wenyewe; wataonekana kwenye orodha ufunguo wao utakapofika.",
+    "device_unnamed_title": "Kifaa ambacho bado hujakipa jina"
   },
   "moderation": {
     "ladder": {

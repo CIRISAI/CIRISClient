@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Bất kỳ ai bạn không chung cuộc trò chuyện nào",
     "own_id_rename_confirm": "Đổi tên",
     "own_id_rename_done": "Tên của bạn giờ là {name}.",
-    "own_id_rename_no_answer": "Không có phản hồi, nên tên của bạn có thể chưa đổi. Hãy thử lại."
+    "own_id_rename_no_answer": "Không có phản hồi, nên tên của bạn có thể chưa đổi. Hãy thử lại.",
+    "person_unnamed": "một người bạn chưa đặt tên",
+    "person_unnamed_title": "Một người bạn chưa đặt tên",
+    "device_yours_named": "{device} của bạn",
+    "device_yours": "thiết bị của bạn",
+    "device_of": "thiết bị của {who}",
+    "contacts_pending_title_unnamed": "Đang chờ khóa của người này",
+    "contacts_add_pending_unnamed": "Người này chưa phải là liên hệ: khóa của họ vẫn chưa đến thiết bị này. Mã được giữ lại và sẽ tự hỏi lại; họ sẽ xuất hiện trong danh sách khi khóa đến.",
+    "device_unnamed_title": "Một thiết bị bạn chưa đặt tên"
   },
   "moderation": {
     "ladder": {

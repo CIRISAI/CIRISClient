@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Toute personne avec qui vous ne partagez aucune discussion",
     "own_id_rename_confirm": "Changer le nom",
     "own_id_rename_done": "Votre nom est maintenant {name}.",
-    "own_id_rename_no_answer": "Aucune réponse n'est revenue : votre nom n'a peut-être pas changé. Réessayez."
+    "own_id_rename_no_answer": "Aucune réponse n'est revenue : votre nom n'a peut-être pas changé. Réessayez.",
+    "person_unnamed": "quelqu'un que vous n'avez pas encore nommé",
+    "person_unnamed_title": "Quelqu'un que vous n'avez pas encore nommé",
+    "device_yours_named": "votre {device}",
+    "device_yours": "votre appareil",
+    "device_of": "l'appareil de {who}",
+    "contacts_pending_title_unnamed": "En attente de la clé de cette personne",
+    "contacts_add_pending_unnamed": "Cette personne n'est pas encore un contact : sa clé n'a pas encore atteint cet appareil. Le code est conservé et redemandé automatiquement ; elle apparaîtra dans la liste dès qu'elle arrivera.",
+    "device_unnamed_title": "Un appareil que vous n'avez pas encore nommé"
   },
   "moderation": {
     "ladder": {

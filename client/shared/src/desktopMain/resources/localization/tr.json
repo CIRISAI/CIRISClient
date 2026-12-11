@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Hiçbir sohbet paylaşmadığınız herkes",
     "own_id_rename_confirm": "Adı değiştir",
     "own_id_rename_done": "Adınız artık {name}.",
-    "own_id_rename_no_answer": "Yanıt gelmedi, bu yüzden adınız değişmemiş olabilir. Tekrar deneyin."
+    "own_id_rename_no_answer": "Yanıt gelmedi, bu yüzden adınız değişmemiş olabilir. Tekrar deneyin.",
+    "person_unnamed": "henüz ad vermediğiniz biri",
+    "person_unnamed_title": "Henüz ad vermediğiniz biri",
+    "device_yours_named": "{device} cihazınız",
+    "device_yours": "cihazınız",
+    "device_of": "{who} kişisinin cihazı",
+    "contacts_pending_title_unnamed": "Bu kişinin anahtarı bekleniyor",
+    "contacts_add_pending_unnamed": "Bu kişi henüz bir kişi değil: anahtarı bu cihaza henüz ulaşmadı. Kod saklanır ve kendiliğinden tekrar istenir; anahtar ulaştığında listede görünür.",
+    "device_unnamed_title": "Henüz ad vermediğiniz bir cihaz"
   },
   "moderation": {
     "ladder": {

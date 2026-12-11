@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.models.federation.displayName
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.ContactReach
@@ -489,7 +490,7 @@ fun ContactsScreen(
 
     // ── Accept / decline an invitation to talk — three facts each ──────────
     confirmAccept?.let { c ->
-        val who = c.displayName()
+        val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
             facts = listOf(
@@ -512,7 +513,7 @@ fun ContactsScreen(
         )
     }
     confirmDecline?.let { c ->
-        val who = c.displayName()
+        val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_decline_title", "who", who),
             facts = listOf(
@@ -535,7 +536,7 @@ fun ContactsScreen(
     }
 
     confirmRemove?.let { c ->
-        val who = c.displayName()
+        val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_remove_confirm_title", "who", who),
             facts = if (!removalWithdrawsConsent(viewModel.edition())) {
@@ -746,7 +747,8 @@ private fun AddContactCard(
         // is no contact to open one with. The row below the card carries on.
         if (addOutcome == AddContactOutcome.PENDING && justAdded == null) {
             Spacer(Modifier.height(8.dp))
-            val line = localizedString("mobile.contacts_add_pending", "who", pendingWho ?: "")
+            val line = pendingWho?.let { localizedString("mobile.contacts_add_pending", "who", it) }
+                ?: localizedString("mobile.contacts_add_pending_unnamed")
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_PENDING, line))
             Row {
                 CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded)
@@ -774,7 +776,8 @@ private fun AddContactCard(
                 Text(already, style = type.body, color = t.ok, modifier = Modifier.testable(PeopleTags.ADD_ALREADY, already))
             } else {
                 Text(
-                    localizedString("mobile.contacts_added", "who", shortKey(added.keyId)),
+                    // Their name when the node served one, else "someone you haven't named yet": never the key (#406).
+                    localizedString("mobile.contacts_added", "who", added.knownName() ?: ai.ciris.mobile.shared.ceg.personName(added.keyId)),
                     style = type.body, color = t.ok,
                 )
             }
@@ -803,9 +806,15 @@ private fun AddContactCard(
 // Rows
 // ═════════════════════════════════════════════════════════════════════════════
 
-/** Whom a pending row names: the fed-ID the node resolved, else the key it named, shortened. */
-internal fun pendingWho(p: PendingContact): String =
-    p.fedId?.takeIf { it.isNotBlank() } ?: shortKey(p.who, head = 12, tail = 0)
+/**
+ * Whom a pending row names: the person's name where this device knows it (a fed ID that is not a urn, or a
+ * name the contacts list or the node served), else null and the row says "this person" (CIRISClient#406:
+ * a pending row read "Waiting for urn:ietf:params:oauth:ckt:sha-256:…'s key"). The key itself is the row's
+ * mono meta line, never its title.
+ */
+internal fun pendingWho(p: PendingContact): String? =
+    p.fedId?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }
+        ?: listOfNotNull(p.fedId, p.keyId.takeIf { it.isNotBlank() }).firstNotNullOfOrNull { ai.ciris.mobile.shared.ceg.PersonNames.known(it) }
 
 /**
  * A code the node accepted but could not complete yet (CIRISClient#188): "Waiting
@@ -838,7 +847,7 @@ private fun PendingRow(
     ItemRow(
         glyph = GlyphName.KEY,
         glyphTint = t.tone(if (refusal != null) Tone.DANGER else Tone.DIM),
-        title = localizedString("mobile.contacts_pending_title", "who", who),
+        title = who?.let { localizedString("mobile.contacts_pending_title", "who", it) } ?: localizedString("mobile.contacts_pending_title_unnamed"),
         meta = shortKey(pending.who, head = 16, tail = 0),
         secondary = detail,
         flags = listOf(RowFlag(status, tag = PeopleTags.pendingStatus(id), tone = if (refusal != null) Tone.DANGER else Tone.DIM)),

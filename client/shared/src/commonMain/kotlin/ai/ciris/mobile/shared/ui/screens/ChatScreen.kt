@@ -191,6 +191,9 @@ fun ChatScreen(
     // screen was opened with, which is a short key when the chat was opened before a name arrived.
     val liveName = (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() }
     val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
+    // The other person inside a sentence ("You and {who}"): their name, else "someone you haven't named yet",
+    // never a key fragment (CIRISClient#406). The title keeps the standing-alone form.
+    val pairWho = pairName?.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPersonTitle() } ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
     val roomNames = remember(rosterRead, pairName, isRoom) {
         RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom)
     }
@@ -274,10 +277,10 @@ fun ChatScreen(
                         val pair = if (isRoom) null else pairRoster(community?.memberKeyIds ?: emptyList(), messages, onEdition2)
                         // A pair room still joining says the true step, never "Not started yet".
                         val phaseKey = pairPhase.subtitleKey()
-                        val whoLine = pairName ?: contactKeyId?.let { ai.ciris.mobile.shared.ceg.keyLabel(it) } ?: ""
+                        val whoLine = pairWho
                         val rosterLine = when {
                             joining && phaseKey != null -> localizedString(phaseKey, "who", whoLine)
-                            onEdition2 && pair !is PairRoster.Widened -> when (val l = rosterLineFor(rosterRead, !isRoom, pairName, memberCount ?: roomMembers)) {
+                            onEdition2 && pair !is PairRoster.Widened -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, memberCount ?: roomMembers)) {
                                 is RosterLine.Pair -> localizedString("mobile.chat_roster_pair", "who", l.who)
                                 is RosterLine.Room -> when {
                                     l.names.isEmpty() -> localizedString("mobile.chat_roster_room_none_named", "count", l.count.toString())
@@ -293,7 +296,7 @@ fun ChatScreen(
                                 "mobile.chat_subtitle_widened",
                                 mapOf(
                                     "count" to pair.people.toString(),
-                                    "names" to pair.others.joinToString(", ") { ai.ciris.mobile.shared.ceg.keyLabel(it) },
+                                    "names" to pair.others.joinToString(", ") { ai.ciris.mobile.shared.ceg.personName(it) },
                                 ),
                             )
                             pair is PairRoster.Unknown -> localizedString("mobile.chat_subtitle_roster_unknown")
@@ -461,7 +464,7 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PairWaitingBlock(pairPhase, (pairName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
+                        PairWaitingBlock(pairPhase, pairWho)
                     }
 
                     loading && timeline.isEmpty() -> Box(
@@ -947,6 +950,24 @@ private fun MessageRow(
     hideHistory: Boolean = false,
 ) {
     val badge = localizedString("mobile.chat_badge_message")
+    // WHO SAID IT is the header (CIRISClient#406): the message card's header was the 64-hex row hash, a
+    // debug id in the headline. The id is kept for tags and stays in the details the card opens.
+    // `mine` follows the AUTHOR (the server derives it from the same envelope field), so this stays
+    // correct now that the attester is the node. AN AGENT IS NOT ITS OWNER (#37): an own-agent row can
+    // carry mine=true; labelling it "You" would attribute a machine's words to a human.
+    val sender = when (presentationOf(message)) {
+        Presentation.OwnMessage -> localizedString("mobile.chat_you")
+        Presentation.OwnAgentMessage -> localizedString("mobile.chat_your_agent")
+        Presentation.OtherAgentMessage -> localizedString("mobile.chat_an_agent")
+        // Directory resolution is still in flight. Neutral, and NOT a fallback to a person's name.
+        Presentation.UnresolvedAuthorMessage -> localizedString("mobile.chat_resolving_author")
+        else ->
+            if (message.author?.isNotBlank() == true) {
+                senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName))
+            } else {
+                localizedString("mobile.chat_them")
+            }
+    }
     val att = Attestation(
         id = message.attestationId,
         kind = AttKind.Message,
@@ -962,6 +983,9 @@ private fun MessageRow(
         attesterKeyId = message.attestingKeyId.takeIf { it.isNotBlank() },
         authorKeyId = message.author?.takeIf { it.isNotBlank() },
         timestamp = message.assertedAt.takeIf { it.isNotBlank() },
+        headline = sender,
+        // A message this person sent was carried by one of their own devices: "your device", never its key.
+        attesterIsOwnDevice = message.mine,
         supersededBy = message.statusAttestationId,
         allowedOps = message.viewerOps?.mapNotNull {
             when (it) {
@@ -994,49 +1018,10 @@ private fun MessageRow(
                 onOp = onOp,
                 extraOps = extraOps,
             ) {
-                // `mine` follows the AUTHOR (the server derives it from the same
-                // envelope field), so this stays correct now that the attester is
-                // the node. For the far side, name the person rather than "Them"
-                // when the row carries an author.
-                Text(
-                    buildString {
-                        // AN AGENT IS NOT ITS OWNER (#37). An own-agent row
-                        // shares an owner with the viewer and can carry
-                        // mine=true for that reason; labelling it "You" would
-                        // attribute a machine's words to a human.
-                        append(
-                            when (presentationOf(message)) {
-                                Presentation.OwnMessage -> localizedString("mobile.chat_you")
-                                Presentation.OwnAgentMessage ->
-                                    localizedString("mobile.chat_your_agent")
-                                Presentation.OtherAgentMessage ->
-                                    localizedString("mobile.chat_an_agent")
-                                // Directory resolution is still in flight. Neutral,
-                                // and NOT a fallback to a person's name.
-                                Presentation.UnresolvedAuthorMessage ->
-                                    localizedString("mobile.chat_resolving_author")
-                                else ->
-                                    if (message.author?.isNotBlank() == true) {
-                                        senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName))
-                                    } else {
-                                        localizedString("mobile.chat_them")
-                                    }
-                            }
-                        )
-                        // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b).
-                        // A plain `member` holding a scoped delegation moderates;
-                        // a roster `founder` with no live chain does not. Reading
-                        // this off author_role gets both backwards.
-                    },
-                    fontSize = 10.sp,
-                    fontFamily = if (!message.mine && message.author?.isNotBlank() == true) {
-                        FontFamily.Monospace
-                    } else {
-                        FontFamily.Default
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (message.moderates) {
+                // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never
+                // off author_role. A two-person chat has no one to moderate, so the label is not drawn
+                // there (CIRISClient#406: "You" then "(moderator)" on its own line in a 1:1 chat).
+                if (message.moderates && !names.isPairRoom) {
                     // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`):
                     // the duty the node resolved from the live chain, readable
                     // by the gate without parsing the author line.

@@ -38,7 +38,7 @@ class ChatRosterTest {
         assertEquals(RosterLine.Pair("Alex"), rosterLineFor(read, isPair = true, pairName = "Alex", listedCount = null), "the screen's own name wins")
         val noName = RoomRosterRead.Known(room(2, pairWith = "urn:ckt:sha-256:BBBBBBBBBBBBBBBBBBBB"), emptyMap())
         val line = rosterLineFor(noName, isPair = true, pairName = null, listedCount = null)
-        assertTrue(line is RosterLine.Pair && line.who.startsWith("BBBBBBBBBBBB"), "no name: the short key")
+        assertEquals(RosterLine.Pair("someone you haven't named yet"), line, "no name: the stated fallback, never the key (CIRISClient#406)")
     }
 
     // csd-case: CSD-091 room=ok

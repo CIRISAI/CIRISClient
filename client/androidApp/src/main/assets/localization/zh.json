@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "与您没有任何共享聊天的人",
     "own_id_rename_confirm": "更改名称",
     "own_id_rename_done": "您的名称现在是 {name}。",
-    "own_id_rename_no_answer": "没有收到回复，您的名称可能没有更改。请重试。"
+    "own_id_rename_no_answer": "没有收到回复，您的名称可能没有更改。请重试。",
+    "person_unnamed": "您尚未命名的人",
+    "person_unnamed_title": "您尚未命名的人",
+    "device_yours_named": "您的{device}",
+    "device_yours": "您的设备",
+    "device_of": "{who}的设备",
+    "contacts_pending_title_unnamed": "正在等待此人的密钥",
+    "contacts_add_pending_unnamed": "此人尚不是联系人：对方的密钥尚未到达此设备。该代码会被保留并自动重新请求；一旦密钥到达，对方将出现在列表中。",
+    "device_unnamed_title": "您尚未命名的设备"
   },
   "moderation": {
     "ladder": {

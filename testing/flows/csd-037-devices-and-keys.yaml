@@ -12,8 +12,8 @@ description: >-
 # Floor: identity_self_card and identity_self_key_id are `testable` literals in
 # ui/screens/IdentityManagementScreen.kt; card_require_sign_in,
 # txt_require_sign_in_desc and opt_require_sign_in are literals in
-# ui/components/SignInSheet.kt (RequireSignInRow); own_identity and the txt_/btn_own_id_* tags are
-# OwnIdTags in ui/components/OwnIdentityBlock.kt.
+# ui/components/SignInSheet.kt (RequireSignInRow); the block's tags are
+# OwnIdTags (card_own_identity, txt_/btn_own_id_*) in ui/components/OwnIdentityBlock.kt.
 # NOT asserted: turning the setting off (it takes one sign-in in the session
 # sheet, and the next cold launch is what shows it worked; the runner does not
 # relaunch inside a flow).
@@ -42,5 +42,5 @@ steps:
       - wait: txt_own_id_name
         wait_ms: 5000
     expect:
-      visible: [own_identity, identity_self_key_id, txt_own_id_name, txt_own_id_short, btn_own_id_copy_urn, btn_own_id_rename]
+      visible: [card_own_identity, identity_self_key_id, txt_own_id_name, txt_own_id_short, btn_own_id_copy_urn, btn_own_id_rename]
       matches: {txt_own_id_name: "^(?!urn:).+$"}

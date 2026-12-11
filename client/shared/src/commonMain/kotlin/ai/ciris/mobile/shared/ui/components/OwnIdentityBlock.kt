@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 
 /** The block's tags (CSD-092, CSD-037; CIRISClient#405). */
 object OwnIdTags {
-    const val BLOCK = "own_identity"
+    const val BLOCK = "card_own_identity"
     const val NAME = "txt_own_id_name"
     const val SHORT = "txt_own_id_short"
     const val COPY_NAME = "btn_own_id_copy_name"

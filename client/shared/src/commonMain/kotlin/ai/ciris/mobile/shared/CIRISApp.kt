@@ -5786,7 +5786,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = null,
                             communityId = room.communityId,
-                            contactLabel = room.name.ifBlank { room.communityId.take(12) + "…" },
+                            contactLabel = room.name, // a room with no name is "Chat" (the screen's fallback), never its id (CIRISClient#406),
                             memberCount = room.memberCount,
                             from = chatsTab,
                         )

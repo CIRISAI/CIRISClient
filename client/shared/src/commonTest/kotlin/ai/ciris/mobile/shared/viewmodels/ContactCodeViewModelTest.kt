@@ -41,6 +41,10 @@ private class FakeContacts(
     var freshlyEmitted: Boolean = true,
     /** When set, every code read waits here first — a slow node, released by the test. */
     var codeGate: CompletableDeferred<Unit>? = null,
+    /** What the node lists as contacts. */
+    var listed: List<ai.ciris.mobile.shared.models.federation.Contact> = emptyList(),
+    /** The add's answer, when a test needs one other than the default. */
+    var addAnswer: (() -> AddContactResponse)? = null,
 ) : ContactsApi {
     val codeCalls = mutableListOf<Pair<String, String?>>()
     val addCalls = mutableListOf<Pair<String, String>>()
@@ -49,13 +53,14 @@ private class FakeContacts(
 
     override suspend fun listContacts(nodeUrl: String): ContactListResponse {
         listCalls += nodeUrl
-        return ContactListResponse()
+        return ContactListResponse(contacts = listed)
     }
     override suspend fun listPeers() = FederationPeerListResponse()
 
     override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse {
         addCalls += nodeUrl to keyId
         addError?.let { throw it }
+        addAnswer?.let { return it() }
         return AddContactResponse(keyId = "person-1", freshlyEmitted = freshlyEmitted, chatCommunityId = "pair-1")
     }
 
@@ -310,6 +315,46 @@ class ContactCodeViewModelTest {
         val vm = vm(FakeContacts(addError = NodeRefusal.fromBody(400, """{"error":"That code didn't come through whole.","reason_id":"contacts.malformed_code","detail":"fedcode_crc"}""")))
         vm.addContact(v4Code(5).dropLast(7))
         assertEquals("contacts.malformed_code", vm.addRefusalReasonId.value)
+    }
+
+    // ── CIRISClient#406: adding an existing person by federation ID is that contact, not a second pending row ──
+
+    private val ericUrn = "urn:ietf:params:oauth:ckt:sha-256:9UyQcGYmCA7xAbCdEfGhIjKlMnOpQrStUvWxYz0123"
+
+    @Test
+    fun addingAnExistingContactByFederationIdIsThatContactWithNoRequestAndNoPendingRow() {
+        val existing = ai.ciris.mobile.shared.models.federation.Contact(keyId = ericUrn, chatCommunityId = "pair-eric", aliasOverride = "Eric")
+        val api = FakeContacts(listed = listOf(existing))
+        val vm = vm(api)
+        vm.addContact(ericUrn)
+        assertEquals(AddContactOutcome.ALREADY, vm.addOutcome.value)
+        assertEquals("pair-eric", vm.justAdded.value?.chatCommunityId, "the conversation already open is the one offered")
+        assertTrue(api.addCalls.isEmpty(), "nothing is asked of the node")
+        assertTrue(vm.pendingContacts.value.isEmpty(), "no second, never-resolving pending row")
+    }
+
+    @Test
+    fun aNotYetThatNamesAListedPersonIsThatContactMatchedOnThePersonKey() {
+        // A 0.6.7 row may carry the person under fed_id with the node under key_id.
+        val existing = ai.ciris.mobile.shared.models.federation.Contact(keyId = "node-eric", fedId = ericUrn, chatCommunityId = "pair-eric")
+        val api = FakeContacts(
+            listed = listOf(existing),
+            addAnswer = { AddContactResponse(keyId = ericUrn, fedId = ericUrn, reasonId = "contacts.awaiting_key_body") },
+        )
+        val vm = vm(api)
+        vm.addContact("CIRIS-V4-ERICS-CODE")
+        assertEquals(AddContactOutcome.ALREADY, vm.addOutcome.value)
+        assertEquals("pair-eric", vm.justAdded.value?.chatCommunityId)
+        assertTrue(vm.pendingContacts.value.isEmpty())
+    }
+
+    @Test
+    fun aPendingRowNamesThePersonOrThisPersonNeverTheirUrn() {
+        val p = PendingContact(code = "c", keyId = ericUrn, fedId = ericUrn, reasonId = "contacts.awaiting_key_body", detail = null, convergesOnItsOwn = true)
+        assertNull(ai.ciris.mobile.shared.ui.screens.pendingWho(p), "no name known: the row says 'this person', never the urn")
+        ai.ciris.mobile.shared.ceg.PersonNames.learn(mapOf(ericUrn to "Eric"))
+        assertEquals("Eric", ai.ciris.mobile.shared.ui.screens.pendingWho(p))
+        ai.ciris.mobile.shared.ceg.PersonNames.learn(emptyMap())
     }
 
     @Test

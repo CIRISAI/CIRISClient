@@ -285,6 +285,7 @@ class IdentityManagementViewModel(
             .onSuccess {
                 if (seq == ownedNodesReadSeq) {
                     _ownedNodes.value = it.nodes
+                    it.nodes.forEach { n -> ai.ciris.mobile.shared.ceg.DeviceNames.learn(n.keyId, n.label) }
                     _ownedNodesRead.value = OwnedNodesRead.Read
                 }
             }
@@ -300,6 +301,7 @@ class IdentityManagementViewModel(
         runCatching { devices.occurrences(keyId) }
             .onSuccess {
                 _occurrences.value = it.occurrences
+                it.occurrences.forEach { o -> ai.ciris.mobile.shared.ceg.DeviceNames.learn(o.occurrenceKeyId, o.label) }
             }
             .onFailure { e ->
                 PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")

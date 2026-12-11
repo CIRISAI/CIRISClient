@@ -38,7 +38,7 @@ fun rosterLineFor(read: RoomRosterRead, isPair: Boolean, pairName: String?, list
         val room = read.room
         if (isPair || room.isPair) {
             val who = pairName?.takeIf { it.isNotBlank() }
-                ?: room.chatWith?.takeIf { it.isNotBlank() }?.let { read.aliases[it] ?: keyLabel(it) }
+                ?: room.chatWith?.takeIf { it.isNotBlank() }?.let { read.aliases[it] ?: ai.ciris.mobile.shared.ceg.personName(it) }
             return if (who != null) RosterLine.Pair(who) else RosterLine.Unknown
         }
         val others = room.members.filter { !it.isMe }
@@ -65,6 +65,9 @@ class RoomNames(
     private val pairName: String?,
     private val isPair: Boolean,
 ) {
+    /** A two-person chat (no roles to show in it). */
+    val isPairRoom: Boolean get() = isPair
+
     /**
      * [key] is the speaker's key as the row names it; [person] is `author_person` when the node sent it. The
      * roster maps a room key to a person, and the person to the contact's name.

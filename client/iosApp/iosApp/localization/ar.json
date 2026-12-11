@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "أي شخص لا تشاركه أي محادثة",
     "own_id_rename_confirm": "تغيير الاسم",
     "own_id_rename_done": "اسمك الآن {name}.",
-    "own_id_rename_no_answer": "لم يصل أي رد، لذا ربما لم يتغيّر اسمك. حاول مجددًا."
+    "own_id_rename_no_answer": "لم يصل أي رد، لذا ربما لم يتغيّر اسمك. حاول مجددًا.",
+    "person_unnamed": "شخص لم تُسمِّه بعد",
+    "person_unnamed_title": "شخص لم تُسمِّه بعد",
+    "device_yours_named": "{device} الخاص بك",
+    "device_yours": "جهازك",
+    "device_of": "جهاز {who}",
+    "contacts_pending_title_unnamed": "في انتظار مفتاح هذا الشخص",
+    "contacts_add_pending_unnamed": "هذا الشخص ليس جهة اتصال بعد: مفتاحه لم يصل إلى هذا الجهاز. يُحتفظ بالرمز ويُطلب مجددًا من تلقاء نفسه؛ يظهر في القائمة عند وصوله.",
+    "device_unnamed_title": "جهاز لم تُسمِّه بعد"
   },
   "moderation": {
     "ladder": {

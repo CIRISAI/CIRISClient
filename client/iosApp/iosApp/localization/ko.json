@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "나와 함께하는 채팅이 없는 사람",
     "own_id_rename_confirm": "이름 바꾸기",
     "own_id_rename_done": "이제 이름은 {name}입니다.",
-    "own_id_rename_no_answer": "응답이 없어 이름이 바뀌지 않았을 수 있습니다. 다시 시도하세요."
+    "own_id_rename_no_answer": "응답이 없어 이름이 바뀌지 않았을 수 있습니다. 다시 시도하세요.",
+    "person_unnamed": "아직 이름을 붙이지 않은 사람",
+    "person_unnamed_title": "아직 이름을 붙이지 않은 사람",
+    "device_yours_named": "내 {device}",
+    "device_yours": "내 기기",
+    "device_of": "{who}님의 기기",
+    "contacts_pending_title_unnamed": "이 사람의 키를 기다리는 중",
+    "contacts_add_pending_unnamed": "이 사람은 아직 연락처가 아닙니다: 상대방의 키가 아직 이 기기에 도착하지 않았습니다. 코드는 보관되며 자동으로 다시 요청됩니다; 키가 도착하면 목록에 나타납니다.",
+    "device_unnamed_title": "아직 이름을 붙이지 않은 기기"
   },
   "moderation": {
     "ladder": {

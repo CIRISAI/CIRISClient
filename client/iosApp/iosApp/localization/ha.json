@@ -4963,7 +4963,15 @@
     "own_id_rename_not": "Duk wanda ba ku raba wata hira da shi ba",
     "own_id_rename_confirm": "Canja suna",
     "own_id_rename_done": "Sunanku yanzu {name} ne.",
-    "own_id_rename_no_answer": "Ba a sami amsa ba, don haka wataƙila sunanku bai canja ba. Sake gwadawa."
+    "own_id_rename_no_answer": "Ba a sami amsa ba, don haka wataƙila sunanku bai canja ba. Sake gwadawa.",
+    "person_unnamed": "wani da ba ku riga kun sa masa suna ba",
+    "person_unnamed_title": "Wani da ba ku riga kun sa masa suna ba",
+    "device_yours_named": "{device} naku",
+    "device_yours": "na'urarku",
+    "device_of": "na'urar {who}",
+    "contacts_pending_title_unnamed": "Ana jiran maɓallin wannan mutumin",
+    "contacts_add_pending_unnamed": "Wannan mutumin ba mai alaƙa ba ne tukuna: maɓallinsu bai isa wannan na'urar ba tukuna. Ana ajiye lambar, kuma ana sake tambaya da kanta; za su bayyana a jerin lokacin da ya isa.",
+    "device_unnamed_title": "Na'urar da ba ku riga kun sa mata suna ba"
   },
   "moderation": {
     "ladder": {

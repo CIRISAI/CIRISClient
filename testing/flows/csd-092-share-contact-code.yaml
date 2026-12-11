@@ -70,7 +70,7 @@ steps:
         wait_ms: 2000
       - click: btn_own_id_rename_cancel
     expect:
-      visible: [own_identity, txt_own_id_name, txt_own_id_short, btn_own_id_copy_name, btn_own_id_copy_short, btn_own_id_copy_long, btn_own_id_copy_urn, btn_own_id_rename]
+      visible: [card_own_identity, txt_own_id_name, txt_own_id_short, btn_own_id_copy_name, btn_own_id_copy_short, btn_own_id_copy_long, btn_own_id_copy_urn, btn_own_id_rename]
       absent: [input_own_id_name]
       matches: {txt_own_id_name: "^(?!urn:).+$"}
 

@@ -633,6 +633,19 @@ class ContactsViewModel(
         if (trimmed.isEmpty()) return
         val epoch = sessionEpoch
         val url = nodeUrl()
+        // CIRISClient#406: adding a person by federation ID who is ALREADY a contact is that contact, not a
+        // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key.
+        if (trimmed.startsWith("urn:")) {
+            contactForPerson(_allContacts.value, trimmed, null)?.let { existing ->
+                PlatformLogger.i(tag, "[addContact] ${trimmed.take(16)}… is already a contact; no request, no pending row")
+                _addRefusalReasonId.value = null
+                _addError.value = null
+                _addNotKnown.value = false
+                _justAdded.value = existing
+                _addOutcome.value = AddContactOutcome.ALREADY
+                return
+            }
+        }
         viewModelScope.launch {
             _addBusy.value = true
             _addRefusalReasonId.value = null
@@ -642,7 +655,13 @@ class ContactsViewModel(
             try {
                 val added = api.addContact(url, trimmed)
                 if (epoch != sessionEpoch) return@launch
-                if (added.pending) {
+                // A not-yet that names a person this list already holds is that contact (#406).
+                val existing = if (added.pending) contactForPerson(_allContacts.value, added.keyId, added.fedId) else null
+                if (existing != null) {
+                    PlatformLogger.i(tag, "[addContact] the node's not-yet names a listed contact; shown as that contact")
+                    _justAdded.value = existing
+                    _addOutcome.value = AddContactOutcome.ALREADY
+                } else if (added.pending) {
                     recordPending(trimmed, added)
                     _addOutcome.value = AddContactOutcome.PENDING
                     startPendingLoop(trimmed, immediate = false)
@@ -760,10 +779,7 @@ class ContactsViewModel(
 
     /** Drop every pending entry whose key the list now holds: the node completed it. */
     private fun settlePendingAgainst(listed: List<Contact>) {
-        val keys = listed.map { it.keyId }.toSet()
-        val done = _allPending.value.filter { p ->
-            (p.keyId.isNotBlank() && p.keyId in keys) || (p.fedId != null && p.fedId in keys)
-        }
+        val done = _allPending.value.filter { p -> contactForPerson(listed, p.keyId, p.fedId) != null }
         done.forEach {
             PlatformLogger.i(tag, "[pending] ${it.code.take(16)}… is in the list now — completed by the node; row dropped")
             removePending(it.code)
@@ -1062,6 +1078,7 @@ class ContactsViewModel(
     }
 
     private fun publishContactCode(code: ContactCodeResponse) {
+        code.availableNodes.forEach { n -> ai.ciris.mobile.shared.ceg.DeviceNames.learn(n.nodeKeyId, n.label) }
         val offered = code.availableNodes.map { it.nodeKeyId }
         _contactCodeTicked.value = if (!tickedSeeded && offered.isNotEmpty()) {
             tickedSeeded = true
@@ -1314,6 +1331,17 @@ sealed interface ContactRemoval {
  * answer may still have been recorded, so the caller says "not known" and re-reads.
  */
 fun NodeRefusal.isNoAnswer(): Boolean = reasonId == null && (statusCode == 0 || statusCode >= 500)
+
+/**
+ * The listed contact that IS the person [keyId] / [fedId] name, matched on the person key whichever member
+ * carries it (`key_id`, `fed_id` or `identity`: a 0.6.7 row may list the node under `key_id` and the person
+ * under `fed_id`). Null when neither is given or nobody matches (CIRISClient#406).
+ */
+fun contactForPerson(listed: List<Contact>, keyId: String?, fedId: String?): Contact? {
+    val ids = listOfNotNull(keyId, fedId).filter { it.isNotBlank() }.toSet()
+    if (ids.isEmpty()) return null
+    return listed.firstOrNull { c -> listOfNotNull(c.keyId, c.fedId, c.identity).any { it in ids } }
+}
 
 /**
  * The one reading of a removal response: `complete`, or it is not removed.
