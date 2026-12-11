@@ -78,7 +78,9 @@ def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGIN
             if p.is_dir():
                 if p.name == package:
                     out.append(f"{p.relative_to(root)}/ is a copy of the engine package")
-                elif p.name not in SKIP_DIRS and not p.is_symlink():
+                # A dot-directory is never this repository's source: CI checks other repositories out into
+                # `.emitters/` (CIRISServer, whose own harness/native/mesh.py is not a copy of this engine).
+                elif p.name not in SKIP_DIRS and not p.name.startswith(".") and not p.is_symlink():
                     stack.append(p)
             elif p.suffix == ".py" and p.stem in engine and not (p.parent == shims and p.stem in keep):
                 out.append(f"{p.relative_to(root)} is named after the engine module {p.stem}")
