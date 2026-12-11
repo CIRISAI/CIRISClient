@@ -615,6 +615,8 @@ fun CIRISApp(
     // NODE VENDOR DRIFT #25 (restored after the 2.9.28 re-vendor dropped it):
     // setup just completed and the node restarted — drives the login banner.
     var justCompletedSetup by remember { mutableStateOf(false) }
+    // CIRISClient#408: why Login shows after a setup that ended with no owner session here (a bundle key).
+    var setupNoticeKey by remember { mutableStateOf<String?>(null) }
 
     // Login state
     var isLoginLoading by remember { mutableStateOf(false) }
@@ -3140,6 +3142,7 @@ fun CIRISApp(
                     // (probed above from the node's /v1/auth/oauth/providers).
                     googleOAuthAvailable = googleOAuthAvailable,
                     justCompletedSetup = justCompletedSetup,
+                    setupNoticeKey = setupNoticeKey,
                     // FEDERATION-ID-FIRST ENTRY (CIRISAgent#887).
                     //
                     // The probe's result drives ONE offer: create an identity
@@ -3272,6 +3275,12 @@ fun CIRISApp(
                     },
                     onSetupComplete = { session ->
                         platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
+                        // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
+                        // session for it. Login says why in one sentence (the outcome's own), never
+                        // "sign in with the same credentials": none were typed here.
+                        setupNoticeKey = ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice(
+                            setupViewModel.state.value.apply, session,
+                        )
                         // THE HAND-OFF MOMENT (CIRISClient#43). A run-without-AI
                         // setup replaces the AGENT process with the node: :8080
                         // goes away and :4243 starts serving. The CLIENT is not

@@ -528,6 +528,18 @@ minutes, with the line working. The model has no timer: it has the refusal when 
   the request is normally sent; here the join is one write with one outcome (it sends the request only
   if none is live, then waits for the seat), and its owner session is the `session` item. A request
   first sent here draws no match code (CSD-093 gap `no-code-when-sent-at-apply`).
+* **The joined session is kept only if it opens the owner's surface (CIRISClient#408).** The order is
+  the node's (`src/add_device.rs`): the join seats this device, makes the node the person's
+  (`node_owner: bound`), and only then reports `session: waiting`; the app that asked collects it once
+  with the start's `session_pickup` (`POST /v1/setup/add-device/session`, within 15 minutes). Before
+  the `session` item is done, Apply asks the route that answered 401 on Eric's laptop,
+  `GET /v1/self/contact-code?nodes=none` ("Your devices are the owner's own surface"): it asks again
+  while the node refuses (2 s doubling, at most a minute), and a session it still refuses is not handed
+  to the app. The item is then `failed` with "This device joined your CIRIS ID. Sign in here with your
+  key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
+  the same credentials" (`banner_setup_complete_relogin`, `joinedWithoutSessionNotice`). No answer keeps
+  the session (the launch check reads it). Tests: `SetupWizardTest.aJoinedSessionTheOwnersSurfaceRefuses…`,
+  `aJoinedSessionTheNodeAcceptsAfterAMomentIsKept`, `onlyAJoinWithoutASessionPutsASentenceOnLogin`.
 * Under 18 the agent's setup is still sent and answers that it needs a steward
   (`completion.kind = needs_steward`); nothing else is sent.
 
@@ -570,7 +582,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the claim PIN | the node's 0600 `claim_pin` file, never a route or a log (CIRISClient#184) | CIRISServer | read from the file only (`ClaimPinFile`) |
 | claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
-| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}` | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
+| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |

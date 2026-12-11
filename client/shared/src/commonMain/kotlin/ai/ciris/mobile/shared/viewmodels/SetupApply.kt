@@ -108,6 +108,19 @@ enum class ApplyPhase {
 /** How the owner's session was obtained. */
 enum class SessionSource { CLAIM, PASSWORD, PROVIDER, ADD_DEVICE }
 
+/**
+ * The one sentence Login shows after a setup that JOINED this device to an existing CIRIS ID and handed the app
+ * no owner session (CIRISClient#408): the owner-session item's own line, else "sign in here with your key".
+ * Null on every other path, and when a session was handed over.
+ */
+fun joinedWithoutSessionNotice(apply: ApplyState, session: OwnerSession?): String? {
+    if (session != null || ApplyItem.JOIN !in apply.items) return null
+    if (apply.outcome(ApplyItem.JOIN) !is ItemOutcome.Done) return null
+    return (apply.outcome(ApplyItem.OWNER_SESSION) as? ItemOutcome.Failed)?.reasonId
+        ?.takeIf { it.startsWith("mobile.add_device_") }
+        ?: SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY
+}
+
 /** The owner's session, handed to the app at the end. The token is never printed. */
 class OwnerSession(val accessToken: String, val role: String?, val source: SessionSource) {
     override fun toString(): String = "OwnerSession(role=$role, source=$source)"
@@ -779,9 +792,19 @@ class SetupApplyRunner(
         val ad = flow.state
         val o = when (val r = flow.collectSession()) {
             is AddDeviceFlow.Collect.Collected -> {
-                host.updateApply { it.copy(role = r.grant.role, session = OwnerSession(r.grant.accessToken, r.grant.role, SessionSource.ADD_DEVICE)) }
                 node.useSession(r.grant.accessToken)
-                ItemOutcome.Done(SessionSource.ADD_DEVICE.name.lowercase())
+                // CIRISClient#408: a session is handed to the app only once it opens the owner's own surface here.
+                // The node may need a moment after the seat for the person's ownership of this node to stand; a
+                // session it still refuses after that is NOT kept, so the app goes to sign-in with one sentence
+                // instead of landing on screens that answer 401.
+                if (ownerSurfaceAfterJoin() == OwnerSurface.REFUSED) {
+                    PlatformLogger.w(TAG, "[ORDER] add_device_session collected but the owner's surface refuses it: not kept, sign in")
+                    host.updateApply { it.copy(session = null) }
+                    ItemOutcome.Failed(ADD_DEVICE_SIGN_IN_WITH_KEY, retryable = false)
+                } else {
+                    host.updateApply { it.copy(role = r.grant.role, session = OwnerSession(r.grant.accessToken, r.grant.role, SessionSource.ADD_DEVICE)) }
+                    ItemOutcome.Done(SessionSource.ADD_DEVICE.name.lowercase())
+                }
             }
             is AddDeviceFlow.Collect.Refused -> ItemOutcome.Refused(r.reasonId, r.status, retryable = false)
             is AddDeviceFlow.Collect.Failed -> ItemOutcome.Failed(retryable = false)
@@ -793,6 +816,25 @@ class SetupApplyRunner(
         }
         if (present(ApplyItem.OWNER_SESSION)) set(ApplyItem.OWNER_SESSION, o)
         host.keepOnDevice(ad.ownerKeyId)
+    }
+
+    /**
+     * Ask the owner's own surface whether the joined session opens it, again while it refuses: 2 s doubling to
+     * 30 s, for at most a minute (the same cadence as the owner's standing). The answer the node gave last is
+     * the verdict; no answer is [OwnerSurface.UNKNOWN], which keeps the session (the launch check reads it).
+     */
+    private suspend fun ownerSurfaceAfterJoin(): OwnerSurface {
+        var waited = 0L
+        var gap = ownerStandingAskMs
+        val window = ownerStandingWindowMs.coerceAtMost(JOIN_OWNER_WINDOW_MS)
+        while (true) {
+            val answer = try { node.ownerSurfaceOpens() } catch (e: CancellationException) { throw e } catch (e: Exception) { OwnerSurface.UNKNOWN }
+            PlatformLogger.i(TAG, "[ORDER] add_device owner surface after join: $answer (waited ${waited}ms)")
+            if (answer != OwnerSurface.REFUSED || waited >= window) return answer
+            delay(gap)
+            waited += gap
+            gap = (gap * 2).coerceAtMost(ownerStandingMaxAskMs)
+        }
     }
 
     // ── The agent ──────────────────────────────────────────────────────────────────────────────
@@ -948,6 +990,8 @@ class SetupApplyRunner(
         const val TRACES_NO_AGENT = "traces.no_agent_on_this_build"
         const val JOIN_NO_CONTACT = "add_device.no_contact"
         const val JOIN_WAITING = "waiting_for_other_device"
+        /** The longest the joined session is asked about before it is judged (CIRISClient#408). */
+        const val JOIN_OWNER_WINDOW_MS = 60_000L
         const val COMPLETE_WAITING = "owner_standing"
         const val COMPLETE_NOT_KNOWN = "setup.complete_not_known"
         const val COMPLETE_READ_BACK = "setup.complete_read_back"

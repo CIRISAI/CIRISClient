@@ -205,6 +205,11 @@ destinations:
       - {read: GET /v1/setup/add-device, pick: state, is: seated, says: "the join seated"}
       - {read: GET /v1/setup/add-device, pick: node_owner, in: [bound, already_owned], says: "this device's node is the person's"}
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
+      # CIRISClient#408: the joined session opens the owner's own surface on THIS device (the route that answered 401
+      # on Eric's laptop). Read with the owner's session; on this path the run types no password, so a run that took
+      # no session reports it unreadable, and Apply itself asks the same route before it keeps the session (CSD-147).
+      - {read: "GET /v1/self/contact-code?nodes=none", auth: owner, pick: code, is_not: null, when: "session_result = done",
+         says: "this device's owner session opens the owner's surface (no 401 after the join)"}
     unreadable:
       - "that the session pickup signed this device in: the node keeps no read of a collected session but `session` on the progress"
   minor_waiting:
