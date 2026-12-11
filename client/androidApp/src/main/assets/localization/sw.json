@@ -4942,7 +4942,8 @@
     "data_erase_fact_erased": "Kila athari iliyowasilishwa chini ya {hash} kwenye kifaa hiki, na miito ya modeli iliyomo ndani yake. Matokeo ya utambuzi hupoteza kiungo.",
     "trust_root_eval_error": "Haikuweza kutathminiwa: {error}",
     "files_custody_footnote_remove": "Chaguo la kuondoa nakala litakapopatikana, halitafuta kamwe nakala ya mwisho iliyobaki ya faili ambayo hujaiondoa.",
-    "contacts_reach_sent": "Imetumwa: inasubiri jibu lao"
+    "contacts_reach_sent": "Imetumwa: inasubiri jibu lao",
+    "contacts_code_newer": "Msimbo huu unatoka kwa toleo jipya zaidi la CIRIS. Sasisha CIRIS ili uongeze anwani hii."
   },
   "moderation": {
     "ladder": {

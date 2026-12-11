@@ -4942,7 +4942,8 @@
     "setup_agent_adapters_detail": "Mỗi mục cho phép trợ lý làm thêm việc. Bạn có thể thay đổi sau trong Cài đặt.",
     "setup_apply_agent_plain": "Khởi động tác nhân của bạn",
     "setup_apply_anchor": "Phê duyệt mẫu cho tác nhân của bạn",
-    "setup_apply_not_served": "Thiết bị này chưa hỗ trợ việc này."
+    "setup_apply_not_served": "Thiết bị này chưa hỗ trợ việc này.",
+    "contacts_code_newer": "Mã này đến từ một phiên bản CIRIS mới hơn. Hãy cập nhật CIRIS để thêm liên hệ này."
   },
   "moderation": {
     "ladder": {

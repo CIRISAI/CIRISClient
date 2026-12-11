@@ -4942,7 +4942,8 @@
     "constitutional_family_not_on_node": "नोंदवलेले नाही",
     "constitutional_family_unknown": "अज्ञात",
     "constitutional_family_desc_threshold": "एक {m}-पैकी-{n} मानवी किल-स्विच कुटुंब: प्रत्येक धारक एक प्राथमिक जागा आणि एक कोल्ड राखीव बाळगतो. FIPS YubiKey + ML-DSA हार्डवेअर कस्टडी.",
-    "constitutional_holders_count": "{n} नोंदणीकृत करार धारक ({m}-पैकी-{n} मर्यादा)"
+    "constitutional_holders_count": "{n} नोंदणीकृत करार धारक ({m}-पैकी-{n} मर्यादा)",
+    "contacts_code_newer": "हा कोड CIRIS च्या नवीन आवृत्तीचा आहे. हा संपर्क जोडण्यासाठी CIRIS अपडेट करा."
   },
   "moderation": {
     "ladder": {

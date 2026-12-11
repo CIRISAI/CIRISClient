@@ -288,6 +288,30 @@ class ContactCodeViewModelTest {
         assertNull(vm.addOutcome.value)
     }
 
+    /** A whole V4 user code whose payload names version [version] (CIRISVerify `edition2::fedcode`). */
+    private fun v4Code(version: Int): String {
+        val payload = byteArrayOf(version.toByte(), 1) + ByteArray(32) { it.toByte() } + byteArrayOf(0)
+        val crc = ai.ciris.mobile.shared.platform.util.ContactCodeFormat.crc16(payload)
+        return "CIRIS-V4-" + ai.ciris.mobile.shared.platform.util.ContactCodeFormat
+            .base32Encode(payload + byteArrayOf((crc shr 8).toByte(), crc.toByte())).chunked(4).joinToString("-")
+    }
+
+    @Test
+    fun aWholeCodeFromANewerCirisSaysUpdateNotDidntComeThroughWhole() {
+        // CIRISClient#409: today's node refuses a newer format as malformed_code.
+        val vm = vm(FakeContacts(addError = NodeRefusal.fromBody(400, """{"error":"That code didn't come through whole.","reason_id":"contacts.malformed_code","detail":"fedcode_version"}""")))
+        vm.addContact(v4Code(5))
+        assertEquals("mobile.contacts_code_newer", vm.addRefusalReasonId.value)
+        assertNull(vm.justAdded.value)
+    }
+
+    @Test
+    fun aTruncatedCodeKeepsTheNodesDidntComeThroughWholeLine() {
+        val vm = vm(FakeContacts(addError = NodeRefusal.fromBody(400, """{"error":"That code didn't come through whole.","reason_id":"contacts.malformed_code","detail":"fedcode_crc"}""")))
+        vm.addContact(v4Code(5).dropLast(7))
+        assertEquals("contacts.malformed_code", vm.addRefusalReasonId.value)
+    }
+
     @Test
     fun addingTheSamePersonAgainIsAlreadyAddedNotAnError() {
         val api = FakeContacts(freshlyEmitted = false)

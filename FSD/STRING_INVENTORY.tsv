@@ -740,7 +740,7 @@ contacts.delegate_may_not_answer	server	server	-	-	-	-	-
 contacts.delegation_denied	server	server	-	-	37	differs:21	-
 contacts.key_pull_unavailable	unclaimed	-	-	-	-	-	-
 contacts.malformed_body	server	server	-	-	38	same	-
-contacts.malformed_code	server	server	-	-	-	-	-
+contacts.malformed_code	server	client,server	literal	-	-	-	-
 contacts.no_contact_record	server	server	-	-	-	-	-
 contacts.not_a_contact	unclaimed	-	-	-	-	-	-
 contacts.not_reachable_without_code	unclaimed	-	-	-	-	-	-
@@ -749,7 +749,7 @@ contacts.request_not_found	server	server	-	-	-	-	-
 contacts.request_not_ignored	server	server	-	-	-	-	-
 contacts.self_contact	server	server	-	-	-	-	-
 contacts.store_unavailable	server	server	-	-	-	-	-
-contacts.unknown_fed_id	server	server	-	-	-	-	-
+contacts.unknown_fed_id	server	client,server	literal	-	-	-	-
 contacts.unreachable	unclaimed	-	-	-	-	-	-
 contacts.unresolvable	server	server	-	-	-	-	-
 custody.commons_readable_by_holders	unclaimed	-	-	-	-	-	-
@@ -2432,6 +2432,7 @@ mobile.contacts_chat_not_covered	client	client	literal	-	-	-	-
 mobile.contacts_chat_not_started	client	client	literal	-	-	-	-
 mobile.contacts_chat_started	client	client	literal	-	-	-	-
 mobile.contacts_choose	client	client	literal	-	-	-	-
+mobile.contacts_code_newer	client	client	literal	-	-	-	-
 mobile.contacts_empty_body	client	client	literal	-	-	-	-
 mobile.contacts_empty_title	client	client	literal	-	-	-	-
 mobile.contacts_first_seen	client	client	literal	-	-	-	-

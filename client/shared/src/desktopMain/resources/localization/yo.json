@@ -4942,7 +4942,8 @@
     "moderation_note_flagged": "Olùdarí kan fi àmì sí èyí gẹ́gẹ́ bí {flag}.",
     "moderation_note_revealed": "Olùdarí kan fi àmì sí èyí gẹ́gẹ́ bí {flag}. O yàn láti rí i.",
     "moderation_note_cleared": "Wọ́n ti pa àmì olùmójútó kan rẹ́ lórí èyí.",
-    "wa_update_not_allowed": "Olùṣàkóso tàbí ALÁṢẸ ỌLỌ́GBỌ́N nìkan ló lè pinnu lórí àbá tí ó ń dúró. Àkàǹtì yìí kò lè ṣe bẹ́ẹ̀."
+    "wa_update_not_allowed": "Olùṣàkóso tàbí ALÁṢẸ ỌLỌ́GBỌ́N nìkan ló lè pinnu lórí àbá tí ó ń dúró. Àkàǹtì yìí kò lè ṣe bẹ́ẹ̀.",
+    "contacts_code_newer": "Kóòdù yìí wá láti ẹ̀yà CIRIS tó túbọ̀ tuntun. Ṣe àtúnṣe CIRIS kí o lè fi olùbásọ̀rọ̀ yìí kún un."
   },
   "moderation": {
     "ladder": {

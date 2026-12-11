@@ -200,6 +200,35 @@ steps:
       visible: [contacts_add_refusal]
       absent: [contacts_add_already]
 
+  - step_id: a_code_from_a_newer_ciris_says_update
+    title: A code in a format newer than this CIRIS says to update, not that it came through broken
+    description: >-
+      CIRISClient#409. A `CIRIS-V5-` prefix is a format this client does not
+      read; the node answers 404 `contacts.unknown_fed_id` (not a V4 code),
+      and the card says "This code is from a newer version of CIRIS. Update
+      CIRIS to add this contact." (`mobile.contacts_code_newer`), because a
+      person told the code "didn't come through whole" pastes it again forever.
+    do:
+      - input: {input_contacts_add_key: "CIRIS-V5-AAAA-BBBB-CCCC-DDDD"}
+      - click: btn_contacts_add_submit
+    expect:
+      visible: [contacts_add_refusal]
+      absent: [contacts_add_already]
+      text: {contacts_add_refusal: "newer version of CIRIS"}
+
+  - step_id: a_truncated_code_keeps_its_line
+    title: A V4 code whose checksum fails still says it did not come through whole
+    description: >-
+      CIRISClient#409, the other half: the CRC-16 over the payload fails, so
+      the code was cut or changed on the way, and the node's
+      `contacts.malformed_code` line stands.
+    do:
+      - input: {input_contacts_add_key: "CIRIS-V4-AAAA-BBBB-CCCC-DDDD"}
+      - click: btn_contacts_add_submit
+    expect:
+      visible: [contacts_add_refusal]
+      text: {contacts_add_refusal: "come through whole"}
+
   - step_id: the_code_card_is_reachable_from_the_header
     title: Share my contact code opens from the People header
     description: >-

@@ -4942,7 +4942,8 @@
     "install_agent": "エージェント",
     "install_node": "ノード",
     "install_app": "アプリ",
-    "install_python": "Python"
+    "install_python": "Python",
+    "contacts_code_newer": "このコードは新しいバージョンの CIRIS のものです。この連絡先を追加するには CIRIS を更新してください。"
   },
   "moderation": {
     "ladder": {

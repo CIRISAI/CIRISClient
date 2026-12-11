@@ -4942,7 +4942,8 @@
     "setup_apply_not_served": "此设备尚不支持此操作。",
     "setup_apply_skipped_minor": "未发送：需先有成年人同意。",
     "setup_private_summary_shaping": "活动状态：{choice}",
-    "setup_apply_title_partial": "即将完成"
+    "setup_apply_title_partial": "即将完成",
+    "contacts_code_newer": "此代码来自较新版本的 CIRIS。请更新 CIRIS 以添加此联系人。"
   },
   "moderation": {
     "ladder": {

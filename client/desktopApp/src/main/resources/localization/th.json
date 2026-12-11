@@ -4942,7 +4942,8 @@
     "setup_apply_not_served": "อุปกรณ์นี้ยังไม่รองรับสิ่งนี้",
     "setup_apply_skipped_minor": "ยังไม่ได้ส่ง: ผู้ใหญ่ต้องตอบตกลงก่อน",
     "setup_private_summary_shaping": "กิจกรรม: {choice}",
-    "setup_apply_title_partial": "เกือบเสร็จแล้ว"
+    "setup_apply_title_partial": "เกือบเสร็จแล้ว",
+    "contacts_code_newer": "โค้ดนี้มาจาก CIRIS เวอร์ชันที่ใหม่กว่า อัปเดต CIRIS เพื่อเพิ่มผู้ติดต่อนี้"
   },
   "moderation": {
     "ladder": {

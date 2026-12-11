@@ -4942,7 +4942,8 @@
     "setup_apply_not_served": "یہ آلہ ابھی یہ قبول نہیں کرتا۔",
     "setup_apply_skipped_minor": "نہیں بھیجا گیا: پہلے کسی بالغ کو ہاں کہنا ضروری ہے۔",
     "setup_private_summary_shaping": "سرگرمی: {choice}",
-    "setup_apply_title_partial": "تقریباً مکمل"
+    "setup_apply_title_partial": "تقریباً مکمل",
+    "contacts_code_newer": "یہ کوڈ CIRIS کے نئے ورژن کا ہے۔ اس رابطے کو شامل کرنے کے لیے CIRIS اپ ڈیٹ کریں۔"
   },
   "moderation": {
     "ladder": {

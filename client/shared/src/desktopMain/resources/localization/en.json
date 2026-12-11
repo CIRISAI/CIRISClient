@@ -5084,7 +5084,8 @@
     "setup_apply_not_served": "This device doesn't take this yet.",
     "setup_apply_skipped_minor": "Not sent: an adult needs to say yes first.",
     "setup_private_summary_shaping": "Activity: {choice}",
-    "setup_apply_title_partial": "Nearly there"
+    "setup_apply_title_partial": "Nearly there",
+    "contacts_code_newer": "This code is from a newer version of CIRIS. Update CIRIS to add this contact."
   },
   "moderation": {
     "ladder": {

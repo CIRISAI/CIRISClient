@@ -4942,7 +4942,8 @@
     "call_rung_notified": "{who} adlı kişiye haber verildi.",
     "call_reach_in_call": "{who} şu anda bu aramada.",
     "call_reach_now": "{who}'ya şimdi ulaşılabilir.",
-    "install_app_mismatch": "Bu uygulamanın sürümü {running}, ancak bu kurulumdaki uygulama {installed} sürümünde. Bu bilgisayardaki başka bir CIRIS kopyası bu uygulamayı başlatıyor olabilir."
+    "install_app_mismatch": "Bu uygulamanın sürümü {running}, ancak bu kurulumdaki uygulama {installed} sürümünde. Bu bilgisayardaki başka bir CIRIS kopyası bu uygulamayı başlatıyor olabilir.",
+    "contacts_code_newer": "Bu kod CIRIS'in daha yeni bir sürümünden. Bu kişiyi eklemek için CIRIS'i güncelleyin."
   },
   "moderation": {
     "ladder": {

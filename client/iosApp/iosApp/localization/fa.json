@@ -4942,7 +4942,8 @@
     "wa_identity_receipt_request": "درخواست رسید",
     "wa_identity_receipt_response": "رسید پاسخ شما",
     "wa_identity_profile_unanchored": "هویت این عامل هنوز به قالبش لنگر نینداخته است. ابتدا پیوند پایهٔ آن را تأیید کنید.",
-    "contacts_key_undecided": "هنوز درباره کلید تصمیمی گرفته نشده"
+    "contacts_key_undecided": "هنوز درباره کلید تصمیمی گرفته نشده",
+    "contacts_code_newer": "این کد از نسخهٔ جدیدتری از CIRIS است. برای افزودن این مخاطب، CIRIS را به‌روزرسانی کنید."
   },
   "moderation": {
     "ladder": {

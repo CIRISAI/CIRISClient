@@ -4942,7 +4942,8 @@
     "data_erase_reaches": "ဤ device ပေါ်ရှိ ထို အေးဂျင့် id အောက်တွင် ထည့်သွင်းထားသော ခြေရာတိုင်းနှင့် ၎င်းတို့အတွင်းရှိ model ခေါ်ဆိုမှုများ။ ၎င်းတို့မှ ပြုလုပ်ခဲ့သော ရှာဖွေတွေ့ရှိချက်များသည် ၎င်းတို့၏ နံပါတ်များကို ထိန်းသိမ်းထားပြီး အေးဂျင့်နှင့် ချိတ်ဆက်မှု ပျောက်ဆုံးသွားပါမည်။",
     "data_receipts_algorithm": "အယ်လ်ဂိုရီသမ်",
     "manage_consent_open_data": "ဒေတာ ဖွင့်ပါ",
-    "child_safety_mode_enforce_short": "အကောင်အထည်ဖော်"
+    "child_safety_mode_enforce_short": "အကောင်အထည်ဖော်",
+    "contacts_code_newer": "ဤ code သည် CIRIS ဗားရှင်းအသစ်မှ ဖြစ်သည်။ ဤ contact ကို ထည့်ရန် CIRIS ကို အပ်ဒိတ်လုပ်ပါ။"
   },
   "moderation": {
     "ladder": {

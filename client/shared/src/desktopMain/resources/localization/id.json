@@ -4942,7 +4942,8 @@
     "call_rung_busy": "{who} sedang dalam panggilan lain.",
     "call_rung_declined": "{who} menolak.",
     "call_rung_unreachable": "{who} tidak dapat dihubungi saat ini.",
-    "call_rung_refused": "Perangkat {who} tidak dapat menerima panggilan ini. Perangkat itu mungkin belum memiliki ruang ini."
+    "call_rung_refused": "Perangkat {who} tidak dapat menerima panggilan ini. Perangkat itu mungkin belum memiliki ruang ini.",
+    "contacts_code_newer": "Kode ini berasal dari versi CIRIS yang lebih baru. Perbarui CIRIS untuk menambahkan kontak ini."
   },
   "moderation": {
     "ladder": {

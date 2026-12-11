@@ -4942,7 +4942,8 @@
     "community_moderation_pick_none": "Sie sind in keiner Community mit mehr als zwei Personen.",
     "community_moderation_pick_unreadable": "Ihre Communities konnten nicht gelesen werden. Geben Sie stattdessen oben den Community-Schlüssel ein.",
     "adapter_remove_what": "Ihr Agent handelt ab sofort nicht mehr über {name}, und was es dem Agenten gegeben hat, geht mit. Wenn es so gespeichert war, dass es mit dem Agenten startet, kann es beim nächsten Neustart zurückkommen; diese Karte liest das nicht.",
-    "manage_consent_open_data": "Daten öffnen"
+    "manage_consent_open_data": "Daten öffnen",
+    "contacts_code_newer": "Dieser Code stammt aus einer neueren Version von CIRIS. Aktualisieren Sie CIRIS, um diesen Kontakt hinzuzufügen."
   },
   "moderation": {
     "ladder": {

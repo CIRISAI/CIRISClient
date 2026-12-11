@@ -724,7 +724,11 @@ private fun AddContactCard(
             StateBlock(
                 ListState.Error(
                     title = refusalReasonId?.let { localizedString(it) } ?: refusalDetail.orEmpty(),
-                    detail = refusalDetail?.takeIf { it.isNotBlank() && refusalReasonId != null },
+                    // "From a newer CIRIS" is the whole answer: the node's token behind it would only confuse.
+                    detail = refusalDetail?.takeIf {
+                        it.isNotBlank() && refusalReasonId != null &&
+                            refusalReasonId != ai.ciris.mobile.shared.platform.util.ContactCodeFormat.NEWER_LINE
+                    },
                 ),
                 tag = PeopleTags.ADD_REFUSAL,
                 inline = true,

@@ -4942,7 +4942,8 @@
     "add_device_cancelling": "Annulation…",
     "add_device_cancel_failed": "La demande n'a pas pu être annulée.",
     "add_device_cancelled": "Demande annulée. Votre autre appareil a été prévenu de l'abandonner.",
-    "call_alert_ring": "Les faire sonner"
+    "call_alert_ring": "Les faire sonner",
+    "contacts_code_newer": "Ce code provient d'une version plus récente de CIRIS. Mettez CIRIS à jour pour ajouter ce contact."
   },
   "moderation": {
     "ladder": {

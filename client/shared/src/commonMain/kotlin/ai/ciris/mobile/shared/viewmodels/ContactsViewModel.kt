@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.api.ClientContactsApi
 import ai.ciris.mobile.shared.api.ConsentWithdrawApi
 import ai.ciris.mobile.shared.api.ContactsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.platform.util.ContactCodeFormat
 import ai.ciris.mobile.shared.api.isRouteMissing
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
 import ai.ciris.mobile.shared.models.federation.ContactListResponse
@@ -655,7 +656,11 @@ class ContactsViewModel(
                     refreshContacts()
                     return@launch
                 }
-                _addRefusalReasonId.value = e.reasonId
+                // A whole code in a newer format is refused by today's node as
+                // "didn't come through whole" (CIRISClient#409); said as what it is.
+                _addRefusalReasonId.value =
+                    if (ContactCodeFormat.refusalMeansNewer(e.reasonId, ContactCodeFormat.tokenOf(e.body), trimmed)) ContactCodeFormat.NEWER_LINE
+                    else e.reasonId
                 _addError.value = e.detail
                 PlatformLogger.w(
                     tag,

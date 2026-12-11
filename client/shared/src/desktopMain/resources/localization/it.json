@@ -4942,7 +4942,8 @@
     "call_reach_not_now": "Al momento non è possibile raggiungere {who}.",
     "call_reach_not_now_heard_just_now": "Al momento non è possibile raggiungere {who}. L'ultimo contatto risale a pochi istanti fa.",
     "setup_review_traces_scored": "Sì, e valutate",
-    "setup_apply_not_served": "Questo dispositivo non lo supporta ancora."
+    "setup_apply_not_served": "Questo dispositivo non lo supporta ancora.",
+    "contacts_code_newer": "Questo codice proviene da una versione più recente di CIRIS. Aggiorna CIRIS per aggiungere questo contatto."
   },
   "moderation": {
     "ladder": {

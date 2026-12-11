@@ -4942,7 +4942,8 @@
     "data_erase_reaches_label": "Tana kaiwa",
     "data_erase_reaches": "Duk sawun da aka shigar a ƙarƙashin wannan id na wakili a wannan na'urar, da kiran samfuri a cikinsu. Ganowar da aka yi daga gare su suna riƙe da lambobinsu kuma su rasa alaƙa da wakilin.",
     "data_erase_not_reached_label": "Ba ta kaiwa",
-    "data_erase_not_reached": "Hira, rubutu, fayiloli, bayanan yarda, duk wani abu a cikin rufaffiyar ambulaf mai sa hannu, da kowane kwafi da aka riga aka aika zuwa wata na'ura ko zuwa CIRISLens. Babu wani abu da wannan na'urar ke ɗauka a yau da za a iya sharewa."
+    "data_erase_not_reached": "Hira, rubutu, fayiloli, bayanan yarda, duk wani abu a cikin rufaffiyar ambulaf mai sa hannu, da kowane kwafi da aka riga aka aika zuwa wata na'ura ko zuwa CIRISLens. Babu wani abu da wannan na'urar ke ɗauka a yau da za a iya sharewa.",
+    "contacts_code_newer": "Wannan lambar ta fito ne daga sabon sigar CIRIS. Sabunta CIRIS don ƙara wannan lamba."
   },
   "moderation": {
     "ladder": {

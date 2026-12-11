@@ -4942,7 +4942,8 @@
     "constitutional_holders_refused": "এই নোড অ্যাকর্ড ধারকদের তালিকাভুক্ত করতে রাজি হয়নি। এটি এমন প্রতিবেদন নয় যে কোনো ধারক নেই।",
     "constitutional_holders_not_on_node": "এই নোড তার অ্যাকর্ড ধারকদের তালিকাভুক্ত করে না।",
     "constitutional_reserved_desc": "শুধুমাত্র সার্টিফাইড accord_holder পরিচয়সমূহ accord:* নেমস্পেস অ্যাটেস্টেশন জারি করতে পারে। সাংবিধানিক দাবি জাল করার সমস্ত প্রচেষ্টা নোড যাচাইকরণ দ্বারা ফেইল-ক্লোজড প্রত্যাখ্যাত হয়।",
-    "trust_root_accepted_label": "এই নোড বিশ্বাস করে"
+    "trust_root_accepted_label": "এই নোড বিশ্বাস করে",
+    "contacts_code_newer": "এই কোডটি CIRIS-এর একটি নতুন সংস্করণ থেকে এসেছে। এই পরিচিতি যোগ করতে CIRIS আপডেট করুন।"
   },
   "moderation": {
     "ladder": {
