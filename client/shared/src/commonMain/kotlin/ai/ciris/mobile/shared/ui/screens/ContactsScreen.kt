@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.chatLine
 import ai.ciris.mobile.shared.models.federation.ContactReach
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
@@ -935,7 +936,12 @@ private fun ContactRow(
         }
     }
     val secondary = buildList {
-        add(if (contact.chatStarted) localizedString("mobile.contacts_chat_started") else localizedString("mobile.contacts_chat_not_started"))
+        // What the node said about the conversation this row opens; nothing where it did not say (#372).
+        when (contact.chatLine()) {
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString("mobile.contacts_chat_started"))
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.NONE -> add(localizedString("mobile.contacts_chat_not_started"))
+            null -> Unit
+        }
         if (contact.nodes.size > 1) {
             add(localizedString("mobile.contacts_nodes", "count", contact.nodes.size.toString()))
         }

@@ -732,13 +732,13 @@ class CommunitiesViewModel(
 
         /**
          * The contact whose chat this room is, whatever the room row says about being a pair
-         * (CIRISClient#414). A contact row names its chat (`chat_community_id` with `chat_started`, server
-         * 0.6.7), and a device that follows the room without having opened it is served the room with
+         * (CIRISClient#414). A contact row names its chat (`chat_community_id`, and `chat_started` unless
+         * the node says false; server 0.6.7), and a device that follows the room without having opened it is served the room with
          * `is_pair_room: false` and the founding name "chat", which nobody chose.
          */
         fun chatContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
             pairContact(room, contacts)
-                ?: contacts.firstOrNull { it.chatStarted && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
+                ?: contacts.firstOrNull { it.chatStarted != false && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
 
         /**
          * What a Chats row is titled, or null where the screen says its stated fallback ("Someone you

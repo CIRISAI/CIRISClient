@@ -67,9 +67,14 @@ data class Contact(
      */
     @SerialName("chat_community_id")
     val chatCommunityId: String = "",
-    /** The pair community already exists on this node (the room has been opened). */
+    /**
+     * The pair community already exists on this node (the room has been opened): true or false as the node
+     * said. NULL when the row carries no `chat_started`: a 0.6.6 row has none, and 0.6.7 leaves it out
+     * when it could not read the pair ("unreadable: null, never false", `list_contacts`). Absent was read as
+     * false, so a contact with nine messages both ways said "No messages yet" (CIRISClient#372).
+     */
     @SerialName("chat_started")
-    val chatStarted: Boolean = false,
+    val chatStarted: Boolean? = null,
     /** The devices this contact actually speaks from. Reported, never required. */
     @SerialName("occurrence_key_ids")
     val occurrenceKeyIds: List<String> = emptyList(),
@@ -193,7 +198,7 @@ fun mergeContactsByKey(rows: List<Contact>): List<Contact> {
                 lastSeen = have.lastSeen ?: r.lastSeen,
                 mutual = have.mutual ?: r.mutual,
                 chatCommunityId = have.chatCommunityId.ifBlank { r.chatCommunityId },
-                chatStarted = have.chatStarted || r.chatStarted,
+                chatStarted = if (have.chatStarted == true || r.chatStarted == true) true else have.chatStarted ?: r.chatStarted,
                 occurrenceKeyIds = (have.occurrenceKeyIds + r.occurrenceKeyIds).distinct(),
                 grant = have.grant ?: r.grant,
                 reach = have.reach ?: r.reach,
@@ -402,6 +407,32 @@ data class AddContactResponse(
         /** The not-yet a v3 code answers until the node holds the key body it names. */
         const val AWAITING_KEY_BODY = "contacts.awaiting_key_body"
     }
+}
+
+/**
+ * What the row says about the conversation it opens (CIRISClient#372): open, none yet, or nothing at all
+ * where the node did not say. Never "No messages yet" for a chat this device was not told about.
+ */
+enum class ContactChatLine { OPEN, NONE }
+
+fun Contact.chatLine(): ContactChatLine? = when (chatStarted) {
+    true -> ContactChatLine.OPEN
+    false -> ContactChatLine.NONE
+    null -> null
+}
+
+/**
+ * The contacts with what the ROOMS say about their chats, for the rows whose `chat_started` the node left
+ * out: a two-person room whose `chat_with` is the contact (or whose id is the contact's
+ * `chat_community_id`) is that contact's open conversation. A contact with no such room stays unsaid:
+ * the rooms list is the rooms this person is active in, not proof that none was ever opened.
+ */
+fun List<Contact>.withChatsFrom(rooms: List<CommunityRoom>): List<Contact> = map { c ->
+    if (c.chatStarted != null) return@map c
+    val room = rooms.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
+        ?: rooms.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.communityId == c.chatCommunityId }
+        ?: return@map c
+    c.copy(chatStarted = true, chatCommunityId = c.chatCommunityId.ifBlank { room.communityId })
 }
 
 /**

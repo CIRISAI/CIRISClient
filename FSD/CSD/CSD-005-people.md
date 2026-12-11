@@ -707,6 +707,18 @@ contact is not a trust edge, and "trust" on a person's row means a row in their 
 there and the chip is not: an absent stance is never drawn as "Key not decided"
 (CIRISClient#372).
 
+A row's second line says what the node said about the conversation the row opens, and
+nothing where it did not (CIRISClient#372: "No messages yet" beside a chat with nine
+messages both ways). `chat_started: true` is "Conversation open" and `false` is "No
+messages yet". A row with no `chat_started` (a 0.6.6 row has none; 0.6.7 leaves it out
+when it could not read the pair, `list_contacts`: "unreadable: null, never false") is
+not read as false: the rooms are asked once (`GET /v1/communities`), a two-person room
+whose `chat_with` is the contact is that contact's open conversation, and a contact
+with no such room has no line about a chat at all (`Contact.chatLine`,
+`withChatsFrom`). The last message and its time are on no row the node serves, on the
+contact or on the room: **0.6: pending (CIRISServer)**, and the row does not invent
+them.
+
 ```yaml
 expect:
   visible: ["contacts_row_<keyId>", "btn_receipt_<keyId>"]
@@ -844,6 +856,10 @@ commit that closes it.
 4. **One row per node on 0.6.** `GET /v1/contacts` answers one row per node a code named,
    with the person's `identity` as `key_id` on each. Does the server mean one row per
    person (grouped), or is the client to group? Who decides: CIRISServer.
+10. **The last message and its time on a People row** (CIRISClient#372). `GET /v1/contacts`
+   and `GET /v1/communities` carry neither. Does the contact row gain `last_message_at`
+   (and a preview), or is the client to read each chat? Who decides: CIRISServer. Until
+   then the row says only whether the conversation is open.
 7. **Whether this device can scan is a context fact with no context key.** The scan
    control is drawn only where the device has a camera; a desktop draws one sentence
    that says to paste instead. CSD/5's registry has three context keys (`circle`,
