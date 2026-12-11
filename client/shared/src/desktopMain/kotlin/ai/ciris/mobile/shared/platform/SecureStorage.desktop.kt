@@ -11,10 +11,54 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * Desktop SecureStorage implementation using Java Preferences with AES encryption.
- * Stores encrypted values in the system preferences.
+ * WHERE THE DESKTOP KEEPS ITS SESSION: one Java Preferences node PER CIRIS HOME (CIRISClient#413).
+ *
+ * Every value used to sit on one user-wide node (`/ai/ciris/mobile/shared/platform`), so two apps on one
+ * account shared one `access_token` slot: a test app run with its own `CIRIS_HOME` overwrote the real
+ * app's token, and the real app had to sign in again. A home is one install (its node, its `.env`, its
+ * data), so the slot is a child node named from the home's canonical path.
+ *
+ * The old slot is read ONCE, and only by the default home (`~/ciris`, no `CIRIS_HOME`): that is the
+ * install every existing user has, and it takes over what the user-wide node held so nobody is signed out
+ * by the move. The old keys are then removed. Any other home starts empty: handing it the default home's
+ * token would be the same leak in the other direction.
  */
-actual class SecureStorage actual constructor() {
+internal object DesktopSecureScope {
+    /** The user-wide node every home's node hangs under (and where everything used to be kept). */
+    fun root(): Preferences = Preferences.userNodeForPackage(SecureStorage::class.java)
+
+    fun home(): File =
+        File(System.getenv("CIRIS_HOME")?.takeIf { it.isNotBlank() } ?: "${System.getProperty("user.home")}/ciris")
+
+    fun defaultHome(): File = File("${System.getProperty("user.home")}/ciris")
+
+    private fun canonical(f: File): String = runCatching { f.canonicalPath }.getOrElse { f.absolutePath }
+
+    fun isDefault(home: File, default: File = defaultHome()): Boolean = canonical(home) == canonical(default)
+
+    /** `home-<first 16 hex of sha256(canonical path)>`: stable for a home, different for every other. */
+    fun nodeName(home: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(canonical(home).toByteArray(Charsets.UTF_8))
+        return "home-" + digest.take(8).joinToString("") { "%02x".format(it) }
+    }
+
+    /** This process's home's node. */
+    fun node(): Preferences = root().node(nodeName(home()))
+
+    const val MIGRATED = "legacy_slot_read"
+}
+
+/**
+ * Desktop SecureStorage implementation using Java Preferences with AES encryption.
+ * Stores encrypted values in the system preferences, in the node of this CIRIS home ([DesktopSecureScope]).
+ */
+actual class SecureStorage internal constructor(
+    private val home: File,
+    private val defaultHome: File,
+    private val rootNode: () -> Preferences,
+) {
+    actual constructor() : this(DesktopSecureScope.home(), DesktopSecureScope.defaultHome(), DesktopSecureScope::root)
+
     // RESOLVED ON EVERY USE, NOT CACHED. "IllegalStateException: Node has been
     // removed" is java.util.prefs talking, not CIRIS: it is what a Preferences
     // handle throws once removeNode() has been called on it. The Reset wipe
@@ -25,7 +69,33 @@ actual class SecureStorage actual constructor() {
     // userNodeForPackage() returns the live node while it exists and a new one
     // after it was removed, so every operation here is wipe-safe.
     private val prefs: Preferences
-        get() = Preferences.userNodeForPackage(SecureStorage::class.java)
+        get() {
+            val root = rootNode()
+            val scoped = root.node(DesktopSecureScope.nodeName(home))
+            takeOverLegacySlot(root, scoped)
+            return scoped
+        }
+
+    /**
+     * The one read of the user-wide slot (CIRISClient#413), by the default home only: its keys move into
+     * this home's node and leave the old one. Marked done either way, so a value an older build writes
+     * there later is never picked up, by this home or any other.
+     */
+    private fun takeOverLegacySlot(root: Preferences, scoped: Preferences) {
+        if (scoped.getBoolean(DesktopSecureScope.MIGRATED, false)) return
+        runCatching {
+            if (DesktopSecureScope.isDefault(home, defaultHome)) {
+                for (key in root.keys()) {
+                    val value = root.get(key, null) ?: continue
+                    if (scoped.get(key, null) == null) scoped.put(key, value)
+                    root.remove(key)
+                }
+                root.flush()
+            }
+            scoped.putBoolean(DesktopSecureScope.MIGRATED, true)
+            scoped.flush()
+        }
+    }
     private val secretKey: SecretKeySpec by lazy { deriveKey() }
 
     private fun deriveKey(): SecretKeySpec {
@@ -57,9 +127,7 @@ actual class SecureStorage actual constructor() {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
-    private val envFile: File by lazy {
-        File(System.getenv("CIRIS_HOME") ?: "${System.getProperty("user.home")}/ciris", ".env")
-    }
+    private val envFile: File by lazy { File(home, ".env") }
 
     private fun readEnvVars(): MutableMap<String, String> {
         val envVars = mutableMapOf<String, String>()
@@ -84,8 +152,9 @@ actual class SecureStorage actual constructor() {
 
     actual suspend fun saveApiKey(key: String, value: String): Result<Unit> = runCatching {
         // Save to Java Preferences (cache)
-        prefs.put("apikey_$key", encrypt(value))
-        prefs.flush()
+        val node = prefs
+        node.put("apikey_$key", encrypt(value))
+        node.flush()
 
         // Save to .env file (source of truth)
         val envKeyName = getEnvKeyName(key)
@@ -124,8 +193,9 @@ actual class SecureStorage actual constructor() {
     }
 
     actual suspend fun saveAccessToken(token: String): Result<Unit> = runCatching {
-        prefs.put("access_token", encrypt(token))
-        prefs.flush()
+        val node = prefs
+        node.put("access_token", encrypt(token))
+        node.flush()
     }
 
     actual suspend fun getAccessToken(): Result<String?> = runCatching {
@@ -133,13 +203,15 @@ actual class SecureStorage actual constructor() {
     }
 
     actual suspend fun deleteAccessToken(): Result<Unit> = runCatching {
-        prefs.remove("access_token")
-        prefs.flush()
+        val node = prefs
+        node.remove("access_token")
+        node.flush()
     }
 
     actual suspend fun save(key: String, value: String): Result<Unit> = runCatching {
-        prefs.put(key, encrypt(value))
-        prefs.flush()
+        val node = prefs
+        node.put(key, encrypt(value))
+        node.flush()
     }
 
     actual suspend fun get(key: String): Result<String?> = runCatching {
@@ -147,13 +219,17 @@ actual class SecureStorage actual constructor() {
     }
 
     actual suspend fun delete(key: String): Result<Unit> = runCatching {
-        prefs.remove(key)
-        prefs.flush()
+        val node = prefs
+        node.remove(key)
+        node.flush()
     }
 
     actual suspend fun clear(): Result<Unit> = runCatching {
-        prefs.clear()
-        prefs.flush()
+        val node = prefs
+        node.clear()
+        // Cleared is not "never migrated": the old slot stays read.
+        node.putBoolean(DesktopSecureScope.MIGRATED, true)
+        node.flush()
     }
 }
 
