@@ -48,7 +48,12 @@ What the person can do on each step:
   Google": the browser opens on the node's sign-in, the node verifies them with Google and creates
   nothing (no user, no session, no claim), and the wizard keeps what it hands back (a one-use hold
   value, the ID token, who they are) until Apply presents it (CSD-147). The step then reads "Signed in
-  with Google", their email and their name, with "Use a different account" to undo it. Where neither
+  with Google", their email and their name, with "Use a different account" to undo it. Which
+  provider a platform may offer at all is fixed (CIRISClient#389, `signInProvidersOn`): Sign in with
+  Apple on iOS and macOS only, Google everywhere except iOS. The node's `web_hold` is narrowed to
+  that, so a node that lists Apple there does not put Apple on Linux, Windows or the web. Apple on
+  macOS is drawn only when a node lists it in `web_hold`: 0.6: pending (CIRISServer), CIRISServer#981
+  (`HostedAiOfferTest`). Where neither
   is offered they type a name, a username and a password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
   CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form. Under
   18, or "Prefer not to say": they ask an adult to look after the account. That request is one of

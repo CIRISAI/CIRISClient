@@ -17,6 +17,12 @@ enum class Platform {
 expect fun getPlatform(): Platform
 
 /**
+ * A desktop build running on macOS. False on every other platform, iOS included: it tells the Mac
+ * apart from Linux and Windows, which share [Platform.DESKTOP].
+ */
+expect fun isMacDesktop(): Boolean
+
+/**
  * Platform-specific logging.
  */
 expect fun platformLog(tag: String, message: String)

@@ -62,6 +62,16 @@ fun SetupWizard(
     }
 }
 
+/** This build's [ai.ciris.mobile.shared.viewmodels.SignInPlatform]. */
+fun currentSignInPlatform(): ai.ciris.mobile.shared.viewmodels.SignInPlatform = when (getPlatform()) {
+    Platform.IOS -> ai.ciris.mobile.shared.viewmodels.SignInPlatform.IOS
+    Platform.ANDROID -> ai.ciris.mobile.shared.viewmodels.SignInPlatform.ANDROID
+    Platform.WEB -> ai.ciris.mobile.shared.viewmodels.SignInPlatform.WEB
+    Platform.DESKTOP ->
+        if (ai.ciris.mobile.shared.platform.isMacDesktop()) ai.ciris.mobile.shared.viewmodels.SignInPlatform.MACOS
+        else ai.ciris.mobile.shared.viewmodels.SignInPlatform.DESKTOP_OTHER
+}
+
 /** The platform's own sign-in provider: Apple on iOS, Google on Android; none elsewhere (no native control). */
 fun nativeSignInProvider(): String? = when (getPlatform()) {
     Platform.IOS -> "apple"

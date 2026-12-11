@@ -5,6 +5,8 @@ import java.net.URI
 
 actual fun getPlatform(): Platform = Platform.DESKTOP
 
+actual fun isMacDesktop(): Boolean = System.getProperty("os.name").orEmpty().lowercase().let { it.startsWith("mac") || it.contains("darwin") }
+
 actual fun platformLog(tag: String, message: String) {
     println("[$tag] $message")
 }

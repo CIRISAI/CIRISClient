@@ -106,10 +106,11 @@ data class SetupUiState(
     /**
      * The provider step 1 offers as a held browser sign-in: only where this platform has no native control, and
      * only one the node lists in `signin-state` `web_hold` (never `providers`: a provider listed there and not in
-     * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply).
+     * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply), and only
+     * one this platform may offer ([signInProvidersOn]: no Sign in with Apple on Linux, Windows or the web).
      */
     val webHoldProvider: String?
-        get() = if (build.nativeProviderSignIn) null else reads.signin?.webHold?.firstOrNull { it.isNotBlank() }
+        get() = if (build.nativeProviderSignIn) null else webHoldProviderOf(reads.signin?.webHold, build.signInProviders)
     /** "2 of 5". */
     val position: Int get() = positionOf(step, steps)
     val count: Int get() = steps.size
@@ -209,6 +210,8 @@ class SetupViewModel(
     ) != null,
     /** Android and iOS have the native Google / Apple control. */
     nativeProviderSignIn: Boolean = getPlatform().let { it == Platform.ANDROID || it == Platform.IOS },
+    /** The providers this platform may offer: Apple on iOS and macOS only, Google everywhere except iOS. */
+    signInProviders: Set<String> = signInProvidersOn(ai.ciris.mobile.shared.ui.screens.setup.currentSignInPlatform()),
     addDevicePollMs: Long = 2_500,
     addDeviceRetryMs: Long = 10_000,
     addDeviceRetryWindowMs: Long = 5 * 60_000,
@@ -229,7 +232,7 @@ class SetupViewModel(
     private val nonceSource: () -> String = { ai.ciris.mobile.shared.auth.newAppNonce() },
 ) : ViewModel() {
 
-    private val build0 = SetupBuild(hasAgent = hasAgent, signInAlwaysRequired = signInAlwaysRequired, nativeProviderSignIn = nativeProviderSignIn)
+    private val build0 = SetupBuild(hasAgent = hasAgent, signInAlwaysRequired = signInAlwaysRequired, nativeProviderSignIn = nativeProviderSignIn, signInProviders = signInProviders)
 
     private val _state = MutableStateFlow(SetupUiState(build = build0))
     val state: StateFlow<SetupUiState> = _state.asStateFlow()

@@ -53,7 +53,11 @@ fun llmReadState(isEmpty: Boolean, error: String?): LlmReadState = when {
 }
 
 class LLMSettingsViewModel(
-    private val apiClient: CIRISApiClient
+    private val apiClient: CIRISApiClient,
+    /** `GET /v1/auth/owner-hint`: how this node's owner signs in. Null is a failed read or no owner. */
+    private val ownerHint: suspend () -> ai.ciris.mobile.shared.models.OwnerHint? = { apiClient.getOwnerHint() },
+    /** `POST /v1/system/llm/ciris-services/enable`, as the agent answers it. */
+    private val enableHosted: suspend () -> ai.ciris.mobile.shared.models.SimpleResponse = { apiClient.enableCirisServices() },
 ) : ViewModel() {
 
     companion object {
@@ -145,6 +149,24 @@ class LLMSettingsViewModel(
     private val _cirisServicesEnabled = MutableStateFlow(true)
     val cirisServicesEnabled: StateFlow<Boolean> = _cirisServicesEnabled.asStateFlow()
 
+    /**
+     * Whether hosted AI may be turned on here (CIRISClient#389): only for an owner who signed in with
+     * Google or Apple. UNKNOWN until the node says how its owner signs in.
+     */
+    private val _hostedAiOffer = MutableStateFlow(HostedAiOffer.UNKNOWN)
+    val hostedAiOffer: StateFlow<HostedAiOffer> = _hostedAiOffer.asStateFlow()
+
+    /** Ask the node how its owner signs in. A failed read leaves UNKNOWN: nothing offered, nothing claimed. */
+    suspend fun readHostedAiOffer() {
+        _hostedAiOffer.value = try {
+            hostedAiOfferFor(ownerHint())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HostedAiOffer.UNKNOWN
+        }
+    }
+
     // Provider pending delete confirmation (for system providers)
     private val _providerPendingDelete = MutableStateFlow<String?>(null)
     val providerPendingDelete: StateFlow<String?> = _providerPendingDelete.asStateFlow()
@@ -161,6 +183,7 @@ class LLMSettingsViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             try {
+                readHostedAiOffer()
                 // Load CIRIS services enabled state from backend
                 val cirisEnabled = try {
                     apiClient.getCirisServicesStatus()
@@ -833,6 +856,11 @@ class LLMSettingsViewModel(
      */
     fun enableCirisServices() {
         val method = "enableCirisServices"
+        if (_hostedAiOffer.value != HostedAiOffer.OFFERED) {
+            // Hosted AI needs a Google or Apple owner (CIRISClient#389); nothing is sent for anyone else.
+            logWarn(method, "Not sent: hosted AI is ${_hostedAiOffer.value} for this owner")
+            return
+        }
         if (_operationInProgress.value) {
             logWarn(method, "Operation already in progress")
             return
@@ -840,7 +868,7 @@ class LLMSettingsViewModel(
         viewModelScope.launch {
             _operationInProgress.value = true
             try {
-                val result = apiClient.enableCirisServices()
+                val result = enableHosted()
                 if (result.success) {
                     _cirisServicesEnabled.value = true
                     showTransientMessage(result.message ?: "CIRIS services enabled — they return after a restart")

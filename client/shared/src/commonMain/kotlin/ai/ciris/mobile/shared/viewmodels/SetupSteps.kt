@@ -24,7 +24,51 @@ data class SetupBuild(
     val nativeProviderSignIn: Boolean,
     /** Home Assistant add-on / SSO: the host signed the person in, so step 1 asks for no account. */
     val haAddon: Boolean = false,
+    /** The providers this platform may offer at all ([signInProvidersOn]); the node's list is narrowed to these. */
+    val signInProviders: Set<String> = ALL_SIGN_IN_PROVIDERS,
 )
+
+/** Where the app runs, as far as provider sign-in tells platforms apart. */
+enum class SignInPlatform { IOS, ANDROID, MACOS, DESKTOP_OTHER, WEB }
+
+val ALL_SIGN_IN_PROVIDERS: Set<String> = setOf("apple", "google")
+
+/**
+ * Which provider sign-ins a platform may offer (CIRISClient#389): Sign in with Apple on iOS and macOS
+ * only, Google everywhere except iOS. This is the most a platform offers; what is drawn is still only
+ * what the node serves there (`signin-state`), so macOS shows Apple only once a node lists it in
+ * `web_hold` (0.6: pending (CIRISServer), CIRISServer#981).
+ */
+fun signInProvidersOn(platform: SignInPlatform): Set<String> = when (platform) {
+    SignInPlatform.IOS -> setOf("apple")
+    SignInPlatform.MACOS -> setOf("apple", "google")
+    SignInPlatform.ANDROID, SignInPlatform.DESKTOP_OTHER, SignInPlatform.WEB -> setOf("google")
+}
+
+/** The first provider of the node's `web_hold` this platform may offer, or null. */
+fun webHoldProviderOf(webHold: List<String>?, allowed: Set<String>): String? =
+    webHold?.firstOrNull { it.isNotBlank() && it.lowercase() in allowed }
+
+/** How the owner of this node signs in, as far as hosted AI needs to know (CIRISClient#389). */
+enum class HostedAiOffer {
+    /** The owner signs in with Google or Apple: hosted AI may be turned on. */
+    OFFERED,
+    /** The owner signs in locally (a password): hosted AI is absent, with one sentence saying why. */
+    LOCAL_OWNER,
+    /** The node has not said how its owner signs in: nothing is offered and nothing is claimed. */
+    UNKNOWN,
+}
+
+/**
+ * Hosted AI is for an owner who signed in with Google or Apple, and there is no linking step for a
+ * local-login owner (CIRISClient#389, narrowed 2026-12-10). [hint] is `GET /v1/auth/owner-hint`, whose
+ * `oauth_provider` is null for a password owner; null [hint] is a read that failed or a node with no owner.
+ */
+fun hostedAiOfferFor(hint: ai.ciris.mobile.shared.models.OwnerHint?): HostedAiOffer = when {
+    hint == null -> HostedAiOffer.UNKNOWN
+    hint.oauth_provider?.lowercase() in ALL_SIGN_IN_PROVIDERS -> HostedAiOffer.OFFERED
+    else -> HostedAiOffer.LOCAL_OWNER
+}
 
 /**
  * One required answer, named. The order of the entries is the order the steps draw them, so the first

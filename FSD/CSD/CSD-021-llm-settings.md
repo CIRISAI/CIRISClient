@@ -184,6 +184,21 @@ expect:
 
 Turn hosted services off: `switch_ciris_services` → the confirm.
 
+**Turning hosted on is for an owner who signed in with Google or Apple** (CIRISClient#389, Eric's
+narrowing of 2026-12-10: a local-login owner cannot switch to hosted AI, and there is no linking
+step to get there). The screen asks the node how its owner signs in (`GET /v1/auth/owner-hint`,
+`oauth_provider`; served by the node on 0.5 and on 0.6, `src/auth/session.rs`) and then:
+
+| the owner signs in with | `switch_ciris_services` when off, `btn_enable_ciris_services` | said |
+|---|---|---|
+| Google or Apple | offered | the restart line, as before |
+| a password (`oauth_provider` null) | the switch is disabled, the button is absent | `txt_ciris_services_needs_provider`: the wizard's sentence (`mobile.setup_agent_hosted_absent`) |
+| not read (the read failed, or no owner) | the switch is disabled, the button is absent | nothing: the screen does not claim either |
+
+Turning hosted OFF stays open to everyone, and `enableCirisServices` sends nothing unless the owner
+is a provider owner (`hostedAiOfferFor`, `HostedAiOfferTest`). The third row is drawn without a
+reason; that is a gap of this screen, kept because either sentence would be a guess.
+
 ```yaml
 expect:
   visible: [btn_confirm_disable_ciris, btn_cancel_disable_ciris]
