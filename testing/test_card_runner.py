@@ -736,8 +736,9 @@ class CoverAndChaos(unittest.TestCase):
         self.assertGreater(len(walks), 1)
 
 
-class FivePlatformSwitch(unittest.TestCase):
-    """`CIRIS_FIRST_RUN=card` makes run_flows.sign_in call first_run.establish in place of session_fixture.run_setup."""
+class FivePlatformSignIn(unittest.TestCase):
+    """run_flows.sign_in makes the session with first_run.establish, whatever CIRIS_FIRST_RUN says (nothing reads it
+    now: the scripted wizard is gone)."""
 
     def _sign_in(self, env: str | None) -> list[str]:
         import os
@@ -752,20 +753,17 @@ class FivePlatformSwitch(unittest.TestCase):
             patched["CIRIS_FIRST_RUN"] = env
         with mock.patch.dict(os.environ, patched, clear=True), \
                 mock.patch.object(first_run, "establish", lambda *a, **k: calls.append("card")), \
-                mock.patch.object(session_fixture, "run_setup", lambda *a, **k: calls.append("fixture")), \
                 mock.patch.object(session_fixture, "log_in", lambda *a, **k: "Contacts"):
             run_flows.sign_in(drv, "u", "p")
         return calls
 
-    def test_the_switch_selects_the_card_run(self) -> None:
-        self.assertEqual(self._sign_in("card"), ["card"])
-
     def test_unset_is_the_card_runner(self) -> None:
-        # The default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone.
         self.assertEqual(self._sign_in(None), ["card"])
 
-    def test_script_is_the_fixture_too(self) -> None:
-        self.assertEqual(self._sign_in("script"), ["fixture"])
+    def test_the_old_script_switch_is_ignored(self) -> None:
+        self.assertEqual(self._sign_in("script"), ["card"])
+        from testing.gate import session_fixture
+        self.assertFalse(hasattr(session_fixture, "run_setup"), "the scripted wizard came back")
 
 
 class FivePlatformCardRecord(unittest.TestCase):
@@ -861,7 +859,6 @@ class FivePlatformCardRecord(unittest.TestCase):
             {"ok": False, "stage": "plan", "destination": "new_id", "seconds": 0.4}), encoding="utf-8")
         line = g._first_run_line(self.tmp, "linux", {"first_run": "card", "first_run_strict": False})
         self.assertEqual(line, "first run: card (not strict) to new_id FAIL at plan in 0.4s")
-        self.assertEqual(g._first_run_line(self.tmp, "linux", {"first_run": "script"}), "")
 
 
 def mock_drive_timeout(seconds: float):

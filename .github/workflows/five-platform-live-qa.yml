@@ -139,19 +139,18 @@ on:
         required: false
         default: ""
         type: string
-      # WHICH FIRST RUN MAKES THE SESSION (CIRISClient#395). `script` is
-      # session_fixture + setup_outcomes, as every run before this input.
-      # `card` drives the wizard from its cards to the destination and reads
-      # the node's post-condition (testing/gate/first_run.py); `card-lenient`
-      # is the same with CIRIS_CARD_STRICT=0, for while screens still draw old
-      # tags. Every leg reads it (workflow `env:` below) and records it in its
-      # report and on its board line. `schedule` has no inputs: always script.
+      # HOW STRICT THE CARD FIRST RUN IS (CIRISClient#395). Every leg makes
+      # its session with the card runner (ciris_harness.first_run): the wizard
+      # driven from its cards to the destination, and the node's post-condition
+      # read. `card-lenient` is the same with CIRIS_CARD_STRICT=0, for while
+      # screens still draw old tags. The scripted wizard (`script`) is gone.
+      # `schedule` has no inputs: strict.
       first_run:
-        description: "How each leg makes its first session: card (the card runner, testing/gate/first_run.py; the default since the first-run rebuild, which session_fixture cannot drive), card-lenient (card, missing tags a warning), or script (session_fixture, the old wizard)"
+        description: "How strict each leg's card first run is: card (missing tags fail) or card-lenient (missing tags a warning)"
         required: false
         default: "card"
         type: choice
-        options: [script, card, card-lenient]
+        options: [card, card-lenient]
   # Nightly, not per-push: it boots an emulator and a simulator, which is too
   # slow and too costly to gate every commit. A nightly failure lands before the
   # next tag, which is the moment that matters.
@@ -189,13 +188,12 @@ env:
   # cannot set the environment of the process it launches — see bringup.py's
   # ANDROID_TEST_SENTINEL), which is why that leg does not depend on this.
   CIRIS_TEST_MODE: "true"
-  # THE FIRST RUN, FOR EVERY LEG (the `first_run` input). Workflow-level for
-  # the reason CIRIS_TRACE_RUN_KIND is: the harness on each runner reads it
-  # (run_flows.sign_in), including the Android leg's emulator-runner script
+  # THE FIRST RUN'S STRICTNESS, FOR EVERY LEG (the `first_run` input).
+  # Workflow-level for the reason CIRIS_TRACE_RUN_KIND is: the card runner on
+  # each runner reads it, including the Android leg's emulator-runner script
   # and the iOS legs, and no leg can be the one that forgot. The app never
   # reads it. A card run writes its own record to
   # shots/flows-<leg>/first_run_card.{json,txt}, which the leg's upload takes.
-  CIRIS_FIRST_RUN: ${{ inputs.first_run == 'script' && 'script' || 'card' }}
   CIRIS_CARD_STRICT: ${{ inputs.first_run == 'card-lenient' && '0' || '1' }}
 
 jobs:

@@ -333,63 +333,40 @@ def summary(outcomes: Sequence[FlowOutcome]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n) or "no flows"
 
 
-def first_run_mode() -> str:
-    """Which first run this process makes: `script` only when CIRIS_FIRST_RUN=script, otherwise `card` (the
-    default since the first-run rebuild: session_fixture drives the old wizard's tags, which are gone).
-    The five-platform workflow's `first_run` input sets it for every leg and each leg's report records it."""
-    return "script" if os.environ.get("CIRIS_FIRST_RUN") == "script" else "card"
-
-
 def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optional[Path] = None) -> str:
-    """Reuse the session if the client has one; make one if it does not.
-    `llm` (session_fixture.LlmChoice) makes it the with-AI wizard. `artifacts` is where the card run, when it is
-    the one, leaves its own record (first_run.OUT_JSON / OUT_TEXT), next to the flow reports."""
+    """Reuse the session if the client has one; make one if it does not, with the card runner.
+    `llm` (session_fixture.LlmChoice) makes it the with-AI destination. `artifacts` is where the card run leaves its
+    own record (first_run.OUT_JSON / OUT_TEXT), next to the flow reports."""
     from testing.gate import session_fixture  # noqa: PLC0415
 
     screen = drv.screen()
     if screen not in SIGNED_OUT:
         return screen
-    if first_run_mode() == "card":
-        # The card-driven first run (testing/gate/first_run.py): the wizard and the completion chain driven from
-        # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition, in place of
-        # session_fixture.run_setup and setup_outcomes. Raises SessionUnavailable like the fixture.
-        try:
-            from ciris_harness import first_run  # noqa: PLC0415
-        except Exception as e:  # noqa: BLE001 — a runner that cannot load is a leg with a reason, not a traceback
-            raise session_fixture.SessionUnavailable(
-                f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None
-        first_run.establish(drv, username, password, llm=llm, out_dir=artifacts)
-        # THE LAST STEP IS A PRESS, NOT A LANDING. The card run ends on `auto_open` (Apply's Open), which takes a
-        # moment to leave Setup. Run 48617347980 (macOS) read the screen 10 ms after that press, saw Setup, and
-        # fell through to the old Login form, which a Setup screen does not have. Wait for the app to leave
-        # Setup; only a Login screen goes to log_in.
-        end = time.monotonic() + 45.0
+    # The card-driven first run (ciris_harness.first_run): the wizard and the completion chain driven from
+    # CSD-083/082 and CSD-147 to the destination, and the node read against its post-condition. Raises
+    # SessionUnavailable (the host's failure type).
+    try:
+        from ciris_harness import first_run  # noqa: PLC0415
+    except Exception as e:  # noqa: BLE001 — a runner that cannot load is a leg with a reason, not a traceback
+        raise session_fixture.SessionUnavailable(
+            f"first run (card): the card runner could not be loaded ({type(e).__name__}: {e})") from None
+    first_run.establish(drv, username, password, llm=llm, out_dir=artifacts)
+    # THE LAST STEP IS A PRESS, NOT A LANDING. The card run ends on `auto_open` (Apply's Open), which takes a
+    # moment to leave Setup. Run 48617347980 (macOS) read the screen 10 ms after that press, saw Setup, and
+    # fell through to the old Login form, which a Setup screen does not have. Wait for the app to leave
+    # Setup; only a Login screen goes to log_in.
+    end = time.monotonic() + 45.0
+    screen = drv.screen()
+    while screen in SIGNED_OUT and time.monotonic() < end:
+        if screen == "Login":
+            break
+        time.sleep(0.5)
         screen = drv.screen()
-        while screen in SIGNED_OUT and time.monotonic() < end:
-            if screen == "Login":
-                break
-            time.sleep(0.5)
-            screen = drv.screen()
-        if screen not in SIGNED_OUT:
-            return screen
-        if screen != "Login":
-            raise session_fixture.SessionUnavailable(
-                f"first run (card) passed, but the app was still on {screen!r} 45 s after Open")
-        return session_fixture.log_in(drv, username, password)
-    session_fixture.run_setup(drv, username, password, llm=llm)
-    if llm is not None:
-        # CONFIGURED, THE BRAIN IS THE AGENT. Before the wizard ClientMode
-        # honestly says NODE (an unconfigured brain); after it, a client that
-        # still says NODE has not attached to the agent it just set up, and
-        # every agent flow would fail for that reason under its own name.
-        landed = session_fixture.log_in(drv, username, password)
-        try:
-            drv.wait_for_client_mode("AGENT", timeout=180)
-        except Exception as e:  # noqa: BLE001 — DriverError, said as a session failure
-            raise session_fixture.SessionUnavailable(
-                f"the with-AI wizard finished and the client signed in (on {landed!r}), but it "
-                f"never attached to the agent: {e}") from None
-        return drv.screen()
+    if screen not in SIGNED_OUT:
+        return screen
+    if screen != "Login":
+        raise session_fixture.SessionUnavailable(
+            f"first run (card) passed, but the app was still on {screen!r} 45 s after Open")
     return session_fixture.log_in(drv, username, password)
 
 
