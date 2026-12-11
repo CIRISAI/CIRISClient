@@ -4944,7 +4944,26 @@
     "call_save": "이 통화에서 내 쪽 저장",
     "contacts_code_newer": "이 코드는 더 새로운 버전의 CIRIS에서 만들어졌습니다. 이 연락처를 추가하려면 CIRIS를 업데이트하세요.",
     "signin_lock_desc_desktop": "이 설정이 꺼져 있으면 앱이 묻지 않고 열립니다. 이 컴퓨터에서 내 계정을 쓸 수 있는 사람은 누구나 열 수 있습니다. 켜져 있으면 열 때마다 로그인해야 합니다.",
-    "signin_lock_fixed_shared_computer": "이 컴퓨터의 다른 계정이 저장된 로그인을 읽을 수 있으므로 앱을 열 때마다 로그인합니다."
+    "signin_lock_fixed_shared_computer": "이 컴퓨터의 다른 계정이 저장된 로그인을 읽을 수 있으므로 앱을 열 때마다 로그인합니다.",
+    "own_id_name_label": "페더레이션 ID 이름",
+    "own_id_name_none": "아직 이름이 없습니다",
+    "own_id_name_unread": "이 기기의 노드에서 이름을 읽을 수 없었습니다.",
+    "own_id_copy_name": "이름 복사",
+    "own_id_copy_short": "짧은 형식 복사",
+    "own_id_copy_long": "긴 코드 복사",
+    "own_id_copy_urn": "전체 ID 복사",
+    "own_id_copied": "복사했습니다.",
+    "own_id_rename": "이름 바꾸기",
+    "own_id_rename_save": "이름 저장",
+    "own_id_rename_confirm_title": "이름을 {name}(으)로 바꿀까요?",
+    "own_id_rename_fact_name": "새 이름",
+    "own_id_rename_fact_who": "보는 사람",
+    "own_id_rename_who": "나와 채팅을 함께하는 모든 사람",
+    "own_id_rename_fact_not": "보지 못하는 사람",
+    "own_id_rename_not": "나와 함께하는 채팅이 없는 사람",
+    "own_id_rename_confirm": "이름 바꾸기",
+    "own_id_rename_done": "이제 이름은 {name}입니다.",
+    "own_id_rename_no_answer": "응답이 없어 이름이 바뀌지 않았을 수 있습니다. 다시 시도하세요."
   },
   "moderation": {
     "ladder": {

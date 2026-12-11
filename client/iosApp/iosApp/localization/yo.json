@@ -4944,7 +4944,26 @@
     "wa_update_not_allowed": "Olùṣàkóso tàbí ALÁṢẸ ỌLỌ́GBỌ́N nìkan ló lè pinnu lórí àbá tí ó ń dúró. Àkàǹtì yìí kò lè ṣe bẹ́ẹ̀.",
     "contacts_code_newer": "Kóòdù yìí wá láti ẹ̀yà CIRIS tó túbọ̀ tuntun. Ṣe àtúnṣe CIRIS kí o lè fi olùbásọ̀rọ̀ yìí kún un.",
     "signin_lock_desc_desktop": "Nígbà tí èyí bá pa, app náà máa ṣí láìbéèrè: ẹnikẹ́ni tó bá lè lo àkáǹtì rẹ lórí kọ̀mpútà yìí lè ṣí i. Nígbà tí ó bá ṣí, o máa wọlé ní gbogbo ìgbà tí o bá ṣí i.",
-    "signin_lock_fixed_shared_computer": "Àkáǹtì mìíràn lórí kọ̀mpútà yìí lè ka ìwọlé tí a pa mọ́, nítorí náà o máa wọlé ní gbogbo ìgbà tí o bá ṣí app náà."
+    "signin_lock_fixed_shared_computer": "Àkáǹtì mìíràn lórí kọ̀mpútà yìí lè ka ìwọlé tí a pa mọ́, nítorí náà o máa wọlé ní gbogbo ìgbà tí o bá ṣí app náà.",
+    "own_id_name_label": "Orúkọ ID federation rẹ",
+    "own_id_name_none": "Kò sí orúkọ síbẹ̀",
+    "own_id_name_unread": "A kò lè ka orúkọ rẹ láti inú nódù ẹ̀rọ yìí.",
+    "own_id_copy_name": "Dàkọ orúkọ",
+    "own_id_copy_short": "Dàkọ ìrísí kúkúrú",
+    "own_id_copy_long": "Dàkọ kóòdù gígùn",
+    "own_id_copy_urn": "Dàkọ ID kíkún",
+    "own_id_copied": "A ti dàkọ ọ́.",
+    "own_id_rename": "Tún orúkọ sọ",
+    "own_id_rename_save": "Fi orúkọ pamọ́",
+    "own_id_rename_confirm_title": "Ṣé kí o yí orúkọ rẹ padà sí {name}?",
+    "own_id_rename_fact_name": "Orúkọ tuntun",
+    "own_id_rename_fact_who": "Ta ni yóò rí i",
+    "own_id_rename_who": "Gbogbo ẹni tí o jọ ń ní ìjíròrò",
+    "own_id_rename_fact_not": "Ta ni kò ní rí i",
+    "own_id_rename_not": "Ẹnikẹ́ni tí ẹ kò jọ ní ìjíròrò kankan",
+    "own_id_rename_confirm": "Yí orúkọ padà",
+    "own_id_rename_done": "Orúkọ rẹ ti di {name} báyìí.",
+    "own_id_rename_no_answer": "Kò sí èsì tó padà, nítorí náà orúkọ rẹ lè máà tíì yí padà. Tún gbìyànjú."
   },
   "moderation": {
     "ladder": {

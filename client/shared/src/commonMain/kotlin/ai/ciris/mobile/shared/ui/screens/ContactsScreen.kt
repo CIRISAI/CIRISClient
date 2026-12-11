@@ -108,6 +108,8 @@ fun ContactsScreen(
     onPeerPicked: ((LocalPeerState) -> Unit)? = null,
     /** Contact requests (CSD-109), drawn above the list in browse mode. Null draws none. */
     requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel? = null,
+    /** The person's own federation ID by name, drawn at the top of Share my ID (CIRISClient#405). */
+    ownIdentity: (@Composable () -> Unit)? = null,
 ) {
     val pickerMode = onPeerPicked != null
     val t = CirisTheme.tokens
@@ -294,6 +296,7 @@ fun ContactsScreen(
                         onToggleNode = viewModel::toggleContactCodeNode,
                         onMakeReachable = viewModel::makeThisDeviceReachable,
                         onClose = viewModel::closeContactCode,
+                        ownBlock = ownIdentity,
                     )
                 }
                 return@Column

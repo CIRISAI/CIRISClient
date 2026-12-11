@@ -130,6 +130,8 @@ fun IdentityManagementScreen(
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
     /** "Require sign-in every time" (CIRISClient#387), under this device's sign-in; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
+    /** The person's federation ID by name, with its copy buttons and rename (CIRISClient#405); CIRISApp binds it. */
+    ownIdentity: (@Composable () -> Unit)? = null,
 ) {
     val identityKeyId by viewModel.identityKeyId.collectAsState()
     val occurrences by viewModel.occurrences.collectAsState()
@@ -222,12 +224,19 @@ fun IdentityManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        identityKeyId ?: localizedString("mobile.identity_self_unresolved"),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.testable("identity_self_key_id"),
-                    )
+                    if (ownIdentity != null) {
+                        // The name first, the key's short form under it, the full ID behind Copy (#405, #406).
+                        Box(Modifier.testable("identity_self_key_id", identityKeyId?.let { ai.ciris.mobile.shared.ceg.shortKey(it) })) {
+                            ownIdentity()
+                        }
+                    } else {
+                        Text(
+                            identityKeyId?.let { ai.ciris.mobile.shared.ceg.shortKey(it) } ?: localizedString("mobile.identity_self_unresolved"),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.testable("identity_self_key_id"),
+                        )
+                    }
                 }
             }
 

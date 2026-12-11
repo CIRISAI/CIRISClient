@@ -4944,7 +4944,26 @@
     "setup_apply_title_partial": "تقریباً مکمل",
     "contacts_code_newer": "یہ کوڈ CIRIS کے نئے ورژن کا ہے۔ اس رابطے کو شامل کرنے کے لیے CIRIS اپ ڈیٹ کریں۔",
     "signin_lock_desc_desktop": "جب یہ آف ہو، تو ایپ پوچھے بغیر کھل جاتی ہے: اس کمپیوٹر پر آپ کا اکاؤنٹ استعمال کر سکنے والا کوئی بھی اسے کھول سکتا ہے۔ جب یہ آن ہو، تو آپ اسے کھولتے وقت ہر بار سائن ان کرتے ہیں۔",
-    "signin_lock_fixed_shared_computer": "اس کمپیوٹر پر کوئی دوسرا اکاؤنٹ محفوظ سائن ان پڑھ سکتا ہے، اس لیے آپ ایپ کھولتے وقت ہر بار سائن ان کرتے ہیں۔"
+    "signin_lock_fixed_shared_computer": "اس کمپیوٹر پر کوئی دوسرا اکاؤنٹ محفوظ سائن ان پڑھ سکتا ہے، اس لیے آپ ایپ کھولتے وقت ہر بار سائن ان کرتے ہیں۔",
+    "own_id_name_label": "آپ کی فیڈریشن آئی ڈی کا نام",
+    "own_id_name_none": "ابھی کوئی نام نہیں",
+    "own_id_name_unread": "اس ڈیوائس کے نوڈ سے آپ کا نام نہیں پڑھا جا سکا۔",
+    "own_id_copy_name": "نام کاپی کریں",
+    "own_id_copy_short": "مختصر شکل کاپی کریں",
+    "own_id_copy_long": "لمبا کوڈ کاپی کریں",
+    "own_id_copy_urn": "پوری آئی ڈی کاپی کریں",
+    "own_id_copied": "کاپی ہو گیا۔",
+    "own_id_rename": "نام تبدیل کریں",
+    "own_id_rename_save": "نام محفوظ کریں",
+    "own_id_rename_confirm_title": "اپنا نام بدل کر {name} کریں؟",
+    "own_id_rename_fact_name": "نیا نام",
+    "own_id_rename_fact_who": "کون دیکھے گا",
+    "own_id_rename_who": "ہر وہ شخص جس کے ساتھ آپ کوئی چیٹ شیئر کرتے ہیں",
+    "own_id_rename_fact_not": "کون نہیں دیکھے گا",
+    "own_id_rename_not": "کوئی بھی جس کے ساتھ آپ کوئی چیٹ شیئر نہیں کرتے",
+    "own_id_rename_confirm": "نام بدلیں",
+    "own_id_rename_done": "اب آپ کا نام {name} ہے۔",
+    "own_id_rename_no_answer": "کوئی جواب نہیں آیا، اس لیے ممکن ہے آپ کا نام نہ بدلا ہو۔ دوبارہ کوشش کریں۔"
   },
   "moderation": {
     "ladder": {

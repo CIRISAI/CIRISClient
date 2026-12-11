@@ -9,11 +9,11 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6450 keys in 29 languages.**
+**6469 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5300 |
+| client | 5319 |
 | server | 387 |
 | agent | 23 |
 | unclaimed | 740 |
@@ -30,14 +30,14 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-387 English strings sit under 1054 keys.
+388 English strings sit under 1057 keys.
 
 - **Same in every language:** 89 groups, 187 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 281 groups, 830 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 282 groups, 833 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 17 groups, 37 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 131 keys, 47 of them duplicates.
+- **Confirmation facts:** 134 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:

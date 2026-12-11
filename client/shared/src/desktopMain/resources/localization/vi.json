@@ -4944,7 +4944,26 @@
     "setup_apply_not_served": "Thiết bị này chưa hỗ trợ việc này.",
     "contacts_code_newer": "Mã này đến từ một phiên bản CIRIS mới hơn. Hãy cập nhật CIRIS để thêm liên hệ này.",
     "signin_lock_desc_desktop": "Khi tắt, ứng dụng mở mà không hỏi: bất kỳ ai dùng được tài khoản của bạn trên máy tính này đều có thể mở nó. Khi bật, bạn sẽ đăng nhập mỗi lần mở ứng dụng.",
-    "signin_lock_fixed_shared_computer": "Một tài khoản khác trên máy tính này có thể đọc được lần đăng nhập đã lưu, nên bạn đăng nhập mỗi lần mở ứng dụng."
+    "signin_lock_fixed_shared_computer": "Một tài khoản khác trên máy tính này có thể đọc được lần đăng nhập đã lưu, nên bạn đăng nhập mỗi lần mở ứng dụng.",
+    "own_id_name_label": "Tên ID liên bang của bạn",
+    "own_id_name_none": "Chưa có tên",
+    "own_id_name_unread": "Không đọc được tên của bạn từ nút của thiết bị này.",
+    "own_id_copy_name": "Sao chép tên",
+    "own_id_copy_short": "Sao chép dạng ngắn",
+    "own_id_copy_long": "Sao chép mã dài",
+    "own_id_copy_urn": "Sao chép ID đầy đủ",
+    "own_id_copied": "Đã sao chép.",
+    "own_id_rename": "Đổi tên",
+    "own_id_rename_save": "Lưu tên",
+    "own_id_rename_confirm_title": "Đổi tên của bạn thành {name}?",
+    "own_id_rename_fact_name": "Tên mới",
+    "own_id_rename_fact_who": "Ai thấy",
+    "own_id_rename_who": "Mọi người bạn cùng chung một cuộc trò chuyện",
+    "own_id_rename_fact_not": "Ai không thấy",
+    "own_id_rename_not": "Bất kỳ ai bạn không chung cuộc trò chuyện nào",
+    "own_id_rename_confirm": "Đổi tên",
+    "own_id_rename_done": "Tên của bạn giờ là {name}.",
+    "own_id_rename_no_answer": "Không có phản hồi, nên tên của bạn có thể chưa đổi. Hãy thử lại."
   },
   "moderation": {
     "ladder": {

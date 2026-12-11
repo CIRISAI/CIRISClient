@@ -4944,7 +4944,26 @@
     "setup_apply_title_partial": "即将完成",
     "contacts_code_newer": "此代码来自较新版本的 CIRIS。请更新 CIRIS 以添加此联系人。",
     "signin_lock_desc_desktop": "关闭时，应用打开时不会询问：任何能在这台计算机上使用您账户的人都能打开它。开启时，您每次打开应用都需要登录。",
-    "signin_lock_fixed_shared_computer": "这台计算机上的其他账户可能读取已保存的登录，因此每次打开应用都需要登录。"
+    "signin_lock_fixed_shared_computer": "这台计算机上的其他账户可能读取已保存的登录，因此每次打开应用都需要登录。",
+    "own_id_name_label": "您的联邦 ID 名称",
+    "own_id_name_none": "尚无名称",
+    "own_id_name_unread": "无法从此设备的节点读取您的名称。",
+    "own_id_copy_name": "复制名称",
+    "own_id_copy_short": "复制短格式",
+    "own_id_copy_long": "复制长代码",
+    "own_id_copy_urn": "复制完整 ID",
+    "own_id_copied": "已复制。",
+    "own_id_rename": "重命名",
+    "own_id_rename_save": "保存名称",
+    "own_id_rename_confirm_title": "将您的名称改为 {name}？",
+    "own_id_rename_fact_name": "新名称",
+    "own_id_rename_fact_who": "谁能看到",
+    "own_id_rename_who": "与您共享聊天的所有人",
+    "own_id_rename_fact_not": "谁看不到",
+    "own_id_rename_not": "与您没有任何共享聊天的人",
+    "own_id_rename_confirm": "更改名称",
+    "own_id_rename_done": "您的名称现在是 {name}。",
+    "own_id_rename_no_answer": "没有收到回复，您的名称可能没有更改。请重试。"
   },
   "moderation": {
     "ladder": {

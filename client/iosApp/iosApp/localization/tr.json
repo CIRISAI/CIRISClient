@@ -4944,7 +4944,26 @@
     "install_app_mismatch": "Bu uygulamanın sürümü {running}, ancak bu kurulumdaki uygulama {installed} sürümünde. Bu bilgisayardaki başka bir CIRIS kopyası bu uygulamayı başlatıyor olabilir.",
     "contacts_code_newer": "Bu kod CIRIS'in daha yeni bir sürümünden. Bu kişiyi eklemek için CIRIS'i güncelleyin.",
     "signin_lock_desc_desktop": "Bu kapalıyken uygulama sormadan açılır: bu bilgisayarda hesabınızı kullanabilen herkes onu açabilir. Açık olduğunda uygulamayı her açtığınızda oturum açarsınız.",
-    "signin_lock_fixed_shared_computer": "Bu bilgisayardaki başka bir hesap saklanan oturum açmayı okuyabilir, bu yüzden uygulamayı her açtığınızda oturum açarsınız."
+    "signin_lock_fixed_shared_computer": "Bu bilgisayardaki başka bir hesap saklanan oturum açmayı okuyabilir, bu yüzden uygulamayı her açtığınızda oturum açarsınız.",
+    "own_id_name_label": "Federasyon kimliği adınız",
+    "own_id_name_none": "Henüz ad yok",
+    "own_id_name_unread": "Adınız bu cihazın düğümünden okunamadı.",
+    "own_id_copy_name": "Adı kopyala",
+    "own_id_copy_short": "Kısa biçimi kopyala",
+    "own_id_copy_long": "Uzun kodu kopyala",
+    "own_id_copy_urn": "Tam kimliği kopyala",
+    "own_id_copied": "Kopyalandı.",
+    "own_id_rename": "Yeniden adlandır",
+    "own_id_rename_save": "Adı kaydet",
+    "own_id_rename_confirm_title": "Adınız {name} olarak değiştirilsin mi?",
+    "own_id_rename_fact_name": "Yeni ad",
+    "own_id_rename_fact_who": "Kimler görür",
+    "own_id_rename_who": "Sohbet paylaştığınız herkes",
+    "own_id_rename_fact_not": "Kimler görmez",
+    "own_id_rename_not": "Hiçbir sohbet paylaşmadığınız herkes",
+    "own_id_rename_confirm": "Adı değiştir",
+    "own_id_rename_done": "Adınız artık {name}.",
+    "own_id_rename_no_answer": "Yanıt gelmedi, bu yüzden adınız değişmemiş olabilir. Tekrar deneyin."
   },
   "moderation": {
     "ladder": {

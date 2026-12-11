@@ -4944,7 +4944,26 @@
     "setup_apply_refused": "ይህ ውድቅ ተደርጓል።",
     "contacts_code_newer": "ይህ ኮድ ከአዲስ የCIRIS ስሪት የመጣ ነው። ይህን እውቂያ ለማከል CIRISን ያዘምኑ።",
     "signin_lock_desc_desktop": "ይህ ሲጠፋ መተግበሪያው ሳይጠይቅ ይከፈታል፤ በዚህ ኮምፒውተር ላይ መለያዎን መጠቀም የሚችል ማንኛውም ሰው ሊከፍተው ይችላል። ሲበራ ደግሞ በከፈቱት ቁጥር ይገባሉ።",
-    "signin_lock_fixed_shared_computer": "በዚህ ኮምፒውተር ላይ ያለ ሌላ መለያ የተቀመጠ መግቢያን ሊያነብ ስለሚችል መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።"
+    "signin_lock_fixed_shared_computer": "በዚህ ኮምፒውተር ላይ ያለ ሌላ መለያ የተቀመጠ መግቢያን ሊያነብ ስለሚችል መተግበሪያውን በከፈቱ ቁጥር ይገባሉ።",
+    "own_id_name_label": "የፌዴሬሽን መታወቂያህ ስም",
+    "own_id_name_none": "እስካሁን ስም የለም",
+    "own_id_name_unread": "ስምህ ከዚህ መሣሪያ ኖድ ሊነበብ አልቻለም።",
+    "own_id_copy_name": "ስም ቅዳ",
+    "own_id_copy_short": "አጭሩን ቅጽ ቅዳ",
+    "own_id_copy_long": "ረጅሙን ኮድ ቅዳ",
+    "own_id_copy_urn": "ሙሉ መታወቂያ ቅዳ",
+    "own_id_copied": "ተቀድቷል።",
+    "own_id_rename": "ስም ቀይር",
+    "own_id_rename_save": "ስም አስቀምጥ",
+    "own_id_rename_confirm_title": "ስምህን ወደ {name} ልቀይር?",
+    "own_id_rename_fact_name": "አዲስ ስም",
+    "own_id_rename_fact_who": "ማን ያየዋል",
+    "own_id_rename_who": "ውይይት የምትጋራቸው ሁሉ",
+    "own_id_rename_fact_not": "ማን አያየውም",
+    "own_id_rename_not": "ውይይት የማትጋራው ማንም",
+    "own_id_rename_confirm": "ስም ቀይር",
+    "own_id_rename_done": "ስምህ አሁን {name} ነው።",
+    "own_id_rename_no_answer": "ምንም መልስ ስላልመጣ ስምህ ላይቀየር ይችላል። እንደገና ሞክር።"
   },
   "moderation": {
     "ladder": {

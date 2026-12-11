@@ -4944,7 +4944,26 @@
     "child_safety_mode_enforce_short": "အကောင်အထည်ဖော်",
     "contacts_code_newer": "ဤ code သည် CIRIS ဗားရှင်းအသစ်မှ ဖြစ်သည်။ ဤ contact ကို ထည့်ရန် CIRIS ကို အပ်ဒိတ်လုပ်ပါ။",
     "signin_lock_desc_desktop": "ဤအရာ ပိတ်ထားစဉ်၊ app သည် မမေးဘဲ ပွင့်ပါသည်- ဤကွန်ပျူတာပေါ်တွင် သင့်အကောင့်ကို အသုံးပြုနိုင်သူ မည်သူမဆို ၎င်းကို ဖွင့်နိုင်ပါသည်။ ဖွင့်ထားစဉ်၊ ၎င်းကို ဖွင့်တိုင်း သင် ဝင်ရောက်ရပါမည်။",
-    "signin_lock_fixed_shared_computer": "ဤကွန်ပျူတာပေါ်ရှိ အခြားအကောင့်တစ်ခုက သိမ်းထားသော ဝင်ရောက်မှုကို ဖတ်နိုင်သဖြင့် app ကို ဖွင့်တိုင်း သင် ဝင်ရောက်ရပါမည်။"
+    "signin_lock_fixed_shared_computer": "ဤကွန်ပျူတာပေါ်ရှိ အခြားအကောင့်တစ်ခုက သိမ်းထားသော ဝင်ရောက်မှုကို ဖတ်နိုင်သဖြင့် app ကို ဖွင့်တိုင်း သင် ဝင်ရောက်ရပါမည်။",
+    "own_id_name_label": "သင်၏ federation ID အမည်",
+    "own_id_name_none": "အမည် မရှိသေးပါ",
+    "own_id_name_unread": "ဤစက်ပစ္စည်း၏ node မှ သင့်အမည်ကို ဖတ်၍မရပါ။",
+    "own_id_copy_name": "အမည် ကူးယူပါ",
+    "own_id_copy_short": "အတိုပုံစံ ကူးယူပါ",
+    "own_id_copy_long": "code အရှည် ကူးယူပါ",
+    "own_id_copy_urn": "ID အပြည့်အစုံ ကူးယူပါ",
+    "own_id_copied": "ကူးယူပြီးပါပြီ။",
+    "own_id_rename": "အမည်ပြောင်းပါ",
+    "own_id_rename_save": "အမည် သိမ်းဆည်းပါ",
+    "own_id_rename_confirm_title": "သင့်အမည်ကို {name} သို့ ပြောင်းမလား?",
+    "own_id_rename_fact_name": "အမည်အသစ်",
+    "own_id_rename_fact_who": "မြင်ရမည့်သူ",
+    "own_id_rename_who": "သင်နှင့် chat မျှဝေထားသူ အားလုံး",
+    "own_id_rename_fact_not": "မမြင်ရမည့်သူ",
+    "own_id_rename_not": "သင်နှင့် chat မမျှဝေထားသူ မည်သူမဆို",
+    "own_id_rename_confirm": "အမည်ပြောင်းပါ",
+    "own_id_rename_done": "သင့်အမည်သည် ယခု {name} ဖြစ်သည်။",
+    "own_id_rename_no_answer": "အဖြေ ပြန်မလာသဖြင့် သင့်အမည် မပြောင်းသေးခြင်း ဖြစ်နိုင်သည်။ ထပ်ကြိုးစားပါ။"
   },
   "moderation": {
     "ladder": {

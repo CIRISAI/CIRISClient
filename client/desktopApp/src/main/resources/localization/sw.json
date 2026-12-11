@@ -4944,7 +4944,26 @@
     "contacts_reach_sent": "Imetumwa: inasubiri jibu lao",
     "contacts_code_newer": "Msimbo huu unatoka kwa toleo jipya zaidi la CIRIS. Sasisha CIRIS ili uongeze anwani hii.",
     "signin_lock_desc_desktop": "Hili likiwa limezimwa, programu hufunguka bila kuuliza: mtu yeyote anayeweza kutumia akaunti yako kwenye kompyuta hii anaweza kuifungua. Likiwa limewashwa, unaingia kila unapoifungua.",
-    "signin_lock_fixed_shared_computer": "Akaunti nyingine kwenye kompyuta hii ingeweza kusoma kuingia kulikohifadhiwa, kwa hivyo unaingia kila unapofungua programu."
+    "signin_lock_fixed_shared_computer": "Akaunti nyingine kwenye kompyuta hii ingeweza kusoma kuingia kulikohifadhiwa, kwa hivyo unaingia kila unapofungua programu.",
+    "own_id_name_label": "Jina la kitambulisho chako cha shirikisho",
+    "own_id_name_none": "Bado hakuna jina",
+    "own_id_name_unread": "Jina lako halikuweza kusomwa kutoka kwa nodi ya kifaa hiki.",
+    "own_id_copy_name": "Nakili jina",
+    "own_id_copy_short": "Nakili umbo fupi",
+    "own_id_copy_long": "Nakili msimbo mrefu",
+    "own_id_copy_urn": "Nakili kitambulisho kamili",
+    "own_id_copied": "Imenakiliwa.",
+    "own_id_rename": "Badilisha jina",
+    "own_id_rename_save": "Hifadhi jina",
+    "own_id_rename_confirm_title": "Ubadilishe jina lako kuwa {name}?",
+    "own_id_rename_fact_name": "Jina jipya",
+    "own_id_rename_fact_who": "Nani analiona",
+    "own_id_rename_who": "Kila mtu mnayeshiriki naye gumzo",
+    "own_id_rename_fact_not": "Nani hataliona",
+    "own_id_rename_not": "Mtu yeyote msiyeshiriki naye gumzo lolote",
+    "own_id_rename_confirm": "Badilisha jina",
+    "own_id_rename_done": "Jina lako sasa ni {name}.",
+    "own_id_rename_no_answer": "Hakuna jibu lililorudi, kwa hivyo huenda jina lako halijabadilika. Jaribu tena."
   },
   "moderation": {
     "ladder": {

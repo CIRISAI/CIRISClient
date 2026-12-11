@@ -4944,7 +4944,26 @@
     "call_rung_refused": "Perangkat {who} tidak dapat menerima panggilan ini. Perangkat itu mungkin belum memiliki ruang ini.",
     "contacts_code_newer": "Kode ini berasal dari versi CIRIS yang lebih baru. Perbarui CIRIS untuk menambahkan kontak ini.",
     "signin_lock_desc_desktop": "Saat ini nonaktif, aplikasi terbuka tanpa bertanya: siapa pun yang dapat memakai akun Anda di komputer ini dapat membukanya. Saat ini aktif, Anda masuk setiap kali membukanya.",
-    "signin_lock_fixed_shared_computer": "Akun lain di komputer ini dapat membaca proses masuk yang tersimpan, jadi Anda masuk setiap kali membuka aplikasi."
+    "signin_lock_fixed_shared_computer": "Akun lain di komputer ini dapat membaca proses masuk yang tersimpan, jadi Anda masuk setiap kali membuka aplikasi.",
+    "own_id_name_label": "Nama ID federasi Anda",
+    "own_id_name_none": "Belum ada nama",
+    "own_id_name_unread": "Nama Anda tidak dapat dibaca dari node perangkat ini.",
+    "own_id_copy_name": "Salin nama",
+    "own_id_copy_short": "Salin bentuk pendek",
+    "own_id_copy_long": "Salin kode panjang",
+    "own_id_copy_urn": "Salin ID lengkap",
+    "own_id_copied": "Disalin.",
+    "own_id_rename": "Ganti nama",
+    "own_id_rename_save": "Simpan nama",
+    "own_id_rename_confirm_title": "Ubah nama Anda menjadi {name}?",
+    "own_id_rename_fact_name": "Nama baru",
+    "own_id_rename_fact_who": "Siapa yang melihatnya",
+    "own_id_rename_who": "Semua orang yang berbagi obrolan dengan Anda",
+    "own_id_rename_fact_not": "Siapa yang tidak",
+    "own_id_rename_not": "Siapa pun yang tidak berbagi obrolan dengan Anda",
+    "own_id_rename_confirm": "Ubah nama",
+    "own_id_rename_done": "Nama Anda sekarang {name}.",
+    "own_id_rename_no_answer": "Tidak ada jawaban, jadi nama Anda mungkin belum berubah. Coba lagi."
   },
   "moderation": {
     "ladder": {

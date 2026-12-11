@@ -1371,6 +1371,26 @@ fun CIRISApp(
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
         ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
     }
+    // The person's own federation ID by name (CIRISClient#405): one model for Share my ID and Devices & keys.
+    val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(
+            ai.ciris.mobile.shared.viewmodels.ClientOwnIdentityApi(apiClient),
+        ) { contactsNodeUrl.value }
+    }
+    val ownIdentityBlock: @Composable () -> Unit = {
+        val own by ownIdentityViewModel.identity.collectAsState()
+        val rename by ownIdentityViewModel.rename.collectAsState()
+        LaunchedEffect(Unit) { ownIdentityViewModel.load() }
+        ai.ciris.mobile.shared.ui.components.OwnIdentityBlock(
+            identity = own,
+            rename = rename,
+            onStartRename = ownIdentityViewModel::startRename,
+            onEditDraft = ownIdentityViewModel::editDraft,
+            onSave = ownIdentityViewModel::askConfirm,
+            onConfirm = ownIdentityViewModel::confirm,
+            onCancel = ownIdentityViewModel::cancel,
+        )
+    }
     // Contact requests (CSD-109): who added this owner and has not been added
     // back. Node-owned like contacts; an accept is a new contact, so the list re-reads.
     val contactRequestsViewModel: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel = viewModel {
@@ -4780,6 +4800,7 @@ fun CIRISApp(
                 ContactsScreen(
                     viewModel = contactsViewModel,
                     requests = contactRequestsViewModel,
+                    ownIdentity = ownIdentityBlock,
                     onBack = {
                         val src = contactsPickerSourceScreen
                         contactsPickerSourceScreen = null
@@ -4955,6 +4976,7 @@ fun CIRISApp(
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,
+                    ownIdentity = ownIdentityBlock,
                 )
             }
 

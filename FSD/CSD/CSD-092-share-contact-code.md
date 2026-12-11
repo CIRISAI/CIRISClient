@@ -75,6 +75,24 @@ five cards.
 ```yaml csd:shows
 registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
 fields:
+  - ceg: x_private:own_display_name
+    use: display-only
+    type: string
+    example: "mooreericnyc"
+    renders: "at the top of the card, under 'Your federation ID name', the name the node serves (`GET /v1/self/name` `display_name`, server 0.6.7+, `src/names.rs`; the label typed when the key was made is adopted the first time it is read), with the ID's short form (`9UyQcGYm…0123`, mono) under it. No name is 'No name yet', never the key. Shared with Devices & keys (CSD-037): `OwnIdentityBlock`, CIRISClient#405"
+    tag: txt_own_id_name
+  - ceg: x_private:own_id_forms
+    use: display-only
+    type: string
+    example: "Copy name · Copy short form · Copy long code · Copy full ID"
+    renders: "one copy button per form a person hands out: the name (`btn_own_id_copy_name`), the short form (the code naming no device, `?nodes=none`, `btn_own_id_copy_short`), the long code (every reachable device, `nodes` absent, `btn_own_id_copy_long`), the full ID (`urn:ietf:params:oauth:ckt:sha-256:…`, `btn_own_id_copy_urn`). The full ID is only ever behind its button (#406). 'Copied.' (`txt_own_id_copied`) after a press"
+    tag: btn_own_id_copy_urn
+  - ceg: x_private:own_display_name_rename
+    use: emit
+    type: string
+    example: "Eric"
+    renders: "Rename (`btn_own_id_rename`) opens the field (`input_own_id_name`) and Save name (`btn_own_id_rename_save`); Save opens a confirm (`sheet_own_id_rename`) whose three facts are the new name, who sees it ('Everyone you share a chat with': the node writes it into each room the person is in, `src/names.rs`) and who does not; only its confirm (`btn_own_id_rename_confirm`) sends `PUT /v1/self/name {display_name}`. A refusal is said by id (`names.not_a_name`, `names.store_unavailable`), no answer as 'may not have changed' (`txt_own_id_rename_outcome`)"
+    tag: btn_own_id_rename
   - ceg: x_private:contact_code
     use: display-only
     type: string
@@ -155,6 +173,8 @@ private one, so the button here is the announce act and not the picker.
 | 16-device cap | CC 2.6.8 constraint 3: `node_count ≤ 16`, payload ≤ 1024 bytes | CIRISServer (encoder) | the route neither truncates nor refuses a count: it hands the chosen set to `fedcode::encode`, which fails past the payload bound and surfaces as `self.contact_code_unencodable` (409). The picker caps selection at 16 on this side, so the 409 is unreachable from the card |
 | the QR | `QrCode(value, contentDescription, tag)` | CIRISClient | **live**: `ui/primitives/QrCode.kt`, drawn from `qr_payload` |
 | copy to clipboard | platform clipboard | CIRISClient | live |
+| the person's own name | `GET /v1/self/name` → `{display_name, source, of}`; `PUT /v1/self/name {display_name}` (owner session; `names.not_a_name` 400, `names.store_unavailable` 503) | CIRISServer `src/names.rs` (0.6.7) | live; `OwnIdentityViewModel` (`OwnIdentityViewModelTest`), CIRISClient#405 |
+| the short form | `GET /v1/self/contact-code?nodes=none` (the code naming no device) | CIRISServer | live; read beside the long code for its copy button |
 
 ## 4. Flow (how)
 

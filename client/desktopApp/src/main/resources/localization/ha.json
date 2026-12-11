@@ -4944,7 +4944,26 @@
     "data_erase_not_reached": "Hira, rubutu, fayiloli, bayanan yarda, duk wani abu a cikin rufaffiyar ambulaf mai sa hannu, da kowane kwafi da aka riga aka aika zuwa wata na'ura ko zuwa CIRISLens. Babu wani abu da wannan na'urar ke ɗauka a yau da za a iya sharewa.",
     "contacts_code_newer": "Wannan lambar ta fito ne daga sabon sigar CIRIS. Sabunta CIRIS don ƙara wannan lamba.",
     "signin_lock_desc_desktop": "Idan an kashe wannan, manhajar tana buɗewa ba tare da tambaya ba: duk wanda zai iya amfani da asusunku a wannan kwamfuta zai iya buɗe ta. Idan an kunna shi, kuna shiga kowane lokaci da kuka buɗe ta.",
-    "signin_lock_fixed_shared_computer": "Wani asusu a wannan kwamfuta zai iya karanta shigar da aka adana, don haka kuna shiga kowane lokaci da kuka buɗe manhajar."
+    "signin_lock_fixed_shared_computer": "Wani asusu a wannan kwamfuta zai iya karanta shigar da aka adana, don haka kuna shiga kowane lokaci da kuka buɗe manhajar.",
+    "own_id_name_label": "Sunan ID na tarayyarku",
+    "own_id_name_none": "Babu suna tukuna",
+    "own_id_name_unread": "Ba a iya karanta sunanku daga node na wannan na'urar ba.",
+    "own_id_copy_name": "Kwafi suna",
+    "own_id_copy_short": "Kwafi gajeren tsari",
+    "own_id_copy_long": "Kwafi dogon lamba",
+    "own_id_copy_urn": "Kwafi cikakken ID",
+    "own_id_copied": "An kwafa.",
+    "own_id_rename": "Sake suna",
+    "own_id_rename_save": "Ajiye suna",
+    "own_id_rename_confirm_title": "Canja sunanku zuwa {name}?",
+    "own_id_rename_fact_name": "Sabon suna",
+    "own_id_rename_fact_who": "Wanda zai gani",
+    "own_id_rename_who": "Duk wanda kuke raba hira da shi",
+    "own_id_rename_fact_not": "Wanda ba zai gani ba",
+    "own_id_rename_not": "Duk wanda ba ku raba wata hira da shi ba",
+    "own_id_rename_confirm": "Canja suna",
+    "own_id_rename_done": "Sunanku yanzu {name} ne.",
+    "own_id_rename_no_answer": "Ba a sami amsa ba, don haka wataƙila sunanku bai canja ba. Sake gwadawa."
   },
   "moderation": {
     "ladder": {

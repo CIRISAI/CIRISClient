@@ -5086,7 +5086,26 @@
     "setup_apply_title_partial": "Nearly there",
     "contacts_code_newer": "This code is from a newer version of CIRIS. Update CIRIS to add this contact.",
     "signin_lock_desc_desktop": "When this is off, the app opens without asking: anyone who can use your account on this computer can open it. When it is on, you sign in each time you open it.",
-    "signin_lock_fixed_shared_computer": "Another account on this computer could read a kept sign-in, so you sign in each time you open the app."
+    "signin_lock_fixed_shared_computer": "Another account on this computer could read a kept sign-in, so you sign in each time you open the app.",
+    "own_id_name_label": "Your federation ID name",
+    "own_id_name_none": "No name yet",
+    "own_id_name_unread": "Your name could not be read from this device's node.",
+    "own_id_copy_name": "Copy name",
+    "own_id_copy_short": "Copy short form",
+    "own_id_copy_long": "Copy long code",
+    "own_id_copy_urn": "Copy full ID",
+    "own_id_copied": "Copied.",
+    "own_id_rename": "Rename",
+    "own_id_rename_save": "Save name",
+    "own_id_rename_confirm_title": "Change your name to {name}?",
+    "own_id_rename_fact_name": "New name",
+    "own_id_rename_fact_who": "Who sees it",
+    "own_id_rename_who": "Everyone you share a chat with",
+    "own_id_rename_fact_not": "Who does not",
+    "own_id_rename_not": "Anyone you share no chat with",
+    "own_id_rename_confirm": "Change name",
+    "own_id_rename_done": "Your name is now {name}.",
+    "own_id_rename_no_answer": "No answer came back, so your name may not have changed. Try again."
   },
   "moderation": {
     "ladder": {

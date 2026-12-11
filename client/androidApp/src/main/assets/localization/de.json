@@ -4944,7 +4944,26 @@
     "manage_consent_open_data": "Daten öffnen",
     "contacts_code_newer": "Dieser Code stammt aus einer neueren Version von CIRIS. Aktualisieren Sie CIRIS, um diesen Kontakt hinzuzufügen.",
     "signin_lock_desc_desktop": "Wenn dies deaktiviert ist, öffnet sich die App ohne Nachfrage: Jeder, der Ihr Konto auf diesem Computer nutzen kann, kann sie öffnen. Wenn es aktiviert ist, melden Sie sich jedes Mal an, wenn Sie sie öffnen.",
-    "signin_lock_fixed_shared_computer": "Ein anderes Konto auf diesem Computer könnte eine gespeicherte Anmeldung lesen, daher melden Sie sich jedes Mal an, wenn Sie die App öffnen."
+    "signin_lock_fixed_shared_computer": "Ein anderes Konto auf diesem Computer könnte eine gespeicherte Anmeldung lesen, daher melden Sie sich jedes Mal an, wenn Sie die App öffnen.",
+    "own_id_name_label": "Name Ihrer Föderations-ID",
+    "own_id_name_none": "Noch kein Name",
+    "own_id_name_unread": "Ihr Name konnte vom Knoten dieses Geräts nicht gelesen werden.",
+    "own_id_copy_name": "Namen kopieren",
+    "own_id_copy_short": "Kurzform kopieren",
+    "own_id_copy_long": "Langen Code kopieren",
+    "own_id_copy_urn": "Vollständige ID kopieren",
+    "own_id_copied": "Kopiert.",
+    "own_id_rename": "Umbenennen",
+    "own_id_rename_save": "Namen speichern",
+    "own_id_rename_confirm_title": "Ihren Namen in {name} ändern?",
+    "own_id_rename_fact_name": "Neuer Name",
+    "own_id_rename_fact_who": "Wer ihn sieht",
+    "own_id_rename_who": "Alle, mit denen Sie einen Chat teilen",
+    "own_id_rename_fact_not": "Wer ihn nicht sieht",
+    "own_id_rename_not": "Alle, mit denen Sie keinen Chat teilen",
+    "own_id_rename_confirm": "Namen ändern",
+    "own_id_rename_done": "Ihr Name ist jetzt {name}.",
+    "own_id_rename_no_answer": "Es kam keine Antwort, daher hat sich Ihr Name möglicherweise nicht geändert. Versuchen Sie es erneut."
   },
   "moderation": {
     "ladder": {

@@ -4944,7 +4944,26 @@
     "install_python": "Python",
     "contacts_code_newer": "このコードは新しいバージョンの CIRIS のものです。この連絡先を追加するには CIRIS を更新してください。",
     "signin_lock_desc_desktop": "オフの場合、アプリは確認なしで開きます。このコンピューターであなたのアカウントを使える人は誰でも開けます。オンの場合、開くたびにサインインが必要です。",
-    "signin_lock_fixed_shared_computer": "このコンピューターの別のアカウントが保存されたサインインを読み取れるため、アプリを開くたびにサインインします。"
+    "signin_lock_fixed_shared_computer": "このコンピューターの別のアカウントが保存されたサインインを読み取れるため、アプリを開くたびにサインインします。",
+    "own_id_name_label": "フェデレーションID名",
+    "own_id_name_none": "まだ名前がありません",
+    "own_id_name_unread": "このデバイスのノードから名前を読み取れませんでした。",
+    "own_id_copy_name": "名前をコピー",
+    "own_id_copy_short": "短い形式をコピー",
+    "own_id_copy_long": "長いコードをコピー",
+    "own_id_copy_urn": "完全なIDをコピー",
+    "own_id_copied": "コピーしました。",
+    "own_id_rename": "名前を変更",
+    "own_id_rename_save": "名前を保存",
+    "own_id_rename_confirm_title": "名前を {name} に変更しますか？",
+    "own_id_rename_fact_name": "新しい名前",
+    "own_id_rename_fact_who": "表示される相手",
+    "own_id_rename_who": "あなたとチャットを共有しているすべての人",
+    "own_id_rename_fact_not": "表示されない相手",
+    "own_id_rename_not": "あなたとチャットを共有していない人",
+    "own_id_rename_confirm": "名前を変更",
+    "own_id_rename_done": "名前は {name} になりました。",
+    "own_id_rename_no_answer": "応答がなかったため、名前は変更されていない可能性があります。もう一度お試しください。"
   },
   "moderation": {
     "ladder": {
