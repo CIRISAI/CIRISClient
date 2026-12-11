@@ -183,14 +183,21 @@ runs:
           for v in "$V_PYDC" "$V_CRYPTO" "$V_AIO" "$V_CFFI"; do [ -n "$v" ] || { echo "::error::could not read a bundled version from Resources.zip"; exit 1; }; done
 
           # --- 1. the three C extensions: BeeWare's prebuilt simulator wheels ---
+          # PATIENT WITH THE INDEX. Run 48708223862 lost the iOS leg because pypi.anaconda.org did not answer within
+          # pip's 15 s read timeout three times running, and "could not find a version" was then read as missing.
+          # 60 s, 5 pip retries, and three whole attempts with a pause; a wheel that truly is not there still
+          # fails the MANIFEST check below.
           fetch_wheel() { # name version
-            if python -m pip download -q --no-deps --only-binary :all: --index-url "$BEEWARE_INDEX" \
-                 --platform "$IOS_SIM_TAG" --python-version 3.10 --implementation cp --abi cp310 \
-                 "$1==$2" -d "$WORK/wheels" 2>&1 | tail -5; then
-              status+=("$1=fetched")
-            else
-              status+=("$1=MISSING-ON-INDEX"); echo "::warning::no cp310 $IOS_SIM_TAG wheel for $1==$2 on $BEEWARE_INDEX"
-            fi
+            for attempt in 1 2 3; do
+              if python -m pip download -q --no-deps --only-binary :all: --index-url "$BEEWARE_INDEX" \
+                   --timeout 60 --retries 5 \
+                   --platform "$IOS_SIM_TAG" --python-version 3.10 --implementation cp --abi cp310 \
+                   "$1==$2" -d "$WORK/wheels" 2>&1 | tail -5 && ls "$WORK/wheels"/"${1//-/_}"-"$2"-*.whl >/dev/null 2>&1; then
+                status+=("$1=fetched"); return 0
+              fi
+              echo "::warning::$1==$2 not fetched from $BEEWARE_INDEX (attempt $attempt of 3)"; sleep $((attempt * 30))
+            done
+            status+=("$1=MISSING-ON-INDEX"); echo "::warning::no cp310 $IOS_SIM_TAG wheel for $1==$2 on $BEEWARE_INDEX"
           }
           fetch_wheel cffi "$V_CFFI"
           fetch_wheel aiohttp "$V_AIO"
