@@ -211,9 +211,12 @@ class SetupViewModel(
     ownerStandingAskMs: Long = 2_000,
     ownerStandingMaxAskMs: Long = 30_000,
     ownerStandingWindowMs: Long = 5 * 60_000,
-    /** The held browser sign-in's poll of the hand-off: every [heldPollMs], at most [heldMaxAttempts] times. */
+    /** The held browser sign-in's poll of the hand-off: every [heldPollMs], at most [heldMaxAttempts] times.
+     *  15 minutes, not the 3 of a session sign-in: the node keeps a hold for 30 (CIRISServer#980), and the first
+     *  live run (0.6.8, 2026-12-11) lost a good sign-in because choosing the account and consenting took a person
+     *  longer than 3 minutes: the node logged "verified and HELD" after the app had stopped asking. */
     private val heldPollMs: Long = 2_000,
-    private val heldMaxAttempts: Int = 90,
+    private val heldMaxAttempts: Int = 450,
     /** The wall clock, for a held sign-in's lapse. */
     private val nowMs: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
     private val nonceSource: () -> String = { ai.ciris.mobile.shared.auth.newAppNonce() },
