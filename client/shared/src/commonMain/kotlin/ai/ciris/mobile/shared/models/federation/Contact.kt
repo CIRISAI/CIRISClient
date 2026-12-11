@@ -421,5 +421,6 @@ fun Contact.knownName(): String? = servedName?.takeIf { it.isNotBlank() && !it.s
 fun Contact.withServedName(): Contact =
     if (aliasOverride.isNullOrBlank() && !servedName.isNullOrBlank() && !servedName.startsWith("urn:")) copy(aliasOverride = servedName) else this
 
-/** What this contact is called on screen. */
-fun Contact.displayName(): String = knownName() ?: ai.ciris.mobile.shared.ceg.keyLabel(keyId)
+
+/** What this contact is called on screen: never their key (CIRISClient#406); the key is behind the row's receipt. */
+fun Contact.displayName(): String = knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle()

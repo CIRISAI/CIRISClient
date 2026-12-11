@@ -67,6 +67,16 @@ serve an N-member room by id (CIRISServer#594: `list_room_messages`, and
 and `:2910`, on `integ/0.5.218` at `:4051` and `:3363`).
 `enterRoom(communityId, name, memberCount)` enters by id, and the Chats row
 opens it (`UserChatViewModelTest.aRoomOfMoreThanTwoIsEnteredByItsIdAndNeverThroughPostChat`).
+**Names, never keys (CIRISClient#406).** The chat's title is the other person's name (the node's
+served name, then a saved one), else "Someone you haven't named yet"; the line under it is "You and
+{who}" with "someone you haven't named yet" in place of a name, never a key fragment ("9UyQcGYmCA7x…").
+A room with no name is titled "Chat", never its id. A message card's header is WHO SAID IT ("You",
+the person's name, "Your agent"), never the 64-hex row hash, which stays in the details the card opens
+and in its tags. "attested by" names the device that carried the message: "your laptop" when this
+person named it, "your device" for a message they sent, "{person}'s device" for someone else's,
+never its key. The rule is checked by `packaging/check_no_raw_ids.py` (a urn, key id or 64-hex in a
+title, a header or a sentence fails; `packaging/raw_ids_baseline.json` is its ratchet).
+
 The header's member count comes from the room row (`GET /v1/communities`),
 because the transcript carries no roster and the only read that returns one is
 the pair-only open. Creating a room, adding to it and leaving it are CSD-102's
@@ -117,7 +127,7 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["moderate"]
-    renders: "the '(moderator)' badge beside the author, its own tagged element. RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`), which is the same edge CSD-090 confers. Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
+    renders: "the '(moderator)' badge beside the author, its own tagged element, in a room of more than two only: a two-person chat has no one to moderate, so it is not drawn there (CIRISClient#406). RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`), which is the same edge CSD-090 confers. Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
     tag: "chat_msg_duty_badge_*"
   - ceg: x_private:message_status
     use: display-only

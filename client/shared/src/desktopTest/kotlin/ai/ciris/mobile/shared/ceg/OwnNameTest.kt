@@ -16,9 +16,9 @@ class OwnNameTest {
     }
 
     @Test
-    fun anUnknownIdIsItsShortHeadNeverTheUrn() {
+    fun anUnknownIdIsAStatedFallbackNeverTheKey() {
         val other = "urn:ietf:params:oauth:ckt:sha-256:ZzZzZzZzZzZzQQQQQQQQ"
-        assertEquals("ZzZzZzZzZzZz…", friendlyName("root:$other"))
+        assertEquals("someone you haven't named yet", friendlyName("root:$other"), "CIRISClient#406: never a key fragment")
         assertEquals("Eric", friendlyName("Eric"))
     }
 
@@ -26,6 +26,15 @@ class OwnNameTest {
     fun aUrnIsNotAName() {
         val k = "urn:ietf:params:oauth:ckt:sha-256:NotANameKey0000000000"
         PersonNames.learnOwn(k, k)
-        assertEquals("NotANameKey0…", personName(k))
+        assertEquals("someone you haven't named yet", personName(k))
+    }
+
+    @Test
+    fun aDeviceIsCalledByTheLabelItsOwnerGaveItNeverByItsKey() {
+        val laptop = "urn:ietf:params:oauth:ckt:sha-256:I8EGTKixZOv9DeviceKey000"
+        DeviceNames.learn(laptop, "  laptop ")
+        assertEquals("laptop", DeviceNames.of(laptop))
+        DeviceNames.learn("urn:x:other", "urn:x:other")
+        assertEquals(null, DeviceNames.of("urn:x:other"), "a urn is not a label")
     }
 }

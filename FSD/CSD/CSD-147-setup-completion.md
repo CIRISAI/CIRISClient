@@ -528,6 +528,18 @@ minutes, with the line working. The model has no timer: it has the refusal when 
   the request is normally sent; here the join is one write with one outcome (it sends the request only
   if none is live, then waits for the seat), and its owner session is the `session` item. A request
   first sent here draws no match code (CSD-093 gap `no-code-when-sent-at-apply`).
+* **The joined session is kept only if it opens the owner's surface (CIRISClient#408).** The order is
+  the node's (`src/add_device.rs`): the join seats this device, makes the node the person's
+  (`node_owner: bound`), and only then reports `session: waiting`; the app that asked collects it once
+  with the start's `session_pickup` (`POST /v1/setup/add-device/session`, within 15 minutes). Before
+  the `session` item is done, Apply asks the route that answered 401 on Eric's laptop,
+  `GET /v1/self/contact-code?nodes=none` ("Your devices are the owner's own surface"): it asks again
+  while the node refuses (2 s doubling, at most a minute), and a session it still refuses is not handed
+  to the app. The item is then `failed` with "This device joined your CIRIS ID. Sign in here with your
+  key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
+  the same credentials" (`banner_setup_complete_relogin`, `joinedWithoutSessionNotice`). No answer keeps
+  the session (the launch check reads it). Tests: `SetupWizardTest.aJoinedSessionTheOwnersSurfaceRefuses…`,
+  `aJoinedSessionTheNodeAcceptsAfterAMomentIsKept`, `onlyAJoinWithoutASessionPutsASentenceOnLogin`.
 * Under 18 the agent's setup is still sent and answers that it needs a steward
   (`completion.kind = needs_steward`); nothing else is sent.
 
@@ -546,8 +558,34 @@ and, if exactly one pending base-link deferral is pre-approved, posts
 `wa.base_link_digest_mismatch`). It runs once, only with the owner session Apply obtained. The line
 says done only after a re-read shows the profile anchored (polled for at most 5 seconds), refused with
 the agent's reason id, or not known (one re-read of the list, and the write is never re-sent). With
-`pre_approved` false or absent, no deferral, or more than one, nothing is approved and the line goes;
-the deferral stays the normal Wise Authority card.
+`pre_approved` false or absent, or more than one, nothing is approved and the line goes; the deferral
+stays the normal Wise Authority card.
+
+**Automatically, no user intervention (Eric, 2026-12-11; CIRISClient#410).** The agent opens the
+deferral at boot, which can be after the claim; the claim then saw none and nothing ever approved it,
+so it surfaced as a deferral on Eric's phone and laptop. Now:
+
+* **At the claim**, when no base-link deferral is listed yet and the profile is not anchored, the item
+  keeps looking every 3 s for at most 60 s (`ClaimAnchor.CLAIM_LOOK_MS`, inside the item's own 90 s
+  budget) and approves it when it appears, by the same strict rules (task id
+  `BASE_LINK_<digest16>_`, profile UNANCHORED, the `identity_change` digest equal to the proposal's,
+  `pre_approved` the JSON boolean true). It stops at once when the profile is anchored or any
+  base-link deferral (a custom template's included) is listed.
+* **On every owner session** after that (launch, a renewal, a sign-in: each sets the session, and
+  `BaseLinkFold` looks once), a matching pending pre-approved base link is approved with no screen,
+  no tap and no line, at most once per node and digest in a run of the app (the guard the claim uses).
+  This covers nodes already past the wizard.
+* **The person's deferrals list never shows it** (`ClaimAnchor.shown`, Wise Authority, CSD-041). A
+  custom template (`pre_approved: false`) is a normal Wise Authority review, unchanged.
+* Nothing in the client decides or reports whether a template is verified: `pre_approved` is the
+  agent's word (`template_verified` in CIRISAgent's `identity_profile.py`). An install whose agent
+  files `pre_approved: false` for a shipped template goes to review; that is an agent fix.
+
+Tests: `ClaimAnchorTest.atTheClaimTheFoldKeepsLookingForADeferralTheAgentOpensLater`,
+`theLookIsBoundedAndStopsAtOnceWhenThereIsNothingToWaitFor`,
+`theNextOwnerSessionApprovesItSilentlyOncePerNodeAndDigest`,
+`thePersonsDeferralsListNeverShowsAShippedTemplatesBaseLink`; the `new_id_with_agent` destination reads
+the profile anchored.
 
 **What the model says (CIRISConstitution at 92ebbf45; CC's reading of CC 2.7.11 and CC 3.1.5 on
 2026-12-05).** The owner's act is `deferral:response:{outcome}`, verb attest, outcome `approved`,
@@ -570,7 +608,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the claim PIN | the node's 0600 `claim_pin` file, never a route or a log (CIRISClient#184) | CIRISServer | read from the file only (`ClaimPinFile`) |
 | claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
-| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}` | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
+| the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |

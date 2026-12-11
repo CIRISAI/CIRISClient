@@ -615,6 +615,8 @@ fun CIRISApp(
     // NODE VENDOR DRIFT #25 (restored after the 2.9.28 re-vendor dropped it):
     // setup just completed and the node restarted — drives the login banner.
     var justCompletedSetup by remember { mutableStateOf(false) }
+    // CIRISClient#408: why Login shows after a setup that ended with no owner session here (a bundle key).
+    var setupNoticeKey by remember { mutableStateOf<String?>(null) }
 
     // Login state
     var isLoginLoading by remember { mutableStateOf(false) }
@@ -696,6 +698,9 @@ fun CIRISApp(
             store = secureStorage.asSignInLockStore(),
             platform = ai.ciris.mobile.shared.platform.getPlatform(),
             nodeIsLocal = ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeBaseUrl),
+            // A computer whose node is on it signs in once too (#407), where the
+            // kept session is this account's alone.
+            storeIsPrivate = ai.ciris.mobile.shared.platform.sessionStoreIsPrivate(),
         ).also { ai.ciris.mobile.shared.auth.SignInLock.setShared(it) }
     }
     // Keep a live node session from lapsing while the app is used (SessionRenewal),
@@ -1077,6 +1082,19 @@ fun CIRISApp(
     // unless they happened to open the Wise Authority screen.
     // Proposal tickets are the agent's: on a node with no agent the watch does not ask for them.
     LaunchedEffect(clientMode) { wiseAuthorityViewModel.setAgentPresent(clientMode?.isAgent) }
+    // A SHIPPED TEMPLATE'S BASE LINK IS APPROVED SILENTLY ON EVERY OWNER SESSION (CIRISClient#410):
+    // launch, renewal and sign-in each set the token, so each looks once. The agent opens that
+    // deferral at boot, after the claim on some nodes, where the claim-time fold saw nothing.
+    val baseLinkFold = remember(apiClient) {
+        ai.ciris.mobile.shared.approvals.BaseLinkFold(
+            ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(apiClient)),
+        )
+    }
+    LaunchedEffect(currentAccessToken, clientMode) {
+        if (currentAccessToken != null && clientMode?.isAgent == true) {
+            baseLinkFold.onOwnerSession(apiClient.baseUrl.trim().trimEnd('/'))
+        }
+    }
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         if (currentAccessToken != null || isHAAddonMode) {
             wiseAuthorityViewModel.startApprovalWatch()
@@ -1352,6 +1370,26 @@ fun CIRISApp(
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
         ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
+    }
+    // The person's own federation ID by name (CIRISClient#405): one model for Share my ID and Devices & keys.
+    val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(
+            ai.ciris.mobile.shared.viewmodels.ClientOwnIdentityApi(apiClient),
+        ) { contactsNodeUrl.value }
+    }
+    val ownIdentityBlock: @Composable () -> Unit = {
+        val own by ownIdentityViewModel.identity.collectAsState()
+        val rename by ownIdentityViewModel.rename.collectAsState()
+        LaunchedEffect(Unit) { ownIdentityViewModel.load() }
+        ai.ciris.mobile.shared.ui.components.OwnIdentityBlock(
+            identity = own,
+            rename = rename,
+            onStartRename = ownIdentityViewModel::startRename,
+            onEditDraft = ownIdentityViewModel::editDraft,
+            onSave = ownIdentityViewModel::askConfirm,
+            onConfirm = ownIdentityViewModel::confirm,
+            onCancel = ownIdentityViewModel::cancel,
+        )
     }
     // Contact requests (CSD-109): who added this owner and has not been added
     // back. Node-owned like contacts; an accept is a new contact, so the list re-reads.
@@ -3137,6 +3175,7 @@ fun CIRISApp(
                     // (probed above from the node's /v1/auth/oauth/providers).
                     googleOAuthAvailable = googleOAuthAvailable,
                     justCompletedSetup = justCompletedSetup,
+                    setupNoticeKey = setupNoticeKey,
                     // FEDERATION-ID-FIRST ENTRY (CIRISAgent#887).
                     //
                     // The probe's result drives ONE offer: create an identity
@@ -3269,6 +3308,12 @@ fun CIRISApp(
                     },
                     onSetupComplete = { session ->
                         platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
+                        // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
+                        // session for it. Login says why in one sentence (the outcome's own), never
+                        // "sign in with the same credentials": none were typed here.
+                        setupNoticeKey = ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice(
+                            setupViewModel.state.value.apply, session,
+                        )
                         // THE HAND-OFF MOMENT (CIRISClient#43). A run-without-AI
                         // setup replaces the AGENT process with the node: :8080
                         // goes away and :4243 starts serving. The CLIENT is not
@@ -4755,6 +4800,7 @@ fun CIRISApp(
                 ContactsScreen(
                     viewModel = contactsViewModel,
                     requests = contactRequestsViewModel,
+                    ownIdentity = ownIdentityBlock,
                     onBack = {
                         val src = contactsPickerSourceScreen
                         contactsPickerSourceScreen = null
@@ -4930,6 +4976,7 @@ fun CIRISApp(
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,
+                    ownIdentity = ownIdentityBlock,
                 )
             }
 
@@ -5739,7 +5786,7 @@ fun CIRISApp(
                         currentScreen = Screen.UserChat(
                             contactKeyId = null,
                             communityId = room.communityId,
-                            contactLabel = room.name.ifBlank { room.communityId.take(12) + "…" },
+                            contactLabel = room.name, // a room with no name is "Chat" (the screen's fallback), never its id (CIRISClient#406),
                             memberCount = room.memberCount,
                             from = chatsTab,
                         )

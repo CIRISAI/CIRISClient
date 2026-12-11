@@ -19,9 +19,14 @@ import kotlinx.serialization.json.jsonObject
  * A 3.0 agent opens a base-link identity deferral at first boot. Its
  * `context.proposed_base_link` (JSON text of the agent's `ProposedBaseLink`,
  * CIRISAgent ciris_engine/schemas/api/wa.py) carries `pre_approved: true` when the template
- * is the root-signed manifest's entry. The owner approves that ONCE, folded into the claim:
- * [run] is called at the end of the wizard's setup-complete or at the end of a remote claim,
- * and nowhere else (not at launch, not on a screen open).
+ * is the root-signed manifest's entry. The owner approves that with no screen, no tap and no
+ * confirmation (Eric, 2026-12-11: "automatically, no user intervention required"; the row is
+ * still the owner's, CC 2.7.11), at most once per node and digest:
+ *  - at the claim: [run] at the end of the wizard's setup-complete or of a remote claim, looking
+ *    for up to [CLAIM_LOOK_MS] because the agent opens the deferral at boot, which can be later;
+ *  - on every owner session after that (launch, renewal, sign-in: [BaseLinkFold]), one look, for
+ *    a node already past the wizard whose deferral the claim never saw (CIRISClient#410).
+ * Such a deferral is never shown in the person's deferrals list ([shown]).
  *
  * Only the template base-link deferral the agent opened for this digest is approved: the agent
  * copies a model's deferral context into the stored deferral, so the context alone is not trusted. A
@@ -46,6 +51,8 @@ class ClaimAnchor(
     private val pollMs: Long = 500,
     /** The most the wait for "anchored" takes. */
     private val windowMs: Long = 5_000,
+    /** Gap between looks while the agent has not opened its base-link deferral yet. */
+    private val lookPollMs: Long = 3_000,
 ) {
 
     /**
@@ -53,19 +60,40 @@ class ClaimAnchor(
      * Once [nodeKey] and the digest have been written to, a later call answers
      * [ClaimAnchorResult.AlreadyRan] and writes nothing.
      */
-    suspend fun run(nodeKey: String, onApproving: ((label: String, digest: String) -> Unit)? = null): ClaimAnchorResult {
-        val list = try {
-            api.fetchDeferralList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Nothing was written: the deferral, if any, stays for the normal review.
-            PlatformLogger.w(TAG, "base-link read failed (${e::class.simpleName}); nothing approved")
-            return ClaimAnchorResult.None
+    suspend fun run(
+        nodeKey: String,
+        /**
+         * How long to keep looking when the agent has not opened its base-link deferral yet
+         * (CIRISClient#410: it opens it at boot, which can come AFTER the claim). Zero is one look.
+         * Looking stops at once when the profile is anchored or any base-link deferral is listed.
+         */
+        lookForMs: Long = 0,
+        onApproving: ((label: String, digest: String) -> Unit)? = null,
+    ): ClaimAnchorResult {
+        var looked = 0L
+        var eligible: List<Pair<DeferralData, BaseLinkProposal>>
+        while (true) {
+            val list = try {
+                api.fetchDeferralList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Nothing was written: the deferral, if any, stays for the normal review.
+                PlatformLogger.w(TAG, "base-link read failed (${e::class.simpleName}); nothing approved yet")
+                null
+            }
+            val status = list?.meta?.profile?.status
+            if (status == IdentityProfileStatus.ANCHORED || status == IdentityProfileStatus.MISMATCH ||
+                status == IdentityProfileStatus.CONTESTED
+            ) return ClaimAnchorResult.None
+            val pending = list?.deferrals.orEmpty().filter { it.status.equals("pending", ignoreCase = true) }
+            eligible = if (status == IdentityProfileStatus.UNANCHORED) pending.mapNotNull { d -> proposalOf(d)?.let { d to it } } else emptyList()
+            // Found one, or the agent filed a base link that is not ours to approve (a custom template): stop.
+            if (eligible.isNotEmpty() || pending.any { it.taskId.startsWith(BASE_LINK_TASK_PREFIX) }) break
+            if (looked >= lookForMs) break
+            delay(lookPollMs)
+            looked += lookPollMs
         }
-        if (list.meta.profile?.status != IdentityProfileStatus.UNANCHORED) return ClaimAnchorResult.None
-        val eligible = list.deferrals.filter { it.status.equals("pending", ignoreCase = true) }
-            .mapNotNull { d -> proposalOf(d)?.let { d to it } }
         if (eligible.isEmpty()) return ClaimAnchorResult.None
         if (eligible.size > 1) {
             PlatformLogger.w(TAG, "more than one template base link is pending; approving none: ${eligible.map { it.first.deferralId }}")
@@ -144,6 +172,22 @@ class ClaimAnchor(
         val WORDED_REASONS = setOf("identity_amendment_unauthorized", "amendment_digest_mismatch", PROFILE_DIGEST_MISMATCH, PROFILE_CONTESTED)
         /** The en.json key for one of [WORDED_REASONS], else null. */
         fun reasonKey(id: String?): String? = id?.takeIf { it in WORDED_REASONS }?.let { "mobile.anchor_reason_$it" }
+        /** A base-link deferral's task id starts so (`BASE_LINK_<digest first 16>_…`). */
+        const val BASE_LINK_TASK_PREFIX = "BASE_LINK_"
+        /** How long the claim keeps looking for the deferral the agent opens at boot (CIRISClient#410). */
+        const val CLAIM_LOOK_MS = 60_000L
+
+        /**
+         * A pending deferral the client approves on its own and never shows (CIRISClient#410): a shipped
+         * template's pre-approved base link, by the same strict rules as the fold ([proposalOf]). A custom
+         * template (`pre_approved` false) is not one, and stays a normal Wise Authority review.
+         */
+        fun approvedSilently(d: DeferralData): Boolean =
+            d.status.equals("pending", ignoreCase = true) && proposalOf(d) != null
+
+        /** The deferrals a person is shown: every one but [approvedSilently]. */
+        fun shown(deferrals: List<DeferralData>): List<DeferralData> = deferrals.filterNot { approvedSilently(it) }
+
         /** The deferral-context key the agent files the proposal under (`PROPOSED_BASE_LINK_KEY`). */
         const val PROPOSED_BASE_LINK_KEY = "proposed_base_link"
         private val HEX64 = Regex("^[0-9a-f]{64}$")

@@ -85,6 +85,12 @@ class RecordingSetupNode : SetupNode {
     override suspend fun loginOwner(username: String, password: String): String { calls += "login"; return login() }
     override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String { calls += "exchange"; return exchange() }
     override fun useSession(token: String) { sessions += token }
+    /** What the owner's surface answers after a join, in order; the last repeats (CIRISClient#408). */
+    var ownerSurfaces: MutableList<OwnerSurface> = mutableListOf(OwnerSurface.OPENS)
+    override suspend fun ownerSurfaceOpens(): OwnerSurface {
+        calls += "owner-surface"
+        return if (ownerSurfaces.size > 1) ownerSurfaces.removeAt(0) else ownerSurfaces.first()
+    }
     override suspend fun setAge(band: String) { calls += "age:$band"; age() }
     override suspend fun announce() { calls += "announce"; announceAnswer() }
     override suspend fun federationConsent(analyze: Boolean) { calls += "consent:$analyze"; consent() }
@@ -109,7 +115,7 @@ class RecordingSetupNode : SetupNode {
     }
 
     companion object {
-        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff")
+        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface")
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)
     }

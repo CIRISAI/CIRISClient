@@ -80,6 +80,9 @@ object PersonNames {
 
     internal fun of(keyId: String): String? = own[keyId] ?: names[keyId]
 
+    /** The name this device knows for [keyId] (the owner's own, or a contact's), or null: never a key. */
+    fun known(keyId: String): String? = of(keyId)
+
     /** The name this device holds for its owner's own ID, if any. */
     fun ownOf(keyId: String): String? = own[keyId]
 
@@ -97,8 +100,46 @@ fun friendlyName(raw: String): String {
     return personName(raw.substring(i))
 }
 
-/** The name to show for [keyId]: saved name or fedID if known, else [keyLabel]. */
-fun personName(keyId: String): String = PersonNames.of(keyId) ?: keyLabel(keyId)
+/** [friendlyName], or null where it would be the stated fallback: for a line that can simply leave the name out. */
+fun friendlyNameOrNull(raw: String): String? {
+    val i = raw.indexOf("urn:")
+    return if (i < 0) raw else PersonNames.of(raw.substring(i))
+}
+
+/**
+ * The name to show for [keyId]: the saved or served name if known, else the stated fallback
+ * "someone you haven't named yet" (CIRISClient#406). Never the key: a key id, a urn or a row
+ * hash goes only in a details or copy affordance, so a sentence built from this reads as a person.
+ */
+fun personName(keyId: String): String = PersonNames.of(keyId) ?: unnamedPerson()
+
+/** "someone you haven't named yet", for the middle of a sentence ("You and {who}", "written by {who}"). */
+fun unnamedPerson(): String = stated("mobile.person_unnamed", "someone you haven't named yet")
+
+/** "Someone you haven't named yet", standing alone (a chat's title, a row's title). */
+fun unnamedPersonTitle(): String = stated("mobile.person_unnamed_title", "Someone you haven't named yet")
+
+/** A bundle line read outside composition; the English when no bundle is loaded (tests, early start). */
+private fun stated(key: String, english: String): String =
+    ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key).takeIf { it != key && it.isNotBlank() } ?: english
+
+/**
+ * WHAT A DEVICE IS CALLED (CIRISClient#406): the label its owner gave it, for this person's own
+ * devices only, learned wherever a roster of them is read (My devices, the self roster, the
+ * contact code's device list). "attested by" names a device by this ("your laptop"), never by key.
+ */
+object DeviceNames {
+    private val labels = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    fun learn(keyId: String, label: String?) {
+        val l = label?.trim()
+        if (keyId.isBlank() || l.isNullOrEmpty() || l.startsWith("urn:")) return
+        labels[keyId] = l
+    }
+
+    /** The label of one of this person's own devices, or null. */
+    fun of(keyId: String): String? = labels[keyId]
+}
 
 /**
  * The 7→5 fold documented on [CohortScope]: a wire `cohort_scope` to the circle that shows it.

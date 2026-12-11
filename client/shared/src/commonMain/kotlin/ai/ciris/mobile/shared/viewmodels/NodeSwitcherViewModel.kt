@@ -913,7 +913,7 @@ class NodeSwitcherViewModel(
                 .also { claimAnchor = it }
         var drawn: String? = null
         var drawnDigest: String? = null
-        val result = anchor.run(here) { label, digest ->
+        val result = anchor.run(here, ai.ciris.mobile.shared.approvals.ClaimAnchor.CLAIM_LOOK_MS) { label, digest ->
             drawn = label
             drawnDigest = digest
             _bootstrap.value = _bootstrap.value.copy(claimAnchorTemplate = label, claimAnchorDigest = digest)

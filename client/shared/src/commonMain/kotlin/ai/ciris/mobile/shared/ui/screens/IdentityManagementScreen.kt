@@ -130,6 +130,8 @@ fun IdentityManagementScreen(
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
     /** "Require sign-in every time" (CIRISClient#387), under this device's sign-in; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
+    /** The person's federation ID by name, with its copy buttons and rename (CIRISClient#405); CIRISApp binds it. */
+    ownIdentity: (@Composable () -> Unit)? = null,
 ) {
     val identityKeyId by viewModel.identityKeyId.collectAsState()
     val occurrences by viewModel.occurrences.collectAsState()
@@ -222,12 +224,19 @@ fun IdentityManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        identityKeyId ?: localizedString("mobile.identity_self_unresolved"),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.testable("identity_self_key_id"),
-                    )
+                    // The name first, the key's short form under it, the full ID behind Copy (#405, #406).
+                    val selfShort = identityKeyId?.let { ai.ciris.mobile.shared.ceg.shortKey(it) }
+                    Box(Modifier.testable("identity_self_key_id", selfShort)) {
+                        if (ownIdentity != null) {
+                            ownIdentity()
+                        } else {
+                            Text(
+                                selfShort ?: localizedString("mobile.identity_self_unresolved"),
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -310,18 +319,18 @@ fun IdentityManagementScreen(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    occ.label?.let { name ->
-                                        Text(
-                                            name,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.testable("identity_label_${occ.occurrenceKeyId}", name),
-                                        )
-                                    }
+                                    // A device is called by its name, or "A device you haven't named yet": its key is
+                                    // the mono line under it, never the headline (CIRISClient#406).
+                                    val name = occ.label ?: localizedString("mobile.device_unnamed_title")
+                                    Text(
+                                        name,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.testable("identity_label_${occ.occurrenceKeyId}", name),
+                                    )
                                     Text(
                                         truncMid(occ.occurrenceKeyId),
-                                        fontSize = if (occ.label != null) 11.sp else 13.sp,
-                                        fontWeight = if (occ.label != null) FontWeight.Normal else FontWeight.Bold,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,0 +1,46 @@
+csd: CSD-037
+flow: csd_037_devices_and_keys
+title: Devices & keys shows this device's sign-in setting, with the sentence that says who it protects against
+description: >-
+  CSD-037's identity screen (My things > Devices & keys > My keys), driven on
+  every leg. CIRISClient#407: "Require sign-in every time" is drawn under this
+  device's sign-in on every platform, and on a computer whose node is on it it
+  can be changed like a phone's (CSD-081 §4.1). Which way it reads depends on
+  the platform and on whether the leg's account keeps the stored session to
+  itself, so the flow asserts the row and its one sentence, never a value;
+  SignInOnceTest and SessionStorePrivacyTest pin the decision.
+# Floor: identity_self_card and identity_self_key_id are `testable` literals in
+# ui/screens/IdentityManagementScreen.kt; card_require_sign_in,
+# txt_require_sign_in_desc and opt_require_sign_in are literals in
+# ui/components/SignInSheet.kt (RequireSignInRow); the block's tags are
+# OwnIdTags (card_own_identity, txt_/btn_own_id_*) in ui/components/OwnIdentityBlock.kt.
+# NOT asserted: turning the setting off (it takes one sign-in in the session
+# sheet, and the next cold launch is what shows it worked; the runner does not
+# relaunch inside a flow).
+client: ">=0.6.7"
+
+steps:
+  - step_id: the_identity_screen_and_the_sign_in_row
+    title: My keys draws the identity card and the sign-in setting with its sentence
+    requires:
+      screen: IdentityManagement
+    do:
+      - wait: card_require_sign_in
+        wait_ms: 5000
+    expect:
+      visible: [identity_self_card, card_require_sign_in, txt_require_sign_in_desc, opt_require_sign_in]
+
+  - step_id: the_identity_card_names_the_person
+    title: The identity card names the person, with the forms of their ID to copy and a rename
+    description: >-
+      CIRISClient#405: the self card's headline is the federation ID name the
+      node serves, not the key; the short form sits under it and the full ID is
+      behind its copy button (#406). The same block as Share my ID (CSD-092).
+    requires:
+      visible: [identity_self_card]
+    do:
+      - wait: txt_own_id_name
+        wait_ms: 5000
+    expect:
+      visible: [card_own_identity, identity_self_key_id, txt_own_id_name, txt_own_id_short, btn_own_id_copy_urn, btn_own_id_rename]
+      matches: {txt_own_id_name: "^(?!urn:).+$"}

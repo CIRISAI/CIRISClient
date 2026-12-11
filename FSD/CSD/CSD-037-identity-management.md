@@ -54,8 +54,14 @@ fields:
     use: display-only
     type: string
     example: "eric-moore-v1"
-    renders: "the self fed-ID the roster belongs to — the node's BOUND OWNER, not the node key"
+    renders: "the self fed-ID the roster belongs to — the node's BOUND OWNER, not the node key. Drawn as its NAME first (CIRISClient#405: `GET /v1/self/name` `display_name`, 'No name yet' when none), the key's short form under it, and copy buttons for the name, the short form (code with no device), the long code (every reachable device) and the full ID, plus Rename behind a confirm that says who sees it; the same `OwnIdentityBlock` as Share my ID (CSD-092, which holds the rows). The full `urn:…` is never drawn as text (#406); the tag carries the short form"
     tag: identity_self_key_id
+  - ceg: x_private:own_display_name
+    use: display-only
+    type: string
+    example: "mooreericnyc"
+    renders: "the person's federation ID name, in the self card (see CSD-092 for the block's rows)"
+    tag: txt_own_id_name
   - ceg: x_private:occurrence_key_id
     use: display-only
     type: string

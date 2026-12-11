@@ -111,6 +111,11 @@ fun LoginScreen(
     // (CIRISServer#393). Defaulted so a caller that does not track it still
     // compiles and simply renders no banner.
     justCompletedSetup: Boolean = false,
+    // CIRISClient#408: the sentence for a setup that ended WITHOUT an owner
+    // session on this device (adding it to an existing CIRIS ID: there were no
+    // credentials to sign back in "with the same" ones). Replaces the banner
+    // above's text when set; a bundle key, never a sentence.
+    setupNoticeKey: String? = null,
     // Federation-ID-first startup (CIRISAgent#887). The owner's federation
     // identity lives in the LOCAL node's keyring, not the app. CIRISApp probes
     // the node's self-key-record once and passes the result here: absent ->
@@ -242,15 +247,16 @@ fun LoginScreen(
                 // in" and "something broke". Same credentials, not new ones —
                 // people reach for the wrong door when a screen is silent about
                 // which one they used.
-                if (justCompletedSetup) {
+                if (justCompletedSetup || setupNoticeKey != null) {
                     Spacer(modifier = Modifier.height(12.dp))
+                    val bannerText = localizedString(setupNoticeKey ?: "mobile.login_setup_complete_relogin")
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = LoginColors.White.copy(alpha = 0.12f),
-                        modifier = Modifier.width(300.dp).testable("banner_setup_complete_relogin"),
+                        modifier = Modifier.width(300.dp).testable("banner_setup_complete_relogin", bannerText),
                     ) {
                         Text(
-                            text = localizedString("mobile.login_setup_complete_relogin"),
+                            text = bannerText,
                             color = LoginColors.White,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
@@ -1092,7 +1098,7 @@ private fun ObserverBlockedRecoveryCard(
  */
 @Composable
 internal fun buildOwnerHintLine(ownerHint: ai.ciris.mobile.shared.models.OwnerHint): String {
-    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyName(it) }
+    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyNameOrNull(it) }
     val email = ownerHint.masked_email?.trim()?.takeIf { it.isNotEmpty() }
     val ownerString = when {
         name != null && email != null -> "$name ($email)"

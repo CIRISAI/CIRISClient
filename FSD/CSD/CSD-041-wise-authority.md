@@ -134,6 +134,24 @@ it keeps the plain dialog below, unchanged.
   is unanchored, mismatch, contested or unknown. "Open the base-link request"
   (`btn_identity_open_base_link`) opens the deferral `profile.proposed_base_link`
   names, else the first base-link deferral.
+- **A shipped template's base link is never here (CIRISClient#410).** A pending
+  base-link deferral whose `proposed_base_link` has `pre_approved: true` (the
+  strict match of CSD-147 §2.3: task id `BASE_LINK_<digest16>_`, the
+  `identity_change` digest equal to the proposal's) is approved by the client
+  with no screen and no tap, at the claim or on the next owner session, so the
+  list leaves it out (`ClaimAnchor.shown`, `WiseAuthorityViewModelTest.refresh_neverShowsAShippedTemplatesPreApprovedBaseLink`),
+  and while it is the profile's only reason to be unanchored the banner is not
+  drawn. A custom template (`pre_approved: false`) is listed and reviewed as before.
+  The Interact banner's count is the agent's own (`GET /v1/wa/status`
+  `pending_deferrals`) and counts it until the approval lands (gap below).
+
+```yaml csd:code_gaps
+- id: wa-count-includes-silent-base-link
+  card: 'a shipped template''s pre-approved base link is never shown to the person as a pending deferral'
+  code: 'the Interact banner''s pending count is the agent''s pending_deferrals from GET /v1/wa/status, which counts that deferral until the silent approval lands (one owner session at most)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_while: '_pendingDeferrals\.value = waStatus\.pendingDeferrals'
+```
 - **One dialog per kind** (`IdentityChangeDialog.kt`), titled by kind
   (`txt_identity_change_title`):
   - *amendment*: "Request to change this agent's identity". The text sits in a

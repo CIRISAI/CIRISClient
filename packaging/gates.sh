@@ -98,6 +98,10 @@ python3 client/tools/check_localization_sync.py --server-src "$EMITTERS" --stric
 # and failed CI on the string inventory, which is the gap this file exists to close.
 python3 packaging/check_english_fragments.py --self-test
 python3 packaging/check_english_fragments.py
+# A person is shown a name, "your <device>" or a stated fallback; a urn, key id or row hash never
+# fills a title, a header or a sentence (CIRISClient#406). Ratchet: packaging/raw_ids_baseline.json.
+python3 packaging/check_no_raw_ids.py --self-test
+python3 packaging/check_no_raw_ids.py
 python3 packaging/gen_string_inventory.py --self-test
 python3 packaging/gen_string_inventory.py --server-src "$EMITTERS" --check
 python3 client/tools/check_ui_drivable.py

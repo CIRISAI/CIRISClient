@@ -50,6 +50,30 @@ steps:
       matches: {text_contact_code: "^CIRIS-V4-[A-Z2-7-]+$"}
       count: {of: "row_contact_code_node_*", min: 1}
 
+  - step_id: the_card_names_who_the_code_is
+    title: The card names the person by their federation ID name, with every form to copy
+    description: >-
+      CIRISClient#405. The name the node serves (`GET /v1/self/name`; the label
+      typed at setup is adopted the first time it is read) beside the ID's short
+      form, and one copy button each for the name, the short form (the code naming
+      no device), the long code and the full ID. The full `urn:` is never drawn as
+      the name (#406). Rename opens a field and is cancelled here: the confirm and
+      the PUT are pinned by OwnIdentityViewModelTest, and renaming the leg's owner
+      would change what every later flow reads.
+    requires:
+      visible: [card_contact_code]
+    do:
+      - wait: txt_own_id_name
+        wait_ms: 5000
+      - click: btn_own_id_rename
+      - wait: input_own_id_name
+        wait_ms: 2000
+      - click: btn_own_id_rename_cancel
+    expect:
+      visible: [card_own_identity, txt_own_id_name, txt_own_id_short, btn_own_id_copy_name, btn_own_id_copy_short, btn_own_id_copy_long, btn_own_id_copy_urn, btn_own_id_rename]
+      absent: [input_own_id_name]
+      matches: {txt_own_id_name: "^(?!urn:).+$"}
+
   - step_id: no_devices_changes_the_code_and_the_sentence
     title: Choosing "No devices" mints a different code and the included sentence follows
     requires:

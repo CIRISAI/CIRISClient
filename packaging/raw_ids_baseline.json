@@ -1,0 +1,14 @@
+{
+ "$comment": "check_no_raw_ids.py: findings that stood when the check landed (CIRISClient#406), each with why. A ratchet: a new finding fails, an entry no longer found fails until deleted.",
+ "findings": {
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AttestationHistory.kt|Text|Text(e.attestationId, fontFamily = FontFamily.Monospace, fontSize = 11.sp)": "the History sheet opened from a card's menu: a details view whose rows ARE the attestation ids",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AttestationSheets.kt|Text|Text(h.keyId, fontFamily = FontFamily.Monospace) },": "the accord holder confirm: the key is the subject being acted on, shown mono and selectable (accord, not contacts/devices/chat)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt|Text|Text( w.keyId,": "accord holders and canonicals: an operator surface whose subject IS the key (accord, not contacts/devices/chat)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt|Text|Text(c.keyId, fontFamily = FontFamily.Monospace) },": "accord holders and canonicals: an operator surface whose subject IS the key (accord, not contacts/devices/chat)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EvictionReportView.kt|Text|Text(shortKey(part.target, head = 16, tail = 0), style = type.signed, color = t.mute)": "an incomplete eviction's per-part report: a details view, under the device's name",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt|Text|Text( truncMid(occ.occurrenceKeyId),": "the mono key line under the device's name (#406 made the name the headline, 'A device you haven't named yet' when none)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt|Text|Text( blind.keyId,": "the subject-blind repair card: the identity key IS the subject of the repair (CIRISServer#490)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt|Text|Text(truncMid(node.keyId), fontFamily = FontFamily.Monospace, fontSize = 12.sp)": "the mono key line under the device's name (#406 made the name the headline, 'A device you haven't named yet' when none)",
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt|Text|Text(node.keyId, fontFamily = FontFamily.Monospace, fontSize = 11.sp)": "the mono key line under the agent's name ('owned_agents_unnamed' when none)"
+ }
+}

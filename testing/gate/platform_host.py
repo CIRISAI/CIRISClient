@@ -131,6 +131,10 @@ class ClientPlatform:
         return candidate_artifacts.local("android_apk" if self.platform == "android" else "desktop")
 
     def _download_node(self, leg, timeout_s: float) -> Path:
+        # A binary the harness already installed (a `build:` of the consumer, or a local --server-bin) wins.
+        given = os.environ.get("HARNESS_SERVER_BIN", "").strip()
+        if given and Path(given).is_file():
+            return Path(given)
         tag = _server_tag()
         into = Path(leg.work) / "node"
         exe = into / ("ciris-server.exe" if self.platform == "windows" else "ciris-server")
@@ -140,6 +144,10 @@ class ClientPlatform:
         name = f"ciris-server-{tag}-{NODE_TRIPLE[self.platform]}.tar.gz"
         r = self.sh(["gh", "release", "download", tag, "-R", "CIRISAI/CIRISServer", "-p", name, "-D", str(into),
                      "--clobber"], capture_output=True, text=True, timeout=timeout_s)
+        if r.returncode != 0 and "no assets match" in (r.stderr or ""):
+            # A CANDIDATE PRERELEASE CARRIES WHEELS, NOT TARBALLS (candidate-0.6.9-c1: one manylinux wheel), so the
+            # first run against it failed at install. Install the release's wheel for this platform into a venv.
+            return self._node_from_wheel(tag, into, timeout_s)
         if r.returncode != 0:
             raise LegFailed(f"gh release download {tag} {name}: exit {r.returncode}: {(r.stderr or '')[-400:]}")
         r = self.sh(["tar", "xzf", str(into / name), "-C", str(into)], capture_output=True, text=True,
@@ -148,6 +156,30 @@ class ClientPlatform:
             raise LegFailed(f"{name} did not unpack to {exe.name}: {(r.stderr or '')[-400:]}")
         if os.name == "posix":
             exe.chmod(0o755)
+        return exe
+
+    #: The wheel platform tag per leg, for a release that ships wheels only.
+    WHEEL_PLATFORM = {"linux": "manylinux*_x86_64", "android": "manylinux*_x86_64", "macos": "macosx_*_arm64",
+                      "ios": "macosx_*_arm64", "windows": "win_amd64"}
+
+    def _node_from_wheel(self, tag: str, into: Path, timeout_s: float) -> Path:
+        pattern = f"ciris_server-*-{self.WHEEL_PLATFORM[self.platform]}.whl"
+        r = self.sh(["gh", "release", "download", tag, "-R", "CIRISAI/CIRISServer", "-p", pattern, "-D", str(into),
+                     "--clobber"], capture_output=True, text=True, timeout=timeout_s)
+        wheels = sorted(into.glob("ciris_server-*.whl"))
+        if r.returncode != 0 or len(wheels) != 1:
+            raise LegFailed(f"{tag} has no tarball and no single wheel for {self.platform} ({pattern}): "
+                            f"exit {r.returncode}, found {[w.name for w in wheels]}: {(r.stderr or '')[-300:]}")
+        venv = into / "venv"
+        for cmd in ([sys.executable, "-m", "venv", str(venv)],
+                    [str(venv / ("Scripts" if os.name == "nt" else "bin") / "python"), "-m", "pip", "install",
+                     "--quiet", str(wheels[0])]):
+            r = self.sh(cmd, capture_output=True, text=True, timeout=timeout_s)
+            if r.returncode != 0:
+                raise LegFailed(f"installing {wheels[0].name}: {' '.join(cmd[:3])}: {(r.stderr or r.stdout or '')[-400:]}")
+        exe = venv / ("Scripts" if os.name == "nt" else "bin") / ("ciris-server.exe" if os.name == "nt" else "ciris-server")
+        if not exe.is_file():
+            raise LegFailed(f"{wheels[0].name} installed no ciris-server console script at {exe}")
         return exe
 
     def install(self, leg, timeout_s: float) -> str:

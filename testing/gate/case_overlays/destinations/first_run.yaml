@@ -182,6 +182,11 @@ destinations:
       - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
          known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
       - {read: GET /v1/setup/status, host: agent, pick: data.setup_required, is: false, says: "the agent is set up"}
+      # CIRISClient#410: a shipped template's base link is approved with no screen and no tap, at the claim or on the
+      # next owner session; the profile ends anchored and the person's deferrals list draws no such deferral
+      # (ClaimAnchor.shown). A custom template (pre_approved false) is a normal review and is not this destination.
+      - {read: GET /v1/wa/deferrals, host: agent, auth: owner, pick: data.profile.status, in: [anchored, ANCHORED],
+         when: "agent_result = done", says: "the identity profile is anchored to the shipped template, with nobody approving by hand"}
     unreadable: *owned_unreadable
   add_device:
     says: "this device joined a CIRIS ID the person already has (approved on a device of theirs), its node is theirs,
@@ -205,6 +210,11 @@ destinations:
       - {read: GET /v1/setup/add-device, pick: state, is: seated, says: "the join seated"}
       - {read: GET /v1/setup/add-device, pick: node_owner, in: [bound, already_owned], says: "this device's node is the person's"}
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
+      # CIRISClient#408: the joined session opens the owner's own surface on THIS device (the route that answered 401
+      # on Eric's laptop). Read with the owner's session; on this path the run types no password, so a run that took
+      # no session reports it unreadable, and Apply itself asks the same route before it keeps the session (CSD-147).
+      - {read: "GET /v1/self/contact-code?nodes=none", auth: owner, pick: code, is_not: null, when: "session_result = done",
+         says: "this device's owner session opens the owner's surface (no 401 after the join)"}
     unreadable:
       - "that the session pickup signed this device in: the node keeps no read of a collected session but `session` on the progress"
   minor_waiting:

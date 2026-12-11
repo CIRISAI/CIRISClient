@@ -67,6 +67,8 @@ fun ContactCodeCard(
     onMakeReachable: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Who this code is: the person's name and the forms they hand out (CIRISClient#405). Null draws none. */
+    ownBlock: (@Composable () -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -77,6 +79,10 @@ fun ContactCodeCard(
     ) {
         Text(localizedString("mobile.contact_code_title"), style = type.title, color = t.ink)
         Spacer(Modifier.height(8.dp))
+        if (ownBlock != null && state != ContactCodeState.Closed) {
+            ownBlock()
+            Spacer(Modifier.height(10.dp))
+        }
         when (state) {
             ContactCodeState.Closed -> Unit
             ContactCodeState.Loading -> StateBlock(ListState.Loading, tag = PeopleTags.CODE_LOADING, inline = true)

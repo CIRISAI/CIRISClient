@@ -16,6 +16,9 @@ import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 
+/** What the owner's own surface said to a session (CIRISClient#408). */
+enum class OwnerSurface { OPENS, REFUSED, UNKNOWN }
+
 /**
  * **Every call first run makes to this device's node and agent, in one place.**
  *
@@ -78,6 +81,14 @@ interface SetupNode {
         throw UnsupportedOperationException("this node port cannot redeem a held sign-in")
     /** Use [token] for every later call (the owner session). */
     fun useSession(token: String)
+    /**
+     * Does the session in use open the owner's own surface on this node (CIRISClient#408)? Asked with
+     * `GET /v1/self/contact-code?nodes=none`, the route that answered 401 ("Your devices are the owner's own
+     * surface") on a laptop whose join handed back a session: 401 or 403 is [OwnerSurface.REFUSED], any other
+     * answer from the route (a code, or a refusal by id past the owner gate) is [OwnerSurface.OPENS], and no
+     * answer is [OwnerSurface.UNKNOWN].
+     */
+    suspend fun ownerSurfaceOpens(): OwnerSurface = OwnerSurface.UNKNOWN
     /** `POST /v1/self/age`. */
     suspend fun setAge(band: String)
     /** `POST /v1/federation/announce`. */
@@ -173,6 +184,24 @@ class ClientSetupNode(
         api.setAccessToken(token)
     }
 
+    override suspend fun ownerSurfaceOpens(): OwnerSurface {
+        val c = client ?: return OwnerSurface.UNKNOWN
+        return try {
+            c.getContactCode("none", nodeUrl = node)
+            OwnerSurface.OPENS
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+            when {
+                e.statusCode == 401 || e.statusCode == 403 -> OwnerSurface.REFUSED
+                e.reasonId != null && e.statusCode in 400..499 -> OwnerSurface.OPENS
+                else -> OwnerSurface.UNKNOWN
+            }
+        } catch (e: Exception) {
+            OwnerSurface.UNKNOWN
+        }
+    }
+
     override suspend fun setAge(band: String) {
         need().setAgeSelf(band = band, localNodeUrl = node)
     }
@@ -197,7 +226,7 @@ class ClientSetupNode(
         val real = client ?: return ClaimAnchorResult.None
         val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
             .also { anchor = it }
-        return a.run(real.baseUrl.trim().trimEnd('/'), onApproving)
+        return a.run(real.baseUrl.trim().trimEnd('/'), ai.ciris.mobile.shared.approvals.ClaimAnchor.CLAIM_LOOK_MS, onApproving)
     }
 
     override suspend fun persistLocation(location: LocationSearchResult) {

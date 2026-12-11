@@ -405,9 +405,16 @@ class WiseAuthorityViewModel(
             )
 
             val list = api.fetchDeferralList()
-            val deferrals = list.deferrals
+            // A shipped template's pre-approved base link is the client's to approve, silently, and is
+            // never a card here (CIRISClient#410); a custom template's stays a normal review.
+            val deferrals = ai.ciris.mobile.shared.approvals.ClaimAnchor.shown(list.deferrals)
             _deferrals.value = deferrals
-            _deferralMeta.value = list.meta
+            // While such a base link is the only reason the profile is unanchored, the "unanchored" banner
+            // would be that same deferral by another name: it is not drawn (the profile is left unread).
+            val silentPending = list.deferrals.any { ai.ciris.mobile.shared.approvals.ClaimAnchor.approvedSilently(it) }
+            _deferralMeta.value = if (silentPending &&
+                list.meta.profile?.status == ai.ciris.mobile.shared.approvals.IdentityProfileStatus.UNANCHORED
+            ) list.meta.copy(profile = null) else list.meta
             logDebug(method, "Fetched ${deferrals.size} deferrals")
 
             // No agent, no tickets: nothing is asked. Deferrals above are still read.

@@ -113,7 +113,7 @@ fun MyDevicesScreen(
                     rows.forEach { node ->
                         Card(modifier = Modifier.fillMaxWidth().testable("identity_node_row_${node.keyId}")) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                node.label?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                                Text(node.label ?: localizedString("mobile.device_unnamed_title"), fontWeight = FontWeight.SemiBold) // a name, never the key (#406)
                                 Text(truncMid(node.keyId), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                 if (node.isSelf) {
                                     Text(
