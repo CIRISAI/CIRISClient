@@ -443,7 +443,15 @@ jobs:
 
       - name: Test :shared (desktop target)
         working-directory: client
-        run: ./gradlew --no-daemon :shared:desktopTest
+        # BOUNDED HEAPS. Runs 48696242779 and 48710976896 lost this job a few minutes into the tests: "the hosted
+        # runner lost communication" (no test failed; the runner went). gradle.properties' -Xmx8g Gradle JVM, a
+        # Kotlin daemon beside it and the test JVM's default quarter of RAM overcommit the 16 GB runner once the
+        # call-media tests encode and decode video. Here: Gradle 3 GB, the compiler in that process, no daemon.
+        run: |
+          ./gradlew --stop || true
+          ./gradlew --no-daemon :shared:desktopTest \
+            -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process
+          free -m | sed -n 1,2p
 
       - name: Clicks reach a sheet opened from a panel, in a real window
         # 2026-11-27: Eric's desktop window froze with a sheet open inside a sheet. The

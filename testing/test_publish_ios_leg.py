@@ -127,12 +127,15 @@ def test_the_desktop_property_is_not_where_the_bound_lives():
     )
 
 
-def test_the_local_build_is_not_bounded():
-    """packaging/build_xcframework_local.sh is the desktop path — the one with
-    3-4x the memory — and must keep the desktop heap."""
+def test_the_local_build_gives_the_link_its_own_heap():
+    """packaging/build_xcframework_local.sh used to keep gradle.properties' heap on the theory that a desktop has
+    3-4x the runner's memory. On a 16 GB M4 the release link then ran out inside the Gradle JVM ("GC overhead
+    limit exceeded" in linkReleaseFrameworkIosArm64, 0.6.7), so it now uses the same split as publish.yml: the
+    link in its own 8 GB JVM, Gradle in 2 GB."""
     text = LOCAL_BUILD.read_text(encoding="utf-8")
-    assert "kotlin.native.jvmArgs" not in text
-    assert "org.gradle.jvmargs" not in text
+    assert "-Pkotlin.native.disableCompilerDaemon=true" in text
+    assert "-Pkotlin.native.jvmArgs=-Xmx8g" in text
+    assert "-Dorg.gradle.jvmargs=-Xmx2g" in text
 
 
 def test_the_scripts_parse():
