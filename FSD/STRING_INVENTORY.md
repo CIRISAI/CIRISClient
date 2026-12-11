@@ -13,8 +13,8 @@ Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
 | Owner | Keys |
 |---|---|
-| client | 5302 |
-| server | 383 |
+| client | 5298 |
+| server | 387 |
 | agent | 23 |
 | unclaimed | 740 |
 
@@ -30,9 +30,9 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-390 English strings sit under 1060 keys.
+387 English strings sit under 1054 keys.
 
-- **Same in every language:** 92 groups, 193 keys.
+- **Same in every language:** 89 groups, 187 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 281 groups, 830 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 17 groups, 37 keys.
