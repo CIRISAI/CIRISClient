@@ -428,9 +428,9 @@
       "store_unavailable": "This device could not read its identity store, so sign-in could not be completed. This is a problem with this device, not with your account.",
       "unsafe_redirect": "unsafe redirect_uri",
       "flow_unknown": "Your browser never reached the sign-in page, so nothing was changed. Try again.",
-      "hold_expired": "Your sign-in expired before it was used. Sign in again.",
-      "hold_unknown": "Your sign-in was already used, or this device restarted. Sign in again.",
-      "hold_wrong_provider": "That sign-in was made with a different provider. Sign in again.",
+      "hold_expired": "This sign-in waited too long and has expired. Sign in again.",
+      "hold_unknown": "This sign-in is not held here: it was already used, or the node restarted. Sign in again.",
+      "hold_wrong_provider": "This sign-in was made with a different provider than the one it was presented to.",
       "intent_invalid": "That sign-in link was not valid. Sign in again."
     },
     "oauth_link": {

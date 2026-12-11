@@ -374,9 +374,9 @@
       "store_unavailable": "Ẹ̀rọ yìí kò lè ka ibi-ìpamọ́ ìdánimọ̀ rẹ̀, nítorí náà a kò lè parí ìwọlé. Èyí jẹ́ ìṣòro pẹ̀lú ẹ̀rọ yìí, kì í ṣe pẹ̀lú àkàǹtì rẹ.",
       "unsafe_redirect": "redirect_uri tí kò ní ààbò",
       "flow_unknown": "Aṣàwákiri rẹ kò tíì dé ojú-ìwé ìwọlé rí, nítorí náà kò sí ohun tí a yípadà. Gbìyànjú lẹ́ẹ̀kan sí i.",
-      "hold_expired": "Ìwọlé rẹ ti pé àsìkò kí wọ́n tó lò ó. Tún wọlé.",
-      "hold_unknown": "Wọ́n ti lo ìwọlé rẹ tẹ́lẹ̀, tàbí ẹ̀rọ yìí tún bẹ̀rẹ̀. Tún wọlé.",
-      "hold_wrong_provider": "Ìwọlé yẹn ni a fi olùpèsè mìíràn ṣe. Tún wọlé.",
+      "hold_expired": "Ìwọlé yìí dúró pẹ́ jù, ó sì ti pé àsìkò. Tún wọlé.",
+      "hold_unknown": "A kò di ìwọlé yìí mú níbí: wọ́n ti lò ó tẹ́lẹ̀, tàbí nódù náà tún bẹ̀rẹ̀. Tún wọlé.",
+      "hold_wrong_provider": "Olùpèsè mìíràn ni a fi ṣe ìwọlé yìí, kì í ṣe èyí tí a gbé e lọ fún.",
       "intent_invalid": "Ìjápọ̀ ìwọlé yẹn kò wúlò. Tún wọlé."
     },
     "oauth_link": {

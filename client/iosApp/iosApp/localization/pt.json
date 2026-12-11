@@ -374,9 +374,9 @@
       "store_unavailable": "Este dispositivo não conseguiu ler seu repositório de identidade, portanto o início de sessão não pôde ser concluído. Este é um problema deste dispositivo, não da sua conta.",
       "unsafe_redirect": "redirect_uri não seguro",
       "flow_unknown": "Seu navegador nunca chegou à página de início de sessão, portanto nada foi alterado. Tente novamente.",
-      "hold_expired": "Seu login expirou antes de ser usado. Faça login novamente.",
-      "hold_unknown": "Seu login já foi usado, ou este dispositivo foi reiniciado. Faça login novamente.",
-      "hold_wrong_provider": "Esse login foi feito com outro provedor. Faça login novamente.",
+      "hold_expired": "Este login esperou demais e expirou. Faça login novamente.",
+      "hold_unknown": "Este login não está guardado aqui: já foi usado, ou o nó foi reiniciado. Faça login novamente.",
+      "hold_wrong_provider": "Este login foi feito com um provedor diferente daquele a que foi apresentado.",
       "intent_invalid": "Esse link de login não era válido. Faça login novamente."
     },
     "oauth_link": {

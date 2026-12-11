@@ -374,9 +374,9 @@
       "store_unavailable": "Questo dispositivo non è riuscito a leggere il proprio archivio delle identità, quindi non è stato possibile completare l'accesso. Questo è un problema di questo dispositivo, non del tuo account.",
       "unsafe_redirect": "redirect_uri non sicuro",
       "flow_unknown": "Il browser non ha mai raggiunto la pagina di accesso, quindi non è stato modificato nulla. Riprova.",
-      "hold_expired": "Il tuo accesso è scaduto prima di essere usato. Accedi di nuovo.",
-      "hold_unknown": "Il tuo accesso è già stato usato, oppure questo dispositivo si è riavviato. Accedi di nuovo.",
-      "hold_wrong_provider": "Quell'accesso è stato fatto con un altro provider. Accedi di nuovo.",
+      "hold_expired": "Questo accesso ha atteso troppo a lungo ed è scaduto. Accedi di nuovo.",
+      "hold_unknown": "Questo accesso non è conservato qui: è già stato usato, oppure il nodo si è riavviato. Accedi di nuovo.",
+      "hold_wrong_provider": "Questo accesso è stato fatto con un provider diverso da quello a cui è stato presentato.",
       "intent_invalid": "Quel link di accesso non era valido. Accedi di nuovo."
     },
     "oauth_link": {

@@ -374,9 +374,9 @@
       "store_unavailable": "Este dispositivo no pudo leer su almacén de identidad, así que no se pudo completar el inicio de sesión. Este es un problema de este dispositivo, no de tu cuenta.",
       "unsafe_redirect": "redirect_uri no seguro",
       "flow_unknown": "Tu navegador nunca llegó a la página de inicio de sesión, así que no se cambió nada. Vuelve a intentarlo.",
-      "hold_expired": "Tu inicio de sesión caducó antes de usarse. Vuelve a iniciar sesión.",
-      "hold_unknown": "Tu inicio de sesión ya se usó, o este dispositivo se reinició. Vuelve a iniciar sesión.",
-      "hold_wrong_provider": "Ese inicio de sesión se hizo con otro proveedor. Vuelve a iniciar sesión.",
+      "hold_expired": "Este inicio de sesión esperó demasiado y caducó. Vuelve a iniciar sesión.",
+      "hold_unknown": "Este inicio de sesión no se guarda aquí: ya se usó, o el nodo se reinició. Vuelve a iniciar sesión.",
+      "hold_wrong_provider": "Este inicio de sesión se hizo con un proveedor distinto del que lo recibió.",
       "intent_invalid": "Ese enlace de inicio de sesión no era válido. Vuelve a iniciar sesión."
     },
     "oauth_link": {

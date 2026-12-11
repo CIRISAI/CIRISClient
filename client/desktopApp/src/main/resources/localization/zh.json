@@ -374,9 +374,9 @@
       "store_unavailable": "此设备无法读取其身份存储，因此无法完成登录。这是此设备的问题，与您的账户无关。",
       "unsafe_redirect": "不安全的 redirect_uri",
       "flow_unknown": "您的浏览器未能打开登录页面，因此未做任何更改。请重试。",
-      "hold_expired": "你的登录在使用前已过期。请重新登录。",
-      "hold_unknown": "你的登录已被使用，或此设备已重新启动。请重新登录。",
-      "hold_wrong_provider": "该登录使用的是其他提供方。请重新登录。",
+      "hold_expired": "此登录等待时间过长，已过期。请重新登录。",
+      "hold_unknown": "此处未保存此登录：它已被使用，或节点已重新启动。请重新登录。",
+      "hold_wrong_provider": "此登录使用的提供方与其提交到的提供方不同。",
       "intent_invalid": "该登录链接无效。请重新登录。"
     },
     "oauth_link": {

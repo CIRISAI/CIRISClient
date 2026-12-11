@@ -374,9 +374,9 @@
       "store_unavailable": "Bu cihaz kimlik deposunu okuyamadı, bu nedenle oturum açma tamamlanamadı. Bu, hesabınızla değil, bu cihazla ilgili bir sorun.",
       "unsafe_redirect": "güvenli olmayan redirect_uri",
       "flow_unknown": "Tarayıcınız oturum açma sayfasına hiç ulaşmadı, bu nedenle hiçbir şey değiştirilmedi. Tekrar deneyin.",
-      "hold_expired": "Oturum açma işleminizin süresi, kullanılmadan önce doldu. Yeniden oturum açın.",
-      "hold_unknown": "Oturum açma işleminiz zaten kullanıldı ya da bu cihaz yeniden başlatıldı. Yeniden oturum açın.",
-      "hold_wrong_provider": "Bu oturum açma başka bir sağlayıcıyla yapıldı. Yeniden oturum açın.",
+      "hold_expired": "Bu oturum açma çok uzun süre bekledi ve süresi doldu. Yeniden oturum açın.",
+      "hold_unknown": "Bu oturum açma burada tutulmuyor: zaten kullanıldı ya da düğüm yeniden başlatıldı. Yeniden oturum açın.",
+      "hold_wrong_provider": "Bu oturum açma, sunulduğu sağlayıcıdan farklı bir sağlayıcıyla yapıldı.",
       "intent_invalid": "Bu oturum açma bağlantısı geçerli değildi. Yeniden oturum açın."
     },
     "oauth_link": {

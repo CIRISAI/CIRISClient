@@ -374,9 +374,9 @@
       "store_unavailable": "Kifaa hiki hakikuweza kusoma hifadhi yake ya utambulisho, kwa hivyo kuingia hakukuweza kukamilika. Hili ni tatizo la kifaa hiki, si la akaunti yako.",
       "unsafe_redirect": "redirect_uri isiyo salama",
       "flow_unknown": "Kivinjari chako hakikufika kwenye ukurasa wa kuingia, kwa hivyo hakuna kilichobadilishwa. Jaribu tena.",
-      "hold_expired": "Kuingia kwako kuliisha muda wake kabla ya kutumika. Ingia tena.",
-      "hold_unknown": "Kuingia kwako kumeshatumika, au kifaa hiki kilianzishwa upya. Ingia tena.",
-      "hold_wrong_provider": "Kuingia huko kulifanywa kwa mtoa huduma mwingine. Ingia tena.",
+      "hold_expired": "Kuingia huku kulisubiri kwa muda mrefu mno na muda wake umeisha. Ingia tena.",
+      "hold_unknown": "Kuingia huku hakushikiliwi hapa: kumeshatumika, au nodi ilianzishwa upya. Ingia tena.",
+      "hold_wrong_provider": "Kuingia huku kulifanywa kwa mtoa huduma tofauti na yule kulikowasilishwa kwake.",
       "intent_invalid": "Kiungo hicho cha kuingia hakikuwa halali. Ingia tena."
     },
     "oauth_link": {
