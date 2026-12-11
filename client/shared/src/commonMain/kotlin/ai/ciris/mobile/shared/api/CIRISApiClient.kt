@@ -3853,6 +3853,48 @@ class CIRISApiClient internal constructor(
     ): String = "$localNodeUrl/v1/auth/oauth/$provider/login?app_nonce=$appNonce"
 
     /**
+     * The browser URL that starts a HELD sign-in (CIRISServer#980, 0.6.8; loopback only): the node verifies the
+     * provider's answer and stops, with no user, session or claim, and the hand-off for [appNonce] answers
+     * `status: "held"`. First run's way to sign in on a platform with no native provider control.
+     */
+    fun oauthHoldLoginUrl(
+        provider: String,
+        appNonce: String,
+        localNodeUrl: String = LOCAL_NODE_URL,
+    ): String = "$localNodeUrl/v1/auth/oauth/$provider/login?app_nonce=$appNonce&intent=hold"
+
+    /**
+     * `POST {node}/v1/auth/native/{provider}` `{"hold": …}`: redeem a held sign-in at Apply (CIRISServer#980).
+     * The answer is the native sign-in's (an owner session). A refusal is a [NodeRefusal] by its reason id
+     * (`auth.oauth.hold_expired`, `auth.oauth.hold_unknown`, `auth.oauth.hold_wrong_provider`, ...). One use.
+     */
+    suspend fun redeemHeldSignIn(
+        provider: String,
+        hold: String,
+        localNodeUrl: String = LOCAL_NODE_URL,
+    ): String {
+        val method = "redeemHeldSignIn"
+        logInfo(method, "POST $localNodeUrl/v1/auth/native/$provider (hold)")
+        val client = federationHttpClient()
+        return try {
+            val response = client.post("$localNodeUrl/v1/auth/native/$provider") {
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { put("hold", hold) }.toString())
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
+            val tokenValue = Json.parseToJsonElement(raw).jsonObject["access_token"]?.jsonPrimitive?.content
+            if (tokenValue.isNullOrBlank()) throw RuntimeException("held sign-in: no access_token in the answer")
+            tokenValue
+        } catch (e: Exception) {
+            logException(method, e, "localNodeUrl=$localNodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * The OAuth providers this deployment actually has credentials for.
      *
      * A provider only appears here when the node was provisioned with its

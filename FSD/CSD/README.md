@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **31 cards, 191 gaps** today.
+ahead of, or behind, its code: **31 cards, 193 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -29,7 +29,7 @@ CIRISConstitution's model.) **States** is the model's distinct states; a card ch
 in independent parts shows their sum. **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**30 of 105 cards are modelled**, with **777 cases, 215 covered**.
+**30 of 105 cards are modelled**, with **780 cases, 218 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -92,7 +92,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | — | — | — | — | — | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | — | — | — | — | — | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 1,028,500 | 21 | 5 | **4** | `testing/flows/drafts/` |
+| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 1,271,060 | 24 | 8 | **5** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | — | — | — | — | — | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 2,499 | 24 | 5 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | — | — | — | — | — | none yet |
@@ -137,7 +137,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 404,972 | 208 | 78 | **13** | — |
+| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 404,972 | 208 | 78 | **14** | — |
 
 ## Reserved
 

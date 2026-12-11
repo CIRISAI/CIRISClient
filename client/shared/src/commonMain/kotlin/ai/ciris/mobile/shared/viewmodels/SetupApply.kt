@@ -548,6 +548,9 @@ class SetupApplyRunner(
 
     private suspend fun runOwnerSession() {
         val s = host.apply()
+        // A held browser sign-in (CIRISServer#980) is redeemed here, at Apply, whether or not the claim brought a
+        // session: this is where the node first makes anything of it, and it is one-use, so it is not left lying.
+        (host.changes.signIn as? SignInChoice.Provider)?.let { p -> p.hold?.let { return redeemHold(p, it, s.session) } }
         s.session?.let { session ->
             node.useSession(session.accessToken)
             PlatformLogger.i(TAG, "[ORDER] owner_login ok (session from ${session.source}, no re-auth)")
@@ -578,6 +581,32 @@ class SetupApplyRunner(
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[ORDER] owner_login FAILED: ${e::class.simpleName}")
             set(ApplyItem.OWNER_SESSION, outcomeOf(e))
+        }
+    }
+
+    /**
+     * `POST /v1/auth/native/{provider}` `{"hold": …}`. Its session is the owner's (the claim stamped this provider
+     * pair on the owner's record). Refused by its reason id (`auth.oauth.hold_*`): the person signs in again. When
+     * the claim already brought a session, that one stands and the refusal is only logged: the node is claimed.
+     */
+    private suspend fun redeemHold(p: SignInChoice.Provider, hold: HeldSignIn, claimSession: OwnerSession?) {
+        val role = host.apply().role
+        try {
+            val token = node.redeemHold(p.provider, hold.value)
+            PlatformLogger.i(TAG, "[ORDER] held sign-in redeemed (provider=${p.provider})")
+            sessionTaken(OwnerSession(token, role, SessionSource.PROVIDER))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val o = outcomeOf(e)
+            PlatformLogger.w(TAG, "[ORDER] held sign-in not redeemed: $o")
+            if (claimSession != null) {
+                node.useSession(claimSession.accessToken)
+                set(ApplyItem.OWNER_SESSION, ItemOutcome.Done(claimSession.source.name.lowercase()))
+                return
+            }
+            // A refused hold cannot be redeemed again (spent, lapsed, or another provider's): no Try again.
+            set(ApplyItem.OWNER_SESSION, if (o is ItemOutcome.Refused) o.copy(retryable = false) else o)
         }
     }
 

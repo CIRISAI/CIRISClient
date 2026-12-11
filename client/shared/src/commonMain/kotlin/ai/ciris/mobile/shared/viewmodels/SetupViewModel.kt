@@ -65,6 +65,23 @@ data class SetupReads(
     val traceQuestionOffered: Boolean get() = disclosure == null || disclosure.grant("replication") != null
 }
 
+/** Where step 1's held browser sign-in stands (CIRISServer#980). Nothing in it was written to the node. */
+enum class HeldSignInPhase { IDLE, WAITING, FAILED }
+
+/**
+ * Step 1's held browser sign-in on a platform with no native provider control. [url] is the address the
+ * browser was asked to open ([browserOpened] false: no browser took it, so the step shows the address).
+ * [reasonId] says why the last attempt ended: the node's id (`auth.oauth.*`) or the client's
+ * (`auth.browser_signin.*`); the step draws its sentence and the button again.
+ */
+data class HeldSignInState(
+    val phase: HeldSignInPhase = HeldSignInPhase.IDLE,
+    val provider: String? = null,
+    val url: String? = null,
+    val browserOpened: Boolean = true,
+    val reasonId: String? = null,
+)
+
 /**
  * **The first-run wizard's whole state**, for the screens to draw. Derived members ([steps], [missing], ...)
  * are computed from [changes], so they cannot disagree with it.
@@ -81,8 +98,18 @@ data class SetupUiState(
     /** The add-a-device path (allowed before Apply: the request to the other device). */
     val addDevice: AddDeviceSetupState = AddDeviceSetupState(),
     val apply: ApplyState = ApplyState(),
+    /** Step 1's held browser sign-in (desktop and web). */
+    val held: HeldSignInState = HeldSignInState(),
 ) {
     val steps: List<WizardStep> get() = presentSteps(build, changes)
+
+    /**
+     * The provider step 1 offers as a held browser sign-in: only where this platform has no native control, and
+     * only one the node lists in `signin-state` `web_hold` (never `providers`: a provider listed there and not in
+     * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply).
+     */
+    val webHoldProvider: String?
+        get() = if (build.nativeProviderSignIn) null else reads.signin?.webHold?.firstOrNull { it.isNotBlank() }
     /** "2 of 5". */
     val position: Int get() = positionOf(step, steps)
     val count: Int get() = steps.size
@@ -184,6 +211,12 @@ class SetupViewModel(
     ownerStandingAskMs: Long = 2_000,
     ownerStandingMaxAskMs: Long = 30_000,
     ownerStandingWindowMs: Long = 5 * 60_000,
+    /** The held browser sign-in's poll of the hand-off: every [heldPollMs], at most [heldMaxAttempts] times. */
+    private val heldPollMs: Long = 2_000,
+    private val heldMaxAttempts: Int = 90,
+    /** The wall clock, for a held sign-in's lapse. */
+    private val nowMs: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
+    private val nonceSource: () -> String = { ai.ciris.mobile.shared.auth.newAppNonce() },
 ) : ViewModel() {
 
     private val build0 = SetupBuild(hasAgent = hasAgent, signInAlwaysRequired = signInAlwaysRequired, nativeProviderSignIn = nativeProviderSignIn)
@@ -221,6 +254,84 @@ class SetupViewModel(
                 name = if (c.nameEdited) c.name else displayName?.trim().orEmpty(),
             )
         }
+    }
+
+    private var heldJob: Job? = null
+
+    /**
+     * **"Continue with Google" where there is no native control** (CIRISServer#980): open the browser on the node's
+     * HELD sign-in and poll the hand-off. The node verifies the person with the provider and creates nothing (no
+     * user, session or claim); its answer, the one-use hold value, the provider's ID token and who the person is,
+     * goes into the change set like a native sign-in's token. Offered only for [SetupUiState.webHoldProvider].
+     * [openBrowser] returns false when no browser took the address; the step then shows it.
+     */
+    fun startHeldSignIn(openBrowser: (String) -> Boolean) {
+        val s = _state.value
+        val provider = s.webHoldProvider ?: return
+        if (s.apply.phase == ApplyPhase.RUNNING) return
+        heldJob?.cancel()
+        val nonce = nonceSource()
+        val url = node.heldSignInUrl(provider, nonce)
+        update { it.copy(held = HeldSignInState(HeldSignInPhase.WAITING, provider, url)) }
+        val opened = try { openBrowser(url) } catch (e: Exception) { false }
+        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"}, url=$url)")
+        if (!opened) update { it.copy(held = it.held.copy(browserOpened = false)) }
+        heldJob = viewModelScope.launch {
+            val result = ai.ciris.mobile.shared.auth.collectBrowserSignIn(
+                poll = { n, _ -> node.pollHandoff(n) },
+                nonce = nonce,
+                maxAttempts = heldMaxAttempts,
+                intervalMs = heldPollMs,
+                allowUnbound = false,
+                log = { PlatformLogger.i(TAG, "[held] $it") },
+            )
+            when (result) {
+                is ai.ciris.mobile.shared.auth.BrowserSignInResult.Held -> holdWebSignIn(provider, result.held)
+                is ai.ciris.mobile.shared.auth.BrowserSignInResult.Refused -> heldFailed(result.reasonId)
+                is ai.ciris.mobile.shared.auth.BrowserSignInResult.TimedOut -> heldFailed(HELD_TIMED_OUT)
+                is ai.ciris.mobile.shared.auth.BrowserSignInResult.BrowserNeverArrived -> heldFailed(HELD_NEVER_ARRIVED)
+                // The node made a session: it did not hold (it ignored `intent=hold`). Said, and not taken.
+                is ai.ciris.mobile.shared.auth.BrowserSignInResult.Collected -> {
+                    PlatformLogger.w(TAG, "held sign-in: the node answered with a session, not a hold; not taken")
+                    heldFailed(HOLD_INTENT_INVALID)
+                }
+            }
+        }
+    }
+
+    /** Stop waiting for the browser. Nothing was written; the button is drawn again. */
+    fun cancelHeldSignIn() {
+        heldJob?.cancel()
+        heldJob = null
+        update { it.copy(held = HeldSignInState()) }
+    }
+
+    private fun heldFailed(reasonId: String) {
+        PlatformLogger.w(TAG, "held sign-in ended: $reasonId")
+        update { it.copy(held = it.held.copy(phase = HeldSignInPhase.FAILED, reasonId = reasonId)) }
+    }
+
+    /** The node held the sign-in: keep it in the change set. Nothing is sent. */
+    private fun holdWebSignIn(asked: String, h: ai.ciris.mobile.shared.models.HeldHandoff) {
+        val provider = h.provider.ifBlank { asked }
+        val expiresAt = nowMs() + h.expiresIn.coerceAtLeast(0) * 1000
+        PlatformLogger.i(TAG, "held sign-in kept for Apply (provider=$provider, token=${if (h.idToken.isNullOrBlank()) "none" else "held"}, expires_in=${h.expiresIn}s)")
+        update { it.copy(held = HeldSignInState()) }
+        edit { c ->
+            c.copy(
+                path = IdentityPath.NEW,
+                signIn = SignInChoice.Provider(
+                    provider, h.idToken, h.externalId.ifBlank { null }, h.email, h.name, hold = HeldSignIn(h.hold, expiresAt),
+                ),
+                name = if (c.nameEdited) c.name else h.name?.trim().orEmpty(),
+            )
+        }
+    }
+
+    /** "Use a different account": the held choice is let go (nothing was written for it). */
+    fun clearProviderSignIn() {
+        cancelHeldSignIn()
+        edit { it.copy(signIn = SignInChoice.None) }
     }
 
     /**
@@ -620,6 +731,21 @@ class SetupViewModel(
     fun apply(claimPin: suspend () -> String?, nodeCode: suspend () -> String? = { null }): Boolean {
         val s = _state.value
         if (busy || s.apply.phase != ApplyPhase.NOT_STARTED) return false
+        // A held sign-in the node will have forgotten by the time Apply reaches it: sign in again first. The margin
+        // is the identity and the claim, each of which may take the item's whole wait.
+        val held = (s.changes.signIn as? SignInChoice.Provider)?.hold
+        if (held != null && nowMs() + HOLD_APPLY_MARGIN_MS >= held.expiresAtMs) {
+            PlatformLogger.w(TAG, "apply refused: the held sign-in has lapsed or will before the claim; back to step 1")
+            update {
+                it.copy(
+                    step = WizardStep.YOU,
+                    markMissing = false,
+                    changes = it.changes.copy(signIn = SignInChoice.None).normalized(),
+                    held = HeldSignInState(HeldSignInPhase.FAILED, (s.changes.signIn as SignInChoice.Provider).provider, reasonId = HOLD_EXPIRED),
+                )
+            }
+            return false
+        }
         val gap = s.steps.firstOrNull { missing(it, s.build, s.changes, s.steward, s.addDevice).isNotEmpty() }
         if (gap != null) {
             update { it.copy(step = gap, markMissing = true) }
@@ -686,6 +812,8 @@ class SetupViewModel(
     fun resetState() {
         applyJob?.cancel()
         applyJob = null
+        heldJob?.cancel()
+        heldJob = null
         addDeviceFlow.stop()
         adapterWizard.close()
         _state.value = SetupUiState(build = _state.value.build)
@@ -719,5 +847,15 @@ class SetupViewModel(
         const val ADD_DEVICE_UNREACHABLE = "add_device.unreachable"
         const val ADD_DEVICE_OWNER_ROUTE_PENDING = "add_device.owner_route_pending"
         const val ADD_DEVICE_ALREADY_OWNED = "add_device.already_owned"
+        // The held sign-in's ends (CIRISServer#980). The node's ids are English on the wire (KNOWN_UNLOCALIZED), so
+        // each has the client's own sentence under `mobile.auth_oauth_*`.
+        const val HOLD_EXPIRED = "auth.oauth.hold_expired"
+        const val HOLD_UNKNOWN = "auth.oauth.hold_unknown"
+        const val HOLD_WRONG_PROVIDER = "auth.oauth.hold_wrong_provider"
+        const val HOLD_INTENT_INVALID = "auth.oauth.intent_invalid"
+        const val HELD_TIMED_OUT = "auth.browser_signin.timed_out"
+        const val HELD_NEVER_ARRIVED = "auth.browser_signin.never_arrived"
+        /** Apply needs this much of a held sign-in's life left: the identity and the claim may each take 90 s. */
+        const val HOLD_APPLY_MARGIN_MS = 5 * 60_000L
     }
 }

@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 1028500,
+ "distinct_states": 1271060,
  "context": [
   "mode"
  ],
@@ -219,6 +219,10 @@
     "offered": {
      "type": "bool",
      "facet": "data"
+    },
+    "web_hold": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [],
@@ -297,7 +301,9 @@
  "previews": {},
  "defs": {
   "minor_path": "age in [minor, declined]",
-  "offered": "signin_read = ok and signin_read.offered",
+  "native_offered": "signin_read = ok and signin_read.offered",
+  "web_offered": "signin_read = ok and signin_read.web_hold and not signin_read.offered",
+  "offered": "native_offered or web_offered",
   "need_age": "age = unanswered",
   "need_steward": "minor_path and steward = not_asked",
   "need_signin": "signin = none",
@@ -329,12 +335,41 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "step = you and path = new and signin = none and offered",
+     "present": "step = you and path = new and signin = none and native_offered",
      "enabled": null,
      "per": null
     }
    ],
    "via": "local"
+  },
+  "hold_flow": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "you_signin_web",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_setup_you_signin_web"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "step = you and path = new and signin = none and web_offered",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/auth/oauth/handoff"
+   }
   },
   "delegate": {
    "family": null,

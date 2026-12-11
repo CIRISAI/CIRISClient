@@ -43,8 +43,13 @@ What the person can do on each step:
 
 * **You.** Say how old they are (first on the page), then sign in. Where the node offers this
   phone's provider, they press "Sign in with Apple" or "Sign in with Google"; the token is held on
-  this device and nothing is sent to the node. Everywhere else they type a name, a username and a
-  password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
+  this device and nothing is sent to the node. On a desktop (no native control) whose node offers a
+  **held** sign-in (`signin-state` `web_hold`, CIRISServer#980, 0.6.8), they press "Continue with
+  Google": the browser opens on the node's sign-in, the node verifies them with Google and creates
+  nothing (no user, no session, no claim), and the wizard keeps what it hands back (a one-use hold
+  value, the ID token, who they are) until Apply presents it (CSD-147). The step then reads "Signed in
+  with Google", their email and their name, with "Use a different account" to undo it. Where neither
+  is offered they type a name, a username and a password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
   CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form. Under
   18, or "Prefer not to say": they ask an adult to look after the account. That request is one of
   the two acts that cannot wait for Apply, and the card says so in one sentence.
@@ -119,6 +124,11 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
   code: 'no answer draws "The request did not go through" and the button; the edition is read again only when the person presses it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'error = STEWARD_NO_ANSWER'
+- id: held-signin-lapse
+  card: 'the model holds no clock: a held sign-in stays held until Apply'
+  code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'HOLD_APPLY_MARGIN_MS'
 - id: provider-name-prefill
   card: 'a provider sign-in fills the name from the provider''s display name, which the model cannot write (a text is blank or filled), so the model asks the person to type it'
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
@@ -209,11 +219,14 @@ local:
 reads:
   # GET /v1/auth/signin-state: which providers the node offers. `offered`: this phone's own provider is listed and the platform
   # has its native control. On desktop and the web there is none; the model reads that as `offered` false.
+  # `web_hold`: the platform has no native control and the node lists a provider in `web_hold` (CIRISServer#980): a browser
+  # sign-in it verifies and HOLDS, creating nothing. Never read from `providers` (that browser flow claims the node).
   signin_read:
     via: {verb: GET, path: /v1/auth/signin-state}
     of: []
     carries:
       offered: {type: bool, facet: data}
+      web_hold: {type: bool, facet: data}
   # GET /v1/setup/options (CIRISServer src/setup_options.rs): the node's positions for "hide when I'm active" and its relay facts.
   options:
     via: {verb: GET, path: /v1/setup/options}
@@ -244,13 +257,20 @@ writes:
   # The platform's own sign-in (Apple on iOS, Google on Android). The token is held on this device; nothing reaches the node.
   # Done is held; refused is the person cancelling; failed is the platform's error.
   signin_flow: {via: local, sends: [], row: null, confirm: false}
+  # The held browser sign-in (CIRISServer#980): the browser opens on `GET /v1/auth/oauth/{provider}/login?app_nonce=…&intent=hold`
+  # and the app polls the hand-off for that nonce. Done is `status: held` (the hold value, the ID token and who the person is are
+  # kept on this device; the node made no user, session or claim); refused is the node's reason id (`auth.oauth.*`); failed is
+  # no answer in the poll's budget (`auth.browser_signin.timed_out`, `never_arrived`). Presented at Apply (CSD-147 `session`).
+  hold_flow: {via: {verb: GET, path: /v1/auth/oauth/handoff}, sends: [], row: null, confirm: false}
   # POST /v1/auth/device/delegate: the steward request, edition 1 only (0.6: pending, CIRISServer; CIRISPersist#1296). Never a self-claim.
   # Its answer has two kinds: `requested` (an offer with a URL and a PIN) and `unavailable` (edition 2, or `auth.delegation_unavailable`).
   delegate: {via: {verb: POST, path: /v1/auth/device/delegate}, sends: [], row: null, confirm: false, answers: [requested, unavailable], observed_by: edition}
 defs:
   minor_path:  "age in [minor, declined]"
-  # The provider surface: the node offers this phone's provider and the person has not chosen the form.
-  offered:     "signin_read = ok and signin_read.offered"
+  # The provider surface: the node offers this phone's provider, or (no native control) a held browser sign-in.
+  native_offered: "signin_read = ok and signin_read.offered"
+  web_offered: "signin_read = ok and signin_read.web_hold and not signin_read.offered"
+  offered:     "native_offered or web_offered"
   need_age:    "age = unanswered"
   need_steward: "minor_path and steward = not_asked"
   need_signin: "signin = none"
@@ -336,16 +356,26 @@ acts:
   - {id: open_disclosure, present: "((mode = node and step = private) or (mode = agent and step = agent)) and disclosure = idle", effect: [{ask: disclosure}]}
   - {id: open_adapters, present: "mode = agent and step = agent and agent_open and adapters = idle", effect: [{ask: adapters}]}
   # No provider here: the form is the answer, so nobody has to choose it (YouStep's LaunchedEffect). Not a control.
-  - {id: use_local, present: "step = you and path = new and signin = none and (signin_read = failed or (signin_read = ok and not signin_read.offered))", effect: [{set: {signin: local}}]}
+  - {id: use_local, present: "step = you and path = new and signin = none and (signin_read = failed or (signin_read = ok and not offered))", effect: [{set: {signin: local}}]}
 
   # ── You
   - id: you_signin
-    present: "step = you and path = new and signin = none and offered"
+    present: "step = you and path = new and signin = none and native_offered"
     effect:
       - set: {signin_error: false}
       - issue: signin_flow
         on_ok:      [{set: {signin: provider}}]
         on_refused: [{set: {signin_error: false}}]
+        on_fail:    [{set: {signin_error: true}}]
+  # "Continue with Google" on a desktop: the held browser sign-in. A refusal and a run out of time are both said on the step,
+  # each in its own sentence, with the button again. Nothing is written for any of them.
+  - id: you_signin_web
+    present: "step = you and path = new and signin = none and web_offered"
+    effect:
+      - set: {signin_error: false}
+      - issue: hold_flow
+        on_ok:      [{set: {signin: provider}}]
+        on_refused: [{set: {signin_error: true}}]
         on_fail:    [{set: {signin_error: true}}]
   - {id: you_signin_other, present: "step = you and path = new and signin = provider", effect: [{set: {signin: none}}]}
   - {id: you_local, present: "step = you and path = new and signin = none and offered", effect: [{set: {signin: local}}]}
@@ -427,7 +457,10 @@ destinations check passes with no entry for any of them in `other_ends`.
   sign-in every time", the assistant's answers before Your agent). Back to a step, the model draws
   them unanswered; the code draws them as they were. CSD-147 shows them all on Review.
 * The provider sign-in is this device's own control, so it is a write `via: local`: done is held,
-  refused is cancelled, failed is the platform's error. The model has no way to fill the name from
+  refused is cancelled, failed is the platform's error. The held browser sign-in (`hold_flow`) is
+  the hand-off the app polls: done is held, refused is the node's reason, failed is no answer; the
+  model does not hold the wait in between (the step says "finish signing in in your browser"), nor
+  the clock that makes a hold lapse (gap `held-signin-lapse`). The model has no way to fill the name from
   it (gap `provider-name-prefill`). Hosted AI that needs a fresh token (`HOSTED_NEEDS_TOKEN`) is not
   modelled.
 * On the add-a-device path the missing answer is the other device's CIRIS ID, in CSD-093's field, so
@@ -451,7 +484,8 @@ for a Choice whose answers are `opt_setup_you_age.<answer>`), not an older name.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| which providers the node offers | `GET /v1/auth/signin-state` | CIRISServer | live; read only where the platform has the native control |
+| which providers the node offers, and which it holds a browser sign-in for (`web_hold`) | `GET /v1/auth/signin-state` | CIRISServer | live; `web_hold` from 0.6.8 (CIRISServer#980) |
+| the held browser sign-in | `GET /v1/auth/oauth/{provider}/login?app_nonce=…&intent=hold`, then `GET /v1/auth/oauth/handoff?app_nonce=…` | CIRISServer `src/auth/oauth.rs` | 0.6.8, loopback only; creates nothing until Apply |
 | the privacy options | `GET /v1/setup/options` | CIRISServer `src/setup_options.rs` | live; the contract is CSD-088 §3.1 |
 | what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |

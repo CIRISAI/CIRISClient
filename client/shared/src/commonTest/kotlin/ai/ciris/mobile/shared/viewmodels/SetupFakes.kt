@@ -55,6 +55,10 @@ class RecordingSetupNode : SetupNode {
         draw("default 3.0", "digest-full"); ClaimAnchorResult.Anchored("default", "3.0", "digest-full")
     }
     var sessions = mutableListOf<String>()
+    /** The hand-off's answers for a held sign-in, in order; the last repeats. */
+    var handoffs: MutableList<ai.ciris.mobile.shared.models.OAuthHandoffPoll> = mutableListOf(ai.ciris.mobile.shared.models.OAuthHandoffPoll.Pending)
+    var redeem: (String, String) -> String = { _, _ -> "tok-held" }
+    var lastHold: String? = null
 
     override suspend fun signinState(): SigninState? { calls += "signin-state"; return signin() }
     override suspend fun edition(): NodeEdition { calls += "edition"; return editionAnswer() }
@@ -94,9 +98,18 @@ class RecordingSetupNode : SetupNode {
         calls += "anchor"; return anchor(onApproving)
     }
     override suspend fun persistLocation(location: LocationSearchResult) { calls += "location" }
+    override fun heldSignInUrl(provider: String, nonce: String): String =
+        "http://127.0.0.1:4243/v1/auth/oauth/$provider/login?app_nonce=$nonce&intent=hold"
+    override suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll {
+        calls += "handoff"
+        return if (handoffs.size > 1) handoffs.removeAt(0) else handoffs.first()
+    }
+    override suspend fun redeemHold(provider: String, hold: String): String {
+        calls += "redeem:$provider"; lastHold = hold; return redeem(provider, hold)
+    }
 
     companion object {
-        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code")
+        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff")
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)
     }

@@ -42,6 +42,8 @@ object SetupTags {
     // You
     const val AGE = "opt_setup_you_age"
     const val PROVIDER_SIGNIN = "btn_setup_you_signin"
+    /** The held browser sign-in (CIRISServer#980) where the platform has no native control: "Continue with Google". */
+    const val PROVIDER_SIGNIN_WEB = "btn_setup_you_signin_web"
     const val PROVIDER_OTHER = "btn_setup_you_signin_other"
     const val USE_LOCAL = "btn_setup_you_local"
     const val USE_PROVIDER = "btn_setup_you_provider"
@@ -167,6 +169,8 @@ internal class SetupEnv(
     val nodeCode: suspend () -> String?,
     val onFinished: (OwnerSession?) -> Unit,
     val onOwnerSignIn: (() -> Unit)?,
+    /** Opens an address in the system browser (the held sign-in); false when no browser took it. */
+    val openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 )
 
 /** One step of the wizard: the shared [StepFlow] with this wizard's bar, keys and tags. */
@@ -241,7 +245,7 @@ internal val AGENT_ORDER = listOf(
 )
 
 internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
-    SetupAnswer.SIGN_IN -> SetupTags.PROVIDER_SIGNIN
+    SetupAnswer.SIGN_IN -> if (s.webHoldProvider != null) SetupTags.PROVIDER_SIGNIN_WEB else SetupTags.PROVIDER_SIGNIN
     SetupAnswer.NAME, SetupAnswer.NAME_GENERIC -> SetupTags.NAME
     SetupAnswer.AGE -> SetupTags.AGE
     SetupAnswer.STEWARD -> SetupTags.STEWARD

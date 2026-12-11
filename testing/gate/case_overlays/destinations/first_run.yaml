@@ -86,7 +86,9 @@ cards:
 node:
   CSD-083:
     disclosure: {trace: true}                                 # src/peer.rs consent_disclosure_json: grants replication and analyze
-    signin_read: {offered: false}                             # a desktop has no native provider control
+    # A desktop has no native provider control; `web_hold` is empty on a node older than 0.6.8 and on one with no Google
+    # client (CIRISServer#980 src/auth/oauth.rs signin_state). `observe:` below corrects both from what step 1 draws.
+    signin_read: {offered: false, web_hold: false}
     edition: {kind: two}                                      # a 0.6 node reports edition 2
     adapters: {any: true}
   CSD-093:
@@ -105,7 +107,15 @@ node:
 # platform's provider (the iOS simulator's embedded node offers Apple; a desktop offers nothing). The first row whose
 # tag is drawn gives the answers the plan starts from. Run 48584932652 planned "not offered" on a simulator that
 # drew the provider's button, and stopped at step 3. A CI run has no provider account, so it takes the local form.
+#
+# The held browser sign-in (CSD-083 `hold_flow`, CIRISServer#980) needs a person in a browser, so a run never presses
+# it on its own: where it is offered the run takes the local form too. A run with a person at the browser is told so
+# with `--answers signin_read.web_hold=true,hold_flow=done`: the plan then presses "Continue with Google"
+# (`btn_setup_you_signin_web`) and waits on the step for the held answer while the person signs in.
 observe:
+  - drawn: btn_setup_you_signin_web
+    says: this node offers a held browser sign-in here (web_hold); a CI run has no Google account, so it uses the local form
+    answers: {signin_read.web_hold: true, signin: local}
   - drawn: btn_setup_you_signin
     says: this node offers the platform's provider here; the run uses the local form
     answers: {signin_read.offered: true, signin: local}

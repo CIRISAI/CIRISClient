@@ -89,9 +89,16 @@ sealed interface SignInChoice {
         val subject: String?,
         val email: String?,
         val displayName: String?,
+        /**
+         * A browser sign-in the node verified and HELD (CIRISServer#980), on a platform with no native control:
+         * the one-use value Apply presents to `POST /v1/auth/native/{provider}`, and when it lapses. Null for a
+         * native sign-in, whose [idToken] is exchanged instead.
+         */
+        val hold: HeldSignIn? = null,
     ) : SignInChoice {
         override fun toString(): String =
-            "Provider($provider, token=${if (idToken.isNullOrBlank()) "<none>" else "<held>"}, subject=${if (subject == null) "<none>" else "<set>"})"
+            "Provider($provider, token=${if (idToken.isNullOrBlank()) "<none>" else "<held>"}, subject=${if (subject == null) "<none>" else "<set>"}" +
+                (if (hold != null) ", hold=$hold" else "") + ")"
     }
 
     /** A username and password on this device's node ("Set up without Apple/Google"). */
@@ -106,6 +113,16 @@ sealed interface SignInChoice {
 
     /** Signed in by the host (Home Assistant add-on, SSO): no account is asked for here. */
     data object External : SignInChoice
+}
+
+/**
+ * A held browser sign-in's redemption (CIRISServer#980): [value] is one-use and the node forgets it at
+ * [expiresAtMs] (30 minutes after the node held it, or on a restart). Never printed.
+ */
+class HeldSignIn(val value: String, val expiresAtMs: Long) {
+    override fun toString(): String = "HeldSignIn(<held>, expiresAtMs=$expiresAtMs)"
+    override fun equals(other: Any?): Boolean = other is HeldSignIn && other.value == value && other.expiresAtMs == expiresAtMs
+    override fun hashCode(): Int = value.hashCode() * 31 + expiresAtMs.hashCode()
 }
 
 /** The age question's answers. Declining is an answer, and it is treated as under 18 (never as adult by silence). */

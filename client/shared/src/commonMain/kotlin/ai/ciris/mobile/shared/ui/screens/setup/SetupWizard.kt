@@ -33,14 +33,17 @@ fun SetupWizard(
     claimPin: suspend () -> String? = { null },
     nodeCode: suspend () -> String? = { null },
     onOwnerSignIn: (() -> Unit)? = null,
+    /** Opens the held sign-in's address in the system browser; false when no browser took it. Tests record it. */
+    openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 ) {
     val s by viewModel.state.collectAsState()
     val env = remember(viewModel, sources, providerSignIn, onFinished, onOwnerSignIn) {
-        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, onFinished, onOwnerSignIn)
+        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, onFinished, onOwnerSignIn, openBrowser)
     }
     LaunchedEffect(viewModel) {
         viewModel.probeAddDevice()
-        if (providerSignIn != null && s.build.nativeProviderSignIn) viewModel.loadSigninState()
+        // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
+        if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()
         viewModel.loadPrivacyOptions()
         sources.consentDisclosure?.let { viewModel.loadConsentDisclosure(it) }
         if (s.build.hasAgent) {
