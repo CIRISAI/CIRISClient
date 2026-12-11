@@ -31,7 +31,7 @@ TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "na
 #: this changes: re-read it with `python3 -m testing.gate.first_run plan new_id --mode node` and update it here.
 GOLDEN_NEW_ID = [
     "CSD-083 press open_signin",
-    "CSD-083 signin_read answered (offered=false)",
+    "CSD-083 signin_read answered (offered=false, web_hold=false)",
     "CSD-083 press use_local",
     "CSD-083 pick you_age.adult",
     "CSD-083 type you_name",
