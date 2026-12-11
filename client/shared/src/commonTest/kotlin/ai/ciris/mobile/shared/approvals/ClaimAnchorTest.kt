@@ -77,7 +77,7 @@ class ClaimAnchorTest {
     }
 
     private fun api(vararg lists: DeferralList) = Api(lists.map { l -> { l } })
-    private fun anchor(api: Api) = ClaimAnchor(api, pollMs = 1, windowMs = 5)
+    private fun anchor(api: Api) = ClaimAnchor(api, pollMs = 1, windowMs = 5, lookPollMs = 1)
 
     private val pending get() = list(IdentityProfileStatus.UNANCHORED, baseLink("d-base", digestA))
     private val anchored get() = list(IdentityProfileStatus.ANCHORED)
@@ -310,5 +310,59 @@ class ClaimAnchorTest {
         assertEquals(ClaimAnchorResult.None, anchor(api).run("http://n19"))
         assertTrue(api.resolves.isEmpty())
         assertIs<ClaimAnchorResult.None>(ClaimAnchorResult.None)
+    }
+
+    // ── CIRISClient#410: approved with no screen, at claim if it is there, else on the next owner session ──
+
+    private val opening get() = list(IdentityProfileStatus.UNANCHORED)
+
+    @Test
+    fun atTheClaimTheFoldKeepsLookingForADeferralTheAgentOpensLater() = runBlocking<Unit> {
+        // The agent opens the deferral at boot, after the claim: two looks find nothing, the third finds it.
+        val api = api(opening, opening, pending, anchored)
+        val r = ClaimAnchor(api, pollMs = 1, windowMs = 5, lookPollMs = 1).run("http://late", lookForMs = 50)
+        assertEquals(ClaimAnchorResult.Anchored("default", "3.0", digestA), r)
+        assertEquals(1, api.resolves.size)
+    }
+
+    @Test
+    fun theLookIsBoundedAndStopsAtOnceWhenThereIsNothingToWaitFor() = runBlocking<Unit> {
+        val never = api(opening)
+        assertEquals(ClaimAnchorResult.None, ClaimAnchor(never, pollMs = 1, windowMs = 5, lookPollMs = 1).run("http://never", lookForMs = 10))
+        assertTrue(never.reads in 2..12, "looked again within the window, and stopped: ${never.reads}")
+        // Anchored already, or a custom template's base link is listed: one read, no waiting.
+        val done = api(anchored)
+        ClaimAnchor(done, pollMs = 1, windowMs = 5, lookPollMs = 1).run("http://done", lookForMs = 10_000)
+        assertEquals(1, done.reads)
+        val custom = api(list(IdentityProfileStatus.UNANCHORED, baseLink("d-custom", digestB, preApproved = "false")))
+        assertEquals(ClaimAnchorResult.None, ClaimAnchor(custom, pollMs = 1, windowMs = 5, lookPollMs = 1).run("http://custom", lookForMs = 10_000))
+        assertEquals(1, custom.reads)
+        assertTrue(custom.resolves.isEmpty(), "a custom template stays a Wise Authority review")
+    }
+
+    @Test
+    fun theNextOwnerSessionApprovesItSilentlyOncePerNodeAndDigest() = runBlocking<Unit> {
+        // A node already past the wizard, whose claim saw no deferral (Eric's phone and laptop).
+        val api = api(pending, anchored)
+        val fold = BaseLinkFold(anchor(api))
+        assertEquals(ClaimAnchorResult.Anchored("default", "3.0", digestA), fold.onOwnerSession("http://phone"))
+        assertEquals(ClaimAnchorResult.None, fold.onOwnerSession("http://phone"), "the next session finds it anchored")
+        // A refused approval is not tried again on the next session for the same digest.
+        val refused = api(pending)
+        refused.answer = { throw NodeRefusal("wa.base_link_digest_mismatch", "no", 409) }
+        val f2 = BaseLinkFold(anchor(refused))
+        f2.onOwnerSession("http://laptop")
+        assertEquals(ClaimAnchorResult.AlreadyRan, f2.onOwnerSession("http://laptop"))
+        assertEquals(1, refused.resolves.size, "at most once per node and digest")
+    }
+
+    @Test
+    fun thePersonsDeferralsListNeverShowsAShippedTemplatesBaseLink() {
+        val shipped = baseLink("d-shipped", digestA)
+        val custom = baseLink("d-custom", digestB, preApproved = "false")
+        val other = baseLink("d-other", digestA, taskId = "TASK_1")
+        assertEquals(listOf("d-custom", "d-other"), ClaimAnchor.shown(listOf(shipped, custom, other)).map { it.deferralId })
+        // Resolved, it is history like any other row.
+        assertEquals(1, ClaimAnchor.shown(listOf(baseLink("d-done", digestA, status = "resolved"))).size)
     }
 }

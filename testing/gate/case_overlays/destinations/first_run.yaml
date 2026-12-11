@@ -182,6 +182,11 @@ destinations:
       - {read: GET /v1/self/age, auth: owner, pick: band, is: adult, when: "age_result = done", says: "the age answer is recorded",
          known: {value: unknown, issue: "CIRISServer#971: a self-declared adult reads back unknown on 0.6.7"}}
       - {read: GET /v1/setup/status, host: agent, pick: data.setup_required, is: false, says: "the agent is set up"}
+      # CIRISClient#410: a shipped template's base link is approved with no screen and no tap, at the claim or on the
+      # next owner session; the profile ends anchored and the person's deferrals list draws no such deferral
+      # (ClaimAnchor.shown). A custom template (pre_approved false) is a normal review and is not this destination.
+      - {read: GET /v1/wa/deferrals, host: agent, auth: owner, pick: data.profile.status, in: [anchored, ANCHORED],
+         when: "agent_result = done", says: "the identity profile is anchored to the shipped template, with nobody approving by hand"}
     unreadable: *owned_unreadable
   add_device:
     says: "this device joined a CIRIS ID the person already has (approved on a device of theirs), its node is theirs,

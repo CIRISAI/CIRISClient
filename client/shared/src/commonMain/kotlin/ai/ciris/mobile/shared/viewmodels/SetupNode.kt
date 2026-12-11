@@ -226,7 +226,7 @@ class ClientSetupNode(
         val real = client ?: return ClaimAnchorResult.None
         val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
             .also { anchor = it }
-        return a.run(real.baseUrl.trim().trimEnd('/'), onApproving)
+        return a.run(real.baseUrl.trim().trimEnd('/'), ai.ciris.mobile.shared.approvals.ClaimAnchor.CLAIM_LOOK_MS, onApproving)
     }
 
     override suspend fun persistLocation(location: LocationSearchResult) {

@@ -278,6 +278,32 @@ class WiseAuthorityViewModelTest {
         assertEquals(2, vm.pendingApprovalCount.value)
     }
 
+    /** CIRISClient#410: a shipped template's pre-approved base link is the client's to approve, never a card. */
+    @Test
+    fun refresh_neverShowsAShippedTemplatesPreApprovedBaseLink() = runTest {
+        val digest = "d".repeat(64)
+        val shipped = deferral("d-base").copy(
+            taskId = "BASE_LINK_${digest.take(16)}_20261211",
+            context = mapOf(
+                "proposed_base_link" to """{"template_name":"default","template_version":"3.0","manifest_digest":"$digest","pre_approved":true}""",
+                "identity_change" to """{"kind":"base_link","template":{"template_name":"default","template_version":"3.0","manifest_digest":"$digest"}}""",
+            ),
+        )
+        val custom = shipped.copy(
+            deferralId = "d-custom",
+            context = shipped.context!! + ("proposed_base_link" to """{"manifest_digest":"$digest","pre_approved":false}"""),
+        )
+        val api = FakeApprovalsApi(status = waStatus(3), deferrals = listOf(shipped, custom, deferral("d1")))
+        val (vm, sink) = viewModel(api)
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(listOf("d-custom", "d1"), vm.deferrals.value.map { it.deferralId })
+        assertEquals(2, vm.pendingApprovalCount.value)
+        assertTrue(vm.approvals.value.none { it.id.contains("d-base") }, "no card, and no notice, for it")
+    }
+
     /**
      * CSD-041 §3: tickets are the agent's. A node with no agent answers a bare 404 to every
      * poll (sign-off logs, 2026-12-05: one stack trace per cycle), so the watch does not ask.

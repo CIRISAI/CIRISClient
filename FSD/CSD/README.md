@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **32 cards, 194 gaps** today.
+ahead of, or behind, its code: **33 cards, 195 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -66,7 +66,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-037](CSD-037-identity-management.md) | My keys (My things › Devices & keys) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-039](CSD-039-data.md) | Data (My things › Everything I shared › Data) | `building` | yes | 200,089 | 33 | 3 | **11** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (My things › Everything I shared › Storage) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-040-storage.yaml` |
-| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (My things › Someone I trust) | `building` | — | — | — | — | — | none yet |
+| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (My things › Someone I trust) | `building` | — | — | — | — | **1** | none yet |
 | [CSD-042](CSD-042-help.md) | Help (My things › Help) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-043](CSD-043-users.md) | Users (Communities and affiliations › People) | `building` | — | — | — | — | — | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | — | — | — | — | — | none yet |

@@ -558,8 +558,34 @@ and, if exactly one pending base-link deferral is pre-approved, posts
 `wa.base_link_digest_mismatch`). It runs once, only with the owner session Apply obtained. The line
 says done only after a re-read shows the profile anchored (polled for at most 5 seconds), refused with
 the agent's reason id, or not known (one re-read of the list, and the write is never re-sent). With
-`pre_approved` false or absent, no deferral, or more than one, nothing is approved and the line goes;
-the deferral stays the normal Wise Authority card.
+`pre_approved` false or absent, or more than one, nothing is approved and the line goes; the deferral
+stays the normal Wise Authority card.
+
+**Automatically, no user intervention (Eric, 2026-12-11; CIRISClient#410).** The agent opens the
+deferral at boot, which can be after the claim; the claim then saw none and nothing ever approved it,
+so it surfaced as a deferral on Eric's phone and laptop. Now:
+
+* **At the claim**, when no base-link deferral is listed yet and the profile is not anchored, the item
+  keeps looking every 3 s for at most 60 s (`ClaimAnchor.CLAIM_LOOK_MS`, inside the item's own 90 s
+  budget) and approves it when it appears, by the same strict rules (task id
+  `BASE_LINK_<digest16>_`, profile UNANCHORED, the `identity_change` digest equal to the proposal's,
+  `pre_approved` the JSON boolean true). It stops at once when the profile is anchored or any
+  base-link deferral (a custom template's included) is listed.
+* **On every owner session** after that (launch, a renewal, a sign-in: each sets the session, and
+  `BaseLinkFold` looks once), a matching pending pre-approved base link is approved with no screen,
+  no tap and no line, at most once per node and digest in a run of the app (the guard the claim uses).
+  This covers nodes already past the wizard.
+* **The person's deferrals list never shows it** (`ClaimAnchor.shown`, Wise Authority, CSD-041). A
+  custom template (`pre_approved: false`) is a normal Wise Authority review, unchanged.
+* Nothing in the client decides or reports whether a template is verified: `pre_approved` is the
+  agent's word (`template_verified` in CIRISAgent's `identity_profile.py`). An install whose agent
+  files `pre_approved: false` for a shipped template goes to review; that is an agent fix.
+
+Tests: `ClaimAnchorTest.atTheClaimTheFoldKeepsLookingForADeferralTheAgentOpensLater`,
+`theLookIsBoundedAndStopsAtOnceWhenThereIsNothingToWaitFor`,
+`theNextOwnerSessionApprovesItSilentlyOncePerNodeAndDigest`,
+`thePersonsDeferralsListNeverShowsAShippedTemplatesBaseLink`; the `new_id_with_agent` destination reads
+the profile anchored.
 
 **What the model says (CIRISConstitution at 92ebbf45; CC's reading of CC 2.7.11 and CC 3.1.5 on
 2026-12-05).** The owner's act is `deferral:response:{outcome}`, verb attest, outcome `approved`,

@@ -1082,6 +1082,19 @@ fun CIRISApp(
     // unless they happened to open the Wise Authority screen.
     // Proposal tickets are the agent's: on a node with no agent the watch does not ask for them.
     LaunchedEffect(clientMode) { wiseAuthorityViewModel.setAgentPresent(clientMode?.isAgent) }
+    // A SHIPPED TEMPLATE'S BASE LINK IS APPROVED SILENTLY ON EVERY OWNER SESSION (CIRISClient#410):
+    // launch, renewal and sign-in each set the token, so each looks once. The agent opens that
+    // deferral at boot, after the claim on some nodes, where the claim-time fold saw nothing.
+    val baseLinkFold = remember(apiClient) {
+        ai.ciris.mobile.shared.approvals.BaseLinkFold(
+            ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(apiClient)),
+        )
+    }
+    LaunchedEffect(currentAccessToken, clientMode) {
+        if (currentAccessToken != null && clientMode?.isAgent == true) {
+            baseLinkFold.onOwnerSession(apiClient.baseUrl.trim().trimEnd('/'))
+        }
+    }
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         if (currentAccessToken != null || isHAAddonMode) {
             wiseAuthorityViewModel.startApprovalWatch()

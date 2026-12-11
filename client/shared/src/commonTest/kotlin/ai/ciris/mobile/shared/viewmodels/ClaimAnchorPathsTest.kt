@@ -91,7 +91,7 @@ class ClaimAnchorPathsTest {
         override suspend fun cancel() = AddDeviceProgress(state = "cancelled")
     }
 
-    private fun anchor(api: Api) = ClaimAnchor(api, pollMs = 1, windowMs = 5)
+    private fun anchor(api: Api) = ClaimAnchor(api, pollMs = 1, windowMs = 5, lookPollMs = 1)
 
     @BeforeTest fun forget() { ClaimAnchor.forgetWrittenForTests() }
 
