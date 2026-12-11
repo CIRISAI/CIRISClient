@@ -29,6 +29,14 @@ data class CommunityRoom(
      */
     @SerialName("display_name")
     val servedName: String? = null,
+    /** Server 0.6.7: the reader's OWN label for this room (`PUT /v1/communities/{community_id}/name`); null when none. */
+    val label: String? = null,
+    /**
+     * The row carries a `label` member at all (null counts): the node takes a label for this room (0.6.7+).
+     * Read off the row, never off a version string; set by the read ([servedMember]), not a wire member.
+     */
+    @kotlinx.serialization.Transient
+    val labelServed: Boolean = false,
     /** `pair` (a two-person chat whose id is derived from the pair) or `room`. */
     val kind: String = KIND_ROOM,
     /** `community` or `affiliations` — the audience tier on the signed record. */

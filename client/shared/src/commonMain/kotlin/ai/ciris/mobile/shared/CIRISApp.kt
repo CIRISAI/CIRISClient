@@ -5808,7 +5808,7 @@ fun CIRISApp(
                 ai.ciris.mobile.shared.ui.screens.IncomingCallBanner(
                     watcher = ringWatcher,
                     inCallRoom = (currentScreen as? Screen.Call)?.room?.communityId,
-                    nameOf = { person -> ringContacts.firstOrNull { it.keyId == person }?.aliasOverride },
+                    nameOf = { person, room -> ai.ciris.mobile.shared.models.federation.ringCallerName(person, room, ringContacts) },
                     onAnswer = { ring ->
                         val pair = ringContacts.firstOrNull { it.chatCommunityId == ring.room }
                         val label = pair?.displayName()

@@ -48,6 +48,18 @@ data class Contact(
      */
     @SerialName("display_name")
     val servedName: String? = null,
+    /** Server 0.6.7: the owner's OWN label for this person (`PUT /v1/contacts/{key_id}/name`); null when none. */
+    val alias: String? = null,
+    /** Server 0.6.7: the name the person states for themselves, once it reached a room both share; null until then. */
+    @SerialName("given_name")
+    val givenName: String? = null,
+    /**
+     * The row carries a `display_name` member at all (null counts): the node serves names (0.6.7+,
+     * `src/names.rs`), so it also takes a label for this person. Read off the row, never off a version
+     * string; set by the list read ([servedMember]), not a wire member.
+     */
+    @kotlinx.serialization.Transient
+    val nameServed: Boolean = false,
     /** The person's fedID when the node knows it (`fed_id`); absent on a node that does not send it. */
     @SerialName("fed_id")
     val fedId: String? = null,
@@ -197,6 +209,9 @@ fun mergeContactsByKey(rows: List<Contact>): List<Contact> {
                 notes = have.notes ?: r.notes,
                 lastSeen = have.lastSeen ?: r.lastSeen,
                 mutual = have.mutual ?: r.mutual,
+                alias = have.alias ?: r.alias,
+                givenName = have.givenName ?: r.givenName,
+                nameServed = have.nameServed || r.nameServed,
                 chatCommunityId = have.chatCommunityId.ifBlank { r.chatCommunityId },
                 chatStarted = if (have.chatStarted == true || r.chatStarted == true) true else have.chatStarted ?: r.chatStarted,
                 occurrenceKeyIds = (have.occurrenceKeyIds + r.occurrenceKeyIds).distinct(),
@@ -408,6 +423,34 @@ data class AddContactResponse(
         const val AWAITING_KEY_BODY = "contacts.awaiting_key_body"
     }
 }
+
+/**
+ * For each object of the JSON array [array] in [raw]: does it carry [member] at all? A member sent as null
+ * is present; a member left out is not. This is how the client tells a node that SERVES names (0.6.7+: every
+ * contact and room row has `display_name`, null when there is none) from one that has never heard of them,
+ * without reading a version string (CIRISClient#380). Unreadable JSON answers an empty list.
+ */
+fun servedMember(raw: String, array: String, member: String): List<Boolean> = runCatching {
+    val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
+    (root?.get(array) as? kotlinx.serialization.json.JsonArray)?.map { (it as? kotlinx.serialization.json.JsonObject)?.containsKey(member) == true }
+}.getOrNull() ?: emptyList()
+
+/** [servedMember] for one object: the single-room read. */
+fun servedMemberOfObject(raw: String, member: String): Boolean = runCatching {
+    (kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)?.containsKey(member) == true
+}.getOrDefault(false)
+
+/**
+ * WHO IS RINGING (CIRISClient#380). `call_ringing` names the caller by the key they hold IN THE ROOM, which
+ * in a private room is a room key and no contact's key. So: the contact with that key, else a name this
+ * device learned for it (a room's `members[].display_name`), else, in a two-person chat, the contact whose
+ * chat the ringing room is. Null when none: the banner says "Someone", never a key.
+ */
+fun ringCallerName(person: String?, room: String, contacts: List<Contact>): String? =
+    person?.takeIf { it.isNotBlank() }?.let { p ->
+        contacts.firstOrNull { it.keyId == p || it.fedId == p || it.identity == p }?.knownName()
+            ?: ai.ciris.mobile.shared.ceg.PersonNames.known(p)
+    } ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }?.knownName()
 
 /**
  * What the row says about the conversation it opens (CIRISClient#372): open, none yet, or nothing at all

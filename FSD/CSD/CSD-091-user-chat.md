@@ -147,6 +147,12 @@ fields:
     example: "mobile.chat_op_no_route"
     renders: "Replace / Withdraw / Recant are enabled exactly where the row's `viewer_ops` lists them (the node's judgement: author-only, live-only; the node signs as the author with the person key it holds). Otherwise they are SHOWN AND DISABLED with the node's reason, never hidden: no `viewer_ops` → 'This node can't do this yet' (`mobile.chat_op_no_route`); listed without the op → 'Only the person who wrote this message can do this, and only while it's live' (`mobile.chat_op_not_permitted`)"
     tag: "chat_msg_*"
+  - ceg: x_private:room_label
+    use: display-only
+    type: string
+    example: "The plot"
+    renders: "what this person calls the room (CIRISClient#380, server 0.6.7+). The title follows the room's own row once it is read: this person's `label`, else the room's name. In a room of more than two whose row carries a `label` member (null counts; that member is what says the node takes one, never a version string) the top bar offers Rename (`btn_chat_rename`), which opens one sheet (`sheet_chat_rename`): the room's name, a field (`input_chat_rename`) that starts from this person's own label and is empty when there is none, 'Only you see this name. Up to 64 characters.', Save name (`btn_chat_rename_save`) and Cancel. Save sends `PUT /v1/communities/{community_id}/name {display_name}`; an empty name sends null and clears the label. No confirm: the label stays on this node and nothing is sent to the room. A refusal keeps the sheet open with the node's reason (`txt_chat_rename_refusal`). A two-person chat offers none: it is named by naming the person, on People (CSD-005). A rename every member sees has no route: the room's shared name is the one its founding states (`src/names.rs`), 0.6: pending (CIRISServer)"
+    tag: btn_chat_rename
   - ceg: x_private:unsent_message
     use: display-only
     type: string
@@ -630,6 +636,12 @@ writes:
 view:
   # The ids are the Kotlin tags, where the gate reads a drafted instance from the tag (no `_chat_` in the middle).
   - {id: chat_editing_banner, primitive: FieldRow, present: "editing and not joining"}
+  # What this person calls the room (CIRISClient#380): live, described in §2, not yet in the gated blocks.
+  # `rename` is the top bar's control (`btn_chat_rename`) and the sheet it opens (`sheet_chat_rename`, `input_chat_rename`).
+  - {id: rename, primitive: CardShell}
+  - {id: rename_save, primitive: FieldRow}
+  - {id: rename_cancel, primitive: FieldRow}
+  - {id: rename_refusal, primitive: FieldRow}
   - {id: save_replace_reason, primitive: FieldRow, present: "editing and not joining and draft = blank"}
 acts:
   - {id: save_replace, present: "not joining and editing", enabled: "draft != blank and open_room", reason: mobile.chat_replace_reason_empty,

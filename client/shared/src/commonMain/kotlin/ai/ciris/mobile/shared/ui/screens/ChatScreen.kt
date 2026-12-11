@@ -192,6 +192,10 @@ fun ChatScreen(
     // screen was opened with, which is a short key when the chat was opened before a name arrived.
     val liveName = (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() }
     val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
+    // A room's title follows its own row once read: this person's label for it, else its name (CIRISClient#380).
+    // A room its contact's chat was opened as keeps the title it was opened with (the founding name is nobody's).
+    val liveRoomName = (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() } ?: r.name.takeIf { !r.isPair && contactLabel.isBlank() } }
+    val roomRename by viewModel.roomRename.collectAsState()
     // The other person inside a sentence ("You and {who}"): their name, else "someone you haven't named yet",
     // never a key fragment (CIRISClient#406). The title keeps the standing-alone form.
     val pairWho = pairName?.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPersonTitle() } ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
@@ -266,12 +270,22 @@ fun ChatScreen(
         localizedString("mobile.chat_recant_as", "reason", localizedString("mobile.chat_reason_$it"))
     }
 
+    roomRename?.let { r ->
+        ai.ciris.mobile.shared.ui.primitives.RenameSheet(
+            state = r,
+            onDraft = viewModel::editRoomRename,
+            onSave = viewModel::saveRoomRename,
+            onCancel = viewModel::cancelRoomRename,
+            tagPrefix = "chat_rename",
+        )
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = {
                     Column {
-                        Text((pairName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
+                        Text((pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // A pair's roster is drawn as what the node said, never as "two": a 0.6 node
                         // names only this person's key, and a room can have been widened.
@@ -347,6 +361,13 @@ fun ChatScreen(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
                         ) { Text(localizedString("mobile.chat_call")) }
+                    }
+                    // What this person calls the room: only where the room's own row carries `label` (#380).
+                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { it.labelServed && !it.isPair } == true) {
+                        TextButton(
+                            onClick = { viewModel.startRoomRename() },
+                            modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
+                        ) { Text(localizedString("mobile.own_id_rename")) }
                     }
                     if (roomFiles != null && community != null) {
                         TextButton(

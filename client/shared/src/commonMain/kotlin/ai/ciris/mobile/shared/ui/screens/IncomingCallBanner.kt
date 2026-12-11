@@ -42,7 +42,8 @@ fun IncomingCallBanner(
     watcher: RingWatcher,
     /** The room of the call this device is in, if any. */
     inCallRoom: String?,
-    nameOf: (String) -> String?,
+    /** The caller's name from the key the ring names and the room it rings in; null is "Someone" (CIRISClient#380). */
+    nameOf: (person: String?, room: String) -> String?,
     onAnswer: (IncomingRing) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,7 +72,7 @@ fun IncomingCallBanner(
         modifier = modifier.padding(12.dp).widthIn(max = 520.dp).testable("card_call_incoming", (shown.size + told.size).toString()),
     ) {
         shown.forEach { ring ->
-            val who = ring.byPerson?.let(nameOf) ?: localizedString("mobile.call_someone")
+            val who = nameOf(ring.byPerson, ring.room) ?: localizedString("mobile.call_someone")
             Surface(
                 tonalElevation = 6.dp,
                 shadowElevation = 6.dp,
@@ -115,7 +116,7 @@ fun IncomingCallBanner(
             }
         }
         told.forEach { ring ->
-            val who = ring.byPerson?.let(nameOf) ?: localizedString("mobile.call_someone")
+            val who = nameOf(ring.byPerson, ring.room) ?: localizedString("mobile.call_someone")
             Surface(
                 tonalElevation = 3.dp,
                 shadowElevation = 3.dp,

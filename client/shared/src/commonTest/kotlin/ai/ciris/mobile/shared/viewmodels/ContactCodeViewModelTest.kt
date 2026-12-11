@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.federation.ContactCodeNode
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
 import ai.ciris.mobile.shared.models.federation.ContactListResponse
 import ai.ciris.mobile.shared.models.federation.chatLine
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -60,6 +61,14 @@ private class FakeContacts(
     }
     override suspend fun listPeers() = FederationPeerListResponse()
     val roomCalls = mutableListOf<String>()
+    /** (node, key id, name) of every label written; [nameRefusal] is thrown in place of taking one. */
+    val nameCalls = mutableListOf<Triple<String, String, String?>>()
+    var nameRefusal: Exception? = null
+    override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) {
+        nameCalls += Triple(nodeUrl, keyId, name)
+        nameRefusal?.let { throw it }
+        listed = listed.map { if (it.keyId == keyId) it.copy(alias = name, servedName = name ?: it.givenName) else it }
+    }
     override suspend fun listRooms(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> {
         roomCalls += nodeUrl
         return rooms ?: throw NodeRefusal(reasonId = null, detail = null, statusCode = 503)
@@ -153,6 +162,56 @@ class ContactCodeViewModelTest {
         vm.refreshContacts()
         assertEquals(1, vm.contacts.value.size, "the list stands")
         assertNull(vm.contacts.value.single().chatLine(), "never 'No messages yet' for a chat nobody told this device about")
+    }
+
+    // ── What this person calls a contact (CIRISClient#380) ───────────────
+
+    private fun served(key: String, given: String? = null, alias: String? = null) =
+        ai.ciris.mobile.shared.models.federation.Contact(keyId = key, givenName = given, alias = alias, servedName = alias ?: given, nameServed = true)
+
+    // csd-case: CSD-005 contacts=ok
+    @Test
+    fun renamingAContactWritesTheLabelToTheNodeAndTheListIsReadAgain() {
+        val api = FakeContacts(listed = listOf(served("person-a", given = "Ada")))
+        val vm = vm(api)
+        vm.refreshContacts()
+        vm.startRename(vm.contacts.value.single())
+        assertEquals("", vm.rename.value?.draft, "the field starts from the owner's own label, and there is none yet")
+        assertEquals("Ada", vm.rename.value?.who)
+        vm.editRename("  Ada from work ")
+        vm.saveRename()
+        assertEquals(listOf(Triple(NODE_URL, "person-a", "Ada from work" as String?)), api.nameCalls, "PUT to the node, trimmed")
+        assertNull(vm.rename.value, "the sheet closes on the node's answer")
+        assertEquals("Ada from work", vm.contacts.value.single().knownName(), "the row shows what the node now serves")
+        // An empty name clears the label: the person's own name shows again.
+        vm.startRename(vm.contacts.value.single())
+        assertEquals("Ada from work", vm.rename.value?.draft)
+        vm.editRename("")
+        vm.saveRename()
+        assertNull(api.nameCalls.last().third, "empty clears the label")
+        assertEquals("Ada", vm.contacts.value.single().knownName())
+    }
+
+    @Test
+    fun aRefusedRenameKeepsTheSheetOpenWithTheNodesReasonAndANodeThatServesNoNamesOffersNone() {
+        val api = FakeContacts(listed = listOf(served("person-a", given = "Ada"), ai.ciris.mobile.shared.models.federation.Contact(keyId = "person-b")))
+        val vm = vm(api)
+        vm.refreshContacts()
+        val b = vm.contacts.value.first { it.keyId == "person-b" }
+        vm.startRename(b)
+        assertNull(vm.rename.value, "a row with no `display_name` member is a node that serves no names: no rename")
+        api.nameRefusal = NodeRefusal(reasonId = "names.not_a_name", detail = "control characters", statusCode = 400)
+        vm.startRename(vm.contacts.value.first { it.keyId == "person-a" })
+        vm.editRename("bad\u0007name")
+        vm.saveRename()
+        assertEquals("names.not_a_name", vm.rename.value?.refusal)
+        assertEquals(false, vm.rename.value?.saving)
+        assertEquals("Ada", vm.contacts.value.first { it.keyId == "person-a" }.knownName(), "nothing changed")
+        api.nameRefusal = IllegalStateException("connection reset")
+        vm.saveRename()
+        assertEquals(CHAT_NO_ANSWER, vm.rename.value?.refusal, "no answer is a sentence, never the transport's text")
+        vm.cancelRename()
+        assertNull(vm.rename.value)
     }
 
     // ── GET /v1/contacts is a NODE route, like the rest of People ─────────

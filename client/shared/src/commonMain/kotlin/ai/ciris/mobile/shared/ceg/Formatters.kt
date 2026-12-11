@@ -78,7 +78,21 @@ object PersonNames {
         if (parts.size == 2) learnOwn(parts[0], parts[1])
     }
 
-    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId]
+    /**
+     * Names a room's own row gave for its members (`members[].display_name`, server 0.6.7), by room key and
+     * by person. Kept apart from the contacts' names: a fresh contacts list replaces those, and a room member
+     * need not be a contact. A contact's name wins over these.
+     */
+    private val roomNames = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    fun learnRoomMembers(known: Map<String, String>) {
+        for ((k, v) in known) if (k.isNotBlank() && v.isNotBlank() && !v.startsWith("urn:")) roomNames[k] = v
+    }
+
+    /** Forget everything a session taught (sign-out): the next person must not read this one's names. */
+    fun forgetRoomMembers() = roomNames.clear()
+
+    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId] ?: roomNames[keyId]
 
     /** The name this device knows for [keyId] (the owner's own, or a contact's), or null: never a key. */
     fun known(keyId: String): String? = of(keyId)

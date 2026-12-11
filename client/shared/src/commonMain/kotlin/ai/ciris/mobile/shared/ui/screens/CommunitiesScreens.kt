@@ -1328,11 +1328,21 @@ fun CommunityChatsScreen(
             emptyMessage = s("community_empty$tierKey"),
         ) ?: return@Column
         Column(Modifier.fillMaxWidth().testable(CommunityTags.CHATS_LIST), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (room in rooms) {
+            val unnamedTitle = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+            val roomFallback = s("chat_title_fallback")
+            // A name, or the stated fallback: never a key or the room's id (CIRISClient#414). Two rows that
+            // would read the same carry the head of the person's (or the room's) key beside the name (#380).
+            val titles = CommunitiesViewModel.tellApart(
+                rooms.map { room ->
+                    val contact = CommunitiesViewModel.chatContact(room, contacts)
+                    val shown = CommunitiesViewModel.chatRowTitle(room, contact)
+                        ?: if (room.isPair || contact != null) unnamedTitle else roomFallback
+                    Pair(shown, contact?.keyId ?: room.chatWith ?: room.communityId)
+                },
+            )
+            for ((index, room) in rooms.withIndex()) {
                 val contact = CommunitiesViewModel.chatContact(room, contacts)
-                // A name, or the stated fallback: never a key or the room's id (CIRISClient#414).
-                val rowTitle = CommunitiesViewModel.chatRowTitle(room, contact)
-                    ?: if (room.isPair || contact != null) ai.ciris.mobile.shared.ceg.unnamedPersonTitle() else s("chat_title_fallback")
+                val rowTitle = titles[index]
                 val flags = when {
                     !room.isPair -> emptyList()
                     contact == null -> listOf(RowFlag(s("community_chat_not_a_contact"), tag = CommunityTags.chatNotAContact(room.communityId)))

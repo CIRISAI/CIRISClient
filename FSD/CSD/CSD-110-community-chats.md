@@ -58,7 +58,7 @@ fields:
     use: display-only
     type: string
     example: "Allotment"
-    renders: "a room's name; a pair room is titled by the contact it is with (their name, else 'Someone you haven't named yet'; never a key or the room's id, CIRISClient#414), because a pair room's record has no name of its own: the founding name a 0.6 node gives one ('chat') is nobody's choice and is not shown, only the `display_name` the node serves for it. A room whose id is a contact's `chat_community_id` is that contact's chat whatever its row says about being a pair (`CommunitiesViewModel.chatContact`, `chatRowTitle`). A room of more than two with no name is 'Conversation' (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
+    renders: "a room's name; a pair room is titled by the contact it is with (their name, else 'Someone you haven't named yet'; never a key or the room's id, CIRISClient#414), because a pair room's record has no name of its own: the founding name a 0.6 node gives one ('chat') is nobody's choice and is not shown, only the `display_name` the node serves for it. A room whose id is a contact's `chat_community_id` is that contact's chat whatever its row says about being a pair (`CommunitiesViewModel.chatContact`, `chatRowTitle`). A room of more than two with no name is 'Conversation'. Two rows that would read the same carry the head of the person's (or the room's) key after the name ('Eric iPhone · AAAAAAAA…'), and only those rows: a served name is a label, not an identity (CIRISClient#380, `CommunitiesViewModel.tellApart`) (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
     tag: "community_chat_row_*"
   - ceg: x_private:pair_room_contact
     use: display-only

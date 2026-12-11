@@ -533,6 +533,13 @@ sheets:
   - {id: contacts_chat_decline_fact_1, tag: contacts_chat_decline_fact_1}
   - {id: contacts_chat_decline_fact_2, tag: contacts_chat_decline_fact_2}
   - {id: contacts_chat_decline_fact_3, tag: contacts_chat_decline_fact_3}
+  # What this person calls a contact (CIRISClient#380). Not a ruling against the card: the rename is live and
+  # described in §2 and §3, and is not yet in the gated blocks. Its tags are drafted here until it is modelled.
+  - {id: rename, tag: sheet_contacts_rename}
+  - {id: rename_input, tag: input_contacts_rename}
+  - {id: rename_save, tag: btn_contacts_rename_save}
+  - {id: rename_cancel, tag: btn_contacts_rename_cancel}
+  - {id: rename_refusal, tag: txt_contacts_rename_refusal}
   - {id: remove, tag: sheet_contacts_remove}
   - {id: remove_confirm, tag: btn_contacts_remove_confirm}
   - {id: remove_cancel, tag: btn_contacts_remove_cancel}
@@ -578,6 +585,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | a code from a newer CIRIS (CIRISClient#409) | the same refusal: today's node answers a whole code in a format it does not know with 400 `contacts.malformed_code` (token `fedcode_version` or `fedcode_kind` in `detail`), or 404 `contacts.unknown_fed_id` for a prefix above `CIRIS-V4-` | CIRISClient (the sentence) · CIRISServer (the id) | **live**. The version travels twice in a code (CIRISVerify `edition2::fedcode`): the prefix `CIRIS-V4-` and the payload's first byte `0x04`, then a kind byte 1..5, then a CRC-16 over the payload. `ContactCodeFormat` tells the two apart from the pasted text: a prefix above V4, or a V4 whose CRC holds and whose version or kind is unknown, is a whole code from a newer CIRIS, and the add's refusal line is "This code is from a newer version of CIRIS. Update CIRIS to add this contact." (`mobile.contacts_code_newer`, under `contacts_add_refusal`, with no token detail); a code whose base32 or CRC is broken keeps "didn't come through whole". Tests: `ContactCodeFormatTest`, `ContactCodeViewModelTest.aWholeCodeFromANewerCirisSaysUpdateNotDidntComeThroughWhole` / `aTruncatedCodeKeepsTheNodesDidntComeThroughWholeLine`. **Ask (CIRISServer):** a reason id of its own for a CRC-valid code in a newer format (for example `contacts.code_newer_format`), so the node says it and the client stops inferring it |
 | a fed-ID this directory does not know | refusal `contacts.unknown_fed_id` (404) | CIRISServer | live; the bundle's copy says "Admit the key first (peering)". With codes available, the node's own detail is the better steer: "If they handed you a CODE, paste that instead" (`contacts_chat.rs:488-491`). **Ask (CIRISClient card):** point at the contact code, as for `unresolvable` |
 | a pasted code on a separate node | same route, end to end | CIRISServer | **0.5.218**: `AddContactRequest.key_id` takes a fedcode and resolves it through `ciris_edge::contact::resolve` (`src/contacts_chat.rs`) |
+| name a contact (this person's own label) | `PUT /v1/contacts/{key_id}/name {display_name: string or null}` → `{key_id, display_name, alias, given_name}`; owner session; 400 `names.not_a_name`, 400 `names.not_a_person`, 503 `names.store_unavailable` | CIRISServer `src/names.rs` (0.6.7) | **live** (CIRISClient#380): `api/CIRISApiClient.kt` `putContactName`, `ContactsViewModel.saveRename` (`ContactCodeViewModelTest.renamingAContact…`). Offered only on a row that carries `display_name`. Not driven on a node yet |
 | remove a contact | `DELETE /v1/contacts/{key_id}`, signed by the person, never the node; the response lists `remaining_grants` | CIRISServer | **0.5.218** (`src/contacts_chat.rs` router `"/v1/contacts/{key_id}"` → `remove_contact`). The client side is live: `btn_receipt_act_remove_{keyId}` on the receipt sheet behind a ConfirmSheet (`contacts_remove_confirm` / `contacts_remove_cancel`), at the node URL (`ConsentWithdrawApi`). **Grants the node wrote before the person re-signed them cannot be withdrawn and stay live.** Each one in `remaining_grants` renders as a row in `contacts_remove_remaining` reading "Still active: written by this node before you signed your contacts, so it can't be withdrawn here", and the contact is NOT reported as removed while any remain; `contacts_remove_done` says "Removed" only when `remaining_grants` is empty. A 404 with no reason id is no answer: the line says it isn't known whether they were removed (`contacts_remove_refusal`, "not known" wording) and the list is read again |
 | scan a code | `QrScanAction` primitive, `btn_scan_contact_code` | CIRISClient | **live**: `ui/primitives/QrScanAction.kt`; it fills `input_contacts_add_key` and never submits. Paste does not depend on it |
 | how far an add got | `GET /v1/contacts` → `reach` (`connected`, `sent`, `waiting_to_reach`) on each row | CIRISServer | **read** (0.5.245, `src/contacts_chat.rs::contact_reach`; client 0.5.239 `Contact.reachState`, flag `contacts_reach_<key>`, `ContactReachTest`). `connected` is `mutual`; `sent` means a node of theirs is known so the grant can travel, not that it arrived; `waiting_to_reach` means no node of theirs is known here and nothing has left this node |
@@ -706,6 +714,25 @@ contact is not a trust edge, and "trust" on a person's row means a row in their 
 `src/contacts_chat.rs` `list_contacts`), so on a 0.6 node the row and its hamburger are
 there and the chip is not: an absent stance is never drawn as "Key not decided"
 (CIRISClient#372).
+
+**What this person calls a contact (CIRISClient#380, server 0.6.7+).** A contact's receipt
+offers *Rename* (`btn_receipt_act_rename_<keyId>`) only where the contact's own row carries a
+`display_name` member (null counts): that member is what says the node serves names
+(`Contact.nameServed`, read off the row and never off a version string). It opens one sheet
+(`sheet_contacts_rename`): who is being named, a field (`input_contacts_rename`) that starts
+from this person's own label (`alias`) and is empty when there is none, "Only you see this
+name. Up to 64 characters.", Save name (`btn_contacts_rename_save`) and Cancel. Save sends
+`PUT /v1/contacts/{key_id}/name {display_name}`; an empty name sends `null` and clears the
+label, so the name the person gave themselves (`given_name`) shows again. There is no confirm
+in front of it: the label stays on this node, nothing is signed and nothing reaches the
+person. On the node's answer the sheet closes and the list is read again, so the row, the
+chat's title and every sender line read what the node now serves. A refusal keeps the sheet
+open with the node's reason (`txt_contacts_rename_refusal`: `names.not_a_name`,
+`names.not_a_person`, `names.store_unavailable`); no answer is "This device didn't answer…".
+What the server does not do, and the client does not paper over: a contact's `display_name`
+is null until the contact states a name and it reaches a room both share; the label is kept
+on this node only, so this person's other devices do not read it (`src/names.rs`, "WHAT IS
+NOT"); **0.6: pending (CIRISServer)** for both.
 
 A row's second line says what the node said about the conversation the row opens, and
 nothing where it did not (CIRISClient#372: "No messages yet" beside a chat with nine

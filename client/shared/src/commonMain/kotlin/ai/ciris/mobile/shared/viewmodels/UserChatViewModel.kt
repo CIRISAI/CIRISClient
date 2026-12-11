@@ -67,6 +67,16 @@ class UserChatViewModel(
         { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN },
     /** The drive at a given node: the room's files are read from the node the room was opened on, never the active one. */
     private val driveAt: (String) -> DriveApi = { node -> ClientDrive(apiClient, edition) { node } },
+    /** The room's own row at a node (`GET /v1/communities/{id}`): who is in it, and what this person calls it. */
+    private val roomRow: suspend (node: String, communityId: String) -> ai.ciris.mobile.shared.models.federation.CommunityRoom =
+        { node, id -> apiClient.getCommunity(id, node) },
+    /** The names this person's contacts go by at a node (key id to name), for the room's member lines. */
+    private val contactNames: suspend (node: String) -> Map<String, String> = { node ->
+        apiClient.listContacts(node).contacts.mapNotNull { c -> c.aliasOverride?.takeIf { it.isNotBlank() }?.let { c.keyId to it } }.toMap()
+    },
+    /** `PUT /v1/communities/{id}/name`: this person's own label for the room; null clears it (server 0.6.7+). */
+    private val labelRoom: suspend (node: String, communityId: String, name: String?) -> Unit =
+        { node, id, name -> apiClient.putRoomName(id, name, node) },
 ) : BaseFederationViewModel(apiClient) {
 
     override val tag: String = "UserChatVM"
@@ -98,15 +108,14 @@ class UserChatViewModel(
         if (_roster.value !is RoomRosterRead.Known) _roster.value = RoomRosterRead.Loading
         rosterJob?.cancel()
         rosterJob = viewModelScope.launch {
-            val room = try { apiClient.getCommunity(communityId, node) } catch (e: Exception) {
+            val room = try { roomRow(node, communityId) } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 PlatformLogger.w(tag, "[roster] room row unavailable: ${e::class.simpleName}")
                 null
             }
             // Names are best effort: a failed contacts read leaves every member unnamed, never the room unread.
             val aliases = if (room == null) emptyMap() else try {
-                apiClient.listContacts(node).contacts
-                    .mapNotNull { c -> c.aliasOverride?.takeIf { it.isNotBlank() }?.let { c.keyId to it } }.toMap()
+                contactNames(node)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 emptyMap()
@@ -232,6 +241,54 @@ class UserChatViewModel(
                 PlatformLogger.e(tag, "[send again] ${e.message}", e)
                 markUnsent(id, null, null)
                 loadMessages(node, u.roomId, epoch)
+            }
+        }
+    }
+
+    // ── What this person calls the room (CIRISClient#380) ─────────────────────
+
+    private val _roomRename = MutableStateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?>(null)
+    /** The room's rename sheet; null when closed. */
+    val roomRename: StateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?> = _roomRename.asStateFlow()
+
+    /**
+     * Whether "Rename" is offered: a room of more than two whose own row carries `label` (the node takes one,
+     * 0.6.7+). A two-person chat is named by renaming the person, on People.
+     */
+    fun canRenameRoom(): Boolean = (_roster.value as? RoomRosterRead.Known)?.room?.let { it.labelServed && !it.isPair } == true
+
+    fun startRoomRename() {
+        val room = (_roster.value as? RoomRosterRead.Known)?.room?.takeIf { it.labelServed && !it.isPair } ?: return
+        _roomRename.value = ai.ciris.mobile.shared.ui.primitives.LabelRename(target = room.communityId, who = room.name, draft = room.label.orEmpty())
+    }
+
+    fun editRoomRename(text: String) {
+        _roomRename.value = _roomRename.value?.takeIf { !it.saving }?.copy(draft = text, refusal = null) ?: _roomRename.value
+    }
+
+    fun cancelRoomRename() {
+        if (_roomRename.value?.saving != true) _roomRename.value = null
+    }
+
+    /** The label stays on this node; the room's shared name is its founding's. The room row is read again on success. */
+    fun saveRoomRename() {
+        val r = _roomRename.value?.takeIf { !it.saving } ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        _roomRename.value = r.copy(saving = true, refusal = null)
+        viewModelScope.launch {
+            try {
+                labelRoom(node, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
+                if (epoch != entryEpoch) return@launch
+                _roomRename.value = null
+                loadRoster(node, r.target, epoch)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch != entryEpoch) return@launch
+                val reason = (e as? NodeRefusal)?.reasonId
+                PlatformLogger.w(tag, "[room rename] not saved reason_id=${reason ?: "<none>"}")
+                _roomRename.value = r.copy(saving = false, refusal = reason ?: CHAT_NO_ANSWER)
             }
         }
     }
@@ -463,6 +520,7 @@ class UserChatViewModel(
             _inviteNotSent.value = null
             _reviseNote.value = null
             _withdrawEffect.value = null
+            _roomRename.value = null
         }
     }
 

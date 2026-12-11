@@ -470,6 +470,9 @@ fun ContactsScreen(
                                 onOpenChat = { receiptFor = null; openOrAccept(contact) },
                                 removeLabel = removeLabel.takeIf { removing == null },
                                 onRemove = { receiptFor = null; confirmRemove = contact },
+                                // Only where the node serves names: the row itself carries `display_name` (#380).
+                                renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
+                                onRename = { receiptFor = null; viewModel.startRename(contact) },
                                 edition = viewModel.edition(),
                                 localDimension = localizedString("mobile.receipt_contact_local"),
                             ),
@@ -488,6 +491,18 @@ fun ContactsScreen(
     }
 
     receiptFor?.let { r -> ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }) }
+
+    // ── What this person calls a contact (CIRISClient#380): a label on this node, so no confirm ──
+    val renaming by viewModel.rename.collectAsState()
+    renaming?.let { r ->
+        ai.ciris.mobile.shared.ui.primitives.RenameSheet(
+            state = r,
+            onDraft = viewModel::editRename,
+            onSave = viewModel::saveRename,
+            onCancel = viewModel::cancelRename,
+            tagPrefix = PeopleTags.RENAME_PREFIX,
+        )
+    }
 
     // ── Accept / decline an invitation to talk — three facts each ──────────
     confirmAccept?.let { c ->

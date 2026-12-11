@@ -741,6 +741,20 @@ class CommunitiesViewModel(
                 ?: contacts.firstOrNull { it.chatStarted != false && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
 
         /**
+         * The titles of a list with the key's head added to each title that another row shares (CIRISClient#380:
+         * after a phone was wiped and set up again, two contacts were both "Eric iPhone"). A name is a label,
+         * not an identity; the head is what tells two rows apart, and it is added only where it is needed.
+         * [rows] is (title, key of the person or room behind it).
+         */
+        fun tellApart(rows: List<Pair<String, String>>): List<String> {
+            val shared = rows.groupingBy { it.first }.eachCount().filterValues { it > 1 }.keys
+            return rows.map { (title, key) ->
+                val head = ai.ciris.mobile.shared.ceg.keyBody(key).take(8)
+                if (title in shared && head.isNotEmpty()) "$title · $head…" else title
+            }
+        }
+
+        /**
          * What a Chats row is titled, or null where the screen says its stated fallback ("Someone you
          * haven't named yet" for a two-person chat, "Conversation" for a room). Never a key and never
          * the room's id (CIRISClient#414: a row read `JNQtJsMCAIVq…`). A two-person chat is called by the

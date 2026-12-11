@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.federation.withChatsFrom
 import ai.ciris.mobile.shared.api.CIRISApiClient
@@ -771,6 +772,61 @@ class ContactsViewModel(
         }
     }
 
+    // ── What this person calls a contact (CIRISClient#380) ───────────────────
+
+    private val _rename = MutableStateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?>(null)
+    /** The rename sheet, open on one contact; null when closed. */
+    val rename: StateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?> = _rename.asStateFlow()
+
+    /**
+     * Open the rename on [contact]: the field starts from the owner's own label (`alias`), empty when
+     * there is none, so the person's own name is never mistaken for a label the owner typed. Offered only
+     * for a row whose node serves names ([Contact.nameServed]).
+     */
+    fun startRename(contact: Contact) {
+        if (!contact.nameServed) return
+        _rename.value = ai.ciris.mobile.shared.ui.primitives.LabelRename(
+            target = contact.keyId,
+            who = contact.givenName?.takeIf { it.isNotBlank() } ?: contact.displayName(),
+            draft = contact.alias.orEmpty(),
+        )
+    }
+
+    fun editRename(text: String) {
+        _rename.value = _rename.value?.takeIf { !it.saving }?.copy(draft = text, refusal = null) ?: _rename.value
+    }
+
+    fun cancelRename() {
+        if (_rename.value?.saving != true) _rename.value = null
+    }
+
+    /**
+     * `PUT /v1/contacts/{key_id}/name`: the label stays on this node and nothing is sent to the person. An
+     * empty name clears it. The list is read again on success, so every surface that names the person
+     * (the row, the chat's title, a sender line) reads the node's answer and not a local guess.
+     */
+    fun saveRename() {
+        val r = _rename.value?.takeIf { !it.saving } ?: return
+        val epoch = sessionEpoch
+        val url = nodeUrl()
+        _rename.value = r.copy(saving = true, refusal = null)
+        viewModelScope.launch {
+            try {
+                api.setContactName(url, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
+                if (epoch != sessionEpoch) return@launch
+                _rename.value = null
+                refreshContacts()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch != sessionEpoch) return@launch
+                val reason = (e as? NodeRefusal)?.reasonId
+                PlatformLogger.w(tag, "[rename] not saved reason_id=${reason ?: "<none>"}")
+                _rename.value = r.copy(saving = false, refusal = reason ?: ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER)
+            }
+        }
+    }
+
     // ── Pending contacts: keep the code, ask again (CIRISClient#188) ─────────
 
     /** Record (or refresh) the pending entry for [code] from the node's not-yet. */
@@ -1278,6 +1334,8 @@ class ContactsViewModel(
      */
     fun clearSessionState() {
         sessionEpoch += 1
+        _rename.value = null
+        ai.ciris.mobile.shared.ceg.PersonNames.forgetRoomMembers()
         listNodeUrl = null
         requestedNodeUrl = null
         _allContacts.value = emptyList()
