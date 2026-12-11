@@ -11,5 +11,5 @@
 # Bumping it is this one line, plus the same tag on the `uses:` of .github/workflows/harness-five-platform.yml, which
 # a workflow cannot read from a file; testing/test_harness_layering.py fails when the two tags disagree or when the
 # installed engine is not this version.
-ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v0.1.0
+ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@v0.1.1
 PyYAML>=6
