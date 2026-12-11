@@ -64,7 +64,7 @@ class SheetCloseOnPhoneTest {
         armAutomation()
         return ImageComposeScene(width = widthPx, height = heightPx, density = Density(density), content = content).use {
             var t = 0L
-            fun frames(n: Int) = repeat(n) { _ -> it.render(t); t += 16_000_000L }
+            fun frames(n: Int) = repeat(n) { _ -> it.render(t).close(); t += 16_000_000L }
             frames(120) // ~2 s: the sheet slides in
             val before = registered.toMap()
             val after = scrollContainer?.let { name ->

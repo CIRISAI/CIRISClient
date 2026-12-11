@@ -64,8 +64,8 @@ class NodeWaitBlockTest {
             if (brain) BrainWaitBlock(brainWait = state, onRetry = onRetry)
             else NodeWaitBlock(nodeWait = state, onRetry = onRetry)
         }.use {
-            it.render()
-            it.render() // onGloballyPositioned lands after the first layout pass
+            it.render().close()
+            it.render().close() // onGloballyPositioned lands after the first layout pass
             read()
         }
     }

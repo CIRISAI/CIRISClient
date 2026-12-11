@@ -101,7 +101,7 @@ class SignOutOnEveryInstallTest {
             SignOutConfirm(signOut)
         }.use { scene ->
             var t = 0L
-            fun frames(n: Int = 120) = repeat(n) { _ -> scene.render(t); t += 16_000_000L }
+            fun frames(n: Int = 120) = repeat(n) { _ -> scene.render(t).close(); t += 16_000_000L }
             frames()
             assertOnScreen(SIGN_OUT_TAG)
 

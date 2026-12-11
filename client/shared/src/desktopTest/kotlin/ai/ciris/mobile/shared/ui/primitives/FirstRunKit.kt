@@ -58,7 +58,17 @@ internal object FirstRunKit {
         }
     }
 
-    /** A scene with its own clock: [frames] advances it ~16 ms a frame. */
+    /**
+     * A scene with its own clock: [frames] advances it ~16 ms a frame.
+     *
+     * Every `render` is a new Skia [Image] whose pixels are NATIVE memory (a 1280x800
+     * window at 1.5x is 9 MB a frame). The JVM sees a few bytes of wrapper, so heap
+     * pressure never comes and the Cleaner never runs: on the 16 GB Linux runner the
+     * preview tests grew the test JVM by ~15 GB in 40 s and took the runner down
+     * (CI run 48854810361). So each frame is closed when the next replaces it, and the
+     * last one when the scene closes. The [Image] [frames] returns is valid until the
+     * next [frames] call or [close].
+     */
     class Scene(widthDp: Int, heightDp: Int, density: Float, fontScale: Float = 1f, content: @Composable () -> Unit) : AutoCloseable {
         val widthPx = (widthDp * density).toInt()
         val heightPx = (heightDp * density).toInt()
@@ -67,15 +77,24 @@ internal object FirstRunKit {
         var last: Image? = null; private set
 
         fun frames(n: Int = 1): Image {
-            repeat(n) { last = scene.render(t); t += 16_000_000L }
+            repeat(n) {
+                val next = scene.render(t)
+                last?.close()
+                last = next
+                t += 16_000_000L
+            }
             return last!!
         }
 
-        override fun close() = scene.close()
+        override fun close() {
+            last?.close()
+            last = null
+            scene.close()
+        }
     }
 
     fun writePng(image: Image, file: File) {
         file.parentFile.mkdirs()
-        file.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        image.encodeToData(EncodedImageFormat.PNG)!!.use { file.writeBytes(it.bytes) }
     }
 }
