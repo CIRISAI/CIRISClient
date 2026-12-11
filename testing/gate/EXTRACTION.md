@@ -50,6 +50,85 @@ one's `harness/` with its history (`git subtree split`), and CIRISClient now con
 4. Docstrings in the package still describe CIRISClient's paths as "this repo's" (`harness_ports.Screen`,
    `card_drive`), which reads wrong from CIRISHarness.
 
+### The inventory: what is engine, what is adapter, what was the old runner
+
+Taken 2026-12-11 after the switch, over every runner and orchestration file, workflow, action and test in this
+repository (Eric: "our existing harness needs to be aggressively deleted so we stop maintaining/using it, only the
+new central harness is to be used"). Three classes. ENGINE is in CIRISHarness and is deleted here. HOST ADAPTER is
+this repository's knowledge that a harness port calls, and stays, slimmed to what the port calls; each row names the
+port. LEGACY RUNNER is orchestration the harness now does, and is deleted. Rows marked *last commit* go in the
+separate final commit "ci: retire five-platform-live-qa.yml (the harness caller replaces it)", because
+`five-platform-live-qa.yml` is the only gate proven on runners and they are what it runs; drop that commit and they
+stay, working.
+
+**ENGINE (deleted here; CIRISHarness)**
+
+| file | what happened |
+|---|---|
+| `harness/` (package, tests, examples, workflow) | deleted; installed from the pin |
+| `.github/workflows/harness.yml`, `packaging/check_harness_copy.py` | deleted; the caller uses CIRISHarness's workflow |
+| `testing/gate/{api_device, card_coordinator, card_dial, card_drive, card_plan, card_reach, case_proxy, csd_engine, harness_config, harness_ports, run_record}.py` | shims, deleted: every caller imports `ciris_harness` |
+| `testing/gate/first_run.py` | the one shim kept: `python3 -m testing.gate.first_run` is the CLI the cards and dials cite |
+
+**HOST ADAPTER (kept; the port that calls it)**
+
+| file | port, and what it is called for |
+|---|---|
+| `ciris-harness.json` | the manifest every engine command resolves from |
+| `testing/gate/host_adapters.py` | `adapters`: `register_host()` (screen, navigator, failure, platform) and `pins()` for `resolve` |
+| `testing/driver.py` | `screen` (`harness_ports.Screen`): the app's automation server |
+| `testing/gate/nav_map.py`, `flow_helper.py`, `run_flows.navigate` | `navigator`: reach a card's screen the way the flows do |
+| `testing/gate/session_fixture.py` (129 lines, was 738) | `failure` (`SessionUnavailable`); `log_in` for `run_flows.sign_in` after the card run lands on Login |
+| `testing/gate/platform_host.py` | `platform` (`PlatformHost`: boot, install, node, launch, health, entry, teardown) |
+| `testing/gate/bringup.py` | `platform`: the emulator, simulator and desktop plans `platform_host` runs (boot, launch, teardown) |
+| `testing/gate/platforms.py` | `platform.entry`: the screenshot capture of the walk |
+| `testing/gate/run_platform.py` (slimmed in the last commit to `Report`, `state_problems`, `walk`) | `platform.entry`: the smoke walk |
+| `testing/gate/candidate_artifacts.py` | `platform.install`: the candidate's jar, APK or app |
+| `testing/gate/node_guard.py`, `node_env.py` | `platform.node`: ports free, the mesh guard, the node's environment |
+| `testing/gate/server_version.py` | `pins()`: the server pin `client/VENDORING.md` §1 records |
+| `testing/gate/run_flows.py`, `flow_spec.py`, `csd_doc.py`, `attachment_fixtures.py`, `two_node.py`, `console.py` | the `flows` suite the caller declares (`harness_runs/five_platform.yaml`); `two_node down` also in `platform.teardown` |
+| `testing/gate/harness_legs.yaml`, `harness_runs/`, `case_overlays/`, `dials/`, `testing/flows/` | definitions: the legs' builds, the run spec, overlays, destinations, dials, flows |
+| `.github/actions/harness-platform`, `apt`, `ios-sim-app` | the platform job's setup hook and what it uses |
+| `testing/card_fake_app.py` | the fake `Screen` the card tests drive |
+
+**KEPT, NOT A RUNNER THE HARNESS REPLACES**
+
+| file | why it stays |
+|---|---|
+| `testing/run_e2e.py`, `testing/node_fixture.py`, `testing/gate/node_fixture.py`, `testing/cases.py` | build.yml's `e2e-desktop`: the desktop client against four node configurations on every push. The harness has no such matrix; moving it is a run spec with a topology per corner |
+| `testing/gate/case_flows.py` | per-case derive, freeze, drive and score through the case proxy (AGENTS.md). The engine plans cases (`cover`, `chaos`) but has no per-case arm-and-score; its drive path is this repo's (section 2) |
+| `testing/gate/screen_atlas.py`, `build_screen_atlas_site.py`, `atlas_context.py`, `atlas_explainer.py` | the screen atlas, a documentation generator, not a runner |
+| `packaging/gradle_retry.sh` | `ios-sim-app` still builds through it (the engine's `retry-on-fetch` is its port for the legs) |
+
+**LEGACY RUNNER (deleted)**
+
+| file | lines | why |
+|---|---|---|
+| `session_fixture.run_setup` and everything only it used | 609 of 738 | the scripted first run; the card runner makes every session |
+| `testing/gate/setup_outcomes.py` | 78 | the scripted first run's step checks |
+| `run_flows.first_run_mode`, `CIRIS_FIRST_RUN`, the `script` option of `first_run` | - | the switch between the two first runs |
+| `testing/gate/platform_procs.py` | 125 | vendored, never imported |
+| `testing/test_setup_outcomes.py`, `test_session_fixture_with_ai.py`, the `run_setup` tests | 69 + 219 + ~250 | tested only the above |
+| *last commit:* `.github/workflows/five-platform-live-qa.yml` | 1214 | the old gate; the caller replaces it, schedule included |
+| *last commit:* `run_platform.py`'s CLI, leg orchestration, flows and call hooks and board | ~340 of 508 | `platform_leg` owns the order, the limits and the board |
+| *last commit:* `testing/gate/call_video.py`, `optional_skips.py`, `build_qa_gallery.py`, `agent_version.py`, `secret_scan.py`, `testing/flows/optional_skips_baseline.json`, `session_fixture.LlmChoice` | 673 + 213 + 294 + 91 + 110 + 76 | read the old report shape or serve only the old workflow's legs (call check, skip ratchet, gallery, with-AI legs); each is a gap below |
+| *last commit:* `.github/actions/ciris-agent`, `.github/actions/ciris-node` | 115 + 167 | used only by the old workflow (`platform_host.node` starts the node itself) |
+| *last commit:* `test_five_platform_workflow.py`, `test_five_platform_with_ai.py`, `test_call_video.py`, `test_optional_skips.py`, `test_agent_version.py`, `test_secret_scan.py`, and the old-workflow halves of `test_node_env.py`, `test_node_guard.py`, `test_flows.py`, `test_flow_attach.py` | | tested only the above |
+
+**What the caller cannot express yet** (for CIRISClient#400; each was covered by the old workflow):
+
+1. **With-AI legs** (`linux-ai`, `windows-ai`, `ios-ai`, the release gate): the caller can pass `agent` and `model`, but
+   the engine reports a `run` with a model other than `mock` `unimplemented`. Needs: the agent installed per leg, the
+   key handling (the old `LlmChoice`, the secret scan before upload), `new_id_with_agent` driven on a leg.
+2. **Call-video** (CSD-134, `--call-video`): a second desktop client on the peer. Needs a suite with its own CLI and
+   a placeholder for the leg's desktop jar (and a jar on the mobile legs).
+3. **The screenshot gallery**: `capture: stills` is `unimplemented` in the workflow (H20 needs the platform job).
+4. **The optional-skip ratchet**: a suite with `needs: [flows]` judging `flows.json`, and a ratchet over all legs in
+   `verdict`.
+5. **`candidate_version`** (flows' `client: >X` floors): no input or placeholder for `--client-version`.
+6. **`ios_agent_ref`**: the hook builds the iOS app against the agent's default branch only.
+7. **The peer's evidence** (`peer.log`, `values.json` of the two-node fixture): in the work dir, not uploaded.
+
 ## 1. What moved: the engine
 
 The list is `ENGINE_MODULES` in CIRISHarness's `src/ciris_harness/harness_config.py`, and the package is exactly that
@@ -365,7 +444,7 @@ makes one).
 | Resolve the artifacts (`candidate_artifacts`) | covered (`install`) | |
 | Start the node (`ciris-node`: ports free, `--home`, `--bootstrap none`, `laptop`, TTL, `/health`, mesh guard) | covered (`ClientPlatform.node`); the TTL now comes from the mesh clock, not the fixed 10800 s | |
 | the smoke walk (`/health`, UI composed, entry screen, `/state`, `/undrivable`, ghosts, screenshot) | covered (`health`, and `entry` runs `run_platform.walk`) | |
-| the first session (`first_run: card` / `card-lenient`) | covered (the engine's first run to `new_id`, `--lenient` from `strictness`) | `first_run: script` (session_fixture) is not offered |
+| the first session (`first_run: card` / `card-lenient`) | covered (the engine's first run to `new_id`, `--lenient` from `strictness`) | (the scripted first run, `first_run: script`, is deleted) |
 | the CSD flows (`--flows testing/flows`) | covered (suite `flows`: `run_flows` against the same app, reusing the session) | `candidate_version` (`--client-version`) has no input; it needs a spec value or a placeholder |
 | the two-node fixture (`fixture: two_node` flows, `--node-binary`, the peer torn down under `always()`) | covered in part: the flows suite passes the leg's server binary and a peer work dir, and the leg's teardown runs `two_node down` | the peer's `peer.log` and `values.json` sit in the work dir, which is not uploaded; moving them needs `--peer-work` under `evidence/` without the peer's home |
 | "Was the node seeded" and a fresh node for Android | not needed: every leg is its own runner with its own node | |
