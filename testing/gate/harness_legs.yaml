@@ -2,7 +2,7 @@
 #
 # Per platform, the command that builds the candidate. The harness runs it through `retry-on-fetch` (a repository
 # that does not answer is retried, at most twice more and said out loud; a compile error never is), the way
-# packaging/gradle_retry.sh runs it for five-platform-live-qa.yml. `${NAME}` is the job's environment: the
+# packaging/gradle_retry.sh ran it for the retired five-platform-live-qa.yml. `${NAME}` is the job's environment: the
 # HARNESS_SERVER_* the harness exported from the run's one server, and what this repo's setup hook
 # (.github/actions/harness-platform) exported. The bring-up itself is testing/gate/platform_host.py.
 harness_legs: 1

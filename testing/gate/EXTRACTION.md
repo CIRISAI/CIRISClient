@@ -397,7 +397,7 @@ in `resolve`, as is an
 `edge:` rev (it needs the server built with a Cargo `[patch]`, H14). A display name (`devices[].display_name`) is
 validated and recorded, and `unimplemented` in the app until the client has a test-mode switch for it; the test
 label on the network is unchanged. This repo's first caller is `.github/workflows/harness-five-platform.yml`
-(section 10); `five-platform-live-qa.yml` stays the gate until that caller has been proven in CI.
+(section 10); it is the gate now, nightly, and `five-platform-live-qa.yml` is retired (section 0).
 
 ## 9. What only a live run can show
 
@@ -431,7 +431,8 @@ checkout and Chaquopy's Python for Android, `ios-sim-app` for iOS).
 inputs it passes against that workflow at the pinned tag (a clone named by `CIRIS_HARNESS_CHECKOUT`; build.yml
 makes one).
 
-**What the caller covers of five-platform-live-qa.yml, and what it does not yet.**
+**What the caller covers of five-platform-live-qa.yml (retired 2026-12-11; the rows name its jobs and steps as they
+were), and what it does not yet.**
 
 | old step or job | the caller | what it needs, when not covered |
 |---|---|---|
@@ -457,7 +458,7 @@ makes one).
 | the screenshot gallery (`build_qa_gallery`) | not covered | a verdict-side step over `harness-evidence-platform-*`; the gallery reads run_platform's `reports/<leg>.json` |
 | board line per leg | covered (the engine's; with the server version and mesh seconds) | the optional-skip count and the embedded node version are not on it |
 | three runners for five targets (linux+android, macos+ios) | not kept: one runner per leg (two macOS runners) | pairing in `resolve`'s matrix |
-| nightly `schedule`; `concurrency` per ref, cancel in progress | not kept on purpose: dispatch only until proven; the harness queues one run per repository | |
+| nightly `schedule`; `concurrency` per ref, cancel in progress | the schedule moved onto the caller (06:00 UTC); concurrency is the harness's, one queued run per repository | |
 
 **What only a real CI run can show.** That the hook's `uses: ./.github/actions/...` resolves from inside the called
 workflow; that the emulator boots under the plan, within 20 minutes, without reactivecircus; that the iOS app the

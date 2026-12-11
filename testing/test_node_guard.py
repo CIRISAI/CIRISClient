@@ -82,22 +82,6 @@ def test_the_mesh_cli_reads_health_when_given_a_url(tmp_path, monkeypatch, capsy
     assert 'mesh: "up"' in capsys.readouterr().out
 
 
-def test_the_node_action_waits_for_its_ports_dials_nobody_and_checks_its_mesh():
-    """The composite action is shell, so what is pinned is that it asks the two
-    questions through the guard, in order around the start, and starts the node
-    with `--bootstrap none`."""
-    body = (ROOT / ".github/actions/ciris-node/action.yml").read_text(encoding="utf-8")
-    free = body.index('testing.gate.node_guard ports-free --port "$edge" --port "$read_port"')
-    start = body.index('"$bin" --home "$home" --bootstrap none')
-    # The port is a parameter and its default is the node's own: no --listen unless it is moved.
-    assert 'edge="${CIRIS_NODE_EDGE_PORT:-4242}"' in body and 'default: "4242"' in body
-    assert '[ "$edge" = "4242" ] || listen=(--listen "127.0.0.1:$edge")' in body
-    mesh = body.index('testing.gate.node_guard mesh --log "$CIRIS_NODE_LOG" --health "$url"')
-    assert free < start < mesh
-    # The mesh question is asked on the path that reports the node as serving, before `exit 0`.
-    assert mesh < body.index("exit 0", start)
-
-
 def test_every_node_start_under_the_gate_names_its_dial_set():
     for name in ("two_node.py", "node_fixture.py"):
         assert '"--bootstrap"' in (ROOT / "testing/gate" / name).read_text(encoding="utf-8"), name

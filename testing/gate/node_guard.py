@@ -19,9 +19,9 @@ failures and two skip rises before anyone looked at the node's log; each was
 this. So a run on such a node is INVALID, and it is refused at bring-up with
 the log line, not judged.
 
-One place, used by the composite action (.github/actions/ciris-node), by the
-two-node fixture's peer and by the call check's peer (testing/gate/two_node.py
-`PeerNode.start`), and by node_fixture.py. Stdlib only.
+One place, used by the harness leg's node (platform_host.ClientPlatform.node),
+by the two-node fixture's peer (testing/gate/two_node.py `PeerNode.start`),
+and by node_fixture.py. Stdlib only.
 """
 from __future__ import annotations
 

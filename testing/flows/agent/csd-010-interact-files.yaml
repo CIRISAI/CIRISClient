@@ -25,7 +25,7 @@ description: >-
   either `live` or the bare-404 words "agent older than the attachments
   policy route"; every later step is optional and requires `live`, so on an
   older agent they SKIP with that reason in the line, and the three skips are
-  this flow's row in optional_skips_baseline.json. Any other answer — a failed
+  this flow's skips (the retired optional-skip baseline counted them). Any other answer — a failed
   read (`unavailable`), a read never made (`pending`) — fails the first step:
   only the 404 is a skip.
   NOT asserted: what a refusal looks like on a sent chip

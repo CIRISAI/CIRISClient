@@ -1,10 +1,11 @@
 """CIRISClient's QA code. The card runner's engine is not here: it is the `ciris_harness` package, from the
 CIRISHarness repository (https://github.com/CIRISAI/CIRISHarness), installed at the tag pinned in
-testing/requirements.txt. testing/gate/<module>.py for an engine module is a shim bound to the installed package.
+testing/requirements.txt. Code here imports `ciris_harness`; one shim stays, testing/gate/first_run.py, for the
+CLI the cards cite (`python3 -m testing.gate.first_run`).
 
 Nothing here touches the import path. When the engine is not installed, importing it fails with the command that
 installs it, and only code that needs the engine fails: the rest of this package (the driver, the nav map, the node
-guard) still imports without it, so packaging/check_csd_v3.py and the ciris-node action do not need the engine.
+guard) still imports without it, so packaging/check_csd_v3.py does not need the engine.
 """
 
 import importlib.abc as _abc

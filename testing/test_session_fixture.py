@@ -1,4 +1,4 @@
-"""What is left of the session fixture: signing in to an owned node, and the with-AI choice that never shows its key.
+"""What is left of the session fixture: signing in to an owned node.
 
 The scripted wizard (`run_setup`, `setup_outcomes`) and its tests are gone: the card runner makes the first session
 (ciris_harness.first_run). `log_in` stays because run_flows.sign_in calls it when the card run lands on Login.
@@ -11,9 +11,6 @@ import pytest
 
 from testing.driver import Element
 from testing.gate import session_fixture as sf
-
-KEY = "sk-ant-api03-" + "Qq7" * 20 + "-AA"
-
 
 class _Clock:
     def __init__(self):
@@ -81,13 +78,3 @@ def test_a_refused_sign_in_says_which_side_was_wrong(monkeypatch):
     with pytest.raises(sf.SessionUnavailable) as e:
         sf.log_in(w, "qaadmin", "QaAdmin!2345", timeout=10)
     assert "has an owner, and these are not its credentials" in str(e.value)
-
-
-def test_the_choice_never_shows_its_key(monkeypatch):
-    monkeypatch.setenv("QA_KEY", KEY)
-    c = sf.LlmChoice.from_env("anthropic", "claude-sonnet-5-5", "QA_KEY")
-    assert KEY not in repr(c) and KEY not in str(c)
-    assert KEY not in c.scrub(f"the provider said no to {KEY}")
-    monkeypatch.setenv("QA_KEY", " ")
-    with pytest.raises(sf.SessionUnavailable, match=r"\$QA_KEY"):
-        sf.LlmChoice.from_env("anthropic", "m", "QA_KEY")

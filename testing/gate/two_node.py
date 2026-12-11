@@ -126,7 +126,7 @@ the console claim are the same on both. What differs, each measured against a
     asked again with the invitee's own `GET /v1/self/device-rows` — the same
     hand-over the server's `harness/native` does. The peer founds because
     only the founder's side reads the room as a pair chat on this build, and
-    the peer is the caller in the call check (call_video.py).
+    the peer was the caller in the call check (call_video.py, retired).
   * The message must OPEN on the leg's node: a row whose `body` is null is
     not an arrival, and the fixture is unavailable naming the row's
     `unopened_reason`.
@@ -208,7 +208,7 @@ class NeverSeated(FixtureUnavailable):
 
 def resolve_binary(path: Path) -> Path:
     """The binary as given, or with `.exe` — Windows legs extract ciris-server.exe,
-    every other leg has no suffix (the same rule .github/actions/ciris-node uses)."""
+    every other leg has no suffix (the same rule the retired ciris-node action used)."""
     path = Path(path)
     if path.is_file():
         return path
@@ -535,7 +535,7 @@ class FixtureValues:
     message_attestation_id: str = ""
     message_arrived: bool = False
     #: The key the PEER's node holds the leg's owner under (the reverse contact),
-    #: for a second client on the peer (testing/gate/call_video.py).
+    #: for a second client on the peer (the retired call check, call_video.py).
     local_key_on_peer: str = ""
     notes: List[str] = field(default_factory=list)
 
@@ -1247,7 +1247,7 @@ def seed(local: Party, remote: Party, *, message: str = DEFAULT_MESSAGE,
         announce(p, log)
         self_record(p)
     owner_of(local)
-    # A peer claimed by a CLIENT (call_video.py) has no console claim to say who owns it.
+    # A peer claimed by a CLIENT (the retired call_video.py) has no console claim to say who owns it.
     owner_of(remote)
     v.local_owner_key_id, v.local_node_key_id = local.owner_key_id, local.node_key_id
     v.peer_owner_key_id, v.peer_node_key_id = remote.owner_key_id, remote.node_key_id

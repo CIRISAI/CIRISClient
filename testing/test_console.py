@@ -31,7 +31,7 @@ GATE = pathlib.Path(__file__).resolve().parent / "gate"
 
 #: The gate's command lines: what the matrix legs invoke, and what a developer
 #: runs by hand. Each must put the console in UTF-8 before it prints anything.
-CLIS = ("run_platform.py", "run_flows.py", "two_node.py")
+CLIS = ("run_flows.py", "two_node.py")
 
 
 def _cp1252_console(monkeypatch) -> io.TextIOWrapper:

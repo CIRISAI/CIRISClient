@@ -852,14 +852,6 @@ class FivePlatformCardRecord(unittest.TestCase):
             if saved is not None:
                 pkg.first_run = saved
 
-    def test_the_gallery_tile_says_a_card_run_and_its_verdict(self) -> None:
-        from testing.gate import build_qa_gallery as g
-        (self.tmp / "shots/flows-linux").mkdir(parents=True)
-        (self.tmp / "shots/flows-linux/first_run_card.json").write_text(json.dumps(
-            {"ok": False, "stage": "plan", "destination": "new_id", "seconds": 0.4}), encoding="utf-8")
-        line = g._first_run_line(self.tmp, "linux", {"first_run": "card", "first_run_strict": False})
-        self.assertEqual(line, "first run: card (not strict) to new_id FAIL at plan in 0.4s")
-
 
 def mock_drive_timeout(seconds: float):
     """establish drives with a 60 s patience per control; a planted missing control need not wait that long."""
