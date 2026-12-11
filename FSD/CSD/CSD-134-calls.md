@@ -555,7 +555,7 @@ kotlin:
 instances:
   - {id: screen, primitive: CardShell, present: on_screen, was: call_screen}
   # The room's own chat screen (CSD-091) for the call's room: beside the call on a wide window,
-  # over it on a compact one (the tag's value says which). Its contents are CSD-091's.
+  # below it on a narrower or compact one (the tag's value says which). Its contents are CSD-091's.
   - {id: chat, primitive: CardShell, present: "in_call and chat_open"}
   - id: access
     primitive: StateBlock
@@ -713,7 +713,7 @@ acts:
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
-  # Chat, or Close while the pane is open (mobile.call_chat / mobile.common_close). Local: nothing goes to the node.
+  # Chat, or Hide chat while the pane is open (mobile.call_chat / mobile.call_chat_hide). Local: nothing goes to the node.
   - {id: chat, present: in_call, effect: [{toggle: chat_open}]}
   - id: leave
     present: in_call
@@ -776,7 +776,7 @@ acts:
 * **Inside the chat pane.** `card_call_chat` is modelled as one card that Chat opens and
   closes. What is in it is CSD-091's screen and CSD-091's model, not this one. The model
   starts the pane closed; a wide window starts it open, which only reaches the same states
-  one press sooner. Whether it is beside or over the call is the tag's value, a matter of
+  one press sooner. Whether it is beside or below the call is the tag's value, a matter of
   layout (`CSD5.md` §6).
 
 
@@ -800,7 +800,7 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 |---|---|
 | One call at a time | A device is in at most one call. A call belongs to one room |
 | Looking is not joining | Opening a room never joins its call. A room with a live call says how many are in it and offers Join. Nothing connects a microphone until the person presses Join, Voice or Video |
-| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window, over it on a phone |
+| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window, below it on a narrower one and on a phone; it never covers the call (CIRISClient#370) |
 | You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
 | The bar is the call | The call bar shows the room, the number of people, and three controls with words on them: Mute, Camera, Leave. It is on every screen while in a call and cannot be dismissed without leaving |
 | A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
@@ -814,7 +814,7 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
   the three parts: the call, and its room's chat beside it, 420 dp wide. The list of rooms
   on the left is not built.
 * **Phone, one part at a time:** the call bar sits above the bottom navigation on every
-  screen. The call screen has Chat in its controls; the chat opens over the call and Close
+  screen. The call screen has Chat in its controls; the chat opens below the call and Hide chat
   returns to it.
 
 **The room list while in a call.** One list, not a tree. The room this device is in a call
@@ -832,13 +832,20 @@ screen with the room's name on it; and joining is always a button the person pre
 fills it with `ChatScreen` (CSD-091) for the call's room.
 
 * **`btn_call_chat`** is in the call's controls, between Mute and Leave, while this device
-  is in the call. It reads Chat (`mobile.call_chat`), and Close (`mobile.common_close`)
-  while the pane is shown. Each press opens or closes the pane.
-* **`card_call_chat`** is the pane. On a wide window it is beside the call and open from
-  the start; the tag's value is `beside`. On a compact window it is closed until Chat is
-  pressed and then covers the call; the tag's value is `over`. The chat's own back closes
-  the pane and does not leave the call.
-* **The call keeps running.** The call's tiles stay composed under or beside the pane, so
+  is in the call. It reads Chat (`mobile.call_chat`), and Hide chat (`mobile.call_chat_hide`)
+  while the pane is shown (it read Close, which beside Leave on a phone read as closing the call). Each press opens or closes the pane.
+* **`card_call_chat`** is the pane, and it never covers the call (CIRISClient#370; `callChatPlace`,
+  `CallChatPlaceTest`). On a window that is not compact and at least 900 dp wide it is beside the
+  call, 420 dp wide, and open from the start; the tag's value is `beside`. On a narrower window
+  it is below the call and each takes half the height; the tag's value is `below`. On a compact
+  window (a phone) it is closed until Chat is pressed and then goes below in the same way. The
+  earlier `over` (the pane covering the call on a phone, so that no video tile and no Share
+  screen was in view) is gone. The chat's own back closes the pane and does not leave the call.
+* **Share screen stays in view.** The share controls (`btn_call_share`, the desktop's list of
+  windows, what is being shared and Stop) are held, with no tag of their own, under the call's content and
+  above `card_call_controls`, outside the scrolling content, at most 220 dp tall. It was the
+  last thing in the scrolling content and so out of view on a phone.
+* **The call keeps running.** The call's tiles stay composed above or beside the pane, so
   opening the chat never rejoins.
 * **Inside the pane** the chat is the whole of CSD-091's screen, messages and files, with
   two things taken out: it has no Call button (`btn_chat_call`), and no jump to

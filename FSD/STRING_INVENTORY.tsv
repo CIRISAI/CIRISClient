@@ -1805,6 +1805,7 @@ mobile.call_audio_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_camera_off	client	client	literal	-	-	-	-
 mobile.call_camera_on	client	client	literal	-	159	differs:7	-
 mobile.call_chat	client	client	literal	-	-	-	-
+mobile.call_chat_hide	client	client	literal	-	-	-	-
 mobile.call_choose	client	client	literal	-	-	-	-
 mobile.call_connecting	client	client	literal	-	-	-	-
 mobile.call_decline	client	client	literal	-	160	differs:26	-
