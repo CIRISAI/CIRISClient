@@ -1861,6 +1861,7 @@
     "child_safety_mode_label": "Mode",
     "child_safety_posture_adult": "Age assurance: adult — adult content is not gated for you.",
     "child_safety_posture_minor": "Age assurance: minor — adult content is gated out (protective default).",
+    "child_safety_posture_none_recorded": "No age range is on record for you on this device. Stating 18 or older records nothing here, so it reads the same as not answering.",
     "child_safety_posture_section": "Your protective posture",
     "child_safety_posture_self_unfalsifiable": "Note: a self-declared level is unfalsifiable from inside the fabric. A sensitive space may require a verified level.",
     "child_safety_posture_unknown": "No age assurance on record — treated protectively (as a minor).",

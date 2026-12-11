@@ -265,6 +265,30 @@ class SafetyCardTest {
         assertEquals(AgeBand.MINOR, vm.state.value.ageAssurance?.band)
     }
 
+    // CIRISClient#379: on a 0.6 node the posture is the node's reading of the owner's own statement,
+    // and a stated "18 or older" reads back `unknown`. The owner who just answered is not told they are
+    // treated as a minor, and is not told they are an adult either.
+    @Test
+    fun anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor() {
+        val fake = FakeSafety(status = { key -> selfAgeStatus(key, "unknown") })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.restateAgeBand(AgeBand.ADULT)
+        val s = vm.state.value
+        assertEquals(AgeRestate.Recorded(AgeBand.ADULT), s.ageRestate)
+        assertNull(s.ageAssurance, "the node's unknown is never drawn as adult")
+        assertTrue(s.postureOwnStatementOnly)
+        assertEquals("mobile.child_safety_posture_none_recorded", postureLineKey(s.ageAssurance?.band, s.postureOwnStatementOnly))
+    }
+
+    @Test
+    fun noBandFromTheAggregateReadKeepsTheProtectiveDefaultLine() {
+        val vm = vm(FakeSafety(status = { key -> SafetyStatusResponse(key, null) }))
+        vm.probeIdentityAndStatus()
+        val s = vm.state.value
+        assertEquals("mobile.child_safety_posture_unknown", postureLineKey(s.ageAssurance?.band, s.postureOwnStatementOnly))
+    }
+
     // ── A late existence verdict never lands under an edited key ───────────
 
     @Test

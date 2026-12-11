@@ -2054,6 +2054,7 @@ mobile.child_safety_mode_label	client	client	literal	-	176	differs:10	-
 mobile.child_safety_no_answer_title	client	client	literal	-	-	-	-
 mobile.child_safety_posture_adult	client	client	literal	-	-	-	-
 mobile.child_safety_posture_minor	client	client	literal	-	-	-	-
+mobile.child_safety_posture_none_recorded	client	client	literal	-	-	-	-
 mobile.child_safety_posture_not_on_this_node	client	client	literal	-	-	-	-
 mobile.child_safety_posture_section	client	client	literal	-	-	-	-
 mobile.child_safety_posture_self_unfalsifiable	client	client	literal	-	-	-	-

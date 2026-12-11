@@ -181,11 +181,9 @@ fun ChildSafetyScreen(
                         )
                         state.subjectKeyId != null -> {
                             val band = state.ageAssurance?.band
-                            val posture = when (band) {
-                                AgeBand.ADULT -> localizedString("mobile.child_safety_posture_adult")
-                                AgeBand.MINOR -> localizedString("mobile.child_safety_posture_minor")
-                                null -> localizedString("mobile.child_safety_posture_unknown")
-                            }
+                            val posture = localizedString(
+                                ai.ciris.mobile.shared.viewmodels.postureLineKey(band, state.postureOwnStatementOnly),
+                            )
                             Text(posture, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.testable("txt_posture_band", band?.name?.lowercase() ?: "unknown"))

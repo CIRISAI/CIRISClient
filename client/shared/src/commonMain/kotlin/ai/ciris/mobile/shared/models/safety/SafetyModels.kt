@@ -118,6 +118,14 @@ data class SafetyStatusResponse(
     @SerialName("age_assurance")
     val ageAssurance: AgeAssurance? = null,
     val honesty: SafetyHonesty? = null,
+    /**
+     * Not on the wire. True when this was built from `GET /v1/self/age` (a 0.6 node): the node's
+     * reading of the owner's own statement and nothing else. There, no band is what the node reads
+     * for nothing stated, for a stated adult (it raises nothing) and for an expired statement alike,
+     * and the node has no age gate, so "no band" is not "treated as a minor" (CIRISClient#379).
+     */
+    @kotlinx.serialization.Transient
+    val ownStatementOnly: Boolean = false,
 )
 
 /** The honest-framing block inside [SafetyStatusResponse]. */
