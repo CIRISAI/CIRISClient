@@ -225,6 +225,7 @@ class ClientPlatform:
             # The iOS app embeds the agent's runtime, so its wizard has the agent step: the card's mode is `agent`
             # (five-platform-live-qa.yml's iOS step says why; run 48631978685). A caller's own value wins.
             os.environ.setdefault("CIRIS_CARD_MODE", "agent")
+            os.environ.setdefault("HARNESS_CARD_MODE", "agent")  # what CIRISHarness >= 0.1.6 reads
             plan = self._ios_plan()
             steps = []
             for s in plan.steps[plan.index_of("install") + 1:]:
