@@ -289,8 +289,14 @@ private fun heldReason(id: String?): String {
         id.startsWith("auth.oauth.") -> "mobile." + id.replace('.', '_')
         else -> id
     }
-    val v = localizedString(key)
-    return if (v != key && v.isNotBlank()) v else localizedString("mobile.setup_you_signin_failed")
+    // The client's own sentence first; else the server's id, which the bundle carries under its own name (every
+    // emitted id has an entry, check_localization_sync's server-id-coverage); else the general line. The first live
+    // held sign-in (0.6.8) hit auth.oauth.flow_expired, which has no mobile.* sentence, and fell to the general line.
+    for (k in listOfNotNull(key, id?.takeIf { it != key })) {
+        val v = localizedString(k)
+        if (v != k && v.isNotBlank()) return v
+    }
+    return localizedString("mobile.setup_you_signin_failed")
 }
 
 @Composable

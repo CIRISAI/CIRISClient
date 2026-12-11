@@ -3301,7 +3301,7 @@
       ],
       "node_min": "0.5.168",
       "node_min_reason": "the floor constant is unchanged from 0.5.244. The 0.6 surfaces are gated on the node reporting edition 2 (GET /v1/federation/conformance), never on its version string. The 0.5 mesh was retired on 2026-12-05 and nothing carries over: a person coming from it sees the new-start notice in first run.",
-      "node_max_tested": "0.6.7",
+      "node_max_tested": "0.6.8",
       "agent_min_tested": "3.0.4",
       "capabilities": [
         "contacts",
@@ -3421,7 +3421,7 @@
         "languages": 29,
         "keys": 6447
       },
-      "notes": "For CIRISAgent 3.0.5+. Desktop Google sign-in needs ciris-server 0.6.8 (web_hold); on 0.6.7 nodes step 1 is the local form, as in 0.6.6. TESTING: see the release PR.",
+      "notes": "For CIRISAgent 3.0.5+. TESTED LIVE (2026-12-11, macOS arm64 desktop jar in test mode, ciris-server 0.6.8 from PyPI, Google test account): signin-state advertised web_hold [google]; step 1 offered Continue with Google; the browser sign-in was verified and HELD by the node with no user, session or claim (node log), and the node stayed unclaimed until Apply; Apply minted the identity, claim-remote recorded the provider pair, POST /v1/auth/native/google redeemed the hold (owner session via the provider), announce and privacy kept, and the app opened on People. Found and fixed in the same run: the app stopped waiting for the browser at 3 minutes (now 15), and a flow_expired refusal showed only the general line. On a 0.6.7 node step 1 is the local form, as in 0.6.6. Five-platform card runs green on Linux, Android, Windows, macOS and iOS (latest runs).",
       "published": null
     }
   ]
