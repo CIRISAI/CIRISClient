@@ -56,4 +56,7 @@ jobs:
       agent: none
       model: mock
       strictness: ${{ inputs.first_run == 'card-lenient' && 'lenient' || 'strict' }}
-      duration_minutes: ${{ inputs.duration_minutes }}
+      # fromJSON: a workflow_dispatch number reaches `inputs` as the STRING '50', and a reusable workflow's
+      # number input refuses it ("Unexpected value '50'", run 48818861855, the caller's first run). A schedule
+      # gives no inputs at all, hence the default.
+      duration_minutes: ${{ fromJSON(inputs.duration_minutes || '50') }}
