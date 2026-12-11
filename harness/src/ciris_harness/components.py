@@ -71,7 +71,8 @@ TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 #: then 8 hex of the server commit). It is on no index: there is no `v*` tag (that would publish to PyPI), so its
 #: wheels come from the release's assets. Accepted ONLY as an input; the pin and the latest-release fallback never
 #: resolve to one, so a nightly cannot drift onto a test build.
-CANDIDATE_RE = re.compile(r"^test-(\d+\.\d+\.\d+)-[0-9a-f]{8}$")
+#: The server also names candidates `candidate-X.Y.Z-cN` (candidate-0.6.8-c1, 2026-12-10); both spellings are one kind.
+CANDIDATE_RE = re.compile(r"^(?:test-(\d+\.\d+\.\d+)-[0-9a-f]{8}|candidate-(\d+\.\d+\.\d+)-c\d+)$")
 
 PIN, INPUT, LATEST_FALLBACK = "pin", "input", "latest-fallback"
 
@@ -94,7 +95,7 @@ class Resolution:
         """The pip spelling, for `ciris-server==`: the tag without its `v`, or the version a candidate tag names
         (`test-0.6.0-ab12cd34` -> `0.6.0`)."""
         m = CANDIDATE_RE.match(self.version)
-        return m.group(1) if m else self.version[1:]
+        return (m.group(1) or m.group(2)) if m else self.version[1:]
 
 
 def resolve_server(*, pin_sha: str, pin_label: str, tags: Sequence[tuple[str, str]],
@@ -112,7 +113,7 @@ def resolve_server(*, pin_sha: str, pin_label: str, tags: Sequence[tuple[str, st
         if not (TAG_RE.match(override) or CANDIDATE_RE.match(override)):
             raise ResolveError(
                 f"server_version {override!r} is not a release tag "
-                f"(want vX.Y.Z, or a candidate test-X.Y.Z-<8 hex>)")
+                f"(want vX.Y.Z, or a candidate test-X.Y.Z-<8 hex> / candidate-X.Y.Z-cN)")
         if not is_release(override):
             raise ResolveError(f"server_version {override!r} is not a {repo} release")
         return Resolution(override, INPUT, "", "")
