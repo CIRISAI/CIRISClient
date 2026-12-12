@@ -562,6 +562,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--report", type=Path, help="write every outcome here as JSON")
     ap.add_argument("--harness-report", type=Path,
                     help="write the outcomes here as ciris-harness reads them (`format: json`)")
+    ap.add_argument("--capture-dir", type=Path,
+                    help="the leg's capture directory: on a capturing leg the flows' screenshots are filed as "
+                         "stills there too (flow_stills.py), where the contact sheet and `ab compare` read them")
     ap.add_argument("--username", default="qaadmin")
     ap.add_argument("--password", default="QaAdmin!2345")
     ap.add_argument("--no-sign-in", action="store_true",
@@ -598,6 +601,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps([asdict(o) for o in outcomes], indent=2), encoding="utf-8")
     write_harness_report(args.harness_report, harness_report(outcomes))
+    if args.capture_dir:
+        from testing.gate import flow_stills  # noqa: PLC0415
+        print(f"capture: {flow_stills.file_flow_stills(args.capture_dir, artifacts)[1]}")
     ok = leg_ok(outcomes)
     print(f"flows: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1

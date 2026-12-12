@@ -25,7 +25,8 @@ the node binary comes from, which screens count as arrived, and what a red leg s
               the logs a red leg is read from copied into the evidence (node.log, the app's log, logcat, iOS os_log,
               kotlin_crash.log and the simulator's crash reports). Safe to call twice and on a leg that never started.
 
-What the suites see (`leg.vars`): `node_binary` (the two-node fixture's peer binary) and `client_platform`.
+What the suites see (`leg.vars`): `node_binary` (the two-node fixture's peer binary), `client_platform`, and
+`capture_dir` (where a capturing leg's stills are, so the flows' screenshots are filed beside them).
 """
 
 from __future__ import annotations
@@ -55,6 +56,15 @@ NODE_TRIPLE = {"linux": "x86_64-unknown-linux-gnu", "android": "x86_64-unknown-l
                "windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin", "ios": "aarch64-apple-darwin"}
 #: The platform names run_flows / run_platform / platforms.build_platform take.
 CLIENT_PLATFORM = {"linux": "desktop", "windows": "desktop", "macos": "desktop", "android": "android", "ios": "ios"}
+
+
+def capture_dir(env: Optional[dict] = None) -> str:
+    """The leg's capture directory, for the flows suite (`{capture_dir}`): where the engine's first run files the
+    run spec's stills (`stills/manifest.json`), so the flows' screenshots can be filed beside them (flow_stills.py).
+    The engine does not hand a suite its `--capture-dir`; the reusable workflow passes `--capture-dir capture` from
+    the workspace, which is this process's working directory. HARNESS_CAPTURE_DIR, when set, wins."""
+    given = ((os.environ if env is None else env).get("HARNESS_CAPTURE_DIR") or "").strip()
+    return given or str(Path.cwd() / "capture")
 
 
 class LegFailed(RuntimeError):
@@ -187,7 +197,8 @@ class ClientPlatform:
     def install(self, leg, timeout_s: float) -> str:
         self.artifact = self._artifact()
         self.node_binary = self._download_node(leg, timeout_s)
-        leg.vars.update({"node_binary": str(self.node_binary), "client_platform": self.client_platform})
+        leg.vars.update({"node_binary": str(self.node_binary), "client_platform": self.client_platform,
+                         "capture_dir": capture_dir()})
         leg.info.update({"artifact": str(self.artifact), "server": _server_tag(),
                          "node_binary": str(self.node_binary)})
         done = f"{self.artifact.name}; ciris-server {_server_tag()} staged"

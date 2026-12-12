@@ -98,7 +98,7 @@ def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     spec = run_spec.load(cfg.runs / "five_platform.yaml")
     engine = {"python", "platform", "kind", "test_url", "node_url", "work", "evidence", "records", "target"}
-    host = {"node_binary", "client_platform"}           # platform_host.ClientPlatform.install sets these
+    host = {"node_binary", "client_platform", "capture_dir"}   # platform_host.ClientPlatform.install sets these
     for name, s in spec["suites"].items():
         used = set(re.findall(r"\{([a-z_]+)\}", s["cmd"] + s.get("report", "")))
         assert used <= engine | host, (name, used - engine - host)
