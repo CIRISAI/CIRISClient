@@ -280,7 +280,14 @@ class SetupViewModel(
      */
     fun startHeldSignIn(openBrowser: (String) -> Boolean) {
         val s = _state.value
-        val provider = s.webHoldProvider ?: return
+        val provider = s.webHoldProvider ?: run {
+            // No held sign-in is offered here: a native control, a node with no `web_hold`, or a provider this
+            // platform may not offer ([signInProvidersOn]). The step draws no button for it; a call that arrives
+            // anyway ends in a named refusal, never in silence, and opens nothing.
+            PlatformLogger.w(TAG, "held sign-in not started: $HELD_NOT_OFFERED (native=${s.build.nativeProviderSignIn}, platform offers ${s.build.signInProviders})")
+            update { it.copy(held = HeldSignInState(HeldSignInPhase.FAILED, reasonId = HELD_NOT_OFFERED)) }
+            return
+        }
         if (s.apply.phase == ApplyPhase.RUNNING) return
         heldJob?.cancel()
         val nonce = nonceSource()
@@ -838,6 +845,8 @@ class SetupViewModel(
         /** POST /v1/self/age on a 0.6 node before its producer lands: 501, not recorded yet (CIRISPersist#1307). */
         const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
         /** The interim steward request's scope: responsibility FOR a ward, never holding one (CC 0.5.1 §2580). */
+        /** A held sign-in was asked for where none is offered (the client's own reason id; no browser was opened). */
+        const val HELD_NOT_OFFERED = "auth.browser_signin.not_offered"
         const val STEWARD_SCOPE = "steward:responsible-for"
         /** Where the device name is kept on this device. */
         const val PREF_DEVICE_NAME = "device_friendly_name"
