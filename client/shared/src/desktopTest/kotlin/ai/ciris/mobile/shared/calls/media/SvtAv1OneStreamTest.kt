@@ -15,10 +15,11 @@ import kotlin.test.assertNotNull
  * the next keyframe. So the same clip is encoded again and again, and with the
  * call's setting it is ONE bitstream and every one decodes whole.
  *
- * One encoder at a time, on purpose. Eight at once ended the first version of
- * this test with a SIGSEGV in libc on the Linux runner (run 48916092785), 61
- * encoders in: opening and closing SVT-AV1 instances concurrently is its own
- * hazard there, and it is not the one this test is about.
+ * That test runs one encoder at a time. Eight at once ended its first version
+ * with a SIGSEGV in libc on the Linux runner (run 48916092785), 61 encoders in:
+ * SVT-AV1 instances opening and closing at the same moment is a second fault,
+ * the library's global table on Linux, and `encodersOpenAndCloseAtOnce` is the
+ * test for what the encoder does about it.
  */
 class SvtAv1OneStreamTest {
     private val w = 320
@@ -85,6 +86,32 @@ class SvtAv1OneStreamTest {
         if (!Ffmpeg.loaded) return println("[call video] one-stream test skipped: ${Ffmpeg.error}")
         val o = encodeAndDecode(oneStream = false, runs = RUNS)
         println("[measured] SVT-AV1's own threading (${Runtime.getRuntime().availableProcessors()} processors), ${o.runs} encodes of one flat clip: ${o.bitstreams.size} bitstream(s), ${o.short} damaged stream(s), ${o.refused} chunks refused")
+    }
+
+    /**
+     * Encoders opened and closed from eight threads at once, the load that ended
+     * the process on the Linux runner four times out of four before
+     * [FfmpegVideoEncoder] took a lock to open and to close (6, 61 and 64 opens
+     * in; with two threads, 173 and 357). Its failure is not an assertion: the
+     * test JVM is gone, and the gradle job keeps `hs_err_pid*.log` to say where.
+     * Bounded at 320 opens, a few seconds; the same load ran 1200 clean, twice,
+     * with the lock (run 48930824948).
+     */
+    @Test fun encodersOpenAndCloseAtOnce() {
+        if (!Ffmpeg.loaded) return println("[call video] one-stream test skipped: ${Ffmpeg.error}")
+        val outcomes = java.util.concurrent.ConcurrentLinkedQueue<Outcome>()
+        val failures = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        (0 until 8).map {
+            kotlin.concurrent.thread {
+                try { outcomes += encodeAndDecode(oneStream = true, runs = 40) } catch (t: Throwable) { failures += t }
+            }
+        }.forEach { it.join() }
+        failures.firstOrNull()?.let { throw it }
+        val bitstreams = outcomes.flatMap { it.bitstreams.keys }.toSet()
+        println("[measured] SVT-AV1, 8 threads opening and closing encoders at once, ${outcomes.sumOf { it.runs }} encodes: ${bitstreams.size} bitstream(s), ${outcomes.sumOf { it.short }} damaged stream(s), no crash")
+        assertEquals(8, outcomes.size)
+        assertEquals(0, outcomes.sumOf { it.short }, "streams that did not decode to a picture for every frame")
+        assertEquals(1, bitstreams.size, "distinct bitstreams from the same frames: $bitstreams")
     }
 
     private companion object {

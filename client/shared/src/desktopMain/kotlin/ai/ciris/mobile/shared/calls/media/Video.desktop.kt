@@ -141,6 +141,28 @@ private const val SVT_AV1 = "libsvtav1"
  */
 private const val SVT_ONE_STREAM = "lp=1"
 
+/**
+ * SVT-AV1 encoders are opened and closed one at a time in this process; they
+ * encode side by side.
+ *
+ * On Linux, SVT-AV1 2.2.0 keeps its table of processor groups in one global
+ * pointer: every open allocates and fills it, every close frees it. So one
+ * encoder closing while another opens leaves the opener writing through a null
+ * or freed pointer and the process is gone: SIGSEGV at
+ * `libavcodec.so.61+0x1484ed7` (the store into that table, si_addr 0) or glibc's
+ * "double free or corruption". Measured on GitHub's 4-core Linux runner (run
+ * 48930824948, each line twice): two threads opening and closing encoders
+ * crashed after 357 and 173 opens, eight threads after 64 and 6; with open and
+ * close under one lock, 1200 cycles from eight threads, no crash. An encoder
+ * at work is not disturbed by another opening or closing (1500 cycles beside a
+ * steady one, nothing refused), and two steady encoders run clean, so encode
+ * is not under the lock. macOS has no such table and never crashed.
+ *
+ * In a call this is a camera and a share, or the [Av1Probe] of a new size,
+ * starting or stopping in the same few milliseconds.
+ */
+private object SvtOpenClose
+
 internal object Ffmpeg {
     var error: String? = null
         private set
@@ -297,10 +319,11 @@ internal class FfmpegVideoEncoder(
         // and one logical processor, so the bytes are a function of the frames.
         val params = "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0" + if (oneStream) ":$SVT_ONE_STREAM" else ""
         av_dict_set(opts, "svtav1-params", params, 0)
-        val r = avcodec_open2(ctx, c, opts)
+        val r = synchronized(SvtOpenClose) {
+            avcodec_open2(ctx, c, opts).also { if (it < 0) avcodec_free_context(ctx) }
+        }
         av_dict_free(opts)
         if (r < 0) {
-            avcodec_free_context(ctx)
             av_packet_free(packet)
             error("$SVT_AV1 would not open ($r)")
         }
@@ -359,11 +382,13 @@ internal class FfmpegVideoEncoder(
     override fun close() {
         if (closed) return
         closed = true
-        // End of stream first: SVT-AV1 complains when torn down mid-stream.
-        if (avcodec_send_frame(ctx, null as AVFrame?) >= 0) {
-            while (avcodec_receive_packet(ctx, packet) == 0) av_packet_unref(packet)
+        synchronized(SvtOpenClose) {
+            // End of stream first: SVT-AV1 complains when torn down mid-stream.
+            if (avcodec_send_frame(ctx, null as AVFrame?) >= 0) {
+                while (avcodec_receive_packet(ctx, packet) == 0) av_packet_unref(packet)
+            }
+            avcodec_free_context(ctx)
         }
-        avcodec_free_context(ctx)
         av_frame_free(frame)
         av_packet_free(packet)
     }
