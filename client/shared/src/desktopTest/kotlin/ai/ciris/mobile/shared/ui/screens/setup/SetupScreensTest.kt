@@ -95,6 +95,48 @@ class SetupScreensTest {
         }
     }
 
+    // csd-case: CSD-083 ownership_result=adult_required
+    @Test
+    fun under_eighteen_draws_the_refusal_with_help_in_reach_and_nothing_else_and_nothing_is_sent() {
+        for (hasAgent in listOf(false, true)) SetupRig(hasAgent = hasAgent).use { r ->
+            r.scene().use { s ->
+                s.frames(30)
+                // The control: before the answer, the sign-in is drawn and the refusal is not.
+                assertNotNull(seen[SetupTags.PROVIDER_SIGNIN], "the sign-in is offered before the answer")
+                assertNull(seen[SetupTags.REFUSED])
+                assertNotNull(seen["${SetupTags.AGE}.adult"])
+                assertNotNull(seen["${SetupTags.AGE}.minor"])
+                assertNull(seen["${SetupTags.AGE}.declined"], "two answers, no third")
+
+                click(s, "${SetupTags.AGE}.minor", 40)
+                assertNotNull(seen[SetupTags.REFUSED], "the refusal is drawn: ${seen.keys.sorted()}")
+                assertEquals("CIRIS doesn't support accounts for people under 18 yet", seen[SetupTags.REFUSED_TITLE]?.text)
+                for (gone in listOf(
+                    SetupTags.AGE, SetupTags.PROVIDER_SIGNIN, SetupTags.PROVIDER_SIGNIN_WEB, SetupTags.USE_LOCAL,
+                    SetupTags.ADD_DEVICE, SetupTags.NAME, SetupTags.USERNAME, SetupTags.PASSWORD,
+                )) assertNull(seen[gone], "$gone is not drawn once first run is refused")
+
+                // Next stays on the step: a refusal, not a missing answer and not a retry.
+                click(s, next("you"), 60)
+                assertEquals(WizardStep.YOU, r.vm.state.value.step)
+                assertEquals(ApplyPhase.NOT_STARTED, r.vm.state.value.apply.phase)
+
+                // Where to get help stays in reach (CC 3.4.13).
+                click(s, SetupTags.REFUSED_HELP, 5)
+                click(s, SetupTags.REFUSED_REPORT, 5)
+                assertEquals(
+                    listOf(ai.ciris.mobile.shared.ui.screens.HelpLinks.DOCS, ai.ciris.mobile.shared.ui.screens.HelpLinks.REPORT),
+                    r.opened,
+                )
+
+                assertEquals(emptyList(), r.node.writes, "agent build=$hasAgent: nothing is written for a refused person")
+                assertTrue(r.options.writes.isEmpty())
+                assertEquals(emptyList(), r.join.calls - "status", "no request to another device either")
+                assertEquals(0, r.finishedCalls, "first run does not finish")
+            }
+        }
+    }
+
     @Test
     fun back_and_change_keep_every_answer() {
         SetupRig(hasAgent = false, nativeProvider = false).use { r ->

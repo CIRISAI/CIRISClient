@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 1271060,
+ "distinct_states": 198420,
  "context": [
   "mode"
  ],
@@ -65,34 +65,22 @@
    "values": [
     "unanswered",
     "adult",
-    "minor",
-    "declined"
+    "minor"
    ],
    "lives_while": "path = new"
   },
-  "steward": {
-   "type": "enum",
-   "values": [
-    "not_asked",
-    "requested",
-    "unavailable"
-   ],
-   "lives_while": "age in [minor, declined]"
-  },
-  "steward_result": {
+  "ownership_result": {
    "type": "enum",
    "values": [
     "none",
-    "refused",
-    "failed"
+    "adult_required"
    ],
-   "lives_while": "age in [minor, declined]"
+   "lives_while": "path = new and age = minor"
   },
   "mark": {
    "type": "enum",
    "values": [
     "none",
-    "steward",
     "signin",
     "contact"
    ],
@@ -268,23 +256,6 @@
     "path": "/v1/setup/adapters"
    }
   },
-  "edition": {
-   "of": [],
-   "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "one",
-      "two"
-     ]
-    }
-   },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/federation/conformance"
-   }
-  },
   "test": {
    "of": [
     "provider",
@@ -300,17 +271,15 @@
  },
  "previews": {},
  "defs": {
-  "minor_path": "age in [minor, declined]",
+  "refused": "path = new and age = minor",
   "native_offered": "signin_read = ok and signin_read.offered",
   "web_offered": "signin_read = ok and signin_read.web_hold and not signin_read.offered",
   "offered": "native_offered or web_offered",
   "need_age": "age = unanswered",
-  "need_steward": "minor_path and steward = not_asked",
   "need_signin": "signin = none",
   "need_account": "signin = local and (username = blank or password = blank or confirm = blank)",
-  "you_ready": "path = existing or (not need_age and not need_steward and not need_signin and name != blank and not need_account)",
-  "first_steward": "path = new and not need_age and need_steward",
-  "first_signin": "path = new and not need_age and not need_steward and need_signin",
+  "you_ready": "path = existing or (not need_age and age != minor and not need_signin and name != blank and not need_account)",
+  "first_signin": "path = new and not need_age and age != minor and need_signin",
   "trace_asked": "not (disclosure = ok and not disclosure.trace)",
   "own_drawn": "want = yes and (llm = own or (signin != provider and llm = none))",
   "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
@@ -335,7 +304,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "step = you and path = new and signin = none and native_offered",
+     "present": "step = you and path = new and age != minor and signin = none and native_offered",
      "enabled": null,
      "per": null
     }
@@ -361,7 +330,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "step = you and path = new and signin = none and web_offered",
+     "present": "step = you and path = new and age != minor and signin = none and web_offered",
      "enabled": null,
      "per": null
     }
@@ -369,36 +338,6 @@
    "via": {
     "verb": "GET",
     "path": "/v1/auth/oauth/handoff"
-   }
-  },
-  "delegate": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "you_steward",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_setup_you_steward"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "step = you and path = new and need_steward",
-     "enabled": "edition != pending",
-     "per": null
-    }
-   ],
-   "observed_by": "edition",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/auth/device/delegate"
    }
   }
  },
@@ -458,70 +397,21 @@
     "local": "age"
    },
    "per": null,
-   "present": "step = you and path = new",
+   "present": "step = you and path = new and age != minor",
    "tags": {
-    "root": "opt_setup_you_age.declined",
-    "cost": "opt_setup_you_age__cost.declined"
+    "root": "opt_setup_you_age.minor",
+    "cost": "opt_setup_you_age__cost.minor"
    }
   },
   {
-   "id": "you_minor",
+   "id": "you_refused",
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "step = you and path = new and minor_path",
+   "present": "step = you and ownership_result = adult_required",
    "tags": {
-    "root": "card_setup_you_minor"
-   }
-  },
-  {
-   "id": "you_minor_pin",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = you and path = new and minor_path and steward = requested",
-   "tags": {
-    "root": "txt_setup_you_minor_pin"
-   }
-  },
-  {
-   "id": "you_minor_url",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = you and path = new and minor_path and steward = requested",
-   "tags": {
-    "root": "txt_setup_you_minor_url"
-   }
-  },
-  {
-   "id": "you_minor_unavailable",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = you and path = new and minor_path and steward = unavailable",
-   "tags": {
-    "root": "txt_setup_you_minor_unavailable"
-   }
-  },
-  {
-   "id": "you_minor_error",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = you and path = new and need_steward and steward_result in [refused, failed]",
-   "tags": {
-    "root": "txt_setup_you_minor_error"
-   }
-  },
-  {
-   "id": "you_steward_missing",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "step = you and mark = steward and first_steward",
-   "tags": {
-    "root": "txt_setup_you_steward_missing"
+    "root": "card_setup_you_refused",
+    "title": "card_setup_you_refused__title"
    }
   },
   {
@@ -529,7 +419,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "step = you and path = new and signin = provider",
+   "present": "step = you and path = new and age != minor and signin = provider",
    "tags": {
     "root": "txt_setup_you_signed_in"
    }
@@ -539,7 +429,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "step = you and path = new and signin = none and offered and signin_error",
+   "present": "step = you and path = new and age != minor and signin = none and offered and signin_error",
    "tags": {
     "root": "txt_setup_you_signin_error"
    }
@@ -561,7 +451,7 @@
     "local": "name"
    },
    "per": null,
-   "present": "step = you and path = new and signin in [provider, local]",
+   "present": "step = you and path = new and age != minor and signin in [provider, local]",
    "tags": {
     "root": "input_setup_you_name"
    }
@@ -573,7 +463,7 @@
     "local": "username"
    },
    "per": null,
-   "present": "step = you and path = new and signin = local",
+   "present": "step = you and path = new and age != minor and signin = local",
    "tags": {
     "root": "input_setup_you_username"
    }
@@ -585,7 +475,7 @@
     "local": "password"
    },
    "per": null,
-   "present": "step = you and path = new and signin = local",
+   "present": "step = you and path = new and age != minor and signin = local",
    "tags": {
     "root": "input_setup_you_password"
    }
@@ -597,7 +487,7 @@
     "local": "confirm"
    },
    "per": null,
-   "present": "step = you and path = new and signin = local",
+   "present": "step = you and path = new and age != minor and signin = local",
    "tags": {
     "root": "input_setup_you_confirm"
    }
@@ -663,7 +553,7 @@
     "local": "visibility"
    },
    "per": null,
-   "present": "step = private and not minor_path",
+   "present": "step = private",
    "tags": {
     "root": "opt_setup_private_visibility.only_added",
     "cost": "opt_setup_private_visibility__cost.only_added"

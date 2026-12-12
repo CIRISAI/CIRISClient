@@ -205,6 +205,40 @@ Yourself selects and what the code sends unless the person opens More options.
 The claim is a press of the person's, and what it says when it gets no answer
 is the gap `claim-no-answer-no-reread`.
 
+**A minor band on record: the claim never starts** (CC 3.2: a binding whose owner
+a row on record places in a minor band counts for nothing, and an owner with no
+band on record counts; Eric's ruling of 2026-12-11, CIRISClient#357). On entry,
+before anything is typed, the screen reads the signed-in person's own band from
+their own node (`age_seen`, `GET /v1/self/age`). Where the node reads a minor
+band, `ownership_result` is `adult_required`: the three fields, the cohort
+picker and Claim are absent, and a card says CIRIS does not support accounts for
+people under 18 yet, that the person responsible for a node or an agent has to
+be an adult, that this account is recorded as under 18, and that the claim was
+not started and nothing was signed. It is a refusal, never a failure or a retry:
+nothing on it tries again, and Back leaves. It carries the Help screen's two
+ways to get help (CC 3.4.13: where to get help stays reachable for a minor; gap
+`refusal-help-is-the-general-help`). The words are the app's own
+(`mobile.adult_steward_refused_title`, `mobile.claim_node_minor_refused_body`):
+CIRISConstitution has not named this refusal (CIRISConstitution#249), and
+`minor_appointment_void` is a duty's and is not used.
+
+**It fires only for a band on record.** `adult`, and no band on record (the
+node reads `unknown`), both claim: a person with no row is never shown the
+refusal (where an adult is asked for they are prompted to declare,
+CIRISClient#418). A read that gets no answer claims too: nothing is known
+against the person, and a node older than the route cannot answer. The row is
+about the person, so a device joined by code to an identity that has a row is
+covered by that row: the read is of the session's own identity, whichever device
+made it. The code checks again in the one place the claim is sent
+(`NodeSwitcherViewModel.sendClaim`), so no caller sends it for a recorded minor.
+
+**Open.** What happens to an existing binding when its owner's band later
+changes: the CIRISConstitution owner decides, and this card draws nothing for
+it. Whether a read with no answer should hold the claim instead of letting it
+go: Eric decides; this card lets it go, because the node is where the rule is
+kept (a binding a minor band voids counts for nothing there) and an older node
+has no such read.
+
 ```yaml csd:inputs
 context: []
 local:
@@ -216,7 +250,17 @@ local:
   # How the approval of the signed template's base link ended (CC 2.7.11; the code is `ClaimAnchor`, CSD-083 section 2.1). Asked once,
   # after the claim landed on the node this client is attached to, with the claiming identity's own session; never sent again.
   anchor_result: {type: enum, values: [none, anchored, refused, not_known], keyed_on: reason_id, reasons: [identity_amendment_unauthorized, amendment_digest_mismatch, profile_digest_mismatch, profile_contested]}
+  # Whether this person may become a node's owner here. `adult_required` is the app's own refusal where the node reads a minor band
+  # for them (CC 3.2). Not the node's answer to a claim: no claim is sent, and CIRISConstitution has not named it.
+  ownership_result: {type: enum, values: [none, adult_required]}
 reads:
+  # GET /v1/self/age on this device's own node, with the session: the person's own band as the node reads it. Asked on entry, before
+  # anything is typed. `minor`: the node reads a minor band. No band on record (`unknown`) and `adult` are not `minor`.
+  age_seen:
+    via: {verb: GET, path: /v1/self/age}
+    of: []
+    carries:
+      minor: {type: bool, facet: data}
   # GET /v1/identity on this device's own node: a liveness probe. `failed` is a node that is not running, and on wasm there is none.
   signer:
     via: {verb: GET, path: /v1/identity}
@@ -243,6 +287,9 @@ writes:
   claim:  {via: {verb: POST, path: /v1/setup/claim-remote}, sends: [node_code, pin, display_name], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: owned}
   # POST /v1/wa/deferrals/{id}/resolve at the claimed agent: `{resolution: approve, base_link_digest}`. Installing the app is the approval (Eric).
   anchor: {via: {verb: POST, path: '/v1/wa/deferrals/{id}/resolve'}, sends: [], row: null, confirm: false, in_flight: true, observed_by: deferrals_seen}
+defs:
+  # The band was read and is not a minor's, or the read got no answer: the form is drawn. Until then, and for a minor band, it is not.
+  open: "age_seen = failed or (age_seen = ok and not age_seen.minor)"
 ```
 
 ```yaml csd:view
@@ -250,10 +297,12 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
 flow: claim_node
 instances:
-  - {id: no_signer, primitive: FieldRow, present: "signer = failed", was: card_claim_no_signer}
-  - {id: node_code, primitive: Field, var: node_code, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_code}
-  - {id: pin, primitive: Field, var: pin, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_pin}
-  - {id: display_name, primitive: Field, var: display_name, present: "signer = ok", enabled: "claim != pending", was: field_claim_node_displayname}
+  # A minor band on record: the refusal, in place of the form. A card with a title and one sentence; its two Actions open help.
+  - {id: refused, primitive: CardShell, slots: [title], present: "ownership_result = adult_required"}
+  - {id: no_signer, primitive: FieldRow, present: "signer = failed and ownership_result = none", was: card_claim_no_signer}
+  - {id: node_code, primitive: Field, var: node_code, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_code}
+  - {id: pin, primitive: Field, var: pin, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_pin}
+  - {id: display_name, primitive: Field, var: display_name, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_displayname}
   - {id: claim_error, primitive: FieldRow, present: "claim_result in [refused, failed]"}
   - {id: anchor_approving, primitive: FieldRow, of: anchor, present: "anchor = pending", was: txt_claim_anchor_approving}
   - {id: anchor_line, primitive: FieldRow, present: "claim_result = claimed and anchor_result in [anchored, refused, not_known]", was: txt_claim_anchor}
@@ -263,8 +312,14 @@ instances:
 acts:
   # The screen asks once on entry (`checkLocalSigner`). Not a control.
   - {id: probe, present: "signer = idle", effect: [{ask: signer}]}
+  # The person's own band, asked once on entry (`readClaimAge`), and the app's refusal when it is a minor's. Not controls.
+  - {id: probe_age, present: "age_seen = idle", effect: [{ask: age_seen}]}
+  - {id: refuse_minor, present: "age_seen = ok and age_seen.minor and ownership_result = none", effect: [{set: {ownership_result: adult_required}}]}
+  # The refusal's two ways to get help: the Help screen's own links, opened in the browser. Nothing is sent to a node.
+  - {id: refused_help, present: "ownership_result = adult_required", effect: []}
+  - {id: refused_report, present: "ownership_result = adult_required", effect: []}
   - id: claim_node
-    present: "signer = ok"
+    present: "signer = ok and open"
     enabled: "claim != pending"
     reason: mobile.claim_node_claiming
     was: btn_claim_node_submit
@@ -290,6 +345,12 @@ acts:
 ```
 
 ```yaml csd:code_gaps
+- id: refusal-help-is-the-general-help
+  card: 'the minor-band refusal carries the help and report channel a minor is owed (CC 3.4.13)'
+  code: 'the refusal carries the Help screen''s two links (the documentation and the public issue tracker); there is no help and report channel for a minor in this client yet (CSD-119 and CSD-128 are reserved, not built)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+  open_while: 'openBrowser\(HelpLinks\.REPORT\)'
+  blocked_on: 'CIRISClient#179'
 - id: claim-no-answer-no-reread
   card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
   code: 'a claim that threw is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
@@ -302,6 +363,7 @@ acts:
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the cohort scopes the claim may name | `GET {local}/v1/setup/status` → `data.cohort_scopes` (widening order) | CIRISServer 0.5.242 (CIRISServer#666, PR #835) | **unreleased.** Read once the local signer is up (`getNodeCohortScopes`, `NodeSwitcherViewModel.checkLocalSigner`); absent on an older node, which accepts `self`, `family`, `community` |
+| the signed-in person's own age band | `GET {local}/v1/self/age` → `band` (owner session) | CIRISServer 0.6.4+ | live — read on entry and before the claim is sent (`getAgeSelf`, `NodeSwitcherViewModel.ensureClaimAge`). A minor band (`minor`, `under_13`, `13_15`, `16_17`) refuses; `adult` and `unknown` do not. A self-declared adult reads `unknown` on 0.6 today (CIRISClient#379), which claims |
 | is the local signer up | `GET /v1/identity` via `isLocalNodeUp` | CIRISServer `src/compose.rs:3132` (static JSON, a liveness probe) | live — `NodeSwitcherViewModel.kt:839` |
 | the code to claim | `GET /v1/federation/node-code` | CIRISServer `src/federation_nodecode.rs` — `{code, qr_payload, key_id, alias_hint}` | live — `getNodeCode` (`NodeSwitcherViewModel.kt:675`), this device's own code for the other side to scan |
 | the claimed device picks up its session | `POST /v1/setup/claimed-session {claim_pin}` | CIRISServer 0.5.218 (loopback, 15-minute hold) | **not called from this screen.** A claim by another device succeeds WITHOUT a session (`session_pickup: "local"`); the claimed device collects it here. `ClaimRemoteResponse` lacks `cohort_scope`, `owner_binding_attestation_id`, `session_pickup`, `claimer_key_admitted`, `local_directory_updated`, and nothing handles a claim that succeeds with no session. Belongs with the approve-a-new-device pass |

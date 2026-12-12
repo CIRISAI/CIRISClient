@@ -52,6 +52,11 @@ class NodeSwitcherViewModel(
     private val claimAnchorOverride: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null,
     /** Who this client's session is on the attached node (`GET /v1/auth/me`); null = not known. The client's by default. */
     private val sessionWaIdReader: (suspend () -> String?)? = null,
+    /** The signed-in person's own age band as their node reads it (`GET /v1/self/age`); null = the client's read. */
+    private val ageBandReader: (suspend () -> String)? = null,
+    /** The claim itself (`POST /v1/setup/claim-remote` on this device's node); null = the client's. A test records it. */
+    private val claimSender: (suspend (nodeCode: String, claimPin: String, cohortScope: String, targetUrl: String) ->
+        ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse)? = null,
 ) : ViewModel() {
 
     companion object {
@@ -774,6 +779,8 @@ class NodeSwitcherViewModel(
         cohortScope: String = "self",
     ) {
         if (_bootstrap.value.claimInProgress) return
+        // A minor band on record: the claim never starts (CIRISClient#357). Not an error, and nothing to retry.
+        if (_claimAge.value == ClaimAgeGate.ADULT_REQUIRED) return
         if (!profile.isPinned) {
             _bootstrap.value = _bootstrap.value.copy(claimError = "This node was not identity-pinned — cannot safely claim it.")
             return
@@ -814,21 +821,34 @@ class NodeSwitcherViewModel(
             claimAnchorTemplate = null,
             claimAnchorDigest = null,
         )
-        viewModelScope.launch {
+        viewModelScope.launch { sendClaim(profile, targetNodeCode, claimPin, cohortScope) }
+    }
+
+    /**
+     * The one place the claim leaves this device. **Before it is sent, the person's own age band is read**
+     * (once; the screen asks on entry): a minor band on record ends here, with nothing signed and no claim sent
+     * (Eric 2026-12-11, CIRISClient#357; CC 3.2: a binding whose owner a row on record places in a minor band
+     * counts for nothing). No band on record (`unknown`), `adult`, or a read that got no answer all go on: the
+     * refusal is only for a band the node holds.
+     */
+    internal suspend fun sendClaim(profile: NodeProfile, targetNodeCode: String, claimPin: String, cohortScope: String) {
+        run {
+            if (ensureClaimAge() == ClaimAgeGate.ADULT_REQUIRED) {
+                PlatformLogger.i(TAG, "[claimAdmin] not started: an adult is required")
+                _bootstrap.value = _bootstrap.value.copy(claimInProgress = false)
+                return
+            }
             try {
                 // Drive the LOCAL node to claim the target. The local node does ALL
                 // canonicalization + hybrid signing in its substrate; the app sends
                 // only the NodeCode + PIN + cohort scope over plain localhost HTTP.
-                val resp = apiClient.claimRemote(
-                    nodeCode = targetNodeCode,
-                    claimPin = claimPin.trim(),
-                    cohortScope = cohortScope,
-                    // The address this client reached and identity-pinned the
-                    // target at. 0.5.218 refuses another device's code with no
-                    // transport hint unless the claim names where it answers
-                    // (`claim.no_route`); a desktop or phone code has no hint.
-                    targetUrl = profile.baseUrl,
-                )
+                // The address is the one this client reached and identity-pinned the
+                // target at. 0.5.218 refuses another device's code with no
+                // transport hint unless the claim names where it answers
+                // (`claim.no_route`); a desktop or phone code has no hint.
+                val resp = (claimSender ?: { code, pin, scope, url ->
+                    apiClient.claimRemote(nodeCode = code, claimPin = pin, cohortScope = scope, targetUrl = url)
+                }).invoke(targetNodeCode, claimPin.trim(), cohortScope, profile.baseUrl)
                 PlatformLogger.i(TAG, "[claimAdmin] local node claimed ${profile.baseUrl} → role=${resp.role}")
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
@@ -879,6 +899,30 @@ class NodeSwitcherViewModel(
                 )
             }
         }
+    }
+
+    private val _claimAge = MutableStateFlow(ClaimAgeGate.UNREAD)
+    /** Whether the signed-in person may claim a node here, from their own age band as their node reads it. */
+    val claimAge: StateFlow<ClaimAgeGate> = _claimAge.asStateFlow()
+
+    /** Read the band once (the Claim screen asks on entry; [sendClaim] asks if it has not been). Never logged: it is the person's answer. */
+    internal suspend fun ensureClaimAge(): ClaimAgeGate {
+        if (_claimAge.value != ClaimAgeGate.UNREAD) return _claimAge.value
+        val gate = try {
+            claimAgeGate((ageBandReader ?: { apiClient.getAgeSelf() }).invoke())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ClaimAgeGate.UNREADABLE
+        }
+        _claimAge.value = gate
+        return gate
+    }
+
+    /** The Claim screen's entry read of the age band: asked again each time the screen opens (the answer can be restated on the Safety card). */
+    fun readClaimAge() {
+        _claimAge.value = ClaimAgeGate.UNREAD
+        viewModelScope.launch { ensureClaimAge() }
     }
 
     private var claimAnchor: ai.ciris.mobile.shared.approvals.ClaimAnchor? = claimAnchorOverride
@@ -968,6 +1012,27 @@ class NodeSwitcherViewModel(
         viewModelScope.launch { reload() }
     }
 }
+
+/**
+ * Whether the signed-in person may become a node's owner from the Claim screen (CIRISClient#357).
+ * [ADULT_REQUIRED] is the app's own refusal (CIRISConstitution has not named it; CIRISConstitution#249).
+ */
+enum class ClaimAgeGate {
+    /** Not asked yet: the form is not drawn and no claim is sent. */
+    UNREAD,
+    /** `adult`, or no band on record (`unknown`): the person claims. An owner with no band on record counts (CC 3.2). */
+    OPEN,
+    /** The read got no answer (or the node does not serve it): nothing is known against the person, so they claim. */
+    UNREADABLE,
+    /** A minor band on record: the claim never starts. */
+    ADULT_REQUIRED,
+}
+
+/** The node's minor bands, as `GET /v1/self/age` reads them ([selfAgeStatus] draws the same set as one band). */
+val MINOR_BANDS: Set<String> = setOf("minor", "under_13", "13_15", "16_17")
+
+/** Only a minor band on record refuses; `adult`, `unknown` and anything unrecognised do not. */
+fun claimAgeGate(band: String): ClaimAgeGate = if (band in MINOR_BANDS) ClaimAgeGate.ADULT_REQUIRED else ClaimAgeGate.OPEN
 
 /** The three scopes every node's claim routes accept (before CIRISServer#666). */
 val LEGACY_COHORT_SCOPES = listOf("self", "family", "community")

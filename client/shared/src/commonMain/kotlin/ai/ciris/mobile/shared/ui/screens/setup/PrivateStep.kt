@@ -27,10 +27,10 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
         s = s, env = env, tag = SetupTags.STEP_PRIVATE,
         eyebrow = localizedString("mobile.setup_private_eyebrow"),
         title = localizedString("mobile.setup_private_title"),
-        lead = localizedString(if (s.visibilityOffered) "mobile.setup_private_lead" else "mobile.setup_private_lead_minor"),
+        lead = localizedString("mobile.setup_private_lead"),
         missing = null,
     ) {
-        if (s.visibilityOffered) {
+        run {
             Choice(
                 tag = SetupTags.VISIBILITY,
                 question = localizedString("mobile.setup_private_question"),

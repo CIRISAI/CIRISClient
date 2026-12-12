@@ -93,8 +93,6 @@ data class SetupUiState(
     /** Next was pressed with answers missing: the screen marks [missing] and scrolls to the first. Cleared on leaving the step. */
     val markMissing: Boolean = false,
     val reads: SetupReads = SetupReads(),
-    /** The under-18 steward request (allowed before Apply, and said so on step 1). */
-    val steward: MinorStewardshipState = MinorStewardshipState(),
     /** The add-a-device path (allowed before Apply: the request to the other device). */
     val addDevice: AddDeviceSetupState = AddDeviceSetupState(),
     val apply: ApplyState = ApplyState(),
@@ -117,9 +115,8 @@ data class SetupUiState(
     val isFirst: Boolean get() = previousOf(step, steps) == null
     val isReview: Boolean get() = step == WizardStep.REVIEW
     /** The required answers of this step not yet given, in screen order. */
-    val missing: List<SetupAnswer> get() = missing(step, build, changes, steward, addDevice)
+    val missing: List<SetupAnswer> get() = missing(step, build, changes, addDevice)
 
-    val visibilityOffered: Boolean get() = visibilityOffered(changes)
     val hostedAiOffered: Boolean get() = hostedAiOffered(changes)
     val requireSignInEveryTime: Boolean get() = requireSignInEffective(build, changes)
     /** False on desktop, web and a remote node: the switch is drawn on and fixed, with one sentence saying why. */
@@ -162,9 +159,10 @@ fun interface SetupDeviceStore {
 /**
  * **First run** (CIRISClient#384; cards CSD-082, 083, 088, 147, 148).
  *
- * The steps edit one [SetupChanges] and read; [apply] is the only place anything is written to the node. Two
- * acts cannot wait for Apply and are explicit calls, each said on its step: [requestSteward] (under 18) and the
- * add-a-device request ([sendAddDeviceRequest]).
+ * The steps edit one [SetupChanges] and read; [apply] is the only place anything is written to the node. One
+ * act cannot wait for Apply and is an explicit call, said on its step: the add-a-device request
+ * ([sendAddDeviceRequest]). A person who answers "Under 18" is refused on step 1 ([SetupChanges.refusedAsMinor]):
+ * nothing is sent for them, there or at Apply.
  *
  * Every call is made through [SetupNode] (and the add-device and privacy-options ports), so a test can record
  * them. Nothing here leaves on a timer: when [ApplyState.phase] is FINISHED the app takes [takeOwnerSession] and
@@ -189,7 +187,7 @@ class SetupViewModel(
      * Called once when Apply starts. Null keeps the answer in [ApplyState.requireSignInEveryTime] for the app.
      */
     private val signInLockChooser: (suspend (Boolean) -> Unit)? = null,
-    /** The node's edition (`GET /v1/federation/conformance`), for the steward request and scoring. Null reads UNKNOWN. */
+    /** The node's edition (`GET /v1/federation/conformance`), for scoring. Null reads UNKNOWN. */
     nodeEditionProvider: (suspend () -> NodeEdition)? = null,
     /** This device's class for the add-device request: `phone` on Android and iOS, `laptop` elsewhere. */
     private val deviceClassProvider: () -> String = {
@@ -377,10 +375,12 @@ class SetupViewModel(
 
     fun setName(name: String) = edit { it.copy(name = name, nameEdited = true) }
 
-    /** The age answer. Adult drops a steward request made earlier (the adult claims as normal). */
+    /** The age answer, held like every other answer until Apply. */
     fun setAge(answer: AgeAnswer) {
+        // Under 18 is refused, and the refusal is terminal for this run of setup (CIRISClient#357): the answer
+        // is not taken again here. Nothing was recorded, so a new run of setup asks again.
+        if (_state.value.changes.refusedAsMinor) return
         edit { it.copy(age = answer) }
-        if (answer == AgeAnswer.ADULT) update { it.copy(steward = MinorStewardshipState()) }
     }
 
     // ═════════════════════════════════════ Steps ═══════════════════════════════════════════════
@@ -412,6 +412,8 @@ class SetupViewModel(
     fun goTo(step: WizardStep) {
         val s = _state.value
         if (step !in s.steps || s.apply.phase == ApplyPhase.RUNNING) return
+        // Refused on step 1 (under 18): no step after it is opened.
+        if (s.changes.refusedAsMinor && step != WizardStep.YOU) return
         update { it.copy(step = step, markMissing = false) }
     }
 
@@ -630,51 +632,6 @@ class SetupViewModel(
         }
     }
 
-    // ═══════════════════════ Allowed before Apply: the steward request ═════════════════════════
-
-    /**
-     * **Under 18: ask an adult to be your steward** (CC 0.5.1 §2580). One of the two acts that cannot wait for
-     * Apply, because the adult answers it on their own device; step 1 says so. On edition 2 nothing is sent
-     * (0.6: pending) and the account stays paused; an unreadable edition sends nothing either. Never a self-claim.
-     */
-    fun requestSteward() {
-        val name = _state.value.changes.name.trim().ifBlank { "minor" }
-        update { it.copy(steward = it.steward.copy(inProgress = true, error = null, editionUnread = false, notAvailableHere = false)) }
-        viewModelScope.launch {
-            val edition = try { node.edition() } catch (e: CancellationException) { throw e } catch (e: Exception) { NodeEdition.UNKNOWN }
-            when (edition) {
-                NodeEdition.EDITION_2 -> return@launch update {
-                    it.copy(steward = it.steward.copy(inProgress = false, requested = false, notAvailableHere = true))
-                }
-                NodeEdition.UNKNOWN -> return@launch update {
-                    it.copy(steward = it.steward.copy(inProgress = false, requested = false, editionUnread = true))
-                }
-                NodeEdition.EDITION_1 -> Unit
-            }
-            try {
-                val offer = node.requestSteward("steward-for-$name")
-                update {
-                    it.copy(
-                        steward = it.steward.copy(
-                            inProgress = false, requested = true, requestUrl = offer.claimUrl, requestPin = offer.pin,
-                            expiresIn = offer.expiresIn, error = null,
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: NodeRefusal) {
-                if (e.reasonId == "auth.delegation_unavailable") {
-                    update { it.copy(steward = it.steward.copy(inProgress = false, requested = false, notAvailableHere = true)) }
-                } else {
-                    update { it.copy(steward = it.steward.copy(inProgress = false, requested = false, error = e.reasonId ?: "http.${e.statusCode}")) }
-                }
-            } catch (e: Exception) {
-                update { it.copy(steward = it.steward.copy(inProgress = false, requested = false, error = STEWARD_NO_ANSWER)) }
-            }
-        }
-    }
-
     // ═══════════════════════ Allowed before Apply: adding this device ═════════════════════════
 
     private fun addDeviceApi(): AddDeviceSetupApi? =
@@ -700,6 +657,8 @@ class SetupViewModel(
      * ID over it would make a second identity); cancel it first.
      */
     fun chooseIdentityPath(path: IdentityPath) {
+        // Refused on step 1 (under 18): terminal for this run of setup, so no other path is opened from it.
+        if (_state.value.changes.refusedAsMinor) return
         if (path != _state.value.changes.path && _state.value.addDevice.pathLocked) {
             PlatformLogger.i(TAG, "[addDevice] path switch refused: a request is live (${_state.value.addDevice.phase})")
             return
@@ -766,7 +725,7 @@ class SetupViewModel(
             }
             return false
         }
-        val gap = s.steps.firstOrNull { missing(it, s.build, s.changes, s.steward, s.addDevice).isNotEmpty() }
+        val gap = s.steps.firstOrNull { missing(it, s.build, s.changes, s.addDevice).isNotEmpty() }
         if (gap != null) {
             update { it.copy(step = gap, markMissing = true) }
             return false
@@ -844,10 +803,8 @@ class SetupViewModel(
         const val ALIAS_HELD = "self_identity.alias_held"
         /** POST /v1/self/age on a 0.6 node before its producer lands: 501, not recorded yet (CIRISPersist#1307). */
         const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
-        /** The interim steward request's scope: responsibility FOR a ward, never holding one (CC 0.5.1 §2580). */
         /** A held sign-in was asked for where none is offered (the client's own reason id; no browser was opened). */
         const val HELD_NOT_OFFERED = "auth.browser_signin.not_offered"
-        const val STEWARD_SCOPE = "steward:responsible-for"
         /** Where the device name is kept on this device. */
         const val PREF_DEVICE_NAME = "device_friendly_name"
         /** A claim got no answer and the owner read got none either. */
@@ -858,8 +815,6 @@ class SetupViewModel(
         const val NO_OWNER_SESSION = "setup.no_owner_session"
         /** A follow-up that did not answer within the item's wait. */
         const val STEP_TIMED_OUT = "setup.step_timed_out"
-        /** The steward request got no answer. */
-        const val STEWARD_NO_ANSWER = "steward.no_answer"
         /** The agent's own reasons for a 409 when the node was not asked (`checked: false`). */
         const val OWNER_STANDING_UNREADABLE = "owner_standing_unreadable"
         const val OWNER_STANDING_UNAVAILABLE = "owner_standing_unavailable"

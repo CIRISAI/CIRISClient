@@ -47,8 +47,14 @@ data class SetupChanges(
     /** The hardware choices that apply: none unless the checkbox was ticked. */
     val effectiveHardware: HardwareChoices get() = if (useHardwareOrStoredIdentity) hardware else HardwareChoices()
 
-    /** Under 18, or declined to say: the protective path (CC 0.5.1 §2580), never adult treatment by silence. */
-    val isMinorPath: Boolean get() = age == AgeAnswer.UNDER_18 || age == AgeAnswer.DECLINED
+    /**
+     * **Under 18 on the new-ID path: first run is refused** (Eric 2026-12-11, CIRISClient#357). The person who
+     * looks after a node or an agent has to be an adult (CC 3.2), and there is no support for minors yet. Nothing
+     * is made, claimed, signed or sent: step 1 draws the refusal, and neither Next nor Apply goes past it
+     * ([SetupAnswer.ADULT_REQUIRED]). It is terminal for the run of setup. The earlier path (the claim skipped,
+     * an adult asked to be the steward) is gone, and so is the third answer, "Prefer not to say".
+     */
+    val refusedAsMinor: Boolean get() = path == IdentityPath.NEW && age == AgeAnswer.UNDER_18
 
     /** The custody the mint asks for: an explicit backend, else a hardware second factor means `pkcs11`, else the node's ladder. */
     val mintBackend: String?
@@ -125,15 +131,18 @@ class HeldSignIn(val value: String, val expiresAtMs: Long) {
     override fun hashCode(): Int = value.hashCode() * 31 + expiresAtMs.hashCode()
 }
 
-/** The age question's answers. Declining is an answer, and it is treated as under 18 (never as adult by silence). */
+/**
+ * The age question's two answers (Eric 2026-12-11, CIRISClient#357): 18 or older, which first run goes on with
+ * and Apply records, and under 18, which first run refuses ([SetupChanges.refusedAsMinor]). There is no third
+ * answer: setup does not finish without one of these.
+ */
 enum class AgeAnswer {
-    ADULT, UNDER_18, DECLINED;
+    ADULT, UNDER_18;
 
-    /** The band POST /v1/self/age takes ([AgeBandWire]); null for a decline, which is never recorded as a band. */
-    val wireToken: String? get() = when (this) {
+    /** The band POST /v1/self/age takes ([AgeBandWire]). Only `adult` is ever sent: under 18 is refused before anything is. */
+    val wireToken: String get() = when (this) {
         ADULT -> "adult"
         UNDER_18 -> "minor"
-        DECLINED -> null
     }
 }
 
@@ -233,4 +242,4 @@ fun SetupChanges.privacyBody(options: SetupOptions?, adult: Boolean): SetupOptio
         relayOff = privacy.relayOff,
         anonymousPick = privacy.anonymousPick,
         anonymousAsked = privacy.anonymousAsked,
-    ).bodyFor(announce = visibility == Visibility.VISIBLE && !isMinorPath, adult = adult)
+    ).bodyFor(announce = visibility == Visibility.VISIBLE, adult = adult)

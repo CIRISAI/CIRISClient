@@ -27,6 +27,16 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
+ * Where the app sends a person for help and to report a problem. One source: the Help screen's two buttons, and
+ * the same two on a refusal that leaves a person with nothing else to press (under 18 at first run and at claim
+ * by code, CIRISClient#357: where to get help stays reachable for a minor, CC 3.4.13).
+ */
+object HelpLinks {
+    const val REPORT = "https://github.com/CIRISAI/CIRISAgent/issues"
+    const val DOCS = "https://ciris.ai/docs"
+}
+
+/**
  * Help screen providing user documentation and support resources.
  *
  * Features:
@@ -148,22 +158,22 @@ fun HelpScreen(
                         )
 
                         OutlinedButton(
-                            onClick = { openUrlInBrowser("https://github.com/CIRISAI/CIRISAgent/issues") },
+                            onClick = { openUrlInBrowser(HelpLinks.REPORT) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testableClickable("btn_help_github") {
-                                    openUrlInBrowser("https://github.com/CIRISAI/CIRISAgent/issues")
+                                    openUrlInBrowser(HelpLinks.REPORT)
                                 }
                         ) {
                             Text(localizedString("mobile.help_report_issue"))
                         }
 
                         OutlinedButton(
-                            onClick = { openUrlInBrowser("https://ciris.ai/docs") },
+                            onClick = { openUrlInBrowser(HelpLinks.DOCS) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testableClickable("btn_help_docs") {
-                                    openUrlInBrowser("https://ciris.ai/docs")
+                                    openUrlInBrowser(HelpLinks.DOCS)
                                 }
                         ) {
                             Text(localizedString("mobile.help_documentation"))

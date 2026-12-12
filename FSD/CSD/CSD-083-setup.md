@@ -20,10 +20,21 @@ sat below the fold behind a disabled Next, and "add this device" was an equal fi
 dead end. This card is the rebuilt first run: four steps that each ask one thing, a Next that is
 never greyed out, and one change set that only Apply (CSD-147) sends.
 
-Two constitutional rules shape it. **CC 3.4.11**: the age band is what the person said, so
-"Prefer not to say" is a real answer and it is treated as under 18, never as adult by silence.
-**CC 4.5.13**: a choice shows what each answer gives and costs before it is made; visible to the
-network starts on and says what turning it off costs; sending traces starts unanswered.
+Three constitutional rules shape it. **CC 3.4.11**: the age band is what the person said. **CC
+3.2**: a binding whose owner a row on record places in a minor band counts for nothing, and an owner
+with no band on record counts. **CC 4.5.13**: a choice shows what each answer gives and costs before
+it is made; visible to the network starts on and says what turning it off costs; sending traces
+starts unanswered.
+
+The age question has two answers and nothing preselected (Eric's rulings of 2026-12-11,
+CIRISClient#357). "18 or older" goes on, and Apply records it (CSD-147); it is the declaration that
+opens chats, communities and private rooms. "Under 18" is **refused** on step 1, before anything is
+made, signed or sent (§2.5). There is no third answer: "Prefer not to say" is gone, and with it the
+steward request. This client is stricter than the constitutional floor here by Eric's ruling: the
+text lets a person with no age row own a node, and this client does not let first run finish without
+an answer. A person who arrives with no age row some other way (an identity made before the
+question was asked, another client) is prompted to declare where an adult is asked for
+(CIRISClient#418), and is never shown the refusal.
 
 ## 2. Surface (what)
 
@@ -55,15 +66,19 @@ What the person can do on each step:
   macOS is drawn only when a node lists it in `web_hold`: 0.6: pending (CIRISServer), CIRISServer#981
   (`HostedAiOfferTest`). Where neither
   is offered they type a name, a username and a password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
-  CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form. Under
-  18, or "Prefer not to say": they ask an adult to look after the account. That request is one of
-  the two acts that cannot wait for Apply, and the card says so in one sentence.
+  CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form.
+  **Under 18: first run is refused.** The sign-in and the form are not drawn. A card says CIRIS does
+  not support accounts for people under 18 yet, that the person responsible for a node or an agent
+  has to be an adult, and that nothing was created or sent; it carries the two ways to get help the
+  Help screen has (CC 3.4.13: where to get help stays reachable for a minor). It is a refusal, never
+  a failure or a retry: nothing on it tries again. It is terminal for this run of setup: the age
+  question and "Already use CIRIS on another device?" are not drawn again, and Next stays on the step.
 * **Secure.** Turn "Require sign-in every time" on or off. On desktop, on the web and for a node on
   another machine it is on and cannot be changed, and one sentence says why (`SignInLock`, CSD-081).
   Under Advanced: a device name, and one box for a hardware key or a stored identity, whose controls
   appear on Review and nowhere else.
 * **Private.** Choose who can find them: visible to the network (on and recommended) or only people
-  they add. Each answer says what it gives and costs. It is not asked under 18. Under Advanced: hide
+  they add. Each answer says what it gives and costs. Under Advanced: hide
   when I'm active (the node's own choices), rough location, help others connect, and on a node
   client the traces question.
 * **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
@@ -82,9 +97,9 @@ fields:
   - ceg: "age_self_declared:band:{band}:{version}"
     bind: {band: adult, version: v1}
     use: emit
-    type: "enum[adult,minor,declined]"
+    type: "enum[adult,minor]"
     example: "adult"
-    renders: "'How old are you?' first on step 1, nothing preselected: 18 or over, Under 18, Prefer not to say, each of the last two with what it means. The answer is held and sent at Apply (CSD-147)"
+    renders: "'How old are you?' first on step 1, nothing preselected, two answers: 18 or older, and Under 18 with what it means. 18 or older is held and sent at Apply (CSD-147); Under 18 is refused on the step and never sent"
     tag: opt_setup_you_age
   - ceg: x_private:username
     use: emit
@@ -124,11 +139,17 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: steward-no-answer-reread
-  card: 'a steward request that got no answer reads the node''s edition again at once, so the step can say whether a request can be sent here, and never sends the request twice'
-  code: 'no answer draws "The request did not go through" and the button; the edition is read again only when the person presses it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'error = STEWARD_NO_ANSWER'
+- id: refusal-help-is-the-general-help
+  card: 'the under-18 refusal carries the help and report channel a minor is owed (CC 3.4.13), which works without an account'
+  code: 'the refusal carries the Help screen''s two links (the documentation and the public issue tracker); there is no help and report channel for a minor in this client yet (CSD-119 and CSD-128 are reserved, not built)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
+  open_while: 'env\.openBrowser\(ai\.ciris\.mobile\.shared\.ui\.screens\.HelpLinks\.REPORT\)'
+  blocked_on: 'CIRISClient#179'
+- id: joined-id-age-row-not-read
+  card: 'a device joined to a CIRIS ID is covered by that ID''s age row (the row is about the person): where the row places them in a minor band, this device''s node is not bound to them, and the wizard says so'
+  code: 'the add-a-device path asks no age and reads none: the band of the joined ID is not read before or after the join, and nothing is drawn for it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_until: 'joinedAgeBand'
 - id: held-signin-lapse
   card: 'the model holds no clock: a held sign-in stays held until Apply'
   code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
@@ -171,15 +192,17 @@ is missing and moves on; the `*_next_*` acts are present when something is missi
 and set which line is marked (`mark`). Both are the one Next control the bar draws
 (`step_setup_<step>__next.<step>`; `testing/gate/case_overlays/destinations/first_run.yaml` says so for
 the runner). The missing answers are the code's (`SetupSteps.missing`), in the screen's order: age,
-the steward request, sign-in, name, then the account fields. **Nothing in this card writes to the
-node**: the only writes are the provider sign-in (this device's own control, `via: local`) and the
-steward request, which cannot wait because an adult answers it on their own device.
+sign-in, name, then the account fields. **Nothing in this card writes to the node**: the only
+writes are the provider sign-in (this device's own control, `via: local`) and the held browser
+sign-in, which creates nothing. Under 18 neither is offered: `ownership_result` is
+`adult_required`, the refusal is drawn, and no act of this card that reaches the node is present
+(§2.5).
 
 ```yaml csd:inputs
 context: [mode]
-hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, steward, visibility, traces, scored, hardware, want]}
-terminal: "step = review"
-terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there"
+hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, visibility, traces, scored, hardware, want]}
+terminal: "step = review or ownership_result = adult_required"
+terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there. And section 2.5, 'What the refusal is': under 18 the refusal is terminal for this run of setup, with only the two ways to get help to press"
 local:
   step:      {type: enum, values: [you, secure, private, agent, review]}
   # A new CIRIS ID, or this device added to one ("Already use CIRIS on another device?", CSD-093's section in place of the form).
@@ -192,12 +215,13 @@ local:
   username:  {type: text, lives_while: "path = new and signin = local"}
   password:  {type: text, lives_while: "path = new and signin = local"}
   confirm:   {type: text, lives_while: "path = new and signin = local"}
-  age:       {type: enum, values: [unanswered, adult, minor, declined], lives_while: "path = new"}
-  # The steward request (under 18, or not said). `steward` is what the chain is handed; `steward_result` is the last request's end.
-  steward:   {type: enum, values: [not_asked, requested, unavailable], lives_while: "age in [minor, declined]"}
-  steward_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id, lives_while: "age in [minor, declined]"}
+  age:       {type: enum, values: [unanswered, adult, minor], lives_while: "path = new"}
+  # Whether this person may become the owner here. `adult_required` is the app's own refusal of a person who answered Under 18
+  # (CC 3.2; Eric 2026-12-11, CIRISClient#357). It is not the node's answer: nothing is asked of the node, and CIRISConstitution
+  # has not named it (section 2.5). Terminal for this run of setup: no act of this card changes the answer once it stands.
+  ownership_result: {type: enum, values: [none, adult_required], lives_while: "path = new and age = minor"}
   # Which line Next marked, for the answers the parts do not mark themselves (a Choice or a Field draws its own mark).
-  mark:      {type: enum, values: [none, steward, signin, contact], lives_while: "step = you"}
+  mark:      {type: enum, values: [none, signin, contact], lives_while: "step = you"}
   secure_open:  {type: bool, lives_while: "step = secure"}
   # The answers below are kept by the code until Apply; the model keeps each only while the part that asks it is drawn,
   # because no guard reads it anywhere else (Review shows them: CSD-147).
@@ -248,12 +272,6 @@ reads:
     of: []
     carries:
       any: {type: bool, facet: data}
-  # GET /v1/federation/conformance, read when the steward request is pressed: edition 1 sends it, edition 2 cannot yet.
-  edition:
-    via: {verb: GET, path: /v1/federation/conformance}
-    of: []
-    carries:
-      kind: {type: enum, values: [one, two]}
   # POST /v1/setup/validate-llm on the agent: a check of the provider, not a write.
   test:
     via: {verb: POST, path: /v1/setup/validate-llm}
@@ -267,22 +285,18 @@ writes:
   # kept on this device; the node made no user, session or claim); refused is the node's reason id (`auth.oauth.*`); failed is
   # no answer in the poll's budget (`auth.browser_signin.timed_out`, `never_arrived`). Presented at Apply (CSD-147 `session`).
   hold_flow: {via: {verb: GET, path: /v1/auth/oauth/handoff}, sends: [], row: null, confirm: false}
-  # POST /v1/auth/device/delegate: the steward request, edition 1 only (0.6: pending, CIRISServer; CIRISPersist#1296). Never a self-claim.
-  # Its answer has two kinds: `requested` (an offer with a URL and a PIN) and `unavailable` (edition 2, or `auth.delegation_unavailable`).
-  delegate: {via: {verb: POST, path: /v1/auth/device/delegate}, sends: [], row: null, confirm: false, answers: [requested, unavailable], observed_by: edition}
 defs:
-  minor_path:  "age in [minor, declined]"
+  # Under 18 on the new-ID path: refused. Nothing of the sign-in or the form is drawn or can be pressed.
+  refused:     "path = new and age = minor"
   # The provider surface: the node offers this phone's provider, or (no native control) a held browser sign-in.
   native_offered: "signin_read = ok and signin_read.offered"
   web_offered: "signin_read = ok and signin_read.web_hold and not signin_read.offered"
   offered:     "native_offered or web_offered"
   need_age:    "age = unanswered"
-  need_steward: "minor_path and steward = not_asked"
   need_signin: "signin = none"
   need_account: "signin = local and (username = blank or password = blank or confirm = blank)"
-  you_ready:   "path = existing or (not need_age and not need_steward and not need_signin and name != blank and not need_account)"
-  first_steward: "path = new and not need_age and need_steward"
-  first_signin:  "path = new and not need_age and not need_steward and need_signin"
+  you_ready:   "path = existing or (not need_age and age != minor and not need_signin and name != blank and not need_account)"
+  first_signin:  "path = new and not need_age and age != minor and need_signin"
   trace_asked: "not (disclosure = ok and not disclosure.trace)"
   own_drawn:   "want = yes and (llm = own or (signin != provider and llm = none))"
   agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
@@ -304,20 +318,16 @@ instances:
   - {id: agent,   primitive: StepFlow, per: step, slots: [next, back], present: "mode = agent and step = agent", was: step_setup_agent}
 
   # ── You, a new CIRIS ID
-  - {id: you_age, primitive: Choice, var: age, slots: [cost], present: "step = you and path = new", was: opt_setup_you_age}
-  - {id: you_minor, primitive: CardShell, present: "step = you and path = new and minor_path"}
-  - {id: you_minor_pin, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = requested"}
-  - {id: you_minor_url, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = requested"}
-  - {id: you_minor_unavailable, primitive: FieldRow, present: "step = you and path = new and minor_path and steward = unavailable"}
-  - {id: you_minor_error, primitive: FieldRow, present: "step = you and path = new and need_steward and steward_result in [refused, failed]"}
-  - {id: you_steward_missing, primitive: FieldRow, present: "step = you and mark = steward and first_steward"}
-  - {id: you_signed_in, primitive: FieldRow, present: "step = you and path = new and signin = provider"}
-  - {id: you_signin_error, primitive: FieldRow, present: "step = you and path = new and signin = none and offered and signin_error"}
+  - {id: you_age, primitive: Choice, var: age, slots: [cost], present: "step = you and path = new and age != minor", was: opt_setup_you_age}
+  # Under 18: the refusal. A card with a title and two sentences; its two Actions open help, and nothing on it tries again.
+  - {id: you_refused, primitive: CardShell, slots: [title], present: "step = you and ownership_result = adult_required"}
+  - {id: you_signed_in, primitive: FieldRow, present: "step = you and path = new and age != minor and signin = provider"}
+  - {id: you_signin_error, primitive: FieldRow, present: "step = you and path = new and age != minor and signin = none and offered and signin_error"}
   - {id: you_signin_missing, primitive: FieldRow, present: "step = you and mark = signin and first_signin and offered"}
-  - {id: you_name, primitive: Field, var: name, present: "step = you and path = new and signin in [provider, local]"}
-  - {id: you_username, primitive: Field, var: username, present: "step = you and path = new and signin = local"}
-  - {id: you_password, primitive: Field, var: password, present: "step = you and path = new and signin = local"}
-  - {id: you_confirm, primitive: Field, var: confirm, present: "step = you and path = new and signin = local"}
+  - {id: you_name, primitive: Field, var: name, present: "step = you and path = new and age != minor and signin in [provider, local]"}
+  - {id: you_username, primitive: Field, var: username, present: "step = you and path = new and age != minor and signin = local"}
+  - {id: you_password, primitive: Field, var: password, present: "step = you and path = new and age != minor and signin = local"}
+  - {id: you_confirm, primitive: Field, var: confirm, present: "step = you and path = new and age != minor and signin = local"}
   # ── You, this device added to a CIRIS ID: CSD-093's section is drawn here; the field it holds is CSD-093's `contact`.
   - {id: you_contact, primitive: Field, untracked: true, present: "step = you and path = existing"}
   - {id: you_contact_missing, primitive: FieldRow, present: "step = you and path = existing and mark = contact"}
@@ -328,7 +338,7 @@ instances:
   - {id: secure_hardware, primitive: Choice, var: hardware, present: "step = secure and secure_open", was: opt_setup_secure_hardware}
 
   # ── Private
-  - {id: private_visibility, primitive: Choice, var: visibility, slots: [cost], present: "step = private and not minor_path", was: opt_setup_private_visibility}
+  - {id: private_visibility, primitive: Choice, var: visibility, slots: [cost], present: "step = private", was: opt_setup_private_visibility}
   - {id: private_shaping, primitive: Choice, var: shaping, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_shaping}
   - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
   - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
@@ -361,11 +371,13 @@ acts:
   - {id: open_disclosure, present: "((mode = node and step = private) or (mode = agent and step = agent)) and disclosure = idle", effect: [{ask: disclosure}]}
   - {id: open_adapters, present: "mode = agent and step = agent and agent_open and adapters = idle", effect: [{ask: adapters}]}
   # No provider here: the form is the answer, so nobody has to choose it (YouStep's LaunchedEffect). Not a control.
-  - {id: use_local, present: "step = you and path = new and signin = none and (signin_read = failed or (signin_read = ok and not offered))", effect: [{set: {signin: local}}]}
+  - {id: use_local, present: "step = you and path = new and age != minor and signin = none and (signin_read = failed or (signin_read = ok and not offered))", effect: [{set: {signin: local}}]}
+  # Under 18: the app refuses by itself, as the answer is given. Nothing is asked of the node. Not a control.
+  - {id: refuse_minor, present: "step = you and refused and ownership_result = none", effect: [{set: {ownership_result: adult_required}}]}
 
   # ── You
   - id: you_signin
-    present: "step = you and path = new and signin = none and native_offered"
+    present: "step = you and path = new and age != minor and signin = none and native_offered"
     effect:
       - set: {signin_error: false}
       - issue: signin_flow
@@ -375,36 +387,28 @@ acts:
   # "Continue with Google" on a desktop: the held browser sign-in. A refusal and a run out of time are both said on the step,
   # each in its own sentence, with the button again. Nothing is written for any of them.
   - id: you_signin_web
-    present: "step = you and path = new and signin = none and web_offered"
+    present: "step = you and path = new and age != minor and signin = none and web_offered"
     effect:
       - set: {signin_error: false}
       - issue: hold_flow
         on_ok:      [{set: {signin: provider}}]
         on_refused: [{set: {signin_error: true}}]
         on_fail:    [{set: {signin_error: true}}]
-  - {id: you_signin_other, present: "step = you and path = new and signin = provider", effect: [{set: {signin: none}}]}
-  - {id: you_local, present: "step = you and path = new and signin = none and offered", effect: [{set: {signin: local}}]}
-  - {id: you_provider, present: "step = you and path = new and signin = local and offered", effect: [{set: {signin: none}}]}
-  - {id: you_add_device, present: "step = you and path = new", effect: [{set: {path: existing}}]}
+  - {id: you_signin_other, present: "step = you and path = new and age != minor and signin = provider", effect: [{set: {signin: none}}]}
+  - {id: you_local, present: "step = you and path = new and age != minor and signin = none and offered", effect: [{set: {signin: local}}]}
+  - {id: you_provider, present: "step = you and path = new and age != minor and signin = local and offered", effect: [{set: {signin: none}}]}
+  # The refusal's two ways to get help: the Help screen's own links, opened in the browser. Nothing is sent to the node.
+  - {id: you_refused_help, present: "step = you and ownership_result = adult_required", effect: []}
+  - {id: you_refused_report, present: "step = you and ownership_result = adult_required", effect: []}
+  - {id: you_add_device, present: "step = you and path = new and age != minor", effect: [{set: {path: existing}}]}
   # Back to a new CIRIS ID. The code disables it while a request to the other device is live (CSD-093's `locked`); the model does not hold that.
   - {id: you_new_id, present: "step = you and path = existing", effect: [{set: {path: new}}]}
-  # Under 18 or not said: ask an adult. The press reads the node's edition and sends the request on edition 1; on edition 2 nothing
-  # is sent and the answer is `unavailable` (SetupViewModel.requestSteward).
-  - id: you_steward
-    present: "step = you and path = new and need_steward"
-    enabled: "edition != pending"
-    reason: mobile.setup_you_minor_asking
-    effect:
-      - drop: [edition]
-      - issue: delegate
-        on_ok:      {requested: [{set: {steward: requested}}, {set: {steward_result: none}}], unavailable: [{set: {steward: unavailable}}, {set: {steward_result: none}}]}
-        on_refused: [{set: {steward_result: refused}}]
-        on_fail:    [{set: {steward_result: failed}}, {ask: edition}]
   # Next. Moves on only when nothing is missing; otherwise marks the first missing answer and stays.
-  - {id: you_next, present: "step = you and you_ready", effect: [{set: {step: secure}}, {drop: [signin_read, edition]}]}
-  - {id: you_next_steward, present: "step = you and not you_ready and first_steward", effect: [{set: {mark: steward}}]}
+  - {id: you_next, present: "step = you and you_ready", effect: [{set: {step: secure}}, {drop: [signin_read]}]}
   - {id: you_next_signin, present: "step = you and not you_ready and first_signin", effect: [{set: {mark: signin}}]}
-  - {id: you_next_other, present: "step = you and not you_ready and not first_steward and not first_signin", effect: [{set: {mark: none}}]}
+  # Under 18: Next stays, and marks nothing (no answer is missing; the refusal is drawn, and Next scrolls to it).
+  - {id: you_next_refused, present: "step = you and refused", effect: []}
+  - {id: you_next_other, present: "step = you and not you_ready and not refused and not first_signin", effect: [{set: {mark: none}}]}
   # On the add-a-device path the missing answer is the other device's CIRIS ID, in CSD-093's field: the model does not hold that
   # field, so Next may mark it or move on.
   - {id: you_next_contact, present: "step = you and path = existing", effect: [{set: {mark: contact}}]}
@@ -442,7 +446,7 @@ destinations check passes with no entry for any of them in `other_ends`.
 
 | defect (old cards) | now |
 |---|---|
-| the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **impossible by construction.** There is one wizard; a minor goes through every step like anyone, and Next on the last step hands `age` and `steward` to CSD-147, where the claim is skipped and the agent's setup says it needs a steward. `minor_waiting` is reached from both builds |
+| the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **gone with the path.** Since 2026-12-11 a person who answers Under 18 is refused on step 1 on both builds (§2.5): there is no steward request and nothing is handed to CSD-147. That end is the wizard's own (`terminal:`), reached with and without Your agent |
 | Finish could hand over an unanswered age (CSD-083's Finish did not require it) | **impossible by construction.** Age is a missing answer of step 1 (`need_age`), and Next does not leave the step while anything is missing; Apply also refuses and returns to the step with the gap (`SetupViewModel.apply`) |
 | Continue was offered while writes were still pending on an agent build | **impossible by construction**, in CSD-147: Open is drawn only once every listed item has settled (`finished`), and nothing leaves while an item is in flight or can start (`running`). The model then found the opposite defect, a dead end: after the assistant's setup failed, the base link waited for it forever with nothing to press. **Fixed in the code** (`SetupApplyRunner`: the item leaves the list, as it does when there is nothing to approve) and modelled as `drop_anchor`; `SetupWizardTest.aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes` covers it |
 | `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome; the code's "not on this node yet" line is a declared gap on each (`age-not-served`, `grant-not-served`, `capture-not-served`) |
@@ -454,7 +458,7 @@ destinations check passes with no entry for any of them in `other_ends`.
   `admin`, a password under eight characters and a confirmation that differs; each is its own line,
   and none changes what the screen draws beyond that line.
 * The marks a Choice or a Field draws itself (`__error`) are the parts'; the model follows only the
-  three lines the step draws (`txt_setup_you_*_missing`).
+  lines the step draws (`txt_setup_you_*_missing`).
 * The model asks each read when the step that draws it opens, and lets it go when the step closes;
   the code asks them all once, when the wizard opens, and keeps them. What a step draws from a read
   is the same.
@@ -485,6 +489,63 @@ The screens were rebuilt, so the old tags (`age_band_*`, `trace_consent_*`, `opt
 do not run. The `was:` entries above name the bare root a part is drawn with (`opt_setup_you_age`
 for a Choice whose answers are `opt_setup_you_age.<answer>`), not an older name.
 
+### 2.5 Under 18: the refusal, what it rests on, and what is open
+
+**The rule.** CC 3.2: a binding whose owner a row on record places in a minor band counts for
+nothing; an owner with no band on record counts. Eric's ruling of 2026-12-11 (CIRISClient#357): there
+is no support for minors today, so first run for a person in a minor band is a refusal, and the
+steward-request offer on that path goes. It is drawn where ownership of a node or an agent begins:
+here, with and without Your agent (the with-AI setup is where a person becomes an agent's steward,
+and this refusal covers it); at Apply (CSD-147, which does not start); and at claim by code
+(CSD-085). The third answer, "Prefer not to say", is removed by the same day's ruling: it wrote no
+row, and CIRISConstitution reads its removal as consistent with the text.
+
+**What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given
+(`refuse_minor`), with nothing asked of the node. While it stands the age question, the sign-in, the
+held browser sign-in, the form and "Already use CIRIS on another device?" are
+absent, so no act of this card that reaches the node can be pressed; Next stays
+(`you_next_refused`); Apply does not start (CSD-147 `review_refused`, and the runner's own check).
+**It is terminal for this run of setup**: the code takes no other age answer and opens no other path
+or step once it stands. **It fires only for the answer "Under 18" given on this screen.** A person
+with no answer is never shown it: Next marks the question, as for any missing answer.
+
+**What stays reachable.** Where to get help (CC 3.4.13, a floor for a minor): `you_refused_help` and
+`you_refused_report`. Today they are the Help screen's two links, not a channel built for a minor
+(gap `refusal-help-is-the-general-help`).
+
+**What the device is left with, and what a relaunch does.** Nothing made, claimed, signed or sent:
+no CIRIS ID, no claim, no session, **no age row** (this revision signs no minor row), and the node
+still has no owner. The answer is held in memory like every other answer of
+the wizard and is not kept when the app closes, so the next launch opens first run again and asks
+the age again, with nothing preselected. A provider sign-in made before the answer stays held on
+this device for the run and is not used (a held browser sign-in stays on the node until it lapses,
+having created nothing).
+
+**The words are the app's own** (`mobile.adult_steward_refused_title`,
+`mobile.setup_you_minor_refused_body`). CIRISConstitution has
+not named this refusal (CIRISConstitution#249); `minor_appointment_void` is a duty's and is not used.
+
+**The model as pinned** (`packaging/model`). `age.assurance none` sits under `MeshLife.tla:Minors`;
+CIRISConstitution's reading (2026-12-11) is that this models the community-scope treatment only (CC
+3.4.13, fail-secure) and does not make a person with no row a recorded minor. The claim
+(`node.claim`, `self:delegates_to authorize`) carries no age guard in the pin, so this card refuses
+more than the pinned model does, and contradicts no pinned transition.
+
+**A person who finished first run with "Prefer not to say" before this revision.** Nothing was
+kept for that answer: no band was sent (a decline wrote no row), no claim was made (it was skipped),
+and the answer itself lived only in the wizard's memory. Their node still has no owner, so the app
+opens first run again and asks the two-answer question. No stored value names the removed answer,
+so nothing has to be migrated.
+
+**Open, and who decides.**
+
+| question | who decides |
+|---|---|
+| The refusal is terminal for the run and nothing is kept, so a relaunch asks again and "18 or over" would then go through (no minor row exists; among a person's own rows the lowest band wins, CC text landing in rc24, but none was signed). Either that is allowed and said (re-answering in place would then be the plainer form of it), or the device holds the answer so setup stays refused across launches (a value kept on the device, cleared only by wiping the app's data; it does not follow the person to another device) | Eric. Not decided here |
+| The refusal's name, and which act carries it | the CIRISConstitution owner (CIRISConstitution#249) |
+| What happens to an existing binding when its owner's band later changes | the CIRISConstitution owner. This card draws nothing for it |
+| The help and report channel a minor is owed on this card (gap `refusal-help-is-the-general-help`) | CIRISClient#179 (CSD-119, CSD-128) |
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -495,8 +556,6 @@ for a Choice whose answers are `opt_setup_you_age.<answer>`), not an older name.
 | what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
 | test the assistant's provider | `POST /v1/setup/validate-llm` | CIRISAgent | live |
-| which edition the node is | `GET /v1/federation/conformance` | CIRISServer | live |
-| ask an adult to look after the account | `POST /v1/auth/device/delegate` | CIRISServer | edition 1 only; 0.6: pending (CIRISServer), CIRISPersist#1296 |
 | everything Apply sends | CSD-147 §3 | | |
 
 ### 3.1 Every route this screen calls (generated)
@@ -518,7 +577,7 @@ for a Choice whose answers are `opt_setup_you_age.<answer>`), not an older name.
 
 Read from source, not observed on a node: every `via:` and branch above. Driven from the model by the
 card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan new_id_with_agent
---mode agent` and `plan minor_waiting` give the traces a run drives; each step a person takes is a tag
+--mode agent` give the traces a run drives (the under-18 refusal ends in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
 the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The view model is
 covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
 covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.

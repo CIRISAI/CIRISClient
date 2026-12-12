@@ -73,8 +73,11 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val surface = signInSurface(s, env.providerSignIn)
     // No provider here: the form is the answer, so nobody has to choose it.
-    LaunchedEffect(surface, s.changes.signIn) {
-        if (surface == SignInSurface.LOCAL && s.changes.signIn == SignInChoice.None) vm.useLocalSignIn()
+    // Under 18: the refusal, and nothing else of the step. No sign-in is offered, so nothing can be sent for a
+    // person first run does not go on for; it is terminal for this run of setup, so the question is not asked again.
+    val refused = s.changes.refusedAsMinor
+    LaunchedEffect(surface, s.changes.signIn, refused) {
+        if (!refused && surface == SignInSurface.LOCAL && s.changes.signIn == SignInChoice.None) vm.useLocalSignIn()
     }
     val providerWord = providerName(env.providerSignIn?.provider ?: s.webHoldProvider)
     val local = surface == SignInSurface.LOCAL
@@ -86,10 +89,10 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
         missing = firstMissing(s, YOU_ORDER),
         hero = true,
     ) {
-        if (ageAsked(s.changes)) AgeQuestion(s, env)
-        if (s.changes.isMinorPath) MinorCard(s, env)
+        if (ageAsked(s.changes) && !refused) AgeQuestion(s, env)
+        if (refused) MinorRefusal(env)
 
-        when (surface) {
+        if (!refused) when (surface) {
             SignInSurface.PROVIDER -> ProviderBlock(s, env, providerWord)
             SignInSurface.WEB -> WebHoldBlock(s, env, providerWord)
             SignInSurface.CHECKING -> StepNote(localizedString("mobile.setup_you_checking"))
@@ -98,18 +101,18 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
         }
 
         Column {
-            if ((surface == SignInSurface.PROVIDER || surface == SignInSurface.WEB) && s.changes.signIn == SignInChoice.None) {
+            if (!refused && (surface == SignInSurface.PROVIDER || surface == SignInSurface.WEB) && s.changes.signIn == SignInChoice.None) {
                 SecondaryLink(localizedString("mobile.setup_you_without_provider"), SetupTags.USE_LOCAL) { vm.useLocalSignIn() }
             }
             val nativeOffered = env.providerSignIn != null && s.build.nativeProviderSignIn &&
                 s.reads.signin?.providers?.any { it.equals(env.providerSignIn.provider, true) } == true
-            if (local && (nativeOffered || s.webHoldProvider != null)) {
+            if (!refused && local && (nativeOffered || s.webHoldProvider != null)) {
                 SecondaryLink(
                     localizedString("mobile.setup_you_use_provider", mapOf("provider" to providerWord)),
                     SetupTags.USE_PROVIDER,
                 ) { vm.edit { it.copy(signIn = SignInChoice.None) } }
             }
-            SecondaryLink(localizedString("mobile.setup_you_other_device"), SetupTags.ADD_DEVICE) {
+            if (!refused) SecondaryLink(localizedString("mobile.setup_you_other_device"), SetupTags.ADD_DEVICE) {
                 vm.chooseIdentityPath(IdentityPath.EXISTING)
             }
         }
@@ -124,69 +127,45 @@ private fun AgeQuestion(s: SetupUiState, env: SetupEnv) {
         help = localizedString("mobile.setup_you_age_help"),
         options = listOf(
             ChoiceOption("adult", localizedString("mobile.age_range_adult")),
-            ChoiceOption("minor", localizedString("mobile.age_range_minor"), cost = localizedString("mobile.setup_you_age_minor_cost")),
-            ChoiceOption("declined", localizedString("mobile.age_range_decline"), cost = localizedString("mobile.setup_you_age_decline_cost")),
+            ChoiceOption("minor", localizedString("mobile.age_range_minor"), cost = localizedString("mobile.setup_you_age_minor_refused_cost")),
         ),
         selected = when (s.changes.age) {
             AgeAnswer.ADULT -> "adult"
             AgeAnswer.UNDER_18 -> "minor"
-            AgeAnswer.DECLINED -> "declined"
             null -> null
         },
         onSelect = { key ->
             env.vm.setAge(
-                when (key) {
-                    "adult" -> AgeAnswer.ADULT
-                    "minor" -> AgeAnswer.UNDER_18
-                    else -> AgeAnswer.DECLINED
-                }
+                if (key == "adult") AgeAnswer.ADULT else AgeAnswer.UNDER_18
             )
         },
     )
 }
 
-/** Under 18 (or not said): an adult looks after the account. The one request sent before Apply, and it says so. */
+/**
+ * **Under 18: first run is refused** (Eric 2026-12-11, CIRISClient#357). A refusal, never a failure or a retry:
+ * nothing on it tries again, because there is nothing to try again. It says why (the person responsible for a node or an
+ * agent has to be an adult) and that nothing was created or sent, and it keeps where to get help in reach. It is
+ * terminal for this run of setup. The words are the app's own until CIRISConstitution names the refusal.
+ */
 @Composable
-private fun MinorCard(s: SetupUiState, env: SetupEnv) {
+private fun MinorRefusal(env: SetupEnv) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    val st = s.steward
-    val mark = rememberStepMark(SetupTags.STEWARD)
-    CardShell(modifier = Modifier.stepAnswer(SetupTags.STEWARD), tag = "card_setup_you_minor", accent = t.brand) {
+    CardShell(modifier = Modifier.stepAnswer(SetupTags.REFUSED), tag = SetupTags.REFUSED, accent = t.brand) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(localizedString("mobile.setup_you_minor_title"), style = type.title, color = t.ink)
-            StepNote(localizedString("mobile.setup_you_minor_body"))
-            when {
-                st.requested -> {
-                    Text(localizedString("mobile.setup_minor_handoff_title"), style = type.body.copy(fontWeight = FontWeight.SemiBold), color = t.ink)
-                    StepNote(localizedString("mobile.setup_you_minor_handoff"))
-                    st.requestPin?.let { pin ->
-                        Text(localizedString("mobile.setup_minor_pin_label").uppercase(), style = type.label, color = t.mute)
-                        Text(pin, style = type.signed, color = t.ink, modifier = Modifier.testable("txt_setup_you_minor_pin", pin))
-                    }
-                    st.requestUrl?.let { url ->
-                        Text(localizedString("mobile.setup_minor_url_label").uppercase(), style = type.label, color = t.mute)
-                        Text(url, style = type.signed, color = t.ink, modifier = Modifier.testable("txt_setup_you_minor_url", url))
-                    }
-                    StepNote(localizedString("mobile.setup_you_minor_waiting"))
+            val title = localizedString("mobile.adult_steward_refused_title")
+            Text(title, style = type.title, color = t.ink, modifier = Modifier.testable(SetupTags.REFUSED_TITLE, title))
+            StepNote(localizedString("mobile.setup_you_minor_refused_body"))
+            // Where to get help stays on the refusal (CC 3.4.13): the same two doors the Help screen has.
+            Column {
+                SecondaryLink(localizedString("mobile.help_documentation"), SetupTags.REFUSED_HELP) {
+                    env.openBrowser(ai.ciris.mobile.shared.ui.screens.HelpLinks.DOCS)
                 }
-                st.notAvailableHere -> {
-                    val line = localizedString("mobile.setup_you_minor_unavailable")
-                    StepNote(line, Modifier.testable("txt_setup_you_minor_unavailable", line))
-                }
-                else -> {
-                    if (st.editionUnread) StepNote(localizedString("mobile.setup_minor_edition_unread"))
-                    if (st.error != null) ErrorLine(localizedString("mobile.setup_you_minor_error"), tag = "txt_setup_you_minor_error")
-                    StepNote(localizedString("mobile.setup_you_minor_now"))
-                    CirisButton(
-                        label = localizedString(if (st.inProgress) "mobile.setup_you_minor_asking" else "mobile.setup_you_minor_ask"),
-                        tag = SetupTags.STEWARD,
-                        enabled = !st.inProgress,
-                        onClick = { env.vm.requestSteward() },
-                    )
+                SecondaryLink(localizedString("mobile.help_report_issue"), SetupTags.REFUSED_REPORT) {
+                    env.openBrowser(ai.ciris.mobile.shared.ui.screens.HelpLinks.REPORT)
                 }
             }
-            if (mark != null) ErrorLine(mark, tag = SetupTags.STEWARD_MISSING)
         }
     }
 }

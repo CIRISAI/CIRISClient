@@ -88,11 +88,7 @@ private fun ReviewLines(s: SetupUiState, env: SetupEnv) {
             Triple(
                 "visibility",
                 localizedString("mobile.setup_review_visibility") to localizedString(
-                    when {
-                        !s.visibilityOffered -> "mobile.setup_review_hidden_minor"
-                        c.visibility == Visibility.VISIBLE -> "mobile.setup_private_visible"
-                        else -> "mobile.setup_private_only_added"
-                    }
+                    if (c.visibility == Visibility.VISIBLE) "mobile.setup_private_visible" else "mobile.setup_private_only_added"
                 ),
                 WizardStep.PRIVATE,
             )
@@ -133,7 +129,6 @@ private fun ageValue(a: AgeAnswer?): String = localizedString(
     when (a) {
         AgeAnswer.ADULT -> "mobile.age_range_adult"
         AgeAnswer.UNDER_18 -> "mobile.age_range_minor"
-        AgeAnswer.DECLINED -> "mobile.age_range_decline"
         null -> "mobile.setup_review_not_answered"
     }
 )

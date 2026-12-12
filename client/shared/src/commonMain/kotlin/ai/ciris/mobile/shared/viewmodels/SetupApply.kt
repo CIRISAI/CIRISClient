@@ -31,7 +31,7 @@ enum class ApplyItem {
     IDENTITY,
     /** Add-a-device path: the request to the other device (sent now if it was not sent on step 1), its answer, the seat. */
     JOIN,
-    /** `POST /v1/setup/claim-remote`, after the claim PIN file. Under 18 it is SKIPPED, never sent (CC 0.5.1 §2580). */
+    /** `POST /v1/setup/claim-remote`, after the claim PIN file. */
     CLAIM,
     /** The owner's session: from the claim, else the password, else the held provider token. */
     OWNER_SESSION,
@@ -83,7 +83,7 @@ sealed interface ItemOutcome {
      */
     data class Failed(val reasonId: String? = null, override val retryable: Boolean = true) : ItemOutcome
 
-    /** Not sent on purpose, and said: a minor's claim waits for an adult steward. */
+    /** Not sent on purpose, and said: a node client has no agent traces to capture ([SetupApplyRunner.TRACES_NO_AGENT]). */
     data class Skipped(val reasonId: String) : ItemOutcome
 
     /** Settled: nothing more will happen to this item unless the person retries it. */
@@ -173,16 +173,12 @@ data class ApplyState(
 /** The items [changes] produce on this build. [privacyOptions] is the node's options as read (null = nothing to send). */
 fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOptions?): List<ApplyItem> = buildList {
     val joining = changes.path == IdentityPath.EXISTING
-    if (!joining && changes.isMinorPath) {
-        // CSD-147 claim_skip: nothing is made and nothing claimed; the agent is still told (it answers NEEDS_STEWARD).
-        add(ApplyItem.CLAIM)
-        if (build.hasAgent) add(ApplyItem.AGENT_SETUP)
-        return@buildList
-    }
+    // Under 18 on the new-ID path is refused on step 1 (CIRISClient#357): Apply has nothing to run for it.
+    if (changes.refusedAsMinor) return@buildList
     if (joining) add(ApplyItem.JOIN) else { add(ApplyItem.IDENTITY); add(ApplyItem.CLAIM) }
     add(ApplyItem.OWNER_SESSION)
     if (!joining && changes.age == AgeAnswer.ADULT) add(ApplyItem.AGE)
-    if (visibilityOffered(changes) && changes.visibility == Visibility.VISIBLE) add(ApplyItem.VISIBILITY)
+    if (changes.visibility == Visibility.VISIBLE) add(ApplyItem.VISIBILITY)
     if (changes.privacyBody(privacyOptions, adult = !joining && changes.age == AgeAnswer.ADULT) != null ||
         changes.privacy.localCommunity != LocalCommunityIntent.UNANSWERED || changes.deviceName.isNotBlank()
     ) add(ApplyItem.PRIVACY)
@@ -233,6 +229,12 @@ class SetupApplyRunner(
 
     /** Start Apply from the change set: fixes the item list, then runs. */
     suspend fun start(claimPin: suspend () -> String?, nodeCode: suspend () -> String?) {
+        // Refused on step 1 (CIRISClient#357). The view model never gets here for it; this is the runner's own
+        // check, so no caller can start a run for a person first run does not go on for. Apply stays not started.
+        if (host.changes.refusedAsMinor) {
+            PlatformLogger.w(TAG, "[ORDER] apply not started: first run is refused for this answer")
+            return
+        }
         this.claimPin = claimPin
         this.nodeCodeSource = nodeCode
         val items = applyItems(host.build, host.changes, host.privacyOptions)
@@ -322,7 +324,7 @@ class SetupApplyRunner(
                 else -> Gate.RUN
             }
             ApplyItem.AGENT_SETUP -> {
-                val claimSettled = s.outcome(ApplyItem.CLAIM).let { it is ItemOutcome.Done || it is ItemOutcome.Skipped } ||
+                val claimSettled = s.outcome(ApplyItem.CLAIM).let { it is ItemOutcome.Done } ||
                     s.outcome(ApplyItem.JOIN) is ItemOutcome.Done
                 // Everything before it has settled (the capture before the completion, CIRISClient#366).
                 val before = s.items.takeWhile { it != ApplyItem.AGENT_SETUP }
@@ -481,11 +483,6 @@ class SetupApplyRunner(
 
     private suspend fun runClaim() {
         val c = host.changes
-        if (c.isMinorPath) {
-            PlatformLogger.i(TAG, "[ORDER] claim_settled claimed=false (skipped, fail-secure: awaiting an adult steward)")
-            set(ApplyItem.CLAIM, ItemOutcome.Skipped(CLAIM_SKIPPED_MINOR))
-            return
-        }
         val pin = try { claimPin() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         if (pin.isNullOrBlank()) {
             // The node consumes the PIN on its first claim and an upgraded node never armed one: ask why.
@@ -881,7 +878,6 @@ class SetupApplyRunner(
                 result.refusal == null -> SetupCompletePhase.FAILED
                 result.status == 423 -> if (result.refusal == "stopped_by_owner") SetupCompletePhase.STOPPED_BY_OWNER else SetupCompletePhase.HELD
                 result.refusal == "node_unclaimed" -> when {
-                    claim is ItemOutcome.Skipped -> SetupCompletePhase.NEEDS_STEWARD
                     claimMade -> SetupCompletePhase.WAITING_FOR_OWNER_STANDING
                     else -> SetupCompletePhase.NODE_UNCLAIMED
                 }
@@ -982,7 +978,6 @@ class SetupApplyRunner(
         // The client's own ids, for outcomes it determined. Ids, never sentences.
         const val IDENTITY_LOADED = "identity.loaded_from_storage"
         const val IDENTITY_LINKED = "identity.linked_existing_key"
-        const val CLAIM_SKIPPED_MINOR = "claim.skipped_awaiting_steward"
         const val CLAIM_NOT_CONFIRMED = "claim.not_confirmed"
         const val CLAIM_DID_NOT_LAND = "claim.did_not_land"
         const val AGE_NOT_STATED = "age.not_stated"

@@ -19,8 +19,8 @@ private const val TAG = "SetupAddDevice"
 /**
  * **This device joining a CIRIS ID the person already has** (CSD-093; CIRISServer 0.6 `src/add_device.rs`).
  *
- * Entered from step 1's "Already use CIRIS on another device?". The request to the other device is one of the
- * two acts allowed before Apply, because the other device must answer it while this one waits: the step says
+ * Entered from step 1's "Already use CIRIS on another device?". The request to the other device is the one
+ * act allowed before Apply, because the other device must answer it while this one waits: the step says
  * so in one sentence. Every call is to THIS device's own node over loopback, with no session.
  *
  * The state lives in the wizard's state ([SetupUiState.addDevice]); [read] and [write] reach it, [changes]
