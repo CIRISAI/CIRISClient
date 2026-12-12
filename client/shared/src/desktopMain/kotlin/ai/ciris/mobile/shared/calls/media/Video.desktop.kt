@@ -23,6 +23,8 @@ import org.bytedeco.ffmpeg.global.avcodec.avcodec_receive_frame
 import org.bytedeco.ffmpeg.global.avcodec.avcodec_receive_packet
 import org.bytedeco.ffmpeg.global.avcodec.avcodec_send_frame
 import org.bytedeco.ffmpeg.global.avcodec.avcodec_send_packet
+import org.bytedeco.ffmpeg.global.avutil.AVERROR_EAGAIN
+import org.bytedeco.ffmpeg.global.avutil.AVERROR_EOF
 import org.bytedeco.ffmpeg.global.avutil.AV_LOG_ERROR
 import org.bytedeco.ffmpeg.global.avutil.AV_PICTURE_TYPE_I
 import org.bytedeco.ffmpeg.global.avutil.AV_PICTURE_TYPE_NONE
@@ -49,8 +51,9 @@ import org.bytedeco.javacpp.DoublePointer
  *
  * AV1, codec `0x01`, is FFmpeg 7.1 through JavaCPP (bytedeco 1.5.11, the LGPL
  * build), called through the raw libavcodec API, not javacv: SVT-AV1
- * (`libsvtav1`, low-delay, preset 12) to encode, and `libdav1d` if this build
- * has it, else `libaom-av1`, to decode.
+ * (`libsvtav1`, low-delay, preset 12, one logical processor: [SVT_ONE_STREAM])
+ * to encode, and `libdav1d` if this build has it, else `libaom-av1`, to decode
+ * (bytedeco's 7.1-1.5.11 has no libdav1d, so it is libaom).
  *
  * H.264, codec `0x04`, is Cisco's OpenH264 library and nothing else. It is not
  * in this app: the person turns it on, it is downloaded from Cisco onto their
@@ -109,6 +112,30 @@ fun desktopVideoEncoderChoice(width: Int, height: Int, fps: Int, bitrate: Int): 
 }
 
 private const val SVT_AV1 = "libsvtav1"
+
+/**
+ * One logical processor for SVT-AV1, which makes its output a function of its
+ * input. With its default (every core) SVT-AV1 2.2.0 in this low-delay CBR
+ * setup is a race: the same frames encode to different bytes from run to run,
+ * and on flat pictures (a solid colour, a slide) now and then to an inter frame
+ * whose header is the good one's and whose tile data is not. libaom refuses it
+ * ("Failed to decode tile data") and then every frame after it until the next
+ * keyframe, which a receiver cannot ask for: up to KEYFRAME_INTERVAL_US of
+ * frozen picture in a call.
+ *
+ * Where it was seen (CIRISClient#416): on GitHub's 4-core Linux runner, one
+ * encoder alone, four test runs in a day. On a 10-core Mac the bytes vary with
+ * one encoder alone (5 bitstreams in 1500 encodes of one 320x180 flat clip) but
+ * a damaged stream needed ten encoders at once: 2 of 3000 at the default, 11 of
+ * 3000 at lp=2, none in 4000 one at a time. At lp=1: one bitstream and no
+ * damaged stream, in 3000 at once and 2500 one at a time.
+ *
+ * It costs encode time, which [Av1Probe] measures with this same setting: 1.6
+ * to 2.2 ms a frame at 640x480 and 2.7 to 5.1 ms at 1280x720 on that Mac. Take
+ * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` measures
+ * one bitstream and no damaged stream on the Linux runner without it.
+ */
+private const val SVT_ONE_STREAM = "lp=1"
 
 internal object Ffmpeg {
     var error: String? = null
@@ -236,6 +263,8 @@ internal class FfmpegVideoEncoder(
     private val height: Int,
     fps: Int,
     bitrate: Int,
+    /** For the test that shows what [SVT_ONE_STREAM] is for: false is the library's own threading. */
+    oneStream: Boolean = true,
 ) : VideoEncoder {
     override val codecId = DesktopVideoCodec.AV1.codecId
     override val codecName = DesktopVideoCodec.AV1.codecName
@@ -260,8 +289,10 @@ internal class FfmpegVideoEncoder(
         av_dict_set(opts, "preset", "12", 0)
         // Low delay (no reordering, no lookahead), CBR (SVT-AV1 2.2 takes a max
         // rate only with CRF, so no rc_max_rate here), and a forced keyframe is a
-        // real KEY_FRAME (closed GOP), not an intra-only frame.
-        av_dict_set(opts, "svtav1-params", "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0", 0)
+        // real KEY_FRAME (closed GOP), not an intra-only frame;
+        // and one logical processor, so the bytes are a function of the frames.
+        val params = "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0" + if (oneStream) ":$SVT_ONE_STREAM" else ""
+        av_dict_set(opts, "svtav1-params", params, 0)
         val r = avcodec_open2(ctx, c, opts)
         av_dict_free(opts)
         if (r < 0) {
@@ -341,6 +372,14 @@ internal class FfmpegVideoDecoder(codec: AVCodec) : VideoDecoder {
     private val convert = ToI420()
     private var closed = false
 
+    /**
+     * Chunks the library would not decode. A receiver skips them and waits for a
+     * keyframe; a test that made the stream itself reads this, since a count of
+     * pictures alone cannot tell a refused chunk from a late one.
+     */
+    internal var refused = 0L
+        private set
+
     init {
         // One thread and low delay: a picture out for every chunk in, no frame-threading latency.
         ctx.thread_count(1)
@@ -358,8 +397,16 @@ internal class FfmpegVideoDecoder(codec: AVCodec) : VideoDecoder {
         packet.data().position(0).put(bytes, 0, bytes.size)
         val sent = avcodec_send_packet(ctx, packet)
         av_packet_unref(packet)
-        if (sent < 0) return // a damaged chunk: skip it, the next keyframe recovers
-        while (avcodec_receive_frame(ctx, frame) == 0) {
+        if (sent < 0) { // a damaged chunk: skip it, the next keyframe recovers
+            refused++
+            return
+        }
+        while (true) {
+            val r = avcodec_receive_frame(ctx, frame)
+            if (r != 0) {
+                if (r != AVERROR_EAGAIN() && r != AVERROR_EOF()) refused++
+                break
+            }
             val w = frame.width() and 1.inv()
             val h = frame.height() and 1.inv()
             if (w > 0 && h > 0) onFrame(convert.convert(frame, w, h, System.nanoTime() / 1000))

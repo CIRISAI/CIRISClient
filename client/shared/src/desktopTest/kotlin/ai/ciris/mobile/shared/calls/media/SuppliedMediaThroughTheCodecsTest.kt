@@ -75,8 +75,12 @@ class SuppliedMediaThroughTheCodecsTest {
         val dec = assertNotNull(createVideoDecoder(CallVideoCodec.AV1_SVC))
         val frames = mutableListOf<VideoFrame>()
         for (c in chunks) dec.decode(c.layer, c.bytes) { frames += it }
+        // Before the count: a chunk the decoder refused is the encoder's fault, not a
+        // late picture, and "decoded 1 of 30" did not say which (CIRISClient#416).
+        assertEquals(0, (dec as FfmpegVideoDecoder).refused, "chunks the decoder refused, of ${chunks.size}")
         dec.close()
-        assertTrue(frames.size >= 29, "decoded ${frames.size} of 30")
+        assertEquals(30, chunks.size, "a chunk for every frame, once flushed")
+        assertEquals(30, frames.size, "a picture for every chunk: this decoder holds none back")
         fun colour(f: VideoFrame): Char {
             val p = f.toArgb()[(f.height / 2) * f.width + f.width / 2]
             val r = (p shr 16) and 0xFF
