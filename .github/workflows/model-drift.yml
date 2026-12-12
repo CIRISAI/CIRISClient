@@ -1,13 +1,17 @@
 name: model drift
 
 # The cards cite CIRISConstitution's formal model through a pin
-# (packaging/model/PIN.tsv), and build.yml holds every card to that pin. This
-# job asks the other half: has the model moved on without us? It fails when the
-# pinned STATE_TABLE.tsv or transitions.json no longer equals the model
-# branch's, so drift is visible within a day instead of at the next audit.
+# (packaging/model/PIN.tsv), and build.yml holds every card and every pinned
+# file to that pin. This job asks the other half: has the model moved on
+# without us? Drift is "the pinned commit is not the one CIRISConstitution's
+# newest tag matching v1.0-rc* names", -preN tags included, newest by creation
+# date and never by name (v1.0-rc24 sorts before v1.0-rc24-pre1). The check
+# fetches the tags alone with git: no token, no API. It followed the branch
+# rc22 until that froze and it read "behind" for a pin far ahead of it.
 # It does not block PRs: a PR cannot be made red by a commit in another repo.
-# To clear it: `python3 packaging/check_csd_model.py --vendor <commit>`, then
-# fix every card the gate names, in one PR.
+# To clear it: `python3 packaging/check_csd_model.py --vendor <commit>` (the
+# failure names the commit) and `python3 packaging/check_csd5.py --vendor
+# <commit>`, then fix every card the gates name, in one PR.
 
 on:
   schedule:
@@ -23,5 +27,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Is the model pin behind CIRISConstitution?
+      - name: Is the model pin CIRISConstitution's newest v1.0-rc* tag?
         run: python3 packaging/check_csd_model.py --upstream

@@ -1,36 +1,44 @@
 # `client/ceg/` — the namespace is the design system
 
 `namespace_registry.json` and `namespace_match_vectors.json` are byte copies of
-`manifests/` in CIRISAI/CIRISConstitution at tag **`v1.0-rc23`**
-(commit `c9e0360c94a27dc1b71b18c2c97bdef8c1e09bd6`), re-vendored from rc22
-(`f4671933`) on 2026-12-07 (rc6 -> rc22 was 2026-11-25, CIRISClient#150). Vendored from the TAG, not a branch: `~/CIRISConstitution`
-`main` is already past it.
+`manifests/` in CIRISAI/CIRISConstitution at the commit `packaging/model/PIN.tsv`
+names, the same commit as the formal model: tag **`v1.0-rc24-pre1`**
+(commit `ac10449b12a71c9614a77efb0e6a625106156c71`), re-vendored from rc23
+(`c9e0360c`) on 2026-12-12 (rc22 -> rc23 was 2026-12-07; rc6 -> rc22 was 2026-11-25, CIRISClient#150).
+**The pin is a gate, not this table**: `python3 packaging/check_csd_model.py --verify-pin`
+(gates.sh and build.yml) fails on a one-byte difference in either file, and
+`model-drift.yml` fails daily while the pin is not CIRISConstitution's newest `v1.0-rc*` tag.
+Neither file is ever edited here.
 
 | pin | value |
 |---|---|
-| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc23` / `c9e0360c94a27dc1b71b18c2c97bdef8c1e09bd6` |
-| `cc_version` | `1.0-rc23` |
-| families | 194 (rc22 had 187; rc23 adds 7 and retires none. rc6 had 158; rc22 retired 16 and folded 11 of them into rows with a closed final segment) |
-| `_meta.registry_sha256` — **what every CSD `registry_sha256:` pins** (CIRISConstitution#112: sha256 of the grammar, i.e. canonical JSON of `families` + `_meta` minus the two hashes and `cc_version`; a Part 3 wording edit does not move it) | `0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04` |
-| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `d359e487b4452a3c57fa5b4350f708bd9d567a4db317aa16633cbd554c3d1b69` |
-| sha256 of `namespace_registry.json` | `fca88dbbfa3f9c7961243f40a9b08400e15a05fb0a09fa92b69c1ad1075205f7` |
-| sha256 of `namespace_match_vectors.json` (1385 dimension vectors, 309 admitted; `_meta.registry_sha256` = the above) | `a8a997faf49232cd58192ba39f669c6100fe7751070f06e271f830e74b38a6b1` |
+| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc24-pre1` / `ac10449b12a71c9614a77efb0e6a625106156c71` |
+| `cc_version` | `1.0-rc24` |
+| families | 195 (rc23 had 194; rc24-pre1 adds `provenance:file_manifest:{target}` and retires none. rc22 had 187; rc6 had 158; rc22 retired 16 and folded 11 of them into rows with a closed final segment) |
+| `_meta.registry_sha256` — **what every CSD `registry_sha256:` pins** (CIRISConstitution#112: sha256 of the grammar, i.e. canonical JSON of `families` + `_meta` minus the two hashes and `cc_version`; a Part 3 wording edit does not move it) | `462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0` |
+| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `bdaf4264ee834e87316c5b72e5f5b5ecf0e2a75e7efec660469636a956284910` |
+| sha256 of `namespace_registry.json` | `3ebcb435ea52634225240aafdb7e8040e4b820cc0cd10ee23ccda6b503718685` |
+| sha256 of `namespace_match_vectors.json` (1391 dimension vectors, 310 admitted; `_meta.registry_sha256` = the above) | `a93904e1ab3006e5c95a9176e38bdf3415e5e7a5cac3ffc90024bc69dfe7c111` |
 
 `gen_dimension_table.py` and `packaging/check_csd_v3.py` both RECOMPUTE
 `registry_sha256` from the file and refuse a registry that misstates it.
 
-Refresh (from a tag):
+**A row in the registry is something the client can draw, not something it may write.** `Dim` is a
+lookup for rendering (`Dim.forWire`); nothing enumerates it to offer or emit a family.
+`provenance:file_manifest:{target}` is pipeline-signed and never client-authored, like
+`provenance:build_manifest:{target}` beside it.
+
+Refresh (from a tag, with the model, in one commit):
 
 ```
-C=<commit the tag points at>
-for f in namespace_registry.json namespace_match_vectors.json; do
-  curl -sSfL https://raw.githubusercontent.com/CIRISAI/CIRISConstitution/$C/manifests/$f -o client/ceg/$f
-done
+python3 packaging/check_csd_model.py --vendor <commit the tag points at>
+python3 packaging/check_csd5.py --vendor <the same commit>
 python3 client/tools/gen_dimension_table.py --write
 ```
 
-then update this table, every `FSD/CSD/*.md` `registry_sha256:` pin and
-`DimensionsTest`, and re-run `packaging/gates.sh`.
+then update this table, every `FSD/CSD/*.md` `registry_sha256:` pin (and CSD.md's example) and
+`DimensionsTest`, re-record the vendoring digest (`python3 packaging/check_vendoring.py --print`),
+and re-run `packaging/gates.sh`.
 
 **What the vectors are used for.** `MatchVectorReplayTest` (desktopTest)
 replays every vector the reference matcher ADMITS through `Dim.forWire` and

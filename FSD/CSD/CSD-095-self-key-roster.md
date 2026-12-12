@@ -145,7 +145,7 @@ card does not read** (CSD-094 §3): nothing there names a roster proposal, and n
 route is known to propose an add (§3.1).
 
 ```yaml csd:shows
-registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04
+registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
 fields:
   - ceg: x_private:roster_change_kind
     use: display-only
