@@ -758,6 +758,17 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+// A MEASUREMENT A TEST MAKES IS IN THE LOG. A test's output goes to its XML report,
+// which CI keeps only when a test fails, so what a passing test measured on the
+// runner (how often SVT-AV1 races there, CIRISClient#416) was read by nobody. A
+// line a test prints that starts "[measured] " is shown, and only those.
+tasks.withType<Test>().configureEach {
+    val log = logger
+    addTestOutputListener { _, event ->
+        if (event.message.startsWith("[measured] ")) log.lifecycle(event.message.trimEnd())
+    }
+}
+
 // THE TEST JVM'S RESIDENT MEMORY IS WATCHED, AND A RUNAWAY IS KILLED WITH ITS NAME.
 // Every gradle job from 2026-12-10 on lost its 16 GB Linux runner ("lost
 // communication", no test failed): the preview tests rendered Compose scenes and
