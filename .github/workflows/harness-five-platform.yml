@@ -46,7 +46,7 @@ permissions:
 
 jobs:
   qa:
-    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.2.1
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.4.0
     # Nothing on the platform path writes: no rendezvous (the cross-runner dial, H10, will need issues: write), no
     # attestation. No secrets: these legs are node-only (`model: mock`); the with-AI legs are not wired (section 0).
     permissions:

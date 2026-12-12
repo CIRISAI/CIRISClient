@@ -73,7 +73,9 @@ class Stills(unittest.TestCase):
             self.assertEqual(s["display_name"], "Maya Okafor")
         self.assertEqual(len(self.fake.shots), 2)
         # The record names the stills and the display name, which the app does not apply yet, and says so.
-        self.assertEqual((record["stills"]["status"], record["stills"]["dir"]), ("pass", "run.stills"))
+        # `dir` is the directory's path since ciris-harness 0.3.0 (through 0.2.1 it was the bare name `run.stills`).
+        self.assertEqual(record["stills"]["status"], "pass")
+        self.assertEqual(Path(record["stills"]["dir"]).resolve(), (rec.parent / "run.stills").resolve())
         self.assertEqual(record["display_names"]["m"]["status"], "unimplemented")
         self.assertEqual(record["spec"]["sha256"], rr.sha256(self.tmp / "spec.yaml"))
 
