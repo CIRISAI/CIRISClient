@@ -4952,7 +4952,12 @@
     "device_of": "l'appareil de {who}",
     "contacts_pending_title_unnamed": "En attente de la clé de cette personne",
     "contacts_add_pending_unnamed": "Cette personne n'est pas encore un contact : sa clé n'a pas encore atteint cet appareil. Le code est conservé et redemandé automatiquement ; elle apparaîtra dans la liste dès qu'elle arrivera.",
-    "device_unnamed_title": "Un appareil que vous n'avez pas encore nommé"
+    "device_unnamed_title": "Un appareil que vous n'avez pas encore nommé",
+    "adult_steward_refused_title": "CIRIS ne prend pas encore en charge les comptes pour les personnes de moins de 18 ans",
+    "setup_you_age_minor_refused_cost": "CIRIS ne peut pas encore configurer de compte pour une personne de moins de 18 ans.",
+    "setup_you_minor_refused_body": "La personne responsable d'un nœud ou d'un agent doit être majeure, et vous avez indiqué avoir moins de 18 ans. Rien n'a été créé et rien n'a été envoyé.",
+    "claim_node_minor_refused_body": "La personne responsable d'un nœud ou d'un agent doit être majeure, et ce compte est enregistré comme ayant moins de 18 ans. La revendication n'a pas été lancée et rien n'a été signé.",
+    "setup_apply_skipped_no_agent": "Rien à envoyer : cet appareil n'exécute aucun agent."
   },
   "moderation": {
     "ladder": {

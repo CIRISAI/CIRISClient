@@ -4952,7 +4952,12 @@
     "device_of": "na'urar {who}",
     "contacts_pending_title_unnamed": "Ana jiran maɓallin wannan mutumin",
     "contacts_add_pending_unnamed": "Wannan mutumin ba mai alaƙa ba ne tukuna: maɓallinsu bai isa wannan na'urar ba tukuna. Ana ajiye lambar, kuma ana sake tambaya da kanta; za su bayyana a jerin lokacin da ya isa.",
-    "device_unnamed_title": "Na'urar da ba ku riga kun sa mata suna ba"
+    "device_unnamed_title": "Na'urar da ba ku riga kun sa mata suna ba",
+    "adult_steward_refused_title": "CIRIS ba ta tallafa wa asusun mutanen da ba su kai shekara 18 ba tukuna",
+    "setup_you_age_minor_refused_cost": "CIRIS ba za ta iya kafa asusu wa wanda bai kai shekara 18 ba tukuna.",
+    "setup_you_minor_refused_body": "Mutumin da ke da alhakin kumburi ko wakili dole ne ya kai shekarun girma, kuma kun ce ba ku kai shekara 18 ba. Ba a ƙirƙiri komai ba kuma ba a aika komai ba.",
+    "claim_node_minor_refused_body": "Mutumin da ke da alhakin kumburi ko wakili dole ne ya kai shekarun girma, kuma an rubuta wannan asusun a matsayin wanda bai kai shekara 18 ba. Ba a fara da'awar ba kuma ba a sa hannu kan komai ba.",
+    "setup_apply_skipped_no_agent": "Babu abin aikawa: wannan na'ura ba ta gudanar da wani wakili ba."
   },
   "moderation": {
     "ladder": {

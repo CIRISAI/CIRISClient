@@ -4952,7 +4952,12 @@
     "device_of": "የ{who} መሣሪያ",
     "contacts_pending_title_unnamed": "የዚህን ሰው ቁልፍ በመጠበቅ ላይ",
     "contacts_add_pending_unnamed": "ይህ ሰው ገና እውቂያ አይደለም፦ የእነሱ ቁልፍ ገና ወደዚህ መሣሪያ አልደረሰም። ኮዱ ተቀምጦ በራሱ እንደገና ይጠየቃል፤ ሲደርስ በዝርዝሩ ውስጥ ይታያሉ።",
-    "device_unnamed_title": "እስካሁን ያልሰየምከው መሣሪያ"
+    "device_unnamed_title": "እስካሁን ያልሰየምከው መሣሪያ",
+    "adult_steward_refused_title": "CIRIS ገና ከ18 ዓመት በታች ለሆኑ ሰዎች መለያዎችን አይደግፍም",
+    "setup_you_age_minor_refused_cost": "CIRIS ገና ከ18 ዓመት በታች ለሆነ ሰው መለያ ማዋቀር አይችልም።",
+    "setup_you_minor_refused_body": "ለኖድ ወይም ለወኪል ኃላፊነት ያለው ሰው አዋቂ መሆን አለበት፣ እርስዎ ግን ከ18 ዓመት በታች እንደሆኑ ተናግረዋል። ምንም አልተፈጠረም እና ምንም አልተላከም።",
+    "claim_node_minor_refused_body": "ለኖድ ወይም ለወኪል ኃላፊነት ያለው ሰው አዋቂ መሆን አለበት፣ ይህ መለያ ግን ከ18 ዓመት በታች ሆኖ ተመዝግቧል። የመጠየቂያው ሂደት አልተጀመረም እና ምንም አልተፈረመም።",
+    "setup_apply_skipped_no_agent": "የሚላክ ምንም ነገር የለም፡ ይህ መሣሪያ ምንም ወኪል አያሰራም።"
   },
   "moderation": {
     "ladder": {

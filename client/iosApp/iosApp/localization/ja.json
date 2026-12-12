@@ -4952,7 +4952,12 @@
     "device_of": "{who}さんのデバイス",
     "contacts_pending_title_unnamed": "この人の鍵を待っています",
     "contacts_add_pending_unnamed": "この人はまだ連絡先ではありません：相手の鍵がまだこのデバイスに届いていません。コードは保持され、自動的に再度問い合わせが行われます。鍵が届くと、相手は一覧に表示されます。",
-    "device_unnamed_title": "まだ名前を付けていないデバイス"
+    "device_unnamed_title": "まだ名前を付けていないデバイス",
+    "adult_steward_refused_title": "CIRISは18歳未満の方のアカウントにはまだ対応していません",
+    "setup_you_age_minor_refused_cost": "CIRISは18歳未満の方のアカウントをまだセットアップできません。",
+    "setup_you_minor_refused_body": "ノードまたはエージェントの責任者は成人である必要がありますが、あなたは18歳未満であると回答しました。何も作成されず、何も送信されていません。",
+    "claim_node_minor_refused_body": "ノードまたはエージェントの責任者は成人である必要がありますが、このアカウントは18歳未満として記録されています。クレームは開始されず、署名も行われていません。",
+    "setup_apply_skipped_no_agent": "送信するものはありません：このデバイスはエージェントを実行していません。"
   },
   "moderation": {
     "ladder": {

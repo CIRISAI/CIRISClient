@@ -4952,7 +4952,12 @@
     "device_of": "{who}님의 기기",
     "contacts_pending_title_unnamed": "이 사람의 키를 기다리는 중",
     "contacts_add_pending_unnamed": "이 사람은 아직 연락처가 아닙니다: 상대방의 키가 아직 이 기기에 도착하지 않았습니다. 코드는 보관되며 자동으로 다시 요청됩니다; 키가 도착하면 목록에 나타납니다.",
-    "device_unnamed_title": "아직 이름을 붙이지 않은 기기"
+    "device_unnamed_title": "아직 이름을 붙이지 않은 기기",
+    "adult_steward_refused_title": "CIRIS는 아직 18세 미만을 위한 계정을 지원하지 않습니다",
+    "setup_you_age_minor_refused_cost": "CIRIS는 아직 18세 미만을 위한 계정을 설정할 수 없습니다.",
+    "setup_you_minor_refused_body": "노드나 에이전트의 책임자는 성인이어야 하는데, 귀하는 18세 미만이라고 하셨습니다. 생성된 것도 전송된 것도 없습니다.",
+    "claim_node_minor_refused_body": "노드나 에이전트의 책임자는 성인이어야 하는데, 이 계정은 18세 미만으로 기록되어 있습니다. 클레임은 시작되지 않았으며 서명된 것도 없습니다.",
+    "setup_apply_skipped_no_agent": "전송할 것이 없습니다: 이 기기는 에이전트를 실행하지 않습니다."
   },
   "moderation": {
     "ladder": {

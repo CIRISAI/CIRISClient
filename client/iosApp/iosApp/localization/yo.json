@@ -4952,7 +4952,12 @@
     "device_of": "ẹ̀rọ {who}",
     "contacts_pending_title_unnamed": "Ń dúró de kọ́kọ́rọ́ ẹni yìí",
     "contacts_add_pending_unnamed": "Ẹni yìí kò tíì jẹ́ olùbásọ̀rọ̀: kọ́kọ́rọ́ wọn kò tíì dé ẹ̀rọ yìí. A ó pa kóòdù náà mọ́, á sì tún béèrè fúnra rẹ̀; wọn yóò farahàn nínú àtòjọ nígbà tí ó bá dé.",
-    "device_unnamed_title": "Ẹ̀rọ kan tí o kò tíì fún ní orúkọ"
+    "device_unnamed_title": "Ẹ̀rọ kan tí o kò tíì fún ní orúkọ",
+    "adult_steward_refused_title": "CIRIS kò tíì ṣètìlẹ́yìn fún àkàǹtì àwọn ènìyàn tí kò tí ì pé ọmọ ọdún méjìdínlógún",
+    "setup_you_age_minor_refused_cost": "CIRIS kò tíì lè ṣètò àkàǹtì fún ẹnikẹ́ni tí kò tí ì pé ọmọ ọdún méjìdínlógún.",
+    "setup_you_minor_refused_body": "Ẹni tí ó ní ìdúró fún nódù tàbí aṣojú gbọ́dọ̀ jẹ́ àgbàlagbà, o sì sọ pé o kò tí ì pé ọmọ ọdún méjìdínlógún. A kò dá ohunkóhun sílẹ̀, bẹ́ẹ̀ ni a kò fi ohunkóhun ránṣẹ́.",
+    "claim_node_minor_refused_body": "Ẹni tí ó ní ìdúró fún nódù tàbí aṣojú gbọ́dọ̀ jẹ́ àgbàlagbà, àkàǹtì yìí sì ti jẹ́ àkọsílẹ̀ gẹ́gẹ́ bí ẹni tí kò tí ì pé ọmọ ọdún méjìdínlógún. A kò bẹ̀rẹ̀ gbígba náà, bẹ́ẹ̀ ni kò sí ohun tí a fọwọ́ sí.",
+    "setup_apply_skipped_no_agent": "Kò sí ohun tí a óò fi ránṣẹ́: ẹ̀rọ yìí ń ṣiṣẹ́ láìsí aṣojú kankan."
   },
   "moderation": {
     "ladder": {

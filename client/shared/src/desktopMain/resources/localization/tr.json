@@ -4952,7 +4952,12 @@
     "device_of": "{who} kişisinin cihazı",
     "contacts_pending_title_unnamed": "Bu kişinin anahtarı bekleniyor",
     "contacts_add_pending_unnamed": "Bu kişi henüz bir kişi değil: anahtarı bu cihaza henüz ulaşmadı. Kod saklanır ve kendiliğinden tekrar istenir; anahtar ulaştığında listede görünür.",
-    "device_unnamed_title": "Henüz ad vermediğiniz bir cihaz"
+    "device_unnamed_title": "Henüz ad vermediğiniz bir cihaz",
+    "adult_steward_refused_title": "CIRIS, 18 yaşından küçükler için henüz hesap desteklemiyor",
+    "setup_you_age_minor_refused_cost": "CIRIS, 18 yaşından küçük biri için henüz hesap oluşturamıyor.",
+    "setup_you_minor_refused_body": "Bir düğümden veya ajandan sorumlu kişi yetişkin olmalıdır ve 18 yaşından küçük olduğunuzu belirttiniz. Hiçbir şey oluşturulmadı ve hiçbir şey gönderilmedi.",
+    "claim_node_minor_refused_body": "Bir düğümden veya ajandan sorumlu kişi yetişkin olmalıdır ve bu hesap 18 yaşından küçük olarak kayıtlı. Sahiplenme işlemi başlatılmadı ve hiçbir şey imzalanmadı.",
+    "setup_apply_skipped_no_agent": "Gönderilecek bir şey yok: bu cihazda çalışan bir ajan yok."
   },
   "moderation": {
     "ladder": {

@@ -4952,7 +4952,12 @@
     "device_of": "{who}的设备",
     "contacts_pending_title_unnamed": "正在等待此人的密钥",
     "contacts_add_pending_unnamed": "此人尚不是联系人：对方的密钥尚未到达此设备。该代码会被保留并自动重新请求；一旦密钥到达，对方将出现在列表中。",
-    "device_unnamed_title": "您尚未命名的设备"
+    "device_unnamed_title": "您尚未命名的设备",
+    "adult_steward_refused_title": "CIRIS 尚不支持为未满 18 岁的用户创建账户",
+    "setup_you_age_minor_refused_cost": "CIRIS 尚无法为未满 18 岁的用户设置账户。",
+    "setup_you_minor_refused_body": "负责节点或智能体的人必须是成年人，而您表示自己未满 18 岁。未创建任何内容，也未发送任何内容。",
+    "claim_node_minor_refused_body": "负责节点或智能体的人必须是成年人，而此账户被记录为未满 18 岁。认领流程未启动，也未签署任何内容。",
+    "setup_apply_skipped_no_agent": "没有可发送的内容：此设备未运行任何智能体。"
   },
   "moderation": {
     "ladder": {

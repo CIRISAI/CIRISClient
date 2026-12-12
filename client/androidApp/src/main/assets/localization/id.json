@@ -4952,7 +4952,12 @@
     "device_of": "perangkat {who}",
     "contacts_pending_title_unnamed": "Menunggu kunci orang ini",
     "contacts_add_pending_unnamed": "Orang ini belum menjadi kontak: kunci mereka belum sampai ke perangkat ini. Kode tersebut disimpan dan diminta lagi secara otomatis; mereka akan muncul di daftar setelah kunci itu tiba.",
-    "device_unnamed_title": "Perangkat yang belum Anda beri nama"
+    "device_unnamed_title": "Perangkat yang belum Anda beri nama",
+    "adult_steward_refused_title": "CIRIS belum mendukung akun untuk orang di bawah usia 18 tahun",
+    "setup_you_age_minor_refused_cost": "CIRIS belum dapat menyiapkan akun untuk seseorang di bawah usia 18 tahun.",
+    "setup_you_minor_refused_body": "Orang yang bertanggung jawab atas sebuah node atau agen harus orang dewasa, dan Anda menyatakan bahwa Anda berusia di bawah 18 tahun. Tidak ada yang dibuat dan tidak ada yang dikirim.",
+    "claim_node_minor_refused_body": "Orang yang bertanggung jawab atas sebuah node atau agen harus orang dewasa, dan akun ini tercatat sebagai di bawah usia 18 tahun. Klaim tidak dimulai dan tidak ada yang ditandatangani.",
+    "setup_apply_skipped_no_agent": "Tidak ada yang perlu dikirim: perangkat ini tidak menjalankan agen."
   },
   "moderation": {
     "ladder": {

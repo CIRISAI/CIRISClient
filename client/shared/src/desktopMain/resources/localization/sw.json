@@ -4952,7 +4952,12 @@
     "device_of": "kifaa cha {who}",
     "contacts_pending_title_unnamed": "Inasubiri ufunguo wa mtu huyu",
     "contacts_add_pending_unnamed": "Mtu huyu si anwani bado: ufunguo wao haujafika kwenye kifaa hiki. Msimbo unahifadhiwa na kuombwa tena wenyewe; wataonekana kwenye orodha ufunguo wao utakapofika.",
-    "device_unnamed_title": "Kifaa ambacho bado hujakipa jina"
+    "device_unnamed_title": "Kifaa ambacho bado hujakipa jina",
+    "adult_steward_refused_title": "CIRIS haiungi mkono bado akaunti za watu walio chini ya miaka 18",
+    "setup_you_age_minor_refused_cost": "CIRIS haiwezi kusanidi bado akaunti kwa mtu aliye chini ya miaka 18.",
+    "setup_you_minor_refused_body": "Mtu anayewajibika kwa nodi au wakala lazima awe mtu mzima, na ulisema uko chini ya miaka 18. Hakuna kilichoundwa na hakuna kilichotumwa.",
+    "claim_node_minor_refused_body": "Mtu anayewajibika kwa nodi au wakala lazima awe mtu mzima, na akaunti hii imerekodiwa kuwa chini ya miaka 18. Kudai hakukuanzishwa na hakuna kilichotiwa saini.",
+    "setup_apply_skipped_no_agent": "Hakuna cha kutuma: kifaa hiki hakiendeshi wakala."
   },
   "moderation": {
     "ladder": {

@@ -4952,7 +4952,12 @@
     "device_of": "جهاز {who}",
     "contacts_pending_title_unnamed": "في انتظار مفتاح هذا الشخص",
     "contacts_add_pending_unnamed": "هذا الشخص ليس جهة اتصال بعد: مفتاحه لم يصل إلى هذا الجهاز. يُحتفظ بالرمز ويُطلب مجددًا من تلقاء نفسه؛ يظهر في القائمة عند وصوله.",
-    "device_unnamed_title": "جهاز لم تُسمِّه بعد"
+    "device_unnamed_title": "جهاز لم تُسمِّه بعد",
+    "adult_steward_refused_title": "لا يدعم CIRIS بعد حسابات لمن هم دون 18 عاماً",
+    "setup_you_age_minor_refused_cost": "لا يستطيع CIRIS بعد إعداد حساب لمن هم دون 18 عاماً.",
+    "setup_you_minor_refused_body": "يجب أن يكون الشخص المسؤول عن عقدة أو وكيل بالغاً، وقد ذكرتَ أنك دون 18 عاماً. لم يُنشأ شيء ولم يُرسل شيء.",
+    "claim_node_minor_refused_body": "يجب أن يكون الشخص المسؤول عن عقدة أو وكيل بالغاً، وهذا الحساب مسجَّل بأنه دون 18 عاماً. لم تبدأ المطالبة ولم يُوقَّع شيء.",
+    "setup_apply_skipped_no_agent": "لا شيء لإرساله: لا يُشغّل هذا الجهاز وكيلاً."
   },
   "moderation": {
     "ladder": {

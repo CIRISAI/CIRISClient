@@ -4952,7 +4952,12 @@
     "device_of": "Gerät von {who}",
     "contacts_pending_title_unnamed": "Warte auf den Schlüssel dieser Person",
     "contacts_add_pending_unnamed": "Diese Person ist noch kein Kontakt: Ihr Schlüssel hat dieses Gerät noch nicht erreicht. Der Code wird aufbewahrt und von selbst erneut angefragt; die Person erscheint in der Liste, sobald er eintrifft.",
-    "device_unnamed_title": "Ein Gerät, dem Sie noch keinen Namen gegeben haben"
+    "device_unnamed_title": "Ein Gerät, dem Sie noch keinen Namen gegeben haben",
+    "adult_steward_refused_title": "CIRIS unterstützt noch keine Konten für Personen unter 18 Jahren",
+    "setup_you_age_minor_refused_cost": "CIRIS kann noch kein Konto für eine Person unter 18 Jahren einrichten.",
+    "setup_you_minor_refused_body": "Die für einen Knoten oder einen Agenten verantwortliche Person muss volljährig sein, und Sie haben angegeben, dass Sie unter 18 Jahre alt sind. Es wurde nichts erstellt und nichts gesendet.",
+    "claim_node_minor_refused_body": "Die für einen Knoten oder einen Agenten verantwortliche Person muss volljährig sein, und dieses Konto ist als unter 18 Jahre registriert. Die Beanspruchung wurde nicht gestartet, und es wurde nichts signiert.",
+    "setup_apply_skipped_no_agent": "Nichts zu senden: Dieses Gerät betreibt keinen Agenten."
   },
   "moderation": {
     "ladder": {
