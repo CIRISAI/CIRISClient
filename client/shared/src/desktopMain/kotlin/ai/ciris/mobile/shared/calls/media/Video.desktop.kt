@@ -121,10 +121,13 @@ private const val SVT_AV1 = "libsvtav1"
  * whose header is the good one's and whose tile data is not. libaom refuses it
  * ("Failed to decode tile data") and then every frame after it until the next
  * keyframe, which a receiver cannot ask for: up to KEYFRAME_INTERVAL_US of
- * frozen picture in a call.
+ * frozen picture in a call. On Linux the same race also ends the process: a
+ * SIGSEGV in the entropy coder, reading a symbol's CDF.
  *
  * Where it was seen (CIRISClient#416): on GitHub's 4-core Linux runner, one
- * encoder alone, four test runs in a day. On a 10-core Mac the bytes vary with
+ * encoder at a time, 6 damaged streams and then the SIGSEGV within a hundred
+ * encodes of one flat clip, twice out of twice (runs 48928620212, 48928588849),
+ * where lp=1 had just done 300 with one bitstream. On a 10-core Mac the bytes vary with
  * one encoder alone (5 bitstreams in 1500 encodes of one 320x180 flat clip) but
  * a damaged stream needed ten encoders at once: 2 of 3000 at the default, 11 of
  * 3000 at lp=2, none in 4000 one at a time. At lp=1: one bitstream and no
@@ -132,10 +135,33 @@ private const val SVT_AV1 = "libsvtav1"
  *
  * It costs encode time, which [Av1Probe] measures with this same setting: 1.6
  * to 2.2 ms a frame at 640x480 and 2.7 to 5.1 ms at 1280x720 on that Mac. Take
- * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` measures
- * one bitstream and no damaged stream on the Linux runner without it.
+ * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` (run on
+ * Linux, in a JVM of its own, with CIRIS_SVT_RACE_TEST=1) measures one
+ * bitstream and no damaged stream without it.
  */
 private const val SVT_ONE_STREAM = "lp=1"
+
+/**
+ * SVT-AV1 encoders are opened and closed one at a time in this process; they
+ * encode side by side.
+ *
+ * On Linux, SVT-AV1 2.2.0 keeps its table of processor groups in one global
+ * pointer: every open allocates and fills it, every close frees it. So one
+ * encoder closing while another opens leaves the opener writing through a null
+ * or freed pointer and the process is gone: SIGSEGV at
+ * `libavcodec.so.61+0x1484ed7` (the store into that table, si_addr 0) or glibc's
+ * "double free or corruption". Measured on GitHub's 4-core Linux runner (run
+ * 48930824948, each line twice): two threads opening and closing encoders
+ * crashed after 357 and 173 opens, eight threads after 64 and 6; with open and
+ * close under one lock, 1200 cycles from eight threads, no crash. An encoder
+ * at work is not disturbed by another opening or closing (1500 cycles beside a
+ * steady one, nothing refused), and two steady encoders run clean, so encode
+ * is not under the lock. macOS has no such table and never crashed.
+ *
+ * In a call this is a camera and a share, or the [Av1Probe] of a new size,
+ * starting or stopping in the same few milliseconds.
+ */
+private object SvtOpenClose
 
 internal object Ffmpeg {
     var error: String? = null
@@ -293,10 +319,11 @@ internal class FfmpegVideoEncoder(
         // and one logical processor, so the bytes are a function of the frames.
         val params = "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0" + if (oneStream) ":$SVT_ONE_STREAM" else ""
         av_dict_set(opts, "svtav1-params", params, 0)
-        val r = avcodec_open2(ctx, c, opts)
+        val r = synchronized(SvtOpenClose) {
+            avcodec_open2(ctx, c, opts).also { if (it < 0) avcodec_free_context(ctx) }
+        }
         av_dict_free(opts)
         if (r < 0) {
-            avcodec_free_context(ctx)
             av_packet_free(packet)
             error("$SVT_AV1 would not open ($r)")
         }
@@ -355,11 +382,13 @@ internal class FfmpegVideoEncoder(
     override fun close() {
         if (closed) return
         closed = true
-        // End of stream first: SVT-AV1 complains when torn down mid-stream.
-        if (avcodec_send_frame(ctx, null as AVFrame?) >= 0) {
-            while (avcodec_receive_packet(ctx, packet) == 0) av_packet_unref(packet)
+        synchronized(SvtOpenClose) {
+            // End of stream first: SVT-AV1 complains when torn down mid-stream.
+            if (avcodec_send_frame(ctx, null as AVFrame?) >= 0) {
+                while (avcodec_receive_packet(ctx, packet) == 0) av_packet_unref(packet)
+            }
+            avcodec_free_context(ctx)
         }
-        avcodec_free_context(ctx)
         av_frame_free(frame)
         av_packet_free(packet)
     }
