@@ -65,13 +65,23 @@ class SvtAv1OneStreamTest {
     }
 
     /**
-     * What the setting is for, measured on the machine the tests run on: the
-     * same harness on the library's own threading. Reported, not asserted,
-     * since it is the library's race and how often it shows is the machine's.
-     * If a later SVT-AV1 gives one bitstream and no damaged stream here, on the
-     * Linux runner too, `SVT_ONE_STREAM` can be re-measured.
+     * What the setting is for: the same harness on the library's own threading.
+     * Reported, not asserted, since it is the library's race and how often it
+     * shows is the machine's.
+     *
+     * ONLY WHEN ASKED (`CIRIS_SVT_RACE_TEST=1`), because on Linux the race does
+     * not stop at a damaged frame: it ends the process. This ran in every
+     * gradle job for one merge, and on the 4-core runner it measured 6 damaged
+     * streams and then a SIGSEGV in SVT-AV1's entropy coder
+     * (`libavcodec.so.61+0x14a962a`, a read of the symbol's CDF) within its
+     * first hundred encodes, twice out of twice (runs 48928620212 and
+     * 48928588849), taking every other test's result with it. The setting
+     * above it in the same JVM had just done 300 clean. Run it in a JVM of its
+     * own, when the SVT-AV1 pin moves, to decide whether `SVT_ONE_STREAM` can
+     * be re-measured.
      */
     @Test fun withoutItTheLibraryIsARace() {
+        if (System.getenv("CIRIS_SVT_RACE_TEST") != "1") return println("[call video] the SVT-AV1 race measurement runs only with CIRIS_SVT_RACE_TEST=1: on Linux it can end the test JVM")
         if (!Ffmpeg.loaded) return println("[call video] one-stream test skipped: ${Ffmpeg.error}")
         val o = encodeAndDecode(oneStream = false, runs = RUNS)
         println("[measured] SVT-AV1's own threading (${Runtime.getRuntime().availableProcessors()} processors), ${o.runs} encodes of one flat clip: ${o.bitstreams.size} bitstream(s), ${o.short} damaged stream(s), ${o.refused} chunks refused")

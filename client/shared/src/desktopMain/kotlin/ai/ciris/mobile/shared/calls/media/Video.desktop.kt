@@ -121,10 +121,13 @@ private const val SVT_AV1 = "libsvtav1"
  * whose header is the good one's and whose tile data is not. libaom refuses it
  * ("Failed to decode tile data") and then every frame after it until the next
  * keyframe, which a receiver cannot ask for: up to KEYFRAME_INTERVAL_US of
- * frozen picture in a call.
+ * frozen picture in a call. On Linux the same race also ends the process: a
+ * SIGSEGV in the entropy coder, reading a symbol's CDF.
  *
  * Where it was seen (CIRISClient#416): on GitHub's 4-core Linux runner, one
- * encoder alone, four test runs in a day. On a 10-core Mac the bytes vary with
+ * encoder at a time, 6 damaged streams and then the SIGSEGV within a hundred
+ * encodes of one flat clip, twice out of twice (runs 48928620212, 48928588849),
+ * where lp=1 had just done 300 with one bitstream. On a 10-core Mac the bytes vary with
  * one encoder alone (5 bitstreams in 1500 encodes of one 320x180 flat clip) but
  * a damaged stream needed ten encoders at once: 2 of 3000 at the default, 11 of
  * 3000 at lp=2, none in 4000 one at a time. At lp=1: one bitstream and no
@@ -132,8 +135,9 @@ private const val SVT_AV1 = "libsvtav1"
  *
  * It costs encode time, which [Av1Probe] measures with this same setting: 1.6
  * to 2.2 ms a frame at 640x480 and 2.7 to 5.1 ms at 1280x720 on that Mac. Take
- * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` measures
- * one bitstream and no damaged stream on the Linux runner without it.
+ * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` (run on
+ * Linux, in a JVM of its own, with CIRIS_SVT_RACE_TEST=1) measures one
+ * bitstream and no damaged stream without it.
  */
 private const val SVT_ONE_STREAM = "lp=1"
 
