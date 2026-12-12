@@ -36,6 +36,30 @@ on:
         required: false
         default: 50
         type: number
+      # CAPTURE AND A/B (CIRISHarness docs/capture-and-ab.md). Left at their defaults this is the five-platform gate
+      # as it was. `spec` names another run spec in testing/gate/harness_runs (demo_variant_ab is the A/B of the
+      # demonstration variant); `capture` takes the spec's `stills`; `ab` / `ab_variant` make each leg two arms.
+      spec:
+        description: "Run spec in testing/gate/harness_runs (default five_platform)"
+        required: false
+        default: "five_platform"
+        type: string
+      capture:
+        description: "none | stills | clips | marketing"
+        required: false
+        default: "none"
+        type: choice
+        options: [none, stills, clips, marketing]
+      ab:
+        description: "A/B arm B's client (sha:<commit>, vX.Y.Z, preview-<tag>); empty = no other client"
+        required: false
+        default: ""
+        type: string
+      ab_variant:
+        description: "A/B arm B's CIRIS_VARIANT_<NAME>=<value> pairs (space-separated); empty = none"
+        required: false
+        default: ""
+        type: string
   # Nightly, not per push: it boots an emulator and a simulator. A nightly failure lands before the next tag, which is
   # the moment that matters. `schedule` has no inputs, so every `with:` below falls back to the dispatch defaults.
   schedule:
@@ -52,7 +76,7 @@ jobs:
     permissions:
       contents: read
     with:
-      spec: five_platform
+      spec: ${{ inputs.spec || 'five_platform' }}
       mode: run
       target: new_id
       platforms: ${{ inputs.platforms || 'all' }}
@@ -65,3 +89,7 @@ jobs:
       # number input refuses it ("Unexpected value '50'", run 48818861855, the caller's first run). A schedule
       # gives no inputs at all, hence the default.
       duration_minutes: ${{ fromJSON(inputs.duration_minutes || '50') }}
+      # Empty on a schedule (no inputs): no capture, no arm B, the gate as it was.
+      capture: ${{ inputs.capture || 'none' }}
+      ab: ${{ inputs.ab || '' }}
+      ab_variant: ${{ inputs.ab_variant || '' }}
