@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 5,
- "distinct_states": 2564,
+ "distinct_states": 9220,
  "context": [
   "window"
  ],
@@ -26,6 +26,18 @@
   },
   "write_refused": {
    "type": "bool",
+   "lives_while": null
+  },
+  "unsent": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "send_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused"
+   ],
    "lives_while": null
   },
   "revise_note": {
@@ -67,9 +79,18 @@
     },
     "v62": {
      "type": "bool"
+    },
+    "gone": {
+     "type": "enum",
+     "values": [
+      "here",
+      "left",
+      "removed"
+     ]
     }
    },
    "where": [
+    "room.gone = here or room.refused",
     "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)",
     "room.phase = open or (not room.any and not room.ops and not room.attach)",
     "room.any or not room.ops",
@@ -87,7 +108,8 @@
   "answered": "room = ok and not room.refused",
   "open_room": "answered and room.phase = open",
   "populated": "open_room and room.any",
-  "joining": "answered and room.phase != open"
+  "joining": "answered and room.phase != open",
+  "room_gone": "room = ok and room.gone != here"
  },
  "writes": {
   "send": {
@@ -117,6 +139,40 @@
      "present": "not joining",
      "enabled": "(draft != blank or attached) and open_room",
      "per": null
+    }
+   ],
+   "entered_at": "community",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/messages"
+   }
+  },
+  "send_again": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "unsent"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unsent_retry",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_unsent_retry.<held>"
+     },
+     "shows": [
+      "unsent"
+     ],
+     "sent_from": "action",
+     "present": "unsent and not joining and not room_gone",
+     "enabled": "open_room",
+     "per": "held"
     }
    ],
    "entered_at": "community",
@@ -321,6 +377,16 @@
    "present": "write_refused",
    "tags": {
     "root": "txt_chat_write_refusal"
+   }
+  },
+  {
+   "id": "unsent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "held",
+   "present": "unsent and not joining",
+   "tags": {
+    "root": "txt_chat_unsent.<held>"
    }
   },
   {

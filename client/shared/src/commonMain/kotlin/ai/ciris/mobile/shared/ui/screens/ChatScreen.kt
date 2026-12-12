@@ -182,6 +182,8 @@ fun ChatScreen(
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
+    val unsent by viewModel.unsent.collectAsState()
+    val roomGone by viewModel.roomGone.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
     val isRoom = contactKeyId == null
@@ -191,6 +193,10 @@ fun ChatScreen(
     // screen was opened with, which is a short key when the chat was opened before a name arrived.
     val liveName = (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() }
     val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
+    // A room's title follows its own row once read: this person's label for it, else its name (CIRISClient#380).
+    // A room its contact's chat was opened as keeps the title it was opened with (the founding name is nobody's).
+    val liveRoomName = (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() } ?: r.name.takeIf { !r.isPair && contactLabel.isBlank() } }
+    val roomRename by viewModel.roomRename.collectAsState()
     // The other person inside a sentence ("You and {who}"): their name, else "someone you haven't named yet",
     // never a key fragment (CIRISClient#406). The title keeps the standing-alone form.
     val pairWho = pairName?.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPersonTitle() } ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
@@ -265,12 +271,22 @@ fun ChatScreen(
         localizedString("mobile.chat_recant_as", "reason", localizedString("mobile.chat_reason_$it"))
     }
 
+    roomRename?.let { r ->
+        ai.ciris.mobile.shared.ui.primitives.RenameSheet(
+            state = r,
+            onDraft = viewModel::editRoomRename,
+            onSave = viewModel::saveRoomRename,
+            onCancel = viewModel::cancelRoomRename,
+            tagPrefix = "chat_rename",
+        )
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = {
                     Column {
-                        Text((pairName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
+                        Text((pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // A pair's roster is drawn as what the node said, never as "two": a 0.6 node
                         // names only this person's key, and a room can have been widened.
@@ -300,11 +316,10 @@ fun ChatScreen(
                                 ),
                             )
                             pair is PairRoster.Unknown -> localizedString("mobile.chat_subtitle_roster_unknown")
-                            else -> localizedString(
-                                "mobile.chat_subtitle_members",
-                                "count",
-                                (if (pair is PairRoster.Count) pair.people else rosterCount.takeIf { it > 0 } ?: roomMembers ?: 2).toString(),
-                            )
+                            else -> (if (pair is PairRoster.Count) pair.people else rosterCount.takeIf { it > 0 } ?: roomMembers ?: 2).let { n ->
+                                if (n == 1) localizedString("mobile.chat_subtitle_members_one")
+                                else localizedString("mobile.chat_subtitle_members", "count", n.toString())
+                            }
                         }
                         Text(
                             rosterLine,
@@ -346,6 +361,13 @@ fun ChatScreen(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
                         ) { Text(localizedString("mobile.chat_call")) }
+                    }
+                    // What this person calls the room: only where the room's own row carries `label` (#380).
+                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) {
+                        TextButton(
+                            onClick = { viewModel.startRoomRename() },
+                            modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
+                        ) { Text(localizedString("mobile.own_id_rename")) }
                     }
                     if (roomFiles != null && community != null) {
                         TextButton(
@@ -620,6 +642,11 @@ fun ChatScreen(
                             ) { Text(localizedString("mobile.chat_attachment_remove")) }
                         }
                     }
+                    // What the node did not take, held at the end of the conversation (CIRISClient#371).
+                    unsent.forEach { u ->
+                        // No "Try again" once the node said this person is out of the room: the answer is final.
+                        UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                    }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
                     val canSend = !sending && (draft.isNotBlank() || attached != null) &&
@@ -889,6 +916,53 @@ private fun FileAddedRow(
 private fun senderText(n: ai.ciris.mobile.shared.models.chat.RoomName): String =
     n.name ?: localizedString("mobile.chat_sender_unnamed", "key", n.shortKey)
 
+/** The tags of a held, unsent message (CSD-091 `unsent`, `unsent_retry`, `unsent_remove`), keyed by its local id. */
+internal object ChatUnsentTags {
+    fun row(id: String) = "txt_chat_unsent.$id"
+    fun retry(id: String) = "btn_chat_unsent_retry.$id"
+    fun remove(id: String) = "btn_chat_unsent_remove.$id"
+}
+
+/**
+ * A message the node did not take (CIRISClient#371): its words, "Not sent" and the node's reason, and the
+ * two things a person can do. While it is being tried it reads "Sending…" and offers neither.
+ */
+@Composable
+private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, canRetry: Boolean, onRetry: () -> Unit, onRemove: () -> Unit) {
+    val state = localizedString(if (u.sending) "mobile.chat_sending" else "mobile.chat_not_sent")
+    val reason = localizedString(u.reasonId).takeIf { it != u.reasonId } ?: u.detail.orEmpty()
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), "$state: ${u.body}"),
+    ) {
+        val ink = if (u.sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            if (u.body.isNotEmpty()) Text(u.body, fontSize = 14.sp, color = ink)
+            u.attached?.let { f ->
+                Text(localizedString("mobile.chat_attached", "name", f.name ?: localizedString("mobile.files_untitled")), fontSize = 12.sp, color = ink)
+            }
+            Text(state, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink)
+            // Why, in the node's words for its reason; not while it is still being tried.
+            if (!u.sending && reason.isNotBlank()) Text(reason, fontSize = 11.sp, color = ink.copy(alpha = 0.85f))
+            if (!u.sending) {
+                Row {
+                    if (canRetry) {
+                        TextButton(
+                            onClick = onRetry,
+                            modifier = Modifier.testableClickable(ChatUnsentTags.retry(u.id)) { onRetry() },
+                        ) { Text(localizedString("mobile.common_try_again")) }
+                    }
+                    TextButton(
+                        onClick = onRemove,
+                        modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { onRemove() },
+                    ) { Text(localizedString("mobile.common_remove")) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CallNoteRow(message: CegChatMessage, names: RoomNames) {
     val who = if (message.mine) localizedString("mobile.chat_you")
@@ -1017,22 +1091,25 @@ private fun MessageRow(
                 viewer = ViewerAuthority(isHolder = message.mine),
                 onOp = onOp,
                 extraOps = extraOps,
-            ) {
                 // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never
-                // off author_role. A two-person chat has no one to moderate, so the label is not drawn
-                // there (CIRISClient#406: "You" then "(moderator)" on its own line in a 1:1 chat).
-                if (message.moderates && !names.isPairRoom) {
-                    // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`):
-                    // the duty the node resolved from the live chain, readable
-                    // by the gate without parsing the author line.
-                    val badge = localizedString("mobile.chat_moderator_badge")
-                    Text(
-                        badge,
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("chat_msg_duty_badge_${message.attestationId}", badge),
-                    )
-                }
+                // off author_role. Drawn BESIDE the author, on the header line (CSD-091; CIRISClient#414:
+                // it sat on a line of its own), and in a room of more than two only: a two-person chat
+                // has no one to moderate (CIRISClient#406).
+                headlineTrailing = if (message.moderates && names.showsDuties) {
+                    {
+                        // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`): the duty the node
+                        // resolved from the live chain, readable by the gate without parsing the author line.
+                        val duty = localizedString("mobile.chat_moderator_badge")
+                        Text(
+                            duty,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("chat_msg_duty_badge_${message.attestationId}", duty),
+                        )
+                    }
+                } else null,
+            ) {
                 Spacer(Modifier.height(2.dp))
                 // A row whose body did not open is NOT a row that says nothing
                 // (0.5.218, CIRISServer#602): the token picks the sentence, the

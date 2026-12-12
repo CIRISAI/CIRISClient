@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS kann noch kein Konto für eine Person unter 18 Jahren einrichten.",
     "setup_you_minor_refused_body": "Die für einen Knoten oder einen Agenten verantwortliche Person muss volljährig sein, und Sie haben angegeben, dass Sie unter 18 Jahre alt sind. Es wurde nichts erstellt und nichts gesendet.",
     "claim_node_minor_refused_body": "Die für einen Knoten oder einen Agenten verantwortliche Person muss volljährig sein, und dieses Konto ist als unter 18 Jahre registriert. Die Beanspruchung wurde nicht gestartet, und es wurde nichts signiert.",
-    "setup_apply_skipped_no_agent": "Nichts zu senden: Dieses Gerät betreibt keinen Agenten."
+    "setup_apply_skipped_no_agent": "Nichts zu senden: Dieses Gerät betreibt keinen Agenten.",
+    "contacts_added_unnamed": "Diese Person ist jetzt ein Kontakt.",
+    "chat_not_sent": "Nicht gesendet",
+    "community_applied_create": "Der Raum wurde erstellt.",
+    "community_row_secondary_one": "1 Mitglied · Ihre Rolle: {role}",
+    "chat_subtitle_members_one": "1 Mitglied · Community-Bereich"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Diese Änderung wartet auf niemanden.",
     "subject_may_not_voice": "Sie können eine Änderung, die Sie selbst betrifft, nicht signieren.",
     "consensus_protocol_unsupported": "Dieser Knoten gründet jeden Raum ausschließlich nach der Mehrheitsregel.",
-    "seating": "Sie werden noch zu diesem Raum hinzugefügt. Versuchen Sie es gleich noch einmal."
+    "seating": "Sie werden noch zu diesem Raum hinzugefügt. Versuchen Sie es gleich noch einmal.",
+    "left": "Sie haben diesen Raum verlassen.",
+    "removed": "Sie wurden aus diesem Raum entfernt."
   },
   "partnership_queue": {
     "revocable_not_undoable": "Eine Partnerschaft kann jederzeit beendet werden, das ist jedoch kein Rückgängigmachen: Der Agent trennt Ihre Identität sofort und lässt das, was er gelernt hat, über 90 Tage verblassen.",

@@ -245,6 +245,17 @@ fixed on with "Another account on this computer could read a kept sign-in"
 `SessionStorePrivacyTest`. It is not the OS keychain, which the codebase has no
 binding for: declared below.
 
+**One slot per CIRIS home (CIRISClient#413).** The store is a child node of the
+user-wide one, named from the canonical path of the install's home (`CIRIS_HOME`,
+else `~/ciris`): `home-<16 hex of its sha256>`. Two apps on one account, each with
+its own home, therefore keep two sessions, and one signing in or out does not
+change the other. The user-wide node itself, where every build before this kept
+its values, is read once and only by the default home (`~/ciris`), which takes its
+keys over so that an existing person is not signed out by the move; the old keys
+are then removed, and no other home ever reads them. Resetting an install removes
+its own node (and, for the default home, what is left on the user-wide one), never
+another home's. `SecureStorageScopeTest`.
+
 ```yaml csd:code_gaps
 - id: desktop-session-not-in-keychain
   card: 'a session a computer opens without asking is kept where other users of the computer cannot read it: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux)'

@@ -274,7 +274,9 @@ class ChatZeroSixTest {
             vm.setDraft("hello"); vm.send()
             chat to vm
         }
-        assertEquals("chat.epoch_closed", vm.refusalReasonId.value)
+        // A refusal with an id is the node's answer: the message is held as not sent with that reason
+        // (CIRISClient#371), and it is not the "not known" note.
+        assertEquals("chat.epoch_closed", vm.unsent.value.single().reasonId)
         assertNull(vm.reviseNote.value)
     }
 }

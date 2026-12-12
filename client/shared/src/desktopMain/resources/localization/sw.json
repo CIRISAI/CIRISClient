@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS haiwezi kusanidi bado akaunti kwa mtu aliye chini ya miaka 18.",
     "setup_you_minor_refused_body": "Mtu anayewajibika kwa nodi au wakala lazima awe mtu mzima, na ulisema uko chini ya miaka 18. Hakuna kilichoundwa na hakuna kilichotumwa.",
     "claim_node_minor_refused_body": "Mtu anayewajibika kwa nodi au wakala lazima awe mtu mzima, na akaunti hii imerekodiwa kuwa chini ya miaka 18. Kudai hakukuanzishwa na hakuna kilichotiwa saini.",
-    "setup_apply_skipped_no_agent": "Hakuna cha kutuma: kifaa hiki hakiendeshi wakala."
+    "setup_apply_skipped_no_agent": "Hakuna cha kutuma: kifaa hiki hakiendeshi wakala.",
+    "contacts_added_unnamed": "Mtu huyu sasa ni anwani.",
+    "chat_not_sent": "Haijatumwa",
+    "community_applied_create": "Chumba kimeundwa.",
+    "community_row_secondary_one": "Mwanachama 1 · jukumu lako: {role}",
+    "chat_subtitle_members_one": "Mwanachama 1 · wigo wa jumuiya"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Mabadiliko hayo hayasubiri mtu yeyote.",
     "subject_may_not_voice": "Huwezi kutia saini mabadiliko kuhusu wewe mwenyewe.",
     "consensus_protocol_unsupported": "Nodi hii huanzisha kila chumba kwa utawala wa wengi pekee.",
-    "seating": "Bado unaongezwa kwenye chumba hiki. Jaribu tena baada ya muda mfupi."
+    "seating": "Bado unaongezwa kwenye chumba hiki. Jaribu tena baada ya muda mfupi.",
+    "left": "Umeondoka kwenye chumba hiki.",
+    "removed": "Umeondolewa kwenye chumba hiki."
   },
   "partnership_queue": {
     "title": "Kushirikiana na wakala huyu",

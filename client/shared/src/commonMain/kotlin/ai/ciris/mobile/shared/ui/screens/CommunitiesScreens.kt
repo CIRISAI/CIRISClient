@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.federation.CommunityPendingChange
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
@@ -193,9 +194,14 @@ private fun readableTime(raw: String?): String? = raw?.let {
     }.getOrNull()
 }
 
-/** A name for a key: the contact's own alias when this node has one, the short key otherwise. */
+/**
+ * A name for a key: the contact's name, else a name this device knows for it, else "Someone you haven't
+ * named yet". Never the key (CIRISClient#414); a row that needs telling apart carries the key as its meta.
+ */
 private fun nameOf(key: String, contacts: List<Contact>): String =
-    contacts.firstOrNull { it.keyId == key }?.aliasOverride ?: shortKey(key, head = 12, tail = 0)
+    contacts.firstOrNull { it.keyId == key }?.knownName()
+        ?: ai.ciris.mobile.shared.ceg.PersonNames.known(key)
+        ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
 
 // ═════════════════════════════════════════════════════════════════════════════
 // The list read, drawn the same way on all three cards
@@ -303,12 +309,19 @@ private fun RefusalLine(refusal: CommunityActRefusal?) {
     )
 }
 
+/** "{count} members · your role: {role}", and "1 member · …" for a room of one (CIRISClient#423: "1 members"). */
+@Composable
+private fun membersAndRole(count: Int, role: String?): String =
+    if (count == 1) s("community_row_secondary_one", "role", role ?: "—")
+    else s("community_row_secondary", mapOf("count" to count.toString(), "role" to (role ?: "—")))
+
 @Composable
 private fun AppliedLine(op: String?) {
     op ?: return
     val t = CirisTheme.tokens
     Text(
-        s("community_applied", "op", op),
+        // "Done: create." named the wire's word for it (CIRISClient#423).
+        if (op == "create") s("community_applied_create") else s("community_applied", "op", op),
         style = CirisTheme.type.body,
         color = t.ok,
         modifier = Modifier.testable(CommunityTags.APPLIED, op).padding(vertical = 4.dp),
@@ -397,12 +410,9 @@ fun CommunityGovernanceSection(
                 for (room in rooms) {
                     ItemRow(
                         glyph = GlyphName.NEW_GROUP,
-                        title = room.name.ifBlank { shortKey(room.communityId) },
+                        title = room.name.ifBlank { s("chat_title_fallback") },
                         meta = room.consensusProtocol,
-                        secondary = s("community_row_secondary", mapOf(
-                            "count" to room.memberCount.toString(),
-                            "role" to (room.myRole ?: "—"),
-                        )),
+                        secondary = membersAndRole(room.memberCount, room.myRole),
                         flags = if (room.communityId in pending) listOf(RowFlag(s("community_row_pending"), tone = Tone.BRAND)) else emptyList(),
                         tag = CommunityTags.row(room.communityId),
                         onClick = { viewModel.select(room.communityId) },
@@ -511,7 +521,7 @@ fun CommunityModerationPicker(
             rooms.isNotEmpty() -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (room in rooms) {
                     Chip(ChipSpec(
-                        label = room.name.ifBlank { shortKey(room.communityId) },
+                        label = room.name.ifBlank { s("chat_title_fallback") },
                         tag = CommunityTags.moderationPick(room.communityId),
                         kind = ChipKind.CHOICE,
                         selected = picked == room.communityId,
@@ -669,7 +679,7 @@ private fun CommunityDetailCard(
             is CommunityDetailRead.Loaded -> {
                 val room = read.room
                 Text(
-                    room.name.ifBlank { shortKey(room.communityId) }, style = type.title, color = t.ink,
+                    room.name.ifBlank { s("chat_title_fallback") }, style = type.title, color = t.ink,
                     modifier = Modifier.testable(CommunityTags.DETAIL_NAME, room.name),
                 )
                 if (editionTwo) {
@@ -775,7 +785,7 @@ private fun CommunityDetailCard(
                     ConfirmSheet(
                         title = s("community_confirm_${which}_title", "name", room.name),
                         facts = listOf(
-                            ConfirmFact(s("community_confirm_who"), room.name.ifBlank { shortKey(room.communityId) }),
+                            ConfirmFact(s("community_confirm_who"), room.name.ifBlank { s("chat_title_fallback") }),
                             ConfirmFact(s("community_confirm_what"), s("community_confirm_${which}_what")),
                             ConfirmFact(s("community_confirm_signs"), whoSigns),
                         ),
@@ -1018,9 +1028,9 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
         Column(Modifier.fillMaxWidth().testable(CommunityTags.ROSTER_LIST), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (room in rooms) {
             CardShell(tag = CommunityTags.rosterSection(room.communityId)) {
-                Text(room.name.ifBlank { shortKey(room.communityId) }, style = type.title, color = t.ink)
+                Text(room.name.ifBlank { s("chat_title_fallback") }, style = type.title, color = t.ink)
                 Text(
-                    s("community_row_secondary", mapOf("count" to room.memberCount.toString(), "role" to (room.myRole ?: "—"))),
+                    membersAndRole(room.memberCount, room.myRole),
                     style = type.body, color = t.dim,
                 )
                 for (m in room.members) {
@@ -1183,7 +1193,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
 
     inviting?.let { (room, key) ->
         val who = nameOf(key, contacts)
-        val roomName = room.name.ifBlank { shortKey(room.communityId) }
+        val roomName = room.name.ifBlank { s("chat_title_fallback") }
         ConfirmSheet(
             title = s("invites_community_invite_title", mapOf("name" to who, "room" to roomName)),
             facts = listOf(
@@ -1205,7 +1215,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
         ConfirmSheet(
             title = s("invites_withdraw_title", "name", who),
             facts = listOf(
-                ConfirmFact(s("community_confirm_who"), who + " · " + room.name.ifBlank { shortKey(room.communityId) }),
+                ConfirmFact(s("community_confirm_who"), who + " · " + room.name.ifBlank { s("chat_title_fallback") }),
                 ConfirmFact(s("community_confirm_what"), s("invites_withdraw_what")),
                 ConfirmFact(s("community_confirm_signs"), s("invites_signs_proposer")),
             ),
@@ -1220,7 +1230,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
     approvingRow?.let { (room, row) ->
         SeatApproveConfirm(
             name = row.member?.let { nameOf(it, contacts) } ?: s("invites_seat_unnamed"),
-            room = room.name.ifBlank { shortKey(room.communityId) },
+            room = room.name.ifBlank { s("chat_title_fallback") },
             required = null,
             onConfirm = { approvingRow = null; viewModel.voiceRoomPending(room.communityId, row.row) },
             onDismiss = { approvingRow = null },
@@ -1230,7 +1240,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
     approving?.let { (room, inv, d) ->
         SeatApproveConfirm(
             name = nameOf(inv.inviteeKeyId, contacts),
-            room = room.name.ifBlank { shortKey(room.communityId) },
+            room = room.name.ifBlank { s("chat_title_fallback") },
             required = d.required,
             onConfirm = { approving = null; viewModel.approveSeat(room.communityId, d.decisionId) },
             onDismiss = { approving = null },
@@ -1322,8 +1332,21 @@ fun CommunityChatsScreen(
             emptyMessage = s("community_empty$tierKey"),
         ) ?: return@Column
         Column(Modifier.fillMaxWidth().testable(CommunityTags.CHATS_LIST), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (room in rooms) {
-                val contact = CommunitiesViewModel.pairContact(room, contacts)
+            val unnamedTitle = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+            val roomFallback = s("chat_title_fallback")
+            // A name, or the stated fallback: never a key or the room's id (CIRISClient#414). Two rows that
+            // would read the same carry the head of the person's (or the room's) key beside the name (#380).
+            val titles = CommunitiesViewModel.tellApart(
+                rooms.map { room ->
+                    val contact = CommunitiesViewModel.chatContact(room, contacts)
+                    val shown = CommunitiesViewModel.chatRowTitle(room, contact)
+                        ?: if (room.isPair || contact != null) unnamedTitle else roomFallback
+                    Pair(shown, contact?.keyId ?: room.chatWith ?: room.communityId)
+                },
+            )
+            for ((index, room) in rooms.withIndex()) {
+                val contact = CommunitiesViewModel.chatContact(room, contacts)
+                val rowTitle = titles[index]
                 val flags = when {
                     !room.isPair -> emptyList()
                     contact == null -> listOf(RowFlag(s("community_chat_not_a_contact"), tag = CommunityTags.chatNotAContact(room.communityId)))
@@ -1331,11 +1354,7 @@ fun CommunityChatsScreen(
                 }
                 ItemRow(
                     glyph = if (room.isPair) GlyphName.SEND else GlyphName.NEW_GROUP,
-                    title = when {
-                        contact != null -> nameOf(contact.keyId, contacts)
-                        room.name.isNotBlank() -> room.name
-                        else -> shortKey(room.communityId)
-                    },
+                    title = rowTitle,
                     // "Two people" only when the node counts two: an opener's one-member pair (0.5) and a
                     // widened pair are drawn as what they are, and an uncounted one says so.
                     meta = when {
@@ -1348,7 +1367,8 @@ fun CommunityChatsScreen(
                     flags = flags,
                     tag = CommunityTags.chatRow(room.communityId),
                     onClick = when {
-                        !room.isPair -> ({ onOpenRoom(room) })
+                        // A room the node does not call a pair is entered by id, under the title its row shows.
+                        !room.isPair -> ({ onOpenRoom(if (contact != null) room.copy(name = rowTitle) else room) })
                         contact != null -> ({ onOpenPairChat(room, contact) })
                         else -> null
                     },

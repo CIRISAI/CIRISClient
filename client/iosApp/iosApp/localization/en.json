@@ -5099,7 +5099,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS can't set up an account for someone under 18 yet.",
     "setup_you_minor_refused_body": "The person responsible for a node or an agent has to be an adult, and you said you are under 18. Nothing was created and nothing was sent.",
     "claim_node_minor_refused_body": "The person responsible for a node or an agent has to be an adult, and this account is recorded as under 18. The claim was not started and nothing was signed.",
-    "setup_apply_skipped_no_agent": "Nothing to send: this device runs no agent."
+    "setup_apply_skipped_no_agent": "Nothing to send: this device runs no agent.",
+    "contacts_added_unnamed": "This person is now a contact.",
+    "chat_not_sent": "Not sent",
+    "community_applied_create": "The room is created.",
+    "community_row_secondary_one": "1 member · your role: {role}",
+    "chat_subtitle_members_one": "1 member · community scope"
   },
   "moderation": {
     "ladder": {
@@ -6690,7 +6695,9 @@
     "not_pending": "That change is not waiting on anyone.",
     "subject_may_not_voice": "You can't sign a change about yourself.",
     "consensus_protocol_unsupported": "This device founds every room under a majority rule only.",
-    "seating": "You're still being added to this room. Try again in a moment."
+    "seating": "You're still being added to this room. Try again in a moment.",
+    "left": "You left this room.",
+    "removed": "You were removed from this room."
   },
   "membership": {
     "consent_required": "Someone has to accept an invitation before they join. Nobody is added to a household or a community without their own yes.",

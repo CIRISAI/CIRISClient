@@ -207,10 +207,18 @@ private fun clearSecurePreferences(): Boolean = runCatching {
     // class's package; a hand-written node name would have cleared an empty
     // node and reported success — a silent no-op wearing the shape of a fix,
     // which is the defect class this whole review is about.
-    val node = Preferences.userNodeForPackage(SecureStorage::class.java)
-    val keys = node.keys().size
+    // THIS HOME'S node only (CIRISClient#413): the user-wide node now holds one child per CIRIS home, and
+    // removing it whole would sign out every other install on the account. The default home also clears
+    // the keys an older build left on the user-wide node itself; `clear()` removes keys, never children.
+    val root = DesktopSecureScope.root()
+    val node = DesktopSecureScope.node()
+    var keys = node.keys().size
     node.removeNode()
-    node.flush()
+    if (DesktopSecureScope.isDefault(DesktopSecureScope.home())) {
+        keys += root.keys().size
+        root.clear()
+    }
+    root.flush()
     println("[LocalDataWipe] cleared $keys secure preference(s)")
     true
 }.getOrElse { e ->

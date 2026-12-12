@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.chatLine
 import ai.ciris.mobile.shared.models.federation.ContactReach
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
@@ -469,6 +470,9 @@ fun ContactsScreen(
                                 onOpenChat = { receiptFor = null; openOrAccept(contact) },
                                 removeLabel = removeLabel.takeIf { removing == null },
                                 onRemove = { receiptFor = null; confirmRemove = contact },
+                                // Only where the node serves names: the row itself carries `display_name` (#380).
+                                renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
+                                onRename = { receiptFor = null; viewModel.startRename(contact) },
                                 edition = viewModel.edition(),
                                 localDimension = localizedString("mobile.receipt_contact_local"),
                             ),
@@ -488,13 +492,25 @@ fun ContactsScreen(
 
     receiptFor?.let { r -> ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }) }
 
+    // ── What this person calls a contact (CIRISClient#380): a label on this node, so no confirm ──
+    val renaming by viewModel.rename.collectAsState()
+    renaming?.let { r ->
+        ai.ciris.mobile.shared.ui.primitives.RenameSheet(
+            state = r,
+            onDraft = viewModel::editRename,
+            onSave = viewModel::saveRename,
+            onCancel = viewModel::cancelRename,
+            tagPrefix = PeopleTags.RENAME_PREFIX,
+        )
+    }
+
     // ── Accept / decline an invitation to talk — three facts each ──────────
     confirmAccept?.let { c ->
         val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
             facts = listOf(
-                ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), c.keyId, mono = true),
+                ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_room"),
                     localizedString("mobile.contacts_chat_invite_room_value", "who", who),
@@ -517,7 +533,7 @@ fun ContactsScreen(
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_decline_title", "who", who),
             facts = listOf(
-                ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), c.keyId, mono = true),
+                ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_effect"),
                     localizedString("mobile.contacts_chat_decline_effect_value", "who", who),
@@ -543,14 +559,14 @@ fun ContactsScreen(
                 // Not edition 1 (0.6, or not read yet): the node deletes its own records. Nothing is signed and
                 // nothing is sent, so neither the consent line nor the signer line.
                 listOf(
-                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), c.keyId, mono = true),
+                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
                     ConfirmFact(
                         localizedString("mobile.contacts_remove_fact_local_label"),
                         localizedString("mobile.contacts_remove_fact_local_value"),
                     ),
                 )
             } else listOf(
-                ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), c.keyId, mono = true),
+                ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
                 ConfirmFact(
                     localizedString("mobile.consent_withdraw_fact_stops"),
                     localizedString("mobile.contacts_remove_fact_stops_value"),
@@ -725,14 +741,20 @@ private fun AddContactCard(
             // The localized answer for the id the node returned. An id the
             // bundle does not carry resolves to itself, which is why the
             // server's English follows it rather than replacing it.
+            val refusalTitle = refusalReasonId?.let { localizedString(it) } ?: refusalDetail.orEmpty()
             StateBlock(
                 ListState.Error(
-                    title = refusalReasonId?.let { localizedString(it) } ?: refusalDetail.orEmpty(),
+                    title = refusalTitle,
                     // "From a newer CIRIS" is the whole answer: the node's token behind it would only confuse.
-                    detail = refusalDetail?.takeIf {
-                        it.isNotBlank() && refusalReasonId != null &&
-                            refusalReasonId != ai.ciris.mobile.shared.platform.util.ContactCodeFormat.NEWER_LINE
-                    },
+                    // The node's own English for the same reason is the title said again, so it is left out
+                    // (CIRISClient#414: "didn't come through whole" twice).
+                    detail = ai.ciris.mobile.shared.ceg.distinctDetail(
+                        refusalTitle,
+                        refusalDetail?.takeIf {
+                            refusalReasonId != null &&
+                                refusalReasonId != ai.ciris.mobile.shared.platform.util.ContactCodeFormat.NEWER_LINE
+                        },
+                    ),
                 ),
                 tag = PeopleTags.ADD_REFUSAL,
                 inline = true,
@@ -775,9 +797,12 @@ private fun AddContactCard(
                 val already = localizedString("mobile.contacts_add_already")
                 Text(already, style = type.body, color = t.ok, modifier = Modifier.testable(PeopleTags.ADD_ALREADY, already))
             } else {
+                // Their name when one is known; else a sentence of its own, so the line never starts
+                // lowercase with "someone you haven't named yet…" (CIRISClient#414) and never shows the key (#406).
+                val named = added.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(added.keyId)
                 Text(
-                    // Their name when the node served one, else "someone you haven't named yet": never the key (#406).
-                    localizedString("mobile.contacts_added", "who", added.knownName() ?: ai.ciris.mobile.shared.ceg.personName(added.keyId)),
+                    named?.let { localizedString("mobile.contacts_added", "who", it) }
+                        ?: localizedString("mobile.contacts_added_unnamed"),
                     style = type.body, color = t.ok,
                 )
             }
@@ -926,7 +951,12 @@ private fun ContactRow(
         }
     }
     val secondary = buildList {
-        add(if (contact.chatStarted) localizedString("mobile.contacts_chat_started") else localizedString("mobile.contacts_chat_not_started"))
+        // What the node said about the conversation this row opens; nothing where it did not say (#372).
+        when (contact.chatLine()) {
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString("mobile.contacts_chat_started"))
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.NONE -> add(localizedString("mobile.contacts_chat_not_started"))
+            null -> Unit
+        }
         if (contact.nodes.size > 1) {
             add(localizedString("mobile.contacts_nodes", "count", contact.nodes.size.toString()))
         }

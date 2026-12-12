@@ -72,6 +72,8 @@ object AddDeviceTags {
     const val NAME = "input_add_device_name"
     const val CONTACT = "input_add_device_contact"
     const val SCAN = "btn_add_device_scan"
+    /** The scan control's sentence; on a device that cannot scan it is all that is drawn (CSD-093 `code`, slot `paste`). */
+    const val SCAN_STATUS = "btn_add_device_scan_status"
     /** Paste from the clipboard into the code field (CIRISClient#375); the card's derived tags. */
     const val PASTE = "btn_add_this_device_paste"
     const val PASTE_EMPTY = "txt_add_this_device_paste_empty"
@@ -239,6 +241,7 @@ fun AddThisDeviceSection(
             QrScanAction(
                 onScanned = { scanned -> onContact(scanned.trim()) },
                 tag = AddDeviceTags.SCAN,
+                statusTag = AddDeviceTags.SCAN_STATUS,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }

@@ -18,8 +18,8 @@
   "CSD-083": 17,
   "CSD-085": 27,
   "CSD-088": 0,
-  "CSD-091": 11,
-  "CSD-093": 23,
+  "CSD-091": 17,
+  "CSD-093": 25,
   "CSD-094": 38,
   "CSD-095": 16,
   "CSD-102": 41,
@@ -3185,6 +3185,33 @@
    "view_tags": []
   },
   {
+   "id": "CSD-091 send_result=refused",
+   "card": "CSD-091",
+   "member": "send_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_result=refused:community.left",
+   "card": "CSD-091",
+   "member": "send_result",
+   "kind": "write",
+   "outcome": "refused:community.left",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_result=refused:community.removed",
+   "card": "CSD-091",
+   "member": "send_result",
+   "kind": "write",
+   "outcome": "refused:community.removed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-091 room=ok",
    "card": "CSD-091",
    "member": "room",
@@ -3231,6 +3258,33 @@
    "id": "CSD-091 send=failed",
    "card": "CSD-091",
    "member": "send",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=done",
+   "card": "CSD-091",
+   "member": "send_again",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=refused",
+   "card": "CSD-091",
+   "member": "send_again",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 send_again=failed",
+   "card": "CSD-091",
+   "member": "send_again",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
@@ -3314,6 +3368,24 @@
    "id": "CSD-093 join=failed",
    "card": "CSD-093",
    "member": "join",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-093 scanner=ok",
+   "card": "CSD-093",
+   "member": "scanner",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-093 scanner=failed",
+   "card": "CSD-093",
+   "member": "scanner",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

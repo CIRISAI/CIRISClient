@@ -160,7 +160,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
         ConfirmSheet(
             title = localizedString("mobile.contact_requests_accept_title"),
             facts = listOf(
-                ConfirmFact(localizedString("mobile.contact_requests_fact_who"), "$who · ${req.requesterKeyId}", mono = false),
+                ConfirmFact(localizedString("mobile.contact_requests_fact_who"), ai.ciris.mobile.shared.ceg.personFact(who, req.requesterKeyId)),
                 ConfirmFact(
                     localizedString("mobile.contact_requests_fact_what"),
                     localizedString("mobile.contact_requests_fact_what_value"),

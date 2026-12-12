@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRISは18歳未満の方のアカウントをまだセットアップできません。",
     "setup_you_minor_refused_body": "ノードまたはエージェントの責任者は成人である必要がありますが、あなたは18歳未満であると回答しました。何も作成されず、何も送信されていません。",
     "claim_node_minor_refused_body": "ノードまたはエージェントの責任者は成人である必要がありますが、このアカウントは18歳未満として記録されています。クレームは開始されず、署名も行われていません。",
-    "setup_apply_skipped_no_agent": "送信するものはありません：このデバイスはエージェントを実行していません。"
+    "setup_apply_skipped_no_agent": "送信するものはありません：このデバイスはエージェントを実行していません。",
+    "contacts_added_unnamed": "この人が連絡先になりました。",
+    "chat_not_sent": "未送信",
+    "community_applied_create": "ルームが作成されました。",
+    "community_row_secondary_one": "メンバー1人・あなたの役割：{role}",
+    "chat_subtitle_members_one": "1人のメンバー · コミュニティスコープ"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "その変更は誰の対応も待っていません。",
     "subject_may_not_voice": "自分自身についての変更に署名することはできません。",
     "consensus_protocol_unsupported": "このノードは、すべてのルームを多数決ルールでのみ設立します。",
-    "seating": "このルームへの追加処理がまだ完了していません。しばらくしてからもう一度お試しください。"
+    "seating": "このルームへの追加処理がまだ完了していません。しばらくしてからもう一度お試しください。",
+    "left": "あなたはこのルームから退出しました。",
+    "removed": "あなたはこのルームから削除されました。"
   },
   "partnership_queue": {
     "outcome_approved": "承認",

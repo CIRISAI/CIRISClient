@@ -2659,6 +2659,7 @@ PREFIX_CALLEES: dict[str, list[str]] = {
     "ConfirmSheet": _CONFIRM,                       # components/ConfirmSheet.kt
     "CommonsConfirm": _CONFIRM,                     # CommonsScreen.kt: forwards its prefix to ConfirmSheet
     "ReadFailureBlock": ["{p}_not_on_this_node", "{p}_error"],                       # ReadFailure.kt
+    "RenameSheet": ["sheet_{p}", "input_{p}", "btn_{p}_save", "btn_{p}_cancel", "txt_{p}_refusal"],  # primitives/RenameSheet.kt
     "TrustRootFailureBlock": ["{p}_bundle_unlabelled", "{p}_error", "{p}_loopback_only",
                               "{p}_not_on_this_node"],                                 # TrustRootScreen.kt
     "ErasureFailureBlock": ["{p}_error", "{p}_not_on_this_host", "{p}_refused"],     # DataErasureSections.kt

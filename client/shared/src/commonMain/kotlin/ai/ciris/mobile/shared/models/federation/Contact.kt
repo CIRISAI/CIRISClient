@@ -48,6 +48,18 @@ data class Contact(
      */
     @SerialName("display_name")
     val servedName: String? = null,
+    /** Server 0.6.7: the owner's OWN label for this person (`PUT /v1/contacts/{key_id}/name`); null when none. */
+    val alias: String? = null,
+    /** Server 0.6.7: the name the person states for themselves, once it reached a room both share; null until then. */
+    @SerialName("given_name")
+    val givenName: String? = null,
+    /**
+     * The row carries a `display_name` member at all (null counts): the node serves names (0.6.7+,
+     * `src/names.rs`), so it also takes a label for this person. Read off the row, never off a version
+     * string; set by the list read ([servedMember]), not a wire member.
+     */
+    @kotlinx.serialization.Transient
+    val nameServed: Boolean = false,
     /** The person's fedID when the node knows it (`fed_id`); absent on a node that does not send it. */
     @SerialName("fed_id")
     val fedId: String? = null,
@@ -67,9 +79,14 @@ data class Contact(
      */
     @SerialName("chat_community_id")
     val chatCommunityId: String = "",
-    /** The pair community already exists on this node (the room has been opened). */
+    /**
+     * The pair community already exists on this node (the room has been opened): true or false as the node
+     * said. NULL when the row carries no `chat_started`: a 0.6.6 row has none, and 0.6.7 leaves it out
+     * when it could not read the pair ("unreadable: null, never false", `list_contacts`). Absent was read as
+     * false, so a contact with nine messages both ways said "No messages yet" (CIRISClient#372).
+     */
     @SerialName("chat_started")
-    val chatStarted: Boolean = false,
+    val chatStarted: Boolean? = null,
     /** The devices this contact actually speaks from. Reported, never required. */
     @SerialName("occurrence_key_ids")
     val occurrenceKeyIds: List<String> = emptyList(),
@@ -192,8 +209,11 @@ fun mergeContactsByKey(rows: List<Contact>): List<Contact> {
                 notes = have.notes ?: r.notes,
                 lastSeen = have.lastSeen ?: r.lastSeen,
                 mutual = have.mutual ?: r.mutual,
+                alias = have.alias ?: r.alias,
+                givenName = have.givenName ?: r.givenName,
+                nameServed = have.nameServed || r.nameServed,
                 chatCommunityId = have.chatCommunityId.ifBlank { r.chatCommunityId },
-                chatStarted = have.chatStarted || r.chatStarted,
+                chatStarted = if (have.chatStarted == true || r.chatStarted == true) true else have.chatStarted ?: r.chatStarted,
                 occurrenceKeyIds = (have.occurrenceKeyIds + r.occurrenceKeyIds).distinct(),
                 grant = have.grant ?: r.grant,
                 reach = have.reach ?: r.reach,
@@ -402,6 +422,60 @@ data class AddContactResponse(
         /** The not-yet a v3 code answers until the node holds the key body it names. */
         const val AWAITING_KEY_BODY = "contacts.awaiting_key_body"
     }
+}
+
+/**
+ * For each object of the JSON array [array] in [raw]: does it carry [member] at all? A member sent as null
+ * is present; a member left out is not. This is how the client tells a node that SERVES names (0.6.7+: every
+ * contact and room row has `display_name`, null when there is none) from one that has never heard of them,
+ * without reading a version string (CIRISClient#380). Unreadable JSON answers an empty list.
+ */
+fun servedMember(raw: String, array: String, member: String): List<Boolean> = runCatching {
+    val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
+    (root?.get(array) as? kotlinx.serialization.json.JsonArray)?.map { (it as? kotlinx.serialization.json.JsonObject)?.containsKey(member) == true }
+}.getOrNull() ?: emptyList()
+
+/** [servedMember] for one object: the single-room read. */
+fun servedMemberOfObject(raw: String, member: String): Boolean = runCatching {
+    (kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)?.containsKey(member) == true
+}.getOrDefault(false)
+
+/**
+ * WHO IS RINGING (CIRISClient#380). `call_ringing` names the caller by the key they hold IN THE ROOM, which
+ * in a private room is a room key and no contact's key. So: the contact with that key, else a name this
+ * device learned for it (a room's `members[].display_name`), else, in a two-person chat, the contact whose
+ * chat the ringing room is. Null when none: the banner says "Someone", never a key.
+ */
+fun ringCallerName(person: String?, room: String, contacts: List<Contact>): String? =
+    person?.takeIf { it.isNotBlank() }?.let { p ->
+        contacts.firstOrNull { it.keyId == p || it.fedId == p || it.identity == p }?.knownName()
+            ?: ai.ciris.mobile.shared.ceg.PersonNames.known(p)
+    } ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }?.knownName()
+
+/**
+ * What the row says about the conversation it opens (CIRISClient#372): open, none yet, or nothing at all
+ * where the node did not say. Never "No messages yet" for a chat this device was not told about.
+ */
+enum class ContactChatLine { OPEN, NONE }
+
+fun Contact.chatLine(): ContactChatLine? = when (chatStarted) {
+    true -> ContactChatLine.OPEN
+    false -> ContactChatLine.NONE
+    null -> null
+}
+
+/**
+ * The contacts with what the ROOMS say about their chats, for the rows whose `chat_started` the node left
+ * out: a two-person room whose `chat_with` is the contact (or whose id is the contact's
+ * `chat_community_id`) is that contact's open conversation. A contact with no such room stays unsaid:
+ * the rooms list is the rooms this person is active in, not proof that none was ever opened.
+ */
+fun List<Contact>.withChatsFrom(rooms: List<CommunityRoom>): List<Contact> = map { c ->
+    if (c.chatStarted != null) return@map c
+    val room = rooms.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
+        ?: rooms.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.communityId == c.chatCommunityId }
+        ?: return@map c
+    c.copy(chatStarted = true, chatCommunityId = c.chatCommunityId.ifBlank { room.communityId })
 }
 
 /**

@@ -7,7 +7,7 @@
  "card": "CSD-093",
  "surface": "add_device",
  "registry_draft": 5,
- "distinct_states": 5848,
+ "distinct_states": 26392,
  "context": [],
  "locals": {
   "contact": {
@@ -101,10 +101,23 @@
     "verb": "GET",
     "path": "/v1/setup/add-device"
    }
+  },
+  "scanner": {
+   "of": [],
+   "carries": {
+    "camera": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
   }
  },
  "previews": {},
  "defs": {
+  "can_scan": "scanner = ok and scanner.camera",
+  "cannot_scan": "scanner = ok and not scanner.camera",
   "joined": "join = ok and join.kind = joined",
   "live": "joined and join.phase in [dialling, waiting, approved, joined]",
   "interrupted": "join = ok and join.kind = resting and sent",
@@ -233,9 +246,19 @@
    "primitive": "QrCode",
    "bound_to": null,
    "per": null,
-   "present": "editable",
+   "present": "editable and can_scan",
    "tags": {
     "root": "scan_add_device_code"
+   }
+  },
+  {
+   "id": "code_paste",
+   "primitive": "QrCode",
+   "bound_to": null,
+   "per": null,
+   "present": "editable and cannot_scan",
+   "tags": {
+    "root": "scan_add_device_code_paste"
    }
   },
   {

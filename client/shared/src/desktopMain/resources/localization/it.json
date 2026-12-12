@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS non può ancora configurare un account per chi ha meno di 18 anni.",
     "setup_you_minor_refused_body": "La persona responsabile di un nodo o di un agente deve essere maggiorenne, e hai dichiarato di avere meno di 18 anni. Non è stato creato nulla e non è stato inviato nulla.",
     "claim_node_minor_refused_body": "La persona responsabile di un nodo o di un agente deve essere maggiorenne, e questo account risulta registrato come minore di 18 anni. La rivendicazione non è stata avviata e nulla è stato firmato.",
-    "setup_apply_skipped_no_agent": "Niente da inviare: questo dispositivo non esegue alcun agente."
+    "setup_apply_skipped_no_agent": "Niente da inviare: questo dispositivo non esegue alcun agente.",
+    "contacts_added_unnamed": "Questa persona è ora un contatto.",
+    "chat_not_sent": "Non inviato",
+    "community_applied_create": "La stanza è stata creata.",
+    "community_row_secondary_one": "1 membro · il tuo ruolo: {role}",
+    "chat_subtitle_members_one": "1 membro · ambito community"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Quella modifica non è in attesa di nessuno.",
     "subject_may_not_voice": "Non puoi firmare una modifica che riguarda te stesso.",
     "consensus_protocol_unsupported": "Questo nodo fonda ogni stanza solo secondo una regola di maggioranza.",
-    "seating": "Sei ancora in fase di aggiunta a questa stanza. Riprova tra un momento."
+    "seating": "Sei ancora in fase di aggiunta a questa stanza. Riprova tra un momento.",
+    "left": "Hai lasciato questa stanza.",
+    "removed": "Sei stato rimosso da questa stanza."
   },
   "partnership_queue": {
     "title": "Partnership con questo agente",

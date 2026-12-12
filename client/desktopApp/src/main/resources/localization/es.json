@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS todavía no puede configurar una cuenta para alguien menor de 18 años.",
     "setup_you_minor_refused_body": "La persona responsable de un nodo o un agente debe ser adulta, y dijiste que eres menor de 18 años. No se creó nada y no se envió nada.",
     "claim_node_minor_refused_body": "La persona responsable de un nodo o un agente debe ser adulta, y esta cuenta está registrada como menor de 18 años. La reclamación no se inició y no se firmó nada.",
-    "setup_apply_skipped_no_agent": "Nada que enviar: este dispositivo no ejecuta ningún agente."
+    "setup_apply_skipped_no_agent": "Nada que enviar: este dispositivo no ejecuta ningún agente.",
+    "contacts_added_unnamed": "Esta persona ahora es un contacto.",
+    "chat_not_sent": "No enviado",
+    "community_applied_create": "La sala está creada.",
+    "community_row_secondary_one": "1 miembro · tu rol: {role}",
+    "chat_subtitle_members_one": "1 miembro · ámbito de comunidad"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Ese cambio no está esperando a nadie.",
     "subject_may_not_voice": "No puedes firmar un cambio sobre ti mismo.",
     "consensus_protocol_unsupported": "Este nodo funda cada sala únicamente bajo una regla de mayoría.",
-    "seating": "Todavía te están agregando a esta sala. Inténtalo de nuevo en un momento."
+    "seating": "Todavía te están agregando a esta sala. Inténtalo de nuevo en un momento.",
+    "left": "Saliste de esta sala.",
+    "removed": "Fuiste eliminado de esta sala."
   },
   "partnership_queue": {
     "title": "Asociarse con este agente",

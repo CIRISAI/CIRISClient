@@ -1967,7 +1967,9 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             val decoded = jsonConfig.decodeFromString(ContactListResponse.serializer(), raw)
             logInfo(method, "${decoded.contacts.size} contact(s) of ${decoded.total}")
-            decoded.copy(contacts = decoded.contacts.map { it.withServedName() })
+            // Whether each row carries `display_name` at all is what says this node serves names (#380).
+            val served = ai.ciris.mobile.shared.models.federation.servedMember(raw, "contacts", "display_name")
+            decoded.copy(contacts = decoded.contacts.mapIndexed { i, c -> c.withServedName().copy(nameServed = served.getOrNull(i) == true) })
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e
@@ -17479,7 +17481,45 @@ class CIRISApiClient internal constructor(
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }.let { raw ->
             val list = jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoomList.serializer(), raw)
-            list.copy(communities = list.communities.map { room -> room.withServedName() })
+            val labelled = ai.ciris.mobile.shared.models.federation.servedMember(raw, "communities", "label")
+            list.copy(communities = list.communities.mapIndexed { i, room -> room.withServedName().copy(labelServed = labelled.getOrNull(i) == true) })
+                .also { l -> l.communities.forEach { ai.ciris.mobile.shared.ceg.PersonNames.learnRoomMembers(it.memberNames()) } }
+        }
+    }
+
+    /**
+     * **The owner's label for a person**: `PUT {nodeUrl}/v1/contacts/{key_id}/name {"display_name"}` (server
+     * 0.6.7, `src/names.rs`). It stays on this node and wins over the person's own name for this owner; null or
+     * blank clears it. Refusals: `names.not_a_name`, `names.not_a_person` (400), `names.store_unavailable` (503).
+     */
+    suspend fun putContactName(keyId: String, name: String?, nodeUrl: String = LOCAL_NODE_URL) =
+        putName("putContactName", "$nodeUrl/v1/contacts/${keyId.encodeURLPathPart()}/name", name)
+
+    /**
+     * **The owner's label for a room**: `PUT {nodeUrl}/v1/communities/{community_id}/name {"display_name"}`
+     * (server 0.6.7). It stays on this node; the room's shared name is the one its founding states, and there
+     * is no shared rename. Null or blank clears it.
+     */
+    suspend fun putRoomName(communityId: String, name: String?, nodeUrl: String = LOCAL_NODE_URL) =
+        putName("putRoomName", "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/name", name)
+
+    private suspend fun putName(method: String, url: String, name: String?) {
+        logInfo(method, "PUT $url")
+        val client = federationHttpClient()
+        try {
+            val response = client.put(url) {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(
+                    kotlinx.serialization.json.buildJsonObject {
+                        put("display_name", name?.trim()?.takeIf { it.isNotEmpty() }?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+                    }.toString(),
+                )
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+        } finally {
+            client.close()
         }
     }
 
@@ -17495,6 +17535,8 @@ class CIRISApiClient internal constructor(
             client.get(url) { authHeader()?.let { header("Authorization", it) } }
         }
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
+            .copy(labelServed = ai.ciris.mobile.shared.models.federation.servedMemberOfObject(raw, "label"))
+            .also { ai.ciris.mobile.shared.ceg.PersonNames.learnRoomMembers(it.memberNames()) }
     }
 
     /**
@@ -17530,6 +17572,8 @@ class CIRISApiClient internal constructor(
             }
         }
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.CommunityRoom.serializer(), raw).withServedName()
+            .copy(labelServed = ai.ciris.mobile.shared.models.federation.servedMemberOfObject(raw, "label"))
+            .also { ai.ciris.mobile.shared.ceg.PersonNames.learnRoomMembers(it.memberNames()) }
     }
 
     /** `POST {nodeUrl}/v1/communities/{id}/members` `{key_id, role?}` — widen the roster by one. */

@@ -78,7 +78,21 @@ object PersonNames {
         if (parts.size == 2) learnOwn(parts[0], parts[1])
     }
 
-    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId]
+    /**
+     * Names a room's own row gave for its members (`members[].display_name`, server 0.6.7), by room key and
+     * by person. Kept apart from the contacts' names: a fresh contacts list replaces those, and a room member
+     * need not be a contact. A contact's name wins over these.
+     */
+    private val roomNames = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    fun learnRoomMembers(known: Map<String, String>) {
+        for ((k, v) in known) if (k.isNotBlank() && v.isNotBlank() && !v.startsWith("urn:")) roomNames[k] = v
+    }
+
+    /** Forget everything a session taught (sign-out): the next person must not read this one's names. */
+    fun forgetRoomMembers() = roomNames.clear()
+
+    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId] ?: roomNames[keyId]
 
     /** The name this device knows for [keyId] (the owner's own, or a contact's), or null: never a key. */
     fun known(keyId: String): String? = of(keyId)
@@ -112,6 +126,31 @@ fun friendlyNameOrNull(raw: String): String? {
  * hash goes only in a details or copy affordance, so a sentence built from this reads as a person.
  */
 fun personName(keyId: String): String = PersonNames.of(keyId) ?: unnamedPerson()
+
+/**
+ * WHO A CONFIRM IS ABOUT (CIRISClient#414): the person's name, or "Someone you haven't named yet", then the
+ * head of their key. A confirm's first fact was the whole urn. The head stays because it is what tells two
+ * people with one name apart on the sheet that acts on one of them; the whole key is behind the row's receipt.
+ */
+fun personFact(name: String?, keyId: String): String {
+    val who = name?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("urn:") } ?: unnamedPersonTitle()
+    val head = keyBody(keyId).take(12)
+    return if (head.isEmpty()) who else "$who · $head…"
+}
+
+/**
+ * The detail to draw under [title], or null when it would say the same thing again (CIRISClient#414: a
+ * truncated contact code read "didn't come through whole" twice, the bundle's line and then the node's own
+ * English for the same reason id). Compared on letters and digits, so punctuation and case do not hide a repeat.
+ */
+fun distinctDetail(title: String, detail: String?): String? {
+    val d = detail?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    fun bare(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+    val a = bare(title)
+    val b = bare(d)
+    if (b.isEmpty() || a == b || (a.isNotEmpty() && (a.contains(b) || b.contains(a)))) return null
+    return d
+}
 
 /** "someone you haven't named yet", for the middle of a sentence ("You and {who}", "written by {who}"). */
 fun unnamedPerson(): String = stated("mobile.person_unnamed", "someone you haven't named yet")

@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS ba za ta iya kafa asusu wa wanda bai kai shekara 18 ba tukuna.",
     "setup_you_minor_refused_body": "Mutumin da ke da alhakin kumburi ko wakili dole ne ya kai shekarun girma, kuma kun ce ba ku kai shekara 18 ba. Ba a ƙirƙiri komai ba kuma ba a aika komai ba.",
     "claim_node_minor_refused_body": "Mutumin da ke da alhakin kumburi ko wakili dole ne ya kai shekarun girma, kuma an rubuta wannan asusun a matsayin wanda bai kai shekara 18 ba. Ba a fara da'awar ba kuma ba a sa hannu kan komai ba.",
-    "setup_apply_skipped_no_agent": "Babu abin aikawa: wannan na'ura ba ta gudanar da wani wakili ba."
+    "setup_apply_skipped_no_agent": "Babu abin aikawa: wannan na'ura ba ta gudanar da wani wakili ba.",
+    "contacts_added_unnamed": "Wannan mutumin yanzu lamba ne.",
+    "chat_not_sent": "Ba a aika ba",
+    "community_applied_create": "An ƙirƙiri ɗakin.",
+    "community_row_secondary_one": "Memba 1 · matsayinku: {role}",
+    "chat_subtitle_members_one": "memba 1 · iyakar al'umma"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Wannan canjin ba ya jiran wani.",
     "subject_may_not_voice": "Ba za ku iya sa hannu kan canjin da ya shafe ku da kanku ba.",
     "consensus_protocol_unsupported": "Wannan kumburi yana kafa kowane ɗaki a ƙarƙashin ƙa'idar rinjaye kawai.",
-    "seating": "Har yanzu ana ƙara ku a wannan ɗaki. Ku sake gwadawa bayan ɗan lokaci."
+    "seating": "Har yanzu ana ƙara ku a wannan ɗaki. Ku sake gwadawa bayan ɗan lokaci.",
+    "left": "Kun bar wannan ɗaki.",
+    "removed": "An cire ku daga wannan ɗaki."
   },
   "partnership_queue": {
     "title": "Haɗin gwiwa da wannan wakili",

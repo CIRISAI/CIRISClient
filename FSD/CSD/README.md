@@ -29,7 +29,7 @@ CIRISConstitution's model.) **States** is the model's distinct states; a card ch
 in independent parts shows their sum. **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**30 of 105 cards are modelled**, with **774 cases, 219 covered**.
+**30 of 105 cards are modelled**, with **782 cases, 226 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -99,9 +99,9 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
 | [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
-| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 2,564 | 11 | 2 | **12** | `testing/flows/drafts/csd-091-user-chat.yaml` |
+| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 9,220 | 17 | 7 | **12** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | — | — | — | — | — | `testing/flows/csd-092-share-contact-code.yaml` |
-| [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 5,848 | 23 | 9 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
+| [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 26,392 | 25 | 10 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 38 | 38 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |
 | [CSD-095](CSD-095-self-key-roster.md) | Changes to your devices (the self-key roster's held changes) | `sketched` | yes | 572 | 16 | 0 | **6** | none yet |
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-100-household.yaml` |
@@ -114,7 +114,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-109-contact-requests.yaml` |
-| [CSD-110](CSD-110-community-chats.md) | The rooms you talk in (Communities and affiliations › Chats) | `building` | yes | 18 | 5 | 0 | **6** | none yet |
+| [CSD-110](CSD-110-community-chats.md) | The rooms you talk in (Communities and affiliations › Chats) | `building` | yes | 18 | 5 | 1 | **6** | none yet |
 | [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | — | — | — | — | — | none yet |

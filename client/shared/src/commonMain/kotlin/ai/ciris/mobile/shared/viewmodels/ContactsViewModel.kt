@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.models.federation.withChatsFrom
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientConsentWithdraw
 import ai.ciris.mobile.shared.api.ClientContactsApi
@@ -76,6 +78,12 @@ class ContactsViewModel(
     private val pendingWait: suspend (ms: Long) -> Unit = { delay(it) },
     /** The node's edition, read when asked (never the version string); unread is [NodeEdition.UNKNOWN]. */
     private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
+    /**
+     * The rooms this person is in (`GET /v1/communities`), asked only when a contact row left
+     * `chat_started` out: a two-person room with that contact is their open conversation (#372).
+     */
+    private val readRooms: suspend () -> List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
+        { api.listRooms(nodeUrl()) },
 ) : BaseFederationViewModel(apiClient) {
 
     /** The node's edition now. Edition 2 is a 0.6 node, where a contact is a local entry. */
@@ -344,6 +352,7 @@ class ContactsViewModel(
                 // Which of these people asked to talk: read once the rows
                 // exist, because an invitation is shown ON a contact's row.
                 refreshPairInvites(epoch, url)
+                fillChatsFromRooms(epoch, url)
                 // Wake every pending loop (see [waitOrListRead]): a refresh is
                 // the person's own "ask now". A signal, not a call into the add
                 // path — the list read must not be where a POST starts.
@@ -739,6 +748,83 @@ class ContactsViewModel(
             occurrenceKeyIds = added.occurrenceKeyIds,
         )
         _addOutcome.value = if (added.readsAsAdded) AddContactOutcome.ADDED else AddContactOutcome.ALREADY
+    }
+
+    /**
+     * A row whose `chat_started` the node left out says nothing about its chat until the rooms are read
+     * (CIRISClient#372). A read that fails leaves the rows as they are: unsaid, never "No messages yet".
+     */
+    private suspend fun fillChatsFromRooms(epoch: Long, url: String) {
+        if (_allContacts.value.none { it.chatStarted == null && !it.deviceOnly }) return
+        val rooms = try {
+            readRooms()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(tag, "[refreshContacts] rooms not read; the rows say nothing about their chats: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+            return
+        }
+        if (!current(epoch, url)) return
+        val filled = _allContacts.value.withChatsFrom(rooms)
+        if (filled != _allContacts.value) {
+            _allContacts.value = sortedContacts(filled)
+            applySearch()
+        }
+    }
+
+    // ── What this person calls a contact (CIRISClient#380) ───────────────────
+
+    private val _rename = MutableStateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?>(null)
+    /** The rename sheet, open on one contact; null when closed. */
+    val rename: StateFlow<ai.ciris.mobile.shared.ui.primitives.LabelRename?> = _rename.asStateFlow()
+
+    /**
+     * Open the rename on [contact]: the field starts from the owner's own label (`alias`), empty when
+     * there is none, so the person's own name is never mistaken for a label the owner typed. Offered only
+     * for a row whose node serves names ([Contact.nameServed]).
+     */
+    fun startRename(contact: Contact) {
+        if (!contact.nameServed) return
+        _rename.value = ai.ciris.mobile.shared.ui.primitives.LabelRename(
+            target = contact.keyId,
+            who = contact.givenName?.takeIf { it.isNotBlank() } ?: contact.displayName(),
+            draft = contact.alias.orEmpty(),
+        )
+    }
+
+    fun editRename(text: String) {
+        _rename.value = _rename.value?.takeIf { !it.saving }?.copy(draft = text, refusal = null) ?: _rename.value
+    }
+
+    fun cancelRename() {
+        if (_rename.value?.saving != true) _rename.value = null
+    }
+
+    /**
+     * `PUT /v1/contacts/{key_id}/name`: the label stays on this node and nothing is sent to the person. An
+     * empty name clears it. The list is read again on success, so every surface that names the person
+     * (the row, the chat's title, a sender line) reads the node's answer and not a local guess.
+     */
+    fun saveRename() {
+        val r = _rename.value?.takeIf { !it.saving } ?: return
+        val epoch = sessionEpoch
+        val url = nodeUrl()
+        _rename.value = r.copy(saving = true, refusal = null)
+        viewModelScope.launch {
+            try {
+                api.setContactName(url, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
+                if (epoch != sessionEpoch) return@launch
+                _rename.value = null
+                refreshContacts()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch != sessionEpoch) return@launch
+                val reason = (e as? NodeRefusal)?.reasonId
+                PlatformLogger.w(tag, "[rename] not saved reason_id=${reason ?: "<none>"}")
+                _rename.value = r.copy(saving = false, refusal = reason ?: ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER)
+            }
+        }
     }
 
     // ── Pending contacts: keep the code, ask again (CIRISClient#188) ─────────
@@ -1231,7 +1317,7 @@ class ContactsViewModel(
          */
         fun sortedContacts(contacts: List<Contact>): List<Contact> =
             contacts.sortedWith(
-                compareByDescending<Contact> { it.chatStarted }
+                compareByDescending<Contact> { it.chatStarted == true }
                     .thenByDescending { it.lastSeen?.toEpochMilliseconds() ?: 0L }
                     .thenBy { it.keyId },
             )
@@ -1248,6 +1334,8 @@ class ContactsViewModel(
      */
     fun clearSessionState() {
         sessionEpoch += 1
+        _rename.value = null
+        ai.ciris.mobile.shared.ceg.PersonNames.forgetRoomMembers()
         listNodeUrl = null
         requestedNodeUrl = null
         _allContacts.value = emptyList()

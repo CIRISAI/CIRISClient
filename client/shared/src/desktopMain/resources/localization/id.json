@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS belum dapat menyiapkan akun untuk seseorang di bawah usia 18 tahun.",
     "setup_you_minor_refused_body": "Orang yang bertanggung jawab atas sebuah node atau agen harus orang dewasa, dan Anda menyatakan bahwa Anda berusia di bawah 18 tahun. Tidak ada yang dibuat dan tidak ada yang dikirim.",
     "claim_node_minor_refused_body": "Orang yang bertanggung jawab atas sebuah node atau agen harus orang dewasa, dan akun ini tercatat sebagai di bawah usia 18 tahun. Klaim tidak dimulai dan tidak ada yang ditandatangani.",
-    "setup_apply_skipped_no_agent": "Tidak ada yang perlu dikirim: perangkat ini tidak menjalankan agen."
+    "setup_apply_skipped_no_agent": "Tidak ada yang perlu dikirim: perangkat ini tidak menjalankan agen.",
+    "contacts_added_unnamed": "Orang ini sekarang menjadi kontak.",
+    "chat_not_sent": "Tidak dikirim",
+    "community_applied_create": "Ruangan telah dibuat.",
+    "community_row_secondary_one": "1 anggota · peran Anda: {role}",
+    "chat_subtitle_members_one": "1 anggota · lingkup komunitas"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Perubahan itu tidak sedang menunggu siapa pun.",
     "subject_may_not_voice": "Anda tidak dapat menandatangani perubahan tentang diri Anda sendiri.",
     "consensus_protocol_unsupported": "Node ini mendirikan setiap ruangan hanya dengan aturan mayoritas.",
-    "seating": "Anda masih sedang ditambahkan ke ruangan ini. Coba lagi sesaat lagi."
+    "seating": "Anda masih sedang ditambahkan ke ruangan ini. Coba lagi sesaat lagi.",
+    "left": "Anda telah meninggalkan ruang ini.",
+    "removed": "Anda telah dikeluarkan dari ruang ini."
   },
   "partnership_queue": {
     "title": "Bermitra dengan agen ini",

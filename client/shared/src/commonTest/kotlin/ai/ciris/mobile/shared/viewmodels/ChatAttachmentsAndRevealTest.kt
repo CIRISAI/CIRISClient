@@ -123,8 +123,10 @@ class ChatAttachmentsAndRevealTest {
         val vm = room(chat)
         vm.attach(AttachedFile("file-1", null))
         vm.send()
-        assertEquals("chat.attachment_not_in_room", vm.refusalReasonId.value)
-        assertEquals("file-1", vm.attached.value?.attestationId)
+        // Held in the conversation as not sent, with the file it carries and the node's reason (CIRISClient#371).
+        val held = vm.unsent.value.single()
+        assertEquals("chat.attachment_not_in_room", held.reasonId)
+        assertEquals("file-1", held.attached?.attestationId)
     }
 
     @Test

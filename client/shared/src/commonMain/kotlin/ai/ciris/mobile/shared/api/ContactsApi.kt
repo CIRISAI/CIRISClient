@@ -25,6 +25,16 @@ interface ContactsApi {
     /** `GET /v1/federation/peers` — the picker's known identities. */
     suspend fun listPeers(): FederationPeerListResponse
 
+    /**
+     * `GET {nodeUrl}/v1/communities`: the rooms this person is in, read for the contacts whose row did
+     * not say whether their chat is open (CIRISClient#372). A seam that reads none answers none.
+     */
+    suspend fun listRooms(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> = emptyList()
+
+    /** `PUT {nodeUrl}/v1/contacts/{key_id}/name {display_name}`: the owner's own label for a person; null clears it (#380). */
+    suspend fun setContactName(nodeUrl: String, keyId: String, name: String?): Unit =
+        throw UnsupportedOperationException("setContactName")
+
     /** `POST {nodeUrl}/v1/contacts {key_id}` — a fed-ID or a contact code. */
     suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse
 
@@ -56,6 +66,8 @@ interface ContactsApi {
 class ClientContactsApi(private val client: CIRISApiClient) : ContactsApi {
     override suspend fun listContacts(nodeUrl: String): ContactListResponse = client.listContacts(nodeUrl)
     override suspend fun listPeers(): FederationPeerListResponse = client.listFederationPeers()
+    override suspend fun listRooms(nodeUrl: String) = client.listCommunities(nodeUrl).communities
+    override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) = client.putContactName(keyId, name, nodeUrl)
     override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse =
         client.addContact(keyId, nodeUrl = nodeUrl)
     override suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse =

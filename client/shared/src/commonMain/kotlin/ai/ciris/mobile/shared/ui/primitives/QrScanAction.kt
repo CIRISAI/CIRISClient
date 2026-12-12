@@ -51,6 +51,12 @@ fun QrScanAction(
     onScanned: (String) -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
+    /**
+     * The sentence's tag. `[tag]_status` unless the caller names it, which a screen whose card claims the
+     * sentence does: the card gate reads tags from the screen's own file, and a name built in here is one
+     * it cannot see (CIRISClient#415).
+     */
+    statusTag: String = "${tag}_status",
 ) {
     val platform = rememberQrScanPlatform()
     var state by remember(platform) { mutableStateOf(qrScanInitial(platform.access())) }
@@ -73,7 +79,7 @@ fun QrScanAction(
                 sentence,
                 style = type.body,
                 color = if (warns) t.danger else t.dim,
-                modifier = Modifier.testable("${tag}_status", sentence),
+                modifier = Modifier.testable(statusTag, sentence),
             )
         }
         when (s) {

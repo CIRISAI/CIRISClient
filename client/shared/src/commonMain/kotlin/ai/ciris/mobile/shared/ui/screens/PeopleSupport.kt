@@ -92,6 +92,9 @@ object PeopleTags {
     fun receiptActChat(keyId: String) = "btn_receipt_act_chat_$keyId"
     /** Remove a contact (CSD-005): opens the ConfirmSheet, never removes on its own. */
     fun receiptActRemove(keyId: String) = "btn_receipt_act_remove_$keyId"
+    /** "Rename" on a contact's receipt (CIRISClient#380); the sheet it opens is [RENAME_PREFIX]. */
+    fun receiptActRename(keyId: String) = "btn_receipt_act_rename_$keyId"
+    const val RENAME_PREFIX = "contacts_rename"
 
     /** ConfirmSheet prefix: `btn_contacts_remove_confirm` / `btn_contacts_remove_cancel`. */
     const val REMOVE_CONFIRM_PREFIX = "contacts_remove"
@@ -187,6 +190,9 @@ fun contactReceipt(
     /** Remove (withdraw consent); null leaves the act off, e.g. while a removal runs. */
     removeLabel: String? = null,
     onRemove: (() -> Unit)? = null,
+    /** Rename (the owner's own label for this person, server 0.6.7+); null leaves the act off. */
+    renameLabel: String? = null,
+    onRename: (() -> Unit)? = null,
     /** The node's edition: a grant-less row names the consent rule on edition 1 only. */
     edition: NodeEdition = NodeEdition.EDITION_1,
     /** What a contact kept on this node only IS (`mobile.receipt_contact_local`), drawn when [edition] is not 1. */
@@ -210,6 +216,9 @@ fun contactReceipt(
         holders = null,
         acts = buildList {
             add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
+            if (renameLabel != null && onRename != null) {
+                add(ReceiptAct(renameLabel, PeopleTags.receiptActRename(contact.keyId), onAct = onRename))
+            }
             if (removeLabel != null && onRemove != null) {
                 add(ReceiptAct(removeLabel, PeopleTags.receiptActRemove(contact.keyId), onAct = onRemove))
             }

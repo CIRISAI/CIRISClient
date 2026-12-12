@@ -147,6 +147,24 @@ fields:
     example: "mobile.chat_op_no_route"
     renders: "Replace / Withdraw / Recant are enabled exactly where the row's `viewer_ops` lists them (the node's judgement: author-only, live-only; the node signs as the author with the person key it holds). Otherwise they are SHOWN AND DISABLED with the node's reason, never hidden: no `viewer_ops` → 'This node can't do this yet' (`mobile.chat_op_no_route`); listed without the op → 'Only the person who wrote this message can do this, and only while it's live' (`mobile.chat_op_not_permitted`)"
     tag: "chat_msg_*"
+  - ceg: x_private:room_label
+    use: display-only
+    type: string
+    example: "The plot"
+    renders: "what this person calls the room (CIRISClient#380, server 0.6.7+). The title follows the room's own row once it is read: this person's `label`, else the room's name. In a room of more than two whose row carries a `label` member (null counts; that member is what says the node takes one, never a version string) the top bar offers Rename (`btn_chat_rename`), which opens one sheet (`sheet_chat_rename`): the room's name, a field (`input_chat_rename`) that starts from this person's own label and is empty when there is none, 'Only you see this name. Up to 64 characters.', Save name (`btn_chat_rename_save`) and Cancel. Save sends `PUT /v1/communities/{community_id}/name {display_name}`; an empty name sends null and clears the label. No confirm: the label stays on this node and nothing is sent to the room. A refusal keeps the sheet open with the node's reason (`txt_chat_rename_refusal`). A two-person chat offers none: it is named by naming the person, on People (CSD-005). A rename every member sees has no route: the room's shared name is the one its founding states (`src/names.rs`), 0.6: pending (CIRISServer)"
+    tag: btn_chat_rename
+  - ceg: x_private:room_gone
+    use: display-only
+    type: "enum[left,removed]"
+    example: "left"
+    renders: "the person is no longer in this room (server 0.6.10): the room's routes on their node answer 404 `community.left` (the node holds their own resignation) or 404 `community.removed` (it holds the room's removal of them), final and with no `Retry-After`. The open room says the reason's own line in the refusal block, 'You left this room.' or 'You were removed from this room.', with no detail under it (the node's English names the room by its id), never a generic error and never a load that does not end; the room is not read again by itself. A message sent into such a room is held as not sent with the same line and offers Remove and no Try again; nothing is retried. Limit, the server's: the reason is read from rows on the answering node, so a second device that has not yet received a resignation made on another device answers `community.not_found` (which the 0.6.6 fallback retries for about 40 s) until the row arrives, and `community.left` after"
+    tag: chat_refusal
+  - ceg: x_private:unsent_message
+    use: display-only
+    type: string
+    example: "Not sent"
+    renders: "a message the node refused, held at the end of the conversation, above the composer (CIRISClient#371): its words, then 'Not sent' and the node's reason for the refusal (its `reason_id` localized; its English detail when the bundle has no line), then 'Try again' (`btn_chat_unsent_retry.<id>`) and 'Remove' (`btn_chat_unsent_remove.<id>`). While the node says 'not yet' and the send is tried again by itself, and during a 'Try again', it reads 'Sending…' and offers neither. Nothing was written, so Remove withdraws nothing. A refusal is never a banner over the room and never loses the words. Each refused message is its own row; they belong to the room and are there on coming back to it, for as long as the app runs (they are not stored)"
+    tag: "txt_chat_unsent.*"
   - ceg: x_private:draft_bytes
     use: display-only
     type: int
@@ -419,6 +437,13 @@ local:
   attached:      {type: bool}
   files_open:    {type: bool}
   write_refused: {type: bool}
+  # A message the node refused is held at the end of the conversation as "Not sent", with the node's reason,
+  # "Try again" and "Remove" (CIRISClient#371). The code holds each refused message; the model holds whether any is.
+  unsent:        {type: bool}
+  # What the node said to the last send it refused. Two of its reasons are final (server 0.6.10) and are named,
+  # so each is a case: the person left the room, or was removed from it. The held message says that line and
+  # offers no Try again.
+  send_result:   {type: enum, values: [none, refused], keyed_on: reason_id, reasons: [community.left, community.removed]}
   # what a withdraw or recant did, said after it and dismissed by the person (txt_chat_revise_note)
   revise_note:   {type: bool}
   # CSD-065's reveal confirm for a withheld row, drawn over the transcript
@@ -427,6 +452,8 @@ reads:
   room:
     of: []
     via: {verb: GET, path: "/v1/chat/{community_id}/messages"}
+    # The two refusals that are final (server 0.6.10): the person left, or was removed. Named so each has a case.
+    reasons: [community.left, community.removed]
     carries:
       # A typed refusal (chat.not_a_member, community.not_found, …), on the open or the read.
       refused:        {type: bool}
@@ -445,7 +472,15 @@ reads:
       attach:         {type: bool}
       # the node answered edition 2 (GET /v1/federation/conformance): a 0.6 node
       v62:            {type: bool}
+      # Server 0.6.10: the person is no longer in the room. 404 `community.left` when this node holds their own
+      # resignation, 404 `community.removed` when it holds the room's removal of them. Final, no `Retry-After`,
+      # on every member route of the room (the read, the send and the others behind the membership check).
+      # The reason is read from rows on THIS node: a second device that has not yet received a resignation made
+      # elsewhere answers `community.not_found` until the row arrives, and then `community.left`.
+      gone:           {type: enum, values: [here, left, removed]}
     where:
+      # Being out of the room is a refusal of the read, by one of those two ids.
+      - "room.gone = here or room.refused"
       - "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)"
       # No transcript is read until the pair is open (UserChatViewModel.openPair).
       - "room.phase = open or (not room.any and not room.ops and not room.attach)"
@@ -459,6 +494,8 @@ writes:
   # A message typed in this room's composer, at this room's scope, does not widen, so it takes one
   # step (L6; the pinned table's `widens_when`): placed at the scope of the surface it is entered on.
   send: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
+  # "Try again" on a held message: the same words to the same room, by the same route (CIRISClient#371).
+  send_again: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [unsent], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
   # One step (CC's cell, and the owner, 2026-12-02): no sheet in front. The author's node keeps the body.
   # On a 0.5 node the person may have picked a reason code in the message's menu: each code is its own
   # menu item and so its own press; a 0.6 node reads none, and the screen sends none.
@@ -469,6 +506,8 @@ defs:
   open_room: "answered and room.phase = open"
   populated: "open_room and room.any"
   joining:   "answered and room.phase != open"
+  # The node said the person left or was removed: final.
+  room_gone: "room = ok and room.gone != here"
 ```
 
 ```yaml csd:view
@@ -505,6 +544,8 @@ instances:
   - {id: unopened, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_msg_unopened_${message.attestationId}"}
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_moderation_note_${message.attestationId}"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
+  # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
+  - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
   - {id: attached, primitive: FieldRow, present: "attached and not joining", was: chat_attached}
   # Disabled Send says why, and only then (the over-ceiling case is the counter's, not modelled: a text is blank or filled).
   # The header's line under the title (txt_chat_roster); always drawn. Its three wordings are in §2.4.
@@ -536,6 +577,14 @@ acts:
   - {id: room_poll, present: open_room, effect: [{ask: room}]}
   # No answer: the screen says it does not know (mobile.chat_send_unknown, in the revise note), re-reads the
   # room, keeps the draft in the box and resends nothing.
+  # Refused (CIRISClient#371): the node wrote nothing, and the message is held in the conversation as "Not
+  # sent" with the node's reason (`unsent`), not put back under a banner and never dropped. A refusal the node
+  # marks "not yet" (409 `community.seating` with `Retry-After`, the only not-yet from 0.6.7 on; any other reasoned
+  # 409 / 503 with `Retry-After`; and the bare 404 `community.not_found`, kept only as the 0.6.6 fallback, because
+  # that node answered it while a seat was confirmed and nothing on the answer tells the two apart: no version
+  # string is read) is tried again by itself, waiting the node's `Retry-After` (at most 30 s) or 5 s, up to nine
+  # tries; from the first of those the message reads "Sending…" in the conversation, and it becomes "Not sent"
+  # only when the tries run out. Not modelled: those tries are one `send` whose answer is its last.
   - id: send
     present: "not joining"
     enabled: "(draft != blank or attached) and open_room"
@@ -543,9 +592,28 @@ acts:
     shows: [attached]
     effect:
       - issue: send
-        on_ok: [{set: {draft: blank, attached: false, write_refused: false}}, {ask: room}]
-        on_refused: [{set: {write_refused: true}}]
+        on_ok: [{set: {draft: blank, attached: false, write_refused: false, send_result: none}}, {ask: room}]
+        # Refused: nothing was written. The words leave the box and stay in the conversation as not sent, and
+        # the room is read again: what refused the words is the room's state too. Where the refusal is
+        # `community.left` or `community.removed` that read answers `room.gone`, the held message says why
+        # ("You left this room." / "You were removed from this room.") and offers no Try again.
+        on_refused: [{set: {unsent: true, draft: blank, attached: false, send_result: refused}}, {ask: room}]
         on_fail: [{set: {revise_note: true}}, {ask: room}]
+  # A held message: "Try again" sends it once more; "Remove" lets it go (nothing was written, nothing is withdrawn).
+  - id: unsent_retry
+    per: held
+    was: "btn_chat_unsent_retry.$id"
+    # Not offered once the node said the person is out of the room: that answer is final. Remove still is.
+    present: "unsent and not joining and not room_gone"
+    enabled: open_room
+    reason: mobile.chat_send_reason_room_not_open
+    shows: [unsent]
+    effect:
+      - issue: send_again
+        on_ok: [{set: {unsent: false, send_result: none}}, {ask: room}]
+        on_refused: [{set: {unsent: true, send_result: refused}}]
+        on_fail: [{ask: room}]
+  - {id: unsent_remove, per: held, was: "btn_chat_unsent_remove.$id", present: "unsent and not joining", effect: [{set: {unsent: false, send_result: none}}]}
   # One step, from the message's menu (mi_chat_withdraw_<code>_<id>, mi_chat_recant_<code>_<id>); the note says what it did.
   - id: withdraw
     per: message
@@ -596,6 +664,12 @@ writes:
 view:
   # The ids are the Kotlin tags, where the gate reads a drafted instance from the tag (no `_chat_` in the middle).
   - {id: chat_editing_banner, primitive: FieldRow, present: "editing and not joining"}
+  # What this person calls the room (CIRISClient#380): live, described in §2, not yet in the gated blocks.
+  # `rename` is the top bar's control (`btn_chat_rename`) and the sheet it opens (`sheet_chat_rename`, `input_chat_rename`).
+  - {id: rename, primitive: CardShell}
+  - {id: rename_save, primitive: FieldRow}
+  - {id: rename_cancel, primitive: FieldRow}
+  - {id: rename_refusal, primitive: FieldRow}
   - {id: save_replace_reason, primitive: FieldRow, present: "editing and not joining and draft = blank"}
 acts:
   - {id: save_replace, present: "not joining and editing", enabled: "draft != blank and open_room", reason: mobile.chat_replace_reason_empty,

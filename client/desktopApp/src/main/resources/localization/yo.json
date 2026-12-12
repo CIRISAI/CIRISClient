@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS kò tíì lè ṣètò àkàǹtì fún ẹnikẹ́ni tí kò tí ì pé ọmọ ọdún méjìdínlógún.",
     "setup_you_minor_refused_body": "Ẹni tí ó ní ìdúró fún nódù tàbí aṣojú gbọ́dọ̀ jẹ́ àgbàlagbà, o sì sọ pé o kò tí ì pé ọmọ ọdún méjìdínlógún. A kò dá ohunkóhun sílẹ̀, bẹ́ẹ̀ ni a kò fi ohunkóhun ránṣẹ́.",
     "claim_node_minor_refused_body": "Ẹni tí ó ní ìdúró fún nódù tàbí aṣojú gbọ́dọ̀ jẹ́ àgbàlagbà, àkàǹtì yìí sì ti jẹ́ àkọsílẹ̀ gẹ́gẹ́ bí ẹni tí kò tí ì pé ọmọ ọdún méjìdínlógún. A kò bẹ̀rẹ̀ gbígba náà, bẹ́ẹ̀ ni kò sí ohun tí a fọwọ́ sí.",
-    "setup_apply_skipped_no_agent": "Kò sí ohun tí a óò fi ránṣẹ́: ẹ̀rọ yìí ń ṣiṣẹ́ láìsí aṣojú kankan."
+    "setup_apply_skipped_no_agent": "Kò sí ohun tí a óò fi ránṣẹ́: ẹ̀rọ yìí ń ṣiṣẹ́ láìsí aṣojú kankan.",
+    "contacts_added_unnamed": "Ẹni yìí ti di olùbásọ̀rọ̀ báyìí.",
+    "chat_not_sent": "A kò fi ránṣẹ́",
+    "community_applied_create": "A ti dá yàrá náà sílẹ̀.",
+    "community_row_secondary_one": "Ọmọ ẹgbẹ́ kan · ipò rẹ: {role}",
+    "chat_subtitle_members_one": "Ọmọ ẹgbẹ́ kan · ààlà àwùjọ"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Àyípadà yẹn kò dúró de ẹnikẹ́ni.",
     "subject_may_not_voice": "O kò lè fọwọ́ sí ìyípadà nípa ara rẹ.",
     "consensus_protocol_unsupported": "Nódù yìí ń dá gbogbo yàrá sílẹ̀ lábẹ́ òfin ọ̀pọ̀ rẹpẹtẹ nìkan.",
-    "seating": "Wọ́n ṣì ń fi ọ́ kún yàrá yìí. Gbìyànjú lẹ́ẹ̀kan síi láìpẹ́."
+    "seating": "Wọ́n ṣì ń fi ọ́ kún yàrá yìí. Gbìyànjú lẹ́ẹ̀kan síi láìpẹ́.",
+    "left": "O ti kúrò nínú yàrá yìí.",
+    "removed": "A yọ ọ́ kúrò nínú yàrá yìí."
   },
   "partnership_queue": {
     "title": "Ṣíṣe àjọṣepọ̀ pẹ̀lú aṣojú yìí",

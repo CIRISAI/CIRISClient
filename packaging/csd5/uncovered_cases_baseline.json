@@ -401,7 +401,8 @@
   "CSD-091 recant=refused",
   "CSD-091 send=done",
   "CSD-091 send=failed",
-  "CSD-091 send=refused",
+  "CSD-091 send_again=failed",
+  "CSD-091 send_result=refused",
   "CSD-091 withdraw=done",
   "CSD-091 withdraw=failed",
   "CSD-091 withdraw=refused"
@@ -420,6 +421,7 @@
   "CSD-093 join.phase=joined",
   "CSD-093 join=ok",
   "CSD-093 result=refused",
+  "CSD-093 scanner=failed",
   "CSD-093 send=failed"
  ],
  "CSD-095": [
@@ -570,8 +572,7 @@
   "CSD-110 rooms.kind=listed",
   "CSD-110 rooms.kind=not_mounted",
   "CSD-110 rooms.kind=refused",
-  "CSD-110 rooms=failed",
-  "CSD-110 rooms=ok"
+  "CSD-110 rooms=failed"
  ],
  "CSD-133": [
   "CSD-133 roster=failed",

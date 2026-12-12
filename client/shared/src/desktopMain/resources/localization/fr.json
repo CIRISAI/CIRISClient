@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS ne peut pas encore configurer de compte pour une personne de moins de 18 ans.",
     "setup_you_minor_refused_body": "La personne responsable d'un nœud ou d'un agent doit être majeure, et vous avez indiqué avoir moins de 18 ans. Rien n'a été créé et rien n'a été envoyé.",
     "claim_node_minor_refused_body": "La personne responsable d'un nœud ou d'un agent doit être majeure, et ce compte est enregistré comme ayant moins de 18 ans. La revendication n'a pas été lancée et rien n'a été signé.",
-    "setup_apply_skipped_no_agent": "Rien à envoyer : cet appareil n'exécute aucun agent."
+    "setup_apply_skipped_no_agent": "Rien à envoyer : cet appareil n'exécute aucun agent.",
+    "contacts_added_unnamed": "Cette personne est désormais un contact.",
+    "chat_not_sent": "Non envoyé",
+    "community_applied_create": "Le salon est créé.",
+    "community_row_secondary_one": "1 membre · votre rôle : {role}",
+    "chat_subtitle_members_one": "1 membre · portée communautaire"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Cette modification n'attend personne.",
     "subject_may_not_voice": "Vous ne pouvez pas signer une modification vous concernant.",
     "consensus_protocol_unsupported": "Cet appareil ne fonde les pièces que selon une règle de majorité.",
-    "seating": "Vous êtes toujours en cours d'ajout à cette pièce. Réessayez dans un instant."
+    "seating": "Vous êtes toujours en cours d'ajout à cette pièce. Réessayez dans un instant.",
+    "left": "Vous avez quitté ce salon.",
+    "removed": "Vous avez été retiré de ce salon."
   },
   "partnership_queue": {
     "title": "Partenariat avec cet agent",

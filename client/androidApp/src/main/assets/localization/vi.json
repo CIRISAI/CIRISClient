@@ -4957,7 +4957,12 @@
     "setup_you_age_minor_refused_cost": "CIRIS chưa thể thiết lập tài khoản cho người dưới 18 tuổi.",
     "setup_you_minor_refused_body": "Người chịu trách nhiệm về một nút hoặc một tác nhân phải là người trưởng thành, và bạn đã nói rằng bạn dưới 18 tuổi. Không có gì được tạo ra và không có gì được gửi.",
     "claim_node_minor_refused_body": "Người chịu trách nhiệm về một nút hoặc một tác nhân phải là người trưởng thành, và tài khoản này được ghi nhận là dưới 18 tuổi. Việc nhận sở hữu chưa được bắt đầu và không có gì được ký.",
-    "setup_apply_skipped_no_agent": "Không có gì để gửi: thiết bị này không chạy tác nhân nào."
+    "setup_apply_skipped_no_agent": "Không có gì để gửi: thiết bị này không chạy tác nhân nào.",
+    "contacts_added_unnamed": "Người này hiện đã là liên hệ.",
+    "chat_not_sent": "Chưa gửi",
+    "community_applied_create": "Phòng đã được tạo.",
+    "community_row_secondary_one": "1 thành viên · vai trò của bạn: {role}",
+    "chat_subtitle_members_one": "1 thành viên · phạm vi cộng đồng"
   },
   "moderation": {
     "ladder": {
@@ -6593,7 +6598,9 @@
     "not_pending": "Thay đổi đó không chờ ai cả.",
     "subject_may_not_voice": "Bạn không thể ký một thay đổi về chính mình.",
     "consensus_protocol_unsupported": "Nút này chỉ thiết lập mọi phòng theo quy tắc đa số.",
-    "seating": "Bạn vẫn đang được thêm vào phòng này. Hãy thử lại trong giây lát."
+    "seating": "Bạn vẫn đang được thêm vào phòng này. Hãy thử lại trong giây lát.",
+    "left": "Bạn đã rời khỏi phòng này.",
+    "removed": "Bạn đã bị xóa khỏi phòng này."
   },
   "partnership_queue": {
     "title": "Hợp tác với tác nhân này",
