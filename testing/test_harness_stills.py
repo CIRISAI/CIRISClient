@@ -72,11 +72,13 @@ class Stills(unittest.TestCase):
             self.assertEqual(s["sha256"], hashlib.sha256(png.read_bytes()).hexdigest())
             self.assertEqual(s["display_name"], "Maya Okafor")
         self.assertEqual(len(self.fake.shots), 2)
-        # The record names the stills and the display name, which the app does not apply yet, and says so.
+        # The record names the stills and the display name, which the host's display_name part applied in the app
+        # (POST /display-name, test mode only).
         # `dir` is the directory's path since ciris-harness 0.3.0 (through 0.2.1 it was the bare name `run.stills`).
         self.assertEqual(record["stills"]["status"], "pass")
         self.assertEqual(Path(record["stills"]["dir"]).resolve(), (rec.parent / "run.stills").resolve())
-        self.assertEqual(record["display_names"]["m"]["status"], "unimplemented")
+        self.assertEqual(record["display_names"]["m"]["status"], "pass")
+        self.assertEqual(self.fake.shown_name, "Maya Okafor")
         self.assertEqual(record["spec"]["sha256"], rr.sha256(self.tmp / "spec.yaml"))
 
     def test_a_declined_capture_and_a_step_that_never_ran_are_named(self) -> None:
@@ -89,6 +91,15 @@ class Stills(unittest.TestCase):
         self.assertIn("declined", by["first"]["why"])
         self.assertEqual(by["never"]["why"], "step 999 never ran on device m")
         self.assertEqual(json.loads(rec.read_text(encoding="utf-8"))["stills"]["status"], "error")
+
+    def test_an_app_outside_test_mode_refuses_the_display_name_and_the_record_says_error(self) -> None:
+        self.fake.test_mode = False
+        code, rec = self.run_(self.spec([{"name": "done", "device": "m"}]))
+        self.assertEqual(code, 0)
+        row = json.loads(rec.read_text(encoding="utf-8"))["display_names"]["m"]
+        self.assertEqual(row["status"], "error")
+        self.assertIn("not_test_mode", row["why"])
+        self.assertIsNone(self.fake.shown_name)
 
     def test_a_run_without_a_spec_takes_no_stills(self) -> None:
         rec = self.tmp / "plain.json"

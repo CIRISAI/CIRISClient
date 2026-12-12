@@ -314,6 +314,12 @@ class TestAutomationServer:
     def act(self, action: str, **kw: Any) -> Any:
         return self._call("POST", "/act", {"action": action, **kw})
 
+    def set_display_name(self, name: str) -> bool:
+        """POST /display-name: the name the app SHOWS for its owner, test mode only (a blank name clears it). Never
+        sent to the node; the CI label on the network record stays. True once the app answers with that name."""
+        r = self._call("POST", "/display-name", {"name": name})
+        return isinstance(r, dict) and r.get("success") is True and (r.get("text") or "") == name.strip()
+
     def screenshot(self, path: str) -> bool:
         """Ask the app to raise itself and capture. Returns False if it declined."""
         try:

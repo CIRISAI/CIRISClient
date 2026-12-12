@@ -133,7 +133,26 @@ object TestAutomationHandler {
         circle = TestAutomationState.circle,
         tab = TestAutomationState.tab,
         hostOverlay = TestAutomationState.hostOverlay?.invoke().orEmpty(),
+        displayName = TestDisplayName.current().orEmpty(),
     )
+
+    /**
+     * POST /display-name (the harness's `display_name` part): the name the app SHOWS for its owner, in test mode
+     * only. Never sent to the node and never stored ([TestDisplayName]); the CI label on the network record stays.
+     * Every route of this server runs only in test mode already; this asks again, so the override cannot be set
+     * by any other caller of the handler either.
+     */
+    fun handleDisplayName(
+        request: DisplayNameRequest,
+        testMode: Boolean = ai.ciris.mobile.shared.platform.TestAutomation.isEnabled(),
+    ): ActionResponse {
+        val refused = TestDisplayName.apply(request.name, testMode)
+        return if (refused == null) {
+            ActionResponse(success = true, action = "display-name", text = TestDisplayName.current(testMode).orEmpty())
+        } else {
+            ActionResponse(success = false, action = "display-name", error = refused)
+        }
+    }
 
     fun handleScreen(): ScreenResponse {
         return ScreenResponse(screen = TestAutomationState.currentScreen)

@@ -92,7 +92,13 @@ object PersonNames {
     /** Forget everything a session taught (sign-out): the next person must not read this one's names. */
     fun forgetRoomMembers() = roomNames.clear()
 
-    internal fun of(keyId: String): String? = own[keyId] ?: names[keyId] ?: roomNames[keyId]
+    /**
+     * What is DRAWN for [keyId]. The owner's own name goes through the test-mode display override
+     * ([ai.ciris.mobile.shared.testing.TestDisplayName], a marketing scene's name), which outside test mode is the
+     * name itself. [ownOf], which is what reaches the node (OwnNameSync), never does.
+     */
+    internal fun of(keyId: String): String? =
+        own[keyId]?.let { ai.ciris.mobile.shared.testing.TestDisplayName.shown(it) } ?: names[keyId] ?: roomNames[keyId]
 
     /** The name this device knows for [keyId] (the owner's own, or a contact's), or null: never a key. */
     fun known(keyId: String): String? = of(keyId)

@@ -9,6 +9,8 @@ the function that needs it, so registering costs nothing and a part the run neve
                engine's stills take the `still` part below instead of a POST that would only be refused
   still        capture_parts.still: desktop the app's own readback, Android `adb exec-out screencap`, iOS
                `simctl io screenshot`
+  display_name the app's POST /display-name (TestAutomationServer.set_display_name): what the app SHOWS for its
+               owner, in test mode only; never sent to the node, and the CI label on the network record stays
   record       capture_parts.record: desktop the readback at a fixed rate into ffmpeg, Android `screenrecord` in
                180 s segments, iOS `simctl io recordVideo`
   navigator    nav_map.build + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
@@ -83,9 +85,15 @@ def platform(name: str):
     return platform_host.factory(name)
 
 
+def display_name(device: str, drv, name: str) -> bool:
+    """A marketing scene's name for `device`, applied in the app (test mode). The engine records an exception as an
+    `error` with its words (capture.apply_display_names)."""
+    return drv.set_display_name(name)
+
+
 def register_host() -> ports.Host:
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
-                          still=still, record=record)
+                          still=still, record=record, display_name=display_name)
 
 
 def pins() -> dict:
