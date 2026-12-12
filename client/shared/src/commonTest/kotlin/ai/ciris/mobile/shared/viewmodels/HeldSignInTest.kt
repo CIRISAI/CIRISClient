@@ -47,6 +47,7 @@ class HeldSignInTest {
         node: RecordingSetupNode = RecordingSetupNode(),
         webHold: List<String> = listOf("google"),
         native: Boolean = false,
+        providers: Set<String> = signInProvidersOn(SignInPlatform.DESKTOP_OTHER),
     ): Pair<SetupViewModel, RecordingSetupNode> {
         node.signin = { SigninState(claimed = false, providers = listOf("google"), webHold = webHold) }
         val vm = SetupViewModel(
@@ -58,6 +59,9 @@ class HeldSignInTest {
             deviceStore = { _, _ -> },
             signInAlwaysRequired = true,
             nativeProviderSignIn = native,
+            // The rig is a desktop, whatever runs the test: the held sign-in is a desktop flow, and without this
+            // the provider set was the host's (on the iOS simulator Apple only, so a Google hold never started).
+            signInProviders = providers,
             itemTimeoutMs = 5_000,
             ownerStandingAskMs = 1, ownerStandingMaxAskMs = 2, ownerStandingWindowMs = 6,
             heldPollMs = 1,
@@ -115,6 +119,18 @@ class HeldSignInTest {
         val (phone, _) = rig(native = true)
         phone.readSignin()
         assertNull(phone.state.value.webHoldProvider)
+
+        // A provider this platform may not offer (Google where only Apple is, CIRISClient#389) is not offered
+        // either, and asking for it anyway ends in a named refusal: no browser, no hand-off, not silence.
+        val (appleOnly, n3) = rig(providers = signInProvidersOn(SignInPlatform.IOS))
+        appleOnly.readSignin()
+        assertNull(appleOnly.state.value.webHoldProvider)
+        appleOnly.startHeldSignIn { opened += it; true }
+        assertTrue(opened.isEmpty(), "no browser opened for a provider the platform does not offer")
+        assertFalse("handoff" in n3.calls)
+        assertEquals(HeldSignInPhase.FAILED, appleOnly.state.value.held.phase)
+        assertEquals(SetupViewModel.HELD_NOT_OFFERED, appleOnly.state.value.held.reasonId)
+        assertEquals(SetupViewModel.HELD_NOT_OFFERED, oldNode.state.value.held.reasonId)
     }
 
     // csd-case: CSD-083 hold_flow=done

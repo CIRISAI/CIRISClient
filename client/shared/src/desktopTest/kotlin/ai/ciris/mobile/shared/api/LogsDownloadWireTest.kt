@@ -46,6 +46,33 @@ class LogsDownloadWireTest {
         assertEquals(LogsDownload.NotOwner("Insufficient permissions. Requires ADMIN role or higher."), r)
     }
 
+    // CIRISClient#374 (Pixel 6, agent 3.0.2 / server 0.6.6): "HTTP 502" with no words. The agent's handler
+    // has no 502; the node's reverse proxy answers it, in plain text, when the agent behind it does not
+    // answer (CIRISServer src/proxy.rs gateway_err). That is told apart from a 502 the agent words itself.
+    @Test fun a_502_from_the_nodes_proxy_is_the_agent_not_answering_not_a_bare_status() = runBlocking {
+        val seen = CopyOnWriteArrayList<String>()
+        val nodes = "upstream http://127.0.0.1:8080/v1/telemetry/logs/download?tail_kib=2048: error sending request for url"
+        assertEquals(LogsDownload.AgentNotAnswering, CIRISApiClient(agent(502, nodes.toByteArray(), seen = seen), "t").downloadLogsZip())
+        val agents = """{"detail":"The folded node did not answer GET /v1/setup/owned-nodes."}"""
+        assertEquals(
+            LogsDownload.Failed(502, "The folded node did not answer GET /v1/setup/owned-nodes."),
+            CIRISApiClient(agent(502, agents.toByteArray(), seen = seen), "t").downloadLogsZip(),
+        )
+        assertEquals(LogsDownload.Failed(502, null), CIRISApiClient(agent(502, "<html>Bad Gateway</html>".toByteArray(), seen = seen), "t").downloadLogsZip())
+    }
+
+    // A 0.6 node's own logs have their own route, which does not pass through the agent.
+    @Test fun a_0_6_nodes_own_logs_are_read_at_the_node_route_with_the_owners_session() = runBlocking {
+        val seen = CopyOnWriteArrayList<String>()
+        val body = """{"data":{"logs":[{"timestamp":"2026-12-09T08:12:01Z","level":"WARN","service":"ciris_server::proxy","message":"reverse proxy","context":null,"trace_id":null}],"total":1,"has_more":false}}"""
+        val url = agent(200, body.toByteArray(), mapOf("Content-Type" to "application/json"), seen)
+        val got = CIRISApiClient("http://127.0.0.1:9", "sess:tok").getNodeOwnLogs(level = "WARN", limit = 50, nodeUrl = url)
+        assertEquals(listOf("GET /v1/node/telemetry/logs?level=WARN&limit=50 auth=Bearer sess:tok"), seen.toList())
+        assertEquals(1, got.total)
+        assertEquals("ciris_server::proxy", got.logs.single().service)
+        assertEquals("reverse proxy", got.logs.single().message)
+    }
+
     @Test fun tail_kib_is_kept_inside_the_agents_bounds() = runBlocking {
         val seen = CopyOnWriteArrayList<String>()
         val url = agent(404, ByteArray(0), seen = seen)

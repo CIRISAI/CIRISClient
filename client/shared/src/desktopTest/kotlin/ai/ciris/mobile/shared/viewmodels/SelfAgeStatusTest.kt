@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.models.safety.AssuranceLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** `GET /v1/self/age`'s band as the Safety card's posture, on a 0.6 node. */
 class SelfAgeStatusTest {
@@ -24,5 +25,23 @@ class SelfAgeStatusTest {
     fun unknownOrAnythingElseIsNoBandNeverAGuess() {
         assertNull(selfAgeStatus("k", "unknown").ageAssurance)
         assertNull(selfAgeStatus("k", "18_plus").ageAssurance)
+    }
+
+    // CIRISClient#379: a 0.6 node reads `unknown` for an owner who stated 18 or older (a stated adult
+    // raises nothing), so that reading is never worded "treated protectively (as a minor)".
+    @Test
+    fun noBandFromTheOwnStatementReadIsNotWordedAsAMinor() {
+        val read = selfAgeStatus("k", "unknown")
+        assertTrue(read.ownStatementOnly)
+        assertEquals("mobile.child_safety_posture_none_recorded", postureLineKey(read.ageAssurance?.band, read.ownStatementOnly))
+    }
+
+    @Test
+    fun theAggregateReadKeepsItsProtectiveDefaultAndABandKeepsItsLine() {
+        assertEquals("mobile.child_safety_posture_unknown", postureLineKey(null, ownStatementOnly = false))
+        assertEquals("mobile.child_safety_posture_adult", postureLineKey(AgeBand.ADULT, ownStatementOnly = true))
+        assertEquals("mobile.child_safety_posture_minor", postureLineKey(AgeBand.MINOR, ownStatementOnly = true))
+        // The screen never turns the node's `unknown` into adult.
+        assertNull(selfAgeStatus("k", "unknown").ageAssurance)
     }
 }

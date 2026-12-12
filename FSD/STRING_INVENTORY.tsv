@@ -1805,6 +1805,7 @@ mobile.call_audio_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_camera_off	client	client	literal	-	-	-	-
 mobile.call_camera_on	client	client	literal	-	159	differs:7	-
 mobile.call_chat	client	client	literal	-	-	-	-
+mobile.call_chat_hide	client	client	literal	-	-	-	-
 mobile.call_choose	client	client	literal	-	-	-	-
 mobile.call_connecting	client	client	literal	-	-	-	-
 mobile.call_decline	client	client	literal	-	160	differs:26	-
@@ -2054,6 +2055,7 @@ mobile.child_safety_mode_label	client	client	literal	-	176	differs:10	-
 mobile.child_safety_no_answer_title	client	client	literal	-	-	-	-
 mobile.child_safety_posture_adult	client	client	literal	-	-	-	-
 mobile.child_safety_posture_minor	client	client	literal	-	-	-	-
+mobile.child_safety_posture_none_recorded	client	client	literal	-	-	-	-
 mobile.child_safety_posture_not_on_this_node	client	client	literal	-	-	-	-
 mobile.child_safety_posture_section	client	client	literal	-	-	-	-
 mobile.child_safety_posture_self_unfalsifiable	client	client	literal	-	-	-	-
@@ -3584,7 +3586,9 @@ mobile.logs_auto_scroll	client	client	literal	-	-	-	-
 mobile.logs_auto_scroll_on	client	client	literal	-	-	-	-
 mobile.logs_collapse	client	client	literal	-	183	differs:9	-
 mobile.logs_download	client	client	literal	-	-	-	-
+mobile.logs_download_agent_silent	client	client	literal	-	-	-	-
 mobile.logs_download_failed	client	client	literal	-	-	-	-
+mobile.logs_download_local_only	client	client	literal	-	-	-	-
 mobile.logs_download_not_owner	client	client	literal	-	-	-	-
 mobile.logs_download_not_written	client	client	literal	-	-	-	-
 mobile.logs_download_saved	client	client	literal	-	-	-	-

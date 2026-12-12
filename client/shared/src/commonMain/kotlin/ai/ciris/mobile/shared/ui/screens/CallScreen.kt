@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,7 +105,7 @@ fun CallScreen(
     val inCall = call?.state?.collectAsState()?.value is ai.ciris.mobile.shared.calls.CallState.InCall &&
         state is CallPermissionState.Ready
     val compact = LocalIsCompactWindow.current
-    // Beside the call on a wide window, from the start; over it on a phone, when asked for.
+    // Beside the call on a wide window, from the start; below it on a phone, when asked for.
     var chatOpen by remember(compact) { mutableStateOf(!compact) }
     val chatShown = chat != null && inCall && chatOpen
     Scaffold(
@@ -143,17 +144,27 @@ fun CallScreen(
       // BELOW and each takes half the height. One Box with the call always its
       // first child, sized by modifier, so changing arrangement never moves
       // the call out of composition.
+      //
+      // A PHONE TOO (CIRISClient#370). On a compact window the chat used to
+      // cover the call: no video tile and no Share screen until the person
+      // found "Close", which on a phone reads as closing the call. The chat
+      // now never covers the call on any window ([callChatPlace] has no such
+      // answer), and Share screen is held above the call's controls instead
+      // of at the end of the scrolling content, so it is in view whenever
+      // the call is, however little height the call has.
       androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-       val beside = chatShown && !compact && maxWidth >= CALL_BESIDE_MIN_WIDTH
-       val below = chatShown && !compact && !beside
+       val place = callChatPlace(chatShown, compact, maxWidth.value)
+       val beside = place == CallChatPlace.BESIDE
+       val below = place == CallChatPlace.BELOW
        val callSize = when {
            beside -> Modifier.width(maxWidth - CALL_CHAT_WIDTH).fillMaxHeight()
            below -> Modifier.fillMaxWidth().height(maxHeight / 2)
            else -> Modifier.fillMaxSize()
        }
        androidx.compose.foundation.layout.Box(callSize.align(androidx.compose.ui.Alignment.TopStart)) {
+       Column(Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp)
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
                 .verticalScroll(rememberScrollState()).testable("call_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -215,12 +226,18 @@ fun CallScreen(
             CallSaveState()
             remember { ai.ciris.mobile.shared.calls.media.h264Download() }?.let { H264Control(it, call) }
         }
-        if (chatShown && compact && chat != null) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize().testable("card_call_chat", "over"),
-                color = MaterialTheme.colorScheme.background,
-            ) { chat { chatOpen = false } }
+        // Share screen, held under the call's content and above its controls: not scrolled away.
+        // Its own height is bounded, since a desktop lists every window to choose from.
+        val live = call?.state?.collectAsState()?.value as? ai.ciris.mobile.shared.calls.CallState.InCall
+        if (inCall && call != null && live?.videoAllowed == true) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = CALL_SHARE_MAX_HEIGHT)
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { ShareControls(call) }
         }
+       }
        }
         if (beside && chat != null) {
             androidx.compose.foundation.layout.Box(
@@ -623,8 +640,9 @@ private fun LiveCall(
                 )
             }
             if (!s.relaySeat) RelayRow(call, s)
-            // Sharing is video: in a call that carries none, the line above says why there is no button.
-            if (s.videoAllowed) ShareControls(call)
+            // Share screen is not here: the screen holds it above the call's controls, in view
+            // whenever the call is (CIRISClient#370). Sharing is video: in a call that carries
+            // none, the line above says why there is no button.
             s.departed.forEach { (member, reason) ->
                 Text(
                     localizedString(memberLeftKey(reason)),
@@ -671,7 +689,8 @@ private fun CallControls(
                 OutlinedButton(
                     onClick = onChat,
                     modifier = Modifier.weight(1f).testableClickable("btn_call_chat") { onChat() },
-                ) { Text(localizedString(if (chatOpen) "mobile.common_close" else "mobile.call_chat")) }
+                    // "Hide chat", not "Close": on a phone "Close" beside Leave read as closing the call (#370).
+                ) { Text(localizedString(if (chatOpen) "mobile.call_chat_hide" else "mobile.call_chat")) }
             }
             Button(
                 onClick = { call.leave(); onBack() },
@@ -1005,3 +1024,21 @@ private val CALL_CHAT_WIDTH = 420.dp
 
 /** Beside only when the call keeps at least the chat's width plus room for a picture; narrower, the chat goes below. */
 private val CALL_BESIDE_MIN_WIDTH = 900.dp
+
+/** The most height the held Share screen block takes (a desktop's list of windows scrolls inside it). */
+private val CALL_SHARE_MAX_HEIGHT = 220.dp
+
+/** Where the room's chat sits on the call screen. There is no answer in which it covers the call. */
+internal enum class CallChatPlace { NONE, BESIDE, BELOW }
+
+/**
+ * Where the chat goes for a window of [widthDp] (CIRISClient#370). Beside the call only on a
+ * window that is not compact and is wide enough for both; on a phone, and on any narrower window,
+ * below it, each taking half the height. The video tiles and the call's controls stay in view
+ * with the chat open on every platform.
+ */
+internal fun callChatPlace(chatShown: Boolean, compact: Boolean, widthDp: Float): CallChatPlace = when {
+    !chatShown -> CallChatPlace.NONE
+    !compact && widthDp >= CALL_BESIDE_MIN_WIDTH.value -> CallChatPlace.BESIDE
+    else -> CallChatPlace.BELOW
+}

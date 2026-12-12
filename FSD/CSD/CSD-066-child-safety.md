@@ -153,7 +153,8 @@ signature; not a wrong password), `watchlist_write_not_holder` for a 403,
 
 The posture block does separate its zero: `ChildSafetyScreen.kt:129` shows a
 progress indicator while `statusLoading`, and `AgeBand` null renders
-`mobile.child_safety_posture_unknown` rather than defaulting to adult. That is
+`mobile.child_safety_posture_unknown` (on a 0.6 node,
+`mobile.child_safety_posture_none_recorded`, §2.5) rather than defaulting to adult. That is
 the ConstitutionalScreen killswitch rule (CSD-003 §2) applied here, and it is why
 the age half of this card needs tags rather than a rewrite.
 
@@ -530,9 +531,21 @@ what it serves and 404s the rest.
   `txt_posture_band`: any of the node's minor bands as minor, `adult` as adult,
   anything else as no band on record, always at the self-declared level. Only
   when both reads fail is the block `not_on_this_node`, and the failure shown
-  is the first one. So an owner who stated "18 or older" reads "no age
-  assurance on record" on 0.6: that is what the node answers, and the screen
-  does not turn it into "adult". The two age buttons write `POST /v1/self/age`
+  is the first one. So an owner who stated "18 or older" reads no band on 0.6:
+  that is what the node answers, and the screen does not turn it into "adult".
+  It does not say "treated protectively (as a minor)" either (CIRISClient#379):
+  no band from this read is worded `mobile.child_safety_posture_none_recorded`
+  (no age range on record here; stating 18 or older records nothing, so it
+  reads the same as not answering), because the node reads it for a stated
+  adult too and gates nothing on it (next point). No band from the 0.5
+  aggregate read keeps `mobile.child_safety_posture_unknown`, the protective
+  default that node applies (`postureLineKey`; `SelfAgeStatusTest`,
+  `SafetyCardTest.anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor`).
+  The tag is `txt_posture_band` with the value `unknown` on both. **Open,
+  decides: Eric / CIRISServer:** whether the node should answer `adult` for a
+  live self-declared adult row; if it does, the adult line is drawn with no
+  change here, and this sentence is left for nothing stated and for an expired
+  statement. The two age buttons write `POST /v1/self/age`
   and the posture is read again after a recorded write. There is no verified
   rung on 0.6 and no read of another person's band. The watchlist read is
   `not_on_this_node` and a write cannot be sent.

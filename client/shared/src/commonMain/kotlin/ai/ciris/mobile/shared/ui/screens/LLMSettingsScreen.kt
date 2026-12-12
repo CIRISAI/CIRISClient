@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.ui.components.LocalLlmServerDiscovery
 import ai.ciris.mobile.shared.ui.components.rememberLocalLlmDiscoveryState
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
+import ai.ciris.mobile.shared.viewmodels.HostedAiOffer
 import ai.ciris.mobile.shared.viewmodels.LLMSettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.LlmAdapterItem
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
@@ -996,6 +997,7 @@ private fun RegisteredProvidersContent(
             Spacer(Modifier.height(12.dp))
             CirisServicesCard(
                 enabled = cirisServicesEnabled,
+                offer = llmViewModel.hostedAiOffer.collectAsState().value,
                 onDisable = { llmViewModel.disableCirisServices() },
                 onEnable = { llmViewModel.enableCirisServices() }
             )
@@ -1009,6 +1011,7 @@ private fun RegisteredProvidersContent(
 @Composable
 private fun CirisServicesCard(
     enabled: Boolean,
+    offer: HostedAiOffer,
     onDisable: () -> Unit,
     onEnable: () -> Unit
 ) {
@@ -1080,7 +1083,9 @@ private fun CirisServicesCard(
                     Spacer(Modifier.width(8.dp))
                     Text("Disable CIRIS Services")
                 }
-            } else {
+            } else if (offer == HostedAiOffer.LOCAL_OWNER) {
+                HostedAiNeedsProviderLine()
+            } else if (offer == HostedAiOffer.OFFERED) {
                 // The agent serves enable as well as disable; there is no
                 // reason to send anyone through a factory reset (CSD-021 §6.4).
                 OutlinedButton(
@@ -1098,6 +1103,21 @@ private fun CirisServicesCard(
             }
         }
     }
+}
+
+/**
+ * Hosted AI is absent for an owner who signs in locally, and this one sentence says why
+ * (CIRISClient#389). The wizard's agent step says the same words.
+ */
+@Composable
+private fun HostedAiNeedsProviderLine() {
+    val line = localizedString("mobile.setup_agent_hosted_absent")
+    Text(
+        text = line,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testable("txt_ciris_services_needs_provider", line),
+    )
 }
 
 /**
@@ -2317,6 +2337,7 @@ private fun CirisServicesToggle(llmViewModel: LLMSettingsViewModel, isCirisProxy
     val semantic = SemanticColors.Default
     var showDisableDialog by remember { mutableStateOf(false) }
     val isCirisServicesEnabled by llmViewModel.cirisServicesEnabled.collectAsState()
+    val offer by llmViewModel.hostedAiOffer.collectAsState()
 
     Card(
         modifier = Modifier
@@ -2365,6 +2386,8 @@ private fun CirisServicesToggle(llmViewModel: LLMSettingsViewModel, isCirisProxy
                 }
                 Switch(
                     checked = isCirisServicesEnabled,
+                    // Off stays reachable for everyone; on is for a Google or Apple owner only (#389).
+                    enabled = isCirisServicesEnabled || offer == HostedAiOffer.OFFERED,
                     onCheckedChange = { enabled ->
                         if (!enabled) {
                             showDisableDialog = true
@@ -2377,7 +2400,8 @@ private fun CirisServicesToggle(llmViewModel: LLMSettingsViewModel, isCirisProxy
                 )
             }
 
-            if (!isCirisServicesEnabled) {
+            if (!isCirisServicesEnabled && offer == HostedAiOffer.LOCAL_OWNER) HostedAiNeedsProviderLine()
+            if (!isCirisServicesEnabled && offer == HostedAiOffer.OFFERED) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically

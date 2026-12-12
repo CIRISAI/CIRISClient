@@ -106,10 +106,11 @@ data class SetupUiState(
     /**
      * The provider step 1 offers as a held browser sign-in: only where this platform has no native control, and
      * only one the node lists in `signin-state` `web_hold` (never `providers`: a provider listed there and not in
-     * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply).
+     * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply), and only
+     * one this platform may offer ([signInProvidersOn]: no Sign in with Apple on Linux, Windows or the web).
      */
     val webHoldProvider: String?
-        get() = if (build.nativeProviderSignIn) null else reads.signin?.webHold?.firstOrNull { it.isNotBlank() }
+        get() = if (build.nativeProviderSignIn) null else webHoldProviderOf(reads.signin?.webHold, build.signInProviders)
     /** "2 of 5". */
     val position: Int get() = positionOf(step, steps)
     val count: Int get() = steps.size
@@ -209,6 +210,8 @@ class SetupViewModel(
     ) != null,
     /** Android and iOS have the native Google / Apple control. */
     nativeProviderSignIn: Boolean = getPlatform().let { it == Platform.ANDROID || it == Platform.IOS },
+    /** The providers this platform may offer: Apple on iOS and macOS only, Google everywhere except iOS. */
+    signInProviders: Set<String> = signInProvidersOn(ai.ciris.mobile.shared.ui.screens.setup.currentSignInPlatform()),
     addDevicePollMs: Long = 2_500,
     addDeviceRetryMs: Long = 10_000,
     addDeviceRetryWindowMs: Long = 5 * 60_000,
@@ -229,7 +232,7 @@ class SetupViewModel(
     private val nonceSource: () -> String = { ai.ciris.mobile.shared.auth.newAppNonce() },
 ) : ViewModel() {
 
-    private val build0 = SetupBuild(hasAgent = hasAgent, signInAlwaysRequired = signInAlwaysRequired, nativeProviderSignIn = nativeProviderSignIn)
+    private val build0 = SetupBuild(hasAgent = hasAgent, signInAlwaysRequired = signInAlwaysRequired, nativeProviderSignIn = nativeProviderSignIn, signInProviders = signInProviders)
 
     private val _state = MutableStateFlow(SetupUiState(build = build0))
     val state: StateFlow<SetupUiState> = _state.asStateFlow()
@@ -277,7 +280,14 @@ class SetupViewModel(
      */
     fun startHeldSignIn(openBrowser: (String) -> Boolean) {
         val s = _state.value
-        val provider = s.webHoldProvider ?: return
+        val provider = s.webHoldProvider ?: run {
+            // No held sign-in is offered here: a native control, a node with no `web_hold`, or a provider this
+            // platform may not offer ([signInProvidersOn]). The step draws no button for it; a call that arrives
+            // anyway ends in a named refusal, never in silence, and opens nothing.
+            PlatformLogger.w(TAG, "held sign-in not started: $HELD_NOT_OFFERED (native=${s.build.nativeProviderSignIn}, platform offers ${s.build.signInProviders})")
+            update { it.copy(held = HeldSignInState(HeldSignInPhase.FAILED, reasonId = HELD_NOT_OFFERED)) }
+            return
+        }
         if (s.apply.phase == ApplyPhase.RUNNING) return
         heldJob?.cancel()
         val nonce = nonceSource()
@@ -835,6 +845,8 @@ class SetupViewModel(
         /** POST /v1/self/age on a 0.6 node before its producer lands: 501, not recorded yet (CIRISPersist#1307). */
         const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
         /** The interim steward request's scope: responsibility FOR a ward, never holding one (CC 0.5.1 §2580). */
+        /** A held sign-in was asked for where none is offered (the client's own reason id; no browser was opened). */
+        const val HELD_NOT_OFFERED = "auth.browser_signin.not_offered"
         const val STEWARD_SCOPE = "steward:responsible-for"
         /** Where the device name is kept on this device. */
         const val PREF_DEVICE_NAME = "device_friendly_name"

@@ -104,7 +104,20 @@ internal fun selfAgeStatus(keyId: String, band: String): SafetyStatusResponse {
         keyId = keyId,
         ageAssurance = read?.let { AgeAssurance(it, AssuranceLevel.SELF_DECLARED) },
         honesty = SafetyHonesty(),
+        ownStatementOnly = true,
     )
+}
+
+/**
+ * The sentence under "Your protective posture" (CIRISClient#379). A band is its own line. No band
+ * from the 0.5 aggregate read is the protective default that node applies. No band from a 0.6
+ * node's `GET /v1/self/age` ([ownStatementOnly]) is neither "adult" nor "treated as a minor": the
+ * node reads it for a stated adult too, and gates nothing on it.
+ */
+internal fun postureLineKey(band: AgeBand?, ownStatementOnly: Boolean): String = when (band) {
+    AgeBand.ADULT -> "mobile.child_safety_posture_adult"
+    AgeBand.MINOR -> "mobile.child_safety_posture_minor"
+    null -> if (ownStatementOnly) "mobile.child_safety_posture_none_recorded" else "mobile.child_safety_posture_unknown"
 }
 
 /** [SafetyApi] over the real client. */
@@ -248,6 +261,8 @@ data class SafetyState(
      */
     val subjectFailure: ReadFailure? = null,
     val ageAssurance: AgeAssurance? = null,
+    /** The posture came from the owner's own statement read (a 0.6 node), see [postureLineKey]. */
+    val postureOwnStatementOnly: Boolean = false,
     val statusHonesty: SafetyHonesty? = null,
     val statusLoading: Boolean = false,
     /** Why the posture could not be read — never rendered as "no band on record". */
@@ -393,6 +408,7 @@ class SafetyViewModel(
                 _state.value = _state.value.copy(
                     statusLoading = false,
                     ageAssurance = resp.ageAssurance,
+                    postureOwnStatementOnly = resp.ownStatementOnly,
                     statusHonesty = resp.honesty,
                 )
             } catch (e: CancellationException) {
@@ -402,6 +418,7 @@ class SafetyViewModel(
                 _state.value = _state.value.copy(
                     statusLoading = false,
                     ageAssurance = null,
+                    postureOwnStatementOnly = false,
                     statusFailure = ReadFailure.of(e),
                 )
             }

@@ -13,6 +13,8 @@ import platform.darwin.dispatch_get_main_queue
  */
 actual fun getPlatform(): Platform = Platform.IOS
 
+actual fun isMacDesktop(): Boolean = false
+
 /**
  * iOS implementation of platform logging.
  */

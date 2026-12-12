@@ -12,6 +12,8 @@ import android.util.Log
  */
 actual fun getPlatform(): Platform = Platform.ANDROID
 
+actual fun isMacDesktop(): Boolean = false
+
 /**
  * Android implementation of platform logging.
  */

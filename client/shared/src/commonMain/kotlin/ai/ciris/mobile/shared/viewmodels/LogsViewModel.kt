@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.api.SystemLogApiData
 import ai.ciris.mobile.shared.ui.screens.LogEntryData
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
+import ai.ciris.mobile.shared.ui.screens.LogsSource
 import ai.ciris.mobile.shared.ui.screens.LogsScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,11 @@ sealed interface LogsDownloadState {
     data object Working : LogsDownloadState
     /** Written: where, in words the person can act on, and how many logs it holds. */
     data class Saved(val where: String, val fileCount: Int?) : LogsDownloadState
+    /**
+     * The agent's zip did not come, and this device's own logs were written instead (CIRISClient#374).
+     * [why] is the agent's refusal; null when the node answered that the agent behind it is not answering.
+     */
+    data class SavedLocal(val where: String, val why: String?) : LogsDownloadState
     /** The agent sent the zip but nothing could be written on this device. */
     data class NotWritten(val fileName: String) : LogsDownloadState
     data object AgentTooOld : LogsDownloadState
@@ -62,11 +68,59 @@ class LogsViewModel(
         ai.ciris.mobile.shared.ui.components.DebugBundle.fileName() to
             ai.ciris.mobile.shared.ui.components.DebugBundle.render(mapOf("logs download failed" to why))
     },
+    /** The log reads ([ai.ciris.mobile.shared.api.LogsReadApi]); a fake in tests. */
+    private val reads: ai.ciris.mobile.shared.api.LogsReadApi = ai.ciris.mobile.shared.api.ClientLogsRead(apiClient),
+    /** The node's edition, read when asked (never the version string); unread is UNKNOWN. */
+    private val edition: () -> ai.ciris.mobile.shared.models.capability.NodeEdition =
+        { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN },
+    /** Secrets out of the node's lines before they are written to a file, as the debug bundle does. */
+    private val redact: (String) -> String = { ai.ciris.mobile.shared.ui.components.DebugBundle.redactSecrets(it) },
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "LogsViewModel"
         private const val DEFAULT_REFRESH_INTERVAL_MS = 5000L
+        /** How many of the node's own lines go into the fallback file. The node's cap is 5000. */
+        const val NODE_LINES_IN_BUNDLE = 2000
+        /** What the fallback file says when the node answered for an agent that did not. */
+        const val WHY_AGENT_NOT_ANSWERING =
+            "HTTP 502 from the node: the agent behind it did not answer GET /v1/telemetry/logs/download"
+    }
+
+    /** Which source the screen shows: the node's logs or the agent's. */
+    private var source: LogsSource = LogsSource.NODE
+
+    /** The Logs screen's source selector. The read that follows asks the route [logsRouteFor] names. */
+    fun setSource(newSource: LogsSource) {
+        source = newSource
+        logInfo("setSource", "source=$newSource route=${ai.ciris.mobile.shared.api.logsRouteFor(newSource, edition())}")
+        fetchLogs()
+    }
+
+    /**
+     * The node's own log lines for the fallback file, on a 0.6 node, where they have a route that does
+     * not pass through the agent. Says so in the file when they could not be read; null on an earlier node.
+     */
+    private suspend fun nodeSection(): String? {
+        if (edition() != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) return null
+        val head = "== node logs (GET /v1/node/telemetry/logs) =="
+        return try {
+            val got = reads.nodeLogs(level = null, service = null, limit = NODE_LINES_IN_BUNDLE)
+            head + "\n" + redact(got.logs.joinToString("\n") { "${it.timestamp} ${it.level} ${it.service}: ${it.message}" })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            head + "\nnot read: " + ((e as? ai.ciris.mobile.shared.api.NodeRefusal)?.let { "HTTP ${it.statusCode} ${it.reasonId.orEmpty()}".trim() }
+                ?: e::class.simpleName)
+        }
+    }
+
+    /** Write this device's own logs, with [why] at the top and the node's lines after, when the agent's zip did not come. */
+    private suspend fun saveLocal(why: String, shown: String?): LogsDownloadState {
+        val (name, text) = localBundle(why)
+        val whole = nodeSection()?.let { text.trimEnd('\n') + "\n\n" + it + "\n" } ?: text
+        val where = save(name, "text/plain", whole.encodeToByteArray())
+        return if (where != null) LogsDownloadState.SavedLocal(where, shown) else LogsDownloadState.Failed(shown ?: why)
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -111,14 +165,14 @@ class LogsViewModel(
                 }
                 ai.ciris.mobile.shared.api.LogsDownload.AgentTooOld -> LogsDownloadState.AgentTooOld
                 is ai.ciris.mobile.shared.api.LogsDownload.NotOwner -> LogsDownloadState.NotOwner
+                // The zip is the only way logs leave a release build, so a
+                // failed download still hands over what this device holds,
+                // with the failure named at the top of the file and on the
+                // screen (#374). The node's own lines go in too, on a 0.6 node.
+                ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering -> saveLocal(WHY_AGENT_NOT_ANSWERING, shown = null)
                 is ai.ciris.mobile.shared.api.LogsDownload.Failed -> {
-                    // The zip is the only way logs leave a release build, so a
-                    // failed download still hands over what this device holds,
-                    // with the failure named at the top of the file (#374).
                     val why = got.detail ?: "HTTP ${got.status}"
-                    val (name, text) = localBundle(why)
-                    val where = save(name, "text/plain", text.encodeToByteArray())
-                    if (where != null) LogsDownloadState.Saved(where, null) else LogsDownloadState.Failed(why)
+                    saveLocal(why, shown = why)
                 }
             }
             logInfo("downloadLogs", "${_download.value}")
@@ -243,8 +297,13 @@ class LogsViewModel(
                 // The agent spells it WARNING, the node WARN, and both match
                 // levels exactly: asking for one spelling returned nothing from
                 // the other host (CSD-029). Ask for each spelling and merge.
+                // The node's own route on a 0.6 node, so its logs do not depend on the agent answering (#374).
+                val route = ai.ciris.mobile.shared.api.logsRouteFor(source, edition())
                 val result = wireLevels(filter.level)
-                    .map { lvl -> apiClient.getSystemLogs(level = lvl, service = filter.service, limit = filter.limit) }
+                    .map { lvl ->
+                        if (route == ai.ciris.mobile.shared.api.LogsRoute.NODE_OWN) reads.nodeLogs(lvl, filter.service, filter.limit)
+                        else reads.brainLogs(lvl, filter.service, filter.limit)
+                    }
                     .let { parts ->
                         if (parts.size == 1) parts.single()
                         else parts.first().copy(
