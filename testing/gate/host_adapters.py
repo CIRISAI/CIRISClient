@@ -4,7 +4,13 @@ The manifest (`ciris-harness.json`, member `adapters`) names this module; the en
 first time it needs a host part and calls `register_host()`. Every import of this repo's QA code is here, inside
 the function that needs it, so registering costs nothing and a part the run never uses is never imported.
 
-  screen       testing.driver.TestAutomationServer: the app's automation server
+  screen       testing.driver.TestAutomationServer: the app's automation server. On an Android or iOS leg
+               (HARNESS_PLATFORM) it is one with no `screenshot`: those apps serve no /screenshot, so the
+               engine's stills take the `still` part below instead of a POST that would only be refused
+  still        capture_parts.still: desktop the app's own readback, Android `adb exec-out screencap`, iOS
+               `simctl io screenshot`
+  record       capture_parts.record: desktop the readback at a fixed rate into ffmpeg, Android `screenrecord` in
+               180 s segments, iOS `simctl io recordVideo`
   navigator    nav_map.build + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
   failure      session_fixture.SessionUnavailable: what run_flows.sign_in and the five-platform legs catch
   node_reader  the engine's own (card_drive.HttpNodeReader): the CIRIS node's routes need nothing of this repo's
@@ -24,7 +30,33 @@ from ciris_harness import harness_ports as ports
 
 def screen(base_url: str):
     from testing.driver import TestAutomationServer  # noqa: PLC0415
+    from testing.gate import capture_parts  # noqa: PLC0415
+    if capture_parts.platform_of() in ("android", "ios"):
+        return _mobile_screen()(base_url=base_url)
     return TestAutomationServer(base_url=base_url)
+
+
+def _mobile_screen():
+    """TestAutomationServer without `screenshot`: the mobile apps have no /screenshot route, and the engine's
+    Camera takes a Screen's own screenshot when it has one (stills.Camera._capture), else the host's `still`."""
+    from dataclasses import dataclass  # noqa: PLC0415
+    from testing.driver import TestAutomationServer  # noqa: PLC0415
+
+    @dataclass
+    class MobileScreen(TestAutomationServer):
+        screenshot = None  # type: ignore[assignment]
+
+    return MobileScreen
+
+
+def still(device: str, drv, path: str) -> bool:
+    from testing.gate import capture_parts  # noqa: PLC0415
+    return capture_parts.still(device, drv, path)
+
+
+def record(device: str, drv, path: str):
+    from testing.gate import capture_parts  # noqa: PLC0415
+    return capture_parts.record(device, drv, path)
 
 
 def navigator(has_agent: bool = False):
@@ -52,7 +84,8 @@ def platform(name: str):
 
 
 def register_host() -> ports.Host:
-    return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform)
+    return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
+                          still=still, record=record)
 
 
 def pins() -> dict:
