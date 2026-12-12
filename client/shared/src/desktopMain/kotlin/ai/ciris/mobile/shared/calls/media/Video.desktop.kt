@@ -121,13 +121,19 @@ private const val SVT_AV1 = "libsvtav1"
  * whose header is the good one's and whose tile data is not. libaom refuses it
  * ("Failed to decode tile data") and then every frame after it until the next
  * keyframe, which a receiver cannot ask for: up to KEYFRAME_INTERVAL_US of
- * frozen picture in a call. Measured on a 10-core Mac, 320x180 flat, ten
- * encoders at once: 2 of 3000 streams damaged at the default, 11 of 3000 at
- * lp=2, 0 of 3000 at lp=1 and one bitstream, not 18; on GitHub's 4-core Linux
- * runner it failed four runs in a day (CIRISClient#416). It costs encode time,
- * which [Av1Probe] measures with this same setting: 1.6 to 2.2 ms a frame at
- * 640x480 and 2.7 to 5.1 ms at 1280x720 on that Mac. Take it off only with an
- * SVT-AV1 that passes `theSameFramesEncodeToTheSameBytes` without it.
+ * frozen picture in a call.
+ *
+ * Where it was seen (CIRISClient#416): on GitHub's 4-core Linux runner, one
+ * encoder alone, four test runs in a day. On a 10-core Mac the bytes vary with
+ * one encoder alone (5 bitstreams in 1500 encodes of one 320x180 flat clip) but
+ * a damaged stream needed ten encoders at once: 2 of 3000 at the default, 11 of
+ * 3000 at lp=2, none in 4000 one at a time. At lp=1: one bitstream and no
+ * damaged stream, in 3000 at once and 2500 one at a time.
+ *
+ * It costs encode time, which [Av1Probe] measures with this same setting: 1.6
+ * to 2.2 ms a frame at 640x480 and 2.7 to 5.1 ms at 1280x720 on that Mac. Take
+ * it off only when `SvtAv1OneStreamTest.withoutItTheLibraryIsARace` measures
+ * one bitstream and no damaged stream on the Linux runner without it.
  */
 private const val SVT_ONE_STREAM = "lp=1"
 
