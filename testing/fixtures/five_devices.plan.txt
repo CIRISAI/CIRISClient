@@ -12,7 +12,7 @@
  12  a: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
  13  a: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
  14  a: CSD-083  you  press private_next_review  [step_setup_private__next.private]
- 15  a: CSD-147  hand-off: CSD-083 hands path=new, age=adult, steward=not_asked, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
+ 15  a: CSD-147  hand-off: CSD-083 hands path=new, age=adult, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
  16  a: CSD-147  you  press review_apply  [step_setup_review__next.review]
  17  a: CSD-147  app  press run_identity  [btn_setup_run_identity]
  18  a: CSD-147  node identity is done
@@ -52,7 +52,7 @@
  52  b: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
  53  b: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
  54  b: CSD-083  you  press private_next_review  [step_setup_private__next.private]
- 55  b: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, steward=not_asked, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
+ 55  b: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
  56  b: CSD-147  you  press review_apply  [step_setup_review__next.review]
  57  b: CSD-147  app  press run_join  [btn_setup_run_join]
  58  b: CSD-147  node join is done
@@ -89,7 +89,7 @@
  89  c: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
  90  c: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
  91  c: CSD-083  you  press private_next_review  [step_setup_private__next.private]
- 92  c: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, steward=not_asked, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
+ 92  c: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
  93  c: CSD-147  you  press review_apply  [step_setup_review__next.review]
  94  c: CSD-147  app  press run_join  [btn_setup_run_join]
  95  c: CSD-147  node join is done
@@ -126,7 +126,7 @@
 126  d: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
 127  d: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
 128  d: CSD-083  you  press private_next_review  [step_setup_private__next.private]
-129  d: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, steward=not_asked, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
+129  d: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
 130  d: CSD-147  you  press review_apply  [step_setup_review__next.review]
 131  d: CSD-147  app  press run_join  [btn_setup_run_join]
 132  d: CSD-147  node join is done
@@ -163,7 +163,7 @@
 163  e: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
 164  e: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
 165  e: CSD-083  you  press private_next_review  [step_setup_private__next.private]
-166  e: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, steward=not_asked, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
+166  e: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered to CSD-147 (mode=node)
 167  e: CSD-147  you  press review_apply  [step_setup_review__next.review]
 168  e: CSD-147  app  press run_join  [btn_setup_run_join]
 169  e: CSD-147  node join is done

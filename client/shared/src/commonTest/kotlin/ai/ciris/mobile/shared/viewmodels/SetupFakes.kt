@@ -18,7 +18,6 @@ import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
 import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
-import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 
@@ -65,10 +64,6 @@ class RecordingSetupNode : SetupNode {
     override suspend fun ownerProbe(): NodeOwnershipProbe { calls += "owner-probe"; return probe() }
     override suspend fun inspectKeyset(dir: String): KeysetInspection? { calls += "inspect"; return null }
     override suspend fun setupRequired(): Boolean? { calls += "setup-status"; return setupRequiredAnswer() }
-    override suspend fun requestSteward(label: String): CreateDelegationResponse {
-        calls += "steward"
-        return CreateDelegationResponse(claimUrl = "https://x/claim", pin = "1234", clientId = "c")
-    }
     override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity {
         calls += "mint"; return mint(label, backend, provision)
     }

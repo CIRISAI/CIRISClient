@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1271060 distinct states with this model; TLC
+   The Python explorer reaches 198420 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,14 +16,13 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_adapters(s) == [s EXCEPT !.r_adapters = "pending", !.c_adapters_any = "-"]
 Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_trace = "-"]
-Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_kind = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending"]
 Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
 Ask_test(s) == [s EXCEPT !.r_test = "pending", !.q_test_provider = s.l_provider, !.q_test_api_key = IF s.l_api_key = "blank" THEN "blank" ELSE "same"]
 Set_mark_contact(s) == [s EXCEPT !.l_mark = "contact"]
 Set_mark_none(s) == [s EXCEPT !.l_mark = "none"]
 Set_mark_signin(s) == [s EXCEPT !.l_mark = "signin"]
-Set_mark_steward(s) == [s EXCEPT !.l_mark = "steward"]
+Set_ownership_result_adult_required(s) == [s EXCEPT !.l_ownership_result = "adult_required"]
 Set_path_existing(s) == [s EXCEPT !.l_path = "existing"]
 Set_path_new(s) == [s EXCEPT !.l_path = "new"]
 Set_signin_local(s) == [s EXCEPT !.l_signin = "local"]
@@ -36,11 +35,6 @@ Set_step_private(s) == [s EXCEPT !.l_step = "private"]
 Set_step_review(s) == [s EXCEPT !.l_step = "review"]
 Set_step_secure(s) == [s EXCEPT !.l_step = "secure"]
 Set_step_you(s) == [s EXCEPT !.l_step = "you"]
-Set_steward_requested(s) == [s EXCEPT !.l_steward = "requested"]
-Set_steward_unavailable(s) == [s EXCEPT !.l_steward = "unavailable"]
-Set_steward_result_failed(s) == [s EXCEPT !.l_steward_result = "failed"]
-Set_steward_result_none(s) == [s EXCEPT !.l_steward_result = "none"]
-Set_steward_result_refused(s) == [s EXCEPT !.l_steward_result = "refused"]
 Toggle_agent_open(s) == [s EXCEPT !.l_agent_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_private_open(s) == [s EXCEPT !.l_private_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_secure_open(s) == [s EXCEPT !.l_secure_open = IF @ = "true" THEN "false" ELSE "true"]
@@ -50,12 +44,12 @@ Drop_agent_open(s) == [s EXCEPT !.l_agent_open = "false"]
 Drop_api_key(s) == [s EXCEPT !.l_api_key = "blank", !.q_test_api_key = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
 Drop_confirm(s) == [s EXCEPT !.l_confirm = "blank"]
 Drop_disclosure(s) == [s EXCEPT !.r_disclosure = "idle", !.c_disclosure_trace = "-"]
-Drop_edition(s) == [s EXCEPT !.r_edition = "idle", !.c_edition_kind = "-"]
 Drop_llm(s) == [s EXCEPT !.l_llm = "none"]
 Drop_location(s) == [s EXCEPT !.l_location = "unanswered"]
 Drop_mark(s) == [s EXCEPT !.l_mark = "none"]
 Drop_name(s) == [s EXCEPT !.l_name = "blank"]
 Drop_options(s) == [s EXCEPT !.r_options = "idle"]
+Drop_ownership_result(s) == [s EXCEPT !.l_ownership_result = "none"]
 Drop_password(s) == [s EXCEPT !.l_password = "blank"]
 Drop_private_open(s) == [s EXCEPT !.l_private_open = "false"]
 Drop_provider(s) == [s EXCEPT !.l_provider = "none"]
@@ -67,8 +61,6 @@ Drop_shaping(s) == [s EXCEPT !.l_shaping = "none"]
 Drop_signin(s) == [s EXCEPT !.l_signin = "none"]
 Drop_signin_error(s) == [s EXCEPT !.l_signin_error = "false"]
 Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
-Drop_steward(s) == [s EXCEPT !.l_steward = "not_asked"]
-Drop_steward_result(s) == [s EXCEPT !.l_steward_result = "none"]
 Drop_test(s) == [s EXCEPT !.r_test = "idle", !.q_test_provider = "-", !.q_test_api_key = "-"]
 Drop_username(s) == [s EXCEPT !.l_username = "blank"]
 Drop_want(s) == [s EXCEPT !.l_want = "unanswered"]
@@ -76,7 +68,6 @@ Match_signin_read(s) == TRUE
 Match_options(s) == TRUE
 Match_disclosure(s) == TRUE
 Match_adapters(s) == TRUE
-Match_edition(s) == TRUE
 Match_test(s) == (s.q_test_provider = s.l_provider) /\ ((s.q_test_api_key = "blank" /\ s.l_api_key = "blank") \/ s.q_test_api_key = "same")
 
 \* A value that lives only while its part of the screen is drawn returns to its
@@ -89,22 +80,21 @@ Norm(s) ==
         n5 == IF ((n4.l_path = "new") /\ (n4.l_signin = "local")) THEN n4 ELSE Drop_password(n4)
         n6 == IF ((n5.l_path = "new") /\ (n5.l_signin = "local")) THEN n5 ELSE Drop_confirm(n5)
         n7 == IF (n6.l_path = "new") THEN n6 ELSE Drop_age(n6)
-        n8 == IF (n7.l_age \in {"minor", "declined"}) THEN n7 ELSE Drop_steward(n7)
-        n9 == IF (n8.l_age \in {"minor", "declined"}) THEN n8 ELSE Drop_steward_result(n8)
-        n10 == IF (n9.l_step = "you") THEN n9 ELSE Drop_mark(n9)
-        n11 == IF (n10.l_step = "secure") THEN n10 ELSE Drop_secure_open(n10)
-        n12 == IF (n11.l_step = "secure") THEN n11 ELSE Drop_require_signin(n11)
-        n13 == IF (n12.l_step = "private") THEN n12 ELSE Drop_private_open(n12)
-        n14 == IF (((n13.l_step = "private") /\ (n13.l_private_open = "true")) /\ (n13.r_options = "ok")) THEN n13 ELSE Drop_shaping(n13)
-        n15 == IF ((n14.l_step = "private") /\ (n14.l_private_open = "true")) THEN n14 ELSE Drop_location(n14)
-        n16 == IF (((n15.l_step = "private") /\ (n15.l_private_open = "true")) /\ (n15.r_options = "ok")) THEN n15 ELSE Drop_relay(n15)
-        n17 == IF (n16.l_traces = "yes") THEN n16 ELSE Drop_scored(n16)
-        n18 == IF (n17.l_step \in {"agent", "review"}) THEN n17 ELSE Drop_want(n17)
-        n19 == IF ((n18.l_step \in {"agent", "review"}) /\ ((n18.l_signin = "provider") \/ (n18.l_llm # "hosted"))) THEN n18 ELSE Drop_llm(n18)
-        n20 == IF (n19.l_step \in {"agent", "review"}) THEN n19 ELSE Drop_provider(n19)
-        n21 == IF ((n20.l_step \in {"agent", "review"}) /\ (n20.l_provider = "openai")) THEN n20 ELSE Drop_api_key(n20)
-        n22 == IF (n21.l_step = "agent") THEN n21 ELSE Drop_agent_open(n21)
-    IN  n22
+        n8 == IF ((n7.l_path = "new") /\ (n7.l_age = "minor")) THEN n7 ELSE Drop_ownership_result(n7)
+        n9 == IF (n8.l_step = "you") THEN n8 ELSE Drop_mark(n8)
+        n10 == IF (n9.l_step = "secure") THEN n9 ELSE Drop_secure_open(n9)
+        n11 == IF (n10.l_step = "secure") THEN n10 ELSE Drop_require_signin(n10)
+        n12 == IF (n11.l_step = "private") THEN n11 ELSE Drop_private_open(n11)
+        n13 == IF (((n12.l_step = "private") /\ (n12.l_private_open = "true")) /\ (n12.r_options = "ok")) THEN n12 ELSE Drop_shaping(n12)
+        n14 == IF ((n13.l_step = "private") /\ (n13.l_private_open = "true")) THEN n13 ELSE Drop_location(n13)
+        n15 == IF (((n14.l_step = "private") /\ (n14.l_private_open = "true")) /\ (n14.r_options = "ok")) THEN n14 ELSE Drop_relay(n14)
+        n16 == IF (n15.l_traces = "yes") THEN n15 ELSE Drop_scored(n15)
+        n17 == IF (n16.l_step \in {"agent", "review"}) THEN n16 ELSE Drop_want(n16)
+        n18 == IF ((n17.l_step \in {"agent", "review"}) /\ ((n17.l_signin = "provider") \/ (n17.l_llm # "hosted"))) THEN n17 ELSE Drop_llm(n17)
+        n19 == IF (n18.l_step \in {"agent", "review"}) THEN n18 ELSE Drop_provider(n18)
+        n20 == IF ((n19.l_step \in {"agent", "review"}) /\ (n19.l_provider = "openai")) THEN n19 ELSE Drop_api_key(n19)
+        n21 == IF (n20.l_step = "agent") THEN n20 ELSE Drop_agent_open(n20)
+    IN  n21
 
 Init == st \in {
         [x_mode |-> mode0,
@@ -117,8 +107,7 @@ Init == st \in {
          l_password |-> "blank",
          l_confirm |-> "blank",
          l_age |-> "unanswered",
-         l_steward |-> "not_asked",
-         l_steward_result |-> "none",
+         l_ownership_result |-> "none",
          l_mark |-> "none",
          l_secure_open |-> "false",
          l_require_signin |-> "no",
@@ -143,8 +132,6 @@ Init == st \in {
          c_disclosure_trace |-> "-",
          r_adapters |-> "idle",
          c_adapters_any |-> "-",
-         r_edition |-> "idle",
-         c_edition_kind |-> "-",
          r_test |-> "idle",
          q_test_provider |-> "-",
          q_test_api_key |-> "-",
@@ -179,13 +166,6 @@ Answer_adapters ==
     /\ \/ st' = Norm([st EXCEPT !.r_adapters = "failed"])
        \/ \E a \in Answers_adapters : st' = Norm([st EXCEPT !.r_adapters = "ok", !.c_adapters_any = a.any])
 
-Answers_edition == {a \in [kind : {"one", "two"}] : TRUE}
-
-Answer_edition ==
-    /\ st.r_edition = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_edition = "failed"])
-       \/ \E a \in Answers_edition : st' = Norm([st EXCEPT !.r_edition = "ok", !.c_edition_kind = a.kind])
-
 Answers_test == {0}
 
 Answer_test ==
@@ -197,12 +177,12 @@ Pick_you_age ==
     /\ st.sheet = "none"
     /\ ((st.l_step = "you") /\ (st.l_path = "new"))
     /\ TRUE
-    /\ \E v \in {"unanswered", "adult", "minor", "declined"} \ {st.l_age} :
+    /\ \E v \in {"unanswered", "adult", "minor"} \ {st.l_age} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_age = v]}}
 
 Edit_you_name ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin \in {"provider", "local"}))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin \in {"provider", "local"}))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_name /\ (c = "blank"))
@@ -210,7 +190,7 @@ Edit_you_name ==
 
 Edit_you_username ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "local"))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_username /\ (c = "blank"))
@@ -218,7 +198,7 @@ Edit_you_username ==
 
 Edit_you_password ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "local"))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_password /\ (c = "blank"))
@@ -226,7 +206,7 @@ Edit_you_password ==
 
 Edit_you_confirm ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local"))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "local"))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_confirm /\ (c = "blank"))
@@ -248,7 +228,7 @@ Pick_secure_hardware ==
 
 Pick_private_visibility ==
     /\ st.sheet = "none"
-    /\ ((st.l_step = "private") /\ (~(st.l_age \in {"minor", "declined"})))
+    /\ (st.l_step = "private")
     /\ TRUE
     /\ \E v \in {"visible", "only_added"} \ {st.l_visibility} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_visibility = v]}}
@@ -357,43 +337,55 @@ Press_open_adapters ==
 
 Press_use_local ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "failed") \/ ((st.r_signin_read = "ok") /\ (~(((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))))))
+    /\ (((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "failed") \/ ((st.r_signin_read = "ok") /\ (~(((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
 
+Press_refuse_minor ==
+    /\ st.sheet = "none"
+    /\ (((st.l_step = "you") /\ ((st.l_path = "new") /\ (st.l_age = "minor"))) /\ (st.l_ownership_result = "none"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_ownership_result_adult_required(st)}}
+
 Press_you_signin ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
+    /\ (((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "none")) /\ ((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_signin_error_true(Set_signin_error_false(st))} \cup {Set_signin_provider(Set_signin_error_false(st))} \cup {Set_signin_error_false(Set_signin_error_false(st))})}
 
 Press_you_signin_web ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))
+    /\ (((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_signin_error_true(Set_signin_error_false(st))} \cup {Set_signin_provider(Set_signin_error_false(st))} \cup {Set_signin_error_true(Set_signin_error_false(st))})}
 
 Press_you_signin_other ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "provider"))
+    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "provider"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_none(st)}}
 
 Press_you_local ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
+    /\ (((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "none")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_local(st)}}
 
 Press_you_provider ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_signin = "local")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
+    /\ (((((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor")) /\ (st.l_signin = "local")) /\ (((st.r_signin_read = "ok") /\ (st.c_signin_read_offered = "true")) \/ (((st.r_signin_read = "ok") /\ (st.c_signin_read_web_hold = "true")) /\ (~(st.c_signin_read_offered = "true")))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_signin_none(st)}}
 
+Press_you_refused_help ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ (st.l_ownership_result = "adult_required"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_you_add_device ==
     /\ st.sheet = "none"
-    /\ ((st.l_step = "you") /\ (st.l_path = "new"))
+    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_path_existing(st)}}
 
@@ -403,33 +395,27 @@ Press_you_new_id ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_path_new(st)}}
 
-Press_you_steward ==
-    /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))
-    /\ (st.r_edition # "pending")
-    /\ st' \in {Norm(t) : t \in ({Ask_edition(Set_steward_result_failed(Drop_edition(st)))} \cup {Set_steward_result_none(Set_steward_requested(Drop_edition(st)))} \cup {Set_steward_result_none(Set_steward_unavailable(Drop_edition(st)))} \cup {Set_steward_result_refused(Drop_edition(st))})}
-
 Press_you_next ==
     /\ st.sheet = "none"
-    /\ ((st.l_step = "you") /\ ((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))
+    /\ ((st.l_step = "you") /\ ((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (st.l_age # "minor")) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_edition(Drop_signin_read(Set_step_secure(st)))}}
-
-Press_you_next_steward ==
-    /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ (((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked"))))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_mark_steward(st)}}
+    /\ st' \in {Norm(t) : t \in {Drop_signin_read(Set_step_secure(st))}}
 
 Press_you_next_signin ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ ((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (st.l_signin = "none")))
+    /\ (((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (st.l_age # "minor")) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ ((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (st.l_age # "minor")) /\ (st.l_signin = "none")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_mark_signin(st)}}
 
+Press_you_next_refused ==
+    /\ st.sheet = "none"
+    /\ ((st.l_step = "you") /\ ((st.l_path = "new") /\ (st.l_age = "minor")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_you_next_other ==
     /\ st.sheet = "none"
-    /\ ((((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ (~(((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ ((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked"))))) /\ (~((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (~((st.l_age \in {"minor", "declined"}) /\ (st.l_steward = "not_asked")))) /\ (st.l_signin = "none"))))
+    /\ ((((st.l_step = "you") /\ (~((st.l_path = "existing") \/ (((((~(st.l_age = "unanswered")) /\ (st.l_age # "minor")) /\ (~(st.l_signin = "none"))) /\ (st.l_name # "blank")) /\ (~((st.l_signin = "local") /\ (((st.l_username = "blank") \/ (st.l_password = "blank")) \/ (st.l_confirm = "blank")))))))) /\ (~((st.l_path = "new") /\ (st.l_age = "minor")))) /\ (~((((st.l_path = "new") /\ (~(st.l_age = "unanswered"))) /\ (st.l_age # "minor")) /\ (st.l_signin = "none"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_mark_none(st)}}
 
@@ -522,7 +508,6 @@ Next ==
     \/ Answer_options
     \/ Answer_disclosure
     \/ Answer_adapters
-    \/ Answer_edition
     \/ Answer_test
     \/ Pick_you_age
     \/ Edit_you_name
@@ -548,17 +533,18 @@ Next ==
     \/ Press_open_disclosure
     \/ Press_open_adapters
     \/ Press_use_local
+    \/ Press_refuse_minor
     \/ Press_you_signin
     \/ Press_you_signin_web
     \/ Press_you_signin_other
     \/ Press_you_local
     \/ Press_you_provider
+    \/ Press_you_refused_help
     \/ Press_you_add_device
     \/ Press_you_new_id
-    \/ Press_you_steward
     \/ Press_you_next
-    \/ Press_you_next_steward
     \/ Press_you_next_signin
+    \/ Press_you_next_refused
     \/ Press_you_next_other
     \/ Press_you_next_contact
     \/ Press_secure_advanced
@@ -581,7 +567,6 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_options # "idle" => Match_options(st))
     /\ (st.r_disclosure # "idle" => Match_disclosure(st))
     /\ (st.r_adapters # "idle" => Match_adapters(st))
-    /\ (st.r_edition # "idle" => Match_edition(st))
     /\ (st.r_test # "idle" => Match_test(st))
 Inv_L3_drawn_only_when_answered ==
     ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")

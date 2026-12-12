@@ -79,7 +79,7 @@ class Destinations(unittest.TestCase):
         r = cp.check_exits(J)
         self.assertEqual(r.problems, [])
         self.assertTrue(all(n > 0 for n in r.reached.values()), r.reached)
-        self.assertEqual(set(r.reached), {"new_id", "new_id_with_agent", "add_device", "minor_waiting", "not_claimed"})
+        self.assertEqual(set(r.reached), {"new_id", "new_id_with_agent", "add_device", "not_claimed"})
 
 
 class PlantedDestinations(unittest.TestCase):
@@ -87,7 +87,7 @@ class PlantedDestinations(unittest.TestCase):
 
     def _small(self) -> dict:
         d = copy.deepcopy(J.ov.destinations)
-        keep = {k: v for k, v in d.items() if k in ("add_device", "minor_waiting", "not_claimed", "new_id")}
+        keep = {k: v for k, v in d.items() if k in ("add_device", "not_claimed", "new_id")}
         for v in keep.values():
             v.origins = {c: [x for x in xs if x.get("mode") in (None, "node")] for c, xs in v.origins.items()
                          if c == "CSD-083"}

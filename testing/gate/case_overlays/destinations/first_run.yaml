@@ -25,12 +25,12 @@ cards:
       CSD-093: "step = you and path = existing"
     # The reads the wizard makes as a step opens, and the form chosen for the person where there is no provider sign-in
     # (the card: "Not controls").
-    auto: [open_signin, open_options, open_disclosure, open_adapters, use_local]
+    auto: [open_signin, open_options, open_disclosure, open_adapters, use_local, refuse_minor]
     # Acts that are a slot of a part and derive no tag of their own: the bar's Next and Back (StepFlow,
     # `step_<surface>_<step>__next.<step>`). Next is two or more acts on the card (it moves on, or it marks what is missing).
     drawn_by:
       you_next: step_setup_you__next.you
-      you_next_steward: step_setup_you__next.you
+      you_next_refused: step_setup_you__next.you
       you_next_signin: step_setup_you__next.you
       you_next_other: step_setup_you__next.you
       you_next_contact: step_setup_you__next.you
@@ -45,7 +45,7 @@ cards:
   CSD-147:
     # Acts the card models as Actions that the app performs BY ITSELF (the card: "the app does each item by itself, in
     # order. Not controls"). A run never presses one; it waits for what it does, and the person waits too.
-    auto: [run_identity, run_claim, skip_claim, run_join, run_session, skip_answers, run_age, run_visibility, run_privacy,
+    auto: [run_identity, run_claim, run_join, run_session, skip_answers, run_age, run_visibility, run_privacy,
            run_scoring, run_traces, skip_traces, run_agent, run_anchor, drop_anchor, auto_open]
     # Members answered by the agent's port, not the node's; the case proxy in front of the node cannot arm them.
     agent_host: [complete, setup_seen, completion, deferrals_seen, anchor]
@@ -89,7 +89,6 @@ node:
     # A desktop has no native provider control; `web_hold` is empty on a node older than 0.6.8 and on one with no Google
     # client (CIRISServer#980 src/auth/oauth.rs signin_state). `observe:` below corrects both from what step 1 draws.
     signin_read: {offered: false, web_hold: false}
-    edition: {kind: two}                                      # a 0.6 node reports edition 2
     adapters: {any: true}
   CSD-093:
     # src/add_device.rs Progress on a fresh device: `idle` (resting) before anything is sent.
@@ -217,25 +216,14 @@ destinations:
          says: "this device's owner session opens the owner's surface (no 401 after the join)"}
     unreadable:
       - "that the session pickup signed this device in: the node keeps no read of a collected session but `session` on the progress"
-  minor_waiting:
-    says: "under 18: nothing is claimed and a steward was asked for"
-    # From both builds now: the wizard hands a minor's answers to Review and apply like anyone's (the runner found the
-    # with-AI pass never did, CSD-082, retired).
-    from: {CSD-083: [{mode: node}, {mode: agent}]}
-    answers: {age: minor, steward: requested}
-    ends: "claim_result = skipped and steward = requested"
-    holds: &unclaimed
-      - {read: GET /v1/setup/status, pick: data.setup_required, is: true, says: "the node is still first-run (nothing was claimed)"}
-      - {read: GET /v1/setup/owned-nodes, pick: owner, is: null, says: "the node names no owner"}
-    unreadable:
-      - "the steward request: on a 0.6 node POST /v1/auth/device/delegate is pending (CIRISServer), and no route reads a pending request back"
-      - "the age answer: GET /v1/self/age needs an owner session, and there is no owner"
   not_claimed:
     says: "the CIRIS ID or the claim did not land (refused, or no answer and no owner found) and the person finished without it"
     from: {CSD-083: [{mode: node}, {mode: agent}]}
     answers: {age: adult, claim: [refused]}
     ends: "path = new and unclaimed_finish and claim_result != done and not owned"
-    holds: *unclaimed
+    holds: &unclaimed
+      - {read: GET /v1/setup/status, pick: data.setup_required, is: true, says: "the node is still first-run (nothing was claimed)"}
+      - {read: GET /v1/setup/owned-nodes, pick: owner, is: null, says: "the node names no owner"}
     unreadable:
       - "why the claim failed: the reason is the client's line; the node keeps no record of a refused claim"
 
@@ -262,11 +250,6 @@ other_ends:
     why: "the person chose to finish without the claim, then pressed Try again on the claim's line and it landed: the
           node is theirs, but the items that needed the claim had already left the list, so no owner session was taken
           and none of the held answers was sent; the person signs in from Login (CSD-081)"
-  minor_unavailable:
-    card: CSD-147
-    ends: "claim_result = skipped and steward = unavailable"
-    why: "under 18 on a node that cannot take a steward request yet (0.6: pending): nothing is claimed and nothing is
-          waited for"
   joined_not_finished:
     card: CSD-147
     ends: "path = existing and started and not (claim_result = done and session_result = done and (mode = node or agent_result = done))"
