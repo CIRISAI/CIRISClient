@@ -135,6 +135,15 @@ class MainActivity : ComponentActivity() {
         AndroidTestAutomationServer.forceTestMode = BuildConfig.TEST_MODE_ENABLED
         // Start test automation server if test mode is enabled
         AndroidTestAutomationServer.startIfEnabled()
+        // The A/B arm's UX variants, as `am start --es CIRIS_VARIANT_<NAME> <value>` extras (testing/gate/bringup.py).
+        // Taken only in test mode; outside it every variant is "control".
+        ai.ciris.mobile.shared.testing.UxVariants.load(
+            intent?.extras?.let { b ->
+                b.keySet().filter { it.startsWith(ai.ciris.mobile.shared.testing.UxVariants.PREFIX) }
+                    .mapNotNull { k -> b.getString(k)?.let { k to it } }.toMap()
+            } ?: emptyMap(),
+            testMode = AndroidTestAutomationServer.isTestModeEnabled(),
+        )
 
         // Initialize Google Sign-In
         initGoogleSignIn()

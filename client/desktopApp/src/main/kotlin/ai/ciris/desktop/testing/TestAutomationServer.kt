@@ -368,6 +368,7 @@ class TestAutomationServer(
                         circle = ai.ciris.mobile.shared.testing.TestAutomationState.circle,
                         tab = ai.ciris.mobile.shared.testing.TestAutomationState.tab,
                         displayName = ai.ciris.mobile.shared.testing.TestDisplayName.current().orEmpty(),
+                        variants = ai.ciris.mobile.shared.testing.UxVariants.reported(),
                     ))
                 }
 

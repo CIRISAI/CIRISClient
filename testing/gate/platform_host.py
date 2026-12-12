@@ -101,10 +101,12 @@ class ClientPlatform:
         return os.environ.get(IOS_UDID_ENV) or "booted"
 
     def _android_plan(self, claim_pin: Optional[str] = None) -> bringup.Plan:
-        return bringup.android_plan(self.artifact or Path("app.apk"), ANDROID_PACKAGE, claim_pin=claim_pin)
+        return bringup.android_plan(self.artifact or Path("app.apk"), ANDROID_PACKAGE, claim_pin=claim_pin,
+                                    variants=bringup.ux_variants())
 
     def _ios_plan(self) -> bringup.Plan:
-        return bringup.ios_simulator_plan(self.artifact or Path("iosApp.app"), IOS_BUNDLE, udid=self._udid())
+        return bringup.ios_simulator_plan(self.artifact or Path("iosApp.app"), IOS_BUNDLE, udid=self._udid(),
+                                          variants=bringup.ux_variants())
 
     # ── boot ────────────────────────────────────────────────────────────────
 
@@ -247,7 +249,8 @@ class ClientPlatform:
             plan = bringup.desktop_plan(self.artifact or Path("app.jar"), display_wrapped=self.platform == "linux")
             # Test mode, and where the app's own log goes: the step's env is layered over the job's.
             plan.steps[0] = bringup.Step(plan.steps[0].name, plan.steps[0].cmd, background=True,
-                                         env={"CIRIS_TEST_MODE": "true", **leg.node_env})
+                                         env={"CIRIS_TEST_MODE": "true", **leg.node_env,
+                                              **bringup.ux_variants()})
             done = self._plan(plan, timeout_s)
         elif self.platform == "android":
             pin = bringup.node_claim_pin(leg.node_url)
@@ -295,7 +298,30 @@ class ClientPlatform:
         if not all(s.ok for s in rep.steps):
             raise LegFailed("; ".join(x for x in lines if x.startswith("FAIL")))
         landed = next((s.detail for s in rep.steps if s.name == "entry-screen"), "")
-        return f"entry {landed}; walk: " + ", ".join(s.name for s in rep.steps)
+        variants = self._variants(drv, leg)
+        return f"entry {landed}; walk: " + ", ".join(s.name for s in rep.steps) + variants
+
+    def _variants(self, drv, leg) -> str:
+        """THE A/B ARM, AS THE APP SAYS IT. The app reports the UX variants it read on /state (`variants`: every
+        known one, "control" when absent). Each CIRIS_VARIANT_* this leg was given must be what the app reports;
+        an arm B whose app never received its variant would compare the control with itself and call it a
+        result. Recorded in the leg record either way (`info.variants`)."""
+        want = bringup.ux_variants()
+        try:
+            got = drv.state().get("variants")
+        except Exception as e:  # noqa: BLE001
+            got, why = None, f"{type(e).__name__}: {e}"
+        else:
+            why = "" if isinstance(got, dict) else "the app's /state has no `variants` (a build before UxVariants)"
+        leg.info["variants"] = {"given": want, "reported": got}
+        if not want:
+            return ""
+        if not isinstance(got, dict):
+            raise LegFailed(f"this leg was given {want} and the app reports no variants: {why}")
+        wrong = {k: {"given": v, "reported": got.get(k)} for k, v in want.items() if got.get(k) != v}
+        if wrong:
+            raise LegFailed(f"the app did not take the variant(s) it was given: {wrong}")
+        return "; variants " + " ".join(f"{k}={v}" for k, v in want.items())
 
     # ── teardown ────────────────────────────────────────────────────────────
 

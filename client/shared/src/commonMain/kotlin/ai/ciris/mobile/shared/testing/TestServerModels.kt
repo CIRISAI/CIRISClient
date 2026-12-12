@@ -101,6 +101,8 @@ data class StateResponse(
     val hostOverlay: String = "",
     /** The test-mode display name the harness set (POST /display-name), or "" when none: see [TestDisplayName]. */
     val displayName: String = "",
+    /** The UX variants in force, by full name (`CIRIS_VARIANT_DEMO` -> `on`, else `control`): see [UxVariants]. */
+    val variants: Map<String, String> = emptyMap(),
 )
 
 /**

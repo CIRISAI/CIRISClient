@@ -134,6 +134,7 @@ object TestAutomationHandler {
         tab = TestAutomationState.tab,
         hostOverlay = TestAutomationState.hostOverlay?.invoke().orEmpty(),
         displayName = TestDisplayName.current().orEmpty(),
+        variants = UxVariants.reported(),
     )
 
     /**

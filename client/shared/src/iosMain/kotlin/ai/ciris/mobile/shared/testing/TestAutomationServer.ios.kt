@@ -355,6 +355,13 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
             val testMode = platform.posix.getenv("CIRIS_TEST_MODE")?.toKString()?.lowercase()
             if (testMode in listOf("true", "1", "yes")) {
                 val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
+                // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
+                UxVariants.load(
+                    platform.Foundation.NSProcessInfo.processInfo.environment.entries
+                        .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
+                        .toMap(),
+                    testMode = true,
+                )
                                 // ONE SERVER, ONCE (CIRISClient#31).
                 //
                 // Without this a second call built a second server whose bind

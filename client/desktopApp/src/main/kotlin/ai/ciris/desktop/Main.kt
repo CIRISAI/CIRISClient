@@ -171,6 +171,8 @@ fun main() {
         val port = System.getenv("CIRIS_TEST_PORT")?.toIntOrNull() ?: 9091
         println("[Desktop] Test mode enabled - starting automation server on port $port")
         val server = TestAutomationServer.getInstance(port)
+        // The A/B arm's UX variants (CIRIS_VARIANT_*), read here and only here: test mode is on.
+        ai.ciris.mobile.shared.testing.UxVariants.load(System.getenv(), testMode = true)
 
         // Configure shared module TestAutomation to delegate to our server
         TestAutomation.configure(
