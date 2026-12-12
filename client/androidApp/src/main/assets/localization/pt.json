@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Esta pessoa ainda não é um contato: a chave dela ainda não chegou a este dispositivo. O código é mantido e solicitado novamente por conta própria; ela aparece na lista quando a chave chegar.",
     "device_unnamed_title": "Um dispositivo a que você ainda não deu nome",
     "contacts_added_unnamed": "Esta pessoa agora é um contacto.",
-    "chat_not_sent": "Não enviado"
+    "chat_not_sent": "Não enviado",
+    "community_applied_create": "A sala foi criada.",
+    "community_row_secondary_one": "1 membro · seu papel: {role}",
+    "chat_subtitle_members_one": "1 membro · âmbito de comunidade"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Essa alteração não está aguardando ninguém.",
     "subject_may_not_voice": "Você não pode assinar uma alteração sobre você mesmo.",
     "consensus_protocol_unsupported": "Este nó funda toda sala apenas sob regra de maioria.",
-    "seating": "Você ainda está sendo adicionado a esta sala. Tente novamente em instantes."
+    "seating": "Você ainda está sendo adicionado a esta sala. Tente novamente em instantes.",
+    "left": "Você saiu desta sala.",
+    "removed": "Você foi removido desta sala."
   },
   "partnership_queue": {
     "title": "Parceria com este agente",

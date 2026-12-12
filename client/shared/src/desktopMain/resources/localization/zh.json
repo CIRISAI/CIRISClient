@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "此人尚不是联系人：对方的密钥尚未到达此设备。该代码会被保留并自动重新请求；一旦密钥到达，对方将出现在列表中。",
     "device_unnamed_title": "您尚未命名的设备",
     "contacts_added_unnamed": "此人现在已是联系人。",
-    "chat_not_sent": "未发送"
+    "chat_not_sent": "未发送",
+    "community_applied_create": "聊天室已创建。",
+    "community_row_secondary_one": "1 位成员 · 您的角色：{role}",
+    "chat_subtitle_members_one": "1 位成员 · 社区范围"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "该更改并未等待任何人处理。",
     "subject_may_not_voice": "您不能为关于您自己的更改签名。",
     "consensus_protocol_unsupported": "本节点仅以多数规则创建每一个房间。",
-    "seating": "您仍在被加入此聊天室，请稍后重试。"
+    "seating": "您仍在被加入此聊天室，请稍后重试。",
+    "left": "您已退出此聊天室。",
+    "removed": "您已被移出此聊天室。"
   },
   "partnership_queue": {
     "title": "与此智能体建立合作关系",

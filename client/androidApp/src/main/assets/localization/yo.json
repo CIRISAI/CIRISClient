@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Ẹni yìí kò tíì jẹ́ olùbásọ̀rọ̀: kọ́kọ́rọ́ wọn kò tíì dé ẹ̀rọ yìí. A ó pa kóòdù náà mọ́, á sì tún béèrè fúnra rẹ̀; wọn yóò farahàn nínú àtòjọ nígbà tí ó bá dé.",
     "device_unnamed_title": "Ẹ̀rọ kan tí o kò tíì fún ní orúkọ",
     "contacts_added_unnamed": "Ẹni yìí ti di olùbásọ̀rọ̀ báyìí.",
-    "chat_not_sent": "A kò fi ránṣẹ́"
+    "chat_not_sent": "A kò fi ránṣẹ́",
+    "community_applied_create": "A ti dá yàrá náà sílẹ̀.",
+    "community_row_secondary_one": "Ọmọ ẹgbẹ́ kan · ipò rẹ: {role}",
+    "chat_subtitle_members_one": "Ọmọ ẹgbẹ́ kan · ààlà àwùjọ"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Àyípadà yẹn kò dúró de ẹnikẹ́ni.",
     "subject_may_not_voice": "O kò lè fọwọ́ sí ìyípadà nípa ara rẹ.",
     "consensus_protocol_unsupported": "Nódù yìí ń dá gbogbo yàrá sílẹ̀ lábẹ́ òfin ọ̀pọ̀ rẹpẹtẹ nìkan.",
-    "seating": "Wọ́n ṣì ń fi ọ́ kún yàrá yìí. Gbìyànjú lẹ́ẹ̀kan síi láìpẹ́."
+    "seating": "Wọ́n ṣì ń fi ọ́ kún yàrá yìí. Gbìyànjú lẹ́ẹ̀kan síi láìpẹ́.",
+    "left": "O ti kúrò nínú yàrá yìí.",
+    "removed": "A yọ ọ́ kúrò nínú yàrá yìí."
   },
   "partnership_queue": {
     "title": "Ṣíṣe àjọṣepọ̀ pẹ̀lú aṣojú yìí",

@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Bu kişi henüz bir kişi değil: anahtarı bu cihaza henüz ulaşmadı. Kod saklanır ve kendiliğinden tekrar istenir; anahtar ulaştığında listede görünür.",
     "device_unnamed_title": "Henüz ad vermediğiniz bir cihaz",
     "contacts_added_unnamed": "Bu kişi artık kişileriniz arasında.",
-    "chat_not_sent": "Gönderilmedi"
+    "chat_not_sent": "Gönderilmedi",
+    "community_applied_create": "Oda oluşturuldu.",
+    "community_row_secondary_one": "1 üye · rolünüz: {role}",
+    "chat_subtitle_members_one": "1 üye · topluluk kapsamı"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Bu değişiklik kimseyi beklemiyor.",
     "subject_may_not_voice": "Kendinizle ilgili bir değişikliği imzalayamazsınız.",
     "consensus_protocol_unsupported": "Bu düğüm, her odayı yalnızca çoğunluk kuralı altında kurar.",
-    "seating": "Bu odaya hâlâ ekleniyorsunuz. Birazdan tekrar deneyin."
+    "seating": "Bu odaya hâlâ ekleniyorsunuz. Birazdan tekrar deneyin.",
+    "left": "Bu odadan ayrıldınız.",
+    "removed": "Bu odadan çıkarıldınız."
   },
   "partnership_queue": {
     "admin_only": "Bu ajanı kimlerin beklediğini yalnızca yöneticileri görebilir.",

@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "ይህ ሰው ገና እውቂያ አይደለም፦ የእነሱ ቁልፍ ገና ወደዚህ መሣሪያ አልደረሰም። ኮዱ ተቀምጦ በራሱ እንደገና ይጠየቃል፤ ሲደርስ በዝርዝሩ ውስጥ ይታያሉ።",
     "device_unnamed_title": "እስካሁን ያልሰየምከው መሣሪያ",
     "contacts_added_unnamed": "ይህ ሰው አሁን እውቂያ ነው።",
-    "chat_not_sent": "አልተላከም"
+    "chat_not_sent": "አልተላከም",
+    "community_applied_create": "ክፍሉ ተፈጥሯል።",
+    "community_row_secondary_one": "1 አባል · የእርስዎ ሚና፦ {role}",
+    "chat_subtitle_members_one": "1 አባል · የማህበረሰብ ወሰን"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "ያ ለውጥ ማንንም እየጠበቀ አይደለም።",
     "subject_may_not_voice": "ስለ እርስዎ ራስዎ የሆነ ለውጥ መፈረም አይችሉም።",
     "consensus_protocol_unsupported": "ይህ ኖድ እያንዳንዱን ክፍል የሚመሰርተው በአብላጫ ድምጽ ደንብ ብቻ ነው።",
-    "seating": "እርስዎ አሁንም ወደዚህ ክፍል እየተጨመሩ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።"
+    "seating": "እርስዎ አሁንም ወደዚህ ክፍል እየተጨመሩ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።",
+    "left": "ከዚህ ክፍል ወጥተዋል።",
+    "removed": "ከዚህ ክፍል ተወግደዋል።"
   },
   "partnership_queue": {
     "title": "ከዚህ ወኪል ጋር መተባበር",

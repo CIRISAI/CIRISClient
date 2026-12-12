@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Questa persona non è ancora un contatto: la sua chiave non è ancora arrivata su questo dispositivo. Il codice viene conservato e richiesto di nuovo da solo; comparirà nell'elenco non appena arriverà.",
     "device_unnamed_title": "Un dispositivo a cui non hai ancora dato un nome",
     "contacts_added_unnamed": "Questa persona è ora un contatto.",
-    "chat_not_sent": "Non inviato"
+    "chat_not_sent": "Non inviato",
+    "community_applied_create": "La stanza è stata creata.",
+    "community_row_secondary_one": "1 membro · il tuo ruolo: {role}",
+    "chat_subtitle_members_one": "1 membro · ambito community"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Quella modifica non è in attesa di nessuno.",
     "subject_may_not_voice": "Non puoi firmare una modifica che riguarda te stesso.",
     "consensus_protocol_unsupported": "Questo nodo fonda ogni stanza solo secondo una regola di maggioranza.",
-    "seating": "Sei ancora in fase di aggiunta a questa stanza. Riprova tra un momento."
+    "seating": "Sei ancora in fase di aggiunta a questa stanza. Riprova tra un momento.",
+    "left": "Hai lasciato questa stanza.",
+    "removed": "Sei stato rimosso da questa stanza."
   },
   "partnership_queue": {
     "title": "Partnership con questo agente",

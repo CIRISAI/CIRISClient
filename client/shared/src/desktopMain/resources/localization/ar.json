@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "هذا الشخص ليس جهة اتصال بعد: مفتاحه لم يصل إلى هذا الجهاز. يُحتفظ بالرمز ويُطلب مجددًا من تلقاء نفسه؛ يظهر في القائمة عند وصوله.",
     "device_unnamed_title": "جهاز لم تُسمِّه بعد",
     "contacts_added_unnamed": "هذا الشخص أصبح الآن جهة اتصال.",
-    "chat_not_sent": "لم يُرسل"
+    "chat_not_sent": "لم يُرسل",
+    "community_applied_create": "تم إنشاء الغرفة.",
+    "community_row_secondary_one": "عضو واحد · دورك: {role}",
+    "chat_subtitle_members_one": "عضو واحد · نطاق المجتمع"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "هذا التغيير لا ينتظر أحداً.",
     "subject_may_not_voice": "لا يمكنك التوقيع على تغيير يخصّك أنت.",
     "consensus_protocol_unsupported": "تؤسّس هذه العقدة كل غرفة بقاعدة الأغلبية فقط.",
-    "seating": "لا تزال إضافتك إلى هذه الغرفة جارية. حاول مرة أخرى بعد قليل."
+    "seating": "لا تزال إضافتك إلى هذه الغرفة جارية. حاول مرة أخرى بعد قليل.",
+    "left": "غادرت هذه الغرفة.",
+    "removed": "أُزلت من هذه الغرفة."
   },
   "partnership_queue": {
     "title": "الشراكة مع هذا الوكيل",

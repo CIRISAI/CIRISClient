@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Người này chưa phải là liên hệ: khóa của họ vẫn chưa đến thiết bị này. Mã được giữ lại và sẽ tự hỏi lại; họ sẽ xuất hiện trong danh sách khi khóa đến.",
     "device_unnamed_title": "Một thiết bị bạn chưa đặt tên",
     "contacts_added_unnamed": "Người này hiện đã là liên hệ.",
-    "chat_not_sent": "Chưa gửi"
+    "chat_not_sent": "Chưa gửi",
+    "community_applied_create": "Phòng đã được tạo.",
+    "community_row_secondary_one": "1 thành viên · vai trò của bạn: {role}",
+    "chat_subtitle_members_one": "1 thành viên · phạm vi cộng đồng"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Thay đổi đó không chờ ai cả.",
     "subject_may_not_voice": "Bạn không thể ký một thay đổi về chính mình.",
     "consensus_protocol_unsupported": "Nút này chỉ thiết lập mọi phòng theo quy tắc đa số.",
-    "seating": "Bạn vẫn đang được thêm vào phòng này. Hãy thử lại trong giây lát."
+    "seating": "Bạn vẫn đang được thêm vào phòng này. Hãy thử lại trong giây lát.",
+    "left": "Bạn đã rời khỏi phòng này.",
+    "removed": "Bạn đã bị xóa khỏi phòng này."
   },
   "partnership_queue": {
     "title": "Hợp tác với tác nhân này",

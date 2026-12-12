@@ -4977,7 +4977,10 @@
     "contacts_add_pending_unnamed": "Orang ini belum menjadi kontak: kunci mereka belum sampai ke perangkat ini. Kode tersebut disimpan dan diminta lagi secara otomatis; mereka akan muncul di daftar setelah kunci itu tiba.",
     "device_unnamed_title": "Perangkat yang belum Anda beri nama",
     "contacts_added_unnamed": "Orang ini sekarang menjadi kontak.",
-    "chat_not_sent": "Tidak dikirim"
+    "chat_not_sent": "Tidak dikirim",
+    "community_applied_create": "Ruangan telah dibuat.",
+    "community_row_secondary_one": "1 anggota · peran Anda: {role}",
+    "chat_subtitle_members_one": "1 anggota · lingkup komunitas"
   },
   "moderation": {
     "ladder": {
@@ -6613,7 +6616,9 @@
     "not_pending": "Perubahan itu tidak sedang menunggu siapa pun.",
     "subject_may_not_voice": "Anda tidak dapat menandatangani perubahan tentang diri Anda sendiri.",
     "consensus_protocol_unsupported": "Node ini mendirikan setiap ruangan hanya dengan aturan mayoritas.",
-    "seating": "Anda masih sedang ditambahkan ke ruangan ini. Coba lagi sesaat lagi."
+    "seating": "Anda masih sedang ditambahkan ke ruangan ini. Coba lagi sesaat lagi.",
+    "left": "Anda telah meninggalkan ruang ini.",
+    "removed": "Anda telah dikeluarkan dari ruang ini."
   },
   "partnership_queue": {
     "title": "Bermitra dengan agen ini",
