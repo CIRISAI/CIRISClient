@@ -177,6 +177,14 @@ class UserChatViewModel(
      */
     private val _unsentAll = MutableStateFlow<List<UnsentMessage>>(emptyList())
 
+    /**
+     * The node said this person is no longer in the open room: [ROOM_LEFT] or [ROOM_REMOVED], whichever it
+     * answered (server 0.6.10), from a read or from a send. Final: the room is not read again by itself and no
+     * held message is tried again. Null while the person is in the room, as far as this device was told.
+     */
+    private val _roomGone = MutableStateFlow<String?>(null)
+    val roomGone: StateFlow<String?> = _roomGone.asStateFlow()
+
     /** This room's unsent messages, oldest first. */
     val unsent: StateFlow<List<UnsentMessage>> = combine(_unsentAll, _community) { all, c ->
         val room = c?.communityId
@@ -190,14 +198,14 @@ class UserChatViewModel(
         val id = "u$unsentSeq"
         _unsentAll.value = _unsentAll.value + UnsentMessage(
             id = id, roomId = roomId, body = body, attached = attached,
-            reasonId = e?.reasonId ?: CHAT_NO_ANSWER, detail = e?.takeIf { it.reasonId != null }?.detail, sending = sending,
+            reasonId = e?.reasonId ?: CHAT_NO_ANSWER, detail = e?.takeIf { it.reasonId != null && !roomIsGone(it.reasonId) }?.detail, sending = sending,
         )
         return id
     }
 
     private fun markUnsent(id: String, reasonId: String?, detail: String?) {
         _unsentAll.value = _unsentAll.value.map {
-            if (it.id == id) it.copy(reasonId = reasonId ?: CHAT_NO_ANSWER, detail = detail.takeIf { reasonId != null }, sending = false) else it
+            if (it.id == id) it.copy(reasonId = reasonId ?: CHAT_NO_ANSWER, detail = detail.takeIf { reasonId != null && !roomIsGone(reasonId) }, sending = false) else it
         }
     }
 
@@ -218,7 +226,7 @@ class UserChatViewModel(
      */
     fun retryUnsent(id: String) {
         val u = _unsentAll.value.firstOrNull { it.id == id } ?: return
-        if (u.sending) return
+        if (u.sending || u.final || _roomGone.value != null) return
         if (_community.value?.communityId != u.roomId || _pairPhase.value != PairPhase.OPEN) return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
@@ -255,10 +263,10 @@ class UserChatViewModel(
      * Whether "Rename" is offered: a room of more than two whose own row carries `label` (the node takes one,
      * 0.6.7+). A two-person chat is named by renaming the person, on People.
      */
-    fun canRenameRoom(): Boolean = (_roster.value as? RoomRosterRead.Known)?.room?.let { it.labelServed && !it.isPair } == true
+    fun canRenameRoom(): Boolean = (_roster.value as? RoomRosterRead.Known)?.room?.let { roomTakesLabel(it) } == true
 
     fun startRoomRename() {
-        val room = (_roster.value as? RoomRosterRead.Known)?.room?.takeIf { it.labelServed && !it.isPair } ?: return
+        val room = (_roster.value as? RoomRosterRead.Known)?.room?.takeIf { roomTakesLabel(it) } ?: return
         _roomRename.value = ai.ciris.mobile.shared.ui.primitives.LabelRename(target = room.communityId, who = room.name, draft = room.label.orEmpty())
     }
 
@@ -521,6 +529,7 @@ class UserChatViewModel(
             _reviseNote.value = null
             _withdrawEffect.value = null
             _roomRename.value = null
+            _roomGone.value = null
         }
     }
 
@@ -714,6 +723,9 @@ class UserChatViewModel(
                     if (e.statusCode >= 500 && e.reasonId == null) throw e
                     PlatformLogger.w(tag, "[send] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}; held as not sent")
                     moveToConversation(e, sending = false)
+                    // The room is read again after a refused send: whatever refused the words is the room's
+                    // state too (a person who left reads "You left this room." on the room, not only on the message).
+                    loadMessages(node, id, epochAtSend)
                     return@launch
                 }
                 heldId?.let { dropUnsent(it) }
@@ -937,6 +949,8 @@ class UserChatViewModel(
      * where a failure is reported.
      */
     fun poll() {
+        // A room this person left or was removed from is not read again by itself: the answer is final.
+        if (_roomGone.value != null) return
         if (polling || _pairPhase.value != PairPhase.OPEN) return
         if (_loading.value || _sending.value || revising > 0) return
         val id = _community.value?.communityId ?: return
@@ -1076,7 +1090,10 @@ class UserChatViewModel(
     private fun recordRefusal(operation: String, e: NodeRefusal) {
         // A status with no reason id names nothing: it is a read that got no answer, drawn as one.
         _refusalReasonId.value = e.reasonId ?: CHAT_NO_ANSWER
-        _refusalDetail.value = if (e.reasonId == null) null else e.detail
+        // Out of the room for good: the line is the whole answer ("You left this room."); the node's English
+        // for it ("you left room urn:…") would put the room's id on the screen.
+        _refusalDetail.value = if (e.reasonId == null || roomIsGone(e.reasonId)) null else e.detail
+        if (roomIsGone(e.reasonId)) _roomGone.value = e.reasonId
         PlatformLogger.w(
             tag,
             "[$operation] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
@@ -1085,6 +1102,14 @@ class UserChatViewModel(
 }
 
 /** A chain step as the shared History dialog draws it. */
+/**
+ * Whether Rename is offered for [room]: its row carries `label` (the node takes one), it is not a two-person
+ * chat, and it counts more than two people. The count is asked as well because a node can serve a chat of two
+ * without `is_pair_room` (CIRISClient#423: Rename was offered in a two-person room).
+ */
+fun roomTakesLabel(room: ai.ciris.mobile.shared.models.federation.CommunityRoom): Boolean =
+    room.labelServed && !room.isPair && maxOf(room.memberCount, room.members.size) > 2
+
 /** A room file chosen for the next send. */
 data class AttachedFile(val attestationId: String, val name: String?)
 
@@ -1101,7 +1126,10 @@ data class UnsentMessage(
     val reasonId: String,
     val detail: String?,
     val sending: Boolean = false,
-)
+) {
+    /** The node said the person is no longer in the room: there is nothing to try again (Remove is still offered). */
+    val final: Boolean get() = roomIsGone(reasonId)
+}
 
 private fun ai.ciris.mobile.shared.models.chat.ChatHistoryStep.toHistoryEntry() = HistoryEntry(
     attestationId = attestationId,
@@ -1142,17 +1170,42 @@ internal fun messageRowHistory(m: CegChatMessage): AttHistory.Loaded {
 internal const val SEND_RETRY_TRIES = 9
 
 /**
+ * THE PERSON IS NO LONGER IN THE ROOM (server 0.6.10). The room's member routes on their node answer 404
+ * `community.left` when the node holds the person's own resignation, and 404 `community.removed` when it holds
+ * the room's removal of them. Both are FINAL and carry no `Retry-After`: nothing is tried again, a held message
+ * says why and offers no "Try again", and the open room says the same line. The reason is read from rows on
+ * the answering node, so a second device that has not yet received a resignation made elsewhere answers
+ * `community.not_found` until the row arrives.
+ */
+const val ROOM_LEFT: String = "community.left"
+const val ROOM_REMOVED: String = "community.removed"
+
+/** True for a refusal that says the person is out of the room for good ([ROOM_LEFT], [ROOM_REMOVED]). */
+fun roomIsGone(reasonId: String?): Boolean = reasonId == ROOM_LEFT || reasonId == ROOM_REMOVED
+
+/**
  * A refusal that means "not yet" rather than "no": the room's seat is still
- * being confirmed. Server 0.6.7 answers 409 `community.seating`
- * (CIRISServer#960); 0.6.6 answers `community.not_found` on 404. Both carry a
- * reason, so the node did refuse and nothing was written. A 5xx with no
- * reason is "not known" (see `sendNotKnown`) and is never sent again by itself.
+ * being confirmed. From server 0.6.7 on the ONLY not-yet is 409 `community.seating`
+ * with `Retry-After` (CIRISServer#960).
+ *
+ * The bare 404 `community.not_found` is kept ONLY as the 0.6.6 fallback: that node
+ * answered it while a seat was being confirmed, and no member on the answer tells a
+ * 0.6.6 "not yet" from a later node's "never a member here", so it is still tried
+ * for about 40 s on every node. No version string is read. (It can also happen
+ * briefly on a second device after a leave made on another one, before the
+ * resignation row arrives and the answer becomes `community.left`.)
+ *
+ * Every one of these carries a reason, so the node did refuse and nothing was
+ * written. A 5xx with no reason is "not known" (see `sendNotKnown`) and is never
+ * sent again by itself. [roomIsGone] is never retried.
  */
 internal fun sendIsRetryable(e: NodeRefusal): Boolean =
-    (e.reasonId == "community.seating" && e.statusCode == 409) ||
-        (e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409)) ||
-        // The node's own mark of "not yet": a reasoned 409 or 503 that carries `Retry-After`.
-        (e.reasonId != null && e.retryAfterSeconds != null && e.statusCode in setOf(409, 503))
+    !roomIsGone(e.reasonId) && (
+        (e.reasonId == "community.seating" && e.statusCode == 409) ||
+            (e.reasonId == "community.not_found" && e.statusCode in setOf(404, 409)) ||
+            // The node's own mark of "not yet": a reasoned 409 or 503 that carries `Retry-After`.
+            (e.reasonId != null && e.retryAfterSeconds != null && e.statusCode in setOf(409, 503))
+        )
 
 /** The longest a `Retry-After` is honoured for between tries of one send. */
 internal const val SEND_RETRY_AFTER_CAP_S = 30

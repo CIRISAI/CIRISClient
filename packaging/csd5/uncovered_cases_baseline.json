@@ -409,6 +409,7 @@
   "CSD-091 send=done",
   "CSD-091 send=failed",
   "CSD-091 send_again=failed",
+  "CSD-091 send_result=refused",
   "CSD-091 withdraw=done",
   "CSD-091 withdraw=failed",
   "CSD-091 withdraw=refused"

@@ -210,6 +210,91 @@ class UserChatViewModelTest {
         assertEquals(2, chat.sendCalls.size, "and nothing is sent by removing")
     }
 
+    // THE PERSON LEFT THE ROOM, OR WAS REMOVED (server 0.6.10): 404 `community.left` / `community.removed`,
+    // final. Nothing is tried again; the message and the room both say why.
+
+    // csd-case: CSD-091 send_result=refused:community.left
+    @Test
+    fun aLeftRoomsSendIsHeldWithTheReasonAndIsNotRetried() {
+        val left = NodeRefusal(reasonId = "community.left", detail = "you left room urn:ietf:params:oauth:ckt:sha-256:ROOM", statusCode = 404)
+        val chat = FakeChat(sendRefusals = MutableList(20) { left })
+        val vm = vm(chat).also { it.sendRetryDelayMs = 0 }
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        vm.setDraft("hello")
+        // The node now refuses the room's read as well, as it does for a person who left.
+        chat.transcriptRefusal = left
+        vm.send()
+        assertEquals(1, chat.sendCalls.size, "final: not one retry, though it is a 404")
+        val held = vm.unsent.value.single()
+        assertEquals("hello", held.body, "the words are kept")
+        assertEquals("community.left", held.reasonId, "and the row says why: You left this room.")
+        assertTrue(held.final)
+        assertNull(held.detail, "the node's English names the room by its id: not drawn")
+        assertEquals("community.left", vm.roomGone.value, "the open room says the same line")
+        assertEquals("community.left", vm.refusalReasonId.value)
+        assertNull(vm.refusalDetail.value)
+        assertFalse(vm.loading.value, "not an endless load")
+        // Try again is not offered, and pressing it by tag does nothing; Remove still works.
+        vm.retryUnsent(held.id)
+        assertEquals(1, chat.sendCalls.size)
+        val reads = chat.transcriptCalls.size
+        vm.poll()
+        assertEquals(reads, chat.transcriptCalls.size, "a room the person left is not read again by itself")
+        vm.removeUnsent(held.id)
+        assertTrue(vm.unsent.value.isEmpty())
+    }
+
+    // csd-case: CSD-091 room=ok
+    // csd-case: CSD-091 send_result=refused:community.removed
+    @Test
+    fun aRoomThePersonWasRemovedFromSaysSoOnTheReadAndForgetsItOnAnotherRoom() {
+        val removed = NodeRefusal(reasonId = "community.removed", detail = "you were removed from room urn:x", statusCode = 404)
+        val chat = FakeChat(transcriptRefusal = removed)
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        assertEquals("community.removed", vm.roomGone.value)
+        assertEquals("community.removed", vm.refusalReasonId.value, "the room's line is the reason's own sentence")
+        assertNull(vm.refusalDetail.value)
+        assertFalse(vm.loading.value)
+        // A message sent into it anyway is refused the same way: held with that reason, final, never retried.
+        chat.sendRefusals += removed
+        vm.setDraft("still here?")
+        vm.send()
+        assertEquals(1, chat.sendCalls.size)
+        val held = vm.unsent.value.single()
+        assertEquals("community.removed", held.reasonId)
+        assertTrue(held.final)
+        vm.retryUnsent(held.id)
+        assertEquals(1, chat.sendCalls.size, "Try again is not offered and does nothing")
+        chat.transcriptRefusal = null
+        vm.enter(PAIR, "contact-1")
+        assertNull(vm.roomGone.value, "another room is another answer")
+    }
+
+    @Test
+    fun onlySeatingIsNotYetFromZeroSixSevenAndTheBareNotFoundIsTheZeroSixSixFallback() {
+        assertTrue(sendIsRetryable(NodeRefusal(reasonId = "community.seating", detail = null, statusCode = 409, retryAfterSeconds = 2)))
+        assertTrue(sendIsRetryable(NodeRefusal(reasonId = "community.not_found", detail = null, statusCode = 404)), "0.6.6 answered this while a seat was confirmed")
+        for (id in listOf("community.left", "community.removed")) {
+            assertFalse(sendIsRetryable(NodeRefusal(reasonId = id, detail = null, statusCode = 404)), id)
+            assertFalse(sendIsRetryable(NodeRefusal(reasonId = id, detail = null, statusCode = 409, retryAfterSeconds = 2)), "$id is final whatever rides with it")
+            assertTrue(roomIsGone(id))
+        }
+        assertFalse(roomIsGone("community.not_found"))
+        assertFalse(roomIsGone(null))
+    }
+
+    @Test
+    fun renameIsForRoomsOfMoreThanTwo() {
+        fun room(count: Int, pair: Boolean = false, served: Boolean = true) =
+            ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = "r", memberCount = count, isPairRoom = pair, labelServed = served)
+        assertTrue(roomTakesLabel(room(3)))
+        assertFalse(roomTakesLabel(room(2)), "a room of two the node does not call a pair: still no Rename (#423)")
+        assertFalse(roomTakesLabel(room(2, pair = true)))
+        assertFalse(roomTakesLabel(room(1)))
+        assertFalse(roomTakesLabel(room(3, served = false)), "the row carries no `label`: this node takes none")
+    }
+
     @Test
     fun anUnsentMessageBelongsToItsRoomAndIsThereOnComingBack() {
         val no = NodeRefusal(reasonId = "chat.not_a_member", detail = null, statusCode = 403)

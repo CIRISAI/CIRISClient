@@ -647,6 +647,7 @@ community.delegate_may_not_author	server	server	-	-	-	-	-
 community.delegation_denied	server	server	-	-	-	-	-
 community.invite_withdraw_not_in_0_6	server	client,server	literal	-	-	-	-
 community.last_founder	unclaimed	-	-	-	-	-	-
+community.left	client	client	literal	-	-	-	-
 community.malformed	server	server	-	-	-	-	-
 community.malformed_body	unclaimed	-	-	-	-	-	-
 community.name_empty	server	client,server	literal	-	-	-	-
@@ -658,6 +659,7 @@ community.not_pending	server	server	-	-	-	-	-
 community.pair_room_fixed	server	server	-	-	-	-	-
 community.private_room	server	server	-	-	-	-	-
 community.quorum_pending	server	client,server	literal	-	-	-	-
+community.removed	client	client	literal	-	-	-	-
 community.room_full	client	client	literal	-	-	-	-
 community.seating	server	client,server	literal	-	-	-	-
 community.store_unavailable	unclaimed	-	-	-	-	-	-
@@ -2000,6 +2002,7 @@ mobile.chat_sending	client	client	literal	-	-	-	-
 mobile.chat_subtitle_awaiting_their_side	client	client	literal	-	-	-	-
 mobile.chat_subtitle_joining	client	client	literal	-	-	-	-
 mobile.chat_subtitle_members	client	client	literal	-	-	-	-
+mobile.chat_subtitle_members_one	client	client	literal	-	-	-	-
 mobile.chat_subtitle_roster_unknown	client	client	literal	-	-	-	-
 mobile.chat_subtitle_waiting_accept	client	client	literal	-	168	differs:15	-
 mobile.chat_subtitle_widened	client	client	literal	-	-	-	-
@@ -2174,6 +2177,7 @@ mobile.community_add_submit	client	client	dynamic	-	-	-	-
 mobile.community_add_type_key	client	client	dynamic	-	-	-	-
 mobile.community_affiliations_terms_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_applied	client	client	dynamic	-	-	-	-
+mobile.community_applied_create	client	client	dynamic	-	-	-	-
 mobile.community_appoint_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_chat_not_a_contact	client	client	dynamic	-	-	-	-
 mobile.community_chat_pair	client	client	dynamic	-	-	-	-
@@ -2275,6 +2279,7 @@ mobile.community_roster_pending_note	client	client	dynamic	-	-	-	-
 mobile.community_roster_title	client	client	dynamic	-	-	-	-
 mobile.community_row_pending	client	client	dynamic	-	-	-	-
 mobile.community_row_secondary	client	client	dynamic	-	-	-	-
+mobile.community_row_secondary_one	client	client	dynamic	-	-	-	-
 mobile.community_section_body	client	client	dynamic	-	-	-	-
 mobile.community_section_body_affiliations	client	client	dynamic	-	-	-	-
 mobile.community_section_title	client	client	dynamic	-	199	differs:3	-

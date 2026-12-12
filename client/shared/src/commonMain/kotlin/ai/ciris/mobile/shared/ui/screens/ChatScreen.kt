@@ -183,6 +183,7 @@ fun ChatScreen(
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
     val unsent by viewModel.unsent.collectAsState()
+    val roomGone by viewModel.roomGone.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
     val isRoom = contactKeyId == null
@@ -315,11 +316,10 @@ fun ChatScreen(
                                 ),
                             )
                             pair is PairRoster.Unknown -> localizedString("mobile.chat_subtitle_roster_unknown")
-                            else -> localizedString(
-                                "mobile.chat_subtitle_members",
-                                "count",
-                                (if (pair is PairRoster.Count) pair.people else rosterCount.takeIf { it > 0 } ?: roomMembers ?: 2).toString(),
-                            )
+                            else -> (if (pair is PairRoster.Count) pair.people else rosterCount.takeIf { it > 0 } ?: roomMembers ?: 2).let { n ->
+                                if (n == 1) localizedString("mobile.chat_subtitle_members_one")
+                                else localizedString("mobile.chat_subtitle_members", "count", n.toString())
+                            }
                         }
                         Text(
                             rosterLine,
@@ -363,7 +363,7 @@ fun ChatScreen(
                         ) { Text(localizedString("mobile.chat_call")) }
                     }
                     // What this person calls the room: only where the room's own row carries `label` (#380).
-                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { it.labelServed && !it.isPair } == true) {
+                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) {
                         TextButton(
                             onClick = { viewModel.startRoomRename() },
                             modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
@@ -644,7 +644,8 @@ fun ChatScreen(
                     }
                     // What the node did not take, held at the end of the conversation (CIRISClient#371).
                     unsent.forEach { u ->
-                        UnsentRow(u, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                        // No "Try again" once the node said this person is out of the room: the answer is final.
+                        UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
                     }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
@@ -927,7 +928,7 @@ internal object ChatUnsentTags {
  * two things a person can do. While it is being tried it reads "Sending…" and offers neither.
  */
 @Composable
-private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, onRetry: () -> Unit, onRemove: () -> Unit) {
+private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, canRetry: Boolean, onRetry: () -> Unit, onRemove: () -> Unit) {
     val state = localizedString(if (u.sending) "mobile.chat_sending" else "mobile.chat_not_sent")
     val reason = localizedString(u.reasonId).takeIf { it != u.reasonId } ?: u.detail.orEmpty()
     Surface(
@@ -946,10 +947,12 @@ private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, onRetr
             if (!u.sending && reason.isNotBlank()) Text(reason, fontSize = 11.sp, color = ink.copy(alpha = 0.85f))
             if (!u.sending) {
                 Row {
-                    TextButton(
-                        onClick = onRetry,
-                        modifier = Modifier.testableClickable(ChatUnsentTags.retry(u.id)) { onRetry() },
-                    ) { Text(localizedString("mobile.common_try_again")) }
+                    if (canRetry) {
+                        TextButton(
+                            onClick = onRetry,
+                            modifier = Modifier.testableClickable(ChatUnsentTags.retry(u.id)) { onRetry() },
+                        ) { Text(localizedString("mobile.common_try_again")) }
+                    }
                     TextButton(
                         onClick = onRemove,
                         modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { onRemove() },

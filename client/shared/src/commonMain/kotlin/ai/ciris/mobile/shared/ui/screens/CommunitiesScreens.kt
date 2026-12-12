@@ -309,12 +309,19 @@ private fun RefusalLine(refusal: CommunityActRefusal?) {
     )
 }
 
+/** "{count} members · your role: {role}", and "1 member · …" for a room of one (CIRISClient#423: "1 members"). */
+@Composable
+private fun membersAndRole(count: Int, role: String?): String =
+    if (count == 1) s("community_row_secondary_one", "role", role ?: "—")
+    else s("community_row_secondary", mapOf("count" to count.toString(), "role" to (role ?: "—")))
+
 @Composable
 private fun AppliedLine(op: String?) {
     op ?: return
     val t = CirisTheme.tokens
     Text(
-        s("community_applied", "op", op),
+        // "Done: create." named the wire's word for it (CIRISClient#423).
+        if (op == "create") s("community_applied_create") else s("community_applied", "op", op),
         style = CirisTheme.type.body,
         color = t.ok,
         modifier = Modifier.testable(CommunityTags.APPLIED, op).padding(vertical = 4.dp),
@@ -405,10 +412,7 @@ fun CommunityGovernanceSection(
                         glyph = GlyphName.NEW_GROUP,
                         title = room.name.ifBlank { s("chat_title_fallback") },
                         meta = room.consensusProtocol,
-                        secondary = s("community_row_secondary", mapOf(
-                            "count" to room.memberCount.toString(),
-                            "role" to (room.myRole ?: "—"),
-                        )),
+                        secondary = membersAndRole(room.memberCount, room.myRole),
                         flags = if (room.communityId in pending) listOf(RowFlag(s("community_row_pending"), tone = Tone.BRAND)) else emptyList(),
                         tag = CommunityTags.row(room.communityId),
                         onClick = { viewModel.select(room.communityId) },
@@ -1026,7 +1030,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
             CardShell(tag = CommunityTags.rosterSection(room.communityId)) {
                 Text(room.name.ifBlank { s("chat_title_fallback") }, style = type.title, color = t.ink)
                 Text(
-                    s("community_row_secondary", mapOf("count" to room.memberCount.toString(), "role" to (room.myRole ?: "—"))),
+                    membersAndRole(room.memberCount, room.myRole),
                     style = type.body, color = t.dim,
                 )
                 for (m in room.members) {

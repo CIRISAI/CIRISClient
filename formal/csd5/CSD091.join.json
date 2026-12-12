@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 5,
- "distinct_states": 5124,
+ "distinct_states": 9220,
  "context": [
   "window"
  ],
@@ -30,6 +30,14 @@
   },
   "unsent": {
    "type": "bool",
+   "lives_while": null
+  },
+  "send_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused"
+   ],
    "lives_while": null
   },
   "revise_note": {
@@ -71,9 +79,18 @@
     },
     "v62": {
      "type": "bool"
+    },
+    "gone": {
+     "type": "enum",
+     "values": [
+      "here",
+      "left",
+      "removed"
+     ]
     }
    },
    "where": [
+    "room.gone = here or room.refused",
     "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)",
     "room.phase = open or (not room.any and not room.ops and not room.attach)",
     "room.any or not room.ops",
@@ -91,7 +108,8 @@
   "answered": "room = ok and not room.refused",
   "open_room": "answered and room.phase = open",
   "populated": "open_room and room.any",
-  "joining": "answered and room.phase != open"
+  "joining": "answered and room.phase != open",
+  "room_gone": "room = ok and room.gone != here"
  },
  "writes": {
   "send": {
@@ -152,7 +170,7 @@
       "unsent"
      ],
      "sent_from": "action",
-     "present": "unsent and not joining",
+     "present": "unsent and not joining and not room_gone",
      "enabled": "open_room",
      "per": "held"
     }
