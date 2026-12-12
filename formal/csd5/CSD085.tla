@@ -141,12 +141,6 @@ Press_refused_help ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
-Press_refused_report ==
-    /\ st.sheet = "none"
-    /\ (st.l_ownership_result = "adult_required")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_claim_node ==
     /\ st.sheet = "none"
     /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
@@ -191,7 +185,6 @@ Next ==
     \/ Press_probe_age
     \/ Press_refuse_minor
     \/ Press_refused_help
-    \/ Press_refused_report
     \/ Press_claim_node
     \/ Press_back
     \/ Press_another

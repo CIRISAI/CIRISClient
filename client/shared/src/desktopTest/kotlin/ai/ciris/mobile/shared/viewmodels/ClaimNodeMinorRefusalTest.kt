@@ -124,8 +124,8 @@ class ClaimNodeMinorRefusalTest {
                 assertNull(seen[gone], "$gone is not drawn for a refused person")
             }
             assertTrue(TestAutomation.triggerClick("btn_claim_node_refused_help")); s.frames(5)
-            assertTrue(TestAutomation.triggerClick("btn_claim_node_refused_report")); s.frames(5)
-            assertEquals(listOf(HelpLinks.DOCS, HelpLinks.REPORT), opened, "where to get help stays in reach")
+            assertEquals(listOf(HelpLinks.DOCS), opened, "the documentation stays in reach")
+            assertNull(seen["btn_claim_node_refused_report"], "the issue tracker is not offered on a refusal")
             assertEquals(emptyList(), r.claims)
         }
     }

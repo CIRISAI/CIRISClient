@@ -175,7 +175,7 @@ Answer_test ==
 
 Pick_you_age ==
     /\ st.sheet = "none"
-    /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor"))
+    /\ ((st.l_step = "you") /\ (st.l_path = "new"))
     /\ TRUE
     /\ \E v \in {"unanswered", "adult", "minor"} \ {st.l_age} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_age = v]}}
@@ -383,12 +383,6 @@ Press_you_refused_help ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
-Press_you_refused_report ==
-    /\ st.sheet = "none"
-    /\ ((st.l_step = "you") /\ (st.l_ownership_result = "adult_required"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_you_add_device ==
     /\ st.sheet = "none"
     /\ (((st.l_step = "you") /\ (st.l_path = "new")) /\ (st.l_age # "minor"))
@@ -546,7 +540,6 @@ Next ==
     \/ Press_you_local
     \/ Press_you_provider
     \/ Press_you_refused_help
-    \/ Press_you_refused_report
     \/ Press_you_add_device
     \/ Press_you_new_id
     \/ Press_you_next

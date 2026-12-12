@@ -28,8 +28,7 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
  * Where the app sends a person for help and to report a problem. One source: the Help screen's two buttons, and
- * the same two on a refusal that leaves a person with nothing else to press (under 18 at first run and at claim
- * by code, CIRISClient#357: where to get help stays reachable for a minor, CC 3.4.13).
+ * the documentation link on the under-18 refusal at first run and at claim by code (CIRISClient#357).
  */
 object HelpLinks {
     const val REPORT = "https://github.com/CIRISAI/CIRISAgent/issues"

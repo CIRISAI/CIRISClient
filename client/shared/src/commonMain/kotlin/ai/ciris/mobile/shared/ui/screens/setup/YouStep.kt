@@ -73,8 +73,8 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val surface = signInSurface(s, env.providerSignIn)
     // No provider here: the form is the answer, so nobody has to choose it.
-    // Under 18: the refusal, and nothing else of the step. No sign-in is offered, so nothing can be sent for a
-    // person first run does not go on for; it is terminal for this run of setup, so the question is not asked again.
+    // Under 18: the question, the refusal under it, and nothing else of the step. No sign-in is offered, so
+    // nothing can be sent for a person first run does not go on for; answering again in place lets go of it.
     val refused = s.changes.refusedAsMinor
     LaunchedEffect(surface, s.changes.signIn, refused) {
         if (!refused && surface == SignInSurface.LOCAL && s.changes.signIn == SignInChoice.None) vm.useLocalSignIn()
@@ -89,7 +89,7 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
         missing = firstMissing(s, YOU_ORDER),
         hero = true,
     ) {
-        if (ageAsked(s.changes) && !refused) AgeQuestion(s, env)
+        if (ageAsked(s.changes)) AgeQuestion(s, env)
         if (refused) MinorRefusal(env)
 
         if (!refused) when (surface) {
@@ -145,8 +145,9 @@ private fun AgeQuestion(s: SetupUiState, env: SetupEnv) {
 /**
  * **Under 18: first run is refused** (Eric 2026-12-11, CIRISClient#357). A refusal, never a failure or a retry:
  * nothing on it tries again, because there is nothing to try again. It says why (the person responsible for a node or an
- * agent has to be an adult) and that nothing was created or sent, and it keeps where to get help in reach. It is
- * terminal for this run of setup. The words are the app's own until CIRISConstitution names the refusal.
+ * agent has to be an adult) and that nothing was created or sent, and it keeps the documentation in reach. The
+ * question stays above it and may be answered again. The words are the app's own until CIRISConstitution names
+ * the refusal.
  */
 @Composable
 private fun MinorRefusal(env: SetupEnv) {
@@ -157,14 +158,9 @@ private fun MinorRefusal(env: SetupEnv) {
             val title = localizedString("mobile.adult_steward_refused_title")
             Text(title, style = type.title, color = t.ink, modifier = Modifier.testable(SetupTags.REFUSED_TITLE, title))
             StepNote(localizedString("mobile.setup_you_minor_refused_body"))
-            // Where to get help stays on the refusal (CC 3.4.13): the same two doors the Help screen has.
-            Column {
-                SecondaryLink(localizedString("mobile.help_documentation"), SetupTags.REFUSED_HELP) {
-                    env.openBrowser(ai.ciris.mobile.shared.ui.screens.HelpLinks.DOCS)
-                }
-                SecondaryLink(localizedString("mobile.help_report_issue"), SetupTags.REFUSED_REPORT) {
-                    env.openBrowser(ai.ciris.mobile.shared.ui.screens.HelpLinks.REPORT)
-                }
+            // The documentation stays in reach. Not the issue tracker: it is no place to send a child (Eric 2026-12-11).
+            SecondaryLink(localizedString("mobile.help_documentation"), SetupTags.REFUSED_HELP) {
+                env.openBrowser(ai.ciris.mobile.shared.ui.screens.HelpLinks.DOCS)
             }
         }
     }

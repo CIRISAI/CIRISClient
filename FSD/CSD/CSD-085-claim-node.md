@@ -215,9 +215,11 @@ picker and Claim are absent, and a card says CIRIS does not support accounts for
 people under 18 yet, that the person responsible for a node or an agent has to
 be an adult, that this account is recorded as under 18, and that the claim was
 not started and nothing was signed. It is a refusal, never a failure or a retry:
-nothing on it tries again, and Back leaves. It carries the Help screen's two
-ways to get help (CC 3.4.13: where to get help stays reachable for a minor; gap
-`refusal-help-is-the-general-help`). The words are the app's own
+nothing on it tries again, and Back leaves. It carries the link to the
+documentation and not the issue tracker, which is no place to send a child. CC
+3.4.13 Q4 makes the help and report channel a floor for a minor who is a user;
+whether that reaches a refusal was ruled by Eric (2026-12-11; CSD-083 §2.5), and
+this card follows it. The words are the app's own
 (`mobile.adult_steward_refused_title`, `mobile.claim_node_minor_refused_body`):
 CIRISConstitution has not named this refusal (CIRISConstitution#249), and
 `minor_appointment_void` is a duty's and is not used.
@@ -234,10 +236,9 @@ made it. The code checks again in the one place the claim is sent
 
 **Open.** What happens to an existing binding when its owner's band later
 changes: the CIRISConstitution owner decides, and this card draws nothing for
-it. Whether a read with no answer should hold the claim instead of letting it
-go: Eric decides; this card lets it go, because the node is where the rule is
-kept (a binding a minor band voids counts for nothing there) and an older node
-has no such read.
+it. **Ruled** (Eric, 2026-12-11): a read with no answer lets the claim go. The
+node is where the rule is kept (a binding a minor band voids counts for nothing
+there), and an older node has no such read.
 
 ```yaml csd:inputs
 context: []
@@ -297,7 +298,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
 flow: claim_node
 instances:
-  # A minor band on record: the refusal, in place of the form. A card with a title and one sentence; its two Actions open help.
+  # A minor band on record: the refusal, in place of the form. A card with a title and one sentence; its one Action opens the documentation.
   - {id: refused, primitive: CardShell, slots: [title], present: "ownership_result = adult_required"}
   - {id: no_signer, primitive: FieldRow, present: "signer = failed and ownership_result = none", was: card_claim_no_signer}
   - {id: node_code, primitive: Field, var: node_code, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_code}
@@ -315,9 +316,8 @@ acts:
   # The person's own band, asked once on entry (`readClaimAge`), and the app's refusal when it is a minor's. Not controls.
   - {id: probe_age, present: "age_seen = idle", effect: [{ask: age_seen}]}
   - {id: refuse_minor, present: "age_seen = ok and age_seen.minor and ownership_result = none", effect: [{set: {ownership_result: adult_required}}]}
-  # The refusal's two ways to get help: the Help screen's own links, opened in the browser. Nothing is sent to a node.
+  # The refusal's link to the documentation, opened in the browser. Nothing is sent to a node.
   - {id: refused_help, present: "ownership_result = adult_required", effect: []}
-  - {id: refused_report, present: "ownership_result = adult_required", effect: []}
   - id: claim_node
     present: "signer = ok and open"
     enabled: "claim != pending"
@@ -345,12 +345,6 @@ acts:
 ```
 
 ```yaml csd:code_gaps
-- id: refusal-help-is-the-general-help
-  card: 'the minor-band refusal carries the help and report channel a minor is owed (CC 3.4.13)'
-  code: 'the refusal carries the Help screen''s two links (the documentation and the public issue tracker); there is no help and report channel for a minor in this client yet (CSD-119 and CSD-128 are reserved, not built)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
-  open_while: 'openBrowser\(HelpLinks\.REPORT\)'
-  blocked_on: 'CIRISClient#179'
 - id: claim-no-answer-no-reread
   card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
   code: 'a claim that threw is worded from the exception and nothing is asked; only a claim that landed refreshes the list'

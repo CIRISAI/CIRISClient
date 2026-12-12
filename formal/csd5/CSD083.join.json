@@ -397,7 +397,7 @@
     "local": "age"
    },
    "per": null,
-   "present": "step = you and path = new and age != minor",
+   "present": "step = you and path = new",
    "tags": {
     "root": "opt_setup_you_age.minor",
     "cost": "opt_setup_you_age__cost.minor"

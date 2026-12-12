@@ -2738,7 +2738,6 @@
    "confirm_before": null,
    "view_tags": [
     "btn_setup_you_refused_help",
-    "btn_setup_you_refused_report",
     "card_setup_you_refused",
     "card_setup_you_refused__title"
    ]
@@ -3026,7 +3025,6 @@
    "confirm_before": null,
    "view_tags": [
     "btn_claim_node_refused_help",
-    "btn_claim_node_refused_report",
     "card_claim_node_refused",
     "card_claim_node_refused__title"
    ]

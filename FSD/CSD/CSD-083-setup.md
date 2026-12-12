@@ -69,10 +69,9 @@ What the person can do on each step:
   CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form.
   **Under 18: first run is refused.** The sign-in and the form are not drawn. A card says CIRIS does
   not support accounts for people under 18 yet, that the person responsible for a node or an agent
-  has to be an adult, and that nothing was created or sent; it carries the two ways to get help the
-  Help screen has (CC 3.4.13: where to get help stays reachable for a minor). It is a refusal, never
-  a failure or a retry: nothing on it tries again. It is terminal for this run of setup: the age
-  question and "Already use CIRIS on another device?" are not drawn again, and Next stays on the step.
+  has to be an adult, and that nothing was created or sent; it carries the link to the documentation.
+  It is a refusal, never a failure or a retry: nothing on it tries again. The age question stays
+  above it, and answering again in place lets go of the refusal; Next stays on the step meanwhile.
 * **Secure.** Turn "Require sign-in every time" on or off. On desktop, on the web and for a node on
   another machine it is on and cannot be changed, and one sentence says why (`SignInLock`, CSD-081).
   Under Advanced: a device name, and one box for a hardware key or a stored identity, whose controls
@@ -139,12 +138,6 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: refusal-help-is-the-general-help
-  card: 'the under-18 refusal carries the help and report channel a minor is owed (CC 3.4.13), which works without an account'
-  code: 'the refusal carries the Help screen''s two links (the documentation and the public issue tracker); there is no help and report channel for a minor in this client yet (CSD-119 and CSD-128 are reserved, not built)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
-  open_while: 'env\.openBrowser\(ai\.ciris\.mobile\.shared\.ui\.screens\.HelpLinks\.REPORT\)'
-  blocked_on: 'CIRISClient#179'
 - id: joined-id-age-row-not-read
   card: 'a device joined to a CIRIS ID is covered by that ID''s age row (the row is about the person): where the row places them in a minor band, this device''s node is not bound to them, and the wizard says so'
   code: 'the add-a-device path asks no age and reads none: the band of the joined ID is not read before or after the join, and nothing is drawn for it'
@@ -201,8 +194,8 @@ sign-in, which creates nothing. Under 18 neither is offered: `ownership_result` 
 ```yaml csd:inputs
 context: [mode]
 hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, visibility, traces, scored, hardware, want]}
-terminal: "step = review or ownership_result = adult_required"
-terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there. And section 2.5, 'What the refusal is': under 18 the refusal is terminal for this run of setup, with only the two ways to get help to press"
+terminal: "step = review"
+terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there"
 local:
   step:      {type: enum, values: [you, secure, private, agent, review]}
   # A new CIRIS ID, or this device added to one ("Already use CIRIS on another device?", CSD-093's section in place of the form).
@@ -218,7 +211,7 @@ local:
   age:       {type: enum, values: [unanswered, adult, minor], lives_while: "path = new"}
   # Whether this person may become the owner here. `adult_required` is the app's own refusal of a person who answered Under 18
   # (CC 3.2; Eric 2026-12-11, CIRISClient#357). It is not the node's answer: nothing is asked of the node, and CIRISConstitution
-  # has not named it (section 2.5). Terminal for this run of setup: no act of this card changes the answer once it stands.
+  # has not named it (section 2.5). It goes when the answer changes: the question stays drawn and may be answered again.
   ownership_result: {type: enum, values: [none, adult_required], lives_while: "path = new and age = minor"}
   # Which line Next marked, for the answers the parts do not mark themselves (a Choice or a Field draws its own mark).
   mark:      {type: enum, values: [none, signin, contact], lives_while: "step = you"}
@@ -318,8 +311,8 @@ instances:
   - {id: agent,   primitive: StepFlow, per: step, slots: [next, back], present: "mode = agent and step = agent", was: step_setup_agent}
 
   # ── You, a new CIRIS ID
-  - {id: you_age, primitive: Choice, var: age, slots: [cost], present: "step = you and path = new and age != minor", was: opt_setup_you_age}
-  # Under 18: the refusal. A card with a title and two sentences; its two Actions open help, and nothing on it tries again.
+  - {id: you_age, primitive: Choice, var: age, slots: [cost], present: "step = you and path = new", was: opt_setup_you_age}
+  # Under 18: the refusal, under the question. A card with a title and one sentence; its one Action opens the documentation.
   - {id: you_refused, primitive: CardShell, slots: [title], present: "step = you and ownership_result = adult_required"}
   - {id: you_signed_in, primitive: FieldRow, present: "step = you and path = new and age != minor and signin = provider"}
   - {id: you_signin_error, primitive: FieldRow, present: "step = you and path = new and age != minor and signin = none and offered and signin_error"}
@@ -397,9 +390,8 @@ acts:
   - {id: you_signin_other, present: "step = you and path = new and age != minor and signin = provider", effect: [{set: {signin: none}}]}
   - {id: you_local, present: "step = you and path = new and age != minor and signin = none and offered", effect: [{set: {signin: local}}]}
   - {id: you_provider, present: "step = you and path = new and age != minor and signin = local and offered", effect: [{set: {signin: none}}]}
-  # The refusal's two ways to get help: the Help screen's own links, opened in the browser. Nothing is sent to the node.
+  # The refusal's link to the documentation, opened in the browser. Nothing is sent to the node.
   - {id: you_refused_help, present: "step = you and ownership_result = adult_required", effect: []}
-  - {id: you_refused_report, present: "step = you and ownership_result = adult_required", effect: []}
   - {id: you_add_device, present: "step = you and path = new and age != minor", effect: [{set: {path: existing}}]}
   # Back to a new CIRIS ID. The code disables it while a request to the other device is live (CSD-093's `locked`); the model does not hold that.
   - {id: you_new_id, present: "step = you and path = existing", effect: [{set: {path: new}}]}
@@ -446,7 +438,7 @@ destinations check passes with no entry for any of them in `other_ends`.
 
 | defect (old cards) | now |
 |---|---|
-| the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **gone with the path.** Since 2026-12-11 a person who answers Under 18 is refused on step 1 on both builds (§2.5): there is no steward request and nothing is handed to CSD-147. That end is the wizard's own (`terminal:`), reached with and without Your agent |
+| the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **gone with the path.** Since 2026-12-11 a person who answers Under 18 is refused on step 1 on both builds (§2.5): there is no steward request and nothing is handed to CSD-147. That state is the wizard's own, reached with and without Your agent, and left by answering again |
 | Finish could hand over an unanswered age (CSD-083's Finish did not require it) | **impossible by construction.** Age is a missing answer of step 1 (`need_age`), and Next does not leave the step while anything is missing; Apply also refuses and returns to the step with the gap (`SetupViewModel.apply`) |
 | Continue was offered while writes were still pending on an agent build | **impossible by construction**, in CSD-147: Open is drawn only once every listed item has settled (`finished`), and nothing leaves while an item is in flight or can start (`running`). The model then found the opposite defect, a dead end: after the assistant's setup failed, the base link waited for it forever with nothing to press. **Fixed in the code** (`SetupApplyRunner`: the item leaves the list, as it does when there is nothing to approve) and modelled as `drop_anchor`; `SetupWizardTest.aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes` covers it |
 | `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome; the code's "not on this node yet" line is a declared gap on each (`age-not-served`, `grant-not-served`, `capture-not-served`) |
@@ -501,25 +493,31 @@ and this refusal covers it); at Apply (CSD-147, which does not start); and at cl
 row, and CIRISConstitution reads its removal as consistent with the text.
 
 **What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given
-(`refuse_minor`), with nothing asked of the node. While it stands the age question, the sign-in, the
-held browser sign-in, the form and "Already use CIRIS on another device?" are
-absent, so no act of this card that reaches the node can be pressed; Next stays
-(`you_next_refused`); Apply does not start (CSD-147 `review_refused`, and the runner's own check).
-**It is terminal for this run of setup**: the code takes no other age answer and opens no other path
-or step once it stands. **It fires only for the answer "Under 18" given on this screen.** A person
-with no answer is never shown it: Next marks the question, as for any missing answer.
+(`refuse_minor`), with nothing asked of the node. While it stands the sign-in, the held browser
+sign-in, the form and "Already use CIRIS on another device?" are absent, so no act of this card that
+reaches the node can be pressed; Next stays (`you_next_refused`); Apply does not start (CSD-147
+`review_refused`, and the runner's own check). **It fires only for the answer "Under 18" given on
+this screen**, and each time it is given. A person with no answer is never shown it: Next marks the
+question, as for any missing answer.
 
-**What stays reachable.** Where to get help (CC 3.4.13, a floor for a minor): `you_refused_help` and
-`you_refused_report`. Today they are the Help screen's two links, not a channel built for a minor
-(gap `refusal-help-is-the-general-help`).
+**Answering again, in place** (Eric, 2026-12-11). The age question stays drawn above the refusal.
+Choosing "18 or older" lets go of the refusal and first run goes on; choosing "Under 18" again
+refuses again. Nothing is signed, sent or kept for an under-18 answer, so the next answer is simply
+the answer. **No flag is kept on the device**: a relaunch opens first run and asks the question
+afresh, with nothing preselected.
 
-**What the device is left with, and what a relaunch does.** Nothing made, claimed, signed or sent:
-no CIRIS ID, no claim, no session, **no age row** (this revision signs no minor row), and the node
-still has no owner. The answer is held in memory like every other answer of
-the wizard and is not kept when the app closes, so the next launch opens first run again and asks
-the age again, with nothing preselected. A provider sign-in made before the answer stays held on
-this device for the run and is not used (a held browser sign-in stays on the node until it lapses,
-having created nothing).
+**Help.** The refusal carries the link to the documentation (`you_refused_help`) and not the issue
+tracker, which is no place to send a child. CC 3.4.13 Q4 makes the help and report channel a floor
+for a minor who is a user; the refusal creates no user, so the floor does not reach this card
+(Eric's ruling, 2026-12-11, recorded as his: CIRISConstitution's reading had been that the channel
+belongs on the refusal).
+
+**What the device is left with.** Nothing made, claimed, signed or sent: no CIRIS ID, no claim, no
+session, **no age row** (no minor row is ever signed here), no stored flag, and the node still has
+no owner. The answer is held in memory like every other answer of the wizard and is gone when the
+app closes. A provider sign-in made before the answer stays held on this device for the run and is
+used only if the answer changes (a held browser sign-in stays on the node until it lapses, having
+created nothing).
 
 **The words are the app's own** (`mobile.adult_steward_refused_title`,
 `mobile.setup_you_minor_refused_body`). CIRISConstitution has
@@ -541,10 +539,8 @@ so nothing has to be migrated.
 
 | question | who decides |
 |---|---|
-| The refusal is terminal for the run and nothing is kept, so a relaunch asks again and "18 or over" would then go through (no minor row exists; among a person's own rows the lowest band wins, CC text landing in rc24, but none was signed). Either that is allowed and said (re-answering in place would then be the plainer form of it), or the device holds the answer so setup stays refused across launches (a value kept on the device, cleared only by wiping the app's data; it does not follow the person to another device) | Eric. Not decided here |
 | The refusal's name, and which act carries it | the CIRISConstitution owner (CIRISConstitution#249) |
 | What happens to an existing binding when its owner's band later changes | the CIRISConstitution owner. This card draws nothing for it |
-| The help and report channel a minor is owed on this card (gap `refusal-help-is-the-general-help`) | CIRISClient#179 (CSD-119, CSD-128) |
 
 ## 3. Contracts (who)
 
@@ -577,7 +573,7 @@ so nothing has to be migrated.
 
 Read from source, not observed on a node: every `via:` and branch above. Driven from the model by the
 card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan new_id_with_agent
---mode agent` give the traces a run drives (the under-18 refusal ends in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
+--mode agent` give the traces a run drives (the under-18 refusal stays in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
 the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The view model is
 covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
 covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.

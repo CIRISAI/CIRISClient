@@ -79,7 +79,7 @@ fun ClaimNodeScreen(
     onBack: () -> Unit,
     onClaimedAnother: () -> Unit = {},
     onProceedToConsent: () -> Unit = {},
-    /** Opens an address in the system browser (the refusal's help links). */
+    /** Opens an address in the system browser (the refusal's documentation link). */
     openBrowser: (String) -> Unit = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 ) {
     val bootstrap by viewModel.bootstrap.collectAsState()
@@ -405,7 +405,7 @@ fun ClaimNodeScreen(
 /**
  * **A minor band on record: the claim never starts** (Eric 2026-12-11, CIRISClient#357). A refusal, never a
  * failure or a retry: no field, no Claim button, nothing to try again. It says why, in the app's own words
- * (CIRISConstitution has not named this refusal), and where to get help, which stays reachable (CC 3.4.13).
+ * (CIRISConstitution has not named this refusal), and keeps the documentation in reach.
  */
 @Composable
 private fun MinorClaimRefusal(openBrowser: (String) -> Unit) {
@@ -424,18 +424,11 @@ private fun MinorClaimRefusal(openBrowser: (String) -> Unit) {
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column {
-                ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
-                    localizedString("mobile.help_documentation"),
-                    tag = "btn_claim_node_refused_help",
-                    onClick = { openBrowser(HelpLinks.DOCS) },
-                )
-                ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
-                    localizedString("mobile.help_report_issue"),
-                    tag = "btn_claim_node_refused_report",
-                    onClick = { openBrowser(HelpLinks.REPORT) },
-                )
-            }
+            ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
+                localizedString("mobile.help_documentation"),
+                tag = "btn_claim_node_refused_help",
+                onClick = { openBrowser(HelpLinks.DOCS) },
+            )
         }
     }
 }

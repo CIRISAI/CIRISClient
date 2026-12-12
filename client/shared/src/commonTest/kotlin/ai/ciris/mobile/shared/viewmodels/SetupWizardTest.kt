@@ -249,12 +249,6 @@ class SetupWizardTest {
             assertFalse(vm.apply(claimPin = { "PIN-1234" }))
             assertEquals(ApplyPhase.NOT_STARTED, vm.state.value.apply.phase)
             assertEquals(emptyList(), applyItems(vm.state.value.build, vm.state.value.changes, null), "Apply lists no item")
-            // Terminal for this run of setup: the answer is not taken again, and no other path opens.
-            vm.setAge(AgeAnswer.ADULT)
-            assertEquals(AgeAnswer.UNDER_18, vm.state.value.changes.age)
-            vm.chooseIdentityPath(IdentityPath.EXISTING)
-            assertEquals(IdentityPath.NEW, vm.state.value.changes.path)
-            assertFalse(vm.next())
             // Nothing was made, claimed, signed or sent, and nothing kept on this device.
             assertEquals(emptyList(), r.node.calls, "agent build=$hasAgent")
             assertEquals(emptyList(), r.node.writes)
@@ -263,6 +257,34 @@ class SetupWizardTest {
             assertTrue(r.kept.isEmpty())
             assertNull(vm.takeOwnerSession())
         }
+    }
+
+    // Re-answering in place (Eric 2026-12-11): under 18 -> the refusal -> the question again -> 18 or older goes
+    // on and claims; and answering under 18 again is refused again. Nothing is kept for the refused answer.
+    // csd-case: CSD-083 ownership_result=adult_required
+    @Test
+    fun theQuestionCanBeAnsweredAgainInPlaceAndUnderEighteenIsRefusedEachTime() = runBlocking {
+        val r = rig(hasAgent = false)
+        val vm = r.vm
+        vm.answerLocalAdult()
+        vm.setAge(AgeAnswer.UNDER_18)
+        assertTrue(vm.state.value.changes.refusedAsMinor)
+        assertFalse(vm.next())
+        vm.setAge(AgeAnswer.ADULT)
+        assertFalse(vm.state.value.changes.refusedAsMinor, "the next answer is simply the answer")
+        assertEquals(emptyList(), vm.state.value.missing)
+        assertTrue(vm.next(), "18 or older goes on")
+        vm.goTo(WizardStep.YOU)
+        vm.setAge(AgeAnswer.UNDER_18)
+        assertEquals(listOf(SetupAnswer.ADULT_REQUIRED), vm.state.value.missing, "under 18 again is refused again")
+        assertFalse(vm.next())
+        assertFalse(vm.apply(claimPin = { "PIN-1234" }))
+        assertEquals(emptyList(), r.node.calls, "nothing was sent for either under-18 answer")
+        assertTrue(r.kept.isEmpty(), "and nothing is kept on this device for it")
+        vm.setAge(AgeAnswer.ADULT)
+        r.applied()
+        assertTrue("claim" in r.node.calls && "age:adult" in r.node.calls, "the adult answer claims: ${r.node.calls}")
+        assertFalse(r.node.calls.any { it == "age:minor" }, "no minor row is ever signed")
     }
 
     // The control for the test above: the same answers with "18 or older" DO reach the node, so an empty call

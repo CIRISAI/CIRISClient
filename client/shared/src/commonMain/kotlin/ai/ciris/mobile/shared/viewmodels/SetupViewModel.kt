@@ -377,9 +377,8 @@ class SetupViewModel(
 
     /** The age answer, held like every other answer until Apply. */
     fun setAge(answer: AgeAnswer) {
-        // Under 18 is refused, and the refusal is terminal for this run of setup (CIRISClient#357): the answer
-        // is not taken again here. Nothing was recorded, so a new run of setup asks again.
-        if (_state.value.changes.refusedAsMinor) return
+        // "Under 18" is refused on the step (CIRISClient#357) and may be answered again in place: nothing was
+        // signed, sent or kept for it, so the next answer is simply the answer.
         edit { it.copy(age = answer) }
     }
 
@@ -657,8 +656,6 @@ class SetupViewModel(
      * ID over it would make a second identity); cancel it first.
      */
     fun chooseIdentityPath(path: IdentityPath) {
-        // Refused on step 1 (under 18): terminal for this run of setup, so no other path is opened from it.
-        if (_state.value.changes.refusedAsMinor) return
         if (path != _state.value.changes.path && _state.value.addDevice.pathLocked) {
             PlatformLogger.i(TAG, "[addDevice] path switch refused: a request is live (${_state.value.addDevice.phase})")
             return

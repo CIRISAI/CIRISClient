@@ -57,7 +57,6 @@ object SetupTags {
     const val REFUSED = "card_setup_you_refused"
     const val REFUSED_TITLE = "card_setup_you_refused__title"
     const val REFUSED_HELP = "btn_setup_you_refused_help"
-    const val REFUSED_REPORT = "btn_setup_you_refused_report"
     const val CONTACT = "input_setup_you_contact"
     const val SIGNED_IN = "txt_setup_you_signed_in"
     const val SIGNIN_ERROR = "txt_setup_you_signin_error"

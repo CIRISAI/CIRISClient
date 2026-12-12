@@ -51,7 +51,8 @@ data class SetupChanges(
      * **Under 18 on the new-ID path: first run is refused** (Eric 2026-12-11, CIRISClient#357). The person who
      * looks after a node or an agent has to be an adult (CC 3.2), and there is no support for minors yet. Nothing
      * is made, claimed, signed or sent: step 1 draws the refusal, and neither Next nor Apply goes past it
-     * ([SetupAnswer.ADULT_REQUIRED]). It is terminal for the run of setup. The earlier path (the claim skipped,
+     * ([SetupAnswer.ADULT_REQUIRED]). The question stays above the refusal and may be answered again; nothing is
+     * kept on the device for the answer, so a relaunch asks it afresh. The earlier path (the claim skipped,
      * an adult asked to be the steward) is gone, and so is the third answer, "Prefer not to say".
      */
     val refusedAsMinor: Boolean get() = path == IdentityPath.NEW && age == AgeAnswer.UNDER_18
