@@ -108,15 +108,8 @@ class SetupPreviewTest {
         shot("you_marked", nativeProvider = false, act = { _, s ->
             TestAutomation.triggerClick("step_setup_you__next.you"); s.frames(40)
         })
-        // Under 18: the adult card, before and after the request.
-        shot("you_minor", nativeProvider = false, setup = { r -> r.vm.setAge(AgeAnswer.UNDER_18) }, act = { _, s ->
-            TestAutomation.triggerClick("step_setup_you__more.you"); s.frames(40)
-        })
-        shot("you_minor_asked", nativeProvider = false,
-            node = RecordingSetupNode().apply { editionAnswer = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 } },
-            setup = { r -> r.vm.setAge(AgeAnswer.UNDER_18); r.vm.requestSteward() },
-            act = { _, s -> TestAutomation.triggerClick("step_setup_you__more.you"); s.frames(40) })
-        shot("private_minor", setup = { r -> answered(r); r.vm.setAge(AgeAnswer.UNDER_18); r.vm.goTo(WizardStep.PRIVATE) })
+        // Under 18: the refusal, in place of the sign-in and the form.
+        shot("you_refused", nativeProvider = false, setup = { r -> r.vm.setAge(AgeAnswer.UNDER_18) })
         // Secure with Advanced open; Private with Advanced open.
         shot("secure_open", setup = { r -> answered(r); r.vm.goTo(WizardStep.SECURE) }, act = { _, s ->
             TestAutomation.triggerClick(SetupTags.SECURE_ADVANCED); s.frames(30)

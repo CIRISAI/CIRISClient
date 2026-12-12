@@ -554,8 +554,19 @@ what it serves and 404s the rest.
   band), and the adult-content gate the posture line names is not in 0.6
   (CIRISServer#123). The line's wording is older than that and is not edited
   here; who decides: the server owner, with the gate.
-* **The setup wizard's age step** (CSD-082, CSD-083) writes the same
-  `POST /v1/self/age`.
+* **The setup wizard's age step** (CSD-083, sent at Apply: CSD-147) writes the same
+  `POST /v1/self/age`, and only for "18 or older": since 2026-12-11 a person who
+  answers "Under 18" at first run is refused before anything is signed, and
+  there is no third answer (CIRISClient#357; CSD-083 §2.5). The same band read
+  (`GET /v1/self/age`) is what claim by code refuses on (CSD-085).
+* **Open at CIRISConstitution: an owner whose band later changes.** "Under 18"
+  on this card is stated by a person who already owns this node. CC 3.2 says a
+  binding whose owner a row on record places in a minor band counts for
+  nothing; what then becomes of the existing binding is not ruled, and this card
+  draws nothing for it. Who decides: the CIRISConstitution owner. A person with
+  no row (an identity made before the question was asked, or another client) is
+  prompted to declare where an adult is asked for (CIRISClient#418), never
+  refused.
 * **The watchlist enable has two doors shut on 0.6** (the route is not served,
   and §3's signature requirement), and the audit rows (§2.2) wait on the same
   parked module.

@@ -565,9 +565,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-test-results
+          # hs_err_pid*.log: what the JVM writes when native code ends it (the
+          # SVT-AV1 SIGSEGVs of runs 48916092785 and 48928620212 named a file
+          # here and the job kept nothing, so the stack was never read).
           path: |
             client/shared/build/test-results/desktopTest/*.xml
             client/shared/build/reports/tests/desktopTest/
+            client/shared/hs_err_pid*.log
           retention-days: 7
           if-no-files-found: warn
 

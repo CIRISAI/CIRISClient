@@ -79,8 +79,14 @@ fun ClaimNodeScreen(
     onBack: () -> Unit,
     onClaimedAnother: () -> Unit = {},
     onProceedToConsent: () -> Unit = {},
+    /** Opens an address in the system browser (the refusal's documentation link). */
+    openBrowser: (String) -> Unit = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 ) {
     val bootstrap by viewModel.bootstrap.collectAsState()
+    // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
+    // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
+    val claimAge by viewModel.claimAge.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.readClaimAge() }
     val cohortScopes by viewModel.cohortScopes.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
@@ -143,6 +149,12 @@ fun ClaimNodeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            if (claimAge == ai.ciris.mobile.shared.viewmodels.ClaimAgeGate.ADULT_REQUIRED) {
+                Spacer(Modifier.height(16.dp))
+                MinorClaimRefusal(openBrowser)
+                return@Column
+            }
+
             if (signerMissing) {
                 Spacer(Modifier.height(16.dp))
                 Card(
@@ -159,6 +171,8 @@ fun ClaimNodeScreen(
                     )
                 }
             }
+
+            if (claimAge == ai.ciris.mobile.shared.viewmodels.ClaimAgeGate.UNREAD) return@Column
 
             Spacer(Modifier.height(20.dp))
 
@@ -384,6 +398,37 @@ fun ClaimNodeScreen(
                     success = false,
                 )
             }
+        }
+    }
+}
+
+/**
+ * **A minor band on record: the claim never starts** (Eric 2026-12-11, CIRISClient#357). A refusal, never a
+ * failure or a retry: no field, no Claim button, nothing to try again. It says why, in the app's own words
+ * (CIRISConstitution has not named this refusal), and keeps the documentation in reach.
+ */
+@Composable
+private fun MinorClaimRefusal(openBrowser: (String) -> Unit) {
+    ai.ciris.mobile.shared.ui.primitives.CardShell(tag = "card_claim_node_refused") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val title = localizedString("mobile.adult_steward_refused_title")
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testable("card_claim_node_refused__title", title),
+            )
+            Text(
+                text = localizedString("mobile.claim_node_minor_refused_body"),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
+                localizedString("mobile.help_documentation"),
+                tag = "btn_claim_node_refused_help",
+                onClick = { openBrowser(HelpLinks.DOCS) },
+            )
         }
     }
 }

@@ -80,9 +80,9 @@ beside the code on your other device to send it to yourself, then press Paste.'
 it was minted), nor a local account: the join writes the owner's account on this
 device, so a password here would be stored nowhere.
 
-**The request is sent from step 1, the one early act** (`SetupAddDevice.kt`: "one of the
-two acts allowed before Apply, because the other device must answer it while this one
-waits"; the other is the steward request, CSD-083). **Send** (`btn_add_device_send`, enabled
+**The request is sent from step 1, the one early act** (`SetupAddDevice.kt`: "the one
+act allowed before Apply, because the other device must answer it while this one
+waits"; the steward request that was the other went on 2026-12-11, CSD-083 §2.5). **Send** (`btn_add_device_send`, enabled
 once the field holds something) posts it; while it is out the button reads 'Asking your
 other device…'. Then the section draws the digits and words to compare, the state line, the
 person being joined, and Cancel, and the person goes on through the wizard while the other

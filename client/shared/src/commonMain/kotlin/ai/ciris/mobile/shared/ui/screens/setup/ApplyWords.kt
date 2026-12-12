@@ -37,7 +37,7 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
     ItemOutcome.Waiting -> ApplyStatus.Waiting
     is ItemOutcome.Working -> ApplyStatus.Working
     is ItemOutcome.Done -> ApplyStatus.Done
-    is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_minor"))
+    is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_no_agent"))
     is ItemOutcome.NotServed -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_not_served"))
     is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
     is ItemOutcome.Failed -> ApplyStatus.Failed(agentReason(item, s) ?: failedReason(o.reasonId))
@@ -48,7 +48,6 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
 private fun agentReason(item: ApplyItem, s: SetupUiState): String? {
     if (item != ApplyItem.AGENT_SETUP) return null
     val key = when (s.apply.completion.phase) {
-        SetupCompletePhase.NEEDS_STEWARD -> "mobile.setup_complete_needs_steward"
         SetupCompletePhase.HELD -> "mobile.setup_complete_held"
         SetupCompletePhase.NODE_UNCLAIMED -> "mobile.setup_complete_needs_owner"
         SetupCompletePhase.STOPPED_BY_OWNER -> "mobile.setup_complete_stopped"

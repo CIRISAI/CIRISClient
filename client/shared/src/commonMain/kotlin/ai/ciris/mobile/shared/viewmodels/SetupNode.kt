@@ -12,7 +12,6 @@ import ai.ciris.mobile.shared.models.SigninState
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
-import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 
@@ -23,7 +22,7 @@ enum class OwnerSurface { OPENS, REFUSED, UNKNOWN }
  * **Every call first run makes to this device's node and agent, in one place.**
  *
  * Reads may be made while the steps are open. Writes are made only by the apply chain ([SetupApplyRunner]),
- * and by the two acts allowed earlier ([requestSteward], and the add-device request, which has its own port,
+ * and by the one act allowed earlier (the add-device request, which has its own port,
  * [ai.ciris.mobile.shared.api.AddDeviceSetupApi]). A test hands the wizard a fake that records each call, which
  * is how "no edit or Next reaches the node" is checked. The real one is [ClientSetupNode].
  *
@@ -50,10 +49,6 @@ interface SetupNode {
     /** `GET /v1/auth/oauth/handoff?app_nonce=` for that sign-in. Its answer is handed over once; it writes nothing. */
     suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll =
         ai.ciris.mobile.shared.models.OAuthHandoffPoll.Unclear
-
-    // ── Allowed before Apply, and said so on the step ───────────────────────────────────────────
-    /** The under-18 steward request (interim transport: a delegation offer with a `steward:*` scope). */
-    suspend fun requestSteward(label: String): CreateDelegationResponse
 
     // ── Apply only ──────────────────────────────────────────────────────────────────────────────
     /** `POST /v1/self/identity`: make the CIRIS ID (or, with `provision=false`, read an existing key off a token). */
@@ -143,9 +138,6 @@ class ClientSetupNode(
 
     override suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll =
         client?.pollOAuthHandoff(nonce, node, allowUnbound = false) ?: ai.ciris.mobile.shared.models.OAuthHandoffPoll.Unclear
-
-    override suspend fun requestSteward(label: String): CreateDelegationResponse =
-        need().createDelegation(label = label, mode = "create", scope = listOf(SetupViewModel.STEWARD_SCOPE), nodeUrl = node)
 
     override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity =
         need().mintUserIdentity(label = label, backend = backend, provision = provision, localNodeUrl = node)

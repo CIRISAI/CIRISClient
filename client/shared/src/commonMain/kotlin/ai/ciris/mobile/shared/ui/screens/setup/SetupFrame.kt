@@ -53,13 +53,15 @@ object SetupTags {
     const val USERNAME = "input_setup_you_username"
     const val PASSWORD = "input_setup_you_password"
     const val CONFIRM = "input_setup_you_confirm"
-    const val STEWARD = "btn_setup_you_steward"
+    /** The under-18 refusal on step 1: a card with a title and no control. */
+    const val REFUSED = "card_setup_you_refused"
+    const val REFUSED_TITLE = "card_setup_you_refused__title"
+    const val REFUSED_HELP = "btn_setup_you_refused_help"
     const val CONTACT = "input_setup_you_contact"
     const val SIGNED_IN = "txt_setup_you_signed_in"
     const val SIGNIN_ERROR = "txt_setup_you_signin_error"
     /** The line Next draws beside an answer the parts do not mark themselves (a Choice or Field draws its own `__error`). */
     const val SIGNIN_MISSING = "txt_setup_you_signin_missing"
-    const val STEWARD_MISSING = "txt_setup_you_steward_missing"
     const val CONTACT_MISSING = "txt_setup_you_contact_missing"
 
     // Secure
@@ -225,7 +227,7 @@ internal fun firstMissing(s: SetupUiState, order: List<SetupAnswer>): StepMissin
 internal val YOU_ORDER = listOf(
     SetupAnswer.ADD_DEVICE_CONTACT,
     SetupAnswer.AGE,
-    SetupAnswer.STEWARD,
+    SetupAnswer.ADULT_REQUIRED,
     SetupAnswer.SIGN_IN,
     SetupAnswer.NAME,
     SetupAnswer.NAME_GENERIC,
@@ -248,7 +250,7 @@ internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
     SetupAnswer.SIGN_IN -> if (s.webHoldProvider != null) SetupTags.PROVIDER_SIGNIN_WEB else SetupTags.PROVIDER_SIGNIN
     SetupAnswer.NAME, SetupAnswer.NAME_GENERIC -> SetupTags.NAME
     SetupAnswer.AGE -> SetupTags.AGE
-    SetupAnswer.STEWARD -> SetupTags.STEWARD
+    SetupAnswer.ADULT_REQUIRED -> SetupTags.REFUSED
     SetupAnswer.USERNAME, SetupAnswer.USERNAME_RESERVED -> SetupTags.USERNAME
     SetupAnswer.PASSWORD, SetupAnswer.PASSWORD_SHORT -> SetupTags.PASSWORD
     SetupAnswer.PASSWORD_MISMATCH -> SetupTags.CONFIRM
@@ -259,12 +261,12 @@ internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
     SetupAnswer.LLM_API_KEY -> SetupTags.API_KEY
 }
 
-internal fun missingKey(a: SetupAnswer): String = "mobile.setup_missing_" + when (a) {
+internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQUIRED) REFUSED_TITLE_KEY else "mobile.setup_missing_" + when (a) {
     SetupAnswer.SIGN_IN -> "sign_in"
     SetupAnswer.NAME -> "name"
     SetupAnswer.NAME_GENERIC -> "name_generic"
     SetupAnswer.AGE -> "choose"
-    SetupAnswer.STEWARD -> "steward"
+    SetupAnswer.ADULT_REQUIRED -> ""
     SetupAnswer.USERNAME -> "username"
     SetupAnswer.USERNAME_RESERVED -> "username_reserved"
     SetupAnswer.PASSWORD -> "password"
@@ -277,6 +279,9 @@ internal fun missingKey(a: SetupAnswer): String = "mobile.setup_missing_" + when
     SetupAnswer.LLM_PROVIDER -> "llm_provider"
     SetupAnswer.LLM_API_KEY -> "api_key"
 }
+
+/** The refusal is not a missing answer: Next scrolls to its card, which already carries these words, and draws no line of its own. */
+private const val REFUSED_TITLE_KEY = "mobile.adult_steward_refused_title"
 
 /** A quiet secondary action: a text button whose word lines up with the text above it. */
 @Composable

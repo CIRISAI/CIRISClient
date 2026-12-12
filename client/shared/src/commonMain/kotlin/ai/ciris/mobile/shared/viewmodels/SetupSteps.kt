@@ -81,8 +81,11 @@ enum class SetupAnswer(val step: WizardStep) {
     /** The name is one of the generic defaults that would collide across devices (`ciris-client`, ...). */
     NAME_GENERIC(WizardStep.YOU),
     AGE(WizardStep.YOU),
-    /** Under 18: the steward request has not been made (or the node has not said it cannot take one). */
-    STEWARD(WizardStep.YOU),
+    /**
+     * Not a missing answer: the answer was "Under 18", and first run is refused ([SetupChanges.refusedAsMinor]).
+     * While it stands nothing else on the step is asked for, and neither Next nor Apply goes past step 1.
+     */
+    ADULT_REQUIRED(WizardStep.YOU),
     USERNAME(WizardStep.YOU),
     /** `admin` is reserved by the agent. */
     USERNAME_RESERVED(WizardStep.YOU),
@@ -117,9 +120,6 @@ fun presentSteps(build: SetupBuild, changes: SetupChanges): List<WizardStep> = b
     add(WizardStep.REVIEW)
 }
 
-/** "Who can find and reach you" is not asked under 18 or of someone who declined to say (CIRISConstitution#111). */
-fun visibilityOffered(changes: SetupChanges): Boolean = !changes.isMinorPath
-
 /** Hosted AI is offered only with a provider sign-in: a local login cannot pay for it. */
 fun hostedAiOffered(changes: SetupChanges): Boolean = changes.signIn is SignInChoice.Provider
 
@@ -133,13 +133,12 @@ fun ageAsked(changes: SetupChanges): Boolean = changes.path == IdentityPath.NEW
 /**
  * The required answers of [step] not yet given, in screen order. Empty means Next may advance.
  *
- * [steward] and [addDevice] are the two acts allowed before Apply, whose state lives outside the change set.
+ * [addDevice] is the one act allowed before Apply, whose state lives outside the change set.
  */
 fun missing(
     step: WizardStep,
     build: SetupBuild,
     changes: SetupChanges,
-    steward: MinorStewardshipState = MinorStewardshipState(),
     addDevice: AddDeviceSetupState = AddDeviceSetupState(),
 ): List<SetupAnswer> = buildList {
     when (step) {
@@ -147,6 +146,8 @@ fun missing(
             IdentityPath.EXISTING ->
                 if (changes.addDeviceContactMissing(addDevice)) add(SetupAnswer.ADD_DEVICE_CONTACT)
             IdentityPath.NEW -> {
+                // Refused: nothing else is asked of a person first run does not go on for.
+                if (changes.refusedAsMinor) { add(SetupAnswer.ADULT_REQUIRED); return@buildList }
                 if (changes.signIn == SignInChoice.None && !build.haAddon) add(SetupAnswer.SIGN_IN)
                 val name = changes.name.trim()
                 when {
@@ -154,7 +155,6 @@ fun missing(
                     name.lowercase() in GENERIC_NAMES -> add(SetupAnswer.NAME_GENERIC)
                 }
                 if (changes.age == null) add(SetupAnswer.AGE)
-                if (changes.isMinorPath && !steward.requested && !steward.notAvailableHere) add(SetupAnswer.STEWARD)
                 val local = changes.signIn as? SignInChoice.Local
                 if (local != null) {
                     when {

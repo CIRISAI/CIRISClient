@@ -132,50 +132,6 @@ data class LocationSearchResult(
 )
 
 
-/**
- * State for the UNDER-18 STEWARDSHIP request (CIRIS Constitution 0.5.1 §2580 —
- * the minor-stewardship rule).
- *
- * When the founder self-declares the `minor` age band they MUST NOT self-claim
- * ownership; instead the wizard produces a **stewardship request** the minor
- * hands to an over-18 adult. The adult's signature on a live
- * `delegates_to(adult-user → minor-user)` (CC 2.4.1) IS the agreement to be the
- * accountable responsible party (CC 0.5.1 §2580). Until a live adult steward
- * accepts, the minor's account is **fail-secure**: it cannot operate. If the
- * steward is ever withdrawn/superseded-without-replacement the account pauses
- * until re-stewarded — identical posture to a steward-less node/agent.
- *
- * The app holds NO keys. This state only tracks the hand-off artifact (a claim
- * URL + PIN, mirroring the delegation-offer shape) and the in-flight/result of
- * generating it. The adult ACCEPTS out-of-band on their own device/session.
- */
-@Serializable
-data class MinorStewardshipState(
-    val inProgress: Boolean = false,
-    /** True once a hand-off stewardship request artifact has been generated. */
-    val requested: Boolean = false,
-    /** The claim URL the minor hands to their adult steward (the adult opens it
-     *  on their own device to ACCEPT and sign `delegates_to(adult → minor)`). */
-    val requestUrl: String? = null,
-    /** The short human-handover PIN the adult enters to accept stewardship. */
-    val requestPin: String? = null,
-    /** Seconds until the request PIN expires. */
-    val expiresIn: Long = 0,
-    /** True once a live adult steward has accepted (account unlocked). Stays
-     *  false through the wizard — acceptance happens out-of-band — so the
-     *  account remains fail-secure until the steward signs. */
-    val stewardAccepted: Boolean = false,
-    /**
-     * The node cannot take a steward request yet (edition 2: 0.6 pending, CIRISServer). Nothing was
-     * sent, and the account stays paused, as it does until a steward accepts. Not an error.
-     */
-    val notAvailableHere: Boolean = false,
-    /** The edition could not be read, so nothing was sent; "Try again" reads it again. */
-    val editionUnread: Boolean = false,
-    val error: String? = null,
-)
-
-
 /** How a step asked of the node ended. */
 @Serializable
 enum class StepOutcomeKind {
@@ -219,8 +175,6 @@ enum class SetupCompletePhase {
     WAITING_STOPPED,
     /** 409 `owner_standing_unavailable` / `no_node` with `checked: false`: asking again can never succeed. */
     UNAVAILABLE,
-    /** A declined or under-18 setup the agent refuses over an unowned node: no claim is offered, an adult must accept. */
-    NEEDS_STEWARD,
     /** 423 with a kind other than `stopped_by_owner` (paused, halted, setup_incomplete): held, no re-send. */
     HELD,
     /** 409 `node_unclaimed`: the node has no owner at all. */

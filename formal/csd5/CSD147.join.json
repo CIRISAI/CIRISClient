@@ -7,7 +7,7 @@
  "card": "CSD-147",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 404972,
+ "distinct_states": 358474,
  "context": [
   "mode"
  ],
@@ -25,19 +25,9 @@
    "values": [
     "unanswered",
     "adult",
-    "minor",
-    "declined"
+    "minor"
    ],
    "lives_while": null
-  },
-  "steward": {
-   "type": "enum",
-   "values": [
-    "not_asked",
-    "requested",
-    "unavailable"
-   ],
-   "lives_while": "path = new and age in [minor, declined]"
   },
   "visibility": {
    "type": "enum",
@@ -54,7 +44,7 @@
     "yes",
     "no"
    ],
-   "lives_while": "not (path = new and age in [minor, declined])"
+   "lives_while": "not (path = new and age = minor)"
   },
   "scored": {
    "type": "enum",
@@ -63,7 +53,7 @@
     "yes",
     "no"
    ],
-   "lives_while": "traces = yes and not (path = new and age in [minor, declined])"
+   "lives_while": "traces = yes and not (path = new and age = minor)"
   },
   "hardware": {
    "type": "enum",
@@ -124,8 +114,7 @@
     "waiting",
     "done",
     "refused",
-    "failed",
-    "skipped"
+    "failed"
    ],
    "lives_while": null
   },
@@ -322,7 +311,6 @@
      "type": "enum",
      "values": [
       "waiting_stopped",
-      "needs_steward",
       "other"
      ]
     }
@@ -342,15 +330,15 @@
  },
  "previews": {},
  "defs": {
-  "newminor": "path = new and age in [minor, declined]",
-  "has_identity": "path = new and age in [unanswered, adult]",
-  "has_session": "not newminor and not unclaimed_finish",
+  "refused": "path = new and age = minor",
+  "has_identity": "path = new and age != minor",
+  "has_session": "not refused and not unclaimed_finish",
   "has_age": "path = new and age = adult and not unclaimed_finish",
   "has_visibility": "age in [unanswered, adult] and visibility = visible and not unclaimed_finish",
-  "has_privacy": "not newminor and not unclaimed_finish",
-  "has_scoring": "not newminor and traces = yes and scored = yes and not unclaimed_finish",
-  "has_traces": "not newminor and traces = yes and not unclaimed_finish",
-  "has_anchor": "mode = agent and not newminor and not unclaimed_finish and anchor_result != none",
+  "has_privacy": "not refused and not unclaimed_finish",
+  "has_scoring": "not refused and traces = yes and scored = yes and not unclaimed_finish",
+  "has_traces": "not refused and traces = yes and not unclaimed_finish",
+  "has_anchor": "mode = agent and not refused and not unclaimed_finish and anchor_result != none",
   "owned": "owner_probe = ok and owner_probe.kind = owned",
   "claimed": "claim_result = done",
   "st_age": "not has_age or age_result != waiting or not_sent",
@@ -362,7 +350,6 @@
   "answering": "started and claimed and session_result = done and not owned",
   "r_identity": "started and has_identity and identity_result = waiting and identity != pending and not owned",
   "r_claim": "started and has_identity and claim_result = waiting and identity_result = done and claim != pending and not owned",
-  "r_skip": "started and newminor and claim_result = waiting",
   "r_join": "started and path = existing and claim_result = waiting and join != pending",
   "r_session": "started and has_session and claimed and session_result = waiting and session != pending and not owned",
   "r_not_sent": "started and has_session and claimed and session_result in [refused, failed] and not not_sent",
@@ -371,9 +358,9 @@
   "r_priv": "answering and has_privacy and privacy_result = waiting and options != pending and st_age and st_vis",
   "r_score": "answering and has_scoring and scoring_result = waiting and grant != pending and st_age and st_vis and st_priv",
   "r_traces": "answering and has_traces and traces_result = waiting and capture != pending and st_age and st_vis and st_priv and st_score",
-  "r_agent": "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result in [done, skipped] and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)",
+  "r_agent": "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result = done and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)",
   "r_anchor": "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending",
-  "running": "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_skip or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))",
+  "running": "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))",
   "settled_all": "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)",
   "finished": "started and not running and not owned and settled_all",
   "stopped": "started and not running and not owned and not settled_all",

@@ -16,7 +16,7 @@ overlay is deleted. `check_csd5.py` never reads this directory.
 
 `destinations/first_run.yaml` holds what CSD/6 is asked to take (CIRISAI/CIRISConstitution#274, named exits and a
 drivable target) for the first-run cards: the named DESTINATIONS (`new_id`, `new_id_with_agent`, `add_device`,
-`minor_waiting`, `not_claimed`), each a guard over the card's own inputs with what the node must hold afterwards
+`not_claimed`), each a guard over the card's own inputs with what the node must hold afterwards
 (`holds:`, reads the node really serves, and `unreadable:` for what nothing reads back); the reachable ends that are
 none of them (`other_ends:`, each with why); the acts a card models as Actions that the app performs by itself
 (`auto:`, `poll:`); the state in which a wizard hands off (`hands_off_when:`); the answers a 0.6 node gives when a run
