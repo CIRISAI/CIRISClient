@@ -14,7 +14,8 @@ import kotlin.test.assertTrue
 /**
  * THE REFERENCE MATCHER'S VECTORS, REPLAYED AGAINST [Dim.forWire]
  * (CIRISClient#150; `client/ceg/namespace_match_vectors.json`, vendored from
- * CIRISConstitution v1.0-rc23 with the registry it was generated against).
+ * CIRISConstitution at the pinned commit, with the registry it was generated against;
+ * `packaging/check_csd_model.py --verify-pin` holds both to packaging/model/PIN.tsv).
  *
  * What this covers: every vector the reference ADMITS (`refusal == null`)
  * resolves, through the client's renderer lookup, to exactly the family the

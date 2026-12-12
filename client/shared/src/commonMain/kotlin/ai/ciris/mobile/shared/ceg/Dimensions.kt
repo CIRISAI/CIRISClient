@@ -3,14 +3,14 @@
 // Re-run `python3 client/tools/gen_dimension_table.py --write` after changing any of them.
 package ai.ciris.mobile.shared.ceg
 
-const val REGISTRY_CC_VERSION = "1.0-rc23"
-const val REGISTRY_FAMILY_COUNT = 194
+const val REGISTRY_CC_VERSION = "1.0-rc24"
+const val REGISTRY_FAMILY_COUNT = 195
 /** `_meta.registry_sha256` — the grammar hash (CIRISConstitution#112); what every CSD `registry_sha256:` pins. */
-const val REGISTRY_SHA256 = "0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b04"
+const val REGISTRY_SHA256 = "462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0"
 /** `_meta.source_sha256` — hash of the CC Part 3 prose; moves on a wording edit, so nothing pins it. */
-const val REGISTRY_SOURCE_SHA256 = "d359e487b4452a3c57fa5b4350f708bd9d567a4db317aa16633cbd554c3d1b69"
+const val REGISTRY_SOURCE_SHA256 = "bdaf4264ee834e87316c5b72e5f5b5ecf0e2a75e7efec660469636a956284910"
 /** sha256 of client/ceg/namespace_registry.json itself; the currency gate compares this. */
-const val REGISTRY_FILE_SHA256 = "fca88dbbfa3f9c7961243f40a9b08400e15a05fb0a09fa92b69c1ad1075205f7"
+const val REGISTRY_FILE_SHA256 = "3ebcb435ea52634225240aafdb7e8040e4b820cc0cd10ee23ccda6b503718685"
 
 /** Every CEG family in the pinned registry, one `val` each. A screen names these; it never builds a Dimension. */
 object Dim {
@@ -140,7 +140,7 @@ object Dim {
         renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "attestation", reserved = false, reservedRule = null,
         segments = listOf(Segment("attestation", SegmentClass.LITERAL), Segment("agent_integrity", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "Agent source-tree byte-equal against registered manifest.",
+        description = "Agent source tree byte-equal against the ciris-file-manifest/1 blob the row cites by its digest (CC 3.1.2.1).",
     )
     val attestationHardwareRooted: Dimension = Dimension(
         prefix = "attestation:hardware_rooted", slug = "attestation_hardware_rooted", ccSection = "3.1.2",
@@ -1238,6 +1238,14 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "Per-locale signed sub-manifest within a target's manifest tree.",
     )
+    val provenanceFileManifestTarget: Dimension = Dimension(
+        prefix = "provenance:file_manifest:{target}", slug = "provenance_file_manifest_target", ccSection = "3.1.2",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "attestation", reserved = false, reservedRule = null,
+        segments = listOf(Segment("provenance", SegmentClass.LITERAL), Segment("file_manifest", SegmentClass.LITERAL), Segment("{target}", SegmentClass.VALUE)),
+        labelKey = null, glossKey = null,
+        description = "Per-target file-tree manifest: each file of the tree by its path, size and SHA-256.",
+    )
     val provenanceSkillImportSource: Dimension = Dimension(
         prefix = "provenance:skill_import:{source}", slug = "provenance_skill_import_source", ccSection = "3.1.2",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -1721,6 +1729,7 @@ object Dim {
         prohibitedCategory,
         provenanceBuildManifestTarget,
         provenanceBuildManifestTargetLocaleLangCode,
+        provenanceFileManifestTarget,
         provenanceSkillImportSource,
         provenanceSlsaLevel,
         quarantineState,
