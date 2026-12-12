@@ -147,15 +147,8 @@ class SetupWizardTest {
     }
 
     @Test
-    fun theTwoEarlyActsAreExplicitCallsAndNothingElse() = runBlocking {
+    fun theOneEarlyActIsAnExplicitCallAndNothingElse() = runBlocking {
         val r = rig()
-        r.node.editionAnswer = { NodeEdition.EDITION_1 }
-        r.vm.setAge(AgeAnswer.UNDER_18)
-        assertEquals(emptyList(), r.node.calls, "choosing under 18 sends nothing")
-        r.vm.requestSteward()
-        r.vm.until("steward") { it.steward.requested }
-        assertEquals(listOf("edition", "steward"), r.node.calls)
-
         r.vm.chooseIdentityPath(IdentityPath.EXISTING)
         r.vm.setAddDeviceContact("CIRIS-V3-OTHER")
         assertEquals(emptyList(), r.join.calls, "typing the other device's ID sends nothing")
@@ -236,32 +229,106 @@ class SetupWizardTest {
         assertEquals(2, vm.state.value.position)
     }
 
+    // ── Under 18: first run is refused, before anything is signed or sent (CIRISClient#357) ────────────────────
+
+    // csd-case: CSD-083 ownership_result=adult_required
     @Test
-    fun underEighteenAsksForTheStewardAndHasNoVisibilityQuestion() {
-        val vm = rig().vm
-        vm.holdProviderSignIn("google", "t", "s", null, "Sam")
-        vm.setAge(AgeAnswer.UNDER_18)
-        assertEquals(listOf(SetupAnswer.STEWARD), vm.state.value.missing)
-        assertFalse(vm.state.value.visibilityOffered)
-        vm.setAge(AgeAnswer.DECLINED)
-        assertEquals(listOf(SetupAnswer.STEWARD), vm.state.value.missing, "declining is treated as under 18, never as adult")
-        vm.setAge(AgeAnswer.ADULT)
-        assertTrue(vm.state.value.visibilityOffered)
-        assertEquals(Visibility.VISIBLE, vm.state.value.changes.visibility, "visible is on and recommended")
+    fun underEighteenIsRefusedOnStepOneAndNothingReachesTheNode() = runBlocking {
+        for (hasAgent in listOf(false, true)) {
+            val r = rig(hasAgent = hasAgent)
+            val vm = r.vm
+            // Everything else answered first, so the refusal is the only thing in the way.
+            vm.holdProviderSignIn("google", "id-token", "sub-1", "ada@example.com", "Ada")
+            vm.setAge(AgeAnswer.UNDER_18)
+            assertTrue(vm.state.value.changes.refusedAsMinor)
+            assertEquals(listOf(SetupAnswer.ADULT_REQUIRED), vm.state.value.missing, "the refusal, and nothing else asked for")
+            // Next stays; no later step opens; Apply does not start; the runner starts nothing either.
+            assertFalse(vm.next())
+            vm.goTo(WizardStep.REVIEW)
+            assertEquals(WizardStep.YOU, vm.state.value.step)
+            assertFalse(vm.apply(claimPin = { "PIN-1234" }))
+            assertEquals(ApplyPhase.NOT_STARTED, vm.state.value.apply.phase)
+            assertEquals(emptyList(), applyItems(vm.state.value.build, vm.state.value.changes, null), "Apply lists no item")
+            // Nothing was made, claimed, signed or sent, and nothing kept on this device.
+            assertEquals(emptyList(), r.node.calls, "agent build=$hasAgent")
+            assertEquals(emptyList(), r.node.writes)
+            assertEquals(emptyList(), r.options.writes)
+            assertEquals(emptyList(), r.join.calls)
+            assertTrue(r.kept.isEmpty())
+            assertNull(vm.takeOwnerSession())
+        }
     }
 
-    // csd-case: CSD-083 delegate=done:unavailable
-    // csd-case: CSD-083 edition=ok
+    // Re-answering in place (Eric 2026-12-11): under 18 -> the refusal -> the question again -> 18 or older goes
+    // on and claims; and answering under 18 again is refused again. Nothing is kept for the refused answer.
+    // csd-case: CSD-083 ownership_result=adult_required
     @Test
-    fun aNodeThatCannotTakeAStewardRequestDoesNotTrapStepOne() = runBlocking {
-        val r = rig()
-        r.node.editionAnswer = { NodeEdition.EDITION_2 }
-        r.vm.holdProviderSignIn("google", "t", "s", null, "Sam")
-        r.vm.setAge(AgeAnswer.UNDER_18)
-        r.vm.requestSteward()
-        val s = r.vm.until("steward answered") { it.steward.notAvailableHere }
-        assertEquals(emptyList(), s.missing)
-        assertEquals(listOf("edition"), r.node.calls, "edition 2: nothing is sent")
+    fun theQuestionCanBeAnsweredAgainInPlaceAndUnderEighteenIsRefusedEachTime() = runBlocking {
+        val r = rig(hasAgent = false)
+        val vm = r.vm
+        vm.answerLocalAdult()
+        vm.setAge(AgeAnswer.UNDER_18)
+        assertTrue(vm.state.value.changes.refusedAsMinor)
+        assertFalse(vm.next())
+        vm.setAge(AgeAnswer.ADULT)
+        assertFalse(vm.state.value.changes.refusedAsMinor, "the next answer is simply the answer")
+        assertEquals(emptyList(), vm.state.value.missing)
+        assertTrue(vm.next(), "18 or older goes on")
+        vm.goTo(WizardStep.YOU)
+        vm.setAge(AgeAnswer.UNDER_18)
+        assertEquals(listOf(SetupAnswer.ADULT_REQUIRED), vm.state.value.missing, "under 18 again is refused again")
+        assertFalse(vm.next())
+        assertFalse(vm.apply(claimPin = { "PIN-1234" }))
+        assertEquals(emptyList(), r.node.calls, "nothing was sent for either under-18 answer")
+        assertTrue(r.kept.isEmpty(), "and nothing is kept on this device for it")
+        vm.setAge(AgeAnswer.ADULT)
+        r.applied()
+        assertTrue("claim" in r.node.calls && "age:adult" in r.node.calls, "the adult answer claims: ${r.node.calls}")
+        assertFalse(r.node.calls.any { it == "age:minor" }, "no minor row is ever signed")
+    }
+
+    // The control for the test above: the same answers with "18 or older" DO reach the node, so an empty call
+    // list there is the refusal's doing and not a rig that records nothing.
+    // csd-case: CSD-083 ownership_result=adult_required
+    @Test
+    fun theSameAnswersAsAnAdultDoReachTheNode() = runBlocking {
+        val r = rig(hasAgent = false)
+        r.vm.answerLocalAdult()
+        r.applied()
+        assertTrue("mint" in r.node.calls && "claim" in r.node.calls && "age:adult" in r.node.calls, r.node.calls.toString())
+    }
+
+    // csd-case: CSD-083 ownership_result=adult_required
+    @Test
+    fun theRunnerItselfStartsNothingForAPersonUnderEighteen() = runBlocking {
+        val node = RecordingSetupNode()
+        var state = ApplyState()
+        val host = object : ApplyHost {
+            override val build = SetupBuild(hasAgent = true, signInAlwaysRequired = false, nativeProviderSignIn = true)
+            override val changes = SetupChanges(age = AgeAnswer.UNDER_18, name = "Sam", signIn = SignInChoice.Local("sam", "correct-horse", "correct-horse"))
+            override val privacyOptions: SetupOptions? = null
+            override val optionsApi: ai.ciris.mobile.shared.api.SetupOptionsApi? = null
+            override val addDevice: AddDeviceFlow get() = error("not used")
+            override fun apply() = state
+            override fun updateApply(f: (ApplyState) -> ApplyState) { state = f(state) }
+            override suspend fun keepOnDevice(keyId: String?) { error("nothing is kept") }
+            override fun setupRequest(): ai.ciris.mobile.shared.models.CompleteSetupRequest = error("no setup request is built")
+        }
+        SetupApplyRunner(node, host).start({ "PIN-1234" }, { null })
+        assertEquals(ApplyPhase.NOT_STARTED, state.phase)
+        assertEquals(emptyList(), node.calls)
+    }
+
+    @Test
+    fun theAgeQuestionHasTwoAnswersAndOnlyAnAdultIsEverSent() {
+        assertEquals(listOf(AgeAnswer.ADULT, AgeAnswer.UNDER_18), AgeAnswer.entries.toList(), "no third answer")
+        val vm = rig().vm
+        vm.holdProviderSignIn("google", "t", "s", null, "Sam")
+        assertEquals(listOf(SetupAnswer.AGE), vm.state.value.missing, "setup does not go on without an answer")
+        vm.setAge(AgeAnswer.ADULT)
+        assertEquals(emptyList(), vm.state.value.missing)
+        assertEquals(Visibility.VISIBLE, vm.state.value.changes.visibility, "visible is on and recommended")
+        assertTrue(ApplyItem.AGE in applyItems(vm.state.value.build, vm.state.value.changes, null))
     }
 
     @Test
@@ -768,22 +835,14 @@ class SetupWizardTest {
     // csd-case: CSD-147 agent_result=failed @CSD-083(mode=agent)
     // csd-case: CSD-147 completion=ok @CSD-083(mode=agent)
     // csd-case: CSD-147 setup_seen=ok @CSD-083(mode=agent)
-    // csd-case: CSD-147 claim_result=skipped @CSD-083(mode=agent)
     @Test
     fun agentSetupOutcomes() = runBlocking {
-        suspend fun applyWith(answers: List<SetupCompletionResult>, read: Boolean? = false, minor: Boolean = false): Pair<ApplyState, List<String>> {
+        suspend fun applyWith(answers: List<SetupCompletionResult>, read: Boolean? = false): Pair<ApplyState, List<String>> {
             val r = rig()
             val queue = ArrayDeque(answers)
             r.node.complete = { queue.removeFirstOrNull() ?: answers.last() }
             r.node.setupRequiredAnswer = { read }
-            if (minor) {
-                r.node.editionAnswer = { NodeEdition.EDITION_2 }
-                r.vm.holdProviderSignIn("google", "t", "s", null, "Sam")
-                r.vm.setAge(AgeAnswer.UNDER_18)
-                r.vm.requestSteward()
-                r.vm.until("steward") { it.steward.notAvailableHere }
-                r.vm.edit { it.copy(agent = it.agent.copy(wantsAssistant = false)) }
-            } else r.vm.answerLocalAdult(traces = false)
+            r.vm.answerLocalAdult(traces = false)
             return r.applied() to r.node.calls
         }
         fun refusal(status: Int, refusal: String, reason: String? = null, checked: Boolean? = null) =
@@ -816,13 +875,6 @@ class SetupWizardTest {
             assertEquals(expected, a.outcome(ApplyItem.AGENT_SETUP))
             assertEquals(1, calls.count { it == "complete" })
             assertEquals(1, calls.count { it == "setup-status" })
-        }
-        // Under 18: no claim, and the agent's answer is its own state.
-        applyWith(listOf(refusal(409, "node_unclaimed")), minor = true).let { (a, calls) ->
-            assertEquals(ItemOutcome.Skipped(SetupApplyRunner.CLAIM_SKIPPED_MINOR), a.outcome(ApplyItem.CLAIM))
-            assertEquals(SetupCompletePhase.NEEDS_STEWARD, a.completion.phase)
-            assertFalse("mint" in calls || "claim" in calls)
-            assertEquals(listOf(ApplyItem.CLAIM, ApplyItem.AGENT_SETUP), a.items)
         }
     }
 

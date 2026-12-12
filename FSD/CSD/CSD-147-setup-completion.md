@@ -42,7 +42,7 @@ What the person can do here:
   you press Apply" each item Apply will run is listed, waiting.
 * **Apply.** One press. While it runs the bar keeps no Back, and one sentence asks them to keep the
   app open.
-* **While and after it runs.** Each line says waiting, working, done, skipped or failed with the
+* **While and after it runs.** Each line says waiting, working, done, not done or failed with the
   node's reason. A failed line that can be tried again has Try again, for that item alone; what
   landed is not redone. If the CIRIS ID or the claim did not land, they can finish without the
   claim. If the node turns out to have an owner already, they are offered sign-in as that owner.
@@ -66,9 +66,9 @@ registry_sha256: 0feab08ca3ce4e907fbbcb812b0686b730ca653a7d515ebfa0cf4459af004b0
 fields:
   - ceg: x_private:setup_claim_result
     use: display-only
-    type: "enum[waiting,done,refused,failed,skipped]"
+    type: "enum[waiting,done,refused,failed]"
     example: done
-    renders: "the claim's line (or, on the add-a-device path, the join's): waiting, working, done, the node's refusal by reason id, not known, or skipped under 18"
+    renders: "the claim's line (or, on the add-a-device path, the join's): waiting, working, done, the node's refusal by reason id, or not known"
     tag: row_setup_apply
   - ceg: "ownership:{relation}:{target_kind}:{version}"
     bind: {relation: responsible_party, target_kind: node, version: v1}
@@ -111,16 +111,17 @@ has settled, `stopped` otherwise.
 
 ```yaml csd:inputs
 context: [mode]
-takes: [path, age, steward, visibility, traces, scored, hardware, want]
+takes: [path, age, visibility, traces, scored, hardware, want]
 cited_by: {CSD-083: [{mode: node}, {mode: agent}]}
 local:
   # What the wizard hands over (CSD-083). Each lives only where the code still reads it.
   path:       {type: enum, values: [new, existing]}
-  age:        {type: enum, values: [unanswered, adult, minor, declined]}
-  steward:    {type: enum, values: [not_asked, requested, unavailable], lives_while: "path = new and age in [minor, declined]"}
+  # `minor` on the new-ID path never arrives from the wizard (CSD-083 refuses it on step 1, section 2.5); the page is still explored
+  # for it, and for it Apply does not start (`refused`, `review_refused`).
+  age:        {type: enum, values: [unanswered, adult, minor]}
   visibility: {type: enum, values: [visible, only_added], lives_while: "age in [unanswered, adult]"}
-  traces:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "not (path = new and age in [minor, declined])"}
-  scored:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes and not (path = new and age in [minor, declined])"}
+  traces:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "not (path = new and age = minor)"}
+  scored:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes and not (path = new and age = minor)"}
   # The hardware box from Secure: its controls are drawn here before Apply and nowhere after.
   hardware:   {type: enum, values: ["no", "yes"], lives_while: "not started"}
   # "Want an AI assistant?" from Your agent: the assistant's setup is sent either way (No runs the agent without AI), and its
@@ -133,7 +134,7 @@ local:
   # One outcome per item. `waiting` is not started (or blocked behind an item that did not land); `refused` is the node's answer by
   # reason id; `failed` is no answer, or not sent. `claim_result` is the spine: the claim, or on the add-a-device path the join.
   identity_result:   {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
-  claim_result:      {type: enum, values: [waiting, done, refused, failed, skipped], keyed_on: reason_id}
+  claim_result:      {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   session_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   # The owner session did not land: the answers after it were not sent (`NOT_SENT`), and say so.
   not_sent:          {type: bool}
@@ -191,12 +192,12 @@ reads:
   setup_seen:
     via: {verb: GET, path: /v1/setup/status}
     of: []
-  # The agent's refusal of its setup, read by member (SetupCompletePhase): the wait ran out, it needs a steward, or another.
+  # The agent's refusal of its setup, read by member (SetupCompletePhase): the wait ran out, or another.
   completion:
     via: local
     of: []
     carries:
-      kind: {type: enum, values: [waiting_stopped, needs_steward, other]}
+      kind: {type: enum, values: [waiting_stopped, other]}
   # GET /v1/wa/deferrals: read once after an approval that got no answer.
   deferrals_seen:
     via: {verb: GET, path: /v1/wa/deferrals}
@@ -236,15 +237,16 @@ writes:
              answers: [anchored, nothing],
              confirm: step, confirmed_at: {instance: run_anchor, cost: apply, ruling: "CC 4.5.13: the held-answer rule; installing the template's app is the answer, signed after the claim (L6 has no held answer without a Choice; gap L6-held-without-choice)"}}
 defs:
-  newminor:       "path = new and age in [minor, declined]"
-  has_identity:   "path = new and age in [unanswered, adult]"
-  has_session:    "not newminor and not unclaimed_finish"
+  # Under 18 on the new-ID path: first run is refused (CC 3.2; CSD-083 section 2.5). Apply does not start, so nothing below runs for it.
+  refused:        "path = new and age = minor"
+  has_identity:   "path = new and age != minor"
+  has_session:    "not refused and not unclaimed_finish"
   has_age:        "path = new and age = adult and not unclaimed_finish"
   has_visibility: "age in [unanswered, adult] and visibility = visible and not unclaimed_finish"
-  has_privacy:    "not newminor and not unclaimed_finish"
-  has_scoring:    "not newminor and traces = yes and scored = yes and not unclaimed_finish"
-  has_traces:     "not newminor and traces = yes and not unclaimed_finish"
-  has_anchor:     "mode = agent and not newminor and not unclaimed_finish and anchor_result != none"
+  has_privacy:    "not refused and not unclaimed_finish"
+  has_scoring:    "not refused and traces = yes and scored = yes and not unclaimed_finish"
+  has_traces:     "not refused and traces = yes and not unclaimed_finish"
+  has_anchor:     "mode = agent and not refused and not unclaimed_finish and anchor_result != none"
   owned:          "owner_probe = ok and owner_probe.kind = owned"
   claimed:        "claim_result = done"
   st_age:    "not has_age or age_result != waiting or not_sent"
@@ -256,7 +258,6 @@ defs:
   answering: "started and claimed and session_result = done and not owned"
   r_identity: "started and has_identity and identity_result = waiting and identity != pending and not owned"
   r_claim:    "started and has_identity and claim_result = waiting and identity_result = done and claim != pending and not owned"
-  r_skip:     "started and newminor and claim_result = waiting"
   r_join:     "started and path = existing and claim_result = waiting and join != pending"
   r_session:  "started and has_session and claimed and session_result = waiting and session != pending and not owned"
   r_not_sent: "started and has_session and claimed and session_result in [refused, failed] and not not_sent"
@@ -265,10 +266,10 @@ defs:
   r_priv:     "answering and has_privacy and privacy_result = waiting and options != pending and st_age and st_vis"
   r_score:    "answering and has_scoring and scoring_result = waiting and grant != pending and st_age and st_vis and st_priv"
   r_traces:   "answering and has_traces and traces_result = waiting and capture != pending and st_age and st_vis and st_priv and st_score"
-  r_agent:    "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result in [done, skipped] and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)"
+  r_agent:    "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result = done and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)"
   r_anchor:   "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending"
   # Apply is running: an item is in flight (or a read it waits on), or one can start.
-  running: "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_skip or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
+  running: "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
   # Every listed item has settled. "Finish without the claim" leaves the CIRIS ID and the claim as they stand.
   settled_all: "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)"
   finished: "started and not running and not owned and settled_all"
@@ -302,7 +303,10 @@ instances:
 ```yaml csd:acts
 acts:
   # ── before Apply
-  - {id: review_apply, present: "not started", effect: [{set: {started: true}}, {drop: [keyset]}]}
+  - {id: review_apply, present: "not started and not refused", effect: [{set: {started: true}}, {drop: [keyset]}]}
+  # Under 18 on the new-ID path: Apply does not start. The press returns to step 1, where the refusal is drawn (CSD-083 `you_refused`);
+  # nothing is made, claimed, signed or sent.
+  - {id: review_refused, present: "not started and refused", effect: [{leave: true}]}
   - {id: review_back, present: "not started", effect: [{leave: true}]}
   - {id: review_change, per: answer, present: "not started", effect: [{leave: true}]}
   - id: review_inspect
@@ -326,8 +330,6 @@ acts:
         on_ok:      [{set: {claim_result: done}}, {drop: [owner_probe]}]
         on_refused: [{set: {claim_result: refused}}]
         on_fail:    [{set: {claim_result: failed}}, {ask: owner_probe}]
-  # Under 18, or not said: nothing is made and nothing is claimed (CC 0.5.1 §2580); the line says it waits for an adult.
-  - {id: skip_claim, present: r_skip, effect: [{set: {claim_result: skipped}}]}
   - id: run_join
     present: r_join
     effect:
@@ -482,11 +484,6 @@ acts:
   code: 'the item''s line names the act only; the template and digest are kept in ApplyState and not drawn'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
   open_until: 'anchorDigest'
-- id: skipped-words
-  card: 'a skipped item says why it was skipped: under 18 the claim waits for an adult; on a node client there are no agent traces to capture'
-  code: 'every ItemOutcome.Skipped is drawn with the under-18 sentence (mobile.setup_apply_skipped_minor), including traces skipped on a node client'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ApplyWords.kt
-  open_while: 'is ItemOutcome.Skipped -> ApplyStatus.Skipped\(localizedString\("mobile.setup_apply_skipped_minor"\)\)'
 - id: edition-1-trace-consent
   card: 'there is no edition 1 on this page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is answered yes, the one grant'
   code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes'
@@ -521,7 +518,7 @@ minutes, with the line working. The model has no timer: it has the refusal when 
 * The owner session that failed because there was no password or token to sign in with
   (`NO_OWNER_SESSION`) has no Try again in the code; the model offers it on every failure.
 * A grant whose one re-read finds it granted is drawn done in the code; the model keeps it failed.
-* `PRIVACY` is listed whenever the answers are not a minor's; the code lists it only when there is
+* `PRIVACY` is listed on every run; the code lists it only when there is
   something to send or keep (the node's options, rough location, a device name).
 * The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
 * The add-a-device path's request and its match code are CSD-093's, drawn in step 1's section, where
@@ -540,8 +537,13 @@ minutes, with the line working. The model has no timer: it has the refusal when 
   the same credentials" (`banner_setup_complete_relogin`, `joinedWithoutSessionNotice`). No answer keeps
   the session (the launch check reads it). Tests: `SetupWizardTest.aJoinedSessionTheOwnersSurfaceRefuses…`,
   `aJoinedSessionTheNodeAcceptsAfterAMomentIsKept`, `onlyAJoinWithoutASessionPutsASentenceOnLogin`.
-* Under 18 the agent's setup is still sent and answers that it needs a steward
-  (`completion.kind = needs_steward`); nothing else is sent.
+* **Under 18, Apply does not start** (CC 3.2; Eric 2026-12-11, CIRISClient#357; CSD-083 §2.5). The
+  wizard refuses on step 1 and never hands such answers over; this page is still explored for them,
+  and for them the press returns to step 1 (`review_refused`). In the code that is
+  `SetupViewModel.apply` (the step with something outstanding is opened) and, as its own check,
+  `SetupApplyRunner.start`, which starts nothing and lists no item. The earlier path (the claim
+  skipped, the assistant's setup still sent and answering that it needs a steward) is gone, and so
+  is the "Prefer not to say" answer that also took it.
 
 **A bare 404 is not an outcome in the model** (`CSD5.md` §5.1: a route the node should serve and does
 not is a defect, never a state). The code draws one as "not on this node yet" for the age, scoring
@@ -621,6 +623,6 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 
 Read from source, not observed on a node: every `where:` and branch above. The card-driven runner
 (`python3 -m testing.gate.first_run`) plans and drives this page from the model; the destinations
-`new_id`, `new_id_with_agent`, `minor_waiting` and `not_claimed` end here. The view model is covered
+`new_id`, `new_id_with_agent` and `not_claimed` end here (the under-18 refusal ends on step 1, CSD-083). The view model is covered
 by `SetupWizardTest`, the screens by `SetupScreensTest` (each names the cases it covers with
 `csd-case:`).

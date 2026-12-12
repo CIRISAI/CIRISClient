@@ -7,7 +7,7 @@
  "card": "CSD-085",
  "surface": "claim_node",
  "registry_draft": 5,
- "distinct_states": 2499,
+ "distinct_states": 5014,
  "context": [],
  "locals": {
   "node_code": {
@@ -41,9 +41,31 @@
     "not_known"
    ],
    "lives_while": null
+  },
+  "ownership_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "adult_required"
+   ],
+   "lives_while": null
   }
  },
  "reads": {
+  "age_seen": {
+   "of": [],
+   "carries": {
+    "minor": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/age"
+   }
+  },
   "signer": {
    "of": [],
    "carries": {},
@@ -88,7 +110,9 @@
   }
  },
  "previews": {},
- "defs": {},
+ "defs": {
+  "open": "age_seen = failed or (age_seen = ok and not age_seen.minor)"
+ },
  "writes": {
   "claim": {
    "family": "ownership:{relation}:{target_kind}:{version}",
@@ -113,7 +137,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "signer = ok",
+     "present": "signer = ok and open",
      "enabled": "claim != pending",
      "per": null
     }
@@ -160,11 +184,22 @@
  },
  "drawn": [
   {
+   "id": "refused",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "ownership_result = adult_required",
+   "tags": {
+    "root": "card_claim_node_refused",
+    "title": "card_claim_node_refused__title"
+   }
+  },
+  {
    "id": "no_signer",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "signer = failed",
+   "present": "signer = failed and ownership_result = none",
    "tags": {
     "root": "txt_claim_node_no_signer"
    }
@@ -176,7 +211,7 @@
     "local": "node_code"
    },
    "per": null,
-   "present": "signer = ok",
+   "present": "signer = ok and open",
    "tags": {
     "root": "input_claim_node_node_code"
    }
@@ -188,7 +223,7 @@
     "local": "pin"
    },
    "per": null,
-   "present": "signer = ok",
+   "present": "signer = ok and open",
    "tags": {
     "root": "input_claim_node_pin"
    }
@@ -200,7 +235,7 @@
     "local": "display_name"
    },
    "per": null,
-   "present": "signer = ok",
+   "present": "signer = ok and open",
    "tags": {
     "root": "input_claim_node_display_name"
    }

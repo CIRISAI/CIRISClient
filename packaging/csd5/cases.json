@@ -15,8 +15,8 @@
   "CSD-066": 12,
   "CSD-067": 26,
   "CSD-070": 13,
-  "CSD-083": 24,
-  "CSD-085": 24,
+  "CSD-083": 17,
+  "CSD-085": 27,
   "CSD-088": 0,
   "CSD-091": 11,
   "CSD-093": 23,
@@ -31,7 +31,7 @@
   "CSD-133": 4,
   "CSD-134": 25,
   "CSD-145": 5,
-  "CSD-147": 208
+  "CSD-147": 206
  },
  "cases": [
   {
@@ -2730,25 +2730,16 @@
    "view_tags": []
   },
   {
-   "id": "CSD-083 steward_result=refused",
+   "id": "CSD-083 ownership_result=adult_required",
    "card": "CSD-083",
-   "member": "steward_result",
+   "member": "ownership_result",
    "kind": "write",
-   "outcome": "refused",
+   "outcome": "adult_required",
    "confirm_before": null,
    "view_tags": [
-    "txt_setup_you_minor_error"
-   ]
-  },
-  {
-   "id": "CSD-083 steward_result=failed",
-   "card": "CSD-083",
-   "member": "steward_result",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": null,
-   "view_tags": [
-    "txt_setup_you_minor_error"
+    "btn_setup_you_refused_help",
+    "card_setup_you_refused",
+    "card_setup_you_refused__title"
    ]
   },
   {
@@ -2839,24 +2830,6 @@
    "view_tags": []
   },
   {
-   "id": "CSD-083 edition=ok",
-   "card": "CSD-083",
-   "member": "edition",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-083 edition=failed",
-   "card": "CSD-083",
-   "member": "edition",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
    "id": "CSD-083 test=ok",
    "card": "CSD-083",
    "member": "test",
@@ -2925,42 +2898,6 @@
    "id": "CSD-083 hold_flow=failed",
    "card": "CSD-083",
    "member": "hold_flow",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-083 delegate=done:requested",
-   "card": "CSD-083",
-   "member": "delegate",
-   "kind": "write",
-   "outcome": "done:requested",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-083 delegate=done:unavailable",
-   "card": "CSD-083",
-   "member": "delegate",
-   "kind": "write",
-   "outcome": "done:unavailable",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-083 delegate=refused",
-   "card": "CSD-083",
-   "member": "delegate",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-083 delegate=failed",
-   "card": "CSD-083",
-   "member": "delegate",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
@@ -3078,6 +3015,39 @@
    "view_tags": [
     "txt_claim_node_anchor_line"
    ]
+  },
+  {
+   "id": "CSD-085 ownership_result=adult_required",
+   "card": "CSD-085",
+   "member": "ownership_result",
+   "kind": "write",
+   "outcome": "adult_required",
+   "confirm_before": null,
+   "view_tags": [
+    "btn_claim_node_refused_help",
+    "card_claim_node_refused",
+    "card_claim_node_refused__title"
+   ]
+  },
+  {
+   "id": "CSD-085 age_seen=ok",
+   "card": "CSD-085",
+   "member": "age_seen",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_claim_node_refuse_minor"
+   ]
+  },
+  {
+   "id": "CSD-085 age_seen=failed",
+   "card": "CSD-085",
+   "member": "age_seen",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
   },
   {
    "id": "CSD-085 signer=ok",
@@ -5749,32 +5719,6 @@
     "btn_setup_retry_claim",
     "btn_setup_retry_join"
    ],
-   "for_card": "CSD-083",
-   "context": {
-    "mode": "agent"
-   }
-  },
-  {
-   "id": "CSD-147 claim_result=skipped @CSD-083(mode=node)",
-   "card": "CSD-147",
-   "member": "claim_result",
-   "kind": "write",
-   "outcome": "skipped",
-   "confirm_before": false,
-   "view_tags": [],
-   "for_card": "CSD-083",
-   "context": {
-    "mode": "node"
-   }
-  },
-  {
-   "id": "CSD-147 claim_result=skipped @CSD-083(mode=agent)",
-   "card": "CSD-147",
-   "member": "claim_result",
-   "kind": "write",
-   "outcome": "skipped",
-   "confirm_before": false,
-   "view_tags": [],
    "for_card": "CSD-083",
    "context": {
     "mode": "agent"

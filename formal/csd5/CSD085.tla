@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 2499 distinct states with this model; TLC
+   The Python explorer reaches 5014 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,6 +15,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Ask_age_seen(s) == [s EXCEPT !.r_age_seen = "pending", !.c_age_seen_minor = "-"]
 Ask_owned(s) == [s EXCEPT !.r_owned = "pending"]
 Ask_session_seen(s) == [s EXCEPT !.r_session_seen = "pending", !.c_session_seen_mine = "-"]
 Ask_signer(s) == [s EXCEPT !.r_signer = "pending"]
@@ -25,8 +26,10 @@ Set_claim_result_claimed(s) == [s EXCEPT !.l_claim_result = "claimed"]
 Set_claim_result_failed(s) == [s EXCEPT !.l_claim_result = "failed"]
 Set_claim_result_none(s) == [s EXCEPT !.l_claim_result = "none"]
 Set_claim_result_refused(s) == [s EXCEPT !.l_claim_result = "refused"]
+Set_ownership_result_adult_required(s) == [s EXCEPT !.l_ownership_result = "adult_required"]
 Start_anchor(s) == [s EXCEPT !.w_anchor = "pending"]
 Start_claim(s) == [s EXCEPT !.w_claim = "pending"]
+Match_age_seen(s) == TRUE
 Match_signer(s) == TRUE
 Match_session_seen(s) == TRUE
 Match_deferrals_seen(s) == TRUE
@@ -42,6 +45,9 @@ Init == st =
          l_display_name |-> "blank",
          l_claim_result |-> "none",
          l_anchor_result |-> "none",
+         l_ownership_result |-> "none",
+         r_age_seen |-> "idle",
+         c_age_seen_minor |-> "-",
          r_signer |-> "idle",
          r_session_seen |-> "idle",
          c_session_seen_mine |-> "-",
@@ -50,6 +56,13 @@ Init == st =
          w_claim |-> "idle",
          w_anchor |-> "idle",
          sheet |-> "none"]
+
+Answers_age_seen == {a \in [minor : {"false", "true"}] : TRUE}
+
+Answer_age_seen ==
+    /\ st.r_age_seen = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_age_seen = "failed"])
+       \/ \E a \in Answers_age_seen : st' = Norm([st EXCEPT !.r_age_seen = "ok", !.c_age_seen_minor = a.minor])
 
 Answers_signer == {0}
 
@@ -82,7 +95,7 @@ Outcome_anchor ==
 
 Edit_node_code ==
     /\ st.sheet = "none"
-    /\ (st.r_signer = "ok")
+    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_node_code /\ (c = "blank"))
@@ -90,7 +103,7 @@ Edit_node_code ==
 
 Edit_pin ==
     /\ st.sheet = "none"
-    /\ (st.r_signer = "ok")
+    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_pin /\ (c = "blank"))
@@ -98,7 +111,7 @@ Edit_pin ==
 
 Edit_display_name ==
     /\ st.sheet = "none"
-    /\ (st.r_signer = "ok")
+    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_display_name /\ (c = "blank"))
@@ -110,9 +123,27 @@ Press_probe ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_signer(st)}}
 
+Press_probe_age ==
+    /\ st.sheet = "none"
+    /\ (st.r_age_seen = "idle")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_age_seen(st)}}
+
+Press_refuse_minor ==
+    /\ st.sheet = "none"
+    /\ (((st.r_age_seen = "ok") /\ (st.c_age_seen_minor = "true")) /\ (st.l_ownership_result = "none"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_ownership_result_adult_required(st)}}
+
+Press_refused_help ==
+    /\ st.sheet = "none"
+    /\ (st.l_ownership_result = "adult_required")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_claim_node ==
     /\ st.sheet = "none"
-    /\ (st.r_signer = "ok")
+    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
     /\ (st.w_claim # "pending")
     /\ st' \in {Norm(t) : t \in {Start_claim(Set_claim_result_none(st))}}
 
@@ -141,6 +172,7 @@ Press_anchor_remote ==
     /\ st' \in {Norm(t) : t \in {Start_anchor(st)}}
 
 Next ==
+    \/ Answer_age_seen
     \/ Answer_signer
     \/ Answer_session_seen
     \/ Answer_owned
@@ -150,6 +182,9 @@ Next ==
     \/ Edit_pin
     \/ Edit_display_name
     \/ Press_probe
+    \/ Press_probe_age
+    \/ Press_refuse_minor
+    \/ Press_refused_help
     \/ Press_claim_node
     \/ Press_back
     \/ Press_another
@@ -158,15 +193,16 @@ Next ==
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
-    (st.r_signer # "idle" => Match_signer(st))
+    (st.r_age_seen # "idle" => Match_age_seen(st))
+    /\ (st.r_signer # "idle" => Match_signer(st))
     /\ (st.r_session_seen # "idle" => Match_session_seen(st))
     /\ (st.r_deferrals_seen # "idle" => Match_deferrals_seen(st))
     /\ (st.r_owned # "idle" => Match_owned(st))
 Inv_L12_claim_from_claim_node_shown_is_sent ==
-    (st.sheet = "none" /\ (st.r_signer = "ok") /\ (st.w_claim # "pending")) =>
-    /\ ((st.r_signer = "ok"))
-    /\ ((st.r_signer = "ok"))
-    /\ ((st.r_signer = "ok"))
+    (st.sheet = "none" /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))) /\ (st.w_claim # "pending")) =>
+    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
+    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
+    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
 Inv_L3_drawn_only_when_answered ==
     ((st.w_anchor = "pending") => st.w_anchor = "pending")
 ================================================================
