@@ -15,6 +15,10 @@ suites:
     legs: all
     # run_flows reuses the session the first run made (run_flows.sign_in); `fixture: two_node` flows stand up the
     # peer from the run's server binary the leg staged, and the leg's teardown takes it down.
-    cmd: "{python} -m testing.gate.run_flows --platform {client_platform} --url {test_url} --flows testing/flows --report {evidence}/flows.json --artifacts {evidence}/shots/flows --node-binary {node_binary} --node-url {node_url} --peer-work {work}/two-node"
-    report: "{evidence}/flows.json"
+    cmd: "{python} -m testing.gate.run_flows --platform {client_platform} --url {test_url} --flows testing/flows --report {evidence}/flows.json --harness-report {evidence}/flows.harness.json --artifacts {evidence}/shots/flows --node-binary {node_binary} --node-url {node_url} --peer-work {work}/two-node"
+    # Two reports (run_flows.py, "TWO REPORTS"): flows.json is run_flows' own, a list the harness's `json` format does
+    # not read; flows.harness.json is the same outcomes as `{"tests": [...]}`, so each flow is a row in the leg's
+    # record. cannot-start is `error`; refused is `skip`, which the harness records as `unimplemented`, not a pass.
+    report: "{evidence}/flows.harness.json"
+    format: json
     timeout_minutes: 40

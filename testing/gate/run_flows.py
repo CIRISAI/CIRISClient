@@ -34,6 +34,21 @@ flow for a surface no release carried. This repo has the `client:` floor for tha
 screen is a flow that silently never ran — and a leg that stays green while its
 only flow never ran is the vacuous green this harness exists to refuse.
 
+TWO REPORTS. `--report` is this runner's own (a list of outcomes with their steps), for the readers that have
+always read it. `--harness-report` is the same outcomes in the shape ciris-harness reads as `format: json`
+(`{"tests": [{"name", "status", "why"}]}`), so each flow is a row in the leg's run record. The harness knows
+pass / fail / error / skip (which it records as `unimplemented`), so the four verdicts map as HARNESS_STATUS says:
+
+    pass          pass
+    fail          fail
+    cannot-start  error   it never ran, so nothing was measured; red, as it is here
+    refused       skip    neither passed nor failed. NOT a pass: the harness records `unimplemented`, and its run
+                          verdict is then `unimplemented`, where this runner's exit code alone stayed green. The
+                          stricter of the two readings, chosen because a pass row for a flow that never ran is a
+                          vacuous green in the record
+
+A run that drove nothing (a spec error, no test server, no session) writes `{"verdict": "error", "why": ...}`.
+
 LOADING IS ALL-OR-NOTHING, AND IT HAPPENS FIRST. Every flow must parse, name its
 CSD, and name no `proposed:` tag before anything is driven: a spec error found
 after ten minutes of emulator is ten minutes wasted, and one found after a
@@ -61,6 +76,10 @@ DEFAULT_FLOWS = REPO / "testing" / "flows"
 PASS, FAIL, REFUSED, CANNOT_START = "pass", "fail", "refused", "cannot-start"
 #: The only verdicts that leave a leg green.
 GREEN = {PASS, REFUSED}
+
+#: This runner's verdict -> the status ciris-harness's `json` report format knows (suite.GENERIC). See the module
+#: docstring for why `refused` is `skip` (the harness's `unimplemented`) and not `pass`.
+HARNESS_STATUS = {PASS: "pass", FAIL: "fail", CANNOT_START: "error", REFUSED: "skip"}
 
 #: Screens a signed-out client can be on. Anything else is taken as signed in.
 SIGNED_OUT = {"Login", "Setup"}
@@ -332,6 +351,25 @@ def summary(outcomes: Sequence[FlowOutcome]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n) or "no flows"
 
 
+def harness_report(outcomes: Sequence[FlowOutcome]) -> dict:
+    """The outcomes as ciris-harness reads them (`format: json`): one test per flow. A verdict this table does not
+    know is `error`, never a pass."""
+    tests = []
+    for o in outcomes:
+        skipped = sum(1 for st in o.steps if st.get("status") == "skipped")
+        why = f"{o.status}: {o.detail}" if o.status != PASS else o.detail
+        if skipped:
+            why += f" · {skipped} optional step(s) skipped"
+        tests.append({"name": o.flow, "csd": o.csd, "status": HARNESS_STATUS.get(o.status, "error"), "why": why})
+    return {"tests": tests}
+
+
+def write_harness_report(path: Optional[Path], doc: dict) -> None:
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+
+
 def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optional[Path] = None) -> str:
     """Reuse the session if the client has one; make one if it does not, with the card runner.
     `llm` (session_fixture.LlmChoice) makes it the with-AI destination. `artifacts` is where the card run leaves its
@@ -522,6 +560,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="the version under test, for `client:` floors (default: VERSION)")
     ap.add_argument("--artifacts", type=Path, help="screenshots and per-flow JSON")
     ap.add_argument("--report", type=Path, help="write every outcome here as JSON")
+    ap.add_argument("--harness-report", type=Path,
+                    help="write the outcomes here as ciris-harness reads them (`format: json`)")
     ap.add_argument("--username", default="qaadmin")
     ap.add_argument("--password", default="QaAdmin!2345")
     ap.add_argument("--no-sign-in", action="store_true",
@@ -533,6 +573,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         specs = load_flows(args.flows or [DEFAULT_FLOWS], args.csd_root)
     except SpecError as e:
         print(f"[FAIL] {e}")
+        write_harness_report(args.harness_report, {"verdict": "error", "why": f"no flow ran: {e}", "tests": []})
         return 1
     print(f"loaded {len(specs)} flow(s): {', '.join(f'{s.flow} ({s.csd_id})' for s in specs)}")
 
@@ -551,10 +592,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                            fixtures=fixture_factory(args, leg=args.platform))
     except (DriverError, SessionUnavailable) as e:
         print(f"[FAIL] {e}")
+        write_harness_report(args.harness_report, {"verdict": "error", "why": f"no flow ran: {e}", "tests": []})
         return 1
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps([asdict(o) for o in outcomes], indent=2), encoding="utf-8")
+    write_harness_report(args.harness_report, harness_report(outcomes))
     ok = leg_ok(outcomes)
     print(f"flows: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1

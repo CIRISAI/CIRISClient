@@ -154,3 +154,47 @@ def test_the_manifest_names_the_declaration_and_the_runs_and_the_adapter_registe
             assert isinstance(h.platform(p), pl.PlatformHost), p
     finally:
         ports.reset()
+
+
+# ── the flows' report, as the engine reads it ────────────────────────────────
+
+def test_the_flows_suite_names_a_report_the_engine_reads_and_run_flows_writes_it():
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    s = run_spec.load(cfg.runs / "five_platform.yaml")["suites"]["flows"]
+    assert s["format"] == "json" and s["report"] == "{evidence}/flows.harness.json"
+    assert f"--harness-report {s['report']}" in s["cmd"] and "--report {evidence}/flows.json" in s["cmd"]
+
+
+def test_each_flow_verdict_reaches_the_record_and_only_a_pass_is_a_pass(tmp_path):
+    from ciris_harness import suite as su
+    from testing.gate import run_flows as rf
+
+    def read(outcomes, rc):
+        p = tmp_path / "flows.harness.json"
+        rf.write_harness_report(p, rf.harness_report(outcomes))
+        return su.read_report("json", str(p), "", rc)
+
+    def one(status, steps=()):
+        return rf.FlowOutcome("f-" + status, "CSD-001", status, "why it is so", list(steps))
+
+    assert set(rf.HARNESS_STATUS) == {rf.PASS, rf.FAIL, rf.REFUSED, rf.CANNOT_START}
+    for status, verdict, rc in ((rf.PASS, "pass", 0), (rf.FAIL, "fail", 1), (rf.CANNOT_START, "error", 1),
+                                (rf.REFUSED, "unimplemented", 0), ("a verdict nobody mapped", "error", 1)):
+        got = read([one(status)], rc)
+        assert got["verdict"] == verdict, (status, got)
+        (t,) = got["tests"]
+        assert t["name"] == "f-" + status and "why it is so" in t["why"]
+    # the worst wins, and a refused flow beside passes is not a pass of the suite
+    assert read([one(rf.PASS), one(rf.REFUSED)], 0)["verdict"] == "unimplemented"
+    assert read([one(rf.PASS), one(rf.REFUSED), one(rf.CANNOT_START), one(rf.FAIL)], 1)["verdict"] == "error"
+    got = read([one(rf.PASS, [{"status": "skipped"}, {"status": "pass"}])], 0)
+    assert got["verdict"] == "pass" and "1 optional step(s) skipped" in got["tests"][0]["why"]
+
+
+def test_a_run_that_drove_nothing_leaves_an_error_report_not_none(tmp_path):
+    from ciris_harness import suite as su
+    from testing.gate import run_flows as rf
+    p = tmp_path / "flows.harness.json"
+    rc = rf.main(["--flows", str(tmp_path / "no-such-flows"), "--harness-report", str(p)])
+    got = su.read_report("json", str(p), "", rc)
+    assert rc == 1 and got["verdict"] == "error" and got["why"].startswith("no flow ran"), got
