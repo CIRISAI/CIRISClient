@@ -145,7 +145,7 @@ class BillingViewModelTest {
         advanceUntilIdle()
 
         // THIS USED TO ASSERT THE BUG, TWICE. First the raw exception text was
-        // the wallet's error and the screen rendered an empty balance with a
+        // the screen's error and it rendered an empty balance with a
         // Buy button (CIRISClient#59). Then the fix said "Your session is no
         // longer valid" — but the agent's 401 here is `billing_auth_expired`
         // (routes/billing.py): the GOOGLE token the agent sends to the hosted

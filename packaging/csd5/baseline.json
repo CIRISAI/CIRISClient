@@ -124,7 +124,6 @@
   "verdict": 1,
   "viz": 37,
   "wa": 4,
-  "wallet": 2,
   "watchlist": 4,
   "yubikey": 2
  },
@@ -481,7 +480,6 @@
    "btn_shutdown_legacy",
    "btn_sign_in_again",
    "btn_trust_shield",
-   "btn_wallet_badge",
    "msg_user_unconfirmed"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt": [

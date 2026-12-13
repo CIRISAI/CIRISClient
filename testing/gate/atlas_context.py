@@ -276,10 +276,10 @@ OBSERVATIONS = [
         "node-infra framing — but a reader expecting one tree mis-reads all four."
     ),
     (
-        "Thirteen surfaces have no group",
+        "Twelve surfaces have no group",
         "They reach the rail only through a parent's chevron: Sessions under "
         "Interact, Scheduler under Tickets, LLM Settings and Skills under Agent "
-        "Settings, Audit and Consent under Data, Wallet under Billing, Logs under "
+        "Settings, Audit and Consent under Data, Logs under "
         "Telemetry, and the four Layer children. Collapse the parent and they are "
         "gone — which is why they were the last screens the atlas could reach."
     ),

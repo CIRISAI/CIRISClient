@@ -86,8 +86,8 @@ data class SupportedCurrency(
 )
 
 /**
- * Available currencies for wallet display conversion.
- * Sorted by common usage. USDC is the native wallet currency.
+ * Available currencies for display conversion.
+ * Sorted by common usage. USDC is the base the rates convert from.
  * Exchange rates are fetched at runtime from CurrencyManager.
  */
 val SUPPORTED_CURRENCIES = listOf(
@@ -705,7 +705,7 @@ data class VerifyStatusResponse(
     // =========================================================================
     // Detects SoC-level vulnerabilities (CVE-2026-20435, CVE-2026-21385) that compromise TEE
 
-    /** THE KEY FLAG - True if hardware security is compromised. When true, wallet is RECEIVE-ONLY. */
+    /** THE KEY FLAG - True if hardware security is compromised. */
     @SerialName("hardware_trust_degraded")
     val hardwareTrustDegraded: Boolean = false,
     /** Human-readable reason (e.g., "Vulnerable MediaTek SoC detected") */

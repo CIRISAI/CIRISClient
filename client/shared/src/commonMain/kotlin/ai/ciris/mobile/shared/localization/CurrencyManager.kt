@@ -15,10 +15,12 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /**
- * Currency manager for wallet balance display.
+ * Currency manager: the display-currency preference and its conversion.
  *
  * Handles currency preference persistence and provides conversion utilities
- * for displaying USDC wallet balances in the user's preferred currency.
+ * for displaying a USDC amount in the user's preferred currency. Nothing
+ * converts with it today: the Settings picker (CSD-022) sets the preference,
+ * and no screen that remains reads a USDC amount.
  *
  * Note: USDC is pegged 1:1 to USD, so USD rates apply directly.
  * For other currencies, exchange rates are approximations that update periodically.

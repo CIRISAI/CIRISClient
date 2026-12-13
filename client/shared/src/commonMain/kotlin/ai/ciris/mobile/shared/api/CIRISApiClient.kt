@@ -116,7 +116,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -171,41 +170,6 @@ data class LlmConfigData(
     val backupBaseUrl: String?,
     val backupModel: String?,
     val backupApiKeySet: Boolean
-)
-
-/**
- * Result of a wallet USDC transfer.
- */
-data class WalletTransferResult(
-    val success: Boolean,
-    val transactionId: String? = null,
-    val txHash: String? = null,
-    val amount: String,
-    val currency: String,
-    val recipient: String,
-    val error: String? = null
-)
-
-/**
- * Result of EIP-55 address validation.
- */
-data class AddressValidationResult(
-    val valid: Boolean,
-    val checksumValid: Boolean,
-    val computedChecksum: String? = null,
-    val isZeroAddress: Boolean = false,
-    val error: String? = null,
-    val warnings: List<String> = emptyList()
-)
-
-/**
- * Result of duplicate transaction check.
- */
-data class DuplicateCheckResult(
-    val isDuplicate: Boolean,
-    val lastTxSecondsAgo: Int? = null,
-    val windowSeconds: Int = 300,
-    val warning: String? = null
 )
 
 /**
@@ -919,7 +883,7 @@ class CIRISApiClient internal constructor(
             // A 429 IS "WAIT", NOT "UNAVAILABLE" (release gate 39706713027).
             // The agent's limiter keys on the caller (`auth_127.0.0.1`), and
             // chat opening fires this read beside status, history, health, SSE,
-            // wallet and trust; on linux-ai and windows-ai every policy read
+            // and trust; on linux-ai and windows-ai every policy read
             // landed in that burst and was answered 429 retry_after=1. Waiting
             // it out is what the agent asked for. Bounded, so a limiter that
             // never relents ends as Failed, which the next paperclip tap re-reads.
@@ -11617,306 +11581,6 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    // ===== Wallet API =====
-
-    suspend fun getWalletStatus(): ai.ciris.mobile.shared.ui.screens.WalletStatusResponse {
-        val method = "getWalletStatus"
-        // AGENT-only: the wallet/billing balance endpoint is 404 on a bare node.
-        // Defaults = "no wallet" (all fields default to the no-wallet state).
-        if (nodeSkip(method)) return ai.ciris.mobile.shared.ui.screens.WalletStatusResponse()
-        logInfo(method, "Fetching wallet status")
-
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-                install(HttpTimeout) {
-                    requestTimeoutMillis = 15000
-                    connectTimeoutMillis = 10000
-                    socketTimeoutMillis = 15000
-                }
-            }
-
-            val response = client.get("$baseUrl/v1/wallet/status") {
-                header("Authorization", "Bearer $accessToken")
-            }
-
-            if (response.status != HttpStatusCode.OK) {
-                logError(method, "API returned non-success status: ${response.status}")
-                client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
-            }
-
-            val jsonString = response.bodyAsText()
-            client.close()
-
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-
-            // Parse spending progress (handle null vs missing vs object)
-            val spendingElement = json["spending"]
-            val spendingJson = if (spendingElement != null && spendingElement !is JsonNull) {
-                spendingElement.jsonObject
-            } else null
-            val spending = if (spendingJson != null) {
-                ai.ciris.mobile.shared.ui.screens.SpendingProgress(
-                    sessionSpent = spendingJson["session_spent"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                    sessionRemaining = spendingJson["session_remaining"]?.jsonPrimitive?.contentOrNull ?: "500.00",
-                    sessionLimit = spendingJson["session_limit"]?.jsonPrimitive?.contentOrNull ?: "500.00",
-                    sessionResetMinutes = spendingJson["session_reset_minutes"]?.jsonPrimitive?.int ?: 60,
-                    dailySpent = spendingJson["daily_spent"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                    dailyRemaining = spendingJson["daily_remaining"]?.jsonPrimitive?.contentOrNull ?: "1000.00",
-                    dailyResetHours = spendingJson["daily_reset_hours"]?.jsonPrimitive?.int ?: 24
-                )
-            } else null
-
-            // Parse gas estimate (handle null vs missing vs object)
-            val gasElement = json["gas_estimate"]
-            val gasJson = if (gasElement != null && gasElement !is JsonNull) {
-                gasElement.jsonObject
-            } else null
-            val gasEstimate = if (gasJson != null) {
-                ai.ciris.mobile.shared.ui.screens.GasEstimate(
-                    gasPriceGwei = gasJson["gas_price_gwei"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                    usdcTransferGas = gasJson["usdc_transfer_gas"]?.jsonPrimitive?.int ?: 65000,
-                    ethTransferGas = gasJson["eth_transfer_gas"]?.jsonPrimitive?.int ?: 21000,
-                    usdcTransferCostEth = gasJson["usdc_transfer_cost_eth"]?.jsonPrimitive?.contentOrNull ?: "0.000000",
-                    usdcTransferCostUsd = gasJson["usdc_transfer_cost_usd"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                    ethPriceUsd = gasJson["eth_price_usd"]?.jsonPrimitive?.contentOrNull ?: "2000"
-                )
-            } else null
-
-            // Parse security advisories (handle null vs missing vs array)
-            val advisoriesElement = json["security_advisories"]
-            val advisoriesJson = if (advisoriesElement != null && advisoriesElement !is JsonNull) {
-                advisoriesElement.jsonArray
-            } else null
-            val securityAdvisories = advisoriesJson?.mapNotNull { advElement ->
-                val adv = advElement.jsonObject
-                ai.ciris.mobile.shared.ui.screens.SecurityAdvisoryData(
-                    cve = adv["cve"]?.jsonPrimitive?.contentOrNull,
-                    title = adv["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown",
-                    impact = adv["impact"]?.jsonPrimitive?.contentOrNull ?: "Unknown",
-                    remediation = adv["remediation"]?.jsonPrimitive?.contentOrNull
-                )
-            } ?: emptyList()
-
-            // Parse recent transactions (handle null vs missing vs array)
-            val txElement = json["recent_transactions"]
-            val txJson = if (txElement != null && txElement !is JsonNull) {
-                txElement.jsonArray
-            } else null
-            val recentTransactions = txJson?.mapNotNull { txItem ->
-                val txObj = txItem.jsonObject
-                ai.ciris.mobile.shared.ui.screens.TransactionSummary(
-                    transactionId = txObj["transaction_id"]?.jsonPrimitive?.contentOrNull ?: "",
-                    type = txObj["type"]?.jsonPrimitive?.contentOrNull ?: "send",
-                    amount = txObj["amount"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                    currency = txObj["currency"]?.jsonPrimitive?.contentOrNull ?: "USDC",
-                    recipient = txObj["recipient"]?.jsonPrimitive?.contentOrNull,
-                    sender = txObj["sender"]?.jsonPrimitive?.contentOrNull,
-                    status = txObj["status"]?.jsonPrimitive?.contentOrNull ?: "pending",
-                    timestamp = txObj["timestamp"]?.jsonPrimitive?.contentOrNull ?: "",
-                    explorerUrl = txObj["explorer_url"]?.jsonPrimitive?.contentOrNull
-                )
-            } ?: emptyList()
-
-            val walletStatus = ai.ciris.mobile.shared.ui.screens.WalletStatusResponse(
-                hasWallet = json["has_wallet"]?.jsonPrimitive?.boolean ?: false,
-                isInitializing = json["is_initializing"]?.jsonPrimitive?.boolean ?: false,
-                provider = json["provider"]?.jsonPrimitive?.contentOrNull ?: "x402",
-                network = json["network"]?.jsonPrimitive?.contentOrNull ?: "base-sepolia",
-                currency = json["currency"]?.jsonPrimitive?.contentOrNull ?: "USDC",
-                balance = json["balance"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                ethBalance = json["eth_balance"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                needsGas = json["needs_gas"]?.jsonPrimitive?.boolean ?: true,
-                address = json["address"]?.jsonPrimitive?.contentOrNull,
-                paymasterEnabled = json["paymaster_enabled"]?.jsonPrimitive?.boolean ?: false,
-                paymasterKeyConfigured = json["paymaster_key_configured"]?.jsonPrimitive?.boolean ?: false,
-                isReceiveOnly = json["is_receive_only"]?.jsonPrimitive?.boolean ?: true,
-                attestationLevel = json["attestation_level"]?.jsonPrimitive?.int ?: 0,
-                maxTransactionLimit = json["max_transaction_limit"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                dailyLimit = json["daily_limit"]?.jsonPrimitive?.contentOrNull ?: "0.00",
-                hardwareTrustDegraded = json["hardware_trust_degraded"]?.jsonPrimitive?.boolean ?: false,
-                trustDegradationReason = json["trust_degradation_reason"]?.jsonPrimitive?.contentOrNull,
-                securityAdvisories = securityAdvisories,
-                spending = spending,
-                gasEstimate = gasEstimate,
-                recentTransactions = recentTransactions
-            )
-
-            logInfo(method, "Wallet status: address=${walletStatus.address}, balance=${walletStatus.balance}, level=${walletStatus.attestationLevel}")
-            walletStatus
-        } catch (e: Exception) {
-            logException(method, e)
-            throw e
-        }
-    }
-
-    suspend fun transferUsdc(recipient: String, amount: String, memo: String? = null): WalletTransferResult {
-        val method = "transferUsdc"
-        logInfo(method, "Transferring $amount USDC to $recipient")
-
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-            }
-
-            val response = client.post("$baseUrl/v1/wallet/transfer") {
-                header("Authorization", "Bearer $accessToken")
-                contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("recipient", recipient)
-                    put("amount", amount)
-                    if (memo != null) put("memo", memo)
-                })
-            }
-
-            val jsonString = response.bodyAsText()
-            client.close()
-
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-
-            val result = WalletTransferResult(
-                success = json["success"]?.jsonPrimitive?.boolean ?: false,
-                transactionId = json["transaction_id"]?.jsonPrimitive?.contentOrNull,
-                txHash = json["tx_hash"]?.jsonPrimitive?.contentOrNull,
-                amount = json["amount"]?.jsonPrimitive?.contentOrNull ?: amount,
-                currency = json["currency"]?.jsonPrimitive?.contentOrNull ?: "USDC",
-                recipient = json["recipient"]?.jsonPrimitive?.contentOrNull ?: recipient,
-                error = json["error"]?.jsonPrimitive?.contentOrNull
-            )
-
-            if (result.success) {
-                logInfo(method, "Transfer successful: txHash=${result.txHash}")
-            } else {
-                logError(method, "Transfer failed: ${result.error}")
-            }
-            result
-        } catch (e: Exception) {
-            logException(method, e)
-            WalletTransferResult(
-                success = false,
-                amount = amount,
-                currency = "USDC",
-                recipient = recipient,
-                error = e.message ?: "Unknown error"
-            )
-        }
-    }
-
-    /**
-     * Validate an EVM address with EIP-55 checksum verification.
-     */
-    suspend fun validateAddress(address: String): AddressValidationResult {
-        val method = "validateAddress"
-        logInfo(method, "Validating address")
-
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-            }
-
-            val response = client.post("$baseUrl/v1/wallet/validate-address") {
-                header("Authorization", "Bearer $accessToken")
-                contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("address", address)
-                })
-            }
-
-            val jsonString = response.bodyAsText()
-            client.close()
-
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-
-            AddressValidationResult(
-                valid = json["valid"]?.jsonPrimitive?.boolean ?: false,
-                checksumValid = json["checksum_valid"]?.jsonPrimitive?.boolean ?: false,
-                computedChecksum = json["computed_checksum"]?.jsonPrimitive?.contentOrNull,
-                isZeroAddress = json["is_zero_address"]?.jsonPrimitive?.boolean ?: false,
-                error = json["error"]?.jsonPrimitive?.contentOrNull,
-                warnings = json["warnings"]?.jsonArray?.mapNotNull {
-                    it.jsonPrimitive.contentOrNull
-                } ?: emptyList()
-            )
-        } catch (e: Exception) {
-            logException(method, e)
-            AddressValidationResult(
-                valid = false,
-                checksumValid = false,
-                error = e.message ?: "Validation failed"
-            )
-        }
-    }
-
-    /**
-     * Check if a transaction would be a duplicate.
-     */
-    suspend fun checkDuplicateTransaction(
-        recipient: String,
-        amount: String,
-        currency: String = "USDC"
-    ): DuplicateCheckResult {
-        val method = "checkDuplicateTransaction"
-        logInfo(method, "Checking for duplicate transaction")
-
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-            }
-
-            val response = client.post("$baseUrl/v1/wallet/check-duplicate") {
-                header("Authorization", "Bearer $accessToken")
-                contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("recipient", recipient)
-                    put("amount", amount)
-                    put("currency", currency)
-                })
-            }
-
-            val jsonString = response.bodyAsText()
-            client.close()
-            if (response.status.value !in 200..299) {
-                throw Exception("Duplicate check failed (${response.status.value}): $jsonString")
-            }
-
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-
-            DuplicateCheckResult(
-                isDuplicate = json["is_duplicate"]?.jsonPrimitive?.boolean ?: false,
-                lastTxSecondsAgo = json["last_tx_seconds_ago"]?.jsonPrimitive?.int,
-                windowSeconds = json["window_seconds"]?.jsonPrimitive?.int ?: 300,
-                warning = json["warning"]?.jsonPrimitive?.contentOrNull
-            )
-        } catch (e: Exception) {
-            // A check that could not run is not "not a duplicate". It used to
-            // answer false here, and the send went through on that answer.
-            // The page leaves the result null and the gate refuses (CSD-057).
-            logException(method, e)
-            throw e
-        }
-    }
-
     /**
      * "This node does not serve deferrals **yet**" — not "something went wrong".
      *
@@ -16427,6 +16091,13 @@ class CIRISApiClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("confirm", true)
+                    // WIRE NAME, NOT A WALLET ROUTE. The wallet feature was
+                    // removed (owner's ruling, 2026-12-13), and this route is
+                    // the signing key's, so it stays. The server REQUIRES
+                    // `confirm_wallet_loss: true` today and answers
+                    // `data.wallet_access_destroyed`. It will accept
+                    // `confirm_key_loss` in its next release; both names go
+                    // from here then, not before.
                     put("confirm_wallet_loss", true)
                     put("reason", reason)
                 })
@@ -19103,6 +18774,7 @@ data class WipeSigningKeyApiResponse(
 data class WipeSigningKeyApiData(
     val success: Boolean? = null,
     val message: String? = null,
+    /** The server's field name today; optional, and it goes with `confirm_wallet_loss` (see `wipeSigningKey`). */
     @SerialName("wallet_access_destroyed")
     val walletAccessDestroyed: Boolean? = null
 )

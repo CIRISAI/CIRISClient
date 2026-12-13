@@ -407,7 +407,7 @@ fun CIRISApp(
         }
     }
 
-    // Initialize currency manager for wallet display
+    // Initialize currency manager (the display-currency preference in Settings)
     val currencyManager = remember {
         CurrencyManager(coroutineScope, secureStorage).also {
             CurrencyHelper.setManager(it)
@@ -993,7 +993,7 @@ fun CIRISApp(
     // right conclusion — "interactive login required" — and publishes it as
     // needsInteractiveLogin. No file in the client read it. So the knowledge
     // that a person had to sign in again died in a WARN line 127 times while
-    // the wallet showed 0 credits for 25 hours against a balance of 398. Here
+    // the status bar showed 0 credits for 25 hours against a balance of 398. Here
     // it goes to the two surfaces the person is actually looking at.
     //
     // TWO ANSWERS NOW (CIRISClient#171). needsInteractiveLogin is about the
@@ -3643,10 +3643,6 @@ fun CIRISApp(
                             platformLog(TAG, "[INFO] Opening Trust page")
                             currentScreen = Screen.Trust
                         },
-                        onOpenWalletPage = {
-                            platformLog(TAG, "[INFO] Opening Wallet page")
-                            currentScreen = Screen.Wallet
-                        },
                         onOpenBilling = {
                             platformLog(TAG, "[INFO] Opening Billing page from credits")
                             currentScreen = Screen.Billing
@@ -4244,7 +4240,7 @@ fun CIRISApp(
                     // Grant + spend ledger + remaining trust envelope for the
                     // open approval, fetched from GET /v1/tickets/{id}/budget.
                     // The headroom is the same number the spend gate applies;
-                    // null when no wallet adapter is loaded, in which case the
+                    // null when the agent resolves no envelope, in which case the
                     // row is simply omitted.
                     selectedBudgetState = selectedBudgetState,
                     onApprovalOpened = { approvalId ->
@@ -5550,16 +5546,6 @@ fun CIRISApp(
                         currentScreen = Screen.Interact
                     },
                     deviceAttestationCallback = deviceAttestationCallback
-                )
-            }
-
-            Screen.Wallet -> {
-                WalletPage(
-                    apiClient = apiClient,
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Wallet] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
                 )
             }
 
@@ -7021,7 +7007,6 @@ internal sealed class Screen {
     object NetworkOps : Screen()   // Manage — CIRISEdge local op-view
     object NodeSelfStanding : Screen()   // CSD-045 — this node's own standing (tier S)
     object Storage : Screen()      // Manage — CIRISPersist graph/disk view
-    object Wallet : Screen()
     object Tickets : Screen()
     object Scheduler : Screen()
     object Tools : Screen()
@@ -7291,7 +7276,6 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.ChildSafety -> ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety
     Screen.Storage -> ai.ciris.mobile.shared.ui.nav.NavSurface.Storage
     Screen.Billing -> ai.ciris.mobile.shared.ui.nav.NavSurface.Billing
-    Screen.Wallet -> ai.ciris.mobile.shared.ui.nav.NavSurface.Wallet
     Screen.EnvironmentInfo -> ai.ciris.mobile.shared.ui.nav.NavSurface.EnvironmentGraph
     Screen.Constitutional -> ai.ciris.mobile.shared.ui.nav.NavSurface.Constitutional
     Screen.VizSettings -> ai.ciris.mobile.shared.ui.nav.NavSurface.ClientInterface
@@ -7371,7 +7355,6 @@ private fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Screen
     ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety -> Screen.ChildSafety
     ai.ciris.mobile.shared.ui.nav.NavSurface.Storage -> Screen.Storage
     ai.ciris.mobile.shared.ui.nav.NavSurface.Billing -> Screen.Billing
-    ai.ciris.mobile.shared.ui.nav.NavSurface.Wallet -> Screen.Wallet
     ai.ciris.mobile.shared.ui.nav.NavSurface.EnvironmentGraph -> Screen.EnvironmentInfo
     ai.ciris.mobile.shared.ui.nav.NavSurface.Constitutional -> Screen.Constitutional
     ai.ciris.mobile.shared.ui.nav.NavSurface.ClientInterface -> Screen.VizSettings

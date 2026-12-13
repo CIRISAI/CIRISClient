@@ -290,8 +290,6 @@ sealed class NavSurface(
     object ChildSafety : NavSurface("child-safety", "Child Safety", CIRISIcons.shield,
         labelKey = "nav.surface.child_safety")
 
-    object Wallet : NavSurface("wallet", "Wallet", CIRISIcons.keySecure,
-        labelKey = "nav.surface.wallet")
     object Billing : NavSurface(
         id = "billing", label = "Billing", icon = CIRISIcons.wallet,
         labelKey = "nav.surface.billing")

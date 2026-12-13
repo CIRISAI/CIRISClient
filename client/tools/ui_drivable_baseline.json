@@ -174,12 +174,6 @@
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt": [
     "input_users_search"
   ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WalletPage.kt": [
-    "btn_copy_address",
-    "input_recipient_address",
-    "input_transfer_amount",
-    "input_transfer_memo"
-  ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt": [
     "input_wisdom_guidance"
   ],

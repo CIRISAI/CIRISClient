@@ -13,7 +13,7 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**105 cards** — 9 envisioned · 18 sketched · 70 building · 8 testable. **13 reserved**, **4 retired**.
+**104 cards** — 9 envisioned · 18 sketched · 70 building · 7 testable. **13 reserved**, **5 retired**.
 
 ## Cards
 
@@ -29,7 +29,7 @@ CIRISConstitution's model.) **States** is the model's distinct states; a card ch
 in independent parts shows their sum. **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**30 of 105 cards are modelled**, with **802 cases, 235 covered**.
+**30 of 104 cards are modelled**, with **802 cases, 235 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -82,7 +82,6 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | — | — | — | — | — | none yet |
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, filed under a circle's rules) | `building` | — | — | — | — | — | none yet |
-| [CSD-057](CSD-057-wallet.md) | Wallet (real money, in a circle, bound to a family that does not exist) | `testable` | — | — | — | — | — | `testing/flows/csd-057-wallet.yaml` |
 | [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | yes | 12,852 (2 parts) | 31 | 0 | **12** | none yet |
 | [CSD-066](CSD-066-child-safety.md) | Child Safety (the protective posture, and the opt-in that must never be silent) | `building` | yes | 197,984 | 12 | 0 | **3** | `testing/flows/drafts/csd-066-child-safety.yaml` |
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | yes | 227,950 | 26 | 0 | **19** | none yet |
@@ -166,6 +165,7 @@ this directory yet.
 |---|---|---|---|
 | CSD-001 | Delegation (read-only preamble) | CSD-055 §6 | Folded into CSD-055 on 2026-09-27; the canonical CSD-001 is CIRISAgent's. |
 | CSD-034 | Network map | CSD-046 | Folded into CSD-046: the map called the same routes and drew the same peer set. A geo map is a new card with a new route. |
+| CSD-057 | Wallet | nothing (removed) | Removed by the owner, 2026-12-13: never fully enabled, no funds held. Not folded into another card: the screen, its send, the status-bar badge and the four `/v1/wallet/*` calls left the client together. |
 | CSD-082 | Setup, the with-AI pass | CSD-083 | Folded into CSD-083 on 2026-12-10: the first-run screens are one screen now, and whether Your agent is present is the `mode` context. |
 | CSD-148 | Setup, the privacy step | CSD-083 | Folded into CSD-083 on 2026-12-10: Private is one step of the wizard, its read is made when the wizard opens, and its tags are the wizard surface. |
 
