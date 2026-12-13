@@ -7,7 +7,7 @@
  "card": "CSD-147",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 1896059,
+ "distinct_states": 2056602,
  "context": [
   "mode"
  ],
@@ -27,7 +27,7 @@
     "adult",
     "minor"
    ],
-   "lives_while": null
+   "lives_while": "path = new"
   },
   "visibility": {
    "type": "enum",
@@ -71,6 +71,19 @@
     "no"
    ],
    "lives_while": "mode = agent"
+  },
+  "signin": {
+   "type": "enum",
+   "values": [
+    "none",
+    "provider",
+    "local"
+   ],
+   "lives_while": "has_link"
+  },
+  "password": {
+   "type": "text",
+   "lives_while": "path = existing and signin = local"
   },
   "started": {
    "type": "bool",
@@ -137,7 +150,7 @@
     "failed",
     "none"
    ],
-   "lives_while": null
+   "lives_while": "to_link"
   },
   "not_sent": {
    "type": "bool",
@@ -349,7 +362,8 @@
   "refused": "path = new and age = minor",
   "has_identity": "path = new and age != minor",
   "has_session": "not refused and not unclaimed_finish",
-  "has_link": "has_session and link_result != none",
+  "to_link": "signin = provider or (path = existing and signin = local and password != blank)",
+  "has_link": "has_session and to_link and link_result != none",
   "has_age": "path = new and age = adult and not unclaimed_finish",
   "has_visibility": "age in [unanswered, adult] and visibility = visible and not unclaimed_finish",
   "has_privacy": "not refused and not unclaimed_finish",

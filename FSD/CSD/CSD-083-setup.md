@@ -206,20 +206,22 @@ sign-in, which creates nothing. Under 18 neither is offered: `ownership_result` 
 
 ```yaml csd:inputs
 context: [mode]
-hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, visibility, traces, scored, hardware, want]}
+hands_off: {card: CSD-147, context: {mode: mode}, passes: [path, age, visibility, traces, scored, hardware, want, signin, password]}
 terminal: "step = review"
 terminal_why: "Next on the last step opens Review and apply, which is CSD-147's (the `hands_off` line above); nothing of this card is drawn there"
 local:
   step:      {type: enum, values: [you, secure, private, agent, review]}
   # A new CIRIS ID, or this device added to one ("Already use CIRIS on another device?", CSD-093's section in place of the form).
   path:      {type: enum, values: [new, existing]}
-  # How the owner signs in: nothing yet, a provider sign-in held on this device, or the local form.
-  signin:    {type: enum, values: [none, provider, local], lives_while: "path = new"}
+  # How the owner signs in: nothing yet, a provider sign-in held on this device, or the local form. Kept on the add-a-device path
+  # too, as the code keeps it (`chooseIdentityPath` changes the path and nothing else): Review and apply reads it, and the password,
+  # to know whether there is a sign-in to link (CSD-147 `to_link`, CIRISClient#444), and Your agent offers hosted AI on it.
+  signin:    {type: enum, values: [none, provider, local]}
   signin_error: {type: bool, lives_while: "step = you and signin = none"}
   name:      {type: text, lives_while: "path = new"}
   # The local form's fields; they go when the person turns to a provider sign-in (`SignInChoice.Local` is dropped).
   username:  {type: text, lives_while: "path = new and signin = local"}
-  password:  {type: text, lives_while: "path = new and signin = local"}
+  password:  {type: text, lives_while: "signin = local"}
   confirm:   {type: text, lives_while: "path = new and signin = local"}
   age:       {type: enum, values: [unanswered, adult, minor], lives_while: "path = new"}
   # Whether this person may become the owner here. `adult_required` is the app's own refusal of a person who answered Under 18
@@ -470,6 +472,11 @@ destinations check passes with no entry for any of them in `other_ends`.
 * Answers no later guard reads are kept only while their part is drawn (the Advanced choices, "Require
   sign-in every time", the assistant's answers before Your agent). Back to a step, the model draws
   them unanswered; the code draws them as they were. CSD-147 shows them all on Review.
+* The sign-in and the local form's password are kept on the add-a-device path, as the code keeps
+  them, because a later guard reads both: CSD-147 links a provider sign-in on either path, and sets a
+  typed password on the owner at a join (`to_link`, CIRISClient#444). The username and the
+  confirmation are let go there; back on the new-ID form the model draws those two blank where the
+  code draws them as they were.
 * The provider sign-in is this device's own control, so it is a write `via: local`: done is held,
   refused is cancelled, failed is the platform's error. The held browser sign-in (`hold_flow`) is
   the hand-off the app polls: done is held, refused is the node's reason, failed is no answer; the

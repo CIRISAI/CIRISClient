@@ -45,7 +45,8 @@ cards:
   CSD-147:
     # Acts the card models as Actions that the app performs BY ITSELF (the card: "the app does each item by itself, in
     # order. Not controls"). A run never presses one; it waits for what it does, and the person waits too.
-    auto: [run_identity, run_claim, run_join, run_session, skip_answers, run_age, run_visibility, run_privacy,
+    # `run_link` was missing here (CIRISClient#444), so a plan asked a person to press a button the app never draws.
+    auto: [run_identity, run_claim, run_join, run_session, skip_answers, run_link, run_age, run_visibility, run_privacy,
            run_scoring, run_traces, skip_traces, run_agent, run_anchor, drop_anchor, auto_open]
     # Members answered by the agent's port, not the node's; the case proxy in front of the node cannot arm them.
     agent_host: [complete, setup_seen, completion, deferrals_seen, anchor]
@@ -59,6 +60,7 @@ cards:
       retry_claim: row_setup_apply__act.claim
       retry_join: row_setup_apply__act.join
       retry_session: row_setup_apply__act.owner_session
+      retry_link: row_setup_apply__act.sign_in_link
       retry_age: row_setup_apply__act.age
       retry_visibility: row_setup_apply__act.visibility
       retry_privacy: row_setup_apply__act.privacy
