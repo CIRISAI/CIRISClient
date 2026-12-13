@@ -15986,7 +15986,7 @@ class CIRISApiClient internal constructor(
      * This operation:
      * - Deletes databases, logs, and cached data
      * - Deletes .env configuration (triggers setup wizard)
-     * - PRESERVES the signing key (wallet access maintained)
+     * - PRESERVES the signing key
      *
      * Requires ADMIN role.
      *
@@ -16062,11 +16062,11 @@ class CIRISApiClient internal constructor(
      * WARNING: THIS ACTION IS IRREVERSIBLE!
      *
      * This operation:
-     * - DESTROYS the signing key (wallet access PERMANENTLY LOST)
+     * - DESTROYS the signing key
      * - Deletes ALL data (databases, logs, cache)
      * - Deletes .env configuration
      *
-     * Any funds in the wallet will be LOST FOREVER.
+     * Anything that only this key can open is gone with it.
      *
      * Requires ADMIN role.
      *
@@ -16075,7 +16075,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun wipeSigningKey(reason: String = "User requested complete identity wipe"): WipeSigningKeyResult {
         val method = "wipeSigningKey"
-        logWarn(method, "DANGER: Requesting signing key wipe - wallet access will be DESTROYED")
+        logWarn(method, "DANGER: Requesting signing key wipe - the key will be DESTROYED")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -18748,7 +18748,8 @@ data class ResetAccountApiData(
 )
 
 /**
- * Result of wipe signing key operation (DANGER: destroys wallet access).
+ * Result of wipe signing key operation (DANGER: destroys the signing key).
+ * [walletAccessDestroyed] mirrors the server's `wallet_access_destroyed`; it goes when that does.
  */
 data class WipeSigningKeyResult(
     val success: Boolean,

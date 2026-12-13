@@ -337,7 +337,7 @@ actual class EnvFileUpdater {
 
     /**
      * Clear only the data directory, preserving the signing key.
-     * Use this for a "soft reset" that keeps wallet access intact.
+     * Use this for a "soft reset" that keeps the signing key.
      */
     actual suspend fun clearDataOnly(): Result<Boolean> {
         val home = cirisHome ?: run {
@@ -374,7 +374,7 @@ actual class EnvFileUpdater {
                 println("[$TAG] Data directory does not exist")
             }
 
-            println("[$TAG] Data cleared - signing key preserved for wallet access")
+            println("[$TAG] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
             println("[$TAG] Error clearing data: ${e.message}")

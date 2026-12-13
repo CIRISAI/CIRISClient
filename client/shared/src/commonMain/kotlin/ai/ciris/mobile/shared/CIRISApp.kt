@@ -38,9 +38,6 @@ import ai.ciris.mobile.shared.platform.getOAuthProviderId
 import ai.ciris.mobile.shared.platform.platformLog
 import ai.ciris.mobile.shared.models.NodeOwnership
 import ai.ciris.mobile.shared.models.nodeOwnershipFrom
-import ai.ciris.mobile.shared.localization.CurrencyHelper
-import ai.ciris.mobile.shared.localization.CurrencyManager
-import ai.ciris.mobile.shared.localization.LocalCurrency
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
@@ -407,19 +404,10 @@ fun CIRISApp(
         }
     }
 
-    // Initialize currency manager (the display-currency preference in Settings)
-    val currencyManager = remember {
-        CurrencyManager(coroutineScope, secureStorage).also {
-            CurrencyHelper.setManager(it)
-        }
-    }
-
-    // Initialize localization and currency on startup
+    // Initialize localization on startup
     LaunchedEffect(Unit) {
         PlatformLogger.i(TAG, "Initializing localization...")
         localizationManager.initialize()
-        PlatformLogger.i(TAG, "Initializing currency...")
-        currencyManager.initialize()
     }
 
     // Track the current auth token - will be updated after login/setup
@@ -2382,10 +2370,9 @@ fun CIRISApp(
     // ColorTheme) — see ui/theme/CirisTheme.kt.
     val ground = if (isDarkMode) Ground.INSTRUMENT else Ground.PAPER
 
-    // Provide localization and currency to entire Compose tree
+    // Provide localization to entire Compose tree
     CompositionLocalProvider(
-        LocalLocalization provides localizationManager,
-        LocalCurrency provides currencyManager
+        LocalLocalization provides localizationManager
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────

@@ -42,7 +42,7 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
  *     (CIRISAgent#1212).
  *  3. Erase an agent's traces on this node, and check a deletion receipt
  *     (`DataErasureSections.kt`).
- *  4. Reset the account (key preserved) and wipe the signing key (wallet lost).
+ *  4. Reset the account (key preserved) and wipe the signing key.
  *
  * Every irreversible act here is behind a three-fact confirm (who, what
  * changes, who authorises) — and the third fact is honest about who signs:
@@ -102,7 +102,7 @@ fun DataManagementScreen(
         }
     }
 
-    // Handle wipe signing key success - trigger app restart (wallet access destroyed)
+    // Handle wipe signing key success - trigger app restart (the key is gone)
     LaunchedEffect(wipeSigningKeySuccess) {
         if (wipeSigningKeySuccess) {
             viewModel.clearWipeSigningKeySuccess()
@@ -323,7 +323,7 @@ fun DataManagementScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // Section 2: Reset Account (preserves signing key for wallet access)
+                // Section 2: Reset Account (preserves the signing key)
                 Text(
                     text = localizedString("mobile.data_reset_title"),
                     style = MaterialTheme.typography.titleMedium,
@@ -340,7 +340,7 @@ fun DataManagementScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // Section 3: DANGER - Wipe Signing Key (destroys wallet access)
+                // Section 3: DANGER - Wipe Signing Key
                 Text(
                     text = localizedString("mobile.data_wipe_key_title"),
                     style = MaterialTheme.typography.titleMedium,
@@ -895,7 +895,6 @@ private fun ResetAccountCard(
 
 /**
  * Card for DANGER zone - wiping the agent signing key.
- * WARNING: This destroys wallet access permanently!
  */
 @Composable
 private fun WipeSigningKeyCard(
@@ -924,13 +923,6 @@ private fun WipeSigningKeyCard(
                 text = localizedString("mobile.data_wipe_key_desc"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-            )
-
-            Text(
-                text = localizedString("mobile.data_wipe_key_warning_short"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
             )
 
             Text(

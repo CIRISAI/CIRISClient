@@ -111,8 +111,7 @@ expect class EnvFileUpdater {
      * Clear the agent signing key for a complete setup reset.
      * This is necessary when re-running the setup wizard to get a fresh Portal key.
      *
-     * WARNING: This will destroy wallet access! The signing key is used to derive
-     * the wallet address. Without the key, any funds in the wallet are LOST FOREVER.
+     * WARNING: irreversible. Anything that only this key can open is gone with it.
      *
      * Deletes:
      * - The encrypted key file (agent_signing.ed25519.enc)
@@ -125,7 +124,7 @@ expect class EnvFileUpdater {
 
     /**
      * Clear only the data directory, preserving the signing key.
-     * Use this for a "soft reset" that keeps wallet access intact.
+     * Use this for a "soft reset" that keeps the signing key.
      *
      * Deletes:
      * - The data directory (databases, audit logs, memory graphs, etc.)

@@ -2648,7 +2648,6 @@ mobile.data_wipe_key_fact_who	client	client	literal	-	-	-	fact
 mobile.data_wipe_key_funds_lost	client	client	literal	-	-	-	-
 mobile.data_wipe_key_title	client	client	literal	-	-	-	-
 mobile.data_wipe_key_warning	client	client	literal	-	-	-	-
-mobile.data_wipe_key_warning_short	client	client	literal	-	-	-	-
 mobile.data_wiping	client	client	literal	-	-	-	-
 mobile.data_your_rights	client	client	literal	-	-	-	-
 mobile.data_your_rights_desc	client	client	dynamic	-	-	-	-
@@ -4184,13 +4183,10 @@ mobile.settings_color_palette	client	client	literal	-	-	-	-
 mobile.settings_color_palette_desc	client	client	literal	-	-	-	-
 mobile.settings_configured	client	client	dynamic	-	320	differs:5	-
 mobile.settings_copy_logs	client	client	literal	-	-	-	-
-mobile.settings_currency_disclaimer	client	client	literal	-	-	-	-
 mobile.settings_data_management	client	client	literal	-	289	differs:3	-
 mobile.settings_data_management_desc	client	client	literal	-	-	-	-
 mobile.settings_data_management_goto	client	client	literal	-	-	-	-
 mobile.settings_debug	client	client	literal	-	-	-	-
-mobile.settings_display_currency	client	client	literal	-	-	-	-
-mobile.settings_display_currency_desc	client	client	literal	-	-	-	-
 mobile.settings_ephemeral_key	client	client	literal	-	-	-	-
 mobile.settings_expires	client	client	literal	-	12	differs:12	-
 mobile.settings_failed	client	client	literal	-	277	differs:12	-
