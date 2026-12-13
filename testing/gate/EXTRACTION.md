@@ -169,6 +169,11 @@ any copy of the engine in this tree (a `ciris_harness` directory, or a file name
 shims), the engine imported from this tree, and a pin that disagrees with the caller's tag or the installed version.
 Its plants: a shim with a `def`, a shim that does not bind itself, a vendored package and a stray module, and five
 pin disagreements.
+One file shares an engine module's name and is not the engine: `packaging/cards_bundle.py` builds the release's
+cards bundle, and CIRISHarness 0.6.0 named the module that fetches it `cards_bundle`. The test exempts it by its
+exact path (`NAMESAKES`), and fails the exemption when the file is gone, when the engine has no module of that name,
+or when the file defines half or more of the engine module's functions and classes. Its plants: the engine's own
+`cards_bundle.py` at that path, the same name at another path, a missing file and a name that is no module's.
 
 The move's only edit inside the modules was the package name (`from testing.gate import card_plan` became
 `from ciris_harness import card_plan`). The package's own tests are in CIRISHarness's `tests/` and need nothing of
