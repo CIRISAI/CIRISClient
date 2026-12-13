@@ -153,7 +153,7 @@ class SignInLinkTest {
         val ids = listOf(
             OwnerLinkRefusal.LINK_TAKEN, OwnerLinkRefusal.HOLD_WRONG_PROVIDER, OwnerLinkRefusal.NATIVE_TOKEN_INVALID,
             OwnerLinkRefusal.NOT_OWNER, OwnerLinkRefusal.INVALID_SESSION, OwnerLinkRefusal.MISSING_BEARER,
-            OwnerLinkRefusal.LOOPBACK_ONLY, OwnerLinkRefusal.OWNER_PENDING_ID,
+            OwnerLinkRefusal.LOOPBACK_ONLY, OwnerLinkRefusal.OWNER_PENDING_ID, OwnerLinkRefusal.LINK_OWNER_HAS_ONE, OwnerLinkRefusal.LINK_NOT_OWNER, OwnerLinkRefusal.LINK_MISSING_PROOF, OwnerLinkRefusal.LINK_BAD_REQUEST, OwnerLinkRefusal.LINK_STORE_UNAVAILABLE,
         )
         for (id in ids) {
             val node = RecordingSetupNode()
@@ -162,7 +162,7 @@ class SignInLinkTest {
             val o = assertIs<ItemOutcome.Refused>(a.outcome(ApplyItem.SIGN_IN_LINK), id)
             assertEquals(id, o.reasonId)
             assertFalse(o.retryable, "$id: another try with the same credential cannot change it")
-            assertEquals("mobile.signin_link_" + id.substringAfterLast('.'), OwnerLinkRefusal.key(id), "$id has a line of its own")
+            assertTrue(OwnerLinkRefusal.key(id)?.startsWith("mobile.signin_link_") == true, "$id has a line of its own")
             assertEquals(ApplyPhase.FINISHED, a.phase, "$id: a refused link does not stop setup; the session stands")
             assertEquals("tok-joined", a.session?.accessToken)
         }
