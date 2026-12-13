@@ -377,7 +377,8 @@
       "hold_expired": "Proses masuk ini menunggu terlalu lama dan sudah kedaluwarsa. Masuk lagi.",
       "hold_unknown": "Proses masuk ini tidak disimpan di sini: sudah digunakan, atau node dimulai ulang. Masuk lagi.",
       "hold_wrong_provider": "Proses masuk ini dilakukan dengan penyedia yang berbeda dari penyedia tempat ia diajukan.",
-      "intent_invalid": "Tautan masuk itu tidak valid. Masuk lagi."
+      "intent_invalid": "Tautan masuk itu tidak valid. Masuk lagi.",
+      "owner_pending": "Node ini belum memiliki pemilik. Selesaikan penyiapannya di perangkat tempat node ini berjalan, lalu masuk."
     },
     "oauth_link": {
       "already_has_identity": "Akun tersebut sudah memiliki identitas masuk yang tertaut. Hapus dulu jika Anda ingin menggantinya.",
@@ -4962,7 +4963,23 @@
     "chat_not_sent": "Tidak dikirim",
     "community_applied_create": "Ruangan telah dibuat.",
     "community_row_secondary_one": "1 anggota · peran Anda: {role}",
-    "chat_subtitle_members_one": "1 anggota · lingkup komunitas"
+    "chat_subtitle_members_one": "1 anggota · lingkup komunitas",
+    "setup_apply_link": "Jadikan proses masuk Anda sampai kepada Anda sebagai pemilik",
+    "setup_apply_owner_password": "Atur kata sandi Anda sebagai pemilik perangkat ini",
+    "signin_link_refused": "Node ini tidak menautkan proses masuk Anda kepada Anda sebagai pemilik.",
+    "signin_link_link_taken": "Proses masuk ini tidak dapat ditambahkan ke CIRIS ID Anda: ini sudah ditautkan ke sebuah akun.",
+    "signin_link_hold_expired": "Proses masuk Anda kedaluwarsa sebelum dapat ditautkan kepada Anda, sehingga masuk dengannya nanti mungkin tidak akan sampai kepada Anda sebagai pemilik.",
+    "signin_link_hold_unknown": "Proses masuk Anda sudah digunakan, atau node telah dimulai ulang, sehingga tidak dapat ditautkan kepada Anda. Masuk dengannya nanti mungkin tidak akan sampai kepada Anda sebagai pemilik.",
+    "signin_link_hold_wrong_provider": "Proses masuk itu dilakukan dengan penyedia yang berbeda, sehingga tidak ditautkan.",
+    "signin_link_native_token_invalid": "Penyedia tidak dapat mengonfirmasi proses masuk Anda, sehingga tidak ditautkan. Masuklah lagi untuk mendapatkan yang baru.",
+    "signin_link_owner_pending": "Node ini belum memiliki pemilik, sehingga proses masuk Anda tidak dapat ditautkan. Proses masuk akan ditautkan saat node mendapatkan pemiliknya.",
+    "signin_link_not_owner": "Perangkat ini tidak masuk sebagai pemilik, sehingga proses masuk tidak dapat ditautkan.",
+    "signin_link_invalid_session": "Sesi pemilik berakhir sebelum proses masuk dapat ditautkan. Masuklah sebagai pemilik dan coba lagi.",
+    "signin_link_missing_bearer": "Perangkat ini tidak masuk sebagai pemilik, sehingga proses masuk tidak dapat ditautkan.",
+    "signin_link_loopback_only": "Proses masuk hanya dapat ditautkan di komputer atau ponsel tempat node berjalan, bukan melalui jaringan.",
+    "signin_link_too_short": "Kata sandi itu terlalu pendek. Gunakan setidaknya 8 karakter.",
+    "signin_link_username_taken": "Nama pengguna itu sudah digunakan di node ini. Pilih yang lain.",
+    "signin_not_linked_to_owner": "Proses masuk itu tidak tertaut dengan pemilik perangkat ini, sehingga Anda tetap keluar alih-alih masuk sebagai orang lain. Masuklah dengan cara yang sama seperti saat Anda menyiapkan perangkat ini."
   },
   "moderation": {
     "ladder": {

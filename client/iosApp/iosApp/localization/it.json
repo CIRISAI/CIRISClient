@@ -377,7 +377,8 @@
       "hold_expired": "Questo accesso ha atteso troppo a lungo ed è scaduto. Accedi di nuovo.",
       "hold_unknown": "Questo accesso non è conservato qui: è già stato usato, oppure il nodo si è riavviato. Accedi di nuovo.",
       "hold_wrong_provider": "Questo accesso è stato fatto con un provider diverso da quello a cui è stato presentato.",
-      "intent_invalid": "Quel link di accesso non era valido. Accedi di nuovo."
+      "intent_invalid": "Quel link di accesso non era valido. Accedi di nuovo.",
+      "owner_pending": "Questo nodo non ha ancora un proprietario. Completa la configurazione sul dispositivo su cui è in esecuzione il nodo, quindi accedi."
     },
     "oauth_link": {
       "already_has_identity": "Quell'account ha già un'identità di accesso collegata. Rimuovila prima, se intendi sostituirla.",
@@ -4962,7 +4963,24 @@
     "chat_not_sent": "Non inviato",
     "community_applied_create": "La stanza è stata creata.",
     "community_row_secondary_one": "1 membro · il tuo ruolo: {role}",
-    "chat_subtitle_members_one": "1 membro · ambito community"
+    "chat_subtitle_members_one": "1 membro · ambito community",
+    "setup_apply_link": "Fai in modo che il tuo accesso ti raggiunga come proprietario",
+    "setup_apply_owner_password": "Imposta la tua password come proprietario di questo dispositivo",
+    "signin_link_refused": "Il nodo non ha collegato il tuo accesso a te come proprietario.",
+    "signin_link_link_taken": "Questo accesso non può essere aggiunto al tuo CIRIS ID: è già collegato a un account.",
+    "signin_link_hold_expired": "Il tuo accesso è scaduto prima di poter essere collegato a te, quindi accedere con esso in seguito potrebbe non raggiungerti come proprietario.",
+    "signin_link_hold_unknown": "Il tuo accesso è già stato utilizzato, oppure il nodo è stato riavviato, quindi non è stato possibile collegarlo a te. Accedere con esso in seguito potrebbe non raggiungerti come proprietario.",
+    "signin_link_hold_wrong_provider": "Quell'accesso è stato effettuato con un provider diverso, quindi non è stato collegato.",
+    "signin_link_native_token_invalid": "Il provider non ha potuto confermare il tuo accesso, quindi non è stato collegato. Accedi di nuovo per ottenerne uno nuovo.",
+    "signin_link_owner_pending": "Questo nodo non ha ancora un proprietario, quindi il tuo accesso non ha potuto essere collegato. Viene collegato quando il nodo ottiene il proprio proprietario.",
+    "signin_link_not_owner": "Questo dispositivo non ha eseguito l'accesso come proprietario, quindi non è stato possibile collegare l'accesso.",
+    "signin_link_invalid_session": "La sessione del proprietario è terminata prima che l'accesso potesse essere collegato. Accedi come proprietario e riprova.",
+    "signin_link_missing_bearer": "Questo dispositivo non aveva eseguito l'accesso come proprietario, quindi non è stato possibile collegare l'accesso.",
+    "signin_link_loopback_only": "Gli accessi possono essere collegati solo sul computer o sul telefono su cui è in esecuzione il nodo, non tramite la rete.",
+    "signin_link_too_short": "Quella password è troppo corta. Usa almeno 8 caratteri.",
+    "signin_link_username_taken": "Quel nome utente è già in uso su questo nodo. Scegline un altro.",
+    "signin_not_linked_to_owner": "Quell'accesso non è collegato al proprietario di questo dispositivo, quindi rimani disconnesso invece di essere connesso come qualcun altro. Accedi nello stesso modo in cui lo hai fatto quando hai configurato questo dispositivo.",
+    "signin_held_until_owner": "Il tuo accesso viene conservato per ora. Questo nodo non ha ancora un proprietario: completa la configurazione e l'accesso diventerà quello del proprietario."
   },
   "moderation": {
     "ladder": {

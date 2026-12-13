@@ -377,7 +377,8 @@
       "hold_expired": "Kuingia huku kulisubiri kwa muda mrefu mno na muda wake umeisha. Ingia tena.",
       "hold_unknown": "Kuingia huku hakushikiliwi hapa: kumeshatumika, au nodi ilianzishwa upya. Ingia tena.",
       "hold_wrong_provider": "Kuingia huku kulifanywa kwa mtoa huduma tofauti na yule kulikowasilishwa kwake.",
-      "intent_invalid": "Kiungo hicho cha kuingia hakikuwa halali. Ingia tena."
+      "intent_invalid": "Kiungo hicho cha kuingia hakikuwa halali. Ingia tena.",
+      "owner_pending": "Nodi hii haina mmiliki bado. Maliza kuisanidi kwenye kifaa ambacho nodi inafanya kazi, kisha ingia."
     },
     "oauth_link": {
       "already_has_identity": "Akaunti hiyo tayari ina utambulisho wa kuingia uliounganishwa. Iondoe kwanza ikiwa unakusudia kuibadilisha.",
@@ -4962,7 +4963,24 @@
     "chat_not_sent": "Haijatumwa",
     "community_applied_create": "Chumba kimeundwa.",
     "community_row_secondary_one": "Mwanachama 1 · jukumu lako: {role}",
-    "chat_subtitle_members_one": "Mwanachama 1 · wigo wa jumuiya"
+    "chat_subtitle_members_one": "Mwanachama 1 · wigo wa jumuiya",
+    "setup_apply_link": "Fanya kuingia kwako kukufikie kama mmiliki",
+    "setup_apply_owner_password": "Weka nenosiri lako kama mmiliki wa kifaa hiki",
+    "signin_link_refused": "Nodi haikuunganisha kuingia kwako nawe kama mmiliki.",
+    "signin_link_link_taken": "Kuingia huku hakuwezi kuongezwa kwenye CIRIS ID yako: tayari kumeunganishwa na akaunti.",
+    "signin_link_hold_expired": "Kuingia kwako kumeisha muda wake kabla hakijaweza kuunganishwa nawe, kwa hivyo kuingia kwa kutumia hicho baadaye huenda kusikufikie wewe kama mmiliki.",
+    "signin_link_hold_unknown": "Kuingia kwako kulikwishatumika, au nodi iliwashwa upya, kwa hivyo hakikuweza kuunganishwa nawe. Kuingia kwa kutumia hicho baadaye huenda kusikufikie wewe kama mmiliki.",
+    "signin_link_hold_wrong_provider": "Kuingia huko kulifanywa kwa kutumia mtoa huduma tofauti, kwa hivyo hakukuunganishwa.",
+    "signin_link_native_token_invalid": "Mtoa huduma hakuweza kuthibitisha kuingia kwako, kwa hivyo hakukuunganishwa. Ingia tena ili kupata mpya.",
+    "signin_link_owner_pending": "Nodi hii haina mmiliki bado, kwa hivyo kuingia kwako hakukuweza kuunganishwa. Kuingia kwako kutaunganishwa pale nodi itakapopata mmiliki wake.",
+    "signin_link_not_owner": "Kifaa hiki hakijaingia kama mmiliki, kwa hivyo kuingia hakukuweza kuunganishwa.",
+    "signin_link_invalid_session": "Kikao cha mmiliki kiliisha kabla kuingia hakujaweza kuunganishwa. Ingia kama mmiliki na ujaribu tena.",
+    "signin_link_missing_bearer": "Kifaa hiki hakikuwa kimeingia kama mmiliki, kwa hivyo kuingia hakukuweza kuunganishwa.",
+    "signin_link_loopback_only": "Kuingia kunaweza kuunganishwa tu kwenye kompyuta au simu ambayo nodi inafanya kazi, si kupitia mtandao.",
+    "signin_link_too_short": "Nenosiri hilo ni fupi mno. Tumia angalau herufi 8.",
+    "signin_link_username_taken": "Jina hilo la mtumiaji tayari linatumika kwenye nodi hii. Chagua jingine.",
+    "signin_not_linked_to_owner": "Kuingia huko hakujaunganishwa na mmiliki wa kifaa hiki, kwa hivyo unabaki umetoka badala ya kuingia kama mtu mwingine. Ingia kwa njia uliyotumia ulipokisanidi kifaa hiki.",
+    "signin_held_until_owner": "Kuingia kwako kunahifadhiwa kwa sasa. Nodi hii haina mmiliki bado: maliza kuisanidi, na kuingia huko kutakuwa kwa mmiliki."
   },
   "moderation": {
     "ladder": {
