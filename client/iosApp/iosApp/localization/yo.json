@@ -436,13 +436,16 @@
     "owner_password": {
       "bad_request": "A kò lè ka ìbéèrè náà.",
       "not_owner": "Olóhun nìkan ni ó lè ṣètò ọ̀rọ̀-ìgbaniwọlé olóhun.",
-      "username_taken": "Orúkọ ìwọlé yẹn jẹ́ ti àkàǹtì mìíràn níhìn-ín."
+      "username_taken": "Orúkọ ìwọlé yẹn jẹ́ ti àkàǹtì mìíràn níhìn-ín.",
+      "too_short": "Ọ̀rọ̀ ìgbaniwọlé náà nílò ó kéré tán àmì-ọ̀rọ̀ mẹ́jọ (8)."
     },
     "remember": {
       "bad_request": "A kò lè ka ìbéèrè náà.",
       "session_invalid": "ìjókòó tí kò tọ́ tàbí tí ó ti pé àsìkò",
       "store_unavailable": "Node yìí kò lè pa ìwọlé mọ́ ní báyìí (ibi-ìpamọ́ ìjókòó rẹ̀ tí a dí kò ṣí sílẹ̀).",
-      "unknown": "A kò pa ẹ̀rọ yìí mọ́ ní ìwọlé mọ́. Wọlé lẹ́ẹ̀kan sí i."
+      "unknown": "A kò pa ẹ̀rọ yìí mọ́ ní ìwọlé mọ́. Wọlé lẹ́ẹ̀kan sí i.",
+      "delegated": "Sáà tí a fi ẹ̀tọ́ fún kò lè dúró ní wíwọlé.",
+      "account_inactive": "Àkàǹtì tí ẹ̀rọ yìí wọlé sí ti lọ tàbí a ti pa á."
     }
   },
   "common_back": "Padà Sẹ́yìn",
