@@ -21,6 +21,8 @@ internal fun applyLabel(item: ApplyItem, s: SetupUiState): String = localizedStr
         ApplyItem.JOIN -> "mobile.setup_apply_join"
         ApplyItem.CLAIM -> "mobile.setup_apply_claim"
         ApplyItem.OWNER_SESSION -> "mobile.setup_apply_session"
+        ApplyItem.SIGN_IN_LINK ->
+            if (s.changes.signIn is ai.ciris.mobile.shared.viewmodels.SignInChoice.Local) "mobile.setup_apply_owner_password" else "mobile.setup_apply_link"
         ApplyItem.AGE -> "mobile.setup_apply_age"
         ApplyItem.VISIBILITY -> "mobile.setup_apply_visibility"
         ApplyItem.PRIVACY -> "mobile.setup_apply_privacy"
@@ -39,8 +41,19 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
     is ItemOutcome.Done -> ApplyStatus.Done
     is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_no_agent"))
     is ItemOutcome.NotServed -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_not_served"))
-    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
+    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
     is ItemOutcome.Failed -> ApplyStatus.Failed(agentReason(item, s) ?: failedReason(o.reasonId))
+}
+
+/**
+ * The link's refusal in its own words (CIRISClient#436): never the node's `auth.*` entry for the same id, which is
+ * written for another surface (`auth.owner_gate.not_owner` there is about contacts and chat).
+ */
+@Composable
+private fun linkReason(item: ApplyItem, id: String?): String? {
+    if (item != ApplyItem.SIGN_IN_LINK) return null
+    val key = ai.ciris.mobile.shared.auth.OwnerLinkRefusal.key(id) ?: return localizedString("mobile.signin_link_refused")
+    return localizedString(key)
 }
 
 /** The agent's own outcome, said plainly, when the item is its setup. */

@@ -6,6 +6,11 @@ import ai.ciris.mobile.shared.api.CaptureWrite
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.SetupOptionsApi
 import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
+import ai.ciris.mobile.shared.auth.AuthRouteGate
+import ai.ciris.mobile.shared.auth.OwnerLinkAnswer
+import ai.ciris.mobile.shared.auth.OwnerSigninRoute
+import ai.ciris.mobile.shared.auth.authRouteGate
+import ai.ciris.mobile.shared.auth.OwnerLinkRefusal
 import ai.ciris.mobile.shared.models.NodeOwnershipProbe
 import ai.ciris.mobile.shared.models.OwnedNodeClaim
 import ai.ciris.mobile.shared.models.SetupOptions
@@ -35,6 +40,13 @@ enum class ApplyItem {
     CLAIM,
     /** The owner's session: from the claim, else the password, else the held provider token. */
     OWNER_SESSION,
+    /**
+     * The sign-in chosen at setup, made to reach the owner (CIRISClient#436, CIRISServer#992): a provider's
+     * `POST /v1/auth/oauth/link` (the held web sign-in, else the native ID token), or on the add-a-device path a
+     * local account's `POST /v1/auth/owner/password`. Listed only when there is one to present ([signInToLink]);
+     * leaves the list when the node does not serve it (an older node: today's behaviour, no line).
+     */
+    SIGN_IN_LINK,
     /** `POST /v1/self/age`. */
     AGE,
     /** `POST /v1/federation/announce`. Only when the person chose to be visible. */
@@ -162,6 +174,8 @@ data class ApplyState(
     val session: OwnerSession? = null,
     /** "Require sign-in every time", as it stands after the platform's rule, for the app to keep. */
     val requireSignInEveryTime: Boolean = false,
+    /** The held web sign-in was presented once already (redeemed, or refused): it is one use, so the link presents the ID token. */
+    val holdSpent: Boolean = false,
 ) {
     fun outcome(item: ApplyItem): ItemOutcome = outcomes[item] ?: ItemOutcome.Waiting
 
@@ -177,6 +191,7 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     if (changes.refusedAsMinor) return@buildList
     if (joining) add(ApplyItem.JOIN) else { add(ApplyItem.IDENTITY); add(ApplyItem.CLAIM) }
     add(ApplyItem.OWNER_SESSION)
+    if (signInToLink(changes) != null) add(ApplyItem.SIGN_IN_LINK)
     if (!joining && changes.age == AgeAnswer.ADULT) add(ApplyItem.AGE)
     if (changes.visibility == Visibility.VISIBLE) add(ApplyItem.VISIBILITY)
     if (changes.privacyBody(privacyOptions, adult = !joining && changes.age == AgeAnswer.ADULT) != null ||
@@ -185,6 +200,18 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     if (changes.traces.scored) add(ApplyItem.SCORING)
     if (changes.traces.share == true) add(ApplyItem.TRACES)
     if (build.hasAgent) { add(ApplyItem.AGENT_SETUP); add(ApplyItem.ANCHOR) }
+}
+
+/**
+ * The sign-in [ApplyItem.SIGN_IN_LINK] makes reach the owner, or null when there is none to present: a provider
+ * sign-in that holds a hold or an ID token (both paths: the claim stamps the pair only when it knows the
+ * subject, and a join stamps nothing), or a local account on the add-a-device path (a new ID's claim already
+ * carries the password).
+ */
+fun signInToLink(changes: SetupChanges): SignInChoice? = when (val c = changes.signIn) {
+    is SignInChoice.Provider -> c.takeIf { it.hold != null || !it.idToken.isNullOrBlank() }
+    is SignInChoice.Local -> c.takeIf { changes.path == IdentityPath.EXISTING && it.password.isNotBlank() }
+    else -> null
 }
 
 /** What the runner needs from its host: the change set, the reads already made, and the add-a-device flow. */
@@ -325,7 +352,7 @@ class SetupApplyRunner(
             ApplyItem.CLAIM ->
                 if (!present(ApplyItem.IDENTITY) || s.outcome(ApplyItem.IDENTITY) is ItemOutcome.Done) Gate.RUN else Gate.BLOCKED
             ApplyItem.OWNER_SESSION -> if (spineDone) Gate.RUN else Gate.BLOCKED
-            ApplyItem.AGE, ApplyItem.VISIBILITY, ApplyItem.PRIVACY, ApplyItem.SCORING, ApplyItem.TRACES -> when {
+            ApplyItem.SIGN_IN_LINK, ApplyItem.AGE, ApplyItem.VISIBILITY, ApplyItem.PRIVACY, ApplyItem.SCORING, ApplyItem.TRACES -> when {
                 !spineDone -> Gate.BLOCKED
                 !s.outcome(ApplyItem.OWNER_SESSION).terminal -> Gate.BLOCKED
                 !sessionDone -> Gate.NO_SESSION
@@ -381,6 +408,7 @@ class SetupApplyRunner(
                 ApplyItem.IDENTITY -> runIdentity()
                 ApplyItem.CLAIM -> runClaim()
                 ApplyItem.OWNER_SESSION -> runOwnerSession()
+                ApplyItem.SIGN_IN_LINK -> runLink()
                 ApplyItem.AGE -> runAge()
                 ApplyItem.VISIBILITY -> runVisibility()
                 ApplyItem.PRIVACY -> runPrivacy()
@@ -609,6 +637,8 @@ class SetupApplyRunner(
      */
     private suspend fun redeemHold(p: SignInChoice.Provider, hold: HeldSignIn, claimSession: OwnerSession?) {
         val role = host.apply().role
+        // One use, whatever comes back: the link after this presents the ID token instead.
+        host.updateApply { it.copy(holdSpent = true) }
         try {
             val token = node.redeemHold(p.provider, hold.value)
             PlatformLogger.i(TAG, "[ORDER] held sign-in redeemed (provider=${p.provider})")
@@ -633,6 +663,63 @@ class SetupApplyRunner(
         host.updateApply { it.copy(session = session) }
         PlatformLogger.i(TAG, "[ORDER] owner_login ok (session now=owner via ${session.source})")
         set(ApplyItem.OWNER_SESSION, ItemOutcome.Done(session.source.name.lowercase()))
+    }
+
+    // ── The sign-in, linked to the owner (CIRISClient#436) ───────────────────────────────────────────
+
+    private fun dropItem(item: ApplyItem, why: String) {
+        PlatformLogger.i(TAG, "[ORDER] $item leaves the list: $why")
+        host.updateApply { s -> s.copy(items = s.items - item, outcomes = s.outcomes - item) }
+    }
+
+    /**
+     * Right after the owner session: the provider sign-in is linked (the hold while it lives, at the join; else the
+     * ID token, also when the node says the hold lapsed or was used), or the local account's password is set.
+     * Every refusal is kept by its id and is final for what was presented; no answer may be tried again; an older
+     * node (404) takes the line away, so the person sees what they saw before this route existed.
+     */
+    private suspend fun runLink() {
+        val s = host.apply()
+        val session = s.session?.accessToken ?: return set(ApplyItem.SIGN_IN_LINK, NOT_SENT)
+        // The capability gate: `signin-state` `owner_signin` (CIRISServer#992). An older node has no such key, and
+        // a node that says false does not serve this caller: the line goes and setup ends as it did before.
+        val route = if (host.changes.signIn is SignInChoice.Local) OwnerSigninRoute.OWNER_PASSWORD else OwnerSigninRoute.LINK
+        val state = try { node.signinState() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (authRouteGate(state, route) == AuthRouteGate.NOT_OFFERED) {
+            return dropItem(ApplyItem.SIGN_IN_LINK, "not offered (signin-state owner_signin: ${state?.ownerSignin})")
+        }
+        val answer: OwnerLinkAnswer = try {
+            when (val c = signInToLink(host.changes)) {
+                is SignInChoice.Provider -> {
+                    val hold = c.hold?.value?.takeIf { !s.holdSpent }
+                    val idToken = c.idToken?.takeIf { it.isNotBlank() }
+                    if (hold == null && idToken == null) return dropItem(ApplyItem.SIGN_IN_LINK, "nothing left to present (the hold was used)")
+                    if (hold != null) host.updateApply { it.copy(holdSpent = true) }
+                    val first = node.linkSignIn(session, c.provider, hold, if (hold == null) idToken else null)
+                    val gone = first is OwnerLinkAnswer.Refused && first.reasonId in HOLD_GONE
+                    if (hold != null && gone && idToken != null) {
+                        PlatformLogger.i(TAG, "[ORDER] sign-in link: the hold is gone; presenting the ID token")
+                        node.linkSignIn(session, c.provider, null, idToken)
+                    } else first
+                }
+                is SignInChoice.Local -> node.setOwnerPassword(session, c.password, c.username.trim().ifBlank { null })
+                else -> return dropItem(ApplyItem.SIGN_IN_LINK, "no sign-in to link")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[ORDER] sign-in link: no answer (${e::class.simpleName})")
+            OwnerLinkAnswer.Unanswered
+        }
+        PlatformLogger.i(TAG, "[ORDER] sign-in link $answer")
+        when (answer) {
+            is OwnerLinkAnswer.Linked ->
+                set(ApplyItem.SIGN_IN_LINK, ItemOutcome.Done(if (host.changes.signIn is SignInChoice.Local) LINK_PASSWORD_SET else LINK_LINKED))
+            is OwnerLinkAnswer.Refused ->
+                set(ApplyItem.SIGN_IN_LINK, ItemOutcome.Refused(answer.reasonId, answer.status, retryable = false))
+            OwnerLinkAnswer.NotServed -> dropItem(ApplyItem.SIGN_IN_LINK, "this node does not serve it (404)")
+            OwnerLinkAnswer.Unanswered -> set(ApplyItem.SIGN_IN_LINK, ItemOutcome.Failed(retryable = true))
+        }
     }
 
     // ── The answers, with the owner session ──────────────────────────────────────────────────────
@@ -1016,6 +1103,12 @@ class SetupApplyRunner(
         const val TRACES_NO_AGENT = "traces.no_agent_on_this_build"
         const val JOIN_NO_CONTACT = "add_device.no_contact"
         const val JOIN_WAITING = "waiting_for_other_device"
+        /** The provider sign-in now reaches the owner (CIRISClient#436). */
+        const val LINK_LINKED = "link.linked"
+        /** The local account's password is set on the owner (CIRISClient#436). */
+        const val LINK_PASSWORD_SET = "link.password_set"
+        /** A hold the node no longer has: the link presents the ID token instead. */
+        val HOLD_GONE = setOf(OwnerLinkRefusal.HOLD_EXPIRED, OwnerLinkRefusal.HOLD_UNKNOWN)
         /** The longest the joined session is asked about before it is judged (CIRISClient#408). */
         const val JOIN_OWNER_WINDOW_MS = 60_000L
         const val COMPLETE_WAITING = "owner_standing"

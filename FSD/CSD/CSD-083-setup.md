@@ -58,7 +58,13 @@ What the person can do on each step:
   **held** sign-in (`signin-state` `web_hold`, CIRISServer#980, 0.6.8), they press "Continue with
   Google": the browser opens on the node's sign-in, the node verifies them with Google and creates
   nothing (no user, no session, no claim), and the wizard keeps what it hands back (a one-use hold
-  value, the ID token, who they are) until Apply presents it (CSD-147). The step then reads "Signed in
+  value, the ID token, who they are) until Apply presents it (CSD-147), and Apply then links it to the
+  owner right after the owner session, on the new-ID path and on the add-a-device path alike
+  (CSD-147 `link`, CIRISClient#436). A node with CIRISServer#992 holds a native sign-in made before
+  it has an owner too (`POST /v1/auth/native/{provider}` answers 200 held, with no session; "No
+  observer should have ever been created", Eric): the client reads that as held, never as signed in
+  or failed (`mobile.signin_held_until_owner`), and the node writes it onto the owner at the claim or
+  the join. The step then reads "Signed in
   with Google", their email and their name, with "Use a different account" to undo it. Which
   provider a platform may offer at all is fixed (CIRISClient#389, `signInProvidersOn`): Sign in with
   Apple on iOS and macOS only, Google everywhere except iOS. The node's `web_hold` is narrowed to

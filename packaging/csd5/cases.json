@@ -31,7 +31,7 @@
   "CSD-133": 4,
   "CSD-134": 25,
   "CSD-145": 5,
-  "CSD-147": 206
+  "CSD-147": 226
  },
  "cases": [
   {
@@ -5913,6 +5913,114 @@
    }
   },
   {
+   "id": "CSD-147 link_result=waiting @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "waiting",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=waiting @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "waiting",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=done @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=done @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=refused @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=refused @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=failed @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_setup_retry_link"
+   ],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_result=failed @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_setup_retry_link"
+   ],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
    "id": "CSD-147 age_result=waiting @CSD-083(mode=node)",
    "card": "CSD-147",
    "member": "age_result",
@@ -7037,6 +7145,58 @@
    }
   },
   {
+   "id": "CSD-147 link_seen=ok @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_seen",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_seen=ok @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_seen",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link_seen=failed @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link_seen",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link_seen=failed @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link_seen",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
    "id": "CSD-147 age_seen=ok @CSD-083(mode=node)",
    "card": "CSD-147",
    "member": "age_seen",
@@ -7759,6 +7919,110 @@
    "id": "CSD-147 session=failed @CSD-083(mode=agent)",
    "card": "CSD-147",
    "member": "session",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link=done:linked @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "done:linked",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link=done:linked @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "done:linked",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link=done:not_served @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "done:not_served",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link=done:not_served @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "done:not_served",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link=refused @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link=refused @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "agent"
+   }
+  },
+  {
+   "id": "CSD-147 link=failed @CSD-083(mode=node)",
+   "card": "CSD-147",
+   "member": "link",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [],
+   "for_card": "CSD-083",
+   "context": {
+    "mode": "node"
+   }
+  },
+  {
+   "id": "CSD-147 link=failed @CSD-083(mode=agent)",
+   "card": "CSD-147",
+   "member": "link",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

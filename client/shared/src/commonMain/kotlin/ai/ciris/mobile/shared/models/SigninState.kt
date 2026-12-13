@@ -33,6 +33,25 @@ data class SigninState(
      */
     @SerialName("web_hold")
     val webHold: List<String> = emptyList(),
+    /**
+     * Which owner sign-in routes this node serves THIS caller (CIRISServer#992, CIRISClient#436): each true for a
+     * loopback caller on a node that has it. Null on an older node, which has no `owner_signin` key: the client
+     * then calls none of them. The capability gate; a 404 is only the defence behind it.
+     */
+    @SerialName("owner_signin")
+    val ownerSignin: OwnerSigninOffer? = null,
+)
+
+/** `owner_signin` of `GET /v1/auth/signin-state` (CIRISServer#992). */
+@Serializable
+data class OwnerSigninOffer(
+    /** `POST /v1/auth/remember`, `/remember/session`, `/remember/forget`. */
+    val remember: Boolean = false,
+    /** `POST /v1/auth/oauth/link`. */
+    val link: Boolean = false,
+    /** `POST /v1/auth/owner/password`. */
+    @SerialName("owner_password")
+    val ownerPassword: Boolean = false,
 )
 
 /**

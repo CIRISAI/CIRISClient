@@ -110,6 +110,21 @@ class RecordingSetupNode : SetupNode {
     override suspend fun redeemHold(provider: String, hold: String): String {
         calls += "redeem:$provider"; lastHold = hold; return redeem(provider, hold)
     }
+    /** `POST /v1/auth/oauth/link` (CIRISClient#436): answers in order, the last repeats. Recorded as `link:<provider>:hold|id_token`. */
+    var linkAnswers: MutableList<ai.ciris.mobile.shared.auth.OwnerLinkAnswer> =
+        mutableListOf(ai.ciris.mobile.shared.auth.OwnerLinkAnswer.Linked("wa-root", "google"))
+    /** What each link presented: (bearer, provider, hold, idToken). */
+    val linked = mutableListOf<List<String?>>()
+    override suspend fun linkSignIn(ownerSession: String, provider: String, hold: String?, idToken: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer {
+        calls += "link:$provider:" + (if (hold != null) "hold" else "id_token")
+        linked += listOf(ownerSession, provider, hold, idToken)
+        return if (linkAnswers.size > 1) linkAnswers.removeAt(0) else linkAnswers.first()
+    }
+    var passwordAnswer: () -> ai.ciris.mobile.shared.auth.OwnerLinkAnswer = { ai.ciris.mobile.shared.auth.OwnerLinkAnswer.Linked("wa-root", null) }
+    var lastOwnerPassword: List<String?>? = null
+    override suspend fun setOwnerPassword(ownerSession: String, password: String, username: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer {
+        calls += "owner-password"; lastOwnerPassword = listOf(ownerSession, password, username); return passwordAnswer()
+    }
 
     companion object {
         val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface")
