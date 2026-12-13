@@ -58,6 +58,9 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     }
     private var _initialized = false
     private var _serverStarted = false
+    @Volatile
+    private var _healthyOnFirstCheck = false
+    override val answeredFirstHealthCheck: Boolean get() = _healthyOnFirstCheck
     private var _outputLineCallback: ((String) -> Unit)? = null
 
     // Server process we launched (null if server was already running)
@@ -134,12 +137,15 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         }
 
         // Wait for server to become healthy
+        _healthyOnFirstCheck = false
         repeat(120) { attempt ->
             val health = checkHealth()
             println("[PythonRuntime.desktop] Health check attempt $attempt: ${health.getOrNull()}")
             if (health.getOrNull() == true) {
                 println("[PythonRuntime.desktop] Server is healthy!")
                 _serverStarted = true
+                // A backend this call launched is a start however fast it answered.
+                _healthyOnFirstCheck = attempt == 0 && existingServerState == ExistingServerState.PRESENT
                 // No PIN capture here: the claim PIN is read from the node's file
                 // at claim time (readLocalClaimPin + ClaimPinFile.await), never
                 // latched from stdout (CIRISClient#184).

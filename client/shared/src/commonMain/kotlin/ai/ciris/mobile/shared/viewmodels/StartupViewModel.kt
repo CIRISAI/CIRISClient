@@ -82,6 +82,24 @@ class StartupViewModel(
     private val _keepTimerAlive = MutableStateFlow(false)
     val keepTimerAlive: StateFlow<Boolean> = _keepTimerAlive.asStateFlow()
 
+    /**
+     * The backend was serving before this screen asked: the last start found it
+     * healthy on its first check (CIRISClient#459). The screen is new and the
+     * backend is not, so the app returns the person to where they were
+     * (`resumeTarget`) and does not land them on the first screen.
+     */
+    var backendAlreadyServing: Boolean = false
+        private set
+
+    private val _lightsSkipped = MutableStateFlow(false)
+
+    /**
+     * The last start played no lights, because there was no start to show
+     * ([skipsStartupLights]). The startup screen draws no lights rows while this
+     * is true: lit ones would be a count nobody made.
+     */
+    val lightsSkipped: StateFlow<Boolean> = _lightsSkipped.asStateFlow()
+
     private var startTime: Long = 0
 
     companion object {
@@ -132,8 +150,12 @@ class StartupViewModel(
             try {
                 PlatformLogger.i(TAG, "[STARTUP] === Beginning 3-step startup sequence ===")
                 initializePython()
-                startFastAPIServer()
-                waitForServices()
+                // A backend that is already serving is not a startup (CIRISClient#459).
+                if (startFastAPIServer()) {
+                    readyWithoutLights()
+                } else {
+                    waitForServices()
+                }
                 PlatformLogger.i(TAG, "[STARTUP] === Startup sequence complete ===")
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[STARTUP] === Startup sequence FAILED: ${e.message} ===")
@@ -382,8 +404,12 @@ class StartupViewModel(
      * While waiting, parses the backend's `[SERVICE n/m]` console lines to drive
      * the service lights. It does NOT poll `/v1/system/startup-status` (CSD-080 §3):
      * that route is the agent's own boot report and nothing here reads it.
+     *
+     * @return true when the backend was already serving and this launch counted
+     *   no lights ([skipsStartupLights]): the caller goes to READY and does not
+     *   wait on the service lights.
      */
-    private suspend fun startFastAPIServer() {
+    private suspend fun startFastAPIServer(): Boolean {
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts}ms] === Step 2: startFastAPIServer() ===")
         _phase.value = StartupPhase.STARTING_SERVER
@@ -510,6 +536,25 @@ class StartupViewModel(
         }
         PlatformLogger.i(TAG, "[STARTUP] Step 2 complete: server healthy at ${result.getOrNull()}")
 
+        // Decided BEFORE the fallbacks below fill the prep and verify lights in:
+        // "no lights counted" is the condition they fire under.
+        val healthyOnFirstCheck = pythonRuntime.answeredFirstHealthCheck
+        backendAlreadyServing = healthyOnFirstCheck
+        val skipLights = skipsStartupLights(
+            healthyOnFirstCheck = healthyOnFirstCheck,
+            prepCounted = _prepStepsCompleted.value,
+            verifyCounted = _verifyStepsCompleted.value,
+            servicesCounted = _servicesOnline.value,
+        )
+        _lightsSkipped.value = skipLights
+        PlatformLogger.i(
+            TAG,
+            "[STARTUP][PATH] " +
+                (if (skipLights) "already serving: READY without the lights wait" else "a start: waiting on the service lights") +
+                " (healthyOnFirstCheck=$healthyOnFirstCheck, prep=${_prepStepsCompleted.value}, " +
+                "verify=${_verifyStepsCompleted.value}, services=${_servicesOnline.value})",
+        )
+
         // Server is healthy — verify/prep completed before server was available
         // Mark them done only if they weren't already driven by console output
         val ts2 = Clock.System.now().toEpochMilliseconds() - startTime
@@ -525,6 +570,23 @@ class StartupViewModel(
         }
         PlatformLogger.i(TAG, "[STARTUP][SERVER][${ts2}ms] Final state - verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}")
         _statusMessage.value = "Connected to CIRIS"
+        return skipLights
+    }
+
+    /**
+     * READY at once, for a backend that was already serving (CIRISClient#459).
+     *
+     * No service-lights wait and no "ready" pause: both are for a start. On a
+     * phone the wait ended only on its "healthy for a while" branch, about ten
+     * seconds on "LOADING SERVICES 0 / 22", which the person read as a restart.
+     * The service lights stay uncounted, and the screen does not draw them
+     * ([lightsSkipped]).
+     */
+    private fun readyWithoutLights() {
+        _consolidatorStatus.value = null
+        _phase.value = StartupPhase.READY
+        val ts = Clock.System.now().toEpochMilliseconds() - startTime
+        PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Phase set to READY over a backend that was already serving")
     }
 
     /**
@@ -970,6 +1032,7 @@ class StartupViewModel(
         _hasError.value = false
         _nodeWait.value = NodeWait.Idle
         _brainWait.value = NodeWait.Idle
+        _lightsSkipped.value = false
         startCIRIS()
     }
 
@@ -984,6 +1047,8 @@ class StartupViewModel(
         _errorMessage.value = null
         _startupError.value = null
         _hasError.value = false
+        // The remaining services are a start, and its lights are shown.
+        _lightsSkipped.value = false
         // Don't reset service count - it will be updated as remaining services start
         // Don't reset elapsed time - continues from startup
 
@@ -998,6 +1063,25 @@ class StartupViewModel(
         // Don't shutdown Python - it persists for app lifetime
     }
 }
+
+/**
+ * Is there no start to show? (CIRISClient#459)
+ *
+ * A backend that answers healthy on the FIRST check was serving before this
+ * screen asked. When this launch has also counted no lights, the screen is new
+ * and the backend is not: an Activity recreated while the process, the runtime
+ * and the node all lived. A backend already running prints no new "service
+ * started" lines, so waiting for the lights there is waiting for nothing.
+ *
+ * Everything else is a start and keeps its lights: a server that had to be
+ * waited for, or one that answered at once while lights were already counting.
+ */
+internal fun skipsStartupLights(
+    healthyOnFirstCheck: Boolean,
+    prepCounted: Int,
+    verifyCounted: Int,
+    servicesCounted: Int,
+): Boolean = healthyOnFirstCheck && prepCounted == 0 && verifyCounted == 0 && servicesCounted == 0
 
 /**
  * Startup phases for UI display
