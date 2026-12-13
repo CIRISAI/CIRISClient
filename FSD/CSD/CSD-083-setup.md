@@ -90,7 +90,11 @@ What the person can do on each step:
   client the traces question.
 * **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
   person who signed in with Apple or Google (anyone else reads one sentence saying why it is
-  absent), or their own provider and key, with a test of the connection. Then "Share reasoning
+  absent), or their own provider and key, with a test of the connection. The first provider
+  offered is the device's own, and it is one of two different things, never both: where the device
+  runs a model itself (a phone today), "On this device", with no key, no address and no model to
+  type; anywhere else, "Ollama on this computer", a server the person runs, with an address and a
+  model. Then "Share reasoning
   traces?" (starts unanswered; "Have them scored too?" appears only after Yes). Under Advanced:
   what the assistant can use.
 
@@ -161,11 +165,11 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
-- id: phone-local-is-on-device
-  card: 'provider = local draws the address field (agent_base_url) and the model field (agent_model)'
-  code: 'on Android and iOS the `local` answer is the on-device model (LOCAL_ON_DEVICE_PROVIDER_ID, tagged `opt_setup_agent_provider.local` by providerMember): it has no address and no model to type, so neither field is drawn (NEEDS_URL leaves it out; the model field is skipped for it). A desktop''s `local` is a server and draws both'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
-  open_while: 'llm\.provider != LOCAL_ON_DEVICE_PROVIDER_ID'
+- id: on-device-test-sends-nothing
+  card: 'Test asks the agent to check the provider (`test`, POST /v1/setup/validate-llm) for every provider that can be tested, the model on this device included, and the answer may be a failure'
+  code: 'for the model on this device the app answers the test itself: no request is sent and the line always reads that it works (`validateLlmConfiguration`: there is no remote endpoint to check)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'no remote endpoint to validate'
 # The two below moved here from CSD-148 (retired) with the privacy step.
 - id: phone-networks-not-drawn
   card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
@@ -249,8 +253,14 @@ local:
   want:      {type: enum, values: [unanswered, "yes", "no"], lives_while: "step in [agent, review]"}
   # Where the assistant runs. Hosted only with a provider sign-in (`SetupChanges.normalized` drops it otherwise).
   llm:       {type: enum, values: [none, hosted, own], lives_while: "step in [agent, review] and (signin = provider or llm != hosted)"}
-  # `local` stands for every provider that needs no key, `openai` for every one that does; `other_provider` opens the rest as chips.
-  provider:  {type: enum, values: [none, local, openai, other_provider], lives_while: "step in [agent, review]"}
+  # Two keyless answers that are different things (client lead, 2026-12-13). `on_device` is the model on this device: no key, no
+  # address, no model to type. `local` is a server the person runs: an address and a model; it stands for every other provider
+  # that needs no key. `openai` stands for every provider that needs a key; `other_provider` opens the rest as chips.
+  # Which of the first two is an answer here is the device's fact and not a choice (`device` below): one of them, never both, and
+  # neither until the device has said. A Choice offers every value of its local, so the answer the device does not offer is not
+  # kept: that is how the model says which one is on screen. Review reads the answer as it was given.
+  provider:  {type: enum, values: [none, on_device, local, openai, other_provider],
+              lives_while: "step = review or (step = agent and (provider != on_device or on_device_offered) and (provider != local or server_offered))"}
   api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
   agent_open: {type: bool, lives_while: "step = agent"}
 reads:
@@ -280,6 +290,16 @@ reads:
     of: []
     carries:
       any: {type: bool, facet: data}
+  # Whether this device runs a model itself: a fact of the device, read from the platform and from no route
+  # (`onDeviceModelOffered`, which `topProviders` asks: Android and iOS today). CSD/5 has no context key for it (CSD-005 open
+  # question 7) and the registry's context is not this repo's to extend, so it is a local read, as CSD-005 and CSD-093 read
+  # `scanner`. The app has the answer at once and it cannot fail; the model's `failed` and the wait before the answer draw
+  # neither keyless answer. A run learns it from the app's own account (`GET /state` `onDeviceModel`), never from the node.
+  device:
+    via: local
+    of: []
+    carries:
+      on_device: {type: bool, facet: data}
   # POST /v1/setup/validate-llm on the agent: a check of the provider, not a write.
   test:
     via: {verb: POST, path: /v1/setup/validate-llm}
@@ -307,7 +327,10 @@ defs:
   first_signin:  "path = new and not need_age and age != minor and need_signin"
   trace_asked: "not (disclosure = ok and not disclosure.trace)"
   own_drawn:   "want = yes and (llm = own or (signin != provider and llm = none))"
-  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
+  # The device's own keyless answer: the model on this device, or (a device that runs none) a server the person runs.
+  on_device_offered: "device = ok and device.on_device"
+  server_offered:    "device = ok and not device.on_device"
+  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
 ```
 
 ```yaml csd:view
@@ -357,10 +380,15 @@ instances:
   - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
   - {id: agent_mode, primitive: Choice, var: llm, present: "mode = agent and step = agent and want = yes and signin = provider", was: opt_setup_agent_mode}
   - {id: agent_hosted_absent, primitive: FieldRow, present: "mode = agent and step = agent and want = yes and signin != provider"}
-  - {id: agent_provider, primitive: Choice, var: provider, present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}], was: opt_setup_agent_provider}
+  # The first answer is the device's: `opt_setup_agent_provider.on_device` where `on_device_offered`, `.local` where `server_offered`,
+  # never both (`provider` above). The line under it, what it gives and costs, is the Choice's `cost` slot keyed by the same
+  # answer (`opt_setup_agent_provider__cost.on_device` or `.local`); no other answer has one.
+  - {id: agent_provider, primitive: Choice, var: provider, slots: [cost], present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}], was: opt_setup_agent_provider}
   - {id: agent_providers, primitive: Chip, per: provider, present: "mode = agent and step = agent and own_drawn and provider = other_provider",
      was: [chip_setup_agent_providers, "${SetupTags.MORE_PROVIDERS}.$id"]}
   - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}]}
+  # A server the person runs has an address and a model to type; a provider with a key has a model. The model on this device has
+  # neither (`NEEDS_URL` leaves it out and the model field is skipped for it), so `on_device` is in neither guard.
   - {id: agent_base_url, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local"}
   - {id: agent_model, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"}
   - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok"}
@@ -378,6 +406,8 @@ acts:
   - {id: open_options, present: "step = private and options = idle", effect: [{ask: options}]}
   - {id: open_disclosure, present: "((mode = node and step = private) or (mode = agent and step = agent)) and disclosure = idle", effect: [{ask: disclosure}]}
   - {id: open_adapters, present: "mode = agent and step = agent and agent_open and adapters = idle", effect: [{ask: adapters}]}
+  # The device's own fact, asked of the platform as Your agent opens (`topProviders`). Not a control, and not a route.
+  - {id: open_device, present: "mode = agent and step = agent and device = idle", effect: [{ask: device}]}
   # No provider here: the form is the answer, so nobody has to choose it (YouStep's LaunchedEffect). Not a control.
   - {id: use_local, present: "step = you and path = new and age != minor and signin = none and (signin_read = failed or (signin_read = ok and not offered))", effect: [{set: {signin: local}}]}
   # Under 18: the app refuses by itself, as the answer is given. Nothing is asked of the node. Not a control.
@@ -435,14 +465,15 @@ acts:
 
   # ── Your agent
   - {id: agent_advanced, present: "mode = agent and step = agent", effect: [{toggle: agent_open}, {drop: [adapters]}]}
+  # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
   - id: agent_test
-    present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"
+    present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, openai]"
     enabled: "test != pending"
     reason: mobile.setup_testing
     effect: [{ask: test}]
-  - {id: agent_next, present: "mode = agent and step = agent and agent_ready", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test]}]}
+  - {id: agent_next, present: "mode = agent and step = agent and agent_ready", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
   - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
-  - {id: agent_back, present: "mode = agent and step = agent", effect: [{set: {step: private}}, {drop: [disclosure, adapters, test]}]}
+  - {id: agent_back, present: "mode = agent and step = agent", effect: [{set: {step: private}}, {drop: [disclosure, adapters, test, device]}]}
 ```
 
 ### 2.2 The five defects the card-driven runner found, and what became of each
@@ -490,8 +521,17 @@ destinations check passes with no entry for any of them in `other_ends`.
   section (the request sent from it, the code, Cancel, the lock), and the card runner drives it where
   this card draws it (`embeds:` in `testing/gate/case_overlays/destinations/first_run.yaml`); it is
   not a hand-off, because the wizard goes on from step 1 afterwards.
-* `local` stands for every provider that needs no key and `openai` for every one that does; the
-  chips under "Another provider" are drawn and not followed.
+* `on_device` is the model on this device, `local` a server the person runs (and every other
+  provider that needs no key), `openai` every provider that needs a key; the chips under "Another
+  provider" are drawn and not followed. Which of `on_device` and `local` is the first answer is the
+  device's fact (`device.on_device`, a local read): the app has it at once, from the platform
+  (`onDeviceModelOffered`); the model asks it as the step opens and draws neither until it is
+  answered, and its `failed` is a state the app cannot reach. A Choice offers every value of its
+  local, so the model lets go of the answer the device does not offer (`provider`'s `lives_while`)
+  in place of not offering it. On a phone a server the person runs is still reachable, as a chip
+  under "Another provider" with its address and model; the model does not follow the chips.
+* Test for the model on this device sends nothing and always reads that it works (gap
+  `on-device-test-sends-nothing`); the model asks `test` for it as for any provider.
 
 ### 2.4 Old tags
 
@@ -572,6 +612,7 @@ so nothing has to be migrated.
 | what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
 | test the assistant's provider | `POST /v1/setup/validate-llm` | CIRISAgent | live |
+| whether this device runs a model itself (`device.on_device`) | no route: the platform (`onDeviceModelOffered`); reported to a runner on the test server's `GET /state` as `onDeviceModel` | CIRISClient | live: true on Android and iOS, false elsewhere |
 | everything Apply sends | CSD-147 §3 | | |
 
 ### 3.1 Every route this screen calls (generated)
@@ -593,8 +634,12 @@ so nothing has to be migrated.
 
 Read from source, not observed on a node: every `via:` and branch above. Driven from the model by the
 card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan new_id_with_agent
---mode agent` give the traces a run drives (the under-18 refusal stays in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
-the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The view model is
+--mode agent` give the traces a run drives. (the under-18 refusal stays in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
+the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The with-AI destination types no
+key, so it takes the device's own keyless answer: a desktop's plan picks `agent_provider.local` and the address and
+model fields are drawn; a phone's, told `--answers device.on_device=true`, picks `agent_provider.on_device` and neither
+is (`testing/test_csd083_on_device_provider.py`). A run is told which device it drives; the runner does not yet read
+it from the app (`first_run.yaml`, `node: CSD-083: device`). The view model is
 covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
 covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.
 What a pass does not say: anything about the Kotlin beyond the tags, and nothing observed on a node.

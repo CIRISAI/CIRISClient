@@ -20,6 +20,7 @@ import ai.ciris.mobile.shared.viewmodels.ReadStatus
 import ai.ciris.mobile.shared.viewmodels.SETUP_LLM_PROVIDERS
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.onDevice
+import ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered
 import ai.ciris.mobile.shared.viewmodels.withProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,16 +39,20 @@ import kotlinx.coroutines.launch
 
 /** The providers shown as answers; the rest of [SETUP_LLM_PROVIDERS] sit behind "Another provider". */
 internal fun topProviders(platform: Platform = getPlatform()): List<String> = buildList {
-    if (platform == Platform.ANDROID || platform == Platform.IOS) add(LOCAL_ON_DEVICE_PROVIDER_ID) else add("local")
+    add(if (onDeviceModelOffered(platform)) LOCAL_ON_DEVICE_PROVIDER_ID else "local")
     addAll(listOf("openai", "anthropic", "google", "openrouter"))
 }
 
+/** The card's name for the model on this device (CSD-083 `provider: on_device`). */
+internal const val ON_DEVICE_MEMBER = "on_device"
+
 /**
  * The card member a provider id answers as (CSD-083 `provider`). A tag names a card member; the
- * provider id is the app's business. The phone's on-device provider needs no key, so it is the
- * card's `local`, the same member a desktop's local server is; every other id is its own key.
+ * provider id is the app's business. The model on this device is the card's `on_device`: no key, no
+ * address, no model to type. It is a different answer from `local`, a server the person runs (an
+ * address and a model), and a device draws one of the two, never both. Every other id is its own key.
  */
-internal fun providerMember(id: String): String = if (id == LOCAL_ON_DEVICE_PROVIDER_ID) "local" else id
+internal fun providerMember(id: String): String = if (id == LOCAL_ON_DEVICE_PROVIDER_ID) ON_DEVICE_MEMBER else id
 
 /** The provider id behind a picked answer: the one of [top] that answers as [member], else [member] itself. */
 internal fun providerForMember(member: String, top: List<String>): String =

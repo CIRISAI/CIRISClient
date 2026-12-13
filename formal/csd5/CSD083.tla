@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 348240 distinct states with this model; TLC
+   The Python explorer reaches 1140600 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,6 +15,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_adapters(s) == [s EXCEPT !.r_adapters = "pending", !.c_adapters_any = "-"]
+Ask_device(s) == [s EXCEPT !.r_device = "pending", !.c_device_on_device = "-"]
 Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_trace = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending"]
 Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
@@ -43,6 +44,7 @@ Drop_age(s) == [s EXCEPT !.l_age = "unanswered"]
 Drop_agent_open(s) == [s EXCEPT !.l_agent_open = "false"]
 Drop_api_key(s) == [s EXCEPT !.l_api_key = "blank", !.q_test_api_key = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
 Drop_confirm(s) == [s EXCEPT !.l_confirm = "blank"]
+Drop_device(s) == [s EXCEPT !.r_device = "idle", !.c_device_on_device = "-"]
 Drop_disclosure(s) == [s EXCEPT !.r_disclosure = "idle", !.c_disclosure_trace = "-"]
 Drop_llm(s) == [s EXCEPT !.l_llm = "none"]
 Drop_location(s) == [s EXCEPT !.l_location = "unanswered"]
@@ -67,6 +69,7 @@ Match_signin_read(s) == TRUE
 Match_options(s) == TRUE
 Match_disclosure(s) == TRUE
 Match_adapters(s) == TRUE
+Match_device(s) == TRUE
 Match_test(s) == (s.q_test_provider = s.l_provider) /\ ((s.q_test_api_key = "blank" /\ s.l_api_key = "blank") \/ s.q_test_api_key = "same")
 
 \* A value that lives only while its part of the screen is drawn returns to its
@@ -89,7 +92,7 @@ Norm(s) ==
         n15 == IF (n14.l_traces = "yes") THEN n14 ELSE Drop_scored(n14)
         n16 == IF (n15.l_step \in {"agent", "review"}) THEN n15 ELSE Drop_want(n15)
         n17 == IF ((n16.l_step \in {"agent", "review"}) /\ ((n16.l_signin = "provider") \/ (n16.l_llm # "hosted"))) THEN n16 ELSE Drop_llm(n16)
-        n18 == IF (n17.l_step \in {"agent", "review"}) THEN n17 ELSE Drop_provider(n17)
+        n18 == IF ((n17.l_step = "review") \/ (((n17.l_step = "agent") /\ ((n17.l_provider # "on_device") \/ ((n17.r_device = "ok") /\ (n17.c_device_on_device = "true")))) /\ ((n17.l_provider # "local") \/ ((n17.r_device = "ok") /\ (~(n17.c_device_on_device = "true")))))) THEN n17 ELSE Drop_provider(n17)
         n19 == IF ((n18.l_step \in {"agent", "review"}) /\ (n18.l_provider = "openai")) THEN n18 ELSE Drop_api_key(n18)
         n20 == IF (n19.l_step = "agent") THEN n19 ELSE Drop_agent_open(n19)
     IN  n20
@@ -130,6 +133,8 @@ Init == st \in {
          c_disclosure_trace |-> "-",
          r_adapters |-> "idle",
          c_adapters_any |-> "-",
+         r_device |-> "idle",
+         c_device_on_device |-> "-",
          r_test |-> "idle",
          q_test_provider |-> "-",
          q_test_api_key |-> "-",
@@ -163,6 +168,13 @@ Answer_adapters ==
     /\ st.r_adapters = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_adapters = "failed"])
        \/ \E a \in Answers_adapters : st' = Norm([st EXCEPT !.r_adapters = "ok", !.c_adapters_any = a.any])
+
+Answers_device == {a \in [on_device : {"false", "true"}] : TRUE}
+
+Answer_device ==
+    /\ st.r_device = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_device = "failed"])
+       \/ \E a \in Answers_device : st' = Norm([st EXCEPT !.r_device = "ok", !.c_device_on_device = a.on_device])
 
 Answers_test == {0}
 
@@ -284,7 +296,7 @@ Pick_agent_provider ==
     /\ st.sheet = "none"
     /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))
     /\ TRUE
-    /\ \E v \in {"none", "local", "openai", "other_provider"} \ {st.l_provider} :
+    /\ \E v \in {"none", "on_device", "local", "openai", "other_provider"} \ {st.l_provider} :
          st' \in {Norm(t) : t \in {Drop_test([st EXCEPT !.l_provider = v])}}
 
 Edit_agent_key ==
@@ -332,6 +344,12 @@ Press_open_adapters ==
     /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "idle"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_adapters(st)}}
+
+Press_open_device ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.r_device = "idle"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_device(st)}}
 
 Press_use_local ==
     /\ st.sheet = "none"
@@ -479,19 +497,19 @@ Press_agent_advanced ==
 
 Press_agent_test ==
     /\ st.sheet = "none"
-    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"local", "openai"}))
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"on_device", "local", "openai"}))
     /\ (st.r_test # "pending")
     /\ st' \in {Norm(t) : t \in {Ask_test(st)}}
 
 Press_agent_next ==
     /\ st.sheet = "none"
-    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider = "local") \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank"))))))))
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider \in {"on_device", "local"}) \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank"))))))))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st))))}}
+    /\ st' \in {Norm(t) : t \in {Drop_device(Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st)))))}}
 
 Press_agent_next_missing ==
     /\ st.sheet = "none"
-    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider = "local") \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank")))))))))
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider \in {"on_device", "local"}) \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank")))))))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
@@ -499,13 +517,14 @@ Press_agent_back ==
     /\ st.sheet = "none"
     /\ ((st.x_mode = "agent") /\ (st.l_step = "agent"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_test(Drop_adapters(Drop_disclosure(Set_step_private(st))))}}
+    /\ st' \in {Norm(t) : t \in {Drop_device(Drop_test(Drop_adapters(Drop_disclosure(Set_step_private(st)))))}}
 
 Next ==
     \/ Answer_signin_read
     \/ Answer_options
     \/ Answer_disclosure
     \/ Answer_adapters
+    \/ Answer_device
     \/ Answer_test
     \/ Pick_you_age
     \/ Edit_you_name
@@ -530,6 +549,7 @@ Next ==
     \/ Press_open_options
     \/ Press_open_disclosure
     \/ Press_open_adapters
+    \/ Press_open_device
     \/ Press_use_local
     \/ Press_refuse_minor
     \/ Press_you_signin
@@ -565,6 +585,7 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_options # "idle" => Match_options(st))
     /\ (st.r_disclosure # "idle" => Match_disclosure(st))
     /\ (st.r_adapters # "idle" => Match_adapters(st))
+    /\ (st.r_device # "idle" => Match_device(st))
     /\ (st.r_test # "idle" => Match_test(st))
 Inv_L3_drawn_only_when_answered ==
     ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")

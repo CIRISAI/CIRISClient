@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 348240,
+ "distinct_states": 1140600,
  "context": [
   "mode"
  ],
@@ -185,11 +185,12 @@
    "type": "enum",
    "values": [
     "none",
+    "on_device",
     "local",
     "openai",
     "other_provider"
    ],
-   "lives_while": "step in [agent, review]"
+   "lives_while": "step = review or (step = agent and (provider != on_device or on_device_offered) and (provider != local or server_offered))"
   },
   "api_key": {
    "type": "text",
@@ -256,6 +257,17 @@
     "path": "/v1/setup/adapters"
    }
   },
+  "device": {
+   "of": [],
+   "carries": {
+    "on_device": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
   "test": {
    "of": [
     "provider",
@@ -282,7 +294,9 @@
   "first_signin": "path = new and not need_age and age != minor and need_signin",
   "trace_asked": "not (disclosure = ok and not disclosure.trace)",
   "own_drawn": "want = yes and (llm = own or (signin != provider and llm = none))",
-  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = local or (provider = openai and api_key != blank)))))"
+  "on_device_offered": "device = ok and device.on_device",
+  "server_offered": "device = ok and not device.on_device",
+  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
  },
  "writes": {
   "signin_flow": {
@@ -662,7 +676,8 @@
    "per": null,
    "present": "mode = agent and step = agent and own_drawn",
    "tags": {
-    "root": "opt_setup_agent_provider.other_provider"
+    "root": "opt_setup_agent_provider.other_provider",
+    "cost": "opt_setup_agent_provider__cost.other_provider"
    }
   },
   {
