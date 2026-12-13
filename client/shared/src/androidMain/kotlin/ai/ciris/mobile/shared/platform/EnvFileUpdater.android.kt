@@ -356,7 +356,7 @@ actual class EnvFileUpdater {
 
     /**
      * Clear only the data directory, preserving the signing key.
-     * Use this for a "soft reset" that keeps wallet access intact.
+     * Use this for a "soft reset" that keeps the signing key.
      *
      * Deletes:
      * - The data directory (databases, audit logs, etc.)
@@ -378,7 +378,7 @@ actual class EnvFileUpdater {
                 Log.i(TAG, "[clearDataOnly] Data directory does not exist")
             }
 
-            Log.i(TAG, "[clearDataOnly] Data cleared - signing key preserved for wallet access")
+            Log.i(TAG, "[clearDataOnly] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
             Log.e(TAG, "[clearDataOnly] Error: ${e.message}", e)

@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.localization.LocalCurrency
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
@@ -15,7 +14,6 @@ import ai.ciris.mobile.shared.ui.components.BillingCredentialBanner
 import ai.ciris.mobile.shared.ui.components.SessionExpiredBanner
 import androidx.compose.ui.graphics.vector.ImageVector
 import ai.ciris.mobile.shared.models.MessageType
-import ai.ciris.mobile.shared.viewmodels.badgeState
 import ai.ciris.mobile.shared.viewmodels.AgentProcessingState
 import ai.ciris.mobile.shared.viewmodels.BubbleEmoji
 import ai.ciris.mobile.shared.viewmodels.CreditStatus
@@ -24,7 +22,6 @@ import ai.ciris.mobile.shared.viewmodels.LlmHealthStatus
 import ai.ciris.mobile.shared.viewmodels.ModerationViewModel
 import ai.ciris.mobile.shared.viewmodels.TimelineEvent
 import ai.ciris.mobile.shared.viewmodels.TrustStatus
-import ai.ciris.mobile.shared.viewmodels.WalletStatus
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.probeCellVizCapability
@@ -135,7 +132,6 @@ fun InteractScreen(
     /** Renew the BILLING credential — a fresh provider sign-in that leaves the session alone (CIRISClient#172). */
     onRefreshBillingCredential: () -> Unit = {},
     onOpenTrustPage: () -> Unit = {},
-    onOpenWalletPage: () -> Unit = {},
     onOpenBilling: () -> Unit = {},
     onOpenSystem: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -213,7 +209,6 @@ fun InteractScreen(
     val creditStatus by viewModel.creditStatus.collectAsState()
     val sessionExpired by viewModel.sessionExpired.collectAsState()
     val trustStatus by viewModel.trustStatus.collectAsState()
-    val walletStatus by viewModel.walletStatus.collectAsState()
     val attachedFiles by viewModel.attachedFiles.collectAsState()
     val attachmentRefused by viewModel.attachmentRefused.collectAsState()
     val attachmentPolicy by viewModel.attachmentPolicy.collectAsState()
@@ -438,12 +433,10 @@ fun InteractScreen(
                 llmHealth = llmHealth,
                 creditStatus = creditStatus,
                 trustStatus = trustStatus,
-                walletStatus = walletStatus,
                 onShutdown = { viewModel.shutdown(emergency = false) },
                 runtimeHold = runtimeHold,
                 onPause = viewModel::pauseAgent,
                 onResume = viewModel::resumeAgent,
-                onWalletClick = onOpenWalletPage,
                 onTrustShieldClick = onOpenTrustPage,
                 onCreditsClick = onOpenBilling,
                 onLocalClick = onOpenSystem,
@@ -855,7 +848,6 @@ fun InteractScreen(
  * - Connection status (local server)
  * - LLM provider health
  * - CIRIS credits (if CIRIS proxy)
- * - Wallet badge (balance display)
  * - Trust shield (X/5 level)
  * - Shutdown controls
  */
@@ -866,12 +858,10 @@ private fun EnhancedStatusBar(
     llmHealth: LlmHealthStatus,
     creditStatus: CreditStatus,
     trustStatus: TrustStatus,
-    walletStatus: WalletStatus,
     onShutdown: () -> Unit,
     runtimeHold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onWalletClick: () -> Unit,
     onTrustShieldClick: () -> Unit,
     onCreditsClick: () -> Unit,
     onLocalClick: () -> Unit,
@@ -903,7 +893,7 @@ private fun EnhancedStatusBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Scrollable badge strip — capacity, trust, wallet, credits(CIRIS), viz.
+            // Scrollable badge strip — trust and credits(CIRIS).
             // horizontalScroll keeps state+STOP pinned to the right on narrow
             // screens without truncating any badge.
             Row(
@@ -914,15 +904,10 @@ private fun EnhancedStatusBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // CapacityBadge + viz mode (bg/fg) toggle removed — no room on
-                // the compact status bar. Trust, wallet, and credits remain.
+                // the compact status bar. Trust and credits remain.
                 TrustShield(
                     trustStatus = trustStatus,
                     onClick = onTrustShieldClick,
-                    theme = theme
-                )
-                WalletBadge(
-                    walletStatus = walletStatus,
-                    onClick = onWalletClick,
                     theme = theme
                 )
                 if (llmHealth.isCirisProxy && creditStatus.isLoaded) {
@@ -1368,88 +1353,6 @@ private fun CreditsIndicator(
                 fontSize = 10.sp,
                 color = creditsColor,
                 fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
-
-/**
- * Wallet badge - shows wallet status and balance in user's selected currency
- * Colors: Green = funded, Amber = receive-only, Gray = not configured/empty
- * Balance is converted from USDC to selected display currency.
- */
-@Composable
-private fun WalletBadge(
-    walletStatus: WalletStatus,
-    onClick: () -> Unit,
-    theme: InteractTheme,
-    modifier: Modifier = Modifier
-) {
-    // Get currency manager for conversion
-    val currencyManager = LocalCurrency.current
-    val currentCurrency by currencyManager?.currentCurrency?.collectAsState()
-        ?: remember { mutableStateOf("USD") }
-
-    // Log wallet status for debugging
-    LaunchedEffect(walletStatus) {
-        PlatformLogger.d("WalletBadge", "WalletStatus: isLoaded=${walletStatus.isLoaded}, hasWallet=${walletStatus.hasWallet}, balance=${walletStatus.balance}, provider=${walletStatus.provider}, isReceiveOnly=${walletStatus.isReceiveOnly}, isInitializing=${walletStatus.isInitializing}")
-    }
-
-    val badgeState = walletStatus.badgeState()
-    val isInitializing = badgeState == ai.ciris.mobile.shared.viewmodels.WalletBadgeState.INITIALIZING
-    val hasBalance = badgeState == ai.ciris.mobile.shared.viewmodels.WalletBadgeState.FUNDED
-    val badgeColor = when {
-        isInitializing -> theme.trustLevel4               // Initializing - amber (waiting for CIRISVerify)
-        badgeState == ai.ciris.mobile.shared.viewmodels.WalletBadgeState.NOT_READ -> theme.trustLevel4  // Not read - amber, never green
-        walletStatus.isReceiveOnly -> theme.trustLevel4   // Receive-only (hardware degraded) - amber
-        hasBalance -> theme.trustLevel5                   // Has funds - green
-        walletStatus.hasWallet -> theme.trustDefault      // Empty wallet - gray
-        else -> theme.trustDefault                        // Not configured - gray
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
-        color = badgeColor.copy(alpha = 0.15f),
-        modifier = modifier.testableClickable("btn_wallet_badge", badgeState.name.lowercase()) { onClick() }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            // Show spinner when initializing, otherwise wallet emoji
-            if (isInitializing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(12.dp),
-                    strokeWidth = 1.5.dp,
-                    color = badgeColor
-                )
-            } else {
-                Icon(CIRISIcons.wallet, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color.White)
-            }
-
-            // Balance or status text - convert to selected currency
-            // Note: Receive-only status is shown via amber color, not text - always show balance
-            val displayText = when {
-                isInitializing -> localizedString("mobile.interact_wallet_loading")
-                badgeState == ai.ciris.mobile.shared.viewmodels.WalletBadgeState.NOT_READ -> localizedString("mobile.interact_wallet_unread")
-                !walletStatus.hasWallet -> localizedString("mobile.interact_wallet_setup")
-                hasBalance -> {
-                    // Convert USDC balance to selected currency
-                    val usdcAmount = walletStatus.balance.toDoubleOrNull() ?: 0.0
-                    currencyManager?.convertFromUsdc(usdcAmount) ?: walletStatus.balance
-                }
-                else -> {
-                    // Show "0" in selected currency format
-                    currencyManager?.convertFromUsdc(0.0) ?: "0"
-                }
-            }
-            Text(
-                text = displayText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = badgeColor
             )
         }
     }

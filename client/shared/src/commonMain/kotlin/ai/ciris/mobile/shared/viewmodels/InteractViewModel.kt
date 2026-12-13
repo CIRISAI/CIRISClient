@@ -100,7 +100,7 @@ data class CreditStatus(
      *
      * Distinct from having no credits: the balance may be fine. TokenManager
      * already concluded "interactive login required" and published it as a
-     * StateFlow that nothing collected, so for 25 hours the wallet showed 0
+     * StateFlow that nothing collected, so for 25 hours the status bar showed 0
      * and every send was blocked with a "buy credits" message against a
      * 398-credit account (CIRISClient#59). This is that conclusion, on the
      * screen where the person is stuck.
@@ -159,35 +159,6 @@ data class TrustStatus(
     val attestationStatus: String = "not_attempted",
     val levelPending: Boolean = false  // True when waiting for Play Integrity
 )
-
-/**
- * Wallet status for wallet badge display
- */
-data class WalletStatus(
-    val isLoaded: Boolean = false,
-    val hasWallet: Boolean = false,
-    val balance: String = "0.00",
-    val currency: String = "USDC",
-    val provider: String = "x402",
-    val network: String = "base-sepolia",
-    val address: String? = null,
-    val isReceiveOnly: Boolean = false,  // True if hardware trust degraded
-    val isInitializing: Boolean = false,  // True while wallet provider is starting up
-    val readFailed: Boolean = false,  // `GET /v1/wallet/status` threw: nothing here is a reading (CSD-010/057)
-)
-
-/** What the status-bar wallet badge is showing. Pure, so the distinction is testable. */
-enum class WalletBadgeState { INITIALIZING, NOT_READ, NO_WALLET, FUNDED, EMPTY }
-
-fun WalletStatus.badgeState(): WalletBadgeState = when {
-    isInitializing -> WalletBadgeState.INITIALIZING
-    // Before "no wallet": a read that failed says nothing about whether a
-    // wallet exists, and "set up wallet" to a person who has one is a lie.
-    readFailed -> WalletBadgeState.NOT_READ
-    !hasWallet -> WalletBadgeState.NO_WALLET
-    balance != "0.00" && balance != "0" -> WalletBadgeState.FUNDED
-    else -> WalletBadgeState.EMPTY
-}
 
 /**
  * Chat's view of a SHED 503 (CIRISClient#173). Runtime self-protection, never
@@ -554,10 +525,6 @@ class InteractViewModel(
     private val _trustStatus = MutableStateFlow(TrustStatus())
     val trustStatus: StateFlow<TrustStatus> = _trustStatus.asStateFlow()
 
-    // Wallet status for wallet badge display
-    private val _walletStatus = MutableStateFlow(WalletStatus())
-    val walletStatus: StateFlow<WalletStatus> = _walletStatus.asStateFlow()
-
     // Pending deferrals count for WA banner display
     private val _pendingDeferrals = MutableStateFlow(0)
     val pendingDeferrals: StateFlow<Int> = _pendingDeferrals.asStateFlow()
@@ -832,7 +799,6 @@ class InteractViewModel(
         startHealthPolling()
         startSseStream()
         startFileInjectionObserver()
-        fetchWalletStatus()
         fetchAdapterOrbits()
         startCapacityRefresh()
     }
@@ -985,39 +951,6 @@ class InteractViewModel(
             } catch (e: Exception) {
                 logError(method, "Failed to fetch adapters for orbits: ${e.message}")
                 // Leave list empty — LiveGraphBackground will just not draw satellites.
-            }
-        }
-    }
-
-    /**
-     * Fetch wallet status from the wallet API endpoint.
-     * Updates WalletStatus with balance, address, and initialization state.
-     */
-    private fun fetchWalletStatus() {
-        val method = "fetchWalletStatus"
-        viewModelScope.launch {
-            try {
-                logInfo(method, "Fetching wallet status from API")
-                val walletResponse = asAgentBackground { apiClient.getWalletStatus() }
-
-                logInfo(method, "Wallet response: hasWallet=${walletResponse.hasWallet}, isInitializing=${walletResponse.isInitializing}, provider=${walletResponse.provider}")
-
-                _walletStatus.value = WalletStatus(
-                    isLoaded = true,
-                    hasWallet = walletResponse.hasWallet,
-                    balance = walletResponse.balance,
-                    currency = walletResponse.currency,
-                    provider = walletResponse.provider,
-                    network = walletResponse.network,
-                    address = walletResponse.address,
-                    isReceiveOnly = walletResponse.isReceiveOnly,
-                    isInitializing = walletResponse.isInitializing
-                )
-            } catch (e: Exception) {
-                logWarn(method, "Failed to fetch wallet status: ${e.message}")
-                // Not `hasWallet = false`: that told a person with a wallet to
-                // create one. The badge renders NOT_READ instead (CSD-010).
-                _walletStatus.value = _walletStatus.value.copy(isLoaded = true, readFailed = true)
             }
         }
     }
@@ -1764,11 +1697,8 @@ class InteractViewModel(
                     levelPending = verifyStatus.levelPending
                 )
 
-                // Log level change and refresh wallet status (badge color depends on trust level)
                 if (verifyStatus.maxLevel != previousLevel) {
                     logInfo("refreshTrustStatus", "Trust level changed: $previousLevel -> ${verifyStatus.maxLevel}")
-                    // Wallet spending authority changes with trust level - refresh to update badge color
-                    fetchWalletStatus()
                 }
 
                 // Restart fast polling if still pending and job isn't active

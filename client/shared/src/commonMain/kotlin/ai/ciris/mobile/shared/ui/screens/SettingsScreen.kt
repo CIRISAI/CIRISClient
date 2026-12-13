@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeChangeResult
 import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
-import ai.ciris.mobile.shared.localization.LocalCurrency
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
@@ -15,7 +14,6 @@ import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.VerifyStatusResponse
-import ai.ciris.mobile.shared.viewmodels.SUPPORTED_CURRENCIES
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -373,7 +371,7 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
                 } // end of the agent's plane
 
-                // Preferences Section (Language & Currency)
+                // Preferences Section (Language)
                 PreferencesSection()
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -2113,24 +2111,20 @@ private fun formatPopulation(population: Int): String {
 }
 
 /**
- * Preferences section - Language and Currency selection.
+ * Preferences section - Language selection.
  * Changes apply immediately to the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PreferencesSection() {
     val localization = LocalLocalization.current
-    val currency = LocalCurrency.current
 
     // Get current selections
     val currentLanguage by localization?.currentLanguageInfo?.collectAsState()
         ?: remember { mutableStateOf(SUPPORTED_LANGUAGES.first { it.code == "en" }) }
-    val currentCurrency by currency?.currentCurrencyInfo?.collectAsState()
-        ?: remember { mutableStateOf(SUPPORTED_CURRENCIES.first { it.code == "USD" }) }
 
-    // Dropdown expanded states
+    // Dropdown expanded state
     var languageExpanded by remember { mutableStateOf(false) }
-    var currencyExpanded by remember { mutableStateOf(false) }
 
     Text(
         text = localizedString("mobile.settings_preferences"),
@@ -2209,93 +2203,6 @@ private fun PreferencesSection() {
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Currency selection
-            Text(
-                text = localizedString("mobile.settings_display_currency"),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = localizedString("mobile.settings_display_currency_desc"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Currency dropdown
-            ExposedDropdownMenuBox(
-                expanded = currencyExpanded,
-                onExpandedChange = { currencyExpanded = it },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = "${currentCurrency.symbol} ${currentCurrency.code} - ${currentCurrency.name}",
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyExpanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
-                        .testable("dropdown_currency")
-                )
-                ExposedDropdownMenu(
-                    expanded = currencyExpanded,
-                    onDismissRequest = { currencyExpanded = false }
-                ) {
-                    SUPPORTED_CURRENCIES.forEach { curr ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = curr.symbol,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.width(24.dp)
-                                    )
-                                    Column {
-                                        Text(curr.code, fontWeight = FontWeight.Medium)
-                                        Text(
-                                            curr.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            },
-                            onClick = {
-                                currency?.setCurrency(curr.code)
-                                currencyExpanded = false
-                            },
-                            leadingIcon = {
-                                if (currentCurrency.code == curr.code) {
-                                    Icon(
-                                        imageVector = CIRISIcons.check,
-                                        contentDescription = localizedString("mobile.settings_selected"),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            },
-                            modifier = Modifier.testable("currency_${curr.code}")
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Exchange rate info
-            Text(
-                text = localizedString("mobile.settings_currency_disclaimer"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
         }
     }
 }

@@ -229,7 +229,7 @@ class DataManagementViewModel(
     private val _resetSuccess = MutableStateFlow(false)
     val resetSuccess: StateFlow<Boolean> = _resetSuccess.asStateFlow()
 
-    // Wipe signing key state (DANGER - destroys wallet access)
+    // Wipe signing key state (DANGER - destroys the key)
     private val _isWipingSigningKey = MutableStateFlow(false)
     val isWipingSigningKey: StateFlow<Boolean> = _isWipingSigningKey.asStateFlow()
 
@@ -385,7 +385,6 @@ class DataManagementViewModel(
 
     /**
      * Reset account - wipe local data but PRESERVE signing key.
-     * This allows wallet access to be retained after reset.
      *
      * Now calls the admin-protected API endpoint which:
      * - Validates admin role
@@ -543,14 +542,12 @@ class DataManagementViewModel(
     /**
      * DANGER: Wipe the agent signing key.
      *
-     * WARNING: This will PERMANENTLY DESTROY wallet access!
-     * The signing key is used to derive the wallet address.
-     * Without the key, any funds in the wallet are LOST FOREVER.
+     * WARNING: irreversible. Anything that only this key can open is gone with it.
      *
      * Now calls the admin-protected API endpoint which:
      * - Validates admin role
      * - Logs the operation with CRITICAL severity for audit
-     * - DESTROYS signing key (wallet access permanently lost)
+     * - DESTROYS signing key
      * - Clears ALL data
      * - Deletes .env configuration
      *
@@ -558,7 +555,7 @@ class DataManagementViewModel(
      */
     fun wipeSigningKey(onSuccess: () -> Unit = {}) {
         val method = "wipeSigningKey"
-        logWarn(method, "DANGER: Calling API to wipe signing key - wallet access will be DESTROYED")
+        logWarn(method, "DANGER: Calling API to wipe signing key - the key will be DESTROYED")
 
         viewModelScope.launch {
             _isWipingSigningKey.value = true

@@ -179,7 +179,7 @@ thirteen laws in each (`FSD/CSD5.md`). Sending to the agent puts no row on a
 node: `POST /v1/agent/interact` is the agent's own channel, so the write is
 `row: null` and takes one step. The pause and the resume are `row: null` as well,
 and each takes one step by Eric's ruling (§2.3). The status bar's instruments
-(credits, wallet, trust shield, node switcher, the cell visualisation) are other
+(credits, trust shield, node switcher, the cell visualisation) are other
 cards' reads (§3, second table) and are not followed, except the billing sign-in
 banner, whose tag carries this screen's surface id.
 
@@ -232,7 +232,7 @@ nothing is merged quietly):
   message: a later good send does not remove it, so `on_ok` leaves `send_failed`
   as it was.
 * *Moderation and the status bar.* `btn_moderate_<id>` (CSD-065), the node
-  switcher, the trust shield, the wallet, credits and the cell visualisation are
+  switcher, the trust shield, credits and the cell visualisation are
   other cards' (§3).
 * *Which person.* Interact is the one card in Just me; the model reads no circle
   or window.
@@ -710,7 +710,6 @@ under `ciris_engine/logic/adapters/api/routes/`, node handlers in CIRISServer
 | the trust shield (`btn_trust_shield`) and the fast poll while attestation is pending; the card is CSD-052 | `GET /v1/system/verify-status` | CIRISServer `health.rs:612` (route `:706`); the agent relays (`auth_proxy.py:157`) | called: `InteractViewModel.kt:1151, 1234`, on `baseUrl` (`CIRISApiClient.kt:9566`). The node ignores `?refresh=true` | **the node serves it** (`src/health.rs:706`, open, `{data: {loaded, binary_ok, key_id, hardware_type, attestation_status, max_level, level_pending, ...}}`). **The provisional OpenAPI does not list it**, and the node does not forward `/v1/system/*`; whether the agent still relays it is not stated. **Open (CIRISAgent): if it does not, the trust shield's read answers a bare 404 on 0.6 and the shield must say so, not "unverified".** |
 | a tapped non-LLM bus arc's health and counts; the card is CSD-030 | `GET /v1/telemetry/unified` | CIRISAgent `telemetry.py:1854` | called: `InteractViewModel.kt:2443`. **Defect:** any failure is swallowed into zero counts (`CIRISApiClient.kt:9994`) | path and verb in the provisional OpenAPI; body unverified |
 | the pending-deferrals banner count (tap opens Wise Authority); the card is CSD-041 | `GET /v1/wa/status` | CIRISAgent `wa.py:440` | called: `InteractViewModel.kt:1249`; `pending_deferrals` matches; a failure keeps the previous count | path and verb in the provisional OpenAPI; body unverified. The node forwards `/v1/wa` |
-| the wallet badge (`btn_wallet_badge`); the card is CSD-057 | `GET /v1/wallet/status` | CIRISAgent `wallet.py:570` | called: `InteractViewModel.kt:705`. A failed read is `WalletBadgeState.NOT_READ` ("wallet not read", amber), never "set up wallet" | path and verb in the provisional OpenAPI; body unverified |
 | the fleet-coherence cell signal (composite, fragility, category); the card is CSD-004 | `GET /v1/my-data/capacity` | CIRISAgent `my_data.py` (`_compute_local_capacity`) | called: `InteractViewModel.kt:630` (`refreshCapacity`, agent-only, skipped in node mode) | path and verb in the provisional OpenAPI; body unverified. The node does not forward `/v1/my-data`; the client calls the agent's port |
 | report a message (`btn_moderation_*` → `sheet_moderation_proposal`); the card is CSD-065 | `POST /v1/safety/reports` | **no handler on either host** | called: `ModerationViewModel.kt:96` → `CIRISApiClient.kt:1778`, and it fails every time: the agent forwards the unknown path to the node, which 404s. `blocked_by: CIRISServer#665`. Two more defects for CSD-065: the body puts a chat MESSAGE id into `target_key_id` (`InteractScreen.kt:1924` → `CIRISApiClient.kt:1784`), and the adult-only gate is not enforced (`ModerationViewModel.kt:55`) | `0.6: pending (CIRISServer)`. `/v1/safety/*` is not mounted on 0.6 and whether it returns is not stated (server owner, 2026-12-04); an unmounted route answers a bare 404, observed on the 0.6 candidate. The screen shows CSD-065's `not_on_this_node`, not a report that failed |
 

@@ -1913,7 +1913,7 @@ def self_test() -> int:
 
         # 0. a hand-off cannot hide a route: it lands on the named screen, or,
         #    when no such screen exists, back on the caller
-        for fn, charged in (("handOffToWallet", "Screen.Wallet"), ("handOffToZzNowhere", "Screen.Consent")):
+        for fn, charged in (("handOffToScheduler", "Screen.Scheduler"), ("handOffToZzNowhere", "Screen.Consent")):
             d = fresh(f"handoff_{fn}")
             _plant_api(d, PLANT_FN)
             _plant_arm(d, "Consent", [f"{fn}(apiClient)"])
@@ -1938,11 +1938,11 @@ def self_test() -> int:
         print("  planted uncited POST /v1/zz-self-test/planted on Screen.Consent: red")
 
         # 2. the same mutating call from a second screen -> NEW duplicate mutation
-        _plant_arm(d, "Wallet", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
+        _plant_arm(d, "Scheduler", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
         rc, out = run(d)
-        if rc == 0 or "same MUTATING route" not in out or "Consent, Wallet" not in out:
+        if rc == 0 or "same MUTATING route" not in out or "Consent, Scheduler" not in out:
             return fail(out, "a planted duplicate mutation did not go red")
-        print("  planted the same POST on Screen.Wallet: red (duplicate mutation)")
+        print("  planted the same POST on Screen.Scheduler: red (duplicate mutation)")
 
         # 3. one composable, many Screens: the call inside LayerHubScreen reaches
         #    every Screen.Layer* arm — siblings, ONE card: no duplicate; a citation
@@ -1968,11 +1968,11 @@ def self_test() -> int:
         if rc != 0:
             return fail(out, f"a citation on {csd} ({cited_hub}) did not cover its siblings")
         print(f"  cited on {csd} ({cited_hub}): green for all siblings")
-        _plant_arm(d, "Wallet", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
+        _plant_arm(d, "Scheduler", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
         rc, out = run(d)
-        if rc == 0 or "same MUTATING route" not in out or f"{', '.join(hubs)}, Wallet" not in out:
-            return fail(out, "the same POST from an unrelated screen (Wallet) was not a duplicate")
-        print("  planted the same POST on Screen.Wallet: red (duplicate across cards)")
+        if rc == 0 or "same MUTATING route" not in out or f"{', '.join(hubs)}, Scheduler" not in out:
+            return fail(out, "the same POST from an unrelated screen (Scheduler) was not a duplicate")
+        print("  planted the same POST on Screen.Scheduler: red (duplicate across cards)")
 
         # 4. verb + path through a wrapper, a path builder and a URL-prefix property
         d = fresh("wrapper")
@@ -2050,7 +2050,7 @@ def self_test() -> int:
         d = fresh("stale")
         bl = json.loads((d / BASELINE).read_text())
         bl["uncited"].setdefault("Consent", []).append("GET /v1/zz-self-test/never-called")
-        bl["duplicate_mutations"].append("POST /v1/zz-self-test/never-called :: Consent, Wallet")
+        bl["duplicate_mutations"].append("POST /v1/zz-self-test/never-called :: Consent, Scheduler")
         (d / BASELINE).write_text(json.dumps(bl, indent=2, sort_keys=True) + "\n")
         rc, out = run(d)
         if rc == 0 or "baseline is stale: 2 entries fixed" not in out:

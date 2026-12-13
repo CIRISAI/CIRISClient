@@ -71,7 +71,6 @@
 - **Attach Files**: Add up to 3 files (images/documents, max 10MB each)
 - **Processing Status**: Shows current pipeline step during response
 - **Credit Indicator**: CIRIS credits remaining (if using proxy)
-- **Wallet Indicator**: ETH balance (if wallet adapter enabled)
 - **Trust Badge**: Attestation level (1-5 stars)
 
 **Action Types** (shown in timeline):
@@ -232,7 +231,6 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 **Available Adapters**:
 - **Discord**: Connect to Discord server
 - **Home Assistant**: Smart home integration
-- **Wallet**: Cryptocurrency operations
 - **Weather**: Weather forecasts (NOAA)
 - **Navigation**: Directions (OSM Nominatim)
 
@@ -291,20 +289,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 17. Wallet Screen
-**What it does**: Manage cryptocurrency for AI-to-AI payments.
-
-**Features**:
-- **Balance**: Current ETH balance
-- **Send**: Transfer funds
-- **Limits**: Daily/session spending caps
-- **History**: Transaction log
-
-**Gas Management**: Shows required ETH for transactions.
-
----
-
-### 18. Scheduler Screen
+### 17. Scheduler Screen
 **What it does**: Schedule recurring tasks.
 
 **Task Types**:
@@ -319,7 +304,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 19. Config Screen
+### 18. Config Screen
 **What it does**: Advanced configuration management.
 
 **Sections**: Grouped by prefix (adapter.*, service.*, security.*, etc.)
@@ -332,7 +317,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 20. Consent Screen
+### 19. Consent Screen
 **What it does**: Manage GDPR privacy preferences.
 
 **Consent Streams**:
@@ -344,7 +329,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 21. Users Screen
+### 20. Users Screen
 **What it does**: Manage user accounts (admin only).
 
 **Features**:
@@ -355,7 +340,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 22. Tickets Screen
+### 21. Tickets Screen
 **What it does**: Track workflow tickets.
 
 **Ticket Status**:
@@ -371,7 +356,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 23. Data Management Screen
+### 22. Data Management Screen
 **What it does**: GDPR data controls.
 
 **Options**:
@@ -381,7 +366,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 24. Runtime Screen (Advanced)
+### 23. Runtime Screen (Advanced)
 **What it does**: Step-by-step debugging of the H3ERE pipeline.
 
 **Controls**:
@@ -404,7 +389,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 25. System Screen
+### 24. System Screen
 **What it does**: System overview and controls.
 
 **Features**:
@@ -416,7 +401,7 @@ When CIRIS encounters a decision requiring human judgment (ethical uncertainty, 
 
 ---
 
-### 26. Tools Screen
+### 25. Tools Screen
 **What it does**: Browse available tools catalog.
 
 **Tool Information**:

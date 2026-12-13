@@ -187,7 +187,7 @@ actual class EnvFileUpdater(home: File? = null) {
 
     /**
      * Clear only the data directory, preserving the signing key.
-     * Use this for a "soft reset" that keeps wallet access intact.
+     * Use this for a "soft reset" that keeps the signing key.
      */
     actual suspend fun clearDataOnly(): Result<Boolean> = runCatching {
         // Clear data directories in all possible locations
@@ -229,7 +229,7 @@ actual class EnvFileUpdater(home: File? = null) {
             }
         }
 
-        // Files to preserve during soft reset (signing keys for wallet access)
+        // Files to preserve during soft reset (the signing key and its manifest)
         val preservePatterns = listOf("agent_signing", "agent_manifest")
 
         for (dataDir in dataDirs) {
@@ -256,7 +256,7 @@ actual class EnvFileUpdater(home: File? = null) {
             }
         }
 
-        println("[EnvFileUpdater.desktop] Data cleared - signing key preserved for wallet access")
+        println("[EnvFileUpdater.desktop] Data cleared - signing key preserved")
         true
     }
 }

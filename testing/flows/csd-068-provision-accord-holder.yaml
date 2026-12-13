@@ -51,8 +51,7 @@ steps:
     title: Back returns to Everyone > Safety
     description: >-
       The shell's back (`btn_nav_back`); the notice's own `btn_accord_edition_back`
-      is drawn only outside the shell (csd-057-wallet.yaml says the same of its
-      page's back).
+      is drawn only outside the shell.
     do:
       - click: btn_nav_back
     expect:

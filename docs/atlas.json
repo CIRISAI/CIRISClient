@@ -3,8 +3,8 @@
   "mode": "AGENT",
   "api": "http://127.0.0.1:8080",
   "jar": "CIRIS-linux-x64-1.5.223.jar",
-  "captured": 49,
-  "total": 49,
+  "captured": 48,
+  "total": 48,
   "flow_only": [
     "AccordCeremony",
     "AddFederationId",
@@ -588,19 +588,6 @@
       "resolved": "LayerGlobalCommunities"
     },
     {
-      "screen": "Wallet",
-      "chain": [
-        "circle_global_communities",
-        "tab_rules",
-        "nav_epistemic_wallet"
-      ],
-      "ok": true,
-      "shot": "Wallet.png",
-      "detail": "Wallet",
-      "tags": 34,
-      "resolved": "Wallet"
-    },
-    {
       "screen": "EnvironmentInfo",
       "chain": [
         "circle_local_community",
@@ -886,16 +873,6 @@
       },
       "Billing": {
         "id": "billing",
-        "tab": "rules",
-        "circles": [
-          "global-communities"
-        ],
-        "agent_only": false,
-        "instrument": null,
-        "has_screen": true
-      },
-      "Wallet": {
-        "id": "wallet",
         "tab": "rules",
         "circles": [
           "global-communities"
@@ -1408,8 +1385,8 @@
       "A surface has a GROUP (the rail section it is filed under) and a PARENT (the chevron that reveals it). They are independent. Config, Runtime and System are filed under <b>node</b> while hanging off AgentSettings, which is filed under <b>agent</b>; GraphMemory is filed under node beneath Memory. The nav calls this deliberate \u2014 the agent framing alongside the node-infra framing \u2014 but a reader expecting one tree mis-reads all four."
     ],
     [
-      "Thirteen surfaces have no group",
-      "They reach the rail only through a parent's chevron: Sessions under Interact, Scheduler under Tickets, LLM Settings and Skills under Agent Settings, Audit and Consent under Data, Wallet under Billing, Logs under Telemetry, and the four Layer children. Collapse the parent and they are gone \u2014 which is why they were the last screens the atlas could reach."
+      "Twelve surfaces have no group",
+      "They reach the rail only through a parent's chevron: Sessions under Interact, Scheduler under Tickets, LLM Settings and Skills under Agent Settings, Audit and Consent under Data, Logs under Telemetry, and the four Layer children. Collapse the parent and they are gone \u2014 which is why they were the last screens the atlas could reach."
     ],
     [
       "One surface has no route at all",
