@@ -95,8 +95,10 @@ class RecordingSetupNode : SetupNode {
     override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult {
         calls += "complete"; lastRequest = request; return complete()
     }
-    override suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
-        calls += "anchor"; return anchor(onApproving)
+    /** The look window the last anchor call was given (CIRISClient#434: one look when run without AI). */
+    var lastAnchorLookMs: Long? = null
+    override suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
+        calls += "anchor"; lastAnchorLookMs = lookForMs; return anchor(onApproving)
     }
     override suspend fun persistLocation(location: LocationSearchResult) { calls += "location" }
     override fun heldSignInUrl(provider: String, nonce: String): String =

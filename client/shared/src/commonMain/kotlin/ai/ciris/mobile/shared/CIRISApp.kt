@@ -1235,6 +1235,15 @@ fun CIRISApp(
                 // The node's edition, for the under-18 request and scoring. Production never passed it, so the
                 // request always read UNKNOWN and sent nothing (CIRISClient#378).
                 nodeEditionProvider = { capsNow.value.edition },
+                // THE HAND-OFF IS RECORDED WHEN SETUP LANDS, NOT WHEN APPLY FINISHES (CIRISClient#434).
+                // onSetupComplete below runs only once every Apply item has settled, and the base-link
+                // anchor after the agent's setup looked for 60 s on the port the agent had just closed.
+                // So with CIRIS_NODE_URL pinned to :8080 the hand-off was never recorded, reconcileLocalNode
+                // had nothing to follow, and the supervisor revived :8080 in a loop (run 49050096091).
+                onAgentSetupLanded = {
+                    val endpoint = syncBackendFromEnv(envFileUpdater, apiClient)
+                    platformLog(TAG, "[INFO][BACKEND] agent setup landed; the backend is :${endpoint.port}")
+                },
             )
         }
     // Set HA addon mode if running in Home Assistant addon context
