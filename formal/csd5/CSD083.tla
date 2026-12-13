@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 198420 distinct states with this model; TLC
+   The Python explorer reaches 348240 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -58,7 +58,6 @@ Drop_require_signin(s) == [s EXCEPT !.l_require_signin = "no"]
 Drop_scored(s) == [s EXCEPT !.l_scored = "unanswered"]
 Drop_secure_open(s) == [s EXCEPT !.l_secure_open = "false"]
 Drop_shaping(s) == [s EXCEPT !.l_shaping = "none"]
-Drop_signin(s) == [s EXCEPT !.l_signin = "none"]
 Drop_signin_error(s) == [s EXCEPT !.l_signin_error = "false"]
 Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
 Drop_test(s) == [s EXCEPT !.r_test = "idle", !.q_test_provider = "-", !.q_test_api_key = "-"]
@@ -73,28 +72,27 @@ Match_test(s) == (s.q_test_provider = s.l_provider) /\ ((s.q_test_api_key = "bla
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF (s.l_path = "new") THEN s ELSE Drop_signin(s)
-        n2 == IF ((n1.l_step = "you") /\ (n1.l_signin = "none")) THEN n1 ELSE Drop_signin_error(n1)
-        n3 == IF (n2.l_path = "new") THEN n2 ELSE Drop_name(n2)
-        n4 == IF ((n3.l_path = "new") /\ (n3.l_signin = "local")) THEN n3 ELSE Drop_username(n3)
-        n5 == IF ((n4.l_path = "new") /\ (n4.l_signin = "local")) THEN n4 ELSE Drop_password(n4)
-        n6 == IF ((n5.l_path = "new") /\ (n5.l_signin = "local")) THEN n5 ELSE Drop_confirm(n5)
-        n7 == IF (n6.l_path = "new") THEN n6 ELSE Drop_age(n6)
-        n8 == IF ((n7.l_path = "new") /\ (n7.l_age = "minor")) THEN n7 ELSE Drop_ownership_result(n7)
-        n9 == IF (n8.l_step = "you") THEN n8 ELSE Drop_mark(n8)
-        n10 == IF (n9.l_step = "secure") THEN n9 ELSE Drop_secure_open(n9)
-        n11 == IF (n10.l_step = "secure") THEN n10 ELSE Drop_require_signin(n10)
-        n12 == IF (n11.l_step = "private") THEN n11 ELSE Drop_private_open(n11)
-        n13 == IF (((n12.l_step = "private") /\ (n12.l_private_open = "true")) /\ (n12.r_options = "ok")) THEN n12 ELSE Drop_shaping(n12)
-        n14 == IF ((n13.l_step = "private") /\ (n13.l_private_open = "true")) THEN n13 ELSE Drop_location(n13)
-        n15 == IF (((n14.l_step = "private") /\ (n14.l_private_open = "true")) /\ (n14.r_options = "ok")) THEN n14 ELSE Drop_relay(n14)
-        n16 == IF (n15.l_traces = "yes") THEN n15 ELSE Drop_scored(n15)
-        n17 == IF (n16.l_step \in {"agent", "review"}) THEN n16 ELSE Drop_want(n16)
-        n18 == IF ((n17.l_step \in {"agent", "review"}) /\ ((n17.l_signin = "provider") \/ (n17.l_llm # "hosted"))) THEN n17 ELSE Drop_llm(n17)
-        n19 == IF (n18.l_step \in {"agent", "review"}) THEN n18 ELSE Drop_provider(n18)
-        n20 == IF ((n19.l_step \in {"agent", "review"}) /\ (n19.l_provider = "openai")) THEN n19 ELSE Drop_api_key(n19)
-        n21 == IF (n20.l_step = "agent") THEN n20 ELSE Drop_agent_open(n20)
-    IN  n21
+    LET n1 == IF ((s.l_step = "you") /\ (s.l_signin = "none")) THEN s ELSE Drop_signin_error(s)
+        n2 == IF (n1.l_path = "new") THEN n1 ELSE Drop_name(n1)
+        n3 == IF ((n2.l_path = "new") /\ (n2.l_signin = "local")) THEN n2 ELSE Drop_username(n2)
+        n4 == IF (n3.l_signin = "local") THEN n3 ELSE Drop_password(n3)
+        n5 == IF ((n4.l_path = "new") /\ (n4.l_signin = "local")) THEN n4 ELSE Drop_confirm(n4)
+        n6 == IF (n5.l_path = "new") THEN n5 ELSE Drop_age(n5)
+        n7 == IF ((n6.l_path = "new") /\ (n6.l_age = "minor")) THEN n6 ELSE Drop_ownership_result(n6)
+        n8 == IF (n7.l_step = "you") THEN n7 ELSE Drop_mark(n7)
+        n9 == IF (n8.l_step = "secure") THEN n8 ELSE Drop_secure_open(n8)
+        n10 == IF (n9.l_step = "secure") THEN n9 ELSE Drop_require_signin(n9)
+        n11 == IF (n10.l_step = "private") THEN n10 ELSE Drop_private_open(n10)
+        n12 == IF (((n11.l_step = "private") /\ (n11.l_private_open = "true")) /\ (n11.r_options = "ok")) THEN n11 ELSE Drop_shaping(n11)
+        n13 == IF ((n12.l_step = "private") /\ (n12.l_private_open = "true")) THEN n12 ELSE Drop_location(n12)
+        n14 == IF (((n13.l_step = "private") /\ (n13.l_private_open = "true")) /\ (n13.r_options = "ok")) THEN n13 ELSE Drop_relay(n13)
+        n15 == IF (n14.l_traces = "yes") THEN n14 ELSE Drop_scored(n14)
+        n16 == IF (n15.l_step \in {"agent", "review"}) THEN n15 ELSE Drop_want(n15)
+        n17 == IF ((n16.l_step \in {"agent", "review"}) /\ ((n16.l_signin = "provider") \/ (n16.l_llm # "hosted"))) THEN n16 ELSE Drop_llm(n16)
+        n18 == IF (n17.l_step \in {"agent", "review"}) THEN n17 ELSE Drop_provider(n17)
+        n19 == IF ((n18.l_step \in {"agent", "review"}) /\ (n18.l_provider = "openai")) THEN n18 ELSE Drop_api_key(n18)
+        n20 == IF (n19.l_step = "agent") THEN n19 ELSE Drop_agent_open(n19)
+    IN  n20
 
 Init == st \in {
         [x_mode |-> mode0,

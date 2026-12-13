@@ -61,7 +61,10 @@ def test_a_run_told_a_person_signs_in_plans_the_held_sign_in_and_no_form(journey
     labels = _labels(journey, seen)
     assert "press you_signin_web (hold_flow done)" in labels, labels
     assert "press you_local" not in labels and "press use_local" not in labels
-    assert not any("username" in label or "password" in label for label in labels), labels
+    # Only what the run TYPES: the hand-off line names the password member too, as blank (CSD-083 passes it, CIRISClient#444).
+    typed = [label for label in labels if label.startswith("type ")]
+    assert typed == ["type you_name"], labels
+    assert any("signin=provider, password=blank" in label for label in labels), labels
 
 
 def test_the_local_form_on_screen_keeps_the_default_plan(journey):

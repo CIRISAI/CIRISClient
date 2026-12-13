@@ -100,7 +100,8 @@ wizard's are the four steps'. The page is explored for every valuation of what t
 over (`takes`), and once per citing context.
 
 **The run.** Apply starts the items in a fixed order, one at a time (`SetupApplyRunner.run`): the
-CIRIS ID, the claim (or the join), the owner session, then the age, being visible, the privacy
+CIRIS ID, the claim (or the join), the owner session, the link when there is a sign-in to link
+(§2.1.1), then the age, being visible, the privacy
 options, scoring and traces, then the assistant's setup and the base link. Each `run_*` act is the
 app doing that item by itself; it is present when the items before it have settled and the item
 it needs has landed (the CIRIS ID before the claim, the claim before the session, the session
@@ -111,14 +112,15 @@ has settled, `stopped` otherwise.
 
 ```yaml csd:inputs
 context: [mode]
-takes: [path, age, visibility, traces, scored, hardware, want]
+takes: [path, age, visibility, traces, scored, hardware, want, signin, password]
 cited_by: {CSD-083: [{mode: node}, {mode: agent}]}
 local:
   # What the wizard hands over (CSD-083). Each lives only where the code still reads it.
   path:       {type: enum, values: [new, existing]}
   # `minor` on the new-ID path never arrives from the wizard (CSD-083 refuses it on step 1, section 2.5); the page is still explored
   # for it, and for it Apply does not start (`refused`, `review_refused`).
-  age:        {type: enum, values: [unanswered, adult, minor]}
+  # Asked on the new-ID path only: the wizard hands none on the add-a-device path (CSD-083 `age`), and nothing here reads one there.
+  age:        {type: enum, values: [unanswered, adult, minor], lives_while: "path = new"}
   visibility: {type: enum, values: [visible, only_added], lives_while: "age in [unanswered, adult]"}
   traces:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "not (path = new and age = minor)"}
   scored:     {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes and not (path = new and age = minor)"}
@@ -127,6 +129,12 @@ local:
   # "Want an AI assistant?" from Your agent: the assistant's setup is sent either way (No runs the agent without AI), and its
   # line says which.
   want:       {type: enum, values: [unanswered, "yes", "no"], lives_while: "mode = agent"}
+  # The sign-in chosen on step 1, and the local form's password. This page reads them for one thing: whether there is a sign-in
+  # to link (`to_link`). So each is kept only while the link's line is in the list (`has_link`), and every hand-off with nothing to
+  # link is one page. The wizard keeps both on the add-a-device path (CSD-083), where a password typed before "Already use CIRIS
+  # on another device?" is the one case a local account has something to link.
+  signin:     {type: enum, values: [none, provider, local], lives_while: has_link}
+  password:   {type: text, lives_while: "path = existing and signin = local"}
   started:    {type: bool}
   backend:    {type: enum, values: [default, pkcs11, platform_sealed, software], lives_while: "not started and hardware = yes"}
   second_factor: {type: enum, values: ["no", "yes"], lives_while: "not started and hardware = yes"}
@@ -136,10 +144,11 @@ local:
   identity_result:   {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   claim_result:      {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   session_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
-  # The sign-in chosen at setup, made to reach the owner (CIRISClient#436, CIRISServer#992), right after the session. `none`:
-  # there is nothing to link, or the node does not offer it (`signin-state` `owner_signin` absent or false; a 404 behind a yes),
-  # and the line goes, as the base link's does.
-  link_result:       {type: enum, values: [waiting, done, refused, failed, none], keyed_on: reason_id}
+  # The sign-in chosen at setup, made to reach the owner (CIRISClient#436, CIRISServer#992), right after the session. It lives only
+  # when there is one to link (`to_link`, CIRISClient#444): with nothing to link the item is not in the list and nothing is sent.
+  # `none`: the node does not offer it (`signin-state` `owner_signin` absent or false; a 404 behind a yes), and the line goes, as
+  # the base link's does.
+  link_result:       {type: enum, values: [waiting, done, refused, failed, none], keyed_on: reason_id, lives_while: to_link}
   # The owner session did not land: the answers after it were not sent (`NOT_SENT`), and say so.
   not_sent:          {type: bool}
   age_result:        {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
@@ -255,7 +264,10 @@ defs:
   refused:        "path = new and age = minor"
   has_identity:   "path = new and age != minor"
   has_session:    "not refused and not unclaimed_finish"
-  has_link:       "has_session and link_result != none"
+  # Something to link (`signInToLink`, CIRISClient#444): a provider sign-in, on either path, or on the add-a-device path the local
+  # form's password. A new CIRIS ID with a local account has none: its claim already carries the password.
+  to_link:        "signin = provider or (path = existing and signin = local and password != blank)"
+  has_link:       "has_session and to_link and link_result != none"
   has_age:        "path = new and age = adult and not unclaimed_finish"
   has_visibility: "age in [unanswered, adult] and visibility = visible and not unclaimed_finish"
   has_privacy:    "not refused and not unclaimed_finish"
@@ -363,6 +375,7 @@ acts:
         on_refused: [{set: {session_result: refused}}]
         on_fail:    [{set: {session_result: failed}}, {ask: session_seen}]
   - {id: skip_answers, present: r_not_sent, effect: [{set: {not_sent: true}}]}
+  # The link, only when there is a sign-in to link (`has_link`). The app does it by itself like every `run_*`: no control is drawn.
   - id: run_link
     present: r_link
     effect:
@@ -529,6 +542,13 @@ acts:
 session lapsed after 24 hours with the app closed, and the next Google sign-in reached an Observer
 (CIRISServer#992). Two acts close that, both owned by CIRISServer#992 and both loopback only:
 
+* **Only when there is something to link (`to_link`, CIRISClient#444).** The item is in the list, and
+  its line is drawn, for a provider sign-in (on either path) and, on the add-a-device path, for a
+  local account whose password was typed before "Already use CIRIS on another device?". A new CIRIS
+  ID with a local account has nothing to link: its claim already carries the password, so there is no
+  line, no `run_link` and nothing sent (`signInToLink`, `applyItems`). A device that joins without
+  either has none too. The sign-in and the password are the wizard's answers, handed over with the
+  rest (CSD-083 `hands_off`, `signin` and `password`).
 * **The link (`link`, `run_link`).** Right after the owner session (the add-device session, or the
   claim's), the sign-in chosen at setup is presented: the held web sign-in while it lives (at the
   join; a hold is one use and lasts 30 minutes), else the provider's ID token (also when the node
@@ -555,9 +575,10 @@ onto the owner at the owner binding that makes the node `claimed`. So the `link`
 (the agent-mode refusals and failures, `waiting`, and `link_seen`, a read the client does not make) sit
 in `uncovered_cases_baseline.json` as this client's test debt, not as anything owed by the model.
 
-Where the code is narrower than the model: the item is listed only when there is a sign-in to
-present (a provider sign-in with a hold or an ID token, or a local account on the add-a-device
-path); the model lets `link_result` be `none` for that, which is the same line drawn the same way.
+Where the model is coarser than the code: a provider sign-in is one value here, so the item is
+listed for every one; the code lists it only when that sign-in still holds a hold or an ID token
+(`signInToLink`), and takes the line away when the hold was already used and there is no token
+(`runLink`). The model reaches the same page through `not_served` (`link_result = none`, no line).
 
 ### 2.2 What each line says, and where the model is coarser
 
