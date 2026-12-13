@@ -4776,6 +4776,7 @@ def gate(args) -> int:
     EXT_HELD.update(external_held(blocks_all))
     if not args.card:
         problems += composition_problems(blocks_all, reg)
+        problems += misspelled_fences()           # what the export would refuse on, said on a pull request
     for path in cards:
         if not is_csd5(path):
             # Asked for by name: saying nothing would read as a pass.
@@ -5144,6 +5145,19 @@ def cross_card(cards: dict, pairs: dict[str, set[str]]) -> dict[str, list[str]]:
     return lines
 
 
+def misspelled_fences(cards_dir: Path | None = None) -> list[str]:
+    """Cards with no CSD/5 block whose text still names `csd:inputs`: a misspelled fence would drop the card from the
+    export without a word. The export refuses on these, and so does the gate, because the export runs only on a
+    release: CSD-149 said in prose that it "carries no `csd:inputs`", passed every pull-request check, and stopped
+    the v0.6.10 release job after the tag was pushed. Prose names the blocks in words ("the three CSD/5 blocks")."""
+    out = []
+    for path in sorted((cards_dir or CARDS).glob("CSD-*.md")):
+        if not is_csd5(path) and "csd:input" in path.read_text(encoding="utf-8").lower():
+            out.append(f"{path.name[:7]}: the text names `csd:inputs` but no ```yaml csd:inputs fence parses; "
+                       "a misspelled fence would drop the card from the export")
+    return out
+
+
 def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, allow_failing: bool = False) -> int:
     """Write every gated card's derived tags to `out` (JSON). Refused, with `out` removed, when a gated card does not
     load, a csd:inputs fence is misspelled, the registry is not the pinned copy, or (unless `allow_failing`) a card
@@ -5181,10 +5195,8 @@ def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, al
             if lines:
                 failing[cid] = lines
         else:
-            if "csd:input" in text.lower():
-                fatal.append(f"{cid}: the text names `csd:inputs` but no ```yaml csd:inputs fence parses; "
-                             "a misspelled fence would drop the card from the export")
             (drafts if DRAFT_FENCE.search(text) else not_gated).append(cid)
+    fatal += misspelled_fences(cards_dir)
     if not cards and not fatal:
         fatal.append("no CSD/5 card was found; the card parser finds nothing where cards exist")
     for c, ls in cross_card(cards, pairs).items():
