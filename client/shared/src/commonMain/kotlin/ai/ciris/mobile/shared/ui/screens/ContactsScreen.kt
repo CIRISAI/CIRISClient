@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.models.federation.chatLine
 import ai.ciris.mobile.shared.models.federation.ContactReach
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -75,6 +76,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 
@@ -388,7 +391,13 @@ fun ContactsScreen(
             if (!pickerMode && listState == PeopleListState.EMPTY && showAddCard) emptyBlock(true)
 
             // ── Add someone ───────────────────────────────────────────────────
-            if (showAddCard) {
+            // Over a list with rows, the card and the requests are the list's
+            // first items, so the body scrolls as one. Above a LazyColumn that
+            // takes what is left, an open card on a phone left the list no
+            // height at all, and no row could be scrolled to, by a person or by
+            // the harness (CIRISClient#427).
+            val listEmptyNow = if (pickerMode) peers.isEmpty() else contacts.isEmpty() && pendingContacts.isEmpty()
+            val addCard: @Composable () -> Unit = {
                 AddContactCard(
                     keyId = addKeyId,
                     // The card's line is about the code that was sent; a changed code lets go of it.
@@ -414,16 +423,17 @@ fun ContactsScreen(
                     edition2 = viewModel.edition() == NodeEdition.EDITION_2,
                 )
             }
+            if (showAddCard && listEmptyNow) addCard()
 
             // ── Contact requests (CSD-109) ────────────────────────────────────
             // Above every list state: a person with no contacts yet is exactly
             // the one most likely to have someone asking to connect.
-            if (!pickerMode && requests != null) ContactRequestsSection(requests)
+            val showRequests = !pickerMode && requests != null
+            if (showRequests && listEmptyNow) requests?.let { ContactRequestsSection(it) }
 
             // ── Loading ───────────────────────────────────────────────────────
             // A pending code is a row (never a contact), so a list of only
             // pending rows is not empty.
-            val listEmptyNow = if (pickerMode) peers.isEmpty() else contacts.isEmpty() && pendingContacts.isEmpty()
             if (loading && listEmptyNow) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     StateBlock(ListState.Loading, tag = PeopleTags.LOADING)
@@ -444,10 +454,18 @@ fun ContactsScreen(
 
             // ── The list ──────────────────────────────────────────────────────
             LazyColumn(
+                // Drivable: `/scroll` reaches this list, not a container beside it (#427).
+                state = rememberTestableLazyListState(name = PeopleTags.LIST),
                 modifier = Modifier.fillMaxSize().testable(PeopleTags.LIST),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The card and the requests carry their own 16 dp inset, as they do
+                // above an empty list; they bleed through the list's so they line up.
+                if (showAddCard) item(key = "add_card") { Box(Modifier.bleedHorizontal(16.dp)) { addCard() } }
+                if (showRequests) requests?.let { r ->
+                    item(key = "contact_requests") { Box(Modifier.bleedHorizontal(16.dp)) { ContactRequestsSection(r) } }
+                }
                 if (pickerMode) {
                     peerPickerItems(peers) { peer -> onPeerPicked?.invoke(peer) }
                 } else {
@@ -1031,4 +1049,20 @@ private fun trustLabel(trust: PeerTrustState): String = when (trust) {
     PeerTrustState.UNTRUSTED -> localizedString("mobile.contacts_key_not_accepted")
     PeerTrustState.BLOCKED -> localizedString("mobile.contacts_key_blocked")
     PeerTrustState.UNKNOWN -> localizedString("mobile.contacts_key_undecided")
+}
+
+/**
+ * Widen this by [h] on each side, through a parent's horizontal content padding: a
+ * block that carries its own inset lines up inside a padded LazyColumn as it does
+ * outside one (CIRISClient#427).
+ */
+private fun Modifier.bleedHorizontal(h: Dp): Modifier = layout { measurable, constraints ->
+    val extra = h.roundToPx() * 2
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = constraints.minWidth + extra,
+            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth,
+        ),
+    )
+    layout(placeable.width - extra, placeable.height) { placeable.place(-h.roundToPx(), 0) }
 }

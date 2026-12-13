@@ -37,10 +37,17 @@ fixture: two_node
 # (`onKeyIdChange` -> `clearAddError`) and the card closes on the header
 # toggle; `when:` keeps the toggle from OPENING the card on a run that failed
 # before it got there.
+# Since #406 the last add step leaves "Already in your contacts" on the card, and
+# a card kept up by its line does not close on the header toggle (CSD-005
+# `add_card`: `... or add_result != none`); the toggle only flipped `add_open`
+# under it, and csd_006 met the card still open on the Android emulator
+# (CIRISClient#427, run 49008636240). The line's own dismiss lets it go first.
 cleanup:
   - click: btn_contact_code_close
   - input: {input_contacts_add_key: ""}
     when: contacts_add_refusal
+  - click: btn_contacts_add_dismiss
+    when: btn_contacts_add_dismiss
   - click: btn_contacts_add_open
     when: card_contacts_add
 

@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.platform
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -9,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import ai.ciris.mobile.shared.testing.TestAutomationState
@@ -92,4 +95,70 @@ fun rememberTestableScrollState(initial: Int = 0, name: String? = null): ScrollS
 /** `verticalScroll` over a state automation can drive. See [rememberTestableScrollState]. */
 fun Modifier.testableVerticalScroll(name: String? = null): Modifier = composed {
     verticalScroll(rememberTestableScrollState(name = name))
+}
+
+/**
+ * The same, for a LAZY list. A `LazyColumn` over a bare `rememberLazyListState()`
+ * is a container `/scroll` cannot reach: the request goes to whatever other
+ * scrollable is registered, which moves and reports `moved` while the row the
+ * caller wants stays where it was (CIRISClient#427: People's list under the
+ * add card on the Android emulator, "composed but off screen after scrolling
+ * (scrolls: down: moved)").
+ *
+ * A lazy list knows no total height, so the offsets it reports are an estimate
+ * from the average height of the items it has laid out: enough for `/scroll`
+ * to tell moved from stuck and top from bottom, which is all it says.
+ */
+@Composable
+fun rememberTestableLazyListState(name: String? = null): LazyListState {
+    val state = rememberLazyListState()
+    if (!TestAutomation.isEnabled()) return state
+
+    val token = remember(name) { TestAutomationState.registerScrollable(name) }
+    DisposableEffect(token) {
+        onDispose { TestAutomationState.unregisterScrollable(token) }
+    }
+    LaunchedEffect(token, state) {
+        snapshotFlow { lazyMax(state) }.collect { TestAutomationState.setScrollableCapacity(token, it) }
+    }
+    LaunchedEffect(token, state) {
+        TestAutomationState.scrollRequests.collectLatest { request ->
+            if (request == null ||
+                !TestAutomationState.isActiveScrollable(token, request.container)
+            ) return@collectLatest
+            val delta = when (request.direction.lowercase()) {
+                "up" -> -request.amount
+                else -> request.amount
+            }
+            val before = lazyOffset(state)
+            try {
+                state.animateScrollBy(delta.toFloat())
+            } catch (e: CancellationException) {
+                TestAutomationState.clearScrollRequest(request)
+                throw e
+            }
+            TestAutomationState.recordScrollOutcome(before, lazyOffset(state), lazyMax(state))
+            TestAutomationState.clearScrollRequest(request)
+        }
+    }
+    return state
+}
+
+private fun lazyAverageItem(state: LazyListState): Int {
+    val seen = state.layoutInfo.visibleItemsInfo
+    return if (seen.isEmpty()) 0 else seen.sumOf { it.size } / seen.size
+}
+
+/** How far down the list is, in estimated pixels. */
+private fun lazyOffset(state: LazyListState): Int =
+    state.firstVisibleItemIndex * lazyAverageItem(state) + state.firstVisibleItemScrollOffset
+
+/** How far it can go, in the same estimate; 0 when it cannot move either way. */
+private fun lazyMax(state: LazyListState): Int {
+    if (!state.canScrollForward && !state.canScrollBackward) return 0
+    val info = state.layoutInfo
+    val viewport = info.viewportEndOffset - info.viewportStartOffset
+    val estimate = info.totalItemsCount * lazyAverageItem(state) - viewport
+    // At the end the estimate can fall short of where the list is; never below it.
+    return maxOf(estimate, lazyOffset(state), 1)
 }
