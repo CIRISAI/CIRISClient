@@ -1227,6 +1227,9 @@ fun CIRISApp(
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> signInLock.onBackground()
                 androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    // The trust chip is read again on the way back (CIRISClient#456): a read that failed
+                    // while the app was away is not what the person comes back to.
+                    interactViewModel.onAppForeground()
                     if (signInLock.onForeground() && isSignedInSurface(currentScreen)) {
                         platformLog(TAG, "[INFO][auth] back after more than five minutes with sign-in every time on — Login")
                         signInSheetReason = null

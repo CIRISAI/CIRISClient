@@ -192,7 +192,8 @@ class InteractViewModel(
          *
          *   history            6 s  → 10/min  (3 s → 20/min only while a reply is awaited)
          *   audit backstop    60 s  →  1/min  (SSE pushes each action as it happens)
-         *   health           60 s  →  4/min  (config + services status + verify + WA)
+         *   health           60 s  →  3/min  (config + services status + WA)
+         *   trust            60 s  →  1/min  (verify-status; 5 s only while an attestation is pending)
          *   SSE reconnects            ≤ 2/min  (30 s cap; paced like any poll)
          *   status / adapters          0       (/v1/system/health and /v1/system/adapters
          *                                        are exempt from the agent's limiter)
@@ -234,10 +235,11 @@ class InteractViewModel(
         private const val STATUS_POLL_INTERVAL_MS = 5000L
 
         /**
-         * 30 s → 60 s (gate run 39755201812): each tick is four counted
-         * requests (LLM config, CIRIS services status, verify-status, WA
-         * status) for values that change on a settings edit, not by the
-         * second; 8/min was a quarter of the background budget.
+         * 30 s → 60 s (gate run 39755201812): each tick is three counted
+         * requests (LLM config, CIRIS services status, WA status) for values
+         * that change on a settings edit, not by the second; 8/min was a
+         * quarter of the background budget. verify-status is read by the
+         * trust chip's own loop ([TrustChipPoll]), at the same 60 s once settled.
          */
         private const val HEALTH_POLL_INTERVAL_MS = 60000L
 
@@ -250,7 +252,6 @@ class InteractViewModel(
          */
         private const val HEALTH_FAST_POLL_MS = 5000L
         private const val HEALTH_FAST_MAX_TICKS = 12
-        private const val TRUST_PENDING_POLL_INTERVAL_MS = 5000L  // Fast polling when Play Integrity pending
         private const val MAX_BUBBLES = 8
         private const val BUBBLE_LIFETIME_MS = 2000L
         private const val MAX_TIMELINE_EVENTS = 100
@@ -720,7 +721,7 @@ class InteractViewModel(
     private var pollingJob: Job? = null
     private var statusJob: Job? = null
     private var healthJob: Job? = null
-    private var trustPollJob: Job? = null  // Separate fast polling for trust when pending
+    private var trustPollJob: Job? = null  // The trust chip's one reader (TrustChipPoll); never stops for the session
     private var sseJob: Job? = null
     private var isFirstLoad = true
     private var authErrorCount = 0
@@ -1499,85 +1500,53 @@ class InteractViewModel(
             }
         }
 
-        // Start separate fast trust polling for when Play Integrity is pending
-        startTrustPendingPolling()
+        // The trust chip has its own reader, which never stops for the session (CIRISClient#456).
+        startTrustPolling()
     }
 
     /**
-     * Fast polling for trust status when Play Integrity is pending.
-     * Polls every 5 seconds until Play Integrity completes, then stops.
-     * Also triggers Play Integrity automatically if levelPending=true.
+     * The trust chip's reader ([TrustChipPoll], CIRISClient#456): every 5 s while an attestation is pending, every
+     * 60 s once the level is settled, backing off after a read that failed, and never stopping. A failed read is
+     * published as not read, never as a level. It also asks for the device attestation when the level is pending.
      */
-    private fun startTrustPendingPolling() {
-        val method = "startTrustPendingPolling"
-        logInfo(method, "Starting trust pending polling (interval=${TRUST_PENDING_POLL_INTERVAL_MS}ms)")
+    private val trustPoll = TrustChipPoll(
+        read = { asAgentBackground { apiClient.getVerifyStatus() } },
+        publish = { status ->
+            val before = _trustStatus.value
+            _trustStatus.value = status
+            if (status.isLoaded && (status.maxLevel != before.maxLevel || status.levelPending != before.levelPending)) {
+                logInfo("trustPoll", "Trust: level=${status.maxLevel}/5, pending=${status.levelPending} (was ${before.maxLevel}, pending=${before.levelPending})")
+            }
+        },
+        onPending = { requestDeviceAttestationOnce() },
+        log = { logWarn("trustPoll", it) },
+    )
 
-        trustPollJob = viewModelScope.launch {
-            // Wait a bit for initial health fetch to complete
-            delay(2000)
+    private fun startTrustPolling(initialDelayMs: Long = 2000L) {
+        if (trustPollJob?.isActive == true) return
+        logInfo("startTrustPolling", "Starting the trust chip's reader")
+        // Wait a bit for the first health read to go out.
+        trustPollJob = viewModelScope.launch { trustPoll.run(initialDelayMs) }
+    }
 
-            while (isActive) {
-                // Fetch fresh trust status
-                fetchTrustStatus()
-                val currentTrust = _trustStatus.value
-
-                // If levelPending is true, trigger Play Integrity if not already triggered
-                if (currentTrust.levelPending) {
-                    if (!deviceAttestationTriggered && deviceAttestationCallback != null) {
-                        logInfo(method, "Level pending=true, triggering device attestation automatically...")
-                        deviceAttestationTriggered = true
-                        deviceAttestationCallback?.onDeviceAttestationRequested { result ->
-                            logInfo(method, "Device attestation completed: $result")
-                            // After device attestation succeeds, refresh trust status
-                            // so the backend's re-attestation (with device attestation included)
-                            // is picked up by the UI
-                            viewModelScope.launch {
-                                delay(2000) // Give backend time to re-attest
-                                fetchTrustStatus()
-                                logInfo(method, "Trust status refreshed after device attestation")
-                            }
-                        }
-                    }
-                    logDebug(method, "Level pending=true (level=${currentTrust.maxLevel}), continuing fast poll...")
-                    delay(TRUST_PENDING_POLL_INTERVAL_MS)
-                } else {
-                    // Play Integrity is complete, stop fast polling
-                    logInfo(method, "Level pending=false (level=${currentTrust.maxLevel}/5), stopping fast poll")
-                    break
-                }
+    /** Level pending: ask for the device attestation (Play Integrity), once. */
+    private fun requestDeviceAttestationOnce() {
+        val method = "requestDeviceAttestationOnce"
+        if (deviceAttestationTriggered || deviceAttestationCallback == null) return
+        logInfo(method, "Level pending=true, triggering device attestation automatically...")
+        deviceAttestationTriggered = true
+        deviceAttestationCallback?.onDeviceAttestationRequested { result ->
+            logInfo(method, "Device attestation completed: $result")
+            // The backend re-attests with the device attestation included; read it once it has had time to.
+            viewModelScope.launch {
+                delay(2000)
+                trustPoll.readNow()
             }
         }
     }
 
     /**
-     * Fetch just trust status (for fast polling when pending)
-     */
-    private suspend fun fetchTrustStatus() {
-        val method = "fetchTrustStatus"
-        try {
-            val verifyStatus = asAgentBackground { apiClient.getVerifyStatus() }
-            val previousLevel = _trustStatus.value.maxLevel
-            val previousPending = _trustStatus.value.levelPending
-            _trustStatus.value = TrustStatus(
-                maxLevel = verifyStatus.maxLevel,
-                isLoaded = verifyStatus.loaded,
-                keyStatus = verifyStatus.keyStatus,
-                attestationStatus = verifyStatus.attestationStatus,
-                levelPending = verifyStatus.levelPending
-            )
-            if (verifyStatus.maxLevel != previousLevel) {
-                logInfo(method, "Trust level changed: $previousLevel -> ${verifyStatus.maxLevel}")
-            }
-            if (verifyStatus.levelPending != previousPending) {
-                logInfo(method, "Level pending changed: $previousPending -> ${verifyStatus.levelPending}")
-            }
-        } catch (e: Exception) {
-            logWarn(method, "Failed to fetch trust status: ${e.message}")
-        }
-    }
-
-    /**
-     * Fetch LLM health, credits, and trust status
+     * Fetch LLM health and credits (trust is [trustPoll]'s)
      */
     private suspend fun fetchHealthData(llmOnly: Boolean = false) {
         val method = "fetchHealthData"
@@ -1637,21 +1606,6 @@ class InteractViewModel(
             }
             if (llmOnly) return
 
-            // Fetch trust status (uses cached attestation from auth service)
-            try {
-                val verifyStatus = apiClient.getVerifyStatus()
-                _trustStatus.value = TrustStatus(
-                    maxLevel = verifyStatus.maxLevel,  // Use backend's authoritative level
-                    isLoaded = verifyStatus.loaded,
-                    keyStatus = verifyStatus.keyStatus,
-                    attestationStatus = verifyStatus.attestationStatus,
-                    levelPending = verifyStatus.levelPending
-                )
-                logDebug(method, "Trust: level=${verifyStatus.maxLevel}/5, keyStatus=${verifyStatus.keyStatus}, pending=${verifyStatus.levelPending}")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to fetch trust status: ${e.message}")
-            }
-
             // Fetch pending deferrals count for WA banner
             try {
                 val waStatus = apiClient.getWAStatus()
@@ -1680,38 +1634,17 @@ class InteractViewModel(
     }
 
     /**
-     * Refresh trust status (called when opening trust page)
-     * Also restarts fast polling if Play Integrity is still pending.
+     * Read the trust status now (the screen opening): the reader is started if it is not running, its wait is cut
+     * short, and its back-off starts over.
      */
     fun refreshTrustStatus() {
-        viewModelScope.launch {
-            try {
-                // On screen entry, not a tap: background, paced with the rest.
-                val verifyStatus = asAgentBackground { apiClient.getVerifyStatus() }
-                val previousLevel = _trustStatus.value.maxLevel
-                _trustStatus.value = TrustStatus(
-                    maxLevel = verifyStatus.maxLevel,  // Use backend's authoritative level
-                    isLoaded = verifyStatus.loaded,
-                    keyStatus = verifyStatus.keyStatus,
-                    attestationStatus = verifyStatus.attestationStatus,
-                    levelPending = verifyStatus.levelPending
-                )
+        startTrustPolling(initialDelayMs = 0L)
+        trustPoll.readNow()
+    }
 
-                if (verifyStatus.maxLevel != previousLevel) {
-                    logInfo("refreshTrustStatus", "Trust level changed: $previousLevel -> ${verifyStatus.maxLevel}")
-                }
-
-                // Restart fast polling if still pending and job isn't active
-                if (verifyStatus.levelPending) {
-                    if (trustPollJob?.isActive != true) {
-                        logInfo("refreshTrustStatus", "Restarting fast trust polling (levelPending=true)")
-                        startTrustPendingPolling()
-                    }
-                }
-            } catch (e: Exception) {
-                logWarn("refreshTrustStatus", "Failed: ${e.message}")
-            }
-        }
+    /** The app came back to the foreground: a chip that could not be read while it was away is read now. */
+    fun onAppForeground() {
+        if (pollingStarted) trustPoll.readNow()
     }
 
     /**
