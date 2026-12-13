@@ -2,9 +2,20 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.config.CIRISConfig
 import ai.ciris.mobile.shared.models.CompleteSetupRequest
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.getPlatform
 
 /** Canonical provider id for on-device Gemma 4 inference. */
 const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
+
+/**
+ * Whether this device runs a model itself (CSD-083 `device.on_device`). Then first run's first provider is "On this
+ * device" (no key, no address, no model to type); anywhere else it is a server the person runs. A fact of the device,
+ * never a choice: the phones today. The one source: the provider question asks it, and the test server's `/state`
+ * reports it (`onDeviceModel`) so a run knows which of the two answers this app draws.
+ */
+fun onDeviceModelOffered(platform: Platform = getPlatform()): Boolean =
+    platform == Platform.ANDROID || platform == Platform.IOS
 
 /** The older display label for it, still mapped. */
 const val LOCAL_ON_DEVICE_DISPLAY_NAME = "Mobile Local (On-Device)"

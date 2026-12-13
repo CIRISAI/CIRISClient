@@ -369,6 +369,7 @@ class TestAutomationServer(
                         tab = ai.ciris.mobile.shared.testing.TestAutomationState.tab,
                         displayName = ai.ciris.mobile.shared.testing.TestDisplayName.current().orEmpty(),
                         variants = ai.ciris.mobile.shared.testing.UxVariants.reported(),
+                        onDeviceModel = ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered(),
                     ))
                 }
 
