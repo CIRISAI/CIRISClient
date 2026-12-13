@@ -259,8 +259,10 @@ local:
   # Which of the first two is an answer here is the device's fact and not a choice (`device` below): one of them, never both, and
   # neither until the device has said. A Choice offers every value of its local, so the answer the device does not offer is not
   # kept: that is how the model says which one is on screen. Review reads the answer as it was given.
+  # `on_device` is CLOSED by the owner's ruling of 2026-12-13 (`on_device_enabled` below): drawn, disabled, with its reason beside
+  # it (`agent_on_device_not_yet`), and never kept, so never picked. It stays a value so that re-opening is one line.
   provider:  {type: enum, values: [none, on_device, local, openai, other_provider],
-              lives_while: "step = review or (step = agent and (provider != on_device or on_device_offered) and (provider != local or server_offered))"}
+              lives_while: "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"}
   api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
   agent_open: {type: bool, lives_while: "step = agent"}
 reads:
@@ -329,6 +331,11 @@ defs:
   own_drawn:   "want = yes and (llm = own or (signin != provider and llm = none))"
   # The device's own keyless answer: the model on this device, or (a device that runs none) a server the person runs.
   on_device_offered: "device = ok and device.on_device"
+  # The owner's ruling, 2026-12-13: "Disable on device LLM inference as an option behind 'needs more testing, coming soon or use
+  # BYOK'". `false` on every device, the capability check included; the code's one switch is `ON_DEVICE_INFERENCE_ENABLED`
+  # (`SetupRequest.kt`). Re-opening is this line and that one, both `true`.
+  on_device_enabled: "false"
+  on_device_open: "on_device_offered and on_device_enabled"
   server_offered:    "device = ok and not device.on_device"
   agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
 ```
@@ -384,6 +391,9 @@ instances:
   # never both (`provider` above). The line under it, what it gives and costs, is the Choice's `cost` slot keyed by the same
   # answer (`opt_setup_agent_provider__cost.on_device` or `.local`); no other answer has one.
   - {id: agent_provider, primitive: Choice, var: provider, slots: [cost], present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}], was: opt_setup_agent_provider}
+  # L5: the closed answer names its reason, beside it (`mobile.on_device_not_yet`, the answer's `unavailable` line): "Needs more
+  # testing. Coming soon. For now, use your own API key with a provider (BYOK)." The answer itself refuses a press.
+  - {id: agent_on_device_not_yet, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and on_device_offered and not on_device_enabled"}
   - {id: agent_providers, primitive: Chip, per: provider, present: "mode = agent and step = agent and own_drawn and provider = other_provider",
      was: [chip_setup_agent_providers, "${SetupTags.MORE_PROVIDERS}.$id"]}
   - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}]}
@@ -533,6 +543,29 @@ destinations check passes with no entry for any of them in `other_ends`.
 * Test for the model on this device sends nothing and always reads that it works (gap
   `on-device-test-sends-nothing`); the model asks `test` for it as for any provider.
 
+### 2.3.1 The model on this device is closed (the owner's ruling, 2026-12-13)
+
+Eric, verbatim: "Disable on device LLM inference as an option behind "needs more testing, coming
+soon or use BYOK"". While the ruling holds:
+
+* **"On this device" stays drawn and is disabled, with its reason beside it** (L5): the answer
+  `opt_setup_agent_provider.on_device` refuses a press, and under it `txt_setup_agent_on_device_not_yet`
+  reads `mobile.on_device_not_yet`, "Needs more testing. Coming soon. For now, use your own API key
+  with a provider (BYOK)." The answer's own line (`__cost.on_device`) is still drawn.
+* **On every device that runs a model**, the capability check included: the device's fact
+  (`device.on_device`) still says which keyless answer is drawn; the ruling says it cannot be taken.
+  In the model it is `on_device_enabled: "false"`, so `provider` never keeps `on_device`
+  (`on_device_open`), exactly as it lets go of an answer the device does not offer. The value stays,
+  so re-opening is that one line and the code's `ON_DEVICE_INFERENCE_ENABLED` (`SetupRequest.kt`).
+* **A phone's first run therefore offers only providers with a key**, and hosted AI where this card
+  already allows it (`agent_mode`, a provider sign-in): the "no key needed" first answer is gone on
+  phones. A server the person runs is still a chip under "Another provider". A desktop is unchanged:
+  its first answer is `local`, a server the person runs, which is not the model on this device.
+* **Nobody can newly pick it; nobody already on it is switched off.** First run sets nothing up
+  for an install that has an agent, so the install already running the on-device model meets the
+  ruling on the LLM settings screen (CSD-021), where its agent keeps that provider and the screen
+  says why it is closed.
+
 ### 2.4 Old tags
 
 The screens were rebuilt, so the old tags (`age_band_*`, `trace_consent_*`, `opt_run_with_ai`,
@@ -613,6 +646,7 @@ so nothing has to be migrated.
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
 | test the assistant's provider | `POST /v1/setup/validate-llm` | CIRISAgent | live |
 | whether this device runs a model itself (`device.on_device`) | no route: the platform (`onDeviceModelOffered`); reported to a runner on the test server's `GET /state` as `onDeviceModel` | CIRISClient | live: true on Android and iOS, false elsewhere |
+| whether the model on this device may be picked | no route: `ON_DEVICE_INFERENCE_ENABLED` (`SetupRequest.kt`), the card's `on_device_enabled` | CIRISClient (the owner's ruling, 2026-12-13) | `false` everywhere: drawn disabled with `mobile.on_device_not_yet` (§2.3.1) |
 | everything Apply sends | CSD-147 §3 | | |
 
 ### 3.1 Every route this screen calls (generated)
@@ -635,11 +669,13 @@ so nothing has to be migrated.
 Read from source, not observed on a node: every `via:` and branch above. Driven from the model by the
 card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan new_id_with_agent
 --mode agent` give the traces a run drives. (the under-18 refusal stays in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
-the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The with-AI destination types no
-key, so it takes the device's own keyless answer: a desktop's plan picks `agent_provider.local` and the address and
-model fields are drawn; a phone's, told `--answers device.on_device=true`, picks `agent_provider.on_device` and neither
-is (`testing/test_csd083_on_device_provider.py`). A run is told which device it drives; the runner does not yet read
-it from the app (`first_run.yaml`, `node: CSD-083: device`). The view model is
+the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The with-AI destination takes the
+provider the device can take with the fewest answers: a desktop's plan picks `agent_provider.local`, types no key, and
+the address and model fields are drawn; a phone's, told `--answers device.on_device=true`, never picks the closed
+`agent_provider.on_device` (§2.3.1) and picks `agent_provider.openai`, typing the run's `api_key` text (a with-AI leg
+always has one: its secret, or `api_key=mock` on a mock leg, where the host's `--mock-llm` agent answers whatever the
+wizard wrote); with no key text a phone has no plan (`testing/test_csd083_on_device_provider.py`). A run is told which
+device it drives; the runner does not yet read it from the app (`first_run.yaml`, `node: CSD-083: device`). The view model is
 covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
 covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.
 What a pass does not say: anything about the Kotlin beyond the tags, and nothing observed on a node.

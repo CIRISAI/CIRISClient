@@ -6,7 +6,10 @@ address field and a model field are drawn, which the model on a phone has not. T
 model as its own answer (`provider: on_device`), and which of the two is drawn is the device's fact
 (`device.on_device`, a local read the app reports on `GET /state` as `onDeviceModel`).
 
-The with-AI destination types no key, so it reaches the device's own keyless answer on either kind of device.
+The owner's ruling of 2026-12-13 closes the on-device answer: a phone draws it disabled with its reason
+(`txt_setup_agent_on_device_not_yet`) and it is never picked. So the with-AI destination reaches a desktop's keyless
+answer (a server the person runs, no key typed) and, on a phone, a provider with a key, typing the run's `api_key` text
+(`api_key=mock` on a mock leg; the host's `--mock-llm` agent answers whatever the wizard wrote).
 """
 from __future__ import annotations
 
@@ -25,8 +28,9 @@ def journey():
     return cp.Journey()
 
 
-def _plan(j, answers: str | None = None):
-    return cp.plan(j, "new_id_with_agent", answers=cp.parse_answers(answers), texts=dict(TEXTS))
+def _plan(j, answers: str | None = None, key: str | None = None):
+    texts = dict(TEXTS, **({"api_key": key} if key else {}))
+    return cp.plan(j, "new_id_with_agent", answers=cp.parse_answers(answers), texts=texts)
 
 
 def _pick(t):
@@ -48,18 +52,24 @@ def test_a_desktop_picks_the_server_and_the_card_draws_its_address_and_model(jou
     assert {ADDRESS, MODEL} <= _drawn_tags(pick), sorted(_drawn_tags(pick))
 
 
-def test_a_phone_picks_on_this_device_and_the_card_draws_neither_field(journey):
-    t = _plan(journey, "device.on_device=true")
-    assert "device answered (on_device=true)" in [s.label for s in t.steps]
+def test_a_phone_never_picks_on_this_device_and_types_a_key(journey):
+    """"On this device" is closed: the plan picks a provider with a key and types the run's key, and nothing more."""
+    t = _plan(journey, "device.on_device=true", key="mock")
+    assert not any(s.kind == "pick" and s.value == "on_device" for s in t.steps), [s.label for s in t.steps]
     pick = _pick(t)
-    assert pick.tags[0] == "opt_setup_agent_provider.on_device"
-    assert not {ADDRESS, MODEL} & _drawn_tags(pick), sorted(_drawn_tags(pick))
+    assert pick.tags[0] == "opt_setup_agent_provider.openai"
+    assert "api_key" in t.text_keys
+    assert not {ADDRESS} & _drawn_tags(pick), sorted(_drawn_tags(pick))
 
 
-@pytest.mark.parametrize("answers", [None, "device.on_device=true"])
-def test_the_destination_never_types_a_key(journey, answers):
-    """`api_key: blank` on the destination: the run reaches a keyless provider and is never asked for a key."""
-    t = _plan(journey, answers)
+def test_a_phone_with_no_key_has_no_plan(journey):
+    """With the on-device answer closed, a phone has no keyless answer the model follows: the plan asks for the key."""
+    with pytest.raises(cp.PlanError, match=r"\['api_key'\]"):
+        _plan(journey, "device.on_device=true")
+
+
+def test_a_desktop_types_no_key(journey):
+    """A desktop's keyless answer is unchanged: a server the person runs, and no key typed."""
+    t = _plan(journey)
     assert t.text_keys == ["confirm", "name", "password", "username"]
-    assert not any(s.kind == "pick" and s.value in ("openai", "other_provider") for s in t.steps)
-
+    assert not any(s.kind == "pick" and s.value in ("openai", "other_provider", "on_device") for s in t.steps)

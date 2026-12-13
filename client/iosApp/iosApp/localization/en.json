@@ -4879,6 +4879,7 @@
     "setup_agent_provider": "Which provider?",
     "setup_agent_on_device": "On this device",
     "setup_agent_on_device_cost": "A small model runs here. Private and free, but slower.",
+    "on_device_not_yet": "Needs more testing. Coming soon. For now, use your own API key with a provider (BYOK).",
     "setup_agent_ollama": "Ollama on this computer",
     "setup_agent_ollama_cost": "No key needed. Ollama must be running.",
     "setup_agent_other_provider": "Another provider",
