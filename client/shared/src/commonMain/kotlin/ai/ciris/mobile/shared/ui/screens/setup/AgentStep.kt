@@ -37,10 +37,21 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** The providers shown as answers; the rest of [SETUP_LLM_PROVIDERS] sit behind "Another provider". */
-private fun topProviders(): List<String> = buildList {
-    if (getPlatform() == Platform.ANDROID || getPlatform() == Platform.IOS) add(LOCAL_ON_DEVICE_PROVIDER_ID) else add("local")
+internal fun topProviders(platform: Platform = getPlatform()): List<String> = buildList {
+    if (platform == Platform.ANDROID || platform == Platform.IOS) add(LOCAL_ON_DEVICE_PROVIDER_ID) else add("local")
     addAll(listOf("openai", "anthropic", "google", "openrouter"))
 }
+
+/**
+ * The card member a provider id answers as (CSD-083 `provider`). A tag names a card member; the
+ * provider id is the app's business. The phone's on-device provider needs no key, so it is the
+ * card's `local`, the same member a desktop's local server is; every other id is its own key.
+ */
+internal fun providerMember(id: String): String = if (id == LOCAL_ON_DEVICE_PROVIDER_ID) "local" else id
+
+/** The provider id behind a picked answer: the one of [top] that answers as [member], else [member] itself. */
+internal fun providerForMember(member: String, top: List<String>): String =
+    top.firstOrNull { providerMember(it) == member } ?: member
 
 private const val OTHER = "other_provider"
 
@@ -118,7 +129,7 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         question = localizedString("mobile.setup_agent_provider"),
         options = top.map { id ->
             when (id) {
-                LOCAL_ON_DEVICE_PROVIDER_ID -> ChoiceOption(id, localizedString("mobile.setup_agent_on_device"), cost = localizedString("mobile.setup_agent_on_device_cost"))
+                LOCAL_ON_DEVICE_PROVIDER_ID -> ChoiceOption(providerMember(id), localizedString("mobile.setup_agent_on_device"), cost = localizedString("mobile.setup_agent_on_device_cost"))
                 "local" -> ChoiceOption(id, localizedString("mobile.setup_agent_ollama"), cost = localizedString("mobile.setup_agent_ollama_cost"))
                 else -> ChoiceOption(id, names[id] ?: id)
             }
@@ -126,7 +137,7 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         selected = when {
             more -> OTHER
             llm.provider.isBlank() -> null
-            else -> llm.provider
+            else -> providerMember(llm.provider)
         },
         onSelect = { k ->
             if (k == OTHER) {
@@ -134,8 +145,9 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
                 vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(mode = LlmMode.OWN, provider = ""))) }
             } else {
                 more = false
+                val id = providerForMember(k, top)
                 vm.edit { c ->
-                    val next = if (k == LOCAL_ON_DEVICE_PROVIDER_ID) c.agent.llm.onDevice() else c.agent.llm.withProvider(k)
+                    val next = if (id == LOCAL_ON_DEVICE_PROVIDER_ID) c.agent.llm.onDevice() else c.agent.llm.withProvider(id)
                     c.copy(agent = c.agent.copy(llm = next))
                 }
             }

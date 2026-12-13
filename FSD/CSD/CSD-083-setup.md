@@ -161,6 +161,11 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
+- id: phone-local-is-on-device
+  card: 'provider = local draws the address field (agent_base_url) and the model field (agent_model)'
+  code: 'on Android and iOS the `local` answer is the on-device model (LOCAL_ON_DEVICE_PROVIDER_ID, tagged `opt_setup_agent_provider.local` by providerMember): it has no address and no model to type, so neither field is drawn (NEEDS_URL leaves it out; the model field is skipped for it). A desktop''s `local` is a server and draws both'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
+  open_while: 'llm\.provider != LOCAL_ON_DEVICE_PROVIDER_ID'
 # The two below moved here from CSD-148 (retired) with the privacy step.
 - id: phone-networks-not-drawn
   card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
