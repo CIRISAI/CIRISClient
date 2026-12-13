@@ -831,6 +831,20 @@ jobs:
           mkdir -p mobile
           python3 packaging/localization_bundle.py \
             --build "mobile/ciris-client-$(cat VERSION)-localization.zip"
+      # THE CARD RUNNER'S INPUTS, ONE ASSET PER TAG (CIRISClient#431). CIRISServer
+      # and CIRISAgent plan and drive this client's first run with CIRISHarness;
+      # instead of vendoring ~30 cards and check_csd5.py per client bump (which
+      # CIRISAgent's 250 KB pre-commit limit cannot hold), CIRISHarness fetches
+      # this zip by this exact name and unpacks it. The format is a contract:
+      # packaging/cards_bundle.py and docs/cards-bundle.md. Verified before it
+      # is attached, so a release never carries a bundle that fails --verify.
+      - name: The cards bundle
+        run: |
+          set -euo pipefail
+          mkdir -p mobile
+          zip="mobile/ciris-client-$(cat VERSION)-cards.zip"
+          python3 packaging/cards_bundle.py --build "$zip"
+          python3 packaging/cards_bundle.py --verify "$zip"
       # The QA runner reads every gated card's derived tags from this asset, by
       # this exact name. A card that fails the gate fails the release here.
       - name: The card export
