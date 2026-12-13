@@ -11,7 +11,7 @@ run: capture_all
 says: "the first run to new_id on every platform named, with its stills or its clip"
 components: {server: pin, client: pin, agent: none}
 duration_minutes: 20
-# A hold after each step of a FILMED run (ciris-harness 0.8.0; ignored for stills). Unpaced, the first run by card is
+# A hold after each step of a FILMED run (ciris-harness 0.9.0: held only after a step the person takes; ignored for stills). Unpaced, the first run by card is
 # over in about five seconds: a record, not footage (run 49136763004). One second a step makes it about half a minute.
 pace: {step_s: 1.0}
 devices:
