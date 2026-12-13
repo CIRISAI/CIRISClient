@@ -3,7 +3,7 @@
 **CSD**: CSD-149 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: CIRISClient#385 (the shell is a grid), with #381, #382 and #383; Eric, 2026-12-10 and again 2026-12-13: option 1 of #385, the circle as a label; his bar: *"best in class usable, which means a simple UX implementing best practices"*
 **Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it: unassigned, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-091, CSD-110, CSD-010 and CSD-008 (the conversations), CSD-005 (contacts), CSD-100 to CSD-103 and CSD-106 (groups, their members and invitations), CSD-007 (files)
 **Placed**: this card is the frame every placed card is drawn in: the top bar, the five destinations, the filter row. **No screen of its own** (§2).
-**Registry**: a CSD/5 model of this card is blocked on CIRISConstitution#278 (§6.2). It carries no `csd:inputs`, `csd:view` or `csd:acts`.
+**Registry**: a CSD/5 model of this card is blocked on CIRISConstitution#278 (§6.2). It carries none of the three CSD/5 blocks (inputs, view, acts).
 **Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4).
 
 ```yaml csd:stage
