@@ -35,6 +35,9 @@ class FakeSessionNode(
     /** The sessions this node honours. */
     val live = mutableSetOf<String>()
 
+    /** Paths this node answers 401 whatever the session (a route's own refusal). */
+    val refuses = mutableSetOf<String>()
+
     /** Every request that reached the node, in order, with what it answered. */
     val answered = mutableListOf<Answered>()
 
@@ -67,7 +70,7 @@ class FakeSessionNode(
                 },
             )
             val reply = route(hit)
-                ?: if (hit.path !in open && hit.bearer !in live) Reply(401, """{"detail":"invalid or expired session"}""")
+                ?: if (hit.path in refuses || (hit.path !in open && hit.bearer !in live)) Reply(401, """{"detail":"invalid or expired session"}""")
                 else served(hit.path)
             answered += Answered(hit, reply.status)
             return HttpResponseData(

@@ -280,6 +280,21 @@ the claim), and the computer does not ask for a sign-in every time.
   `auth.remember.unknown` or `auth.remember.account_inactive` clears the token. No answer keeps it. A
   session the node refused still goes down the old path (the provider's silent renewal, the phone's
   sheet): the remember token adds a way in and removes none.
+* **While the app runs** (CIRISClient#443) the same exchange answers a session that has ended. When the
+  node answers 401 to a request that carried the session the app holds, the API client calls
+  `StaySignedIn.launchSession` (the launch's own call, so every rule in this section is its rule) once:
+  the session is put to the node (`GET /v1/auth/me`), and only when the node refuses it is the remember
+  token traded; the session it brings is adopted, the new remember token is kept, and that request is
+  sent again once. A 401 on a session the node holds live is the route's own and trades nothing.
+  Requests refused at the same moment wait on the one exchange and are each sent again once with its
+  session; none starts a second exchange. Whatever the second send answers is the answer, and a session
+  an exchange has just brought is not traded again when the node refuses it: there is no loop. A 401
+  `auth.remember.unknown` or `auth.remember.account_inactive` on the exchange clears the token, the
+  request's own 401 stands, and the session's ordinary 401 path shows the sign-in (the phone's sheet,
+  Login elsewhere), as at launch. With no token kept, or where the node does not offer
+  `owner_signin.remember`, the 401 reaches the screen as before. The auth routes (`/v1/auth/*`) and
+  requests to any other node are never retried. One place: `SessionRetry` on every HttpClient
+  `CIRISApiClient` makes, and `SessionGate` (CSD-080 ยง3 for the renewal it also settles).
 * **Sign-out** forgets it (`POST /v1/auth/remember/forget`) and clears it before the session goes.
 * **Only where the person signs in once** (`SignInLockState.signInOnce`), and only to a loopback node:
   "Require sign-in every time" means what it says, and a computer whose store another account could
@@ -297,7 +312,8 @@ against the model. Its only touch point is the existing `node.claim` unclaimed โ
 sign-in is host state while the node is `unclaimed`, written onto the owner at the owner binding that
 makes it `claimed`; no new state.
 
-Tests: `StaySignedInTest` (fakes only).
+Tests: `StaySignedInTest`, `SessionGateTest`, `SessionRecoveryTest` (fakes only: an in-process node, never a
+real one; the dial step that expires a session on a running app is still owed, CIRISClient#443).
 
 ```yaml csd:code_gaps
 - id: signin-link-settings

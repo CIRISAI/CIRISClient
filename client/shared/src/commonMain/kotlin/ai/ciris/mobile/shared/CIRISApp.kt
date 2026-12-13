@@ -740,6 +740,33 @@ fun CIRISApp(
         secureStorage.saveAccessToken(token)
             .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${e.message}") }
     }
+    // AN ENDED SESSION IS REPLACED WHILE THE APP RUNS (CIRISClient#443). The launch traded the remember token
+    // for a session; a session that ended later (an owner session lives a day) showed "invalid or expired"
+    // until the app was relaunched. The API client's gate now asks for the same exchange on a 401 for the
+    // session it holds: once, single-flight, then the request is sent again once. It calls
+    // staySignedIn.launchSession() itself, the call the launch makes, so the launch's rules are this path's
+    // rules (only a session the node refuses on /v1/auth/me, sign in once, a loopback node,
+    // `owner_signin.remember` offered), and the session is held the way the launch holds one. A dead
+    // remember token is cleared there; the session's own 401 path then shows the sign-in, as at launch.
+    val adoptSessionNow by androidx.compose.runtime.rememberUpdatedState(adoptSession)
+    DisposableEffect(apiClient, staySignedIn) {
+        apiClient.sessionGate.recovery = ai.ciris.mobile.shared.auth.SessionRecovery(
+            launch = { refused -> staySignedIn.launchSession(refused) { t -> apiClient.sessionLiveness(t) } },
+            adopt = { session ->
+                withContext(Dispatchers.Main) {
+                    platformLog(TAG, "[INFO][auth] stay signed in: the session ended while the app was running; a new one from the remember token, no sign-in")
+                    adoptSessionNow(session)
+                    sessionRenewal.onFreshSession()
+                    tokenManager.clearInteractiveLoginNeeded()
+                }
+            },
+            ended = { reasonId ->
+                platformLog(TAG, "[INFO][auth] stay signed in: the session ended and the remember token is dead ($reasonId): sign in")
+                tokenManager.on401Error()
+            },
+        )
+        onDispose { apiClient.sessionGate.recovery = null }
+    }
     // A provider sign-in on a claimed node NEVER silently replaces the owner's session (CIRISClient#436): an
     // Observer session while this device keeps the owner's session or remember token is not stored; the caller
     // shows SIGNIN_NOT_LINKED_KEY. A guard for nodes before CIRISServer#992, which answer the owner directly.

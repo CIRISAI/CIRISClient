@@ -226,8 +226,10 @@ class CIRISApiClient internal constructor(
     /**
      * Where a 401 is judged against the session this client holds NOW (CIRISClient#455): a read that crossed a
      * renewal carries the session the node has just revoked, and is sent again once with the one that replaced
-     * it. Session swaps run inside [ai.ciris.mobile.shared.auth.SessionGate.settling]. Declared first: the
-     * generated APIs below build their HttpClient, with [SessionRetry] on it, while this class is constructed.
+     * it. Session swaps run inside [ai.ciris.mobile.shared.auth.SessionGate.settling]. And where a session that
+     * has ended is replaced from the remember token while the app runs (CIRISClient#443), once the app has set
+     * the gate's `recovery`. Declared first: the generated APIs below build their HttpClient, with
+     * [SessionRetry] on it, while this class is constructed.
      */
     val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(accessToken) }
 

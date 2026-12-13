@@ -40,10 +40,12 @@ internal fun sessionRetryApplies(path: String, host: String, nodeBaseUrl: String
 }
 
 /**
- * **The one place a 401 is settled before a caller sees it** (CIRISClient#455): installed on every HttpClient
- * [CIRISApiClient] makes, the generated APIs' included. A 401 on a request that carried a Bearer session is put
- * to the client's [SessionGate]; when the gate names a session to use, the request is sent again ONCE with it,
- * and that answer is returned whatever it is. Installed before [AgentRateLimit], so each send is paced.
+ * **The one place a 401 is settled before a caller sees it** (CIRISClient#455, #443): installed on every
+ * HttpClient [CIRISApiClient] makes, the generated APIs' included. A 401 on a request that carried a Bearer
+ * session is put to the client's [SessionGate], which waits out a swap of the session, or trades the remember
+ * token for a new one when the session has ended; when the gate names a session to use, the request is sent
+ * again ONCE with it, and that answer is returned whatever it is. Installed before [AgentRateLimit], so each
+ * send is paced.
  */
 val SessionRetry = createClientPlugin("SessionRetry", ::SessionRetryConfig) {
     val gate = pluginConfig.gate
