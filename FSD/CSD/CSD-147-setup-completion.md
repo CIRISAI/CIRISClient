@@ -493,7 +493,7 @@ acts:
   blocked_on: 'CIRISPersist#1307'
 - id: link-no-reread
   card: 'a link that got no answer is read back before the line says it did not land'
-  code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992)'
+  code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'OwnerLinkAnswer\.Unanswered -> set\(ApplyItem\.SIGN_IN_LINK, ItemOutcome\.Failed'
 - id: session-no-reread
@@ -535,8 +535,9 @@ session lapsed after 24 hours with the app closed, and the next Google sign-in r
   says the hold lapsed or was used), or, on the add-a-device path with a local account,
   `POST /v1/auth/owner/password`. A first-run sign-in the node held before it had an owner is
   written onto the owner by the node itself when the claim or join lands; presenting it again is
-  harmless. An account may carry several sign-ins (Eric, 2026-12-13): `auth.oauth.link_taken` means
-  only that the provider account belongs to a different CIRIS ID. Each refusal id has its own line
+  harmless. An account may carry several sign-ins (Eric, 2026-12-13), but server 0.6.11 does not
+  yet, so there `auth.oauth.link_taken` also answers a second provider; its line says only that the
+  sign-in is already linked to an account, never whose. Each refusal id has its own line
   (`mobile.signin_link_*`); a refusal does not stop setup, and the session stands.
 * **The gate.** `GET /v1/auth/signin-state` `owner_signin.{remember, link, owner_password}`, each
   true for a loopback caller on a node that has it. An older node has no `owner_signin` key; the
@@ -544,6 +545,15 @@ session lapsed after 24 hours with the app closed, and the next Google sign-in r
   404 behind a yes is read the same way, as a defence only. Never a version string.
 * **Stay signed in** is not this page's: once the app holds the session Apply handed it, it asks for
   a remember token like after every session (CSD-081 §4.2).
+
+**Host-local, outside the model (CIRISConstitution, 2026-12-13).** The link, the held sign-in and
+the remember token are state on this host that no peer sees and no row carries (`link` writes
+`row: null`). CIRISConstitution's model has no state for them and owes none. Its one touch point is
+the existing `node.claim` unclaimed → claimed: a held sign-in is host state while `unclaimed`, written
+onto the owner at the owner binding that makes the node `claimed`. So the `link`, `link_result` and
+`link_seen` cases are this card's own (the page's states, explored here); the eleven no test covers yet
+(the agent-mode refusals and failures, `waiting`, and `link_seen`, a read the client does not make) sit
+in `uncovered_cases_baseline.json` as this client's test debt, not as anything owed by the model.
 
 Where the code is narrower than the model: the item is listed only when there is a sign-in to
 present (a provider sign-in with a hold or an ID token, or a local account on the add-a-device

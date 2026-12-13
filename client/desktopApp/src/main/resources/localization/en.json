@@ -5109,7 +5109,7 @@
     "setup_apply_link": "Make your sign-in reach you as the owner",
     "setup_apply_owner_password": "Set your password as the owner of this device",
     "signin_link_refused": "The node did not link your sign-in to you as the owner.",
-    "signin_link_link_taken": "That account already belongs to a different CIRIS ID, so it was not linked to yours. Sign in with the account you use for this CIRIS ID.",
+    "signin_link_link_taken": "This sign-in can't be added to your CIRIS ID: it is already linked to an account.",
     "signin_link_hold_expired": "Your sign-in expired before it could be linked to you, so signing in with it later may not reach you as the owner.",
     "signin_link_hold_unknown": "Your sign-in was already used, or the node restarted, so it could not be linked to you. Signing in with it later may not reach you as the owner.",
     "signin_link_hold_wrong_provider": "That sign-in was made with a different provider, so it was not linked.",

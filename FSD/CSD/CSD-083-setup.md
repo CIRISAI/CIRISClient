@@ -64,7 +64,9 @@ What the person can do on each step:
   it has an owner too (`POST /v1/auth/native/{provider}` answers 200 held, with no session; "No
   observer should have ever been created", Eric): the client reads that as held, never as signed in
   or failed (`mobile.signin_held_until_owner`), and the node writes it onto the owner at the claim or
-  the join. The step then reads "Signed in
+  the join. That sign-in is host-local, outside the model (CIRISConstitution, 2026-12-13): host state
+  while the node is `unclaimed`, written onto the owner at the owner binding that makes it `claimed`
+  (`node.claim`); no new state. The step then reads "Signed in
   with Google", their email and their name, with "Use a different account" to undo it. Which
   provider a platform may offer at all is fixed (CIRISClient#389, `signInProvidersOn`): Sign in with
   Apple on iOS and macOS only, Google everywhere except iOS. The node's `web_hold` is narrowed to

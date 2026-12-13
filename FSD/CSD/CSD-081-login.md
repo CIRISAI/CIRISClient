@@ -290,17 +290,19 @@ the claim), and the computer does not ask for a sign-in every time.
   not stored, and `txt_oauth_error` says it is not linked to the owner. Nodes with CIRISServer#992
   answer the owner directly once the provider is linked; this is the guard for the ones before.
 
-Tests: `StaySignedInTest` (fakes only). The model has none of this (see the gap below).
+**Host-local, outside the model (CIRISConstitution, 2026-12-13).** The remember token, the held
+first-run sign-in and the sign-ins linked to the owner are state on this host that no peer sees and no
+row carries, so CIRISConstitution's model has no state for them and owes none: nothing here is a gap
+against the model. Its only touch point is the existing `node.claim` unclaimed → claimed: a held
+sign-in is host state while the node is `unclaimed`, written onto the owner at the owner binding that
+makes it `claimed`; no new state.
+
+Tests: `StaySignedInTest` (fakes only).
 
 ```yaml csd:code_gaps
-- id: remember-not-in-model
-  card: 'the launch order and the session''s end follow the model''s session states'
-  code: 'the remember token (issue, resume with rotation, forget) and the not-linked guard are client behaviour with no state in CIRISConstitution''s model or STATE_TABLE; asked of CIRISConstitution with CIRISClient#436'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/auth/StaySignedIn.kt
-  open_while: 'class StaySignedIn\('
 - id: signin-link-settings
   card: 'once signed in as the owner, Settings lists the sign-ins that reach the owner and adds or removes one (an account may have several, Eric 2026-12-13)'
-  code: 'no Settings control: the server''s list and unlink routes are not designed yet (CIRISServer#992); a sign-in is linked only at setup (CSD-147 `run_link`)'
+  code: 'no Settings control: the server''s list and unlink routes are not designed yet (CIRISServer#992); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'btn_settings_link_signin'
 - id: desktop-session-not-in-keychain
