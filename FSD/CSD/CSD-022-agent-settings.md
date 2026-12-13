@@ -37,7 +37,7 @@ a different label, which `EpistemicNav.kt:139` explains.
 
 | plane | sections | works without an agent? |
 |---|---|---|
-| **the PERSON's, on this device** | language, currency, theme, brightness, live background, classic-viz, the Visualization entry | yes — all local (`SecureStorage`) |
+| **the PERSON's, on this device** | language, theme, brightness, live background, classic-viz, the Visualization entry | yes — all local (`SecureStorage`) |
 | **the PERSON's, on the node** | ground (location), sign out, re-run setup, data management, consent | sign out yes; **ground no** |
 | **the AGENT's** | AI configuration → LLM, agent mode, attestation | no |
 
@@ -59,12 +59,6 @@ fields:
     renders: "Yorùbá — and, once the route carries it, whether THIS build's Yorùbá bundle is the signed one (CC 3.1.2, per-locale signed sub-manifest). NOT SENT today: the picker lists the 29 bundles the app shipped with and attests nothing about them."
     tag: dropdown_language
     blocked_by: CIRISClient#102
-  - ceg: x_private:display_currency
-    use: read
-    type: string
-    example: "USD"
-    renders: "US Dollar — with the disclaimer (mobile.settings_currency_disclaimer) that conversion is indicative"
-    tag: dropdown_currency
   - ceg: x_private:user_location
     use: read
     type: string
@@ -119,10 +113,10 @@ error:     {tag: "proposed:settings_error", renders: "`SettingsViewModel._errorM
 | search a place | `GET /v1/setup/location-search` | CIRISAgent | live (`setup/location.py:216`) — `CIRISApiClient.searchLocations` (`CIRISApiClient.kt:13285`) from `SettingsViewModel.kt:1086` — **wrong-host on a node build** |
 | set your ground | `POST /v1/setup/location` | CIRISAgent | live (`setup/location.py:407`) — `updateUserLocation` (`CIRISApiClient.kt:13407`) from `SettingsViewModel.kt:1111` — **wrong-host on a node build** |
 | read your ground | `GET /v1/setup/location` | CIRISAgent | live (`setup/location.py:444`) — `getCurrentLocation` (`CIRISApiClient.kt:13463`) from `SettingsViewModel.kt:1143` — **wrong-host on a node build** |
-| the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns 252 countries with currency codes. The place picker is search-only (`location-search` already returns the country of each hit), and the currency dropdown is a device preference with its own list; neither needs it, and no CC clause asks for a country list. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
+| the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns 252 countries with currency codes. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`; PUT is SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. The Network hub's `ModeCard` (LayerGlobalCommons, CSD-051) is the duplicate: a cohort surface calling an agent-only route, which 404s on a node build |
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`setup/config.py`) — client node-skips it (`CIRISApiClient.kt:7486`) |
-| language / currency / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
+| language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
 | self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route |
 | this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the 29 bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
 

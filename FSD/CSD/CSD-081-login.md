@@ -163,7 +163,7 @@ outside.
 
 **What Login does NOT own: the two hand-offs.** Signing in ends by handing the
 person to another card. The signed-in bootstrap (history, credits, audit,
-capacity, the reasoning stream, wallet, verify status, adapters, and the
+capacity, the reasoning stream, verify status, adapters, and the
 wizard's identity mint/associate/inspect) is not Login's: the arm calls two
 named hand-offs, `handOffToInteract(...)` (the chat poll, balance and adapter
 list the signed-in session starts) and `handOffToSetup(...)` (the sign-in's

@@ -483,7 +483,6 @@
   },
   "string_categories": {
     "adapters.navigation": "Navigation adapter tool descriptions (geocode, reverse geocode, route calculation)",
-    "adapters.wallet": "Wallet adapter tool descriptions, documentation, error messages (send_money, request_money, get_statement)",
     "adapters.weather": "Weather adapter tool descriptions (current, forecast, alerts) and disclaimers",
     "agent": "User-facing agent response messages",
     "discord": "Discord embed field labels and deferral messages",

@@ -283,7 +283,7 @@ def _add_tag_prefix_tags(texts: list[str], literals: set[str], prefixes: set[str
     The interpolated HEAD is what the literal read above cannot see
     (testing/flows/drafts/README.md, "the blind spot"). Expanded only for the
     prefixes the source actually passes (and declared defaults), so a template
-    vouches for `btn_wallet_send_confirm` and not for any `btn_*_confirm`. A
+    vouches for `btn_reset_confirm` and not for any `btn_*_confirm`. A
     template with a second interpolation (`"${tagPrefix}_fact_${i + 1}"`) is
     a PREFIX, by the two-segment rule above."""
     templates: set[str] = set()
@@ -326,7 +326,7 @@ def client_carries(tag: str, literals: set[str], prefixes: set[str]) -> bool:
     ("chat_msg_${MESSAGE_ATTESTATION_ID}", True),
     ("btn_no_such_${PEER_KEY_ID}", False),  # a fixture value vouches for nothing either
     # A tag whose HEAD is the caller's `tagPrefix` (drafts/README's blind spot):
-    ("btn_wallet_send_confirm", True),   # "btn_${tagPrefix}_confirm" ConfirmSheet × tagPrefix = "wallet_send"
+    ("btn_reset_confirm", True),         # "btn_${tagPrefix}_confirm" ConfirmSheet × tagPrefix = "reset"
     ("sheet_stop", True),                # "sheet_$tagPrefix"         ConfirmSheet × tagPrefix = "stop"
     ("skill_remove_fact_2", True),       # "${tagPrefix}_fact_${i + 1}"
     ("btn_no_such_prefix_confirm", False),  # a template vouches only for prefixes a caller passes

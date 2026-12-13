@@ -180,6 +180,7 @@ instead of on the first screen, once its session check has passed
 | a card the shell opens by name | that card |
 | a leaf entered with state the old screen held (a peer's detail, a claim in progress) | the card it is a leaf of |
 | a screen with no card (Add Federation ID) | the ordinary landing |
+| a route the shell no longer offers: a tab or an instrument it does not list, a card placed nowhere | the ordinary landing, never a blank page |
 
 What is NOT kept is the screen's contents: a returned-to screen loads again
 from the node, and a draft, a scroll position or an open sheet is gone.

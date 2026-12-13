@@ -284,7 +284,7 @@ class BillingViewModel(
                         // RETRIES EXHAUSTED ON AUTH. Refresh did not produce a usable
                         // token — on desktop it cannot, there is no silent path — so
                         // say that, rather than "failed to load balance", which the
-                        // screen rendered as an empty wallet (CIRISClient#59). And
+                        // screen rendered as an empty balance (CIRISClient#59). And
                         // say it as a CREDITS state: this 401 is the agent's
                         // `billing_auth_expired` (routes/billing.py), the Google
                         // token at the hosted proxy — not the person's session with

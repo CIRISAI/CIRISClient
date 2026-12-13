@@ -1,6 +1,7 @@
 number	status	title	source	note
 001	retired	Delegation (read-only preamble)	CSD-055 §6	Folded into CSD-055 on 2026-09-27; the canonical CSD-001 is CIRISAgent's.
 034	retired	Network map	CSD-046	Folded into CSD-046: the map called the same routes and drew the same peer set. A geo map is a new card with a new route.
+057	retired	Wallet	nothing (removed)	Removed by the owner, 2026-12-13: never fully enabled, no funds held. Not folded into another card: the screen, its send, the status-bar badge and the four `/v1/wallet/*` calls left the client together.
 082	retired	Setup, the with-AI pass	CSD-083	Folded into CSD-083 on 2026-12-10: the first-run screens are one screen now, and whether Your agent is present is the `mode` context.
 096	reserved	Session claims: one handler per exchange	CIRISServer#802	server catalogue-v1 placeholder moved off 095; no client card yet
 111	reserved	Steward shutdown dialogue	#179	agent / decisions

@@ -87,6 +87,37 @@ class ScreenResumeTest {
     }
 
     @Test
+    fun a_held_route_the_shell_no_longer_offers_lands_on_home() {
+        // The wallet was a card until it was removed (#453), and `Screen.Wallet` is
+        // gone with it. A route like it, held from before, must not open a blank
+        // page or throw: null is "the ordinary landing", which is home.
+        val unknown = listOf(
+            Screen.CircleTab("wallet", "chats"),        // no such circle
+            Screen.CircleTab("family", "wallet"),       // no such tab
+            Screen.Instrument("wallet"),                // no such instrument
+            Screen.AccordCeremony,                      // a card the shell lists nowhere
+        )
+        for (s in unknown) assertNull(resumeTarget(s, backendAlreadyServing = true), "$s is not a route the shell offers")
+        // A room opened from a tab that is gone is still its room: the room is what is read.
+        val orphaned = room.copy(from = Screen.CircleTab("wallet", "chats"))
+        assertEquals(orphaned, resumeTarget(orphaned, backendAlreadyServing = true))
+    }
+
+    @Test
+    fun every_card_the_shell_lists_returns_as_a_screen() {
+        // The other direction: nothing the shell does offer is refused.
+        val nav = ai.ciris.mobile.shared.ui.nav.CirclesNav
+        val listed = nav.placements.map { it.surface } + nav.instruments.flatMap { it.surfaces }
+        for (surface in listed) {
+            val card = surfaceToScreen(surface)
+            assertEquals(
+                surfaceToScreen(screenToSurface(card)!!), resumeTarget(card, backendAlreadyServing = true),
+                "${surface.id} is listed by the shell and must be returned to",
+            )
+        }
+    }
+
+    @Test
     fun a_screen_with_no_card_resumes_nothing() {
         // No single parent (CSD-085 §2): the caller lands on home.
         assertNull(resumeTarget(Screen.AddFederationId, backendAlreadyServing = true))

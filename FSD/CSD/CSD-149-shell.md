@@ -228,7 +228,7 @@ lists them.
 | Consent | CSD-054 | Rules: every circle | **Me**, privacy and consent | |
 | Delegations | CSD-055 | Rules: every circle | **Me**, who may act for you | it is authority the person has handed out. On a 0.6 node the write cannot land until Persist 62.10 (CIRISClient#441, CIRISServer#995); CSD-055 is where that is said, and #441 asks it to |
 | Billing | CSD-056 | Rules: Communities | **Me**, Billing | what a person pays is about the person |
-| Wallet | CSD-057 | Rules: Communities | removed | removed (Eric, 2026-12-13); the card retires with its code in a separate PR. Not placed, and not under Me |
+| Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
 | EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
 | Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5) |
@@ -301,7 +301,7 @@ map with its reason.
 | The Local community hub (CSD-050) | no row until a node serves one; the circle stays as a filter | an honest zero (L3), said by the filter (§2.3, 6) |
 | Delegations (CSD-055) | Me | it is authority the person has handed out |
 | Billing (CSD-056) | Me | what a person pays is about the person. This card first recommended More, under the agent; that was overruled |
-| Wallet (CSD-057) | removed, not placed | Eric, 2026-12-13: the wallet feature is removed; it was never fully enabled and held no funds. The card retires with its code in a separate PR, not in this one |
+| Wallet (CSD-057) | removed, not placed | Eric, 2026-12-13: the wallet feature is removed; it was never fully enabled and held no funds. The card is retired and its code is gone (`numbers.tsv`) |
 | Preferences (CSD-022, CSD-026) | the app's and this device's preferences under Me; CSD-022's agent half under More, the agent | one half works on every build and the other does not |
 | CSD-066's per-group watchlist | an opt-in on the group's page; the posture stays under Me | the opt-in is for one group; the posture is about the person |
 
@@ -492,12 +492,6 @@ each list reads (the cards in §2.7).
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/*.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
-- id: shell-wallet-still-placed
-  card: 'the wallet is removed and has no place in the shell (Eric, 2026-12-13)'
-  code: 'Wallet is placed in the Rules tab of Communities'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.Wallet,'
-  owner: 'the wallet removal PR, which also retires CSD-057 and deletes this entry'
 ```
 
 **Not checked against the code, and so not declared:** whether every list

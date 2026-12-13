@@ -134,7 +134,6 @@ object CirclesNav {
         Placement(NavSurface.Consent, Tab.RULES, ALL),
         Placement(NavSurface.Delegations, Tab.RULES, ALL),
         Placement(NavSurface.Billing, Tab.RULES, setOf(GLOBAL_COMMUNITIES)),
-        Placement(NavSurface.Wallet, Tab.RULES, setOf(GLOBAL_COMMUNITIES)),
 
         // ── Decisions — how the circle is doing and what it is weighing:
         // standing and health, the local environment it depends on, and the
