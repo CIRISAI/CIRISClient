@@ -297,3 +297,15 @@ def test_an_ios_recorder_that_wrote_nothing_returns_false(tmp_path):
 def test_record_refuses_a_platform_it_does_not_know():
     with pytest.raises(ValueError):
         cp.record("app", SCREEN, "/tmp/x.mp4", platform="wasm")
+
+
+def test_find_tool_prefers_the_hooks_ffmpeg_and_ignores_one_that_is_not_there(tmp_path):
+    exe = tmp_path / "ffmpeg-bin"
+    exe.write_bytes(b"x")
+    assert cp.find_tool("ffmpeg", env={"CIRIS_FFMPEG": str(exe)}, which=lambda _: "/usr/bin/ffmpeg") == str(exe)
+    # a path that names no file falls back to PATH, and to None when PATH has none
+    assert cp.find_tool("ffmpeg", env={"CIRIS_FFMPEG": str(tmp_path / "gone")}, which=lambda _: "/usr/bin/ffmpeg") \
+        == "/usr/bin/ffmpeg"
+    assert cp.find_tool("ffmpeg", env={}, which=lambda _: None) is None
+    # only ffmpeg reads the variable
+    assert cp.find_tool("ffprobe", env={"CIRIS_FFMPEG": str(exe)}, which=lambda _: None) is None

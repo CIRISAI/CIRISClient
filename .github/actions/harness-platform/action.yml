@@ -30,6 +30,21 @@ runs:
       with:
         packages: xvfb xauth nasm
 
+    # FFMPEG FOR A FILMING LEG. A hosted runner has no ffmpeg (run 49129619161: every desktop recorder declined
+    # with "no ffmpeg on this runner"), and the desktop recorder encodes with it and the Android one joins its
+    # 180 s segments with it (testing/gate/capture_parts.py). One hash-pinned wheel that carries a static binary
+    # for each runner, so no apt, brew or choco; only when the leg films, so the gate gains no step that can fail.
+    # iOS needs none: simctl writes the mp4 itself. CIRIS_FFMPEG is what capture_parts.find_tool reads.
+    - if: inputs.platform != 'ios'
+      shell: bash
+      run: |
+        cap="$(python3 -c 'import json,os; print(json.loads(os.environ.get("HARNESS_LEG") or "{}").get("capture") or "none")')"
+        case "$cap" in clips|marketing) ;; *) echo "capture is $cap: no ffmpeg needed"; exit 0 ;; esac
+        python3 -m pip install --quiet --require-hashes --only-binary :all: -r testing/gate/ffmpeg-requirements.txt
+        exe="$(python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+        "$exe" -version | head -1
+        echo "CIRIS_FFMPEG=$exe" >> "$GITHUB_ENV"
+
     # The Android build stages a Python runtime and the §2 wheels from a CIRISAgent checkout; this tree
     # deliberately does not vendor them (client/VENDORING.md §2).
     - if: inputs.platform == 'android'
