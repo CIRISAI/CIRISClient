@@ -76,7 +76,10 @@ jobs:
   checks:
     name: localization + vendoring
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45, not 30: the CSD/5 walk alone took 12–17 min on main (2026-12-13) and the job up to 23.5, so one card
+    # gaining states (CSD-147's link step, #437) ran it into a 30-minute ceiling mid-walk. Revisit when the walk
+    # is split or cached; a cancelled job here reads as a pass nobody saw.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
