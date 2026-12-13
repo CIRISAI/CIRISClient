@@ -99,6 +99,10 @@ data class StateResponse(
      * 40951641548 passed with "Resuming…" over every screen).
      */
     val hostOverlay: String = "",
+    /** The test-mode display name the harness set (POST /display-name), or "" when none: see [TestDisplayName]. */
+    val displayName: String = "",
+    /** The UX variants in force, by full name (`CIRIS_VARIANT_DEMO` -> `on`, else `control`): see [UxVariants]. */
+    val variants: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -118,6 +122,10 @@ data class UndrivableResponse(
 
 @Serializable
 data class ClickRequest(val testTag: String)
+
+/** POST /display-name: the name the app shows for its owner in test mode; blank clears it ([TestDisplayName]). */
+@Serializable
+data class DisplayNameRequest(val name: String = "")
 
 @Serializable
 data class InputRequest(val testTag: String, val text: String, val clearFirst: Boolean = true)

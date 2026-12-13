@@ -367,7 +367,17 @@ class TestAutomationServer(
                         nodeUrl = ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl,
                         circle = ai.ciris.mobile.shared.testing.TestAutomationState.circle,
                         tab = ai.ciris.mobile.shared.testing.TestAutomationState.tab,
+                        displayName = ai.ciris.mobile.shared.testing.TestDisplayName.current().orEmpty(),
+                        variants = ai.ciris.mobile.shared.testing.UxVariants.reported(),
                     ))
+                }
+
+                // The name the app shows for its owner, test mode only (the harness's display_name part).
+                post("/display-name") {
+                    val request = call.receive<ai.ciris.mobile.shared.testing.DisplayNameRequest>()
+                    val r = ai.ciris.mobile.shared.testing.TestAutomationHandler.handleDisplayName(request)
+                    val resp = ActionResponse(success = r.success, action = r.action, text = r.text, error = r.error)
+                    call.respond(if (r.success) HttpStatusCode.OK else HttpStatusCode.BadRequest, resp)
                 }
 
                 // Get current screen

@@ -83,10 +83,18 @@ def test_the_copy_is_gone_and_the_caller_says_where_the_workflow_comes_from():
     assert "testing/requirements.txt" in text and "GENERATED COPY" not in text
 
 
+def _default(expr: str) -> str:
+    """`${{ inputs.x || 'five_platform' }}` -> five_platform: what a schedule (no inputs) runs."""
+    (d,) = re.findall(r"\|\| '([^']*)' \}\}$", expr)
+    return d
+
+
 def test_the_spec_and_destination_the_caller_names_exist(caller):
     (job,) = caller["jobs"].values()
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
-    spec = run_spec.load(run_spec.find(job["with"]["spec"], cfg.runs, ROOT))
+    name = _default(job["with"]["spec"])
+    assert name == caller["on"]["workflow_dispatch"]["inputs"]["spec"]["default"] == "five_platform"
+    spec = run_spec.load(run_spec.find(name, cfg.runs, ROOT))
     from ciris_harness import card_plan as cp
     names = set(cp.Journey(cfg=cfg).ov.destinations)
     assert job["with"]["target"] in names, sorted(names)
@@ -94,11 +102,39 @@ def test_the_spec_and_destination_the_caller_names_exist(caller):
         assert "flows" in pl.platform_suites(spec, p), p
 
 
+def test_capture_and_a_b_are_forwarded_and_off_on_a_schedule(caller):
+    """The caller forwards capture, ab and ab_variant; a schedule (no inputs) runs none of them."""
+    (job,) = caller["jobs"].values()
+    inputs = caller["on"]["workflow_dispatch"]["inputs"]
+    assert inputs["capture"]["options"] == ["none", "stills", "clips", "marketing"]
+    assert _default(job["with"]["capture"]) == inputs["capture"]["default"] == "none"
+    for k in ("ab", "ab_variant"):
+        assert job["with"][k] == f"${{{{ inputs.{k} || '' }}}}" and inputs[k]["default"] == ""
+    assert len(inputs) <= 25, "workflow_dispatch takes at most 25 inputs"
+
+
+def test_the_demo_variant_a_b_spec_resolves_on_the_linux_leg():
+    """testing/gate/harness_runs/demo_variant_ab.yaml: desktop only, two stills, arm B is CIRIS_VARIANT_DEMO=on, the
+    variant the app knows (UxVariants.DEMO)."""
+    from ciris_harness import ab, capture
+    from ciris_harness import card_plan as cp
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    spec = run_spec.load(run_spec.find("demo_variant_ab", cfg.runs, ROOT))
+    assert capture.stills_problems(spec, ["linux"]) == [] and capture.leg_device(spec, "linux") == ("app", "")
+    assert capture.leg_device(spec, "android")[0] is None, "desktop only"
+    assert [s["name"] for s in spec["stills"]] == ["you_step", "done"]
+    assert ab.from_spec(spec["ab"]) == ("", {"CIRIS_VARIANT_DEMO": "on"})
+    assert ab.parse_variant("CIRIS_VARIANT_DEMO=on") == {"CIRIS_VARIANT_DEMO": "on"}
+    assert spec["devices"]["app"]["destination"] in set(cp.Journey(cfg=cfg).ov.destinations)
+    kt = ROOT / "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/testing/UxVariants.kt"
+    assert 'const val DEMO = "DEMO"' in kt.read_text(encoding="utf-8")
+
+
 def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     spec = run_spec.load(cfg.runs / "five_platform.yaml")
     engine = {"python", "platform", "kind", "test_url", "node_url", "work", "evidence", "records", "target"}
-    host = {"node_binary", "client_platform"}           # platform_host.ClientPlatform.install sets these
+    host = {"node_binary", "client_platform", "capture_dir"}   # platform_host.ClientPlatform.install sets these
     for name, s in spec["suites"].items():
         used = set(re.findall(r"\{([a-z_]+)\}", s["cmd"] + s.get("report", "")))
         assert used <= engine | host, (name, used - engine - host)

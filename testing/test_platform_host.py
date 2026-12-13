@@ -228,3 +228,69 @@ def test_a_release_with_wheels_only_installs_the_wheel(tmp_path, monkeypatch):
     got = host._download_node(SimpleNamespace(work=str(tmp_path)), 60)
     assert got.name == "ciris-server" and "venv" in str(got)
     assert any("manylinux" in " ".join(c) for c in calls)
+
+
+# ── the A/B arm's UX variants (CIRIS_VARIANT_*), carried into each app and checked on /state ─────────────────────
+
+def _no_variants(monkeypatch):
+    import os
+    for k in [k for k in os.environ if k.startswith("CIRIS_VARIANT_")]:
+        monkeypatch.delenv(k)
+
+
+def test_an_arm_b_variant_rides_into_every_platform_s_launch(env, monkeypatch):
+    _no_variants(monkeypatch)
+    monkeypatch.setenv("CIRIS_VARIANT_DEMO", "on")
+    a = bringup.android_plan(Path("/b/app.apk"), ph.ANDROID_PACKAGE, variants=bringup.ux_variants())
+    steps = {s.name: s for s in a.steps}
+    assert steps["launch"].cmd[-3:] == ["--es", "CIRIS_VARIANT_DEMO", "on"]
+    assert "--es CIRIS_VARIANT_DEMO on 2>&1" in steps["await-process"].cmd[-1], "a re-issued start carries it too"
+    i = bringup.ios_simulator_plan(Path("/b/iosApp.app"), ph.IOS_BUNDLE, variants=bringup.ux_variants())
+    assert {s.name: s for s in i.steps}["launch"].env["SIMCTL_CHILD_CIRIS_VARIANT_DEMO"] == "on"
+    plans = Plans()
+    host = ph.ClientPlatform("linux", run_plan=plans)
+    host.artifact = Path("/b/CIRIS.jar")
+    host.launch(_leg(env, "linux"), 60)
+    (_, desk), = plans.ran
+    assert desk["launch"].env["CIRIS_VARIANT_DEMO"] == "on"
+
+
+def test_arm_a_carries_no_variant(env, monkeypatch):
+    _no_variants(monkeypatch)
+    a = bringup.android_plan(Path("/b/app.apk"), ph.ANDROID_PACKAGE, variants=bringup.ux_variants())
+    assert "--es" not in {s.name: s for s in a.steps}["launch"].cmd
+
+
+@pytest.mark.parametrize("pair", [("CIRIS_VARIANT_DEMO", "on; reboot"), ("CIRIS_VARIANT_demo", "on")])
+def test_a_variant_the_harness_would_not_emit_never_reaches_a_device_shell(pair):
+    with pytest.raises(bringup.CannotRun, match="refusing the variant"):
+        bringup.android_plan(Path("/b/app.apk"), ph.ANDROID_PACKAGE, variants=dict([pair]))
+
+
+class _StateDrv:
+    def __init__(self, state):
+        self._state = state
+
+    def state(self):
+        return self._state
+
+
+def test_entry_fails_when_the_app_did_not_take_the_variant_it_was_given(env, monkeypatch):
+    _no_variants(monkeypatch)
+    monkeypatch.setenv("CIRIS_VARIANT_DEMO", "on")
+    host, leg = ph.ClientPlatform("linux"), _leg(env, "linux")
+    got = host._variants(_StateDrv({"variants": {"CIRIS_VARIANT_DEMO": "on"}}), leg)
+    assert got == "; variants CIRIS_VARIANT_DEMO=on"
+    assert leg.info["variants"] == {"given": {"CIRIS_VARIANT_DEMO": "on"}, "reported": {"CIRIS_VARIANT_DEMO": "on"}}
+    with pytest.raises(ph.LegFailed, match="did not take"):
+        host._variants(_StateDrv({"variants": {"CIRIS_VARIANT_DEMO": "control"}}), leg)
+    with pytest.raises(ph.LegFailed, match="reports no variants"):
+        host._variants(_StateDrv({"screen": "Setup"}), leg)
+
+
+def test_entry_records_the_control_arm_s_variants_and_asks_nothing_of_it(env, monkeypatch):
+    _no_variants(monkeypatch)
+    host, leg = ph.ClientPlatform("linux"), _leg(env, "linux")
+    assert host._variants(_StateDrv({"variants": {"CIRIS_VARIANT_DEMO": "control"}}), leg) == ""
+    assert leg.info["variants"]["reported"] == {"CIRIS_VARIANT_DEMO": "control"}
+    assert host._variants(_StateDrv({}), leg) == "", "a build before UxVariants still runs arm A"

@@ -311,6 +311,12 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
                     val resp = TestAutomationHandler.handleInjectMedia(req)
                     (if (resp.success) 200 else 400) to json.encodeToString(resp)
                 }
+                // The name the app shows for its owner, test mode only (the harness's display_name part).
+                method == "POST" && path == "/display-name" -> {
+                    val req = json.decodeFromString<DisplayNameRequest>(body)
+                    val resp = TestAutomationHandler.handleDisplayName(req)
+                    (if (resp.success) 200 else 400) to json.encodeToString(resp)
+                }
                 method == "POST" && path == "/scroll" -> {
                     val req = json.decodeFromString<ScrollRequest>(body)
                     val resp = TestAutomationHandler.handleScroll(req)
@@ -349,6 +355,13 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
             val testMode = platform.posix.getenv("CIRIS_TEST_MODE")?.toKString()?.lowercase()
             if (testMode in listOf("true", "1", "yes")) {
                 val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
+                // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
+                UxVariants.load(
+                    platform.Foundation.NSProcessInfo.processInfo.environment.entries
+                        .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
+                        .toMap(),
+                    testMode = true,
+                )
                                 // ONE SERVER, ONCE (CIRISClient#31).
                 //
                 // Without this a second call built a second server whose bind

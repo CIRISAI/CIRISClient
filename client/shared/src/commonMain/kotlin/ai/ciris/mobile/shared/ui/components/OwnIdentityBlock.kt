@@ -76,9 +76,12 @@ fun OwnIdentityBlock(
     }
     Column(modifier = modifier.fillMaxWidth().testable(OwnIdTags.BLOCK), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(localizedString("mobile.own_id_name_label"), style = type.label, color = t.dim)
-        val name = identity.name ?: localizedString(if (identity.readFailed) "mobile.own_id_name_unread" else "mobile.own_id_name_none")
+        // The test-mode display override (TestDisplayName) changes only this line: the copy button, the rename's
+        // draft and the PUT keep the node's name.
+        val shownName = ai.ciris.mobile.shared.testing.TestDisplayName.shown(identity.name)
+        val name = shownName ?: localizedString(if (identity.readFailed) "mobile.own_id_name_unread" else "mobile.own_id_name_none")
         Text(
-            name, style = type.title, color = if (identity.name != null) t.ink else t.dim,
+            name, style = type.title, color = if (shownName != null) t.ink else t.dim,
             modifier = Modifier.testable(OwnIdTags.NAME, name),
         )
         identity.keyId?.let { k ->

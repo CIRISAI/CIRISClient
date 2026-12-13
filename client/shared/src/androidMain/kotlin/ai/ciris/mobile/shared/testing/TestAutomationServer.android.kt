@@ -115,6 +115,13 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
                     call.respond(if (resp.success) HttpStatusCode.OK else HttpStatusCode.Conflict, resp)
                 }
 
+                // The name the app shows for its owner, test mode only (the harness's display_name part).
+                post("/display-name") {
+                    val request = call.receive<DisplayNameRequest>()
+                    val resp = TestAutomationHandler.handleDisplayName(request)
+                    call.respond(if (resp.success) HttpStatusCode.OK else HttpStatusCode.BadRequest, resp)
+                }
+
                 // A runner's own clip or recording for a call (H22): bytes are written
                 // into the app's files dir (test-media/); a path must be one the app reads.
                 post("/inject-media") {

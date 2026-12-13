@@ -63,6 +63,10 @@ class FakeApp:
         # `shots` is what it photographed (the screen it was on); `camera` False makes it decline.
         self.camera = True
         self.shots: list[tuple[str, str]] = []
+        # POST /display-name, as the real servers answer it (TestAutomationHandler.handleDisplayName): the name the
+        # app shows for its owner, set only in test mode. `test_mode` False makes it refuse, as outside test mode.
+        self.test_mode = True
+        self.shown_name: str | None = None
         self._open(card, context or {})
 
     def _open(self, card: str, ctx: dict) -> None:
@@ -285,6 +289,15 @@ class FakeApp:
         return 200, {"success": True, "path": doc["path"], "source": "fake"}
 
 
+    def display_name(self, doc: dict) -> tuple[int, dict]:
+        if not self.test_mode:
+            return 400, {"success": False, "action": "display-name",
+                         "error": "not_test_mode: a display name is shown in test mode only"}
+        name = str(doc.get("name") or "").strip()
+        self.shown_name = name or None
+        return 200, {"success": True, "action": "display-name", "text": name}
+
+
 def png_of(screen: str) -> bytes:
     """A tiny deterministic stand-in for a PNG: the signature, then the card the app shows."""
     return b"\x89PNG\r\n\x1a\n" + f"fake-app:{screen}".encode("utf-8")
@@ -311,7 +324,8 @@ def serve(app: FakeApp) -> ThreadingHTTPServer:
             elif self.path == "/screen":
                 self._send(200, {"screen": app.g.id})
             elif self.path == "/state":
-                self._send(200, {"screen": app.g.id, "clientMode": "NODE", "nodeUrl": ""})
+                self._send(200, {"screen": app.g.id, "clientMode": "NODE", "nodeUrl": "",
+                                 "displayName": app.shown_name or ""})
             elif self.path == "/tree":
                 self._send(200, {"elements": app.elements()})
             elif self.path.startswith("/element/"):
@@ -334,6 +348,8 @@ def serve(app: FakeApp) -> ThreadingHTTPServer:
                 self._send(*app.inject_file(doc))
             elif self.path == "/screenshot":
                 self._send(*app.screenshot(doc))
+            elif self.path == "/display-name":
+                self._send(*app.display_name(doc))
             else:
                 self._send(404, {"error": "no route"})
 

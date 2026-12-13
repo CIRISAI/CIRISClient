@@ -1,0 +1,27 @@
+# The A/B plumbing, proven with nothing on screen to change (ciris_harness ab.py, docs/capture-and-ab.md).
+#
+# Arm A is the client as it is; arm B is the same build with CIRIS_VARIANT_DEMO=on (the caller's `ab_variant`, or
+# `ab.variant` below). DEMO is UxVariants.DEMO: the app reads it in test mode and reports it on /state, and changes
+# nothing it draws. So the two arms' stills should be identical, and what tells them apart is the leg record: each
+# leg's entry step checks that the app reports every variant the leg was given (platform_host.ClientPlatform
+# ._variants) and records `info.variants` {given, reported}. A UX change behind a real variant is run the same way,
+# and then the stills differ.
+#
+# Desktop only (Linux): a leg drives one app, and this spec's one device names its platform.
+#
+#     gh workflow run harness-five-platform.yml -f spec=demo_variant_ab -f platforms=linux -f capture=stills \
+#        -f ab_variant=CIRIS_VARIANT_DEMO=on -f duration_minutes=20
+harness_run: 1
+run: demo_variant_ab
+says: "the first run to new_id on Linux, control against CIRIS_VARIANT_DEMO=on, stills at the You step and at the end"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 20
+capture: stills
+devices:
+  app: {platform: linux, destination: new_id}
+stills:
+  # Step 3 of `ciris-harness plan new_id --mode node` is `press use_local`: the You step is on screen after it.
+  - {name: you_step, device: app, after: 3, caption: "the You step, before anything is typed"}
+  - {name: done, device: app, caption: "where the first run ends (auto_open)"}
+ab:
+  variant: "CIRIS_VARIANT_DEMO=on"

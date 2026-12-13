@@ -114,6 +114,33 @@ ANDROID_CLAIM_PIN = "files/ciris/claim_pin"
 #: device shell command, so anything else is refused rather than quoted.
 _PIN_SHAPE = re.compile(r"[A-Za-z0-9-]{4,32}")
 
+#: A UX VARIANT (the harness's A/B arm B: `ab_variant: CIRIS_VARIANT_<NAME>=<value>`). `platform declare` exports
+#: each pair into the leg's job environment; the app reads them in test mode into `UxVariants` (commonMain), absent
+#: meaning "control". Desktop inherits the environment; Android takes them as `am start --es` extras and iOS as
+#: SIMCTL_CHILD_* variables, because neither app sees the runner's environment. The same shape as the harness's
+#: ab.VARIANT_RE, so a value is safe in the on-device shell line of `await-process` without quoting.
+VARIANT_PREFIX = "CIRIS_VARIANT_"
+_VARIANT_NAME = re.compile(r"CIRIS_VARIANT_[A-Z][A-Z0-9_]{0,47}")
+_VARIANT_VALUE = re.compile(r"[A-Za-z0-9._:/@+,-]{0,128}")
+VARIANT_MAX = 16
+
+
+def ux_variants(env: dict | None = None) -> dict[str, str]:
+    """The CIRIS_VARIANT_* pairs of this leg's environment, checked; {} on arm A or any run without A/B. A pair
+    the harness would never emit is refused by name rather than handed to a device shell."""
+    src = os.environ if env is None else env
+    out = {k: v for k, v in sorted(src.items()) if k.startswith(VARIANT_PREFIX)}
+    for k, v in out.items():
+        if not _VARIANT_NAME.fullmatch(k) or not _VARIANT_VALUE.fullmatch(v):
+            raise CannotRun(f"refusing the variant {k}={v!r}: not CIRIS_VARIANT_<NAME>=<value> as the harness emits it")
+    if len(out) > VARIANT_MAX:
+        raise CannotRun(f"{len(out)} variants; the harness emits at most {VARIANT_MAX}")
+    return out
+
+
+def _variant_extras(variants: dict | None) -> list[str]:
+    return [x for k, v in (variants or {}).items() for x in ("--es", k, v)]
+
 
 def _android_pin_path(package: str) -> str:
     return f"/data/data/{package}/{ANDROID_CLAIM_PIN}"
@@ -207,7 +234,7 @@ ANDROID_ACTIVITY = "ai.ciris.mobile.MainActivity"
 
 def android_plan(apk: Path, package: str, serial: str | None = None,
                  host_port: int = 19091, activity: str = ANDROID_ACTIVITY,
-                 claim_pin: str | None = None) -> Plan:
+                 claim_pin: str | None = None, variants: dict | None = None) -> Plan:
     """Emulator on this runner, node on the host, client reaching back to it.
 
     The node runs on the HOST and the app reaches it through `adb reverse`, so
@@ -229,6 +256,9 @@ def android_plan(apk: Path, package: str, serial: str | None = None,
     the peer; the PIN still never crosses HTTP.
     """
     adb = _adb(serial)
+    # The UX variants ride on every start as string extras (MainActivity reads them in test mode). Checked again
+    # here: they are spliced into the device's shell line below.
+    extras = _variant_extras(ux_variants(variants or {}))
     handover: list[Step] = []
     if claim_pin is not None:
         if not _PIN_SHAPE.fullmatch(claim_pin):
@@ -258,7 +288,7 @@ def android_plan(apk: Path, package: str, serial: str | None = None,
             # INVARIANT 2: the node is reachable before the app probes it.
             Step("reverse-node", adb + ["reverse", f"tcp:{NODE_API_PORT}", f"tcp:{NODE_API_PORT}"]),
             Step("forward-automation", adb + ["forward", f"tcp:{host_port}", f"tcp:{CLIENT_TEST_PORT}"]),
-            Step("launch", adb + ["shell", "am", "start", "-W", "-n", f"{package}/{activity}"]),
+            Step("launch", adb + ["shell", "am", "start", "-W", "-n", f"{package}/{activity}", *extras]),
             # A LAUNCH THAT RETURNED 0 IS NOT A PROCESS.
             #
             # `am start -W` reported success and the app never started: logcat
@@ -282,7 +312,7 @@ def android_plan(apk: Path, package: str, serial: str | None = None,
                     "shell",
                     "for i in $(seq 1 30); do "
                     f"pidof {package} > /dev/null 2>&1 && exit 0; "
-                    f"out=$(am start -n {package}/{activity} 2>&1); "
+                    f"out=$(am start -n {package}/{activity}{''.join(' ' + x for x in extras)} 2>&1); "
                     "sleep 2; done; "
                     "echo 'no process after 60s'; echo \"last am start: $out\"; exit 1",
                 ],
@@ -426,7 +456,8 @@ def node_claim_pin(node_url: str, timeout: float = 30.0, poll: float = 1.0) -> s
         time.sleep(poll)
 
 
-def ios_simulator_plan(app_bundle: Path, bundle_id: str, udid: str = "booted") -> Plan:
+def ios_simulator_plan(app_bundle: Path, bundle_id: str, udid: str = "booted",
+                       variants: dict | None = None) -> Plan:
     """Simulator on a macOS runner, node on the same host.
 
     No forwarding: the simulator shares the host's loopback, so the client's
@@ -477,6 +508,8 @@ def ios_simulator_plan(app_bundle: Path, bundle_id: str, udid: str = "booted") -
                 # network. It carries a stated end like every other CI node (node_env.py). CI identities with no
                 # end are what filled canonical-1 (CIRISEdge#1117, 2026-12-10).
                 **_ios_identity_ttl(),
+                # The UX variants (A/B arm B), read by the app in test mode with getenv, as test mode is.
+                **{f"SIMCTL_CHILD_{k}": v for k, v in ux_variants(variants or {}).items()},
             }),
         ],
     )
