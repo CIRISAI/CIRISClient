@@ -184,6 +184,16 @@ token kept, its session adopted); only then Login. The rule, its gate
 are CSD-081 §4.2's; Startup only calls `StaySignedIn.launchSession` before its
 existing check. 0.6: pending (CIRISServer#992).
 
+**A session is handed on once it has settled (CIRISClient#455).** Where the
+launch renews the stored session (`POST /v1/auth/refresh`, which revokes the
+one presented), it renews before any screen or watch is given the session, so
+nothing reads with a session the node has just revoked: the approval watch's
+first read used to answer 401 about 25 s after every launch on a phone. While
+the app runs, a read that crosses a renewal is answered 401 for the old
+session; the API client waits for the swap and sends that read again, once,
+with the session held now, and any other 401 stands (`SessionGate`,
+`SessionRetry`; CSD-081 §4.2). Tests: `SessionGateTest`, `SessionRetryTest`.
+
 ## 4. Flow (how)
 
 Cold start with the backend up.

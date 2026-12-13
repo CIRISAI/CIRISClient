@@ -1236,9 +1236,14 @@ fun CIRISApp(
                         currentScreen = Screen.Login
                     } else if (signInLock.state.value.changeable) {
                         coroutineScope.launch {
-                            sessionRenewal.renewIfDue(currentAccessToken)?.let { renewed ->
-                                platformLog(TAG, "[INFO][auth] session renewed on return to the foreground")
-                                adoptSession(renewed)
+                            // Inside the client's gate (CIRISClient#455): the node revokes the session it
+                            // renews, and a poll that crosses the swap waits for it and is sent again with
+                            // the new one instead of showing a 401.
+                            apiClient.sessionGate.settling {
+                                sessionRenewal.renewIfDue(currentAccessToken)?.let { renewed ->
+                                    platformLog(TAG, "[INFO][auth] session renewed on return to the foreground")
+                                    adoptSession(renewed)
+                                }
                             }
                         }
                     }
@@ -2177,18 +2182,29 @@ fun CIRISApp(
                                         val status = apiClient.getSystemStatus()
                                         PlatformLogger.i(TAG, " Token verified OK - backend status: ${status.status}")
                                         startupViewModel.setStatus("Token verified OK")
-                                        // Token verified OK - use it
-                                        onTokenUpdated?.invoke(storedToken)
-                                        currentAccessToken = storedToken
-                                        apiClient.logTokenState()
+                                        // Token verified OK - use it.
                                         // Renew it while it is live, so a phone used daily
                                         // never meets a sign-in (auth/SessionRenewal).
-                                        if (signInLock.state.value.changeable) {
-                                            sessionRenewal.renewIfDue(storedToken)?.let { renewed ->
-                                                platformLog(TAG, "[INFO][auth] session renewed at launch")
-                                                adoptSession(renewed)
+                                        //
+                                        // RENEWED BEFORE IT IS PUBLISHED (CIRISClient#455). The node
+                                        // revokes the session it renews, and everything keyed on
+                                        // currentAccessToken (the approval watch among them) starts
+                                        // reading the moment it is set: published first, the stored
+                                        // session was read with and revoked in the same second, and
+                                        // the watch's first read answered 401 on every launch. Inside
+                                        // the client's gate, so a read already out waits for the swap.
+                                        val renewed = if (signInLock.state.value.changeable) {
+                                            apiClient.sessionGate.settling {
+                                                sessionRenewal.renewIfDue(storedToken)?.also { adoptSession(it) }
                                             }
+                                        } else null
+                                        if (renewed != null) {
+                                            platformLog(TAG, "[INFO][auth] session renewed at launch")
+                                        } else {
+                                            onTokenUpdated?.invoke(storedToken)
+                                            currentAccessToken = storedToken
                                         }
+                                        apiClient.logTokenState()
                                     } catch (e: Exception) {
                                         val errorMsg = e.message ?: ""
                                         if (errorMsg.contains("401") || errorMsg.contains("Unauthorized", ignoreCase = true)) {
