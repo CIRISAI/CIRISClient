@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.auth.SilentSignInResult
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.auth.TokenState
 import ai.ciris.mobile.shared.auth.adoptBillingIdToken
+import ai.ciris.mobile.shared.auth.asRememberStore
 import ai.ciris.mobile.shared.auth.asSignInLockStore
 import ai.ciris.mobile.shared.auth.collectBrowserSignIn
 import ai.ciris.mobile.shared.auth.newAppNonce
@@ -708,6 +709,34 @@ fun CIRISApp(
     val sessionRenewal = remember {
         ai.ciris.mobile.shared.auth.SessionRenewal(refresh = { token -> apiClient.refreshSession(token) })
     }
+    // Stay signed in (CIRISClient#436, CIRISServer#992): a 90-day remember token, kept in secure storage, asked
+    // for after every session and traded for a session at launch before the sign-in screen. Only where the
+    // person signs in once; an older node (404) changes nothing.
+    val staySignedIn = remember {
+        ai.ciris.mobile.shared.auth.StaySignedIn(
+            routes = object : ai.ciris.mobile.shared.auth.RememberRoutes {
+                override suspend fun remember(bearer: String) = apiClient.issueRememberToken(bearer)
+                override suspend fun session(rememberToken: String) = apiClient.sessionFromRememberToken(rememberToken)
+                override suspend fun forget(rememberToken: String, bearer: String?) = apiClient.forgetRememberToken(rememberToken, bearer)
+            },
+            store = secureStorage.asRememberStore(),
+            // Per machine: never against a node reached over the network (the routes are loopback only).
+            allowed = {
+                signInLock.state.value.signInOnce && ai.ciris.mobile.shared.platform.isLoopbackUrl(apiClient.baseUrl)
+            },
+            gate = {
+                ai.ciris.mobile.shared.auth.authRouteGate(
+                    apiClient.getSigninState(apiClient.baseUrl), ai.ciris.mobile.shared.auth.OwnerSigninRoute.REMEMBER,
+                )
+            },
+            log = { platformLog(TAG, "[INFO][auth] $it") },
+        )
+    }
+    // After ANY session is adopted (claim, add-device, password, a provider sign-in that reached the owner, a
+    // resume, a renewal): one place, keyed on the session this composition holds, so no sign-in path can miss it.
+    LaunchedEffect(currentAccessToken) {
+        currentAccessToken?.let { staySignedIn.afterSession(it) }
+    }
     // The sign-in sheet: open with a reason, null when closed. Drawn over the app
     // (never over Login or the wizard) next to the other global sheets below.
     var signInSheetReason by remember { mutableStateOf<ai.ciris.mobile.shared.auth.SignInSheetReason?>(null) }
@@ -722,6 +751,17 @@ fun CIRISApp(
         onTokenUpdated?.invoke(token)
         secureStorage.saveAccessToken(token)
             .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${e.message}") }
+    }
+    // A provider sign-in on a claimed node NEVER silently replaces the owner's session (CIRISClient#436): an
+    // Observer session while this device keeps the owner's session or remember token is not stored; the caller
+    // shows SIGNIN_NOT_LINKED_KEY. A guard for nodes before CIRISServer#992, which answer the owner directly.
+    val providerSessionNotLinked: suspend (String?) -> Boolean = { role ->
+        val ownerHeld = staySignedIn.holdsRemembered() || !secureStorage.getAccessToken().getOrNull().isNullOrBlank()
+        val verdict = ai.ciris.mobile.shared.auth.providerSignInVerdict(role, nodeClaimed = isFirstRun == false, ownerHeld = ownerHeld)
+        if (verdict == ai.ciris.mobile.shared.auth.ProviderSignInVerdict.NOT_LINKED) {
+            platformLog(TAG, "[WARN][auth] a provider sign-in reached a non-owner (role=$role) on a claimed node; the owner's session is kept, not replaced")
+        }
+        verdict == ai.ciris.mobile.shared.auth.ProviderSignInVerdict.NOT_LINKED
     }
     // Where a launch lands, from auth's one decision (launchRoute).
     fun launchScreenFor(route: ai.ciris.mobile.shared.auth.LaunchRoute): Screen = when (route) {
@@ -922,6 +962,13 @@ fun CIRISApp(
         ai.ciris.mobile.shared.auth.SignOut(
             stopChat = { interactViewModel.resetState() },
             logout = { done -> settingsViewModel.logout(done) },
+            // The remember token is forgotten first (CIRISClient#436), with the session still live to vouch for it.
+            forgetRemembered = { then ->
+                coroutineScope.launch {
+                    staySignedIn.forget(currentAccessToken)
+                    then()
+                }
+            },
             toLogin = {
                 PlatformLogger.i("CIRISApp", "[onLogout] Logout complete, navigating to Login")
                 currentAccessToken = null
@@ -2070,7 +2117,29 @@ fun CIRISApp(
                     Result.failure<String?>(e)
                 }
 
-                tokenResult.onSuccess { storedToken ->
+                tokenResult.onSuccess { tried ->
+                        // STAY SIGNED IN (CIRISClient#436): the session tried, unless the node refuses it; else the
+                        // remember token, whose session is adopted (and its NEW remember token kept); only then
+                        // the sign-in screen. Where the person signs in every time, `tried` passes unchanged.
+                        val storedToken: String? = when (
+                            val launch = staySignedIn.launchSession(tried) { t -> apiClient.sessionLiveness(t) }
+                        ) {
+                            is ai.ciris.mobile.shared.auth.LaunchSession.Use -> {
+                                if (launch.fromRemember) {
+                                    platformLog(TAG, "[INFO][auth] stay signed in: a session from the remember token, no sign-in")
+                                    adoptSession(launch.token)
+                                    sessionRenewal.onFreshSession()
+                                    tokenManager.clearInteractiveLoginNeeded()
+                                }
+                                launch.token
+                            }
+                            is ai.ciris.mobile.shared.auth.LaunchSession.SignIn -> {
+                                // A refused session still goes down the path below (the provider's silent
+                                // renewal, the phone's sheet): the remember token adds a way in, never removes one.
+                                platformLog(TAG, "[INFO][auth] stay signed in: ${launch.resume}" + if (tried == null) " — the sign-in screen" else " — the launch check decides")
+                                tried
+                            }
+                        }
                         if (storedToken != null) {
                             platformLog(TAG, "[INFO] Keeping this process's live session: ${storedToken.take(8)}...${storedToken.takeLast(4)}")
                             startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_token_loaded"))
@@ -2490,6 +2559,10 @@ fun CIRISApp(
                                                     platformLog(TAG, "[INFO] Calling apiClient.nativeAuth() for provider=${result.provider}...")
                                                     val authResponse = apiClient.nativeAuth(result.idToken, result.userId, result.provider)
                                                     val cirisToken = authResponse.access_token
+                                                    if (providerSessionNotLinked(authResponse.user.role)) {
+                                                        loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
+                                                        return@launch
+                                                    }
                                                     platformLog(TAG, "[INFO] Got CIRIS access token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
 
                                                     // Set the token on the API client
@@ -2619,7 +2692,9 @@ fun CIRISApp(
                                                             platformLog(TAG, "[WARN] Observer-blocked with no owner_hint — bugged install (#794)?")
                                                         }
                                                     } else {
-                                                        loginErrorMessage = "Token exchange failed: ${e.message}"
+                                                        // A refusal by id (and a sign-in the node HELD because it has
+                                                        // no owner yet, CIRISServer#992) is said in the bundle's words.
+                                                        loginErrorMessage = loginRefusalText(e) ?: "Token exchange failed: ${e.message}"
                                                     }
                                                 }
                                             } else {
@@ -2732,6 +2807,10 @@ fun CIRISApp(
                                     return@launch
                                 }
                                 is BrowserSignInResult.Collected -> result.handoff
+                            }
+                            if (isFirstRun != true && providerSessionNotLinked(collected.role.ifBlank { null })) {
+                                loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
+                                return@launch
                             }
                             run {
                                 platformLog(TAG, "[INFO][onGoogleSignIn] desktop browser sign-in collected a session")
@@ -6046,6 +6125,10 @@ fun CIRISApp(
                                     is NativeSignInResult.Success -> coroutineScope.launch {
                                         try {
                                             val auth = apiClient.nativeAuth(result.idToken, result.userId, result.provider)
+                                            if (providerSessionNotLinked(auth.user.role)) {
+                                                signInSheetError = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
+                                                return@launch
+                                            }
                                             adoptSession(auth.access_token)
                                             // The same ID token is billing's credential (.env).
                                             envFileUpdater.updateEnvWithToken(result.idToken)

@@ -77,6 +77,16 @@ interface SetupNode {
     /** Use [token] for every later call (the owner session). */
     fun useSession(token: String)
     /**
+     * `POST /v1/auth/oauth/link` with [ownerSession] (CIRISClient#436, CIRISServer#992): the provider sign-in chosen
+     * at setup reaches the owner. [hold] when there is one, else [idToken]. A port without it answers NotServed,
+     * as an older node does.
+     */
+    suspend fun linkSignIn(ownerSession: String, provider: String, hold: String?, idToken: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
+        ai.ciris.mobile.shared.auth.OwnerLinkAnswer.NotServed
+    /** `POST /v1/auth/owner/password` with [ownerSession]: the local sign-in chosen at setup reaches the owner. */
+    suspend fun setOwnerPassword(ownerSession: String, password: String, username: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
+        ai.ciris.mobile.shared.auth.OwnerLinkAnswer.NotServed
+    /**
      * Does the session in use open the owner's own surface on this node (CIRISClient#408)? Asked with
      * `GET /v1/self/contact-code?nodes=none`, the route that answered 401 ("Your devices are the owner's own
      * surface") on a laptop whose join handed back a session: 401 or 403 is [OwnerSurface.REFUSED], any other
@@ -178,6 +188,12 @@ class ClientSetupNode(
     override fun useSession(token: String) {
         api.setAccessToken(token)
     }
+
+    override suspend fun linkSignIn(ownerSession: String, provider: String, hold: String?, idToken: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
+        client?.linkSignInToOwner(ownerSession, provider, hold, idToken, node) ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.NotServed
+
+    override suspend fun setOwnerPassword(ownerSession: String, password: String, username: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
+        client?.setOwnerPassword(ownerSession, password, username, node) ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.NotServed
 
     override suspend fun ownerSurfaceOpens(): OwnerSurface {
         val c = client ?: return OwnerSurface.UNKNOWN

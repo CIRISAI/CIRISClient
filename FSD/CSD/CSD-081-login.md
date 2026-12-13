@@ -85,6 +85,12 @@ fields:
     example: "This device is signed in as an observer."
     renders: "the refusal, in the server's own words — capped at 100 chars, never replaced by a generic one (CIRISClient#70)"
     tag: txt_oauth_error
+  - ceg: x_private:signin_not_linked
+    use: display-only
+    type: bool
+    example: true
+    renders: "a provider sign-in that reached an Observer on a claimed node while this device keeps the owner's session or remember token: not stored, and one line instead, 'That sign-in is not linked to the owner of this device, so you stay signed out rather than signed in as someone else. Sign in the way you did when you set this device up.' (`mobile.signin_not_linked_to_owner`, CIRISClient#436); the owner's session is never replaced"
+    tag: txt_oauth_error
   - ceg: x_private:observer_blocked
     use: display-only
     type: bool
@@ -150,6 +156,8 @@ outside.
 | is this node owned | `GET /v1/setup/owned-nodes` | CIRISServer `src/auth/bootstrap.rs` (loopback-only) | live — `probeNodeOwnership` (`CIRISApp.kt`), the decisive half of the first-run check after a native sign-in: an owner binding means CLAIMED, skip the wizard |
 | is the agent ready / degraded | `GET /v1/system/health` | CIRISAgent (the agent's health; `getSystemHealth`, `getSystemStatus`), and the NODE's own (`getNodeHealth`) | live — after a sign-in on an agent build, the degraded-mode check and the WORK-state wait; on Reset, whether an attached node is still answering (`answersAt`: any HTTP answer counts as running) |
 | **Reset: stop the attached local backend before its files are deleted** | `POST /v1/system/local-shutdown` | CIRISAgent `routes/system/shutdown.py:169` (**localhost-only**, no auth; 409/503 = retry later). A bare CIRISServer node does not serve it (404) | **live** — desktop Reset, from the Login footer and from Data management (one action, two doors). Only when this app is ATTACHED (it did not launch the backend), only to loopback URLs (`isLoopbackUrl`), then waits up to 30 s for nothing to answer before `wipeLocalData` (`stopAttachedBackend`, `AttachedBackendStopTest`). Before this, Windows Reset failed whenever the live backend held a handle in `data\` (CIRISAgent five-platform runs 44006352958 and 44127415181, ciris-server 0.5.249). A backend that still answers after 30 s keeps the existing "restart it to finish" message |
+| **stay signed in** | `POST /v1/auth/remember` (Bearer), `POST /v1/auth/remember/session {remember_token}`, `POST /v1/auth/remember/forget`; gated on `GET /v1/auth/signin-state` `owner_signin.remember` | CIRISServer#992 — loopback only (403 `auth.loopback_only` over the network) | 0.6: pending (CIRISServer#992, the next release). Client built (CIRISClient#436, §4.2), proven against fakes only |
+| a native sign-in before the node has an owner | `POST /v1/auth/native/{provider}` answers 200 HELD (`held: true, hold, …`, no `access_token`); a hold applied, or a sign-in over the network, before an owner exists is 409 `auth.oauth.owner_pending` | CIRISServer#992 | 0.6: pending. The client reads a held answer as `mobile.signin_held_until_owner` (not a failure and not a sign-in) and words `auth.oauth.owner_pending` |
 | keep a session alive | `POST /v1/auth/refresh` | CIRISServer `src/auth/session.rs:1044`, node only (the agent proxies it) — needs an authentic, unrevoked `sess:` bearer; mints a new one (24 h admin, 30 d otherwise) | live, **not called by any source set.** `AuthManager.refreshToken` is a stub on every platform; `TokenManager` refreshes only the Google ID token and re-exchanges it through `/v1/auth/native/*`. So a password or desktop-browser session simply dies at 24 h and lands back here. A client gap, not a server one (not yet filed) |
 | reset the device | local wipe + node reset | CIRISClient | live (CIRISClient#55/#56/#61 closed) |
 
@@ -256,7 +264,47 @@ are then removed, and no other home ever reads them. Resetting an install remove
 its own node (and, for the default home, what is left on the user-wide one), never
 another home's. `SecureStorageScopeTest`.
 
+### 4.2 Stay signed in, and a sign-in that is not the owner's (CIRISClient#436)
+
+**Settled by Eric through CIRISServer (2026-12-13):** no "sign in with this device's key". Whatever
+sign-in was chosen (local, Google, Apple) reaches the owner (CSD-147 §2.1.1 links it at the join and
+the claim), and the computer does not ask for a sign-in every time.
+
+* **After any session** the app holds (the claim's, the add-device session, a password, a provider
+  sign-in that reached the owner, a renewal, a resume) it asks `POST /v1/auth/remember` once and keeps
+  the 90-day token in `SecureStorage` (per CIRIS home on a computer, #413). A kept token younger than
+  30 days is not replaced; an older one is, and the old one is forgotten at the node.
+* **The launch order** (`StaySignedIn.launchSession`): the stored session; when it is missing, or the
+  node refuses it (`GET /v1/auth/me` 401), `POST /v1/auth/remember/session`, whose NEW token is kept
+  at once (the old one is spent) and whose session is adopted; only then the sign-in screen. A 401
+  `auth.remember.unknown` or `auth.remember.account_inactive` clears the token. No answer keeps it. A
+  session the node refused still goes down the old path (the provider's silent renewal, the phone's
+  sheet): the remember token adds a way in and removes none.
+* **Sign-out** forgets it (`POST /v1/auth/remember/forget`) and clears it before the session goes.
+* **Only where the person signs in once** (`SignInLockState.signInOnce`), and only to a loopback node:
+  "Require sign-in every time" means what it says, and a computer whose store another account could
+  read keeps no 90-day token. A node whose `signin-state` has no `owner_signin` (an older node), or
+  says false, is never asked; nothing the person sees changes. Never a version string.
+* **A provider sign-in never silently replaces the owner's session** (`providerSignInVerdict`): an
+  Observer session on a claimed node while this device keeps the owner's session or remember token is
+  not stored, and `txt_oauth_error` says it is not linked to the owner. Nodes with CIRISServer#992
+  answer the owner directly once the provider is linked; this is the guard for the ones before.
+
+**Host-local, outside the model (CIRISConstitution, 2026-12-13).** The remember token, the held
+first-run sign-in and the sign-ins linked to the owner are state on this host that no peer sees and no
+row carries, so CIRISConstitution's model has no state for them and owes none: nothing here is a gap
+against the model. Its only touch point is the existing `node.claim` unclaimed → claimed: a held
+sign-in is host state while the node is `unclaimed`, written onto the owner at the owner binding that
+makes it `claimed`; no new state.
+
+Tests: `StaySignedInTest` (fakes only).
+
 ```yaml csd:code_gaps
+- id: signin-link-settings
+  card: 'once signed in as the owner, Settings lists the sign-ins that reach the owner and adds or removes one (an account may have several, Eric 2026-12-13)'
+  code: 'no Settings control: the server''s list and unlink routes are not designed yet (CIRISServer#992); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
+  open_until: 'btn_settings_link_signin'
 - id: desktop-session-not-in-keychain
   card: 'a session a computer opens without asking is kept where other users of the computer cannot read it: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux)'
   code: 'it is kept in java.util.prefs under the user''s account, offered only when the account''s permissions shut the store to other accounts (sessionStoreIsPrivate); an administrator, or anyone holding a copy of the account''s files, can read it'

@@ -136,6 +136,10 @@ local:
   identity_result:   {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   claim_result:      {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   session_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
+  # The sign-in chosen at setup, made to reach the owner (CIRISClient#436, CIRISServer#992), right after the session. `none`:
+  # there is nothing to link, or the node does not offer it (`signin-state` `owner_signin` absent or false; a 404 behind a yes),
+  # and the line goes, as the base link's does.
+  link_result:       {type: enum, values: [waiting, done, refused, failed, none], keyed_on: reason_id}
   # The owner session did not land: the answers after it were not sent (`NOT_SENT`), and say so.
   not_sent:          {type: bool}
   age_result:        {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
@@ -169,6 +173,10 @@ reads:
   session_seen:
     via: none
     gap: session-no-reread
+    of: []
+  link_seen:
+    via: none
+    gap: link-no-reread
     of: []
   age_seen:
     via: none
@@ -217,6 +225,12 @@ writes:
   # its reason id (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`); with the claim's own session in hand a
   # refusal leaves that session standing and the item done.
   session:  {via: {verb: POST, path: /v1/auth/login}, sends: [], row: null, confirm: false, in_flight: true, observed_by: session_seen}
+  # The link (CIRISClient#436): POST /v1/auth/oauth/link with the owner session, {provider, hold} at the join (a hold lives 30
+  # minutes, one use) or {provider, id_token}; on the add-a-device path with a local account, POST /v1/auth/owner/password. Gated
+  # on `signin-state` `owner_signin.link` / `.owner_password`. It puts no row of the CC families: the node writes the provider
+  # pair (or the password) onto the owner's account. Its answer has two kinds: linked, or not served (the line goes).
+  link:     {via: {verb: POST, path: /v1/auth/oauth/link}, sends: [], row: null, confirm: false, in_flight: true, observed_by: link_seen,
+             answers: [linked, not_served]}
   # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
   # POST /v1/federation/announce: the owner binding re-stated at `federation`. Widens, so the cell confirms it: the answer held from Private.
@@ -241,6 +255,7 @@ defs:
   refused:        "path = new and age = minor"
   has_identity:   "path = new and age != minor"
   has_session:    "not refused and not unclaimed_finish"
+  has_link:       "has_session and link_result != none"
   has_age:        "path = new and age = adult and not unclaimed_finish"
   has_visibility: "age in [unanswered, adult] and visibility = visible and not unclaimed_finish"
   has_privacy:    "not refused and not unclaimed_finish"
@@ -249,18 +264,21 @@ defs:
   has_anchor:     "mode = agent and not refused and not unclaimed_finish and anchor_result != none"
   owned:          "owner_probe = ok and owner_probe.kind = owned"
   claimed:        "claim_result = done"
+  st_link:   "not has_link or link_result != waiting or not_sent"
   st_age:    "not has_age or age_result != waiting or not_sent"
   st_vis:    "not has_visibility or visibility_result != waiting or not_sent"
   st_priv:   "not has_privacy or privacy_result != waiting or not_sent"
   st_score:  "not has_scoring or scoring_result != waiting or not_sent"
   st_traces: "not has_traces or traces_result != waiting or not_sent"
-  answers_settled: "st_age and st_vis and st_priv and st_score and st_traces"
-  answering: "started and claimed and session_result = done and not owned"
+  answers_settled: "st_link and st_age and st_vis and st_priv and st_score and st_traces"
+  owner_in:  "started and claimed and session_result = done and not owned"
+  answering: "owner_in and st_link"
   r_identity: "started and has_identity and identity_result = waiting and identity != pending and not owned"
   r_claim:    "started and has_identity and claim_result = waiting and identity_result = done and claim != pending and not owned"
   r_join:     "started and path = existing and claim_result = waiting and join != pending"
   r_session:  "started and has_session and claimed and session_result = waiting and session != pending and not owned"
   r_not_sent: "started and has_session and claimed and session_result in [refused, failed] and not not_sent"
+  r_link:     "owner_in and has_link and link_result = waiting and link != pending"
   r_age:      "answering and has_age and age_result = waiting and record_age != pending"
   r_vis:      "answering and has_visibility and visibility_result = waiting and announce != pending and st_age"
   r_priv:     "answering and has_privacy and privacy_result = waiting and options != pending and st_age and st_vis"
@@ -269,12 +287,12 @@ defs:
   r_agent:    "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result = done and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)"
   r_anchor:   "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending"
   # Apply is running: an item is in flight (or a read it waits on), or one can start.
-  running: "identity = pending or join = pending or claim = pending or session = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
+  running: "identity = pending or join = pending or claim = pending or session = pending or link = pending or link_seen = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_link or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
   # Every listed item has settled. "Finish without the claim" leaves the CIRIS ID and the claim as they stand.
   settled_all: "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)"
   finished: "started and not running and not owned and settled_all"
   stopped:  "started and not running and not owned and not settled_all"
-  all_done: "(not has_identity or identity_result = done) and claim_result = done and (not has_session or session_result = done) and not not_sent and (not has_age or age_result = done) and (not has_visibility or visibility_result = done) and (not has_privacy or privacy_result = done) and (not has_scoring or scoring_result = done) and (not has_traces or traces_result = done) and (mode = node or agent_result = done) and (not has_anchor or anchor_result = done)"
+  all_done: "(not has_identity or identity_result = done) and claim_result = done and (not has_session or session_result = done) and not not_sent and (not has_link or link_result = done) and (not has_age or age_result = done) and (not has_visibility or visibility_result = done) and (not has_privacy or privacy_result = done) and (not has_scoring or scoring_result = done) and (not has_traces or traces_result = done) and (mode = node or agent_result = done) and (not has_anchor or anchor_result = done)"
 ```
 
 ```yaml csd:view
@@ -345,6 +363,13 @@ acts:
         on_refused: [{set: {session_result: refused}}]
         on_fail:    [{set: {session_result: failed}}, {ask: session_seen}]
   - {id: skip_answers, present: r_not_sent, effect: [{set: {not_sent: true}}]}
+  - id: run_link
+    present: r_link
+    effect:
+      - issue: link
+        on_ok:      {linked: [{set: {link_result: done}}], not_served: [{set: {link_result: none}}]}
+        on_refused: [{set: {link_result: refused}}]
+        on_fail:    [{set: {link_result: failed}}, {ask: link_seen}]
   - id: run_age
     present: r_age
     effect:
@@ -405,6 +430,8 @@ acts:
   - {id: retry_claim, present: "started and not running and not owned and has_identity and (claim_result = refused or (claim_result = failed and owner_probe = ok and owner_probe.kind in [fresh, too_old]))", effect: [{set: {claim_result: waiting}}, {drop: [owner_probe]}]}
   - {id: retry_join, present: "started and not running and path = existing and claim_result in [refused, failed]", effect: [{set: {claim_result: waiting}}, {drop: [join_seen]}]}
   - {id: retry_session, present: "started and not running and not owned and has_session and session_result in [refused, failed]", effect: [{set: {session_result: waiting}}, {set: {not_sent: false}}, {drop: [session_seen]}]}
+  # The link: no answer may be tried again; a refusal is final for the credential presented (the hold is one use).
+  - {id: retry_link, present: "started and not running and has_link and link_result = failed", effect: [{set: {link_result: waiting}}, {drop: [link_seen]}]}
   - {id: retry_age, present: "started and not running and has_age and age_result in [refused, failed]", effect: [{set: {age_result: waiting}}, {drop: [age_seen]}]}
   - {id: retry_visibility, present: "started and not running and has_visibility and visibility_result in [refused, failed]", effect: [{set: {visibility_result: waiting}}, {drop: [announce_seen]}]}
   - {id: retry_privacy, present: "started and not running and has_privacy and privacy_result in [refused, failed]", effect: [{set: {privacy_result: waiting}}, {drop: [options_seen]}]}
@@ -464,6 +491,11 @@ acts:
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAge'
   blocked_on: 'CIRISPersist#1307'
+- id: link-no-reread
+  card: 'a link that got no answer is read back before the line says it did not land'
+  code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'OwnerLinkAnswer\.Unanswered -> set\(ApplyItem\.SIGN_IN_LINK, ItemOutcome\.Failed'
 - id: session-no-reread
   card: 'an owner sign-in that got no answer is asked again before the answers after it are marked not sent'
   code: 'no answer sets the owner session to failed, and every answer after it is not sent (NOT_SENT) until the person presses Try again'
@@ -490,6 +522,42 @@ acts:
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'federationConsent\('
 ```
+
+### 2.1.1 The sign-in reaches the owner, and the device stays signed in (CIRISClient#436)
+
+**Why.** A desktop joined by code held a Google sign-in the node never tied to the owner. Its owner
+session lapsed after 24 hours with the app closed, and the next Google sign-in reached an Observer
+(CIRISServer#992). Two acts close that, both owned by CIRISServer#992 and both loopback only:
+
+* **The link (`link`, `run_link`).** Right after the owner session (the add-device session, or the
+  claim's), the sign-in chosen at setup is presented: the held web sign-in while it lives (at the
+  join; a hold is one use and lasts 30 minutes), else the provider's ID token (also when the node
+  says the hold lapsed or was used), or, on the add-a-device path with a local account,
+  `POST /v1/auth/owner/password`. A first-run sign-in the node held before it had an owner is
+  written onto the owner by the node itself when the claim or join lands; presenting it again is
+  harmless. An account may carry several sign-ins (Eric, 2026-12-13), but server 0.6.11 does not
+  yet, so there `auth.oauth.link_taken` also answers a second provider; its line says only that the
+  sign-in is already linked to an account, never whose. Each refusal id has its own line
+  (`mobile.signin_link_*`); a refusal does not stop setup, and the session stands.
+* **The gate.** `GET /v1/auth/signin-state` `owner_signin.{remember, link, owner_password}`, each
+  true for a loopback caller on a node that has it. An older node has no `owner_signin` key; the
+  item is then not run and its line goes (`link_result = none`), so setup ends exactly as before. A
+  404 behind a yes is read the same way, as a defence only. Never a version string.
+* **Stay signed in** is not this page's: once the app holds the session Apply handed it, it asks for
+  a remember token like after every session (CSD-081 §4.2).
+
+**Host-local, outside the model (CIRISConstitution, 2026-12-13).** The link, the held sign-in and
+the remember token are state on this host that no peer sees and no row carries (`link` writes
+`row: null`). CIRISConstitution's model has no state for them and owes none. Its one touch point is
+the existing `node.claim` unclaimed → claimed: a held sign-in is host state while `unclaimed`, written
+onto the owner at the owner binding that makes the node `claimed`. So the `link`, `link_result` and
+`link_seen` cases are this card's own (the page's states, explored here); the eleven no test covers yet
+(the agent-mode refusals and failures, `waiting`, and `link_seen`, a read the client does not make) sit
+in `uncovered_cases_baseline.json` as this client's test debt, not as anything owed by the model.
+
+Where the code is narrower than the model: the item is listed only when there is a sign-in to
+present (a provider sign-in with a hold or an ID token, or a local account on the add-a-device
+path); the model lets `link_result` be `none` for that, which is the same line drawn the same way.
 
 ### 2.2 What each line says, and where the model is coarser
 
@@ -618,6 +686,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
 | the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
+| the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer#992 | 0.6: pending (CIRISServer#992, the next release, not 0.6.10); loopback only |
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |

@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
 
-**6470 keys in 29 languages.**
+**6508 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5320 |
+| client | 5354 |
 | server | 387 |
 | agent | 23 |
-| unclaimed | 740 |
+| unclaimed | 744 |
 
 ## Held in the app
 
@@ -30,12 +30,12 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-389 English strings sit under 1059 keys.
+391 English strings sit under 1064 keys.
 
 - **Same in every language:** 90 groups, 189 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 282 groups, 833 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 17 groups, 37 keys.
+- **Sentences that differ:** 19 groups, 42 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 134 keys, 47 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -53,9 +53,11 @@ Sentences that differ, most languages first:
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
 | That request didn't come through whole. | 2 | 16 |
 | Waiting for {who} to accept | 2 | 15 |
+| The request couldn't be read. | 3 | 14 |
 | You left the call. | 2 | 14 |
 | Use a different account | 2 | 14 |
 | Who can read it | 2 | 12 |
+| invalid or expired session | 2 | 11 |
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
@@ -95,6 +97,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `custody` | 7 |
 | `mesh` | 7 |
 | `startup` | 6 |
+| `auth` | 5 |
 | `consent` | 5 |
 | `wa` | 5 |
 | `self` | 4 |
@@ -103,7 +106,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `decisions` | 2 |
 | `family` | 2 |
 | `accord` | 1 |
-| `auth` | 1 |
 | `call_room_has_no_key` | 1 |
 | `config` | 1 |
 | `delegation_denied` | 1 |

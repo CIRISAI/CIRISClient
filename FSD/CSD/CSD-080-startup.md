@@ -176,6 +176,14 @@ carries `data.wiped_after_release_at` (RFC 3339, only when, nothing of the
 former owner) while the node is unclaimed, and Startup says: "This device was
 released by its previous owner and erased. Claim it with the new PIN."
 
+**The session a launch opens (CIRISClient#436).** Where the person signs in
+once, Startup's token step is: the stored session; when it is missing or the
+node refuses it, the remember token (`POST /v1/auth/remember/session`, its new
+token kept, its session adopted); only then Login. The rule, its gate
+(`signin-state` `owner_signin.remember`; never a version string) and its tests
+are CSD-081 §4.2's; Startup only calls `StaySignedIn.launchSession` before its
+existing check. 0.6: pending (CIRISServer#992).
+
 ## 4. Flow (how)
 
 Cold start with the backend up.

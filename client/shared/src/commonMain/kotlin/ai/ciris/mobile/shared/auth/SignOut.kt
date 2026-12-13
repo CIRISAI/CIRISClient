@@ -31,6 +31,11 @@ class SignOut(
     private val stopChat: () -> Unit,
     private val logout: (onComplete: () -> Unit) -> Unit,
     private val toLogin: () -> Unit,
+    /**
+     * Stay signed in (CIRISClient#436): the remember token is forgotten at the node and cleared from the device
+     * BEFORE [logout] revokes the session, then [logout] runs. Default: nothing to forget.
+     */
+    private val forgetRemembered: (then: () -> Unit) -> Unit = { it() },
 ) {
     private val _confirming = MutableStateFlow(false)
 
@@ -52,7 +57,7 @@ class SignOut(
     /** Sign out. The one implementation. */
     fun now() {
         stopChat()
-        logout { toLogin() }
+        forgetRemembered { logout { toLogin() } }
     }
 }
 

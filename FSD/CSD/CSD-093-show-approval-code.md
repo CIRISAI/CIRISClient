@@ -544,6 +544,15 @@ owner's half is CSD-094 §3.
   open_until: 'AddDeviceProgressBlock|text_add_device_match_code'
 ```
 
+**After the seat: the sign-in reaches the owner (CIRISClient#436).** The add-device session is the
+owner's, and a Google or Apple sign-in made on step 1 before "Already use CIRIS on another device?"
+was only held. Right after the session is collected, Apply links it (`POST /v1/auth/oauth/link` with
+the hold, while it lives, else the ID token), or sets a local account's password
+(`POST /v1/auth/owner/password`): CSD-147's `link`, §2.1.1. Without it the next Google sign-in on this
+device, after the 24-hour session lapsed, reached an Observer (CIRISServer#992). Then the app keeps a
+remember token, so the device does not ask again (CSD-081 §4.2). Both are gated on `signin-state`
+`owner_signin`; an older node changes nothing here.
+
 ## 3. Contracts (who)
 
 The new device's three routes are on THIS device's own node, over loopback, with no session. Read from CIRISServer `e06b8e71`.

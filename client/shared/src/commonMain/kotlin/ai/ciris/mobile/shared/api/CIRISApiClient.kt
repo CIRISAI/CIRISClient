@@ -7656,6 +7656,85 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    // ── Stay signed in, and the sign-in linked to the owner (CIRISClient#436, CIRISServer#992) ──────
+    // Loopback only on the node, advertised as `auth_remember` / `auth_link`; 404 on an older node, which each
+    // classifier reads as NotServed. Tokens are never logged.
+
+    /** One POST to an auth route: (status, body), or null when there was no answer. */
+    private suspend fun authPost(method: String, url: String, bearer: String?, body: String?): Pair<Int, String>? {
+        val client = federationHttpClient(requestTimeoutMillis = 15_000)
+        return try {
+            val response = client.post(url) {
+                bearer?.let { header("Authorization", "Bearer $it") }
+                if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
+            val raw = response.bodyAsText()
+            logInfo(method, "POST $url → HTTP ${response.status.value} reason_id=${ai.ciris.mobile.shared.auth.authReasonId(raw) ?: "<none>"}")
+            response.status.value to raw
+        } catch (e: Exception) {
+            logException(method, e, "url=$url")
+            null
+        } finally {
+            client.close()
+        }
+    }
+
+    /** `POST {nodeUrl}/v1/auth/remember` (Bearer = the session) → a 90-day remember token. */
+    suspend fun issueRememberToken(session: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.RememberIssue =
+        authPost("issueRememberToken", "$nodeUrl/v1/auth/remember", session, null)
+            ?.let { (s, b) -> ai.ciris.mobile.shared.auth.rememberIssueFrom(s, b) }
+            ?: ai.ciris.mobile.shared.auth.RememberIssue.Unanswered
+
+    /** `POST {nodeUrl}/v1/auth/remember/session {remember_token}` → a session and a NEW remember token. */
+    suspend fun sessionFromRememberToken(rememberToken: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.RememberedSessionAnswer =
+        authPost("sessionFromRememberToken", "$nodeUrl/v1/auth/remember/session", null, buildJsonObject { put("remember_token", rememberToken) }.toString())
+            ?.let { (s, b) -> ai.ciris.mobile.shared.auth.rememberedSessionFrom(s, b) }
+            ?: ai.ciris.mobile.shared.auth.RememberedSessionAnswer.Unanswered
+
+    /** `POST {nodeUrl}/v1/auth/remember/forget {remember_token}`. Best effort. */
+    suspend fun forgetRememberToken(rememberToken: String, bearer: String?, nodeUrl: String = baseUrl) {
+        authPost("forgetRememberToken", "$nodeUrl/v1/auth/remember/forget", bearer, buildJsonObject { put("remember_token", rememberToken) }.toString())
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/auth/oauth/link`, Bearer = the owner session: `{provider, hold}` or `{provider, id_token}`.
+     * Exactly one of [hold] and [idToken] is sent (the hold when there is one).
+     */
+    suspend fun linkSignInToOwner(
+        ownerSession: String,
+        provider: String,
+        hold: String?,
+        idToken: String?,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.auth.OwnerLinkAnswer {
+        val body = buildJsonObject {
+            put("provider", provider)
+            if (!hold.isNullOrBlank()) put("hold", hold) else if (!idToken.isNullOrBlank()) put("id_token", idToken)
+        }.toString()
+        return authPost("linkSignInToOwner", "$nodeUrl/v1/auth/oauth/link", ownerSession, body)
+            ?.let { (s, b) -> ai.ciris.mobile.shared.auth.ownerLinkAnswerFrom(s, b) }
+            ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.Unanswered
+    }
+
+    /** `POST {nodeUrl}/v1/auth/owner/password`, Bearer = the owner session: `{password, username?}`. */
+    suspend fun setOwnerPassword(
+        ownerSession: String,
+        password: String,
+        username: String?,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.auth.OwnerLinkAnswer {
+        val body = buildJsonObject {
+            put("password", password)
+            if (!username.isNullOrBlank()) put("username", username)
+        }.toString()
+        return authPost("setOwnerPassword", "$nodeUrl/v1/auth/owner/password", ownerSession, body)
+            ?.let { (s, b) -> ai.ciris.mobile.shared.auth.ownerLinkAnswerFrom(s, b) }
+            ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.Unanswered
+    }
+
     /**
      * **Register an accord holder** — `POST {nodeUrl}/v1/accord/holder`
      * (owner-session-gated). Admits a holder's self-signed `accord_holder`
@@ -9163,6 +9242,7 @@ class CIRISApiClient internal constructor(
                 val raw = try {
                     response.response.bodyAsText().take(400)
                 } catch (_: Exception) { "(body unreadable)" }
+                ai.ciris.mobile.shared.auth.heldInsteadOfSession(raw)?.let { throw it }
                 logError(
                     method,
                     "Token exchange returned ${response.status} but the body could not be decoded as " +
@@ -9229,7 +9309,10 @@ class CIRISApiClient internal constructor(
                 throw Exception("Apple auth failed: ${response.status}")
             }
 
-            val body: NativeTokenResponseBody = response.body()
+            val rawApple = response.body<String>()
+            ai.ciris.mobile.shared.auth.heldInsteadOfSession(rawApple)?.let { throw it }
+            val body: NativeTokenResponseBody = Json { ignoreUnknownKeys = true; isLenient = true }
+                .decodeFromString(NativeTokenResponseBody.serializer(), rawApple)
             logInfo(method, "Apple auth successful: userId=${body.userId}, role=${body.role}")
 
             client.close()
