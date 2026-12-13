@@ -1,0 +1,19 @@
+# The capture proof on every platform: one app per leg, taken to new_id by the cards, photographed or filmed.
+#
+# No suites: the leg is the first run and its capture, so a run is short and a failure is the capture's. The device
+# names no platform, so it is the app on every leg the dispatch names (CIRISHarness docs/capture-and-ab.md, "Stills").
+# `capture` comes from the dispatch: `stills` takes the two moments below, `clips` films the run on each device.
+#
+#     gh workflow run harness-five-platform.yml -f spec=capture_all -f capture=clips -f duration_minutes=20
+#     gh workflow run harness-five-platform.yml -f spec=capture_all -f capture=stills -f duration_minutes=20
+harness_run: 1
+run: capture_all
+says: "the first run to new_id on every platform named, with its stills or its clip"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 20
+devices:
+  app: {destination: new_id}
+stills:
+  # Step 3 of `ciris-harness plan new_id --mode node` is `press use_local`: the You step is on screen after it.
+  - {name: you_step, device: app, after: 3, caption: "the You step, before anything is typed"}
+  - {name: done, device: app, caption: "where the first run ends (auto_open)"}
