@@ -236,6 +236,7 @@
  "CSD-083": [
   "CSD-083 adapters=failed",
   "CSD-083 adapters=ok",
+  "CSD-083 device=failed",
   "CSD-083 disclosure=failed",
   "CSD-083 disclosure=ok",
   "CSD-083 options=failed",

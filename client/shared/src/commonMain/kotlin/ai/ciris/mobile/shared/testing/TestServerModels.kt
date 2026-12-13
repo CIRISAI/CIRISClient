@@ -103,6 +103,12 @@ data class StateResponse(
     val displayName: String = "",
     /** The UX variants in force, by full name (`CIRIS_VARIANT_DEMO` -> `on`, else `control`): see [UxVariants]. */
     val variants: Map<String, String> = emptyMap(),
+    /**
+     * Whether this device runs a model itself (`onDeviceModelOffered`; CSD-083 `device.on_device`). First run then
+     * draws "On this device" as its first provider (`opt_setup_agent_provider.on_device`), else a server the person
+     * runs (`.local`). Nothing drawn before that step says which, and a run is planned before it, so it must ask.
+     */
+    val onDeviceModel: Boolean = false,
 )
 
 /**

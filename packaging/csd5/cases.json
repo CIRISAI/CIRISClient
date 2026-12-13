@@ -15,7 +15,7 @@
   "CSD-066": 12,
   "CSD-067": 26,
   "CSD-070": 13,
-  "CSD-083": 17,
+  "CSD-083": 19,
   "CSD-085": 27,
   "CSD-088": 0,
   "CSD-091": 17,
@@ -2824,6 +2824,24 @@
    "id": "CSD-083 adapters=failed",
    "card": "CSD-083",
    "member": "adapters",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-083 device=ok",
+   "card": "CSD-083",
+   "member": "device",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-083 device=failed",
+   "card": "CSD-083",
+   "member": "device",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

@@ -135,6 +135,7 @@ object TestAutomationHandler {
         hostOverlay = TestAutomationState.hostOverlay?.invoke().orEmpty(),
         displayName = TestDisplayName.current().orEmpty(),
         variants = UxVariants.reported(),
+        onDeviceModel = ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered(),
     )
 
     /**
