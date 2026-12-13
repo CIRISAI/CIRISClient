@@ -40,9 +40,9 @@ keeps one place in the top bar of every destination.
   already drawn who will be able to see it (§2.4).
 * The stop is in the top bar of all five destinations, under one tag, in one
   position.
-* Every card in §2.7 is reached from exactly one destination. A thing that
-  waits for the person's answer has that one home and one more listing, under
-  Waiting for you.
+* Every row of §2.7 that is placed has one home, and each part of a card
+  drawn in two places has its own (§2.8). A thing that waits for the person's
+  answer has that one home and one more listing, under Waiting for you.
 * An AI carries the AI mark in every list it appears in.
 * Every list is in an order the screen states: by time, with the time on the
   row, or by a rule written above the list.
@@ -86,11 +86,21 @@ placed: the frame of every destination (the top bar, the destination bar or rail
 | **People** | contacts; and groups (household, community, affiliation), each with **one** page that owns its members and its invitations | contacts and groups |
 | **Files** | files across every circle | one list |
 | **Me** | what is about the person: their ID, Your devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
-| **More** | what is about the node and the system: the node, the agent's configuration, rules, decisions, the record, help | those entries |
+| **More** | what is about the node and the system: the node, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
 
-The app opens on Chats. The agent's conversation and More's agent entry are
+The app opens on Chats. The agent's conversation and More's agent row are
 drawn only where an agent is attached (the probed `ClientMode`, the registry's
 `mode`).
+
+**Me also holds** who may act for the person (delegations), Billing, and the
+app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
+added to the owner's list in the table.
+
+**More is six rows, never one list.** It opens on the agent, this node,
+rules, decisions, the record and help. Each is a list of its own, so the 32
+map rows under More are never drawn flat: 10, 13, 3, 4, 1 and 1 (§2.7). A
+person who only chats never needs More: the stop is in the top bar, and
+anything under More that needs their answer comes to Chats (§2.5).
 
 **Depth is by picking.** A list of rows, then the picked thing's page, then,
 closed inside it, its technical detail (#381). Adding, inviting and removing a
@@ -114,6 +124,13 @@ that page (#383).
 5. **An empty filter says which filter.** "Nothing in Family yet" is not the
    sentence for an empty All, and neither is drawn for a read that failed
    (`csd:states` below).
+6. **A circle with nothing in it is an honest zero (L3).** Local community
+   has no hub and no row (§2.7), and stays as a filter. Picked on a node that
+   does not serve it (no `communities.geographic` capability, CSD-102 §1), the
+   list says so in one sentence, "Local community isn't available on this
+   node yet.", from the node's own answer. On a node that serves it and holds
+   nothing there, the list says "Nothing in Local community yet." Neither
+   sentence is drawn when the read failed.
 
 The registry and the client do not list the same circles (§6.3, 2). This card
 writes "one per circle" and cites `CohortScope`; it does not count them.
@@ -155,7 +172,9 @@ either place is the same act on the same card.
 | an accord invocation this holder may answer | CSD-067 | More, under rules |
 
 The first four are named in the decision. The last three follow from its rule
-("anything that needs the person's answer") and are this card's reading of it.
+("anything that needs the person's answer") and are kept by the client lead
+(2026-12-13): a deferral is an agent asking a named person, and must never be
+buried.
 The filter is absent when nothing waits. A count beside it is drawn only when
 every read it sums was answered (L4).
 
@@ -177,8 +196,12 @@ every read it sums was answered (L4).
 ### 2.7 Placement map
 
 Every `Placement(...)` row and every My things row of `CirclesNav.kt` at
-`0a0f94e6`, with where it goes. "open" points at §2.8. Totals: **Chats 4,
-People 7, Files 1, Me 7, More 32, open 8**, of 59 rows.
+`0a0f94e6`, with where it goes. Totals: **Chats 4, People 8, Files 1, Me 11,
+More 32, no row 2, removed 1**, of 59 rows. Three cards are drawn in two places
+(CSD-022, CSD-065, CSD-066); each is counted once, at the place named first.
+Eight of these placements were not settled by the rules above. Seven are the
+client lead's calls and one, Wallet, is Eric's ruling (both 2026-12-13); §2.8
+lists them.
 
 **Placed in a circle's tab today**
 
@@ -189,23 +212,23 @@ People 7, Files 1, Me 7, More 32, open 8**, of 59 rows.
 | Notes | CSD-008 | Chats: Just me | **Chats** | |
 | Contacts | CSD-005, CSD-006, CSD-092, CSD-109 | People: every circle | **People**, contacts | one list, not one per circle (#382) |
 | Users | CSD-043 | People: Communities | **More**, the node | it lists the sign-ins on this node, not the people in a circle (CSD-043 §1) |
-| Moderation | CSD-065 | Safety: Local community, Communities, Everyone | open (1) | |
-| ChildSafety | CSD-066 | Safety: every circle | **Me**, age and safety | the posture is about the person; its per-group watchlist is open (8) |
+| Moderation | CSD-065 | Safety: Local community, Communities, Everyone | **People**, the group's page; its Everyone form under **More**, rules | moderating a group is an act on that group, and one page owns it (#383); Everyone has no group page |
+| ChildSafety | CSD-066 | Safety: every circle | **Me**, age and safety; its watchlist opt-in on the group's page (**People**) | the posture is about the person; the watchlist is turned on for one group, so the opt-in is on that group's page |
 | Accord | CSD-067 | Safety: Everyone | **More**, rules | the halt authority is the system's |
 | ProvisionAccordHolder | CSD-068 | Safety: Everyone | **More**, rules | stays beside Accord |
 | Constitutional | CSD-003 | Safety: Everyone | **More**, rules | stays beside Accord |
-| LayerAgent | CSD-050 | Rules: Just me, agent only | open (2) | |
+| LayerAgent | CSD-050 | Rules: Just me, agent only | no row | it reads nothing (CSD-050 §1), and a row that opens onto nothing breaks L9 in spirit |
 | LayerFamily | CSD-100 (CSD-050, CSD-106) | Rules: Family | **People**, the household's page | the group's one page (#383) |
-| LayerLocalCommunity | CSD-050 (CSD-106) | Rules: Local community | open (3) | |
+| LayerLocalCommunity | CSD-050 (CSD-106) | Rules: Local community | no row | nothing place-bound is served (CSD-102 §1); no row until a node serves one. The circle stays as a filter (§2.3, 6) |
 | LayerGlobalCommunities | CSD-102 (CSD-050, CSD-106) | Rules: Communities | **People**, the community's page | the group's one page |
 | LayerAffiliations | CSD-102 | Rules: Communities | **People**, the affiliation's page | the group's one page |
 | LayerGlobalCommons | CSD-051 | Rules: Everyone | **More**, the node | what it opens is the node's transport settings (CSD-051 §1) |
 | Trust | CSD-052 | Rules: every circle | **More**, the node | a fact about this install, the same in every circle (CSD-052 §1) |
 | ManageConsent | CSD-053 | Rules: every circle | **Me**, privacy and consent | |
 | Consent | CSD-054 | Rules: every circle | **Me**, privacy and consent | |
-| Delegations | CSD-055 | Rules: every circle | open (4) | |
-| Billing | CSD-056 | Rules: Communities | open (5) | |
-| Wallet | CSD-057 | Rules: Communities | open (6) | |
+| Delegations | CSD-055 | Rules: every circle | **Me**, who may act for you | it is authority the person has handed out. On a 0.6 node the write cannot land until Persist 62.10 (CIRISClient#441, CIRISServer#995); CSD-055 is where that is said, and #441 asks it to |
+| Billing | CSD-056 | Rules: Communities | **Me**, Billing | what a person pays is about the person |
+| Wallet | CSD-057 | Rules: Communities | removed | removed (Eric, 2026-12-13); the card retires with its code in a separate PR. Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
 | EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
 | Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5) |
@@ -223,8 +246,8 @@ People 7, Files 1, Me 7, More 32, open 8**, of 59 rows.
 | IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID and Your devices | |
 | MyDevices | CSD-133 | Devices & keys | **Me**, Your devices | |
 | OwnedAgents | CSD-132 | Devices & keys | **Me**, Your devices | an agent you own runs on a node you own; each row is marked as an AI |
-| AgentSettings | CSD-022 | Devices & keys | open (7) | |
-| ClientInterface | CSD-026 | Devices & keys, agent only | open (7) | |
+| AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
+| ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
 | Data | CSD-039 | Everything I shared | **Me**, your data | |
 | Storage | CSD-040 | Everything I shared | **More**, the node | it counts what this node holds on disk (CSD-040 §1 calls its group wrong) |
 | LLMSettings | CSD-021 | This agent | **More**, the agent | |
@@ -265,42 +288,32 @@ A card with no screen yet (CSD-120 to CSD-126, CSD-135 to CSD-144) is placed
 by its own card under §2.2 to §2.6. CSD-135 proposes the Files tab of each
 circle, which is today's grid, and needs re-placing there.
 
-### 2.8 Open placements
+### 2.8 Placements the rules did not settle
 
-The rules above do not settle these. Each has a recommendation. The client
-lead proposes and Eric decides (#385).
+**Decided** by the client lead, 2026-12-13, as design calls under Eric's
+decision of #385; Wallet is Eric's own ruling of the same day. Each is in the
+map with its reason.
 
-1. **Moderation (CSD-065).** It is about a group, and Safety is not a
-   destination. *Recommended:* a group's moderator and the duty holder's acts
-   go on that group's page (People); reporting is an act on the row being
-   reported; for Everyone, which has no group page, More under rules, beside
-   Accord.
-2. **The self hub (CSD-050, `LayerAgent`).** It reads nothing: three sentences
-   about rows no route serves (CSD-050 §1). *Recommended:* no row in the new
-   shell. What it would list at this scope, the person's own devices, is
-   under Me.
-3. **The Local community hub (CSD-050, `LayerLocalCommunity`).** Nothing
-   place-bound is served (CSD-102 §1). *Recommended:* no row until a node
-   serves it. The Local community filter stays, and its empty sentence says it
-   is not available yet.
-4. **Delegations (CSD-055).** A rule by today's reading, and about the person
-   by this card's. *Recommended:* Me, beside the ID, because it is who may
-   act as this person. A grant that waits for approval is also in Chats.
-5. **Billing (CSD-056).** It has no circle (CC 3.3.10 keeps it off the wire).
-   *Recommended:* More, under the agent: it is what is left to spend on the
-   agent.
-6. **Wallet (CSD-057).** *Recommended:* Me, beside the ID: the wallet is the
-   signing key seen from the money side (CSD-057 §1).
-7. **This device's preferences (CSD-022, CSD-026).** Language, where the
-   person is, sign out, and how this device draws the agent. Neither Me nor
-   More names them. *Recommended:* Me, as part of sign-in and lock, for what
-   works on every build; the agent's half of CSD-022 moves to More under the
-   agent, so the card splits; CSD-026 goes with the agent's half, because it
-   does nothing without one.
-8. **CSD-066's per-group watchlist.** The card is placed in Me; its opt-in is
-   about one group. *Recommended:* the opt-in is offered on that group's page
-   to the person who holds the duty, and Me shows the posture and which
-   groups have it on.
+| Card | Decided | Reason |
+|---|---|---|
+| Moderation (CSD-065) | the group's page; the Everyone form under More, rules | moderating a group is an act on that group (#383: one page owns it) |
+| The self hub (CSD-050, `LayerAgent`) | no row | it reads nothing; a row that opens onto nothing breaks L9 in spirit |
+| The Local community hub (CSD-050) | no row until a node serves one; the circle stays as a filter | an honest zero (L3), said by the filter (§2.3, 6) |
+| Delegations (CSD-055) | Me | it is authority the person has handed out |
+| Billing (CSD-056) | Me | what a person pays is about the person. This card first recommended More, under the agent; that was overruled |
+| Wallet (CSD-057) | removed, not placed | Eric, 2026-12-13: the wallet feature is removed; it was never fully enabled and held no funds. The card retires with its code in a separate PR, not in this one |
+| Preferences (CSD-022, CSD-026) | the app's and this device's preferences under Me; CSD-022's agent half under More, the agent | one half works on every build and the other does not |
+| CSD-066's per-group watchlist | an opt-in on the group's page; the posture stays under Me | the opt-in is for one group; the posture is about the person |
+
+**Still open:**
+
+1. **Whether CSD-022, CSD-065 and CSD-066 each become two cards.** Each is
+   now drawn in two places, and a card names one surface. **Decides: the
+   client lead**, in the PR that re-places each.
+2. **CSD-055 does not yet say that its write cannot land on a 0.6 node.**
+   CIRISClient#441 asks for it, as a `csd:code_gaps` entry or a "0.6: pending
+   (CIRISServer)" line, until Persist 62.10 (CIRISServer#995). **Owner: the
+   client lead**, in #441; not changed by this card.
 
 ### 2.9 Fields and states
 
@@ -479,12 +492,25 @@ each list reads (the cards in §2.7).
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/*.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
+- id: shell-wallet-still-placed
+  card: 'the wallet is removed and has no place in the shell (Eric, 2026-12-13)'
+  code: 'Wallet is placed in the Rules tab of Communities'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
+  open_while: 'Placement\(NavSurface\.Wallet,'
+  owner: 'the wallet removal PR, which also retires CSD-057 and deletes this entry'
 ```
 
 **Not checked against the code, and so not declared:** whether every list
 today marks an AI as an AI, and whether today's composers say who will see a
 message. Both are claims about screens this card does not own. The cards that
 own those lists declare them when they are re-placed.
+
+**Why `day_one: true` on a card with no code.** `CSD.md` does not define the
+marker. `FSD/CSD5.md` §5.1 does: a card that is on the day-one screen. Every
+day-one screen is drawn inside the shell, so it fits. The marker asks nothing
+of the code. It holds a gap's `blocked_on` to a tracked item, and prints this
+card's gaps on the gate's day-one line, where they are the distance between
+this card and what a new person meets today.
 
 ### 6.2 Why this card is not modelled (CSD/5)
 
@@ -535,7 +561,9 @@ byte and is not edited here.
 8. **CSD-146's number.** Three cards cite it, the card is in PR #358, and
    `numbers.tsv` has no row for it, so the roster lists 146 as free.
    **Decides: the client lead.**
-9. **The open placements** of §2.8. **Decides: Eric.**
+9. **What §2.8 leaves open:** whether three cards split, and CSD-055's
+   0.6 line. **Decides: the client lead.** The eight placements themselves
+   are decided (§2.8).
 
 ### 6.4 What moves with the shell, and is not changed by this card
 
@@ -543,10 +571,22 @@ byte and is not edited here.
   line (CSD-008 "in Just me › Chats", CSD-037 "My things › Devices & keys",
   CSD-101 "on Family › People", and the like). Each is re-placed in the PR
   that moves it (#382 says the same of its four).
-* **CSD/3 itself.** `CSD.md` §2.0 derives a surface's hop as circle, tab,
-  row, and `check_csd_v3.py` resolves `csd:surface` through
-  `testing/gate/nav_map.py`, which reads `CirclesNav.kt`. All three change
-  with the tree.
 * **The tests of today's tree** (`CirclesNavTest`: nothing orphaned, nothing
   placed twice) and the strings `nav.tab.*`, `nav.instrument.*`,
   `nav.empty.*` and `nav.circle_rule.*`.
+* **The standard's own hop** (§6.5, 3).
+
+### 6.5 What the standards could not say (follow-ups, not fixed here)
+
+Writing this card met seven places where a standard had no form for it. None
+is changed in this PR. Each names who would change it.
+
+| # | What was awkward | Where | Who would change it |
+|---|---|---|---|
+| 1 | No block for a card that is a frame and not a screen: `csd:surface` needs a `Screen`, so §2's block is plain `yaml` and the checker reads nothing from it (as on CSD-145 and CSD-108) | `CSD.md` §2.0, `check_csd_v3.py` | CSD/3, in this repo |
+| 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo; the registry, at CIRISConstitution (§6.3, 4) |
+| 3 | The standard encodes the grid this card retires: a surface's hop is derived as circle, tab, row, and `csd:surface` is resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | CSD/3, in this repo, in the PR that changes the tree |
+| 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | the registry, at CIRISConstitution (§6.3, 2), with #278 |
+| 5 | CSD-146 is cited by three cards and has no row in `numbers.tsv`, so the roster lists it as free | `FSD/CSD/numbers.tsv` | this repo: a `reserved` row, or PR #358 landing |
+| 6 | `csd:code_gaps` wants one pattern per mismatch. For a shell that is not built, most of this card's gaps are one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
+| 7 | AGENTS.md says every card has `csd:surface`, `csd:shows` and `csd:states`; the checker asks only for `csd:stage` at `envisioned`, and `CSD.md` §1 asks for the mission and the families touched | AGENTS.md, `check_csd_v3.py` `REQUIRED_AT` | CSD/3, in this repo: the three do not agree |
