@@ -71,7 +71,11 @@ class Stills(unittest.TestCase):
             self.assertEqual(s["path"], f"{s['name']}/m.png")
             self.assertEqual(s["sha256"], hashlib.sha256(png.read_bytes()).hexdigest())
             self.assertEqual(s["display_name"], "Maya Okafor")
-        self.assertEqual(len(self.fake.shots), 2)
+        # Two moments, two frames each: since ciris-harness 0.8.0 a still takes a second frame 0.4 s later, for the
+        # noise floor (`stills_floor`, default {frames: 2}); the manifest lists it under the still's `frames`.
+        self.assertEqual(len(self.fake.shots), 4)
+        for s in m["stills"]:
+            self.assertEqual(len(s["frames"]), 1, s)
         # The record names the stills and the display name, which the host's display_name part applied in the app
         # (POST /display-name, test mode only).
         # `dir` is the directory's path since ciris-harness 0.3.0 (through 0.2.1 it was the bare name `run.stills`).
