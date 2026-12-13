@@ -92,7 +92,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | — | — | — | — | — | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | — | — | — | — | — | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | — | — | — | — | **2** | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 198,420 | 17 | 7 | **6** | `testing/flows/drafts/` |
+| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 348,240 | 17 | 7 | **6** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | — | — | — | — | — | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 5,014 | 27 | 8 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | — | — | — | — | — | none yet |
@@ -137,7 +137,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 1,896,059 | 226 | 86 | **14** | — |
+| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
 
 ## Reserved
 

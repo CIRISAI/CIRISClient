@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 5,
- "distinct_states": 198420,
+ "distinct_states": 348240,
  "context": [
   "mode"
  ],
@@ -38,7 +38,7 @@
     "provider",
     "local"
    ],
-   "lives_while": "path = new"
+   "lives_while": null
   },
   "signin_error": {
    "type": "bool",
@@ -54,7 +54,7 @@
   },
   "password": {
    "type": "text",
-   "lives_while": "path = new and signin = local"
+   "lives_while": "signin = local"
   },
   "confirm": {
    "type": "text",

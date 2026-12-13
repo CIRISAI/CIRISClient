@@ -174,6 +174,31 @@ class Planner(unittest.TestCase):
         self.assertEqual(t.handed["path"], "existing")
         self.assertEqual(cp.classify_end(J, "CSD-083", {"mode": "node"}, t), "add_device")
 
+    def test_the_link_is_planned_only_when_there_is_a_sign_in_to_link(self) -> None:
+        """CIRISClient#444. A new CIRIS ID with a local account has nothing to link (its claim carries the password),
+        and neither has a device that joins holding no sign-in: no `run_link` step, as the app lists no such item
+        (`signInToLink`). A held provider sign-in is linked on either path, and a password typed before the join is
+        set on the owner. Where it is planned the app does it by itself: never a press a person is asked for."""
+        def link(dest: str, answers: str | None):
+            t = cp.plan(J, dest, answers=cp.parse_answers(answers) if answers else None,
+                        texts={**TEXTS, "contact": "CODE-7"}, context={"mode": "node"})
+            return t.handed, [s for s in t.steps if "link" in s.label]
+
+        for dest, handed in (("new_id", {"signin": "local", "password": "filled"}),
+                             ("add_device", {"signin": "none", "password": "blank"})):
+            got, steps = link(dest, None)
+            self.assertEqual({k: got[k] for k in handed}, handed, dest)
+            self.assertEqual([s.label for s in steps], [], f"{dest}: nothing to link, and the plan has a link step")
+        held = "signin_read.web_hold=true,hold_flow=done"
+        for dest, answers, handed in (("new_id", held, {"path": "new", "signin": "provider"}),
+                                      ("add_device", held, {"path": "existing", "signin": "provider"}),
+                                      ("add_device", "signin=local,password=filled",
+                                       {"path": "existing", "signin": "local", "password": "filled"})):
+            got, steps = link(dest, answers)
+            self.assertEqual({k: got[k] for k in handed}, handed, (dest, answers))
+            self.assertEqual([(s.kind, s.label) for s in steps], [("auto", "press run_link"), ("answer", "link is done")],
+                             (dest, answers))
+
     def test_a_section_answer_the_card_cannot_give_is_refused_by_name(self) -> None:
         with self.assertRaisesRegex(cp.PlanError, "CSD-093"):
             cp.plan(J, "add_device", texts={**TEXTS, "contact": "x"}, context={"mode": "node"},
