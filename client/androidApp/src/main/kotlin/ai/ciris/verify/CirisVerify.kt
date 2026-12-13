@@ -1,7 +1,9 @@
 package ai.ciris.verify
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
+import ai.ciris.mobile.shared.platform.NodeIdentityTtl
 import ai.ciris.mobile.shared.platform.TraceRunKind
 import java.io.File
 
@@ -49,6 +51,35 @@ class CirisVerify {
                 Log.i(TAG, "Set ${TraceRunKind.ENV_VAR}=$kind from ${TraceRunKind.ANDROID_PROP}")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to set ${TraceRunKind.ENV_VAR}: ${e.message}")
+            }
+        }
+
+        /**
+         * `setprop debug.ciris.node_identity_ttl_s 2700` (a CIRISHarness capped
+         * lane's `leg.node_env`) becomes CIRIS_NODE_IDENTITY_TTL_S for the
+         * embedded node (CIRISClient#438). Debuggable builds only: a release
+         * build never reads the property. One named property, no passthrough.
+         */
+        private fun declareNodeIdentityTtl(context: Context) {
+            val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val alreadySet = !System.getenv(NodeIdentityTtl.ENV_VAR).isNullOrBlank()
+            val declared = if (!debuggable || alreadySet) null else try {
+                val proc = ProcessBuilder("getprop", NodeIdentityTtl.ANDROID_PROP)
+                    .redirectErrorStream(true).start()
+                proc.inputStream.bufferedReader().use { it.readText() }.also { proc.waitFor() }
+            } catch (e: Exception) {
+                Log.w(TAG, "getprop ${NodeIdentityTtl.ANDROID_PROP} failed: ${e.message}")
+                null
+            }
+            when (val d = NodeIdentityTtl.decide(declared, debuggable, alreadySet)) {
+                is NodeIdentityTtl.Decision.Set -> try {
+                    android.system.Os.setenv(NodeIdentityTtl.ENV_VAR, d.seconds, true)
+                    Log.i(TAG, "Set ${NodeIdentityTtl.ENV_VAR}=${d.seconds} from ${NodeIdentityTtl.ANDROID_PROP}")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to set ${NodeIdentityTtl.ENV_VAR}: ${e.message}")
+                }
+                is NodeIdentityTtl.Decision.Ignored ->
+                    Log.i(TAG, "${NodeIdentityTtl.ANDROID_PROP} ignored: ${d.reason}")
             }
         }
 
@@ -101,6 +132,8 @@ class CirisVerify {
             // The trace run kind a harness declared (CIRISClient#182). Without it
             // every gate run's traces would be labelled production.
             declareTraceRunKind()
+            // The node identity TTL a harness declared (CIRISClient#438), debug builds only.
+            declareNodeIdentityTtl(context)
 
             // Also set in Java's env map for any Java code that checks
             try {
