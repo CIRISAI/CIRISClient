@@ -214,6 +214,11 @@ class SetupViewModel(
     addDeviceRetryMs: Long = 10_000,
     addDeviceRetryWindowMs: Long = 5 * 60_000,
     addDeviceRetryAfterCapMs: Long = 30_000,
+    /**
+     * Called once the agent's setup has landed, before Apply's later items run: the app re-reads which backend
+     * serves (the run-without-AI hand-off, CIRISClient#434). Null does nothing.
+     */
+    private val onAgentSetupLanded: (suspend () -> Unit)? = null,
     /** The most one Apply item may take before it ends as no answer. */
     itemTimeoutMs: Long = 90_000,
     ownerStandingAskMs: Long = 2_000,
@@ -684,6 +689,7 @@ class SetupViewModel(
         override fun updateApply(f: (ApplyState) -> ApplyState) = update { it.copy(apply = f(it.apply)) }
         override suspend fun keepOnDevice(keyId: String?) = this@SetupViewModel.keepOnDevice(keyId)
         override fun setupRequest() = completeSetupRequest(_state.value.build, _state.value.changes, generateAdminPassword())
+        override suspend fun agentSetupLanded() { onAgentSetupLanded?.invoke() }
     }
 
     private val runner = SetupApplyRunner(

@@ -572,7 +572,13 @@ so it surfaced as a deferral on Eric's phone and laptop. Now:
   budget) and approves it when it appears, by the same strict rules (task id
   `BASE_LINK_<digest16>_`, profile UNANCHORED, the `identity_change` digest equal to the proposal's,
   `pre_approved` the JSON boolean true). It stops at once when the profile is anchored or any
-  base-link deferral (a custom template's included) is listed.
+  base-link deferral (a custom template's included) is listed. **A run-without-AI setup looks once**
+  (CIRISClient#434): that setup retires the agent that would open the deferral, so the 60 s look only
+  held Apply on a port nothing answers; the next owner session still looks once (below).
+* **The run-without-AI hand-off is recorded when the assistant's setup lands**, not when Apply
+  finishes (CIRISClient#434): the app re-reads which backend serves right after `complete = done`, so
+  an operator's pinned address that the hand-off retired is followed to the node by the waits while
+  the later items run. The pin still wins while it answers (CIRISClient#52).
 * **On every owner session** after that (launch, a renewal, a sign-in: each sets the session, and
   `BaseLinkFold` looks once), a matching pending pre-approved base link is approved with no screen,
   no tap and no line, at most once per node and digest in a run of the app (the guard the claim uses).
@@ -584,6 +590,7 @@ so it surfaced as a deferral on Eric's phone and laptop. Now:
   files `pre_approved: false` for a shipped template goes to review; that is an agent fix.
 
 Tests: `ClaimAnchorTest.atTheClaimTheFoldKeepsLookingForADeferralTheAgentOpensLater`,
+`RunWithoutAiHandOffTest` (the hand-off's order, the one look, and following the node),
 `theLookIsBoundedAndStopsAtOnceWhenThereIsNothingToWaitFor`,
 `theNextOwnerSessionApprovesItSilentlyOncePerNodeAndDigest`,
 `thePersonsDeferralsListNeverShowsAShippedTemplatesBaseLink`; the `new_id_with_agent` destination reads

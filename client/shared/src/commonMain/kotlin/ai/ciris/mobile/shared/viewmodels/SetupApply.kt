@@ -200,6 +200,14 @@ interface ApplyHost {
     suspend fun keepOnDevice(keyId: String?)
     /** The agent's setup request, built from the change set ([completeSetupRequest]). */
     fun setupRequest(): ai.ciris.mobile.shared.models.CompleteSetupRequest
+    /**
+     * The agent's setup landed. THE RUN-WITHOUT-AI HAND-OFF HAPPENS HERE (CIRISClient#434): the agent writes
+     * `CIRIS_RUN_WITHOUT_AI`, stops :8080 and the node serves :4243 the moment setup completes, not when Apply
+     * finishes. The host re-reads which backend serves now, so the waits follow the node while the items after
+     * this one (the base-link anchor's look) are still running. Best effort: a failure here is logged, never an
+     * outcome line.
+     */
+    suspend fun agentSetupLanded() {}
 }
 
 /**
@@ -865,6 +873,7 @@ class SetupApplyRunner(
             if (result.success) {
                 completion(SetupCompletePhase.DONE, null, asks)
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Done())
+                agentSetupLanded()
                 host.changes.privacy.location?.let { loc ->
                     try { node.persistLocation(loc) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                         PlatformLogger.w(TAG, "agent setup: the place was not kept: ${e::class.simpleName}")
@@ -892,7 +901,11 @@ class SetupApplyRunner(
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Working(COMPLETE_NOT_KNOWN))
                 val required = try { node.setupRequired() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 when (required) {
-                    false -> { completion(SetupCompletePhase.DONE, null, asks); set(ApplyItem.AGENT_SETUP, ItemOutcome.Done(COMPLETE_READ_BACK)) }
+                    false -> {
+                        completion(SetupCompletePhase.DONE, null, asks)
+                        set(ApplyItem.AGENT_SETUP, ItemOutcome.Done(COMPLETE_READ_BACK))
+                        agentSetupLanded()
+                    }
                     true -> { completion(SetupCompletePhase.FAILED, null, asks); set(ApplyItem.AGENT_SETUP, ItemOutcome.Failed(COMPLETE_STILL_REQUIRED, retryable = false)) }
                     null -> set(ApplyItem.AGENT_SETUP, ItemOutcome.Failed(COMPLETE_NOT_KNOWN, retryable = false))
                 }
@@ -923,12 +936,30 @@ class SetupApplyRunner(
         }
     }
 
-    /** Approve the one pending base-link deferral the agent marked pre-approved, once, with the owner session. */
+    private suspend fun agentSetupLanded() {
+        try {
+            host.agentSetupLanded()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[ORDER] complete_setup landed; re-reading the backend failed: ${e::class.simpleName}")
+        }
+    }
+
+    /**
+     * Approve the one pending base-link deferral the agent marked pre-approved, once, with the owner session.
+     *
+     * ONE LOOK WHEN RUN WITHOUT AI (CIRISClient#434). The 60 s look waits for an agent that opens its
+     * deferral at boot; a run-without-AI setup has just retired that agent, so nothing will ever open one and
+     * the look only held Apply (and with it the app) for a minute on a port nothing answers. A later owner
+     * session still looks once ([ai.ciris.mobile.shared.approvals.BaseLinkFold]).
+     */
     private suspend fun runAnchor() {
         var drawn: String? = null
         var digest: String? = null
+        val lookForMs = if (host.changes.agent.runWithoutAi) 0L else ai.ciris.mobile.shared.approvals.ClaimAnchor.CLAIM_LOOK_MS
         val result = try {
-            node.anchorBaseLink { label, d ->
+            node.anchorBaseLink(lookForMs) { label, d ->
                 drawn = label
                 digest = d
                 host.updateApply { it.copy(anchorTemplate = label, anchorDigest = d) }

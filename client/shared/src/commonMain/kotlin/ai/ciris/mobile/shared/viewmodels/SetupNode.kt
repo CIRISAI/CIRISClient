@@ -98,8 +98,11 @@ interface SetupNode {
     suspend fun putCapture(): CaptureWrite
     /** `POST /v1/setup/complete` on the agent. */
     suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult
-    /** The owner's approval of the signed template's base link (CC 2.7.11), once per node and digest. */
-    suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult
+    /**
+     * The owner's approval of the signed template's base link (CC 2.7.11), once per node and digest.
+     * [lookForMs] is how long to keep looking for a deferral the agent has not opened yet (zero is one look).
+     */
+    suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult
     /** After the agent's setup: keep the picked place on the agent. Best effort; no outcome line. */
     suspend fun persistLocation(location: LocationSearchResult)
 }
@@ -214,11 +217,11 @@ class ClientSetupNode(
 
     override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult = api.completeSetup(request)
 
-    override suspend fun anchorBaseLink(onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
+    override suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
         val real = client ?: return ClaimAnchorResult.None
         val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
             .also { anchor = it }
-        return a.run(real.baseUrl.trim().trimEnd('/'), ai.ciris.mobile.shared.approvals.ClaimAnchor.CLAIM_LOOK_MS, onApproving)
+        return a.run(real.baseUrl.trim().trimEnd('/'), lookForMs, onApproving)
     }
 
     override suspend fun persistLocation(location: LocationSearchResult) {
