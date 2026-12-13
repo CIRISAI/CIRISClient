@@ -10,7 +10,11 @@ is the consumer's half:
   defines nothing. Every other caller imports `ciris_harness` directly, and no other engine module has a file here;
 - the engine that runs is the installed one, imported and not copied: no `ciris_harness` package and no engine
   module with code of its own anywhere in this tree, and the installed distribution is the pinned version;
-- the pin is one tag, and the caller workflow names the same one.
+- the pin is one tag, and the caller workflow names the same one;
+- a file of this repository that shares an engine module's NAME and is not the engine is exempt by its exact path,
+  with the reason beside it (`NAMESAKES`), and only while it is not the engine's code. There is one:
+  `packaging/cards_bundle.py` BUILDS the release's cards bundle (CIRISClient#431), and since 0.6.0 the engine's
+  `ciris_harness.cards_bundle` FETCHES it. The same name anywhere else is still a copy.
 
 Each refusal is shown red on a planted defect below, and the same checks are the ones the real tree passes.
 """
@@ -20,6 +24,7 @@ from __future__ import annotations
 import ast
 import importlib
 import importlib.metadata
+import importlib.util
 import re
 import sys
 import unittest
@@ -36,6 +41,14 @@ SKIP_DIRS = {".git", "client", "node_modules", "build", "dist", ".venv", "venv",
              ".pytest_cache", ".gradle"}
 #: The shims this repository keeps, by module: only the CLI name the cards cite.
 SHIMS = {"first_run"}
+#: This repository's own files that share an engine module's name, by exact path from the root, and why each is not a
+#: copy. An entry is a decision someone made: `namesake_problems` fails it when the file is gone, when its name is no
+#: engine module's any more, or when it defines half or more of what the engine module defines (a copy at an exempt
+#: path).
+NAMESAKES = {
+    "packaging/cards_bundle.py": "the producer of ciris-client-<VERSION>-cards.zip (CIRISClient#431): it builds and "
+                                 "verifies the bundle that the engine's cards_bundle (CIRISHarness 0.6.0) fetches",
+}
 PIN_RE = re.compile(r"^ciris-harness @ git\+https://github\.com/CIRISAI/CIRISHarness@v(\d+\.\d+\.\d+)\s*$", re.M)
 USES_RE = re.compile(r"^\s*uses:\s*CIRISAI/CIRISHarness/\.github/workflows/harness\.yml@v(\d+\.\d+\.\d+)\s*$", re.M)
 
@@ -66,10 +79,11 @@ def shim_violations(src: str, name: str, module: str, package: str = hc.ENGINE_P
 
 
 def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGINE_PACKAGE,
-                   shims: Path | None = None, keep=frozenset(SHIMS)) -> list[str]:
+                   shims: Path | None = None, keep=frozenset(SHIMS), namesakes=frozenset(NAMESAKES)) -> list[str]:
     """Every copy of the engine under `root`: a `<package>` directory (a vendored package or an in-tree source), or
-    a file named after an engine module anywhere but a kept shim (`keep`, in the shim directory). The kept shims are
-    held by shim_violations; any other file of an engine module's name is a copy whatever it holds."""
+    a file named after an engine module anywhere but a kept shim (`keep`, in the shim directory) or a declared
+    namesake (`namesakes`, exact paths from `root`). The kept shims are held by shim_violations and the namesakes by
+    namesake_problems; any other file of an engine module's name is a copy whatever it holds."""
     out = []
     stack = [root]
     while stack:
@@ -82,8 +96,41 @@ def copies_in_tree(root: Path, engine=hc.ENGINE_MODULES, package: str = hc.ENGIN
                 # `.emitters/` (CIRISServer, whose own harness/native/mesh.py is not a copy of this engine).
                 elif p.name not in SKIP_DIRS and not p.name.startswith(".") and not p.is_symlink():
                     stack.append(p)
-            elif p.suffix == ".py" and p.stem in engine and not (p.parent == shims and p.stem in keep):
+            elif p.suffix == ".py" and p.stem in engine and not (p.parent == shims and p.stem in keep) \
+                    and p.relative_to(root).as_posix() not in namesakes:
                 out.append(f"{p.relative_to(root)} is named after the engine module {p.stem}")
+    return out
+
+
+def _defined(src: str) -> set[str]:
+    """The functions and classes a module defines at its top level."""
+    return {n.name for n in ast.parse(src).body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+
+
+def _engine_source(module: str) -> str:
+    return Path(importlib.util.find_spec(f"{hc.ENGINE_PACKAGE}.{module}").origin).read_text(encoding="utf-8")
+
+
+def namesake_problems(root: Path, namesakes=NAMESAKES, engine=hc.ENGINE_MODULES) -> list[str]:
+    """Each declared namesake is still a file, still shares an engine module's name, and is not that module: it
+    defines fewer than half of the top-level functions and classes the installed engine module defines."""
+    out = []
+    for rel in sorted(namesakes):
+        f, module = root / rel, Path(rel).stem
+        if module not in engine:
+            out.append(f"{rel} is exempt as a namesake of the engine module {module}, and the engine has no such "
+                       "module: drop the exemption")
+        elif not f.is_file():
+            out.append(f"{rel} is exempt as a namesake of the engine module {module}, and is not a file: drop the "
+                       "exemption")
+        else:
+            theirs = _defined(_engine_source(module))
+            shared = _defined(f.read_text(encoding="utf-8")) & theirs
+            if 2 * len(shared) >= len(theirs):
+                out.append(f"{rel} defines {len(shared)} of the {len(theirs)} functions and classes of the engine "
+                           f"module {module} ({', '.join(sorted(shared))}): that is a copy of the engine, not a "
+                           "namesake")
     return out
 
 
@@ -153,11 +200,36 @@ class ImportedNotCopied(unittest.TestCase):
             (root / "testing" / "gate").mkdir(parents=True)
             (root / "testing" / "gate" / "first_run.py").write_text("# the kept shim\n", encoding="utf-8")
             (root / "testing" / "gate" / "card_plan.py").write_text("# a shim nothing needs\n", encoding="utf-8")
+            (root / "packaging" / "cards_bundle.py").write_text("# the declared namesake\n", encoding="utf-8")
+            (root / "testing" / "cards_bundle.py").write_text("# the same name, somewhere else\n", encoding="utf-8")
             got = copies_in_tree(root, shims=root / "testing" / "gate")
+        self.assertFalse(any(v.startswith("packaging/cards_bundle.py") for v in got), got)
+        self.assertTrue(any("testing/cards_bundle.py is named after the engine module" in v for v in got),
+                        "a namesake is exempt at its one path, not by its name")
         self.assertTrue(any("harness/src/ciris_harness/ is a copy" in v for v in got), got)
         self.assertTrue(any("packaging/card_plan.py is named after the engine module" in v for v in got), got)
         self.assertTrue(any("testing/gate/card_plan.py is named after" in v for v in got), "a shim come back")
         self.assertFalse(any("first_run" in v for v in got), got)
+
+    def test_each_declared_namesake_is_this_repositorys_own_file(self) -> None:
+        got = namesake_problems(REPO)
+        self.assertEqual(got, [], "\n".join(got))
+
+    def test_a_planted_copy_at_a_namesakes_path_and_a_stale_exemption_are_named(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "packaging").mkdir()
+            ours = root / "packaging" / "cards_bundle.py"
+            ours.write_text(_engine_source("cards_bundle"), encoding="utf-8")
+            got = namesake_problems(root)
+            self.assertTrue(any("that is a copy of the engine, not a namesake" in v for v in got), got)
+            ours.write_text("def build(): pass\ndef verify(): pass\n", encoding="utf-8")
+            self.assertEqual(namesake_problems(root), [])
+            ours.unlink()
+            self.assertTrue(any("is not a file: drop the exemption" in v for v in namesake_problems(root)))
+        got = namesake_problems(REPO, namesakes={"packaging/check_csd5.py": "not an engine module's name"})
+        self.assertTrue(any("the engine has no such module" in v for v in got), got)
 
     def test_the_pin_is_one_tag_the_caller_names_and_the_one_installed(self) -> None:
         got = pin_problems(REQUIREMENTS.read_text(encoding="utf-8"), CALLER.read_text(encoding="utf-8"),
