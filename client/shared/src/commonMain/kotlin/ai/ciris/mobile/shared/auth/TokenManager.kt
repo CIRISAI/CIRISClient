@@ -5,6 +5,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -32,10 +34,30 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * different doors: the session's is Login, billing's is a browser hand-off
  * that leaves the session alone (`BillingCredentialRefresh.kt`).
  *
+ * **One refresh at a time, and a billing refresh never touches the session.**
+ * A phone's launch on 2026-12-13 (agent 3.0.9, client 0.6.11) answered one
+ * expired Google ID token with two silent sign-ins five seconds apart, each
+ * exchanged for a new session (`POST /v1/auth/native/google`) over an owner
+ * session renewed seconds before, and the second `.config_reload` carried the
+ * token the first had already written. Every asker (the agent's
+ * `.token_refresh_needed`, the credits read's 401, the 45 minute clock)
+ * started its own. Now:
+ *
+ *  - refreshes run one at a time, and a billing ask that arrives while the
+ *    token a refresh has just brought is still good ([REFRESH_SETTLES_MS]) is
+ *    answered by that refresh: no second sign-in, no second write;
+ *  - a refresh for BILLING hands the token to [setOnBillingTokenRefreshed]
+ *    (the `.env` write and `.config_reload`) and nothing else. Only a refresh
+ *    for the SESSION is exchanged for one ([setOnTokenRefreshed]);
+ *  - [refreshBillingTokenIfStale] renews a token already past its hour at
+ *    launch, before the agent has spent it.
+ *
  * Ported from android/app/.../auth/TokenRefreshManager.kt
  */
 class TokenManager(
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
+    /** The clock, in ms; a test replaces it. */
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     companion object {
         private const val TAG = "TokenManager"
@@ -45,6 +67,13 @@ class TokenManager(
 
         // Refresh interval: 45 minutes (before 1-hour expiry)
         private const val REFRESH_INTERVAL_MS = 45L * 60L * 1000L
+
+        /**
+         * How long a refresh answers the billing asks that follow it. The token it brought has to reach the
+         * agent (the `.env` write, `.config_reload`, the agent's re-read), and until it has, the agent and the
+         * credits read go on saying the old one was refused. The provider would hand back the same token.
+         */
+        const val REFRESH_SETTLES_MS = 30_000L
 
         // Shared instance for global access (set by CIRISApp)
         @Volatile
@@ -142,6 +171,16 @@ class TokenManager(
     // Callback for when token is refreshed - receives (idToken, provider)
     private var onTokenRefreshed: ((String, String) -> Unit)? = null
 
+    // A silent refresh for BILLING brought a token - receives (idToken, provider)
+    private var onBillingTokenRefreshed: ((String, String) -> Unit)? = null
+
+    /** Refreshes run one at a time: the second asker waits and reads what the first brought. */
+    private val refreshMutex = Mutex()
+
+    /** The provider token the last silent refresh brought, and when. */
+    private var refreshedToken: String? = null
+    private var refreshedAtMs = 0L
+
     // Current OAuth provider (google or apple)
     private var currentProvider: String = "google"
 
@@ -162,6 +201,15 @@ class TokenManager(
      */
     fun setOnTokenRefreshed(callback: (String, String) -> Unit) {
         onTokenRefreshed = callback
+    }
+
+    /**
+     * Set what a silent refresh for BILLING does with the token it brought: write it where the agent reads it
+     * and tell the agent to re-read. It is never exchanged for a session; the person's session is not billing's.
+     * Callback receives (idToken, provider).
+     */
+    fun setOnBillingTokenRefreshed(callback: (String, String) -> Unit) {
+        onBillingTokenRefreshed = callback
     }
 
     /**
@@ -241,61 +289,116 @@ class TokenManager(
     /**
      * Attempt silent sign-in to refresh the token.
      *
-     * The SAME mechanism serves both credentials — a fresh provider ID token
-     * renews the session (by exchange) and the billing token (by `.env`) — so
-     * success clears both flags. Only FAILURE is per-credential: it raises the
-     * flag for the [use] that asked, and leaves the other alone.
+     * One at a time ([refreshMutex]). A fresh provider ID token renews the
+     * billing token (by `.env`); for [CredentialUse.SESSION] it is also
+     * exchanged for a session, and that path writes `.env` as well. A refresh
+     * for [CredentialUse.BILLING] leaves the session alone. FAILURE is
+     * per-credential: it raises the flag for the [use] that asked, and leaves
+     * the other alone. [quiet] raises none: nobody was refused, the caller
+     * only looked ahead.
      */
-    private suspend fun attemptSilentRefresh(use: CredentialUse): Boolean {
+    private suspend fun attemptSilentRefresh(use: CredentialUse, quiet: Boolean = false): Boolean = refreshMutex.withLock {
         val method = "attemptSilentRefresh"
+        if (use == CredentialUse.BILLING && answeredByTheLastRefresh()) {
+            logInfo(method, "a refresh ${nowMs() - refreshedAtMs}ms ago brought a token that is still good - nothing new to fetch (for: $use)")
+            return@withLock true
+        }
         val callback = silentSignInCallback
 
         if (callback == null) {
             logWarn(method, "No silent sign-in callback set - a person must sign in again (for: $use)")
-            needsPerson(use)
-            return false
+            if (!quiet) needsPerson(use)
+            return@withLock false
         }
 
         logInfo(method, "Attempting silent sign-in (for: $use)...")
+        val stateBefore = _tokenState.value
         _tokenState.value = TokenState.REFRESHING
 
-        return try {
+        try {
             when (val result = callback()) {
                 is SilentSignInResult.Success -> {
                     logInfo(method, "Silent sign-in successful! provider=${result.provider}")
-                    // A fresh credential retires the "sign in again" state; it is
-                    // now collected and rendered (CIRISClient#59), so it must also
-                    // be cleared, or the banner outlives the problem.
-                    _needsInteractiveLogin.value = false
-                    _billingCredentialStale.value = false
-                    _sessionEndReason.value = null
                     currentProvider = result.provider
-                    handleNewToken(result.idToken, result.provider)
+                    refreshedToken = result.idToken
+                    refreshedAtMs = nowMs()
+                    if (use == CredentialUse.SESSION) {
+                        // A fresh credential retires the "sign in again" state; it is
+                        // now collected and rendered (CIRISClient#59), so it must also
+                        // be cleared, or the banner outlives the problem.
+                        handleNewToken(result.idToken, result.provider)
+                    } else {
+                        onBillingTokenRefreshed?.invoke(result.idToken, result.provider)
+                        acceptBillingToken(result.idToken, result.provider)
+                    }
                     true
                 }
                 is SilentSignInResult.NeedsInteractiveLogin -> {
                     logInfo(method, "Silent sign-in requires interactive login (code: ${result.errorCode}, for: $use)")
-                    _tokenState.value = TokenState.NEEDS_INTERACTIVE
-                    needsPerson(
-                        use,
-                        if (result.errorCode == SilentSignInResult.PROVIDER_REMOVED) SessionEndReason.PROVIDER_REMOVED
-                        else SessionEndReason.NODE_ENDED,
-                    )
+                    if (quiet) {
+                        _tokenState.value = stateBefore
+                    } else {
+                        _tokenState.value = TokenState.NEEDS_INTERACTIVE
+                        needsPerson(
+                            use,
+                            if (result.errorCode == SilentSignInResult.PROVIDER_REMOVED) SessionEndReason.PROVIDER_REMOVED
+                            else SessionEndReason.NODE_ENDED,
+                        )
+                    }
                     false
                 }
                 is SilentSignInResult.Error -> {
                     logError(method, "Silent sign-in failed: ${result.message} (for: $use)")
-                    _tokenState.value = TokenState.ERROR
-                    needsPerson(use)
+                    if (quiet) {
+                        _tokenState.value = stateBefore
+                    } else {
+                        _tokenState.value = TokenState.ERROR
+                        needsPerson(use)
+                    }
                     false
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError(method, "Silent sign-in exception: ${e::class.simpleName}: ${e.message} (for: $use)")
-            _tokenState.value = TokenState.ERROR
-            needsPerson(use)
+            if (quiet) {
+                _tokenState.value = stateBefore
+            } else {
+                _tokenState.value = TokenState.ERROR
+                needsPerson(use)
+            }
             false
         }
+    }
+
+    /** The last silent refresh is recent and the token it brought has not run out: a billing ask is answered by it. */
+    private fun answeredByTheLastRefresh(): Boolean {
+        val token = refreshedToken ?: return false
+        return nowMs() - refreshedAtMs < REFRESH_SETTLES_MS && isTokenValid(token)
+    }
+
+    /**
+     * The provider token the agent is spending at launch, as `.env` holds it ([stored]): when it is past its
+     * hour (or about to be), renew it now, silently, instead of waiting for the agent to be refused with it.
+     * On the phone's launch of 2026-12-13 the agent's first billing check answered 401 thirteen seconds into
+     * WORK, and only then was a refresh asked for. Quiet: when no silent path answers, nothing is raised, and
+     * the agent's own refusal decides as before. A token that is not a JWT, or whose expiry cannot be read, is
+     * not this check's to judge.
+     *
+     * @return true when a refresh was attempted.
+     */
+    suspend fun refreshBillingTokenIfStale(stored: String?): Boolean {
+        val method = "refreshBillingTokenIfStale"
+        if (stored.isNullOrBlank() || isOpaqueSession(stored)) return false
+        val remaining = (getTokenExpiry(stored) ?: return false) - currentTimeSeconds()
+        if (remaining >= MIN_TOKEN_VALIDITY_SECONDS) {
+            logInfo(method, "the billing token in .env has ${remaining}s left - nothing to renew at launch")
+            return false
+        }
+        logInfo(method, "the billing token in .env has ${remaining}s left - renewing it at launch, before the agent spends it")
+        attemptSilentRefresh(CredentialUse.BILLING, quiet = true)
+        return true
     }
 
     /** Raise the flag for the credential that could not be renewed — and only that one. */
@@ -338,6 +441,23 @@ class TokenManager(
         if (exchange) onTokenRefreshed?.invoke(idToken, provider)
 
         // Start/restart periodic refresh
+        startPeriodicRefresh()
+    }
+
+    /**
+     * A provider ID token for BILLING that is already on its way to where the agent reads it (the silent
+     * refresh's writer, the credits door, the desktop hand-off): hold it, retire the stale state and keep it
+     * fresh. It is not exchanged for a session and says nothing about one, so the session's flags stay as
+     * they are.
+     */
+    fun acceptBillingToken(idToken: String, provider: String = currentProvider) {
+        val method = "acceptBillingToken"
+        currentProvider = provider
+        _currentToken.value = idToken
+        _tokenState.value = TokenState.VALID
+        _billingCredentialStale.value = false
+        val remaining = getTokenExpiry(idToken)?.let { it - currentTimeSeconds() }
+        logInfo(method, "billing token held (length: ${idToken.length}, provider: $provider, ${remaining}s remaining)")
         startPeriodicRefresh()
     }
 
@@ -526,7 +646,7 @@ class TokenManager(
         return remainingSeconds > MIN_TOKEN_VALIDITY_SECONDS
     }
 
-    private fun currentTimeSeconds(): Long = Clock.System.now().epochSeconds
+    private fun currentTimeSeconds(): Long = nowMs() / 1000L
 
     /**
      * Clean up resources.
