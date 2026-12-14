@@ -44,6 +44,9 @@ private var urlOpenerContext: Context? = null
 /** Call from Application.onCreate() or MainActivity.onCreate(). */
 fun initUrlOpener(context: Context) {
     urlOpenerContext = context.applicationContext
+    // The test-mode gate asks this app whether it is debuggable; the library's own provider
+    // normally told it at process start, and this covers a host that removed the provider.
+    ai.ciris.mobile.shared.testing.RunningApp.attach(context)
     // Call media (camera, screen share) needs the same context; hosts already call this.
     ai.ciris.mobile.shared.calls.media.initCallMedia(context)
 }

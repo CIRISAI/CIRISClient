@@ -21,8 +21,12 @@ def test_each_platform_loads_the_variants_only_where_test_mode_is_known():
     android = _read("androidApp/src/main/kotlin/ai/ciris/mobile/MainActivity.kt")
     assert re.search(r"UxVariants\.load\(.*?testMode = AndroidTestAutomationServer\.isTestModeEnabled\(\)", android, re.S)
     ios = _read("shared/src/iosMain/kotlin/ai/ciris/mobile/shared/testing/TestAutomationServer.ios.kt")
-    m = re.search(r'if \(testMode in listOf\("true", "1", "yes"\)\) \{(.*?)\n            \}', ios, re.S)
+    # The branch's condition is the one gate since CIRISClient#473 (IosTestMode: the variable, on a simulator or
+    # development-signed build only); it was the variable alone. Same branch, same meaning: the load is inside it,
+    # and it is the only load in the file.
+    m = re.search(r"if \(IosTestMode\.enabled\(\)\) \{(.*?)\n            \}", ios, re.S)
     assert m and "UxVariants.load(" in m.group(1), "iOS: inside startIfEnabled's test-mode branch"
+    assert ios.count("UxVariants.load(") == 1, "iOS: a second load outside the test-mode branch"
 
 
 def test_every_state_reports_the_variants():

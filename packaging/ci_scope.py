@@ -115,6 +115,7 @@ RULES: tuple = (
         "client/shared/src/desktopMain/resources/localization/*.json")),
     Rule("source the iOS targets compile (and the walk reads)", ALL, (
         "client/shared/src/commonMain/**", "client/shared/src/commonTest/**", "client/shared/src/iosMain/**",
+        "client/shared/src/iosArm64Main/**", "client/shared/src/iosSimulatorArm64Main/**",
         "client/shared/src/iosTest/**", "client/shared/src/nativeInterop/**", "client/generated-api/**")),
     Rule("the iOS app", DESKTOP | IOS, ("client/iosApp/**",)),
     Rule("client source no iOS target compiles (the walk reads its Kotlin)", DESKTOP | CARDS, (

@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 6,
- "distinct_states": 514813,
+ "distinct_states": 743613,
  "context": [
   "circle"
  ],
@@ -105,11 +105,15 @@
     },
     "builtin": {
      "type": "bool"
+    },
+    "extra": {
+     "type": "bool"
     }
    },
    "where": [
     "file.outcome = opened or file.digest = not_sent",
-    "file.outcome = opened or not file.builtin"
+    "file.outcome = opened or not file.builtin",
+    "file.outcome = opened or not file.extra"
    ]
   },
   "meta": {
@@ -435,6 +439,18 @@
    "present": "opened and file.builtin",
    "tags": {
     "root": "txt_files_policy"
+   }
+  },
+  {
+   "id": "picture_only",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "file"
+   },
+   "per": null,
+   "present": "opened and file.extra",
+   "tags": {
+    "root": "txt_files_picture_only"
    }
   },
   {

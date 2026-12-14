@@ -24,6 +24,9 @@ internal actual fun installVisibilityObserver() = Unit
  */
 class AppVisibilityInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
+        // The same early start tells the test-mode gate which app it is in, before
+        // anything can ask whether this build is debuggable (CIRISClient#473).
+        context?.let(ai.ciris.mobile.shared.testing.RunningApp::attach)
         (context?.applicationContext as? Application)?.let(::installAndroidVisibility)
         return true
     }
