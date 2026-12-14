@@ -694,8 +694,8 @@ object LogsTags {
     const val DOWNLOAD = "btn_logs_download"
     const val SHARE = "btn_logs_share"
     const val SHOW_IN_FOLDER = "btn_logs_show_in_folder"
-    const val PAUSED = "logs_paused"
-    const val LEVEL_SHOWN = "logs_level_shown"
+    const val PAUSED = "txt_logs_paused"
+    const val LEVEL_SHOWN = "txt_logs_level_shown"
 
     /** A level chip: `chip_logs_level_all`, `_info`, `_warn`, `_error`. */
     fun level(level: String?): String = "chip_logs_level_${level?.lowercase() ?: "all"}"
@@ -703,11 +703,11 @@ object LogsTags {
     /** A where-from chip: `chip_logs_origin_all`, `_device`, `_agent`. */
     fun origin(origin: LogOrigin?): String = "chip_logs_origin_${origin?.name?.lowercase() ?: "all"}"
 
-    /** The line saying an origin was asked and did not answer: `logs_unread_agent`, `logs_unread_device`. */
-    fun unread(origin: LogOrigin): String = "logs_unread_${origin.name.lowercase()}"
+    /** The line saying an origin was asked and did not answer: `txt_logs_unread_agent`, `txt_logs_unread_device`. */
+    fun unread(origin: LogOrigin): String = "txt_logs_unread_${origin.name.lowercase()}"
 
-    /** A row's where-from label: `logs_row_origin_<rowKey>`, its value `device` or `agent`. */
-    fun rowOrigin(rowKey: String): String = "logs_row_origin_$rowKey"
+    /** A row's where-from label: `txt_logs_row_origin_<rowKey>`, its value `device` or `agent`. */
+    fun rowOrigin(rowKey: String): String = "txt_logs_row_origin_$rowKey"
 }
 
 /** The level chips, in order. A level is a minimum; null is everything. */

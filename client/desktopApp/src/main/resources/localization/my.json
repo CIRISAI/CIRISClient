@@ -3722,7 +3722,7 @@
     "skill_workshop": "Skill အလုပ်shop",
     "skill_workshop_desc": "သင့်အေးဂျင့်အတွက် ကျွမ်းကျင်မှုများကို ဖန်တီးပါ၊ တင်သွင်းပါ၊ စီမံခန့်ခွဲပါ။",
     "source_agent": "အေးဂျင့်",
-    "source_device": "Device",
+    "source_device": "စက်ပစ္စည်း",
     "startup_api_ready": "API အသင့်ဖြစ်ပြီ",
     "startup_attestation": "Platform အတည်ပြုချက်",
     "startup_attestation_complete": "Platform အတည်ပြုချက် ပြီးဆုံးပါပြီ",

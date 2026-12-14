@@ -65,7 +65,7 @@ fields:
     type: "enum[device,agent]"
     example: "device"
     renders: "Device / Agent (mobile.source_device, mobile.source_agent) on every line: where the line came from. The tag's value is `device` or `agent`"
-    tag: "proposed:logs_row_origin_20260925093129_000_2x7q9"
+    tag: "proposed:txt_logs_row_origin_20260925093129_000_2x7q9"
   - ceg: x_private:log_origin_filter
     use: read
     type: "enum[all,device,agent]"
@@ -76,7 +76,7 @@ fields:
     use: read
     type: "enum[ALL,INFO,WARN,ERROR]"
     example: "INFO"
-    renders: "the level filter, a MINIMUM: ALL, INFO+, WARN+, ERROR+. INFO+ by default. `logs_level_shown` says which, with the filter closed. Each row carries its own level"
+    renders: "the level filter, a MINIMUM: ALL, INFO+, WARN+, ERROR+. INFO+ by default. `txt_logs_level_shown` says which, with the filter closed. Each row carries its own level"
     tag: "proposed:chip_logs_level_info"
   - ceg: x_private:log_service
     use: read
@@ -140,9 +140,9 @@ error:     {tag: logs_error, renders: "no origin answered. The failure is said; 
 
 **Part of the stream missing is not one of the four states, and is said.** When
 one origin answers and another does not, the list is `populated` with the lines
-that came, and a line above it says whose are missing: `logs_unread_agent`
+that came, and a line above it says whose are missing: `txt_logs_unread_agent`
 ("The agent isn't answering, so only this device's lines are shown.") or
-`logs_unread_device`. It is never drawn as an empty list or as the whole
+`txt_logs_unread_device`. It is never drawn as an empty list or as the whole
 answer.
 
 ### 2.1 One stream, and what narrows it
@@ -230,7 +230,7 @@ bounded and stated.
   is drawn, the app is in front of the person and no call or ring is live
   (`AppVisibility.isQuietForeground`). In the background and during a call the
   loop is parked: no timer, no request, no new list drawn. During a call the
-  screen says so (`logs_paused`, "Paused during a call. Tap refresh to load
+  screen says so (`txt_logs_paused`, "Paused during a call. Tap refresh to load
   now."). Refresh is the person asking and reads once, in any state.
 * **How much.** One refresh is one request per origin when the newest page
   holds nothing below the level, or is not full: the usual case, and all there
@@ -293,9 +293,9 @@ Open My things → This node → Logs, on any install.
 expect:
   state: populated
   count: {of: "logs_row_msg_*", min: 1}
-  visible: [btn_logs_download, btn_logs_toggle_filters, btn_logs_refresh, logs_level_shown]
+  visible: [btn_logs_download, btn_logs_toggle_filters, btn_logs_refresh, txt_logs_level_shown]
   absent: [dropdown_logs_source, menu_logs_source_node, menu_logs_source_agent]
-  text: {logs_level_shown: "INFO+"}
+  text: {txt_logs_level_shown: "INFO+"}
 ```
 
 Press Download.
@@ -317,7 +317,7 @@ Open the filter on an install with an agent, and choose Agent.
 ```yaml
 expect:
   visible: [chip_logs_origin_all, chip_logs_origin_device, chip_logs_origin_agent]
-  count: {of: "logs_row_origin_*", min: 1}
+  count: {of: "txt_logs_row_origin_*", min: 1}
 ```
 
 Search for a string no line contains.
@@ -379,9 +379,9 @@ the last row is visible after a refresh, not that the animation ran.
    under-claims, but that a person over-reads it. `logs_provenance_note` is
    one sentence of prose that closes that gap: *"These are operating notes,
    not signed records."* Not built.
-4. **CSD/5.** This card is CSD/3: it has no `csd:inputs`, `csd:view` or
-   `csd:acts`, so no model walks it and it declares no cases. §2.2 is the acts
-   table an adoption would start from.
+4. **CSD/5: not adopted.** This card is CSD/3. It has none of the three blocks
+   CSD/5 adds (inputs, view, acts), so no model walks it and it declares no
+   cases. §2.2 is the acts table an adoption would start from.
 
 ```yaml csd:code_gaps
 - id: read-failure-in-english

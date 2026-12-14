@@ -127,7 +127,7 @@ class LogsScreenDrawnTest {
     @Test
     fun each_line_says_where_it_came_from() {
         render(withAgent) {
-            val origins = registered.filterKeys { it.startsWith("logs_row_origin_") }.values.filterNotNull().sortedDescending()
+            val origins = registered.filterKeys { it.startsWith("txt_logs_row_origin_") }.values.filterNotNull().sortedDescending()
             assertEquals(listOf("device", "agent"), origins, "one label per line: $registered")
         }
     }
