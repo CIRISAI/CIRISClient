@@ -35,15 +35,23 @@ expect fun copyToClipboard(text: String): Boolean
 expect fun saveFileCopy(fileName: String, mediaType: String, bytes: ByteArray): String?
 
 /**
- * Whether this app can hand a file to the system share sheet (CIRISClient#249).
- * Android only, and only where the app declares the logs FileProvider
- * (`<package>.logs`, CIRISAgent 2.17.0's manifest); false everywhere else, so
- * Share is hidden there and Download still works.
+ * Whether this app can hand a file to the system share sheet (CIRISClient#249,
+ * #477). Android where the app declares the logs FileProvider (`<package>.logs`,
+ * CIRISAgent 2.17.0's manifest), and iOS, where the shared library presents the
+ * sheet itself. False on desktop and the web, which have no share sheet: there
+ * Share is hidden, Download still works and desktop offers the folder
+ * ([canRevealFiles]).
  */
 expect fun canShareFiles(): Boolean
 
 /** Offer [bytes] as [fileName] to the share sheet. False when this app cannot. */
 expect fun shareFile(fileName: String, mediaType: String, bytes: ByteArray): Boolean
+
+/** Whether the folder holding a saved file can be opened for the person: desktop with a file manager. */
+expect fun canRevealFiles(): Boolean
+
+/** Open the folder holding the file at [path] (what [saveFileCopy] returned). False when it could not. */
+expect fun revealFile(path: String): Boolean
 
 /** One text entry of a zip (the log download's MANIFEST.txt), or null: absent, not a zip, or no unzip here. */
 expect fun zipTextEntry(zip: ByteArray, name: String): String?

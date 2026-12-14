@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **34 cards, 205 gaps** today.
+ahead of, or behind, its code: **35 cards, 207 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -56,7 +56,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | — | — | — | — | — | none yet |
 | [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | — | — | — | — | — | none yet |
 | [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | — | — | — | — | — | none yet |
-| [CSD-029](CSD-029-logs.md) | Logs (what happened, from the node or from the brain) | `building` | — | — | — | — | — | none yet |
+| [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
 | [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | — | — | — | — | — | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-032-network-identity.yaml` |

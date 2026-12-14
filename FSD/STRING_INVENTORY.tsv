@@ -1684,7 +1684,7 @@ mobile.approve_device_effect	client	client	literal	-	-	-	-
 mobile.approve_device_empty	client	client	literal	-	-	-	-
 mobile.approve_device_expires	client	client	dynamic	-	-	-	-
 mobile.approve_device_fact_code	client	client	literal	-	-	-	fact
-mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:2	fact
+mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:28	fact
 mobile.approve_device_fact_effect	client	client	literal	-	-	-	fact
 mobile.approve_device_fact_signing	client	client	literal	-	157	differs:23	fact
 mobile.approve_device_give_code	client	client	dynamic	-	-	-	-
@@ -2658,7 +2658,7 @@ mobile.debug_logs_download	client	client	literal	-	-	-	-
 mobile.debug_logs_full_failed	client	client	literal	-	-	-	-
 mobile.debug_logs_full_not_owner	client	client	literal	-	-	-	-
 mobile.debug_logs_full_not_written	client	client	literal	-	-	-	-
-mobile.debug_logs_full_saved	client	client	literal	-	-	-	-
+mobile.debug_logs_full_saved_to	client	client	literal	-	-	-	-
 mobile.debug_logs_full_too_old	client	client	literal	-	-	-	-
 mobile.debug_logs_hide	client	client	literal	-	-	-	-
 mobile.debug_logs_not_written	client	client	literal	-	-	-	-
@@ -3176,7 +3176,7 @@ mobile.identity_refusal_status	client	client	literal	-	90	same	-
 mobile.identity_release_button	client	client	literal	-	-	-	-
 mobile.identity_release_effect	client	client	literal	-	-	-	-
 mobile.identity_release_fact_effect	client	client	literal	-	2	differs:18	fact
-mobile.identity_release_fact_node	client	client	literal	-	156	differs:2	fact
+mobile.identity_release_fact_node	client	client	literal	-	156	differs:28	fact
 mobile.identity_release_fact_session	client	client	literal	-	-	-	fact
 mobile.identity_release_fact_signer	client	client	literal	-	218	differs:15	fact
 mobile.identity_release_force_confirm	client	client	literal	-	-	-	-
@@ -3559,6 +3559,7 @@ mobile.logs_auto_scroll_on	client	client	literal	-	-	-	-
 mobile.logs_collapse	client	client	literal	-	184	differs:9	-
 mobile.logs_download	client	client	literal	-	-	-	-
 mobile.logs_download_agent_silent	client	client	literal	-	-	-	-
+mobile.logs_download_device_saved	client	client	literal	-	-	-	-
 mobile.logs_download_failed	client	client	literal	-	-	-	-
 mobile.logs_download_local_only	client	client	literal	-	-	-	-
 mobile.logs_download_not_owner	client	client	literal	-	-	-	-
@@ -3573,11 +3574,15 @@ mobile.logs_hide_filters	client	client	literal	-	276	differs:6	-
 mobile.logs_level_label	client	client	literal	-	233	differs:2	-
 mobile.logs_limit_label	client	client	literal	-	234	differs:2	-
 mobile.logs_no_matching	client	client	literal	-	-	-	-
+mobile.logs_paused_call	client	client	literal	-	-	-	-
 mobile.logs_search_placeholder	client	client	literal	-	94	differs:10	-
 mobile.logs_service_label	client	client	literal	-	235	same	-
 mobile.logs_share	client	client	literal	-	-	-	-
 mobile.logs_show_filters	client	client	literal	-	-	-	-
+mobile.logs_show_in_folder	client	client	literal	-	-	-	-
 mobile.logs_source_label	client	client	literal	-	-	-	-
+mobile.logs_unread_agent	client	client	literal	-	-	-	-
+mobile.logs_unread_device	client	client	literal	-	-	-	-
 mobile.manage_consent_failed	client	client	literal	-	277	differs:12	-
 mobile.manage_consent_granted	client	client	literal	-	36	differs:12	-
 mobile.manage_consent_idle	client	client	literal	-	278	differs:14	-
@@ -4755,8 +4760,7 @@ mobile.skill_validate	client	client	dynamic	-	-	-	-
 mobile.skill_workshop	client	client	dynamic	-	-	-	-
 mobile.skill_workshop_desc	client	client	dynamic	-	-	-	-
 mobile.source_agent	client	client	literal	-	244	differs:2	-
-mobile.source_agent_unavailable	client	client	literal	-	-	-	-
-mobile.source_node	client	client	literal	-	245	differs:3	-
+mobile.source_device	client	client	literal	-	156	differs:28	-
 mobile.startup_api_ready	client	client	literal	-	-	-	-
 mobile.startup_attestation	client	client	literal	startup	324	differs:23	-
 mobile.startup_attestation_complete	client	client	literal	startup	-	-	-
