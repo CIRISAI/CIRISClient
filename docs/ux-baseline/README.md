@@ -12,14 +12,25 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 |---|---|---|---|
 | Finish setup | `testing/gate/harness_runs/capture_all.yaml` | [first_run.md](first_run.md) | five platforms |
 | Add a second device | `testing/gate/harness_runs/ux_before_add_device.yaml` | [add_device.md](add_device.md) | a Linux desktop and an Android phone, on two runners |
-| Find a chat with a person | not yet | not yet | no |
-| Add someone to a group | not yet | not yet | no |
+| Find a chat with a person | `testing/gate/harness_runs/ux_before_chat.yaml` | [chat_with_person.md](chat_with_person.md) | Linux, Android |
+| Add someone to a group | `testing/gate/harness_runs/ux_before_group.yaml` | [group_member_invited.md](group_member_invited.md) | Linux, Android |
+
+The last two tasks start on a device that already has a CIRIS ID. Their run specs take the app through the first
+run, then run the task as its own plan (`python3 -m testing.gate.task_run plan <name>` prints it), so each run
+leaves two clips per platform: the first run's, and the task's under `task/`.
+
+The chat and group tasks were recorded on the app without the agent, which opens on People. The app with the agent
+opens elsewhere, so its navigation is longer; that recording is not made yet.
 
 ## How to read the numbers
 
 - **Steps the person takes** are presses, picks and typed fields. Steps the app takes by itself, and answers of the
   device's server, are counted apart.
+- **Navigation** is the part of the person's steps spent reaching the screen: a circle, a tab, a row of a tab's
+  list. Setup has no shell, so the first-run page has no such column.
 - **Seconds are paced, not a person's time.** A filmed run holds one second after each step the person takes
   (`pace: {step_s: 1.0}`), so a clip's length follows the step count. Compare steps and screens between arms, and
   seconds only between two runs with the same pace.
+  A task's clip also holds one second before its first step and two after its last, so it opens on the screen
+  the person starts from and ends on the one they end on.
 - A clip is `verified` when the engine read it back with ffmpeg and its length matches the run's window.

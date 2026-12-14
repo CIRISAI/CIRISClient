@@ -1,0 +1,100 @@
+# THE TASK "add someone to a group": acceptance task 4 of the UX refactor (CIRISClient#385, docs/ux-refactor-brief.md
+# "Task 4"). A DESTINATION, planned from the cards: where the app opens, what the person presses to reach the
+# group's members, and the card that invites, in its own acts.
+#
+#     python3 -m testing.gate.task_run plan group_member_invited
+#     python3 -m testing.gate.task_run run group_member_invited --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
+#         --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node"
+#
+# The members that are the engine's and the four that are not (`needs`, `seed`, `path`, `then`, and what `holds:`
+# takes here) are said once, in `chat_with_person.yaml`.
+#
+# THE PERSON'S TASK ENDS AT THE INVITATION. Nobody joins a room without saying yes (CSD-106, CC 4.4.3.2.3), so "add
+# someone" is "invite them": the destination holds when the invited person's node holds the invitation. Their yes
+# is theirs; `then:` gives it over the API and reads the room afterwards, as a further hold.
+#
+# WHERE THE INVITATION IS LISTED. A 0.6 room keeps no list of the invitations it sent: `GET
+# /v1/communities/{id}/invites` answers `invites: []` always ("an invitation is an envelope, not a row", CIRISServer
+# v0.6.13 src/communities.rs `list_invites`). The node that lists it is the invited person's, in their inbox.
+
+journey: group_member_invited
+needs: owned
+seed:
+  # The other person, as in chat_with_person: a contact, so the picker offers them by name, and a person whose
+  # device this node has met, so the invitation can be sealed to it (a 0.6 node refuses 409
+  # `membership.invitee_has_no_binding_key` otherwise, CSD-103 section 2.2).
+  - peer_contact: {name: "Sam Rivera", message: "Are we still on for Saturday?"}
+  # The group: a room the person founded alone, over the API. SEEDED, not founded in the plan: founding is CSD-102's
+  # screen and another task. On 0.6 every room is a community and households are not served.
+  - community: {name: "Book club"}
+
+cards:
+  CSD-103:
+    # "The screen asks on its own when composed (`LaunchedEffect`), and each room's section asks for its invitations
+    # and its seat queue when it is composed; the model writes each as a press" (the card). Neither is a control. The
+    # card offers them in every state, so they are the app's own acts that never stand in the person's way.
+    poll: [load_rooms, load_room]
+    # The invitation is sent with the typed key blank: the person picked the contact instead. The card's write carries
+    # both (`sends: [add_key, picked]`), and the Invite button takes either (`add_key != blank or picked = contact`).
+    blank_ok: {invite: [add_key]}
+    # What the card's model draws on this path and the code does not, by the `csd:code_gaps` entry that declares it:
+    # the picker and the key field stay open under the invite sheet in the model, and the code closes them at the
+    # press (`under:` the sheet, and only there: before the press both are asked of the app).
+    not_drawn:
+      add_contact: {gap: add-control-closes-at-the-sheet, under: invite}
+      add_key: {gap: add-control-closes-at-the-sheet, under: invite}
+
+# What a 0.6 node answers when the run says nothing else, read on ciris-server 0.6.13 with the seed above
+# (GET /v1/communities, GET /v1/contacts, GET /v1/communities/{id}/invites, GET /v1/self/decisions).
+node:
+  CSD-103:
+    # One governed room, the seeded one (the two-person chat is a pair's row and is left off this roster); its one
+    # member is the person, as founder; `joined_at` and `max_people` are null on 0.6.
+    rooms: {kind: listed, any: true, late: false, full: false, own: true}
+    # The seeded contact is not in the room.
+    contacts: {other: true}
+    # The route answers (with an empty list), so the door is "Invite someone".
+    invites: {not_mounted: false}
+    # Not served on 0.6: a bare 404, which draws nothing.
+    seats: {refused: false}
+
+destinations:
+  group_member_invited:
+    says: "the person found a group they founded, picked a contact and invited them, and the invited person's node
+           holds the invitation"
+    # The card the journey walks (the engine's member; `path:` is what is planned). CSD-103 has no context.
+    from: {CSD-103: [{}]}
+    ends: "done = invited"
+    path:
+      - reach: CommunityRoster               # Communities and affiliations, People, Community members
+      - card: CSD-103
+        to:
+          - through: add_open                # "Invite someone" on the group's section
+          - until: "picked = contact"        # the contact's row in the picker
+          - through: add_submit_invite       # opens the three-fact sheet
+          - until: "done = invited and invites = ok"       # confirmed, the invitation sent, the room's list read again
+    # Where the person's task ends on screen: the group's page saying the invitation was sent. A 0.6 group's page
+    # lists no invitation (the room keeps none), so the line is all the person sees of it. The run waits for it
+    # after the last step, so the clip ends on it.
+    ends_showing: {tag: txt_community_roster_invited, says: "the group's page says the invitation was sent"}
+    holds:
+      # CIRISServer v0.6.13 src/membership_invites.rs `inbox`: {invitee_key_id, invites: [{proposal_id, group_kind,
+      # group_id, group_name, is_pair_room, private, proposer_key_id, proposed_at, expires_at, ...}], contact_requests}.
+      - {read: "GET /v1/self/invites", host: peer, auth: owner, pick: "invites[group_id={community_id}].group_name",
+         is: "{community_name}", says: "the invited person's node lists the invitation, to that group, by its name"}
+      - {read: "GET /v1/self/invites", host: peer, auth: owner, pick: "invites[group_id={community_id}].is_pair_room",
+         is: false, says: "it is an invitation to a group, not a two-person chat"}
+    then:
+      # Not the person's task: the invited person says yes, and the room seats them. Over the API, as the peer's
+      # owner (src/membership_invites.rs `accept`: on 0.6 the proposal's id is the room's id), then the person's own
+      # node is read (src/communities.rs `read_community`: `member_count`, `members[]`).
+      - says: "the invited person accepts over the API, and the group's own node lists them as a member"
+        do: {call: "POST /v1/self/invites/{community_id}/accept", host: peer}
+        holds:
+          - {read: "GET /v1/communities/{community_id}", auth: owner, pick: member_count, is: 2,
+             says: "the group has two members on the inviter's node"}
+          - {read: "GET /v1/communities/{community_id}", auth: owner, pick: "members[person={peer_key_id}].role",
+             is: member, says: "the invited person is one of them, as a member"}
+    unreadable:
+      - "the invitation on the inviter's own node: a 0.6 room keeps no list of invitations it sent
+         (GET /v1/communities/{id}/invites answers an empty list always)"

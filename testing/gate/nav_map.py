@@ -307,6 +307,59 @@ def build(has_agent: bool = True) -> dict[str, list[str]]:
     return hops
 
 
+def opening(has_agent: bool = True) -> dict[str, str]:
+    """Where the signed-in app opens: `{screen, circle, tab}`, read from CIRISApp.kt.
+
+    `homeScreen(hasAgent)` names the screen and `defaultCircle` the circle the shell stands in before the person
+    has chosen one; the tab is the one the screen's card is placed in. A node client opens on Contacts in
+    Communities and affiliations, a client with an assistant on Interact in Just me. A journey's navigation is
+    counted from here (task_run.py), so a parser that finds neither construct is an error, never a default.
+    """
+    app_src = APP.read_text(encoding="utf-8")
+    tree_src = TREE.read_text(encoding="utf-8")
+    home = re.search(r"fun homeScreen\(hasAgent: Boolean\): Screen =\s*if \(hasAgent\) Screen\.(\w+) else Screen\.(\w+)",
+                     app_src)
+    if not home:
+        raise ValueError("fun homeScreen(hasAgent) not parsed from CIRISApp.kt — the parser is wrong, not the app")
+    circle = re.search(r"val defaultCircle = if \(hasAgentNow\) [\w.]*CohortScope\.(\w+)\s*else [\w.]*CohortScope\.(\w+)",
+                       app_src)
+    if not circle:
+        raise ValueError("val defaultCircle not parsed from CIRISApp.kt — the parser is wrong, not the app")
+    screen = home.group(1 if has_agent else 2)
+    scope = circle.group(1 if has_agent else 2)
+    if scope not in SCOPE_NAMES:
+        raise ValueError(f"defaultCircle names CohortScope.{scope}, which is none of {sorted(SCOPE_NAMES)}")
+    surface = _screen_routes(app_src).get(screen)
+    placed = next((p for p in _placements(tree_src) if p["surface"] == surface), None)
+    return {"screen": screen, "circle": SCOPE_NAMES[scope], "tab": placed["tab"] if placed else ""}
+
+
+def hops_from(place: dict, screen: str, has_agent: bool = True, compact: bool = False) -> list[str] | None:
+    """The tags a person presses to reach `screen` from `place` (`{screen, circle, tab}`), or None with no way.
+
+    [build] gives the chain from anywhere: circle, tab, row. From a place, the presses the shell already answers
+    are not taken: none when the app is on the screen, and no circle press when the shell stands in that circle
+    (`onTab` opens the tab in the circle the shell is in). The tab is pressed even when it is the one selected:
+    on a card, the tab's press shows the tab's own list, which is where the row is (measured on a 0.6.11 desktop).
+
+    `compact`: a phone's layout lists a tab's one card where the wide layout opens it (run_flows.navigate), so a
+    chain that ends on a tab gains that card's row.
+    """
+    if place.get("screen") == screen:
+        return []
+    chain = build(has_agent=has_agent).get(screen)
+    if chain is None:
+        return None
+    chain = list(chain)
+    if compact and chain and chain[-1].startswith("tab_"):
+        app_src = APP.read_text(encoding="utf-8")
+        surface = _screen_routes(app_src).get(screen)
+        chain.append(nav_tag(_surface_ids(NAV.read_text(encoding="utf-8"))[surface]))
+    if chain and chain[0] == circle_tag(str(place.get("circle") or "")):
+        return chain[1:]
+    return chain
+
+
 def build_surfaces(has_agent: bool = True) -> dict[str, list[str]]:
     """NavSurface -> its chain, for EVERY routed surface.
 

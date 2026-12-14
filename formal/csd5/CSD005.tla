@@ -121,6 +121,12 @@ Press_code_open ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_load ==
+    /\ st.sheet = "none"
+    /\ (st.r_contacts = "idle")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_scanner(Ask_invites(Ask_contacts(st)))}}
+
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -232,6 +238,7 @@ Next ==
     \/ Edit_add_key
     \/ Press_back
     \/ Press_code_open
+    \/ Press_load
     \/ Press_refresh
     \/ Press_list_poll
     \/ Press_list_retry

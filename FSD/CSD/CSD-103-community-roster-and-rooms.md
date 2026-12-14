@@ -209,7 +209,10 @@ difference is a `csd:code_gaps` entry below.
   The model keeps the control open while the sheet is up, lists the key and
   the pick under `shows:`, and closes it when the write is answered. Cancel on
   the sheet also leaves the control closed in the code; the model returns to
-  it open. The same screen's Withdraw and Approve are CSD-106's
+  it open. That difference is the code gap `add-control-closes-at-the-sheet`: a
+  run that drives the invitation does not ask the app for the picker or the key
+  field while the sheet is up, and names the gap
+  (`testing/gate/case_overlays/destinations/group_member_invited.yaml`). The same screen's Withdraw and Approve are CSD-106's
   (rows, sheets and writes), drawn by `InvitesScreens.kt`; this file draws
   their sheets (`community_invite_withdraw`, and `SeatApproveConfirm`), which
   CSD-106 holds: Withdraw is one step (CC cell `withdraw`, confirm false) and
@@ -220,8 +223,9 @@ difference is a `csd:code_gaps` entry below.
   per section, the names (a contact's alias or the short key), the invitation
   rows, the owner key read for Withdraw (`GET /v1/setup/owned-nodes`, CSD-106),
   `GET /v1/communities/{id}` (the re-read after an applied change when the room
-  is the one selected on Rules, CSD-102), and the notice `invitation_notice` the
-  roster draws with a `_roster` suffix, which the scan cannot read. A confirmed
+  is the one selected on Rules, CSD-102), and the roster notice's other two
+  wordings (a withdrawal and a seat, CSD-106's), which the code draws in the
+  same line as "Invitation sent." under `txt_community_roster_invited`. A confirmed
   invitation that meets a bare 404 sets the door to the direct add and re-reads
   nothing; the model reaches the same state by asking `invites` again. The
   contacts read keeps its last list on a failed re-read in the code; the model
@@ -233,11 +237,12 @@ difference is a `csd:code_gaps` entry below.
 `CommunityTags`. The gate reads the constants and the one-parameter builders
 (`community_roster_section_$id`, `btn_community_add_member_open_$id`,
 `btn_invitation_seat_reload_$communityId`) and the three two-parameter builders of the members (`row_community_member_${id}_$key`, `txt_community_roster_member_late.${id}_$key`, which is already the derived name, `btn_community_member_remove_${id}_$key`), and claims them with `was:`.
-The one tag it cannot read is the roster's notice:
-
-| derived (this model) | the Kotlin today |
-|---|---|
-| `txt_community_roster_invited` | `invitation_notice_roster` (`InviteTags.INBOX_NOTICE + "_roster"`, a `+` the scan cannot read) |
+The roster's notice was the one tag it could not read: `InviteTags.INBOX_NOTICE + "_roster"`
+(`invitation_notice_roster`), a `+` no scan follows, so no `was:` could claim it and a run that drove this card
+looked for the derived name, which the screen never drew. Since 2026-12-13 the Kotlin draws the derived name itself
+(`CommunityTags.ROSTER_NOTICE`, `txt_community_roster_invited`), and nothing here is renamed by a `was:`. The same
+Text also draws the notices for a withdrawal and a seat (CSD-106's lines), under that one tag, until they are
+modelled.
 
 The sheets of the room's other writes are drawn here and are not claimed here:
 `community_invite_withdraw` (`sheet_`, `_fact_1..3`, `_note`, `btn_…_confirm`,
@@ -476,6 +481,11 @@ observed on a running node.** The exact shapes are §3.2.
   code: 'the Add button calls CommunitiesViewModel.addMember at the press; only the invitation door has a sheet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'if \(legacy\) viewModel\.addMember\(room\.communityId, addKey\) else inviting'
+- id: add-control-closes-at-the-sheet
+  card: 'the add control (the picker and the key field) stays drawn under the invite sheet, and closes when the node has answered the invitation; Cancel on the sheet returns to it open'
+  code: 'the Invite press closes the add control and clears the field, and the sheet keeps its own copy of the key, so neither the picker nor the field is drawn while the sheet is up, and Cancel returns to the closed section'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'inviting = room to addKey\.trim\(\)\s+addFor = null; addKey = ""'
 - id: invite-no-answer-reads-rooms-only
   card: 'an invitation that got no answer re-reads the room''s invitations (the read that shows what it wrote), as well as the rooms'
   code: 'a write that got no answer, or a 5xx, re-reads the rooms and contacts (refresh) and not the room''s invitations, so a sent invitation does not appear until the row is next composed'
