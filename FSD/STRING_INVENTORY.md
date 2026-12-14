@@ -7,16 +7,16 @@ Stage 1 of [`TEXT_REFERENCES.md`](TEXT_REFERENCES.md). Every key is a row in
 searching source, so they are evidence, not proof: `unclaimed` means a key to read,
 not a key to delete.
 
-Agent usage recorded at CIRISAgent `f0a079953`. CI carries it forward.
+Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 
-**6395 keys in 29 languages.**
+**6396 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5286 |
+| client | 5287 |
 | server | 387 |
-| agent | 23 |
-| unclaimed | 699 |
+| agent | 28 |
+| unclaimed | 694 |
 
 ## Held in the app
 
@@ -99,7 +99,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `startup` | 6 |
 | `auth` | 5 |
 | `consent` | 5 |
-| `wa` | 5 |
 | `self` | 4 |
 | `system` | 3 |
 | `trust_root` | 3 |
