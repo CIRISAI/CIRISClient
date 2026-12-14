@@ -6,7 +6,7 @@
  },
  "card": "CSD-005",
  "surface": "contacts",
- "registry_draft": 5,
+ "registry_draft": 6,
  "distinct_states": 385356,
  "context": [
   "window"
@@ -232,7 +232,7 @@
   "accept": {
    "family": "membership:{stage}",
    "verb": "attest",
-   "scope": "family",
+   "scope": "community",
    "confirm": true,
    "confirm_mode": "sheet",
    "sends": [],
@@ -277,7 +277,7 @@
   "decline": {
    "family": "membership:{stage}",
    "verb": "attest",
-   "scope": "family",
+   "scope": "community",
    "confirm": false,
    "confirm_mode": "none",
    "sends": [],

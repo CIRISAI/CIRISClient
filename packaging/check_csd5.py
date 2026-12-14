@@ -111,6 +111,9 @@ WRITE_KEYS = frozenset({"answers", "sends", "adds", "previewed_by", "row", "conf
 #: A write's `confirm:` is a bool (a sheet confirms, or nothing does) or one of these: confirmed by a STEP the person
 #: takes (the Action that issues it is the signing act) or by an answer HELD from an earlier step and signed later.
 CONFIRM_MODES = ("step", "held")
+#: The scope of the item of the ItemRow a write is drawn on (registry draft 6, L6): `entered_at: item`, and `row.scope`
+#: may be `item` too. A checker reads `item` as equal to `item` alone.
+ITEM = "item"
 UNANSWERED = ("unanswered", "none", "unset", "blank")
 HTTP_VERBS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 _ROUTE_KEYS: set[str] | None = None
@@ -395,8 +398,8 @@ def cc_confirm(family: str, verb: str, places: list[tuple[str, str | None]] | No
             widen = {sc != "self" and (su is None or sc != su) for sc, su in places}
             if len(widen) != 1:
                 return None, (f"`{family}` {verb} is confirmed only when it widens, and this write can be "
-                              "placed where it widens and where it does not: a `confirm: {value, when}` "
-                              "card, which the gate does not hold yet")
+                              "placed where it widens and where it does not: one boolean `confirm:` cannot "
+                              "say both, so the card declares two writes (L6, registry draft 6)")
             answers |= widen
         else:
             # by_scope_change: a card cannot yet say the scope of the row it replaces. Until it can,
@@ -1381,6 +1384,8 @@ class Model:
         self.issued_by: dict[str, list[dict]] = {}
         #: write -> the one circle it says it is entered on, on a card that reads the circle it is opened in
         self.entered: dict[str, str] = {}
+        #: write -> the `per:` of the row it is entered on, for a write that says `entered_at: item` (registry draft 6)
+        self.row_entry: dict[str, str] = {}
         #: write in flight -> the branches its outcome takes; -> its Stop; -> whatever else lets go of it
         self.branches: dict[str, dict] = {}
         self.stops: dict[str, dict] = {}
@@ -1421,9 +1426,13 @@ class Model:
             circles = self.reg["context"]["circle"]
 
             def scope_values(sc, what):
-                """The circles a scope can be: one circle, the circle the card is opened in, or a local the person picks."""
+                """The circles a scope can be: one circle, the circle the card is opened in, a local the person picks,
+                or `item`, the scope of the item of the ItemRow the write is drawn on (registry draft 6), which a
+                checker reads as equal to `item` alone."""
                 if sc == "circle" and "circle" in self.context:
                     return list(circles)
+                if sc == ITEM:
+                    return [ITEM]
                 if sc in self.locals:
                     body = self.locals[sc]
                     vals = [str(v) for v in body.get("values") or []]
@@ -1450,13 +1459,28 @@ class Model:
                     scopes = scope_values(sc, "scope")
                     if sc in self.locals and sc not in (w.get("sends") or []):
                         raise CardError(f"L6 {card}: write `{name}` takes its scope from `{sc}` and does not send it")
+                    if sc == ITEM and w.get("entered_at") != ITEM:
+                        raise CardError(f"L6 {card}: write `{name}` places its row at `item` and is not "
+                                        "`entered_at: item`; only a write drawn on a row may place its row there")
                     if "entered_at" in w:
                         su = w["entered_at"]
+                        if su in self.locals:
+                            # pick_as_entry (registry draft 6): a pick chooses `row.scope`, never `entered_at`.
+                            raise CardError(f"L6 {card}: write `{name}` takes the surface it is entered on from `{su}`, "
+                                            "a value the person picks (pick_as_entry). A pick chooses the scope a row "
+                                            "is placed at and never where a write is entered: `entered_at` is one "
+                                            "circle, the context `circle`, or `item`")
                         surfaces = scope_values(su, "surface (`entered_at:`)")
+                        if su == ITEM:
+                            self._row_entry(name, w)
                         # A scope that follows the surface is the surface's, whatever circle that is.
                         places = ([(v, v) for v in scopes] if su == sc and len(scopes) > 1
                                   else [(a, b) for a in scopes for b in surfaces])
-                        if len(surfaces) == 1 and "circle" in self.context:
+                        if sc in self.locals:
+                            # group_ignored (registry draft 6): a pick chooses a scope with its group, so a pick of
+                            # the surface's own circle may be another group of it, which widens. Only `self` is one place.
+                            places += [(a, f"another group of {b}") for a, b in places if a == b and a != "self"]
+                        if len(surfaces) == 1 and "circle" in self.context and su != ITEM:
                             self.entered[name] = surfaces[0]
                     else:
                         places = [(v, None) for v in scopes]
@@ -1501,6 +1525,32 @@ class Model:
                 if extra:
                     self.problems.append(
                         f"L7 {card}: write `{name}` sends {extra}, which its preview `{prev}` does not cover")
+
+    def _row_entry(self, name: str, w: dict) -> None:
+        """`entered_at: item` (L6, registry draft 6): a write is entered at the scope of an ItemRow's item only where
+        every act that issues it declares one `per:`, an ItemRow and a ScopePill with that `per:` are present wherever
+        such an act is (the explorer holds that), and it sends nothing chosen or entered off the row. What the pill
+        draws, and that nothing off the row rides along, stay the card's claim (CSD.md §11, item 8)."""
+        card = self.card
+        carried = list(w.get("sends") or []) + list(w.get("adds") or [])
+        if carried:
+            self.problems.append(
+                f"L6 {card}: write `{name}` says `entered_at: item` and sends {carried} (carried_as_row_entry). A local "
+                "belongs to the card and not to a row, so a write entered at its row's scope sends nothing; a value "
+                "typed or chosen off the row makes it a write entered on the card's own surface")
+        pers = {str(i.get("per")) if i.get("per") else None for i in self.issued_by.get(name, [])}
+        if None in pers or len(pers) != 1:
+            self.problems.append(
+                f"L6 {card}: write `{name}` says `entered_at: item` and the acts that issue it do not all declare one "
+                f"`per:` (row_entry_undrawn; they declare {sorted(str(p) for p in pers)})")
+            return
+        per = pers.pop()
+        for prim in ("ItemRow", "ScopePill"):
+            if not any(i["primitive"] == prim and str(i.get("per")) == per for i in self.instances):
+                self.problems.append(
+                    f"L6 {card}: write `{name}` says `entered_at: item` and no {prim} declares `per: {per}` "
+                    "(row_entry_undrawn). A row that does not draw its scope is no surface at that scope")
+        self.row_entry[name] = per
 
     def collapsed_reads(self) -> set[str]:
         """Reads whose status nothing observes: they carry no values, are taken over no input (L11), have no `where`,
@@ -2495,6 +2545,19 @@ class Explorer:
                 if w in m.entered and s[ix["circle"]] != m.entered[w]:
                     self.flag(f"L6 {card}: `{w}` says it is entered on `{m.entered[w]}` and can be sent from "
                               f"{by['primitive']} {by['id']} while the card is opened in `{s[ix['circle']]}`", s)
+        for w, per in m.row_entry.items():
+            # L6, registry draft 6: wherever an act that issues a write entered at its row's scope is, that row and
+            # the ScopePill that draws its scope are present too (row_entry_undrawn).
+            for by in m.issued_by.get(w, []):
+                here = (s[self.sheet_i] == by["id"] if by["primitive"] == "ConfirmSheet"
+                        else m.fn(by["_present"])(s))
+                if not here:
+                    continue
+                for prim in ("ItemRow", "ScopePill"):
+                    if not any(i["primitive"] == prim and str(i.get("per")) == per and m.fn(i["_present"])(s)
+                               for i in m.instances):
+                        self.flag(f"L6 {card}: `{w}` is `entered_at: item` and {by['primitive']} {by['id']} is "
+                                  f"present while no {prim} with `per: {per}` is (row_entry_undrawn)", s)
         for w in m.flights:
             pending = s[ix[w]] == "pending"
             stop = m.stops.get(w)
@@ -5726,6 +5789,105 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
+    # Registry draft 6 (CIRISConstitution#278, ruled 2026-12-13): where a write is entered. A list of items of
+    # several circles, opened in no one circle: it reads no `circle`, a write entered on it says `entered_at: self`,
+    # and a write drawn on a row whose ScopePill draws its item's scope is `entered_at: item`. Written here, tied to
+    # no Kotlin. `formal/screen` property 9 names six breaks (CC csd/CSD.md 6.2); five are planted below.
+    # `opened_as_entry` is not: whether a write is a share or a forward is the card's claim (CSD.md §11, item 8).
+    listing = {
+        "inputs": {
+            "local": {"body": {"type": "text"},
+                      "dest": {"type": "enum", "values": ["self", "community"]}},
+            "writes": {
+                "note": {"sends": ["body"], "confirm": False, "entered_at": "self",
+                         "row": {"family": "chat:*", "verb": "attest", "scope": "self"}},
+                "share": {"sends": ["body"], "confirm": True, "entered_at": "self",
+                          "row": {"family": "chat:*", "verb": "attest", "scope": "community"}},
+                "react": {"sends": [], "confirm": False, "entered_at": "item",
+                          "row": {"family": "chat:*", "verb": "attest", "scope": "item"}},
+            }},
+        "view": {"flow": "selftest", "instances": [
+            {"id": "body", "primitive": "Field", "var": "body"},
+            {"id": "item", "primitive": "ItemRow", "per": "item"},
+            {"id": "item_scope", "primitive": "ScopePill", "per": "item"},
+            {"id": "share_sheet", "primitive": "ConfirmSheet", "confirm": [{"issue": "share"}]},
+        ]},
+        "acts": {"acts": [
+            {"id": "note", "effect": [{"issue": "note", "on_ok": [{"set": {"body": "blank"}}]}]},
+            {"id": "share", "effect": [{"open": "share_sheet"}]},
+            {"id": "react", "per": "item", "effect": [{"issue": "react"}]},
+        ]}}
+
+    def picker(b, var="dest"):
+        b["view"]["instances"].append({"id": f"pick_{var}", "primitive": "Choice", "var": var})
+
+    def row_without_pill(b):
+        b["view"]["instances"] = [i for i in b["view"]["instances"] if i["primitive"] != "ScopePill"]
+
+    def row_act_without_per(b):
+        inst(b, "react").pop("per")
+
+    def pill_not_where_the_act_is(b):
+        inst(b, "item_scope")["present"] = "body = blank"
+
+    def row_write_carries_typed(b):
+        b["inputs"]["writes"]["react"]["sends"] = ["body"]
+
+    def row_write_placed_by_a_pick(b):
+        picker(b)
+        b["inputs"]["writes"]["react"].update({"sends": ["dest"]})
+        b["inputs"]["writes"]["react"]["row"]["scope"] = "dest"
+
+    def pick_is_the_entry(b):
+        picker(b)
+        w = b["inputs"]["writes"]["share"]
+        w["entered_at"], w["sends"] = "dest", ["body", "dest"]
+
+    def same_circle_another_group(b):
+        # Picked into the community it is entered on, read by its circle alone: one step, so another group of
+        # that community would take one step too.
+        picker(b)
+        b["inputs"]["writes"]["place"] = {"sends": ["dest"], "confirm": False, "entered_at": "community",
+                                          "row": {"family": "chat:*", "verb": "attest", "scope": "dest"}}
+        b["acts"]["acts"].append({"id": "place", "effect": [{"issue": "place"}]})
+
+    def note_to_self_confirmed(b):
+        b["inputs"]["writes"]["note"]["confirm"] = True
+        inst(b, "note")["effect"] = [{"open": "note_sheet"}]
+        b["view"]["instances"].append({"id": "note_sheet", "primitive": "ConfirmSheet",
+                                       "confirm": [{"issue": "note", "on_ok": [{"set": {"body": "blank"}}]}]})
+
+    def item_read_as_a_circle(b):
+        b["inputs"]["writes"]["react"]["row"]["scope"] = "community"
+
+    def item_row_off_a_row(b):
+        b["inputs"]["writes"]["react"]["entered_at"] = "self"
+
+    draft6 = [
+        ("L6", "an act on a row whose ScopePill is not declared is read as entered at the row's scope (row_entry_undrawn)", row_without_pill),
+        ("L6", "an act that declares no `per:` is read as entered at a row's scope (row_entry_undrawn)", row_act_without_per),
+        ("L6", "an act on a row can be pressed while the row's ScopePill is not drawn (row_entry_undrawn)", pill_not_where_the_act_is),
+        ("L6", "a write that sends a value typed off its row is read as entered at the row's scope (carried_as_row_entry)", row_write_carries_typed),
+        ("L6", "a write a pick places is read as entered at the row's scope (carried_as_row_entry)", row_write_placed_by_a_pick),
+        ("L6", "a write is read as entered at the scope a pick chose (pick_as_entry)", pick_is_the_entry),
+        ("L6", "a pick of the surface's own circle is read by its circle alone, so another group of it takes one step (group_ignored)", same_circle_another_group),
+        ("L6", "a note to self from a list opened in no one circle is put behind a confirm (list_as_undeclared)", note_to_self_confirmed),
+        ("L6", "a row placed in a community from a row is sent in one step: `item` equals `item` alone", item_read_as_a_circle),
+        ("L6", "a row placed at `item` by a write not entered at `item`", item_row_off_a_row),
+    ]
+    got_list = run(lambda b: None, base=listing)
+    bad += 2 if got_list else 0
+    accepted += 2
+    print(f"[{'REFUSED' if got_list else 'accepted'}] L6: on a list opened in no one circle, a note to self and an act "
+          "on a row whose ScopePill draws its scope, each in one step, and a share into a room behind its sheet")
+    for line in got_list:
+        print(f"        {line.splitlines()[0]}")
+    for law, what, mutate in draft6:
+        got = [] if got_list else [p for p in run(mutate, None, law, base=listing) if p.startswith(law)]
+        bad += 0 if got else 1
+        print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
+        if got:
+            print(f"        {got[0].splitlines()[0]}")
     # The three checks that compare against something on disk, each run on a tampered copy.
     probs, m, ex, n = check_card(path, reg)
     extra = []
@@ -6900,8 +7062,8 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
-    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + helper_refused + exp_bad
-    total = len(planted) + len(draft4) + len(extra)
+    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (2 if got_list else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + helper_refused + exp_bad
+    total = len(planted) + len(draft4) + len(draft6) + len(extra)
     red = total - (bad - refused)
     print(f"export self-test: {len(exp_res) - exp_bad}/{len(exp_res)} cases held")
     print(f"self-test: {red}/{total} planted defects went red; "
