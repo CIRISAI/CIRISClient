@@ -140,6 +140,21 @@ object AppVisibility {
      */
     suspend fun awaitAwake() = awaitMaySend()
 
+    /**
+     * Is the app in front of the person with no call and no ring? What a screen
+     * that only SHOWS what happened asks before it refreshes itself (System
+     * Logs, CIRISClient#477): the grace and the holds keep the gate open for
+     * work that must go on unseen, and a list nobody is looking at, or one
+     * re-read while a call is using the device, is not that work.
+     */
+    fun isQuietForeground(): Boolean = _state.value.visible && holds.value.isEmpty()
+
+    /** Returns at once while [isQuietForeground]; otherwise suspends, using nothing, until it is. */
+    suspend fun awaitQuietForeground() {
+        if (isQuietForeground()) return
+        combine(_state, holds) { s, h -> s.visible && h.isEmpty() }.first { it }
+    }
+
     /** Back to a visible app with nothing held, on [clock], gated or not. */
     internal fun resetForTests(
         clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },

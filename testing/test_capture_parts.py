@@ -244,6 +244,39 @@ def test_android_segments_past_the_three_minute_limit_are_joined_with_ffmpeg(tmp
     assert not list(tmp_path.glob("app.part*.mp4"))
 
 
+def test_android_segments_are_joined_when_the_clip_s_path_is_relative_as_the_engine_gives_it(tmp_path, monkeypatch):
+    """The engine names the clip relative to the leg's working directory (`capture/clips/b.mp4`). The join used to
+    hand ffmpeg that relative list while also running it in the clip's own directory, so ffmpeg looked for
+    capture/clips/capture/clips/b.concat.txt and the recorder declined (run 49221559712: the first Android clip
+    longer than one segment). The fake ffmpeg here opens its input and writes its output the way a process does:
+    against the working directory it was started in."""
+    monkeypatch.chdir(tmp_path)
+    calls, procs = [], []
+
+    def sh(cmd, **kw):
+        if cmd[0] != "ffmpeg":
+            return _adb_sh(calls)(cmd, **kw)
+        calls.append(cmd)
+        cwd = Path(kw.get("cwd") or Path.cwd())
+        lst, out = cwd / cmd[cmd.index("-i") + 1], cwd / cmd[-1]
+        if not lst.is_file() or not out.parent.is_dir():
+            return done(cmd, 254, stderr=f"Error opening input file {cmd[cmd.index('-i') + 1]}.")
+        names = [ln.split("'")[1] for ln in lst.read_text(encoding="utf-8").splitlines()]
+        out.write_bytes(b"".join((lst.parent / n).read_bytes() for n in names))   # entries: beside the list
+        return done(cmd, stderr="")
+
+    r = cp.AndroidRecorder(Path("capture/clips/b.mp4"), adb=["adb"], sh=sh,
+                           popen=lambda cmd, **kw: procs.append(FakeAdbProc(cmd, len(procs) < 1)) or procs[-1],
+                           which=lambda _: "ffmpeg")
+    time.sleep(1.3)
+    monkeypatch.setattr(cp.time, "sleep", lambda s: None)
+    assert r.stop() is True, r.notes
+    clip = tmp_path / "capture" / "clips" / "b.mp4"
+    assert clip.read_bytes().startswith(b"seg:/sdcard/ciris-harness-clip-001.mp4seg:/sdcard/ciris-harness-clip-002")
+    assert sorted(p.name for p in clip.parent.iterdir()) == ["b.mp4"], "the parts and the list are gone"
+    assert not (tmp_path / "capture" / "clips" / "capture").exists()
+
+
 def test_android_several_segments_without_ffmpeg_decline(tmp_path, monkeypatch):
     calls, procs = [], []
     r = cp.AndroidRecorder(tmp_path / "app.mp4", adb=["adb"], sh=_adb_sh(calls),

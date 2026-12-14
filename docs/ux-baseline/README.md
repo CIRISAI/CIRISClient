@@ -11,13 +11,16 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 | Task | Run spec | Page | Recorded |
 |---|---|---|---|
 | Finish setup | `testing/gate/harness_runs/capture_all.yaml` | [first_run.md](first_run.md) | five platforms |
-| Add a second device | not yet | not yet | no |
+| Add a second device | `testing/gate/harness_runs/ux_before_add_device.yaml` | [add_device.md](add_device.md) | a Linux desktop and an Android phone, on two runners |
 | Find a chat with a person | `testing/gate/harness_runs/ux_before_chat.yaml` | [chat_with_person.md](chat_with_person.md) | Linux, Android |
 | Add someone to a group | `testing/gate/harness_runs/ux_before_group.yaml` | [group_member_invited.md](group_member_invited.md) | Linux, Android |
 
 The last two tasks start on a device that already has a CIRIS ID. Their run specs take the app through the first
 run, then run the task as its own plan (`python3 -m testing.gate.task_run plan <name>` prints it), so each run
 leaves two clips per platform: the first run's, and the task's under `task/`.
+
+The chat and group tasks were recorded on the app without the agent, which opens on People. The app with the agent
+opens elsewhere, so its navigation is longer; that recording is not made yet.
 
 ## How to read the numbers
 

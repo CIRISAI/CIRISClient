@@ -69,15 +69,21 @@ class LogsDownloadTest {
         assertEquals(LogsDownloadState.NotWritten("l.zip"), vm.download.value)
     }
 
-    @Test fun an_agent_before_2_17_is_too_old_not_a_failure_and_nothing_is_saved() {
+    // CIRISClient#477: Download always ends with a file where one can be written. An agent that is
+    // too old, or asked by someone who is not the owner, still leaves this device's own logs.
+    @Test fun an_agent_before_2_17_is_too_old_not_a_failure_and_this_devices_logs_are_saved() {
         val vm = vm(Agent(LogsDownload.AgentTooOld)); vm.downloadLogs()
-        assertEquals(LogsDownloadState.AgentTooOld, vm.download.value)
-        assertTrue(saved.isEmpty())
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null, LocalCause.AGENT_TOO_OLD), vm.download.value)
+        assertEquals(listOf("local.txt"), saved.map { it.first })
+        val none = vm(Agent(LogsDownload.AgentTooOld), writes = false); none.downloadLogs()
+        assertEquals(LogsDownloadState.AgentTooOld, none.download.value)
     }
 
     @Test fun not_the_owner_and_other_failures_are_said() {
         val a = vm(Agent(LogsDownload.NotOwner("Insufficient permissions."))); a.downloadLogs()
-        assertEquals(LogsDownloadState.NotOwner, a.download.value)
+        assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null, LocalCause.NOT_OWNER), a.download.value)
+        val c = vm(Agent(LogsDownload.NotOwner(null)), writes = false); c.downloadLogs()
+        assertEquals(LogsDownloadState.NotOwner, c.download.value)
         // Nothing can be written, so the failure is all there is to say.
         val b = vm(Agent(LogsDownload.Failed(500, null)), writes = false); b.downloadLogs()
         assertEquals(LogsDownloadState.Failed("HTTP 500"), b.download.value)
@@ -122,27 +128,17 @@ class LogsDownloadTest {
         assertTrue(reads.asked.isEmpty())
     }
 
-    // The Node source asked the agent's route for the node's logs, so a silent agent hid a running node's logs.
-    @Test fun the_node_source_reads_the_nodes_own_route_on_edition_2_only() {
-        val e2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
-        val e1 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
-        val unknown = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
-        val node = ai.ciris.mobile.shared.ui.screens.LogsSource.NODE
-        val agent = ai.ciris.mobile.shared.ui.screens.LogsSource.AGENT
-        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.NODE_OWN, ai.ciris.mobile.shared.api.logsRouteFor(node, e2))
-        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(node, e1))
-        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(node, unknown))
-        assertEquals(ai.ciris.mobile.shared.api.LogsRoute.BRAIN, ai.ciris.mobile.shared.api.logsRouteFor(agent, e2))
-
+    // The Node source asked the agent's route for the node's logs, so a silent agent hid a running
+    // node's logs (#374). There is no source to choose now (#477): the device's own route is always
+    // asked, and a silent agent hides nothing of it.
+    @Test fun a_silent_agent_does_not_hide_the_devices_own_lines() {
         val reads = Reads(nodeLines = listOf("node is fine"))
-        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = e2)
-        vm.setSource(node)
-        assertEquals(listOf("node"), reads.asked)
-        assertEquals(listOf("node is fine"), vm.state.value.logs.map { it.message })
-        assertNull(vm.state.value.error)
-        vm.setSource(agent)
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
+        vm.refresh()
         assertEquals(listOf("node", "brain"), reads.asked)
-        assertTrue(vm.state.value.error?.contains("502") == true)
+        assertEquals(listOf("node is fine"), vm.state.value.logs.map { it.message })
+        assertEquals(setOf(ai.ciris.mobile.shared.api.LogOrigin.AGENT), vm.state.value.unread)
+        assertNull(vm.state.value.error)
     }
 
     @Test fun the_nodes_gateway_502_is_told_from_one_with_words() {

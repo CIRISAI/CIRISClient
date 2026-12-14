@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **34 cards, 207 gaps** today.
+ahead of, or behind, its code: **35 cards, 208 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -38,7 +38,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | — | — | — | — | none yet |
 | [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 385,356 | 31 | 17 | **7** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | — | — | — | — | `testing/flows/csd-006-receipt.yaml` |
-| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 514,813 | 18 | 4 | **3** | `testing/flows/drafts/csd-007-files.yaml` |
+| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 743,613 | 18 | 4 | **4** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
 | [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 150,528 | 13 | 0 | **6** | none yet |
 | [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the agent's own state, under This node) | `building` | — | — | — | — | — | none yet |
@@ -56,7 +56,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | — | — | — | — | — | none yet |
 | [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | — | — | — | — | — | none yet |
 | [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | — | — | — | — | — | none yet |
-| [CSD-029](CSD-029-logs.md) | Logs (what happened, from the node or from the brain) | `building` | — | — | — | — | — | none yet |
+| [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
 | [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | — | — | — | — | — | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-032-network-identity.yaml` |
@@ -98,7 +98,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
 | [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
-| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 17 | 7 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
+| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 9,220 | 17 | 7 | **12** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | — | — | — | — | — | `testing/flows/csd-092-share-contact-code.yaml` |
 | [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 26,392 | 25 | 10 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 38 | 38 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |
@@ -106,7 +106,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-100-household.yaml` |
 | [CSD-101](CSD-101-household-members.md) | Household members (the roster, on Family › People) | `testable` | — | — | — | — | — | `testing/flows/csd-101-household-members.yaml` |
 | [CSD-102](CSD-102-communities.md) | Communities and affiliations: the community itself (Rules) | `building` | yes | 2,002,367 | 41 | 0 | **6** | `testing/flows/drafts/csd-102-communities.yaml` |
-| [CSD-103](CSD-103-community-roster-and-rooms.md) | Communities and affiliations: who is in it (People) and the rooms (Chats) | `building` | yes | 33,529 | 20 | 3 | **7** | `testing/flows/drafts/csd-103-community-roster.yaml` |
+| [CSD-103](CSD-103-community-roster-and-rooms.md) | Communities and affiliations: who is in it (People) and the rooms (Chats) | `building` | yes | 33,529 | 20 | 3 | **6** | `testing/flows/drafts/csd-103-community-roster.yaml` |
 | [CSD-104](CSD-104-key-verification.md) | Verify someone's key (the peer detail's short-code ceremony) | `building` | yes | 10,370 | 22 | 0 | **11** | `testing/flows/drafts/csd-104-key-verification.yaml` |
 | [CSD-105](CSD-105-trust-root.md) | This node's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | — | — | — | — | **3** | `testing/flows/drafts/csd-105-trust-root.yaml` |
 | [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,178 | 30 | 0 | **9** | `testing/flows/drafts/csd-106-membership-invites.yaml` |

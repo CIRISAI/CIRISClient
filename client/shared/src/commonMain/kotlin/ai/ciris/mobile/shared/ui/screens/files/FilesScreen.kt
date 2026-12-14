@@ -674,9 +674,11 @@ private fun DigestLine(check: DigestCheck) {
 
 /**
  * One file, opened. What shows is [RenderTier]'s decision over the bytes
- * (CC 5.3.2.6) under the [policy] in force; a copy may be saved unless it is
- * disguised or runs code. The type declared to anything downstream — the
- * header, the saver — is the SNIFFED one, never the row's label.
+ * (CC 5.3.2.12) under the [policy] in force; a copy may be saved unless it is
+ * disguised or runs code, and a picture that came with data after its end
+ * marker that is no camera's own is saved as the picture alone
+ * (CIRISClient#474). The type declared to anything downstream — the header,
+ * the saver — is the SNIFFED one, never the row's label.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -777,27 +779,37 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                             style = CirisTheme.type.label, color = t.dim, modifier = Modifier.testable(FilesTags.POLICY_BUILTIN),
                         )
                     }
-                    // CC 5.3.2.6: the render tier comes from the sniffed bytes, never from the label,
+                    // CC 5.3.2.12: the render tier comes from the sniffed bytes, never from the label,
                     // under the node's own table narrowed by the recommended set.
-                    val decision = remember(open, policy) { RenderTier.decide(declared, open.bytes, policy.policy) }
-                    val saveAllowed = remember(open, policy) { RenderTier.saveAllowed(decision, name, open.bytes) }
+                    val inspection = remember(open, policy) { RenderTier.inspect(declared, name, open.bytes, policy.policy) }
+                    val decision = inspection.decision
+                    val save = inspection.save
                     // The act first, then the preview: a long preview never hides what can be done with the file.
-                    if (saveAllowed) {
-                        CirisButton(
-                            label = localizedString("mobile.files_save_copy"),
-                            tag = FilesTags.SAVE_COPY,
-                            onClick = {
-                                val path = saveFileCopy(name, sniffed, open.bytes)
-                                savedTo = path
-                                saveFailed = path == null
-                            },
-                        )
-                    } else {
-                        Text(
+                    when (save) {
+                        RenderTier.Save.AsReceived, is RenderTier.Save.PictureOnly -> {
+                            CirisButton(
+                                label = localizedString("mobile.files_save_copy"),
+                                tag = FilesTags.SAVE_COPY,
+                                onClick = {
+                                    val path = RenderTier.bytesToSave(save, open.bytes)?.let { saveFileCopy(name, sniffed, it) }
+                                    savedTo = path
+                                    saveFailed = path == null
+                                },
+                            )
+                            // Data after the picture's end marker that is no camera's own: the copy is the picture alone, and says so.
+                            if (save is RenderTier.Save.PictureOnly) {
+                                val line = localizedString("mobile.files_save_picture_only")
+                                Text(line, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable("txt_files_picture_only", line))
+                            }
+                        }
+                        // Said only where the check found it: the sniffed kind, or the name the copy would have, runs code.
+                        RenderTier.Save.RunsCode -> Text(
                             localizedString("mobile.files_save_blocked"),
                             style = CirisTheme.type.body, color = t.dim,
                             modifier = Modifier.testable("file_save_blocked"),
                         )
+                        // A mismatch or a polyglot: the line below says what was found, and that it isn't shown or saved.
+                        RenderTier.Save.Disguised -> Unit
                     }
                     savedTo?.let {
                         Text(localizedString("mobile.files_saved_to", "path", it), style = CirisTheme.type.body, color = t.dim,

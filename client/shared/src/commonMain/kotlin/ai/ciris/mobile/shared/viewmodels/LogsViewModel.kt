@@ -1,14 +1,20 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.api.LogOrigin
+import ai.ciris.mobile.shared.api.LogsPageReader
+import ai.ciris.mobile.shared.api.OriginLine
 import ai.ciris.mobile.shared.api.SystemLogApiData
+import ai.ciris.mobile.shared.api.logsAsks
+import ai.ciris.mobile.shared.api.mergeLogLines
+import ai.ciris.mobile.shared.platform.AppVisibility
+import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.LogEntryData
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
-import ai.ciris.mobile.shared.ui.screens.LogsSource
 import ai.ciris.mobile.shared.ui.screens.LogsScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,17 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/**
- * ViewModel for the Logs screen.
- *
- * Features:
- * - Fetches system logs from /v1/telemetry/logs
- * - Auto-refresh with configurable interval
- * - Filtering by log level and service
- * - Search within logs
- * - Auto-scroll to latest logs
- */
 /** What the last log download did, said once on System Logs (CIRISClient#249). */
 sealed interface LogsDownloadState {
     data object Idle : LogsDownloadState
@@ -35,38 +33,82 @@ sealed interface LogsDownloadState {
     /** Written: where, in words the person can act on, and how many logs it holds. */
     data class Saved(val where: String, val fileCount: Int?) : LogsDownloadState
     /**
-     * The agent's zip did not come, and this device's own logs were written instead (CIRISClient#374).
-     * [why] is the agent's refusal; null when the node answered that the agent behind it is not answering.
+     * The agent's zip did not come, or there is no agent, and this device's own logs were written
+     * (CIRISClient#374, #477). [why] is the agent's refusal, drawn only for [LocalCause.AGENT_REFUSED].
      */
-    data class SavedLocal(val where: String, val why: String?) : LogsDownloadState
-    /** The agent sent the zip but nothing could be written on this device. */
+    data class SavedLocal(
+        val where: String,
+        val why: String?,
+        val cause: LocalCause = if (why == null) LocalCause.AGENT_SILENT else LocalCause.AGENT_REFUSED,
+    ) : LogsDownloadState
+    /** Something to save and nowhere to write it on this device. */
     data class NotWritten(val fileName: String) : LogsDownloadState
+    /** An agent before 2.17.0, and this device's own logs could not be written either. */
     data object AgentTooOld : LogsDownloadState
+    /** Not the owner, and this device's own logs could not be written either. */
     data object NotOwner : LogsDownloadState
     data class Failed(val why: String) : LogsDownloadState
 }
 
+/** Why the file that was saved holds this device's own logs and not the agent's zip. */
+enum class LocalCause {
+    /** There is no agent on this install: this device's logs are all the logs there are. */
+    NO_AGENT,
+    /** The node answered that the agent behind it is not answering. */
+    AGENT_SILENT,
+    /** The agent refused or failed, in its own words. */
+    AGENT_REFUSED,
+    /** An agent before 2.17.0 has no log download. */
+    AGENT_TOO_OLD,
+    /** The agent gives its files to the owner only. */
+    NOT_OWNER,
+}
+
+/** True when a file was written: Share and Show in folder are offered for it. */
+val LogsDownloadState.savedWhere: String?
+    get() = when (this) {
+        is LogsDownloadState.Saved -> where
+        is LogsDownloadState.SavedLocal -> where
+        else -> null
+    }
+
+/**
+ * System Logs (CSD-029, CIRISClient#477): **one stream**, and a Download that always writes a file.
+ *
+ * - The list is every origin's lines in one, ordered by time, each carrying where it came from
+ *   ([logsAsks], [mergeLogLines]). When the agent does not answer, this device's lines still show
+ *   and the screen says whose are missing. The filter narrows: level (a minimum, INFO by default),
+ *   where a line came from, service, search.
+ * - Download asks the agent for its zip (agent and node log files) where there is an agent, and
+ *   writes this device's own bundle whenever that zip does not come and where there is no agent.
+ *
+ * **What the list costs, and its bound.** One refresh is one request per origin in the usual case
+ * and one per level per origin when lines below the level crowd the page ([LogsPageReader]): at
+ * the default, at most 3 to the node and 4 to the agent. Each asks for [LogsFilter.limit] lines
+ * (50, 100 or 200) and the list never holds more than that. It refreshes itself every
+ * [POLL_INTERVAL_MS] only while the screen is drawn, the app is in front and no call or ring is
+ * live ([AppVisibility.isQuietForeground]); one refresh at a time, never overlapping.
+ */
 class LogsViewModel(
     private val apiClient: CIRISApiClient,
     private val downloadApi: ai.ciris.mobile.shared.api.LogsDownloadApi =
         ai.ciris.mobile.shared.api.ClientLogsDownload(apiClient),
-    /** Where the zip goes: [ai.ciris.mobile.shared.platform.saveFileCopy] (Downloads on Android). */
+    /** Where the file goes: [ai.ciris.mobile.shared.platform.saveFileCopy] (Downloads on Android). */
     private val save: (fileName: String, mediaType: String, bytes: ByteArray) -> String? =
         { n, t, b -> ai.ciris.mobile.shared.platform.saveFileCopy(n, t, b) },
     /** The share sheet: [ai.ciris.mobile.shared.platform.shareFile]; false where this app cannot share. */
     private val share: (fileName: String, mediaType: String, bytes: ByteArray) -> Boolean =
         { n, t, b -> ai.ciris.mobile.shared.platform.shareFile(n, t, b) },
-    /** Whether Share is offered at all (Android with the logs FileProvider). */
+    /** Whether Share is offered at all: Android with the logs FileProvider, and iOS. */
     val canShare: Boolean = ai.ciris.mobile.shared.platform.canShareFiles(),
     /**
-     * What this device can hand over by itself when the agent's zip fails
-     * (CIRISClient#374): file name and text, with [why] written into it. The
-     * debug bundle carries the app's own log buffer and, on Android, the
+     * What this device can hand over by itself (CIRISClient#374): file name and text, with [why]
+     * written into it. The debug bundle carries the app's own log buffer and, on Android, the
      * agent's log tails read straight from the app's files.
      */
     private val localBundle: (why: String) -> Pair<String, String> = { why ->
         ai.ciris.mobile.shared.ui.components.DebugBundle.fileName() to
-            ai.ciris.mobile.shared.ui.components.DebugBundle.render(mapOf("logs download failed" to why))
+            ai.ciris.mobile.shared.ui.components.DebugBundle.render(mapOf("logs download" to why))
     },
     /** The log reads ([ai.ciris.mobile.shared.api.LogsReadApi]); a fake in tests. */
     private val reads: ai.ciris.mobile.shared.api.LogsReadApi = ai.ciris.mobile.shared.api.ClientLogsRead(apiClient),
@@ -75,39 +117,41 @@ class LogsViewModel(
         { ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN },
     /** Secrets out of the node's lines before they are written to a file, as the debug bundle does. */
     private val redact: (String) -> String = { ai.ciris.mobile.shared.ui.components.DebugBundle.redactSecrets(it) },
+    /** Is there an agent on this install (the probed ClientMode)? Read when asked; unprobed is yes. */
+    private val hasAgent: () -> Boolean = { true },
+    /** Whether the saved file's folder can be opened: desktop. */
+    val canReveal: Boolean = ai.ciris.mobile.shared.platform.canRevealFiles(),
+    /** Open the folder holding the saved file: [ai.ciris.mobile.shared.platform.revealFile]. */
+    private val reveal: (path: String) -> Boolean = { ai.ciris.mobile.shared.platform.revealFile(it) },
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "LogsViewModel"
-        private const val DEFAULT_REFRESH_INTERVAL_MS = 5000L
-        /** How many of the node's own lines go into the fallback file. The node's cap is 5000. */
+        /** How often the list re-reads itself while it may ([AppVisibility.isQuietForeground]). */
+        const val POLL_INTERVAL_MS = 10_000L
+        /** How many of the node's own lines go into the device's file. The node's cap is 5000. */
         const val NODE_LINES_IN_BUNDLE = 2000
-        /** What the fallback file says when the node answered for an agent that did not. */
+        /** What the file says when the node answered for an agent that did not. */
         const val WHY_AGENT_NOT_ANSWERING =
             "HTTP 502 from the node: the agent behind it did not answer GET /v1/telemetry/logs/download"
+        /** What the file says on an install with no agent: nothing failed. */
+        const val WHY_NO_AGENT = "no agent on this install: this device's own logs"
+        const val WHY_AGENT_TOO_OLD = "HTTP 404: the agent has no GET /v1/telemetry/logs/download (before 2.17.0)"
+        const val WHY_NOT_OWNER = "HTTP 403: the agent gives its log files to the owner only"
     }
 
-    /** Which source the screen shows: the node's logs or the agent's. */
-    private var source: LogsSource = LogsSource.NODE
+    private val reader = LogsPageReader(reads)
 
-    /** The Logs screen's source selector. The read that follows asks the route [logsRouteFor] names. */
-    fun setSource(newSource: LogsSource) {
-        source = newSource
-        logInfo("setSource", "source=$newSource route=${ai.ciris.mobile.shared.api.logsRouteFor(newSource, edition())}")
-        fetchLogs()
-    }
-
-    /**
-     * The node's own log lines for the fallback file, on a 0.6 node, where they have a route that does
-     * not pass through the agent. Says so in the file when they could not be read; null on an earlier node.
-     */
-    private suspend fun nodeSection(): String? {
-        if (edition() != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) return null
-        val head = "== node logs (GET /v1/node/telemetry/logs) =="
+    /** The device's own lines for the file: the route [logsAsks] names for them, when there is one. */
+    private suspend fun deviceSection(): String? {
+        val ask = logsAsks(hasAgent(), edition()).firstOrNull { it.origin == LogOrigin.DEVICE } ?: return null
+        val nodeOwn = ask.route == ai.ciris.mobile.shared.api.LogsRoute.NODE_OWN
+        val head = "== node logs (GET ${if (nodeOwn) "/v1/node/telemetry/logs" else "/v1/telemetry/logs"}) =="
         return try {
-            val got = reads.nodeLogs(level = null, service = null, limit = NODE_LINES_IN_BUNDLE)
+            val got = if (nodeOwn) reads.nodeLogs(level = null, service = null, limit = NODE_LINES_IN_BUNDLE)
+            else reads.brainLogs(level = null, service = null, limit = NODE_LINES_IN_BUNDLE)
             head + "\n" + redact(got.logs.joinToString("\n") { "${it.timestamp} ${it.level} ${it.service}: ${it.message}" })
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             head + "\nnot read: " + ((e as? ai.ciris.mobile.shared.api.NodeRefusal)?.let { "HTTP ${it.statusCode} ${it.reasonId.orEmpty()}".trim() }
@@ -115,20 +159,23 @@ class LogsViewModel(
         }
     }
 
-    /** Write this device's own logs, with [why] at the top and the node's lines after, when the agent's zip did not come. */
-    private suspend fun saveLocal(why: String, shown: String?): LogsDownloadState {
+    /**
+     * Write this device's own logs, with [why] at the top and the node's lines after. Null when
+     * nothing could be written.
+     */
+    private suspend fun saveLocal(why: String, cause: LocalCause, shown: String? = null): LogsDownloadState.SavedLocal? {
         val (name, text) = localBundle(why)
-        val whole = nodeSection()?.let { text.trimEnd('\n') + "\n\n" + it + "\n" } ?: text
-        val where = save(name, "text/plain", whole.encodeToByteArray())
-        return if (where != null) LogsDownloadState.SavedLocal(where, shown) else LogsDownloadState.Failed(shown ?: why)
+        val whole = deviceSection()?.let { text.trimEnd('\n') + "\n\n" + it + "\n" } ?: text
+        val bytes = whole.encodeToByteArray()
+        val where = save(name, "text/plain", bytes) ?: return null
+        lastSaved = SavedFile(name, "text/plain", bytes, where)
+        return LogsDownloadState.SavedLocal(where, shown, cause)
     }
 
     private fun log(level: String, method: String, message: String) {
         val fullMessage = "[$method] $message"
         when (level) {
             "DEBUG" -> PlatformLogger.d(TAG, fullMessage)
-            "INFO" -> PlatformLogger.i(TAG, fullMessage)
-            "WARN" -> PlatformLogger.w(TAG, fullMessage)
             "ERROR" -> PlatformLogger.e(TAG, fullMessage)
             else -> PlatformLogger.i(TAG, fullMessage)
         }
@@ -136,264 +183,214 @@ class LogsViewModel(
 
     private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
-    @Suppress("unused")
-    private fun logWarn(method: String, message: String) = log("WARN", method, message)
     private fun logError(method: String, message: String) = log("ERROR", method, message)
 
-    // State
-    private val _state = MutableStateFlow(LogsScreenState())
+    private val _state = MutableStateFlow(LogsScreenState(refreshIntervalSeconds = (POLL_INTERVAL_MS / 1000).toInt()))
     val state: StateFlow<LogsScreenState> = _state.asStateFlow()
 
     private val _download = MutableStateFlow<LogsDownloadState>(LogsDownloadState.Idle)
     val download: StateFlow<LogsDownloadState> = _download.asStateFlow()
 
     /**
-     * Download the agent's agent-and-node log zip and save it (CIRISClient#249).
-     * The saved path, or plainly that nothing was written; an agent before
-     * 2.17.0 is told apart from a failure, and the in-app log list is untouched.
+     * **Download always writes a file where one can be written** (the owner's ruling, 2026-12-14,
+     * CIRISClient#477). With an agent: its zip of the agent's and the node's log files (CIRISAgent
+     * 2.17.0). With no agent, and whenever the zip does not come (an agent that is silent, too old,
+     * refusing, or asked by someone who is not the owner): this device's own bundle, with the reason
+     * at its top and the node's own lines after it. The screen says which of the two was written.
      */
     fun downloadLogs() {
         if (_download.value == LogsDownloadState.Working) return
         _download.value = LogsDownloadState.Working
         viewModelScope.launch {
-            _download.value = when (val got = downloadApi.download()) {
+            _download.value = if (!hasAgent()) {
+                saveLocal(WHY_NO_AGENT, LocalCause.NO_AGENT) ?: LogsDownloadState.NotWritten(localBundle(WHY_NO_AGENT).first)
+            } else when (val got = downloadApi.download()) {
                 is ai.ciris.mobile.shared.api.LogsDownload.Got -> {
-                    lastZip = got
                     val where = save(got.fileName, "application/zip", got.bytes)
-                    if (where != null) LogsDownloadState.Saved(where, got.fileCount)
-                    else LogsDownloadState.NotWritten(got.fileName)
+                    if (where != null) {
+                        lastSaved = SavedFile(got.fileName, "application/zip", got.bytes, where)
+                        LogsDownloadState.Saved(where, got.fileCount)
+                    } else LogsDownloadState.NotWritten(got.fileName)
                 }
-                ai.ciris.mobile.shared.api.LogsDownload.AgentTooOld -> LogsDownloadState.AgentTooOld
-                is ai.ciris.mobile.shared.api.LogsDownload.NotOwner -> LogsDownloadState.NotOwner
-                // The zip is the only way logs leave a release build, so a
-                // failed download still hands over what this device holds,
-                // with the failure named at the top of the file and on the
-                // screen (#374). The node's own lines go in too, on a 0.6 node.
-                ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering -> saveLocal(WHY_AGENT_NOT_ANSWERING, shown = null)
+                ai.ciris.mobile.shared.api.LogsDownload.AgentTooOld ->
+                    saveLocal(WHY_AGENT_TOO_OLD, LocalCause.AGENT_TOO_OLD) ?: LogsDownloadState.AgentTooOld
+                is ai.ciris.mobile.shared.api.LogsDownload.NotOwner ->
+                    saveLocal(WHY_NOT_OWNER, LocalCause.NOT_OWNER) ?: LogsDownloadState.NotOwner
+                // The node is up and the agent behind it is not answering (#374).
+                ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering ->
+                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
                 is ai.ciris.mobile.shared.api.LogsDownload.Failed -> {
                     val why = got.detail ?: "HTTP ${got.status}"
-                    saveLocal(why, shown = why)
+                    saveLocal(why, LocalCause.AGENT_REFUSED, shown = why) ?: LogsDownloadState.Failed(why)
                 }
             }
             logInfo("downloadLogs", "${_download.value}")
         }
     }
 
-    /** The last zip the agent sent, kept so Share hands over the same bytes. */
-    private var lastZip: ai.ciris.mobile.shared.api.LogsDownload.Got? = null
+    /** The last file a download wrote, kept so Share hands over the same bytes. */
+    private class SavedFile(val fileName: String, val mediaType: String, val bytes: ByteArray, val where: String)
+    private var lastSaved: SavedFile? = null
 
-    /** Offer the last downloaded zip to the share sheet; false if there is none or this app cannot share. */
+    /**
+     * Offer the last downloaded file (the agent's zip, or this device's own bundle) to the share
+     * sheet; false if there is none or this app cannot share.
+     */
     fun shareLogs(): Boolean {
-        val zip = lastZip ?: return false
+        val file = lastSaved ?: return false
         if (!canShare) return false
-        val ok = share(zip.fileName, "application/zip", zip.bytes)
-        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"} for ${zip.fileName}")
+        val ok = share(file.fileName, file.mediaType, file.bytes)
+        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"} for ${file.fileName}")
         return ok
     }
 
-    // Polling job
+    /** Open the folder the last download was written to (desktop); false if there is none or it cannot. */
+    fun showInFolder(): Boolean {
+        val file = lastSaved ?: return false
+        if (!canReveal) return false
+        return reveal(file.where)
+    }
+
     private var pollingJob: Job? = null
-    private var pollingStarted = false
+    private var manualJob: Job? = null
+    /** One read of the stream at a time: a refresh never overlaps the one before it. */
+    private val loading = Mutex()
+    /** Every line of the last read, before the search narrows it. */
+    private var lastLines: List<LogEntryData> = emptyList()
 
-    init {
-        logInfo("init", "LogsViewModel initialized (polling deferred until startPolling() called)")
-        // NOTE: Don't auto-start polling here - wait for startPolling() to be called
-        // when the screen becomes visible and has a valid auth token
-    }
-
-    /**
-     * Manual refresh triggered by user
-     */
+    /** Refresh pressed: read now, whatever the app is doing, and ask for everything first again. */
     fun refresh() {
-        val method = "refresh"
-        logInfo(method, "Manual refresh triggered")
-        fetchLogs()
+        logInfo("refresh", "Manual refresh triggered")
+        readNow()
     }
 
-    /**
-     * Update filter and refetch
-     */
+    /** A filter chip: level, where from, service, page size. The read that follows uses it. */
     fun updateFilter(newFilter: LogsFilter) {
-        val method = "updateFilter"
-        logInfo(method, "Filter changed: level=${newFilter.level}, service=${newFilter.service}, limit=${newFilter.limit}")
+        logInfo("updateFilter", "level=${newFilter.level} origin=${newFilter.origin} service=${newFilter.service} limit=${newFilter.limit}")
         _state.update { it.copy(filter = newFilter) }
-        fetchLogs()
+        readNow()
     }
 
-    /**
-     * Update search query
-     */
+    private fun readNow() {
+        reader.forget()
+        manualJob?.cancel()
+        manualJob = viewModelScope.launch { load(isAutoRefresh = false) }
+    }
+
+    /** Search narrows the lines already read: nothing is asked of the node. */
     fun updateSearch(query: String) {
-        val method = "updateSearch"
-        logDebug(method, "Search query: $query")
-        _state.update { it.copy(searchQuery = query) }
-        // Filter logs locally based on search
-        filterLogsLocally()
+        _state.update { it.copy(searchQuery = query, logs = filterBySearch(lastLines, query)) }
     }
 
-    /**
-     * Toggle auto-scroll
-     */
     fun toggleAutoScroll() {
-        val method = "toggleAutoScroll"
-        _state.update { current ->
-            val newAutoScroll = !current.autoScroll
-            logInfo(method, "Auto-scroll toggled: $newAutoScroll")
-            current.copy(autoScroll = newAutoScroll)
-        }
+        _state.update { it.copy(autoScroll = !it.autoScroll) }
     }
 
     /**
-     * Start automatic log polling.
-     * Must be called explicitly when the screen becomes visible.
+     * The screen is drawn: read once (opening it is the person asking), then re-read every
+     * [POLL_INTERVAL_MS] while the app is in front and no call or ring is live. In the background
+     * and during a call the loop is parked on [AppVisibility.awaitQuietForeground]: no timer, no
+     * request, no new list to draw.
      */
     fun startPolling() {
-        val method = "startPolling"
-        if (pollingStarted) {
-            logDebug(method, "Polling already started, skipping")
-            return
-        }
-        pollingStarted = true
-        logInfo(method, "Starting log polling (interval=${DEFAULT_REFRESH_INTERVAL_MS}ms)")
-        // Fetch initial logs
-        fetchLogs()
-
+        if (pollingJob != null) return
+        logInfo("startPolling", "one stream, every ${POLL_INTERVAL_MS}ms while in front and not in a call")
+        reader.forget()
         pollingJob = viewModelScope.launch {
+            load(isAutoRefresh = false)
             while (isActive) {
-                delay(DEFAULT_REFRESH_INTERVAL_MS)
-                fetchLogs(isAutoRefresh = true)
+                delay(POLL_INTERVAL_MS)
+                if (!AppVisibility.isQuietForeground()) {
+                    _state.update { it.copy(pausedForCall = AppVisibility.isHeld()) }
+                    AppVisibility.awaitQuietForeground()
+                    _state.update { it.copy(pausedForCall = false) }
+                }
+                load(isAutoRefresh = true)
             }
         }
     }
 
-    /**
-     * Stop automatic polling
-     */
+    /** The screen left: nothing is read until it is drawn again. */
     fun stopPolling() {
-        val method = "stopPolling"
-        logInfo(method, "Stopping log polling")
         pollingJob?.cancel()
         pollingJob = null
-        pollingStarted = false // Allow restart
+        manualJob?.cancel()
+        manualJob = null
+        _state.update { it.copy(pausedForCall = false) }
     }
 
-    /**
-     * Fetch logs from API
-     */
-    private fun fetchLogs(isAutoRefresh: Boolean = false) {
-        val method = "fetchLogs"
+    /** One read of the one stream: each origin's page, merged by time, each line keeping its origin. */
+    private suspend fun load(isAutoRefresh: Boolean) = loading.withLock {
         val filter = _state.value.filter
+        val ed = edition()
+        val all = logsAsks(hasAgent(), ed)
+        val asks = all.filter { filter.origin == null || it.origin == filter.origin }.ifEmpty { all }
+        if (!isAutoRefresh) _state.update { it.copy(isLoading = true, error = null) }
 
-        if (!isAutoRefresh) {
-            logDebug(method, "Fetching logs: level=${filter.level}, service=${filter.service}, limit=${filter.limit}")
-        }
-
-        viewModelScope.launch {
-            if (!isAutoRefresh) {
-                _state.update { it.copy(isLoading = true, error = null) }
-            }
-
+        val pages = LinkedHashMap<LogOrigin, List<SystemLogApiData>>()
+        val failed = LinkedHashMap<LogOrigin, Exception>()
+        for (ask in asks) {
             try {
-                // The agent spells it WARNING, the node WARN, and both match
-                // levels exactly: asking for one spelling returned nothing from
-                // the other host (CSD-029). Ask for each spelling and merge.
-                // The node's own route on a 0.6 node, so its logs do not depend on the agent answering (#374).
-                val route = ai.ciris.mobile.shared.api.logsRouteFor(source, edition())
-                val result = wireLevels(filter.level)
-                    .map { lvl ->
-                        if (route == ai.ciris.mobile.shared.api.LogsRoute.NODE_OWN) reads.nodeLogs(lvl, filter.service, filter.limit)
-                        else reads.brainLogs(lvl, filter.service, filter.limit)
-                    }
-                    .let { parts ->
-                        if (parts.size == 1) parts.single()
-                        else parts.first().copy(
-                            logs = parts.flatMap { it.logs }.sortedByDescending { it.timestamp }.take(filter.limit)
-                        )
-                    }
-
-                logInfo(method, "Fetched ${result.logs.size} logs")
-
-                // Extract unique services for filter options
-                val services = result.logs
-                    .map { it.service }
-                    .distinct()
-                    .sorted()
-
-                val displayLogs = result.logs.mapIndexed { index, log ->
-                    LogEntryData(
-                        id = "${log.timestamp}_$index",
-                        timestamp = log.timestamp,
-                        level = log.level,
-                        service = log.service,
-                        message = log.message,
-                        metadata = formatLogMetadata(log),
-                        traceId = log.traceId
-                    )
-                }
-
-                _state.update { current ->
-                    current.copy(
-                        logs = filterBySearch(displayLogs, current.searchQuery),
-                        availableServices = services,
-                        isLoading = false,
-                        error = null,
-                        refreshIntervalSeconds = (DEFAULT_REFRESH_INTERVAL_MS / 1000).toInt()
-                    )
-                }
+                pages[ask.origin] = reader.page(ask, ed, filter.level, filter.service, filter.limit)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to fetch logs: ${e::class.simpleName}: ${e.message}")
-                if (!isAutoRefresh) {
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            error = "Failed to load logs: ${e.message}"
-                        )
-                    }
-                }
+                logError("load", "${ask.origin} lines not read: ${e::class.simpleName}: ${e.message}")
+                failed[ask.origin] = e
             }
         }
-    }
 
-    private fun filterLogsLocally() {
-        // Re-filter existing logs based on search query
-        // This provides instant feedback while typing
+        if (pages.isEmpty()) {
+            // Nothing answered, and the screen says so, whoever asked. The lines already read stay
+            // under the error: what was logged before the failure is what a person came for.
+            val why = failed.values.firstOrNull()?.message
+            _state.update { it.copy(isLoading = false, error = "Failed to load logs: $why", origins = all.map { a -> a.origin }) }
+            return@withLock
+        }
+
+        val lines = mergeLogLines(pages, filter.limit).mapIndexed { index, l -> display(l, index) }
+        lastLines = lines
+        logDebug("load", "${lines.size} lines from ${pages.keys}; not read: ${failed.keys}")
         _state.update { current ->
-            val allLogs = current.logs // In real impl, keep unfiltered list
-            current.copy(logs = filterBySearch(allLogs, current.searchQuery))
+            current.copy(
+                logs = filterBySearch(lines, current.searchQuery),
+                availableServices = lines.map { it.service }.distinct().sorted(),
+                isLoading = false,
+                error = null,
+                unread = failed.keys.toSet(),
+                origins = all.map { it.origin },
+            )
         }
     }
+
+    private fun display(l: OriginLine, index: Int) = LogEntryData(
+        id = "${l.origin.name}_${l.line.timestamp}_$index",
+        timestamp = l.line.timestamp,
+        level = l.line.level,
+        service = l.line.service,
+        message = l.line.message,
+        metadata = formatLogMetadata(l.line),
+        traceId = l.line.traceId,
+        origin = l.origin,
+    )
 
     private fun filterBySearch(logs: List<LogEntryData>, query: String): List<LogEntryData> {
         if (query.isBlank()) return logs
         val lowerQuery = query.lowercase()
         return logs.filter { log ->
             log.message.lowercase().contains(lowerQuery) ||
-            log.service.lowercase().contains(lowerQuery) ||
-            log.level.lowercase().contains(lowerQuery)
+                log.service.lowercase().contains(lowerQuery) ||
+                log.level.lowercase().contains(lowerQuery)
         }
     }
 
-    private fun formatLogMetadata(log: SystemLogApiData): String {
-        return buildString {
-            log.traceId?.let { appendLine("Trace ID: $it") }
-            log.context?.forEach { (key, value) ->
-                appendLine("$key: $value")
-            }
-        }
+    private fun formatLogMetadata(log: SystemLogApiData): String = buildString {
+        log.traceId?.let { appendLine("Trace ID: $it") }
+        log.context?.forEach { (key, value) -> appendLine("$key: $value") }
     }
 
     override fun onCleared() {
-        logInfo("onCleared", "ViewModel cleared, stopping polling")
         stopPolling()
         super.onCleared()
     }
-}
-
-/**
- * The level spellings to ask for. WARN is two: CIRISAgent emits `WARNING`
- * (`telemetry_logs_reader.py:168`), CIRISServer `WARN` (`telemetry_logs.rs:136`).
- */
-internal fun wireLevels(level: String?): List<String?> = when (level?.uppercase()) {
-    "WARN", "WARNING" -> listOf("WARNING", "WARN")
-    else -> listOf(level)
 }

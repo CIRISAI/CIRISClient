@@ -131,7 +131,9 @@ class MainActivity : ComponentActivity() {
         LocalizationResourceLoader.init(applicationContext)
         Log.i(TAG, "Localization resource loader initialized")
 
-        // Enable test mode for debug builds (TEST_MODE_ENABLED is set in build.gradle)
+        // Enable test mode for debug builds (TEST_MODE_ENABLED is set in build.gradle: true in `debug` only).
+        // The library takes it on a debuggable build only: in release it is ignored, as every switch
+        // outside the app is, and logcat says so (CIRISClient#473).
         AndroidTestAutomationServer.forceTestMode = BuildConfig.TEST_MODE_ENABLED
         // Start test automation server if test mode is enabled
         AndroidTestAutomationServer.startIfEnabled()
