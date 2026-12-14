@@ -511,6 +511,13 @@ owned is the journey's `owned_by:` (else the leg's target); a still may also fol
 manifest's `destinations` is the directory. What the engine's journey does not do (as `task_run.py` did not): arm the
 case proxy, cycles, `replay`.
 
+Arm B of the UX refactor (CSD-149's destinations shell) rides the same seam: the engine asks the `shell` part with no
+variant, so the part reads `CIRIS_VARIANT_SHELL` itself (`destinations`: nav_map.opening_destinations,
+hops_destinations). What the engine does not take is a journey whose PATH differs by variant: a destination has one
+`path:` and refuses an unknown member, so the chat as a person does it under that shell is a second journey,
+`chat_with_person_destinations`. A `variants: {<name>: {path: [...]}}` member, chosen by the leg's variant, would
+let one journey carry both arms; that is a request to CIRISHarness, not code here.
+
 | # | file | what 0.9.0 does | what a journey needs | test that would show it |
 |---|---|---|---|---|
 | J1 | `card_plan.py` (`plan`, `_plan_from`, `Destination`) | plans ONE card, or a wizard and the chain its `hands_off:` names | a destination's `path:`: legs in order, each a card walked from its start to its `to:` marks (`through: <act>`, `until: <guard>`, an answer a mark names keeping the rest of the node's default answer) | two fixture cards, a path over both: the plan has each card's steps in order, is the same twice, and a `through:` naming no act is a PlanError naming the mark |

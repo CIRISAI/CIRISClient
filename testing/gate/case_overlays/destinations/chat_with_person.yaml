@@ -23,6 +23,14 @@
 #   ends_on:   what the screen draws where the person's task ends, waited for so a clip ends on it.
 #   then:      what happens after the person's last step, over the API, and what the node must hold after it.
 #
+# ARM B, THE DESTINATIONS SHELL (CSD-149). With CIRIS_VARIANT_SHELL=destinations in the environment (the harness's
+# `ab_variant`, exported on a B leg) the host's `shell` part answers from CSD-149 §2.7 and §2.11 (nav_map.opening_
+# destinations, nav_map.hops_destinations): the app opens on Chats, and a `reach:` is that shell's presses. A journey
+# has one `path:`, so the task as a person does it under that shell is its own journey, `chat_with_person_destinations`
+# below: from Chats, the chat's row. `chat_with_person` under the variant is the same path through People with that
+# shell's presses. That shell is not built and its tags are `proposed:`, so either is a PREDICTION from the cards; on
+# a leg the run stops before its first step, since the app does not open where that shell would.
+#
 # `holds:` takes `{name}` in a route or a value (a seed's value, or a text the run typed), `name[k=v]` in a pick, and
 # `host: peer` (any host the seed made).
 
@@ -39,6 +47,11 @@ texts:
   draft: "Yes. See you at ten."
 
 cards:
+  CSD-110:
+    # Arm B only (`chat_with_person_destinations`, the destinations shell): the Chats list asks its reads by itself when it opens (the card's
+    # `refresh`, and `load_agent` where an agent is attached). Neither is a control, and the card offers both in
+    # every state, so they are the app's own acts that never stand in the person's way (CSD-103's `load_rooms`).
+    poll: [refresh, load_agent]
   CSD-005:
     # "The screen asks by itself when it opens" (the card's `load`); "the list reads itself again every 10 s ...
     # It is not a control" (`list_poll`).
@@ -57,6 +70,14 @@ cards:
 # What a 0.6 node answers when the run says nothing else, read on ciris-server 0.6.13 with the seed above
 # (GET /v1/contacts, GET /v1/self/invites, GET /v1/chat/{id}/messages).
 node:
+  CSD-110:
+    # Arm B only (`chat_with_person_destinations`). The seed's two-person chat, with the contact it is with; nothing else is a conversation (no notes);
+    # nothing waits (the seed accepted the chat; no device asks to join).
+    rooms: {kind: listed, any: true, pair: true, contact: true}
+    notes: {any: false}
+    inbox: {waiting: false}
+    devices: {waiting: false}
+    contacts: {rows: true}
   CSD-005:
     # One contact (`kind: user`), held under the person; a 0.6 row has no `trust`, no reach, no stale line.
     contacts: {refused: false, rows: true, keys_missing: false, held: false, flagged: false, trust_sent: false}
@@ -77,13 +98,14 @@ destinations:
     # The first card the journey walks, in the contexts it runs in (the engine's member; `path:` is what is planned).
     from: {CSD-005: [{window: wide}, {window: compact}]}
     # Over the LAST card (CSD-091): the room is open and lists messages, nothing is held unsent, the box is empty.
-    ends: "populated and draft = blank and not unsent and send_result = none"
+    ends: &ends "populated and draft = blank and not unsent and send_result = none"
     path:
       - reach: Contacts                      # People: where a chat with a person opens from today (CIRISClient#382)
       - card: CSD-005
         to:
           - through: chat                    # the row's "Open chat" (per contact); it leaves for the chat
-      - card: CSD-091
+      - &chat_leg
+        card: CSD-091
         to:
           - until: "populated and draft != blank"          # the chat is open on its messages, the words typed
           - through: send
@@ -91,8 +113,8 @@ destinations:
             answers: {room: [{ops: true}]}
     # Where the person's task ends on screen: their message, drawn in the chat with the words they typed. The run
     # waits for it after the last step, so the clip ends on it.
-    ends_on: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
-    holds:
+    ends_on: &ends_on {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
+    holds: &holds
       # CIRISServer v0.6.13 src/communities.rs `list_messages`: {community_id, messages: [{attestation_id, body,
       # mine, author_person, status, ...}], total}. `messages[mine]` is the first message this owner wrote in the
       # room; the seeded room holds none before the run.
@@ -100,11 +122,29 @@ destinations:
          says: "the node lists the message in the chat with that person, with the words typed"}
       - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[mine].status", is: live,
          says: "the message is live (not withdrawn, not held)"}
-    then:
+    then: &then
       # Not the person's task: whether the words reached the other person's node. Read on the peer, as its owner.
       - says: "the other person's node lists the message too"
         holds:
           - {read: "GET /v1/chat/{room_id}/messages", host: peer, auth: owner, pick: "messages[body={draft}].status",
              is: live, says: "the peer's node lists the message with the same words"}
-    unreadable:
+    unreadable: &unreadable
       - "that the other person SAW the message: a node lists rows, and keeps no read receipt"
+
+  # ARM B's task (CSD-149, the destinations shell): planned only, under CIRIS_VARIANT_SHELL=destinations. The same
+  # task, seed, end and holds as `chat_with_person`; only the path differs, since under that shell the app opens on
+  # Chats and the chat with that person is a row of it (CSD-149 §2.7: a conversation is a row of Chats).
+  chat_with_person_destinations:
+    says: "under CSD-149's shell the app opens on Chats, which lists the chat with that person: its row opens it, and
+           the person types and sends there"
+    ends: *ends
+    path:
+      - reach: CommunityChats                # Chats: where the app opens under the destinations shell (no press)
+      - card: CSD-110
+        to:
+          - through: open_pair               # the chat's row on the Chats list; it leaves for the chat
+      - *chat_leg
+    ends_on: *ends_on
+    holds: *holds
+    then: *then
+    unreadable: *unreadable

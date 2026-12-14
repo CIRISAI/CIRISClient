@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **35 cards, 210 gaps** today.
+ahead of, or behind, its code: **35 cards, 223 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -29,14 +29,14 @@ CIRISConstitution's model.) **States** is the model's distinct states; a card ch
 in independent parts shows their sum. **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**30 of 105 cards are modelled**, with **804 cases, 236 covered**.
+**31 of 105 cards are modelled**, with **821 cases, 236 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | — | — | — | — | — | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 2,802 | 14 | 0 | **2** | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | — | — | — | — | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 385,356 | 31 | 17 | **7** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 385,356 | 31 | 17 | **8** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | — | — | — | — | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 743,613 | 18 | 4 | **4** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
@@ -106,14 +106,14 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-100-household.yaml` |
 | [CSD-101](CSD-101-household-members.md) | Household members (the roster, on Family › People) | `testable` | — | — | — | — | — | `testing/flows/csd-101-household-members.yaml` |
 | [CSD-102](CSD-102-communities.md) | Communities and affiliations: the community itself (Rules) | `building` | yes | 2,002,367 | 41 | 0 | **6** | `testing/flows/drafts/csd-102-communities.yaml` |
-| [CSD-103](CSD-103-community-roster-and-rooms.md) | Communities and affiliations: who is in it (People) and the rooms (Chats) | `building` | yes | 33,529 | 20 | 3 | **7** | `testing/flows/drafts/csd-103-community-roster.yaml` |
+| [CSD-103](CSD-103-community-roster-and-rooms.md) | Communities and affiliations: who is in it (People) and the rooms (Chats) | `building` | yes | 33,529 | 20 | 3 | **8** | `testing/flows/drafts/csd-103-community-roster.yaml` |
 | [CSD-104](CSD-104-key-verification.md) | Verify someone's key (the peer detail's short-code ceremony) | `building` | yes | 10,370 | 22 | 0 | **11** | `testing/flows/drafts/csd-104-key-verification.yaml` |
 | [CSD-105](CSD-105-trust-root.md) | This node's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | — | — | — | — | **3** | `testing/flows/drafts/csd-105-trust-root.yaml` |
 | [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,178 | 30 | 0 | **9** | `testing/flows/drafts/csd-106-membership-invites.yaml` |
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-109-contact-requests.yaml` |
-| [CSD-110](CSD-110-community-chats.md) | The rooms you talk in (Communities and affiliations › Chats) | `building` | yes | 18 | 5 | 1 | **6** | none yet |
+| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 57,020 | 20 | 1 | **16** | none yet |
 | [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | — | — | — | — | — | none yet |
@@ -137,7 +137,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
-| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `envisioned` | — | — | — | — | **8** | none yet |
+| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `envisioned` | yes | 34 | 2 | 0 | **9** | none yet |
 
 ## Reserved
 

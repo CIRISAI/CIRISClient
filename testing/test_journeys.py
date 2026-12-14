@@ -101,3 +101,97 @@ def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their
         hit = next((st for st in p.steps if stills.after_matches(after, st)), None)
         got[s["name"]] = "end" if after == "end" else f"{hit.card} {hit.label.split(' (')[0]}"
     assert got == want
+
+
+# ── arm B: the destinations shell (CSD-149), planned through the host's `shell` part ──────────────────────────────
+#
+# The engine passes the shell part no variant; the part reads CIRIS_VARIANT_SHELL (the harness's `ab_variant`,
+# exported on a B leg), or the variant it was made with. A journey has one `path:`, so the chat as a person does it
+# under that shell is its own journey, chat_with_person_destinations.
+
+B = host_adapters._Shell(nav_map.DESTINATIONS)
+
+
+def _plan_b(j, name, has_agent=False, window="wide", shell=B):
+    jd = jr.load(j, name)
+    return jr.plan(j, jd, shell.opening(has_agent), has_agent, window, "agent" if has_agent else "node", {}, shell)
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+def test_under_the_destinations_shell_the_app_opens_on_chats(has_agent):
+    assert B.opening(has_agent) == nav_map.opening_destinations() == {
+        "screen": "CommunityChats", "destination": "chats", "circle": "", "tab": ""}
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_arm_b_finds_the_chat_on_the_chats_list_with_no_navigation(j, has_agent, window):
+    p = _plan_b(j, "chat_with_person_destinations", has_agent, window)
+    assert p.counts() == {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}
+    assert p.trace.contexts["CSD-110"] == {"mode": "agent" if has_agent else "node"}
+    assert [s.label for s in p.steps if s.by == "person"] == ["press open_pair", "type body", "press send (send done)"]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+def test_the_chat_s_own_path_under_arm_b_is_one_press_to_people(j, has_agent):
+    # chat_with_person walked under CSD-149's shell: People is one press from Chats, then the row's Open chat
+    p = _plan_b(j, "chat_with_person", has_agent)
+    assert p.counts() == {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}
+    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_arm_b_reaches_the_group_through_people_on_proposed_tags(j, has_agent, window):
+    p = _plan_b(j, "group_member_invited", has_agent, window)
+    assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
+    nav = [s.inst for s in p.steps if s.other.get("navigation")]
+    assert nav == ["destination_people", "row_contacts_group.<group>"]
+    # the engine's step carries no `proposed`; the map says every one of these is a tag CSD-149 only proposes
+    tags, proposed = nav_map.hops_destinations(B.opening(has_agent), "CommunityRoster", has_agent=has_agent)
+    assert tags == nav and all(proposed)
+
+
+def test_the_approving_device_reaches_the_keys_in_three_presses_in_both_arms():
+    a, b = host_adapters._Shell(nav_map.GRID), B
+    for has_agent in (False, True):
+        assert a.hops(a.opening(has_agent), "IdentityManagement", has_agent, "wide") == [
+            "btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]
+        assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == [
+            "destination_me", "nav_me_devices", "nav_epistemic_identity_management"]
+
+
+def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
+    a, b = j.ov.destinations["chat_with_person"].body, j.ov.destinations["chat_with_person_destinations"].body
+    for k in ("ends", "ends_on", "holds", "then", "unreadable"):
+        assert a[k] == b[k], k
+    assert a["path"][-1] == b["path"][-1]                     # the chat itself, walked the same way
+    assert jr.load(j, "chat_with_person_destinations").seeds == jr.load(j, "chat_with_person").seeds
+
+
+def test_the_variant_comes_from_the_environment_and_a_misspelt_one_is_an_error(monkeypatch):
+    shell = host_adapters._Shell()
+    monkeypatch.delenv(nav_map.VARIANT_ENV, raising=False)
+    assert shell.variant() == "control" and shell.opening(False) == nav_map.opening(has_agent=False)
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinations")
+    assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinatons")
+    with pytest.raises(ValueError, match="destinatons"):
+        shell.opening(False)
+    with pytest.raises(jr.JourneyError, match="destinatons"):
+        jr.opening(shell, False)
+
+
+class _TodaysApp:
+    """What today's app says on /state after its first run: no destination, a circle and a tab."""
+
+    def state(self):
+        return {"screen": "Contacts", "circle": "global-communities", "tab": "people"}
+
+
+def test_a_leg_of_arm_b_stops_before_its_first_step_on_today_s_app():
+    # The engine refuses a journey that does not start where the app opens; under arm B the shell's opening is
+    # Chats with `destination: chats`, which today's app never reports, so nothing is driven on a shell not built.
+    here = B.place("app", _TodaysApp())
+    assert not jr.at_place(here, B.opening(False))
+    assert jr.at_place(here, host_adapters._Shell(nav_map.GRID).opening(False))

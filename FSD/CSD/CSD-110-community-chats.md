@@ -1,9 +1,9 @@
-# CSD-110 — The rooms you talk in (Communities and affiliations › Chats)
+# CSD-110 — Chats (every conversation the person is in, the first page of the app)
 
-**CSD**: CSD-110 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route-coverage gate (#111): the routes `CommunityChats` / `AffiliationsChats` call are cited by a CSD on that screen
-**Covers**: `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats` — one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`. CSD-103 §2.0 describes these screens, but its `csd:surface` names only the roster, and a chats screen is not a roster sibling.
-**Reads with**: CSD-103 (who is in each room), CSD-102 (the community itself), CSD-091 (the chat a pair room opens)
-**Flow**: none yet — every step it could take on one node is CSD-103's list-state steps under other tags; a pair room needs a second person
+**CSD**: CSD-110 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route-coverage gate (#111); rewritten 2026-12-14 as the Chats list by the client lead's decision on CSD-149 §6.3, 5 (CIRISClient#385, #382)
+**Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens. Today the nearest screen is `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats`, one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`: the rooms of one tier. That screen is the code this card is tied to; everything else here is ahead of it (§6).
+**Reads with**: CSD-149 (the frame it is drawn in, and the rule of §2.4 it follows), CSD-091 (the chat a row opens), CSD-008 (notes to self, a row here), CSD-010 (the agent's conversation, a row here), CSD-106 and CSD-109 (invitations and contact requests, under Waiting for you), CSD-094 (a device asking to join, under Waiting for you), CSD-005 (the people New chat picks from), CSD-103 (who is in each room), CSD-102 (founding a group)
+**Flow**: none yet. Arm B of `chat_with_person` plans through this card (the journey `chat_with_person_destinations`: `CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node`): a plan from the cards, not a run
 
 ```yaml csd:stage
 stage: building
@@ -11,26 +11,42 @@ day_one: true
 owner: CIRISClient
 ```
 
+> **This card is ahead of its code on purpose.** The routes it reads exist and
+> are cited (§3), so it stays at `building`. What the list does with them is
+> built only for the rooms of one tier: the merged list, its filter, its pills,
+> Waiting for you and New chat are not. §6 declares each difference.
+
 ## 1. Mission (why)
 
-**In Communities and affiliations, the Chats tab holds one list per tier. Each
-says what the tier is, shows the invitations waiting, offers Found one, and
-lists the rooms this person is in at that tier, as the node's fold has them. A
-two-person room opens the chat.** It is where the circle opens, because a room
-nobody can find without being told (Eric's first room) is not browsable. The Locked Spec gives every circle a Chats
-tab; without this card the non-self circles' Chats tabs would be empty while
-the conversation they are named for is reachable only from a contact (CSD-091
-§2). Serves **Contextual Integrity**: the rows here are only rooms the
-caller is active in, which is all `GET /v1/communities` serves (CC 2.1, a
-roster is never globally enumerable).
+**A person opens the app onto every conversation they are in, in one list,
+newest first, each row saying the circle it is in and when it last moved; what
+waits for their answer is above it; and they start a chat from here, told who
+will see it before anything is written.**
 
-**Pair rooms are listed with Communities, on the wire's say-so.** On 0.5 a pair room comes
-back with `kind: pair, tier: community` (`src/communities.rs::room_json` :1362;
-`Tier::of` :150 reads an absent policy blob as `community`). On 0.6 the row says `is_pair_room` (§2.2). Which circle a
-pair room appears in is therefore not a client-side audience judgment: the
-wire says `community`, and `community` is the Communities list
-(`ui/nav/CohortScope.kt`). A pair room is
-never an affiliations chat.
+Serves **Contextual Integrity**: a conversation's circle is who can read it
+(CC 2.3.3, `cohort_scope`), so every row draws it as a `ScopePill`, whatever
+filter is picked (CSD-149 §2.3). The list is opened in no one circle: it reads
+no `circle`, and the one write entered on it, founding a chat with a new
+person, is entered at `self` and meets a sheet (registry draft 6, L6; the
+ruling on CIRISConstitution#278). Serves **Transparency**: the list is in an
+order the screen states (newest first, each row's time drawn), and a list drawn
+from several reads never draws one that failed as nothing (L3).
+
+**Falsifiable:**
+
+* After sign-in the app opens here, and the list holds the rooms the person is
+  in (two-person chats included), their notes to self, and, where an agent is
+  attached, the agent's conversation, marked as an AI.
+* Every row carries its circle. A filter narrows the list and asks the node
+  nothing.
+* "No conversations yet." is drawn only when every read behind the list
+  answered with nothing. A read that failed is a line naming what could not be
+  read, beside the rows the others answered.
+* A count beside Waiting for you is drawn only when every read it sums was
+  answered.
+* Opening a row signs nothing. Picking a person in New chat opens the
+  conversation that exists; where none exists, a sheet says who will see it
+  before the chat is founded.
 
 ## 2. Surface (what)
 
@@ -40,10 +56,62 @@ screen: CommunityChats
 scopes: [community-chats, affiliations-chats]
 ```
 
-`nav_map` derives `circle_global_communities -> tab_chats`: the circle's two
-tiers are its Chats cards, so the chain ends on the tab. **Chat is in
-Communities.** Local community has no Chats tab: it is not available yet (CSD-102
-§1), and a room is founded and talked in under Communities.
+The surface id and the screen class keep today's names: the screen is renamed
+with the code that builds the list, and its tags move then with `was:` rows.
+Today `nav_map` derives `circle_global_communities -> tab_chats`; under the
+destinations shell the list is the Chats destination's first page, which the
+app opens on (CSD-149 §2.11), so no press reaches it.
+
+### 2.0 What the list holds
+
+| Row | From | Opens | Its circle |
+|---|---|---|---|
+| a room of more than two | `GET /v1/communities` | CSD-091, by the room's id | the room's `cohort_scope` (on 0.6, `community`), with its name as the group |
+| a two-person chat | `GET /v1/communities` (`is_pair_room`) | CSD-091, through its contact | the same; titled by the contact |
+| notes to self | `GET /v1/notes` | CSD-008 | `self` |
+| the agent's conversation | `GET /v1/agent/history`, only where an agent is attached | CSD-010 | `self`, marked as an AI |
+
+**Newest first.** Each row draws the time of its last message, and the list is
+in that order. Today's rooms list is ordered rooms first, then pairs, each by
+name (gap `chats-newest-first`).
+
+**The circle filter.** Above the list: All first, then one per circle in
+`CohortScope`'s order, by the circle's name (`nav.circle.*`; CSD-149 §2.3). It
+is local: picking one asks nothing and writes nothing, and it is never the
+statement: each row keeps its pill. Under a filter with nothing in it, the
+sentence names the filter ("Nothing in Family yet."), and only when every read
+answered. The model keeps two values, `all` and `circle`, where `circle`
+stands for any one circle picked: what one circle draws, every circle draws,
+and the Kotlin keys the option by the circle's id.
+
+**Waiting for you.** Above the list, a section of what waits for the person's
+answer, each row with its pill, each opening the card where it is answered
+(CSD-149 §2.5: it keeps its permanent home there). The model holds the rule
+over two reads: the invitations and contact requests in the person's inbox
+(`GET /v1/self/invites`, CSD-106 and CSD-109) and the devices asking to join
+(`GET /v1/self/add-device`, CSD-094). The section is absent when nothing waits.
+The count beside it is drawn only when both answered (L4). The other kinds of
+CSD-149 §2.5 (a ballot, a request from one of your devices, a deferral, an
+accord invocation, a held change to your devices) join the same rule, each a
+read of its own card; they are not in the model (gap `chats-other-waiting`).
+
+**Opening is navigation.** Pressing a row opens its conversation and signs
+nothing (the ruling on #278: "a pick that opens a conversation signs nothing");
+what is typed there is entered on that conversation (CSD-091).
+
+**New chat.** Above the list. It opens the people the person has as contacts
+(`GET /v1/contacts`). Picking a person:
+
+* where a conversation with them exists, opens it (navigation, one press);
+* where none exists, opens a sheet: "Start a chat with {name}? Only you and
+  {name} will see it." Its confirm founds the two-person chat (`POST /v1/chat`),
+  which is a `membership:{stage}` attest at stage proposal and a `group:roster`
+  attest, both `always` (CC's cell), so it is confirmed whatever was picked;
+* whether a conversation exists is known only from the rooms read, answered:
+  until then the person's row says so and offers neither.
+
+A pick is never the confirm, and the sheet is where "who will see it" is said
+(CSD-149 §2.4, 3).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -52,19 +120,19 @@ fields:
     use: display-only
     type: "enum[pair,room]"
     example: "pair"
-    renders: "'Two people' under a pair room (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2), '{n} people' under a room of more than two. Rooms of more than two first, then pairs, each group by name"
+    renders: "'Two people' under a pair room (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2), '{n} people' under a room of more than two"
     tag: "community_chat_row_*"
   - ceg: x_private:community_name
     use: display-only
     type: string
     example: "Allotment"
-    renders: "a room's name; a pair room is titled by the contact it is with (their name, else 'Someone you haven't named yet'; never a key or the room's id, CIRISClient#414), because a pair room's record has no name of its own: the founding name a 0.6 node gives one ('chat') is nobody's choice and is not shown, only the `display_name` the node serves for it. A room whose id is a contact's `chat_community_id` is that contact's chat whatever its row says about being a pair (`CommunitiesViewModel.chatContact`, `chatRowTitle`). A room of more than two with no name is 'Conversation'. Two rows that would read the same carry the head of the person's (or the room's) key after the name ('Eric iPhone · AAAAAAAA…'), and only those rows: a served name is a label, not an identity (CIRISClient#380, `CommunitiesViewModel.tellApart`) (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
+    renders: "a room's name; a pair room is titled by the contact it is with (their name, else 'Someone you haven't named yet'; never a key or the room's id, CIRISClient#414), because a pair room's record has no name of its own: the founding name a 0.6 node gives one ('chat') is nobody's choice and is not shown, only the `display_name` the node serves for it. A room whose id is a contact's `chat_community_id` is that contact's chat whatever its row says about being a pair (`CommunitiesViewModel.chatContact`, `chatRowTitle`). A room of more than two with no name is 'Conversation'. Two rows that would read the same carry the head of the person's (or the room's) key after the name ('Eric iPhone · AAAAAAAA…'), and only those rows: a served name is a label, not an identity (CIRISClient#380, `CommunitiesViewModel.tellApart`)"
     tag: "community_chat_row_*"
   - ceg: x_private:pair_room_contact
     use: display-only
     type: string
     example: "wa-ann-7c31…"
-    renders: "resolved, never printed: the contact whose derived `chat_community_id` IS the room's id. Tapping the row opens CSD-091's chat with that contact. A pair room with no such contact carries 'Not a contact any more. The room is still there and nothing can leave it.' and does not open (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2)"
+    renders: "resolved, never printed: the contact the pair room is with (0.6 `chat_with`; 0.5 the contact whose derived `chat_community_id` IS the room's id). Tapping the row opens CSD-091's chat with that contact. A pair room with no such contact carries 'Not a contact any more. The room is still there and nothing can leave it.' and does not open"
     tag: "txt_community_chats_not_a_contact.*"
   - ceg: x_private:room_open_by_id
     use: display-only
@@ -72,13 +140,55 @@ fields:
     example: "chat:room:v1:allotment"
     renders: "resolved, never printed: a room of more than two is opened BY ITS ID — tapping the row opens CSD-091's chat on `GET/POST /v1/chat/{id}/messages` (CIRISServer#594). `POST /v1/chat` is never asked for it"
     tag: "community_chat_row_*"
+  - ceg: x_private:row_circle
+    use: display-only
+    type: string
+    example: "community"
+    renders: "on every row, the conversation's circle as a ScopePill, as the row's own read serves it ('Communities'), drawn whatever filter is picked. Never a grouping of the client's own (CSD-149 §2.3, 1)"
+    tag: "proposed:scope_community_chats_room_scope.*"
+  - ceg: x_private:row_group
+    use: display-only
+    type: string
+    example: "Allotment"
+    renders: "the pill's group, where the circle has more than one: 'Communities · Allotment'. The group's name as the node serves it, never an id"
+    tag: "proposed:scope_community_chats_room_scope__group.*"
+  - ceg: x_private:row_time
+    use: display-only
+    type: timestamp
+    example: "2026-12-13T09:41:00Z"
+    renders: "on every row, the time of its last message ('09:41', 'Tuesday'); the list is newest first by it, so the order is one the person can check"
+    tag: "proposed:txt_community_chats_room_time.*"
+  - ceg: x_private:circle_filter
+    use: display-only
+    type: string
+    example: "all"
+    renders: "the filter row above the list: All first, then one per circle in `CohortScope`'s order, by the circle's name. Local: picking one sends nothing"
+    tag: "proposed:opt_community_chats_filter.*"
+  - ceg: x_private:row_is_ai
+    use: display-only
+    type: bool
+    example: true
+    renders: "the AI mark on the agent's conversation (CC 3.4.14, R1 and R2; CSD-149 §2.6, 3)"
+    tag: "proposed:chip_community_chats_agent_ai"
+  - ceg: x_private:waiting_count
+    use: display-only
+    type: int
+    example: 2
+    renders: "beside Waiting for you: how many things wait for this person's answer. Drawn only when every read it sums was answered; otherwise no number, and each read that failed says so in its own line"
+    tag: "proposed:txt_community_chats_waiting_count"
+  - ceg: x_private:start_audience
+    use: display-only
+    type: string
+    example: "Only you and Sam Rivera will see it."
+    renders: "on the New chat sheet, before the chat is founded: who will see it (CSD-149 §2.4, 3: starting a chat with a new person always meets a sheet, and the sheet says who will see it)"
+    tag: "proposed:sheet_community_chats_start__fact_1"
 ```
 
 ```yaml csd:states
-populated: {tag: community_chats_list, renders: "one row per room at this tier, pair rooms included"}
-empty:     {tag: community_chats_empty, renders: "`community_empty` (per tier `_affiliations`): You are not in any community yet. Found one and add the people you already have as contacts."}
-loading:   {tag: community_chats_loading, renders: "the loading block, never the empty sentence"}
-error:     {tag: community_chats_error, renders: "Could not read your communities. … This is not a report that you have none. — the node's reason id, localized; a refusal says the node refused, only a failure says it did not answer"}
+populated: {tag: community_chats_list, renders: "the rows every answered read gave, newest first, each with its pill and time; Waiting for you above them when something waits"}
+empty:     {tag: community_chats_empty, renders: "'No conversations yet.' under All, 'Nothing in {circle} yet.' under a circle. Only when every read behind the list answered with nothing. Today the rooms list draws `community_empty` ('You are not in any community yet…') from the rooms read alone (gap `chats-empty-from-one-read`)"}
+loading:   {tag: community_chats_loading, renders: "each read in flight draws its own progress, never the empty sentence"}
+error:     {tag: community_chats_error, renders: "a read that failed is a line naming what could not be read ('Your notes couldn't be read from this device.'), beside the rows the other reads answered; a refusal says the node refused, only a failure says it did not answer"}
 ```
 
 `community_chats_not_on_this_node` is the fifth: an id-less 404 is the route
@@ -89,7 +199,7 @@ not mounted ("This node doesn't serve communities yet. It needs CIRISServer
 a room by community id and reads `GET /v1/chat/{id}/messages` directly
 (N-member rooms, CIRISServer#594), never through `POST /v1/chat {key_id}`, the
 pair-room door; the tap hands the room to it (`onOpenRoom`), and back returns
-to this tab. A pair room opens through its contact, and one whose contact is
+to this list. A pair room opens through its contact, and one whose contact is
 gone says "Not a contact any more" and does not open.
 
 **Inside a room.** A room opened from here is CSD-091's chat: its top bar
@@ -97,26 +207,48 @@ carries `btn_chat_files`, the room's own files (CSD-007 in room mode), and each
 message's ⋮ carries History, the author's revisions where the node allows them,
 and, on someone else's message, the moderation items (CSD-065).
 
-### 2.1 The screen as a function of its inputs (CSD/5)
+### 2.1 The list as a function of its inputs (CSD/5)
 
-The three blocks below are the list of rooms as a function of one read and one
-thing the person opens. `packaging/check_csd5.py` walks every state they allow
-and checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
-`formal/csd5/CSD110.tla`. This screen puts no row on the node itself. Founding a
-room opens CSD-102's founding card here, and that card's write (a
-`membership:{stage}` founding record) is CSD-102's to model; it is drawn here as
-one `CardShell` and nothing inside it is followed. The found write's refusal and applied lines (CSD-102's) are drawn above the list and are not modelled here. The invitee's inbox at the top
-of the Communities and Affiliations lists is CSD-106's and is not modelled here
-either.
+The three blocks below are the list as a function of six reads, a filter, New
+chat and its sheet. `packaging/check_csd5.py` walks every state they allow and
+checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
+`formal/csd5/CSD110.tla`.
 
-**The tie to the Kotlin.** `CommunitiesScreens.kt` builds every tag of this
-screen from `CommunityTags` constants and builders (`CHATS_LIST`, `fun chatRow(id)`),
-and the gate now reads those. Each old tag is claimed under `was:` in §2.1's
-`csd:view` and `csd:acts`:
+**One block per read** (the registry's `StateBlock`, "one surface may hold
+several"; the ruling on #278, item 4). Each read is drawn in its own state, so
+one that failed is said in its own line and the rows of the others stay. The
+list's own sentence for nothing (`list_empty`, `filter_empty`) is drawn only
+when every conversation read answered with nothing; with an agent attached the
+agent's conversation is always a row, so the sentence is never drawn there.
+
+**What CSD-149 decided, and where it is here.** The list reads no `circle`
+(`context:` names `mode` only). The filter is a local `Choice` with no effect:
+it asks nothing and sends nothing. Every row draws its `ScopePill` with no
+filter in its guard. Opening a row, a waiting row or an existing conversation
+is a press that leaves (`leave`), and signs nothing. The one write is `start`,
+entered on the list at `self` (`entered_at: self`), placed at the pair room's
+scope (`community`), at stage `proposal`, and confirmed: CC's cell for
+`membership:{stage}` attest is `always` there, and the row widens from `self`
+besides. It sends nothing chosen on the list (`sends: []`): the person is the
+row the sheet names, and the sheet says who will see the chat (`fact_1`).
+
+**What the model leaves out.** Which circle a row is in, and so which rows a
+circle filter hides (a `per:` instance is checked for one element, CSD5 §6
+item 3); the order of rows; the time on a row; which person was picked (the
+picked person and the room the rooms read says exists are one element, the
+card's claim). The five other kinds of Waiting for you (gap
+`chats-other-waiting`). Answering a waiting thing here: a waiting row opens
+its card, where the answer is that card's write (CSD-106, CSD-109, CSD-094).
+Founding a group (`founding`) is CSD-102's write, drawn here as one
+`CardShell` as before.
+
+**The tie to the Kotlin.** `CommunitiesScreens.kt` builds the rooms list's tags
+from `CommunityTags` constants and builders, and each old tag is claimed under
+`was:`:
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `screen_community_chats` (the page) | `screen_community_chats` (`CommunityTags.CHATS`; the derived tag is the same word) |
+| `screen_community_chats` (the page) | `screen_community_chats` (`CommunityTags.CHATS`) |
 | `state_community_chats_rooms` (value: the state) | `community_chats_loading`, `community_chats_error`, `community_chats_not_on_this_node`, `community_chats_empty`, `community_chats_list` |
 | `row_community_chats_room.<room>` | `community_chat_row_<slug>` |
 | `txt_community_chats_not_a_contact.<room>` | `txt_community_chats_not_a_contact.<slug>` (the same) |
@@ -124,14 +256,25 @@ and the gate now reads those. Each old tag is claimed under `was:` in §2.1's
 | `btn_community_chats_found_open` | `btn_community_create_open` (`CommunityTags.CREATE_OPEN`) |
 | `card_community_chats_founding` | `card_community_create` (`CommunityTags.CREATE_CARD`) |
 | `btn_community_chats_open_room.<room>`, `btn_community_chats_open_pair.<room>` | the row itself is the press |
+| every other instance | not drawn today (§6) |
 
 `flag_community_chat_room_unopenable_<slug>` (`chatUnopenable`) is built and
 never drawn: a room of more than two opens by its id now, so no row carries it.
 
 ```yaml csd:inputs
+# The list is opened in no one circle: it reads no `circle` (L6, registry draft 6). `mode` decides the agent's row.
+context: [mode]
 local:
-  founding: {type: bool}
+  # The circle filter: All, or one circle picked (`circle` stands for any one; §2.0). Local: no effect, no read.
+  filter:       {type: enum, values: [all, circle]}
+  founding:     {type: bool}
+  # New chat's list of people is open.
+  picking:      {type: bool}
+  # What the last start left on the list: the node's refusal with its id, or no answer at all.
+  start_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id, lives_while: picking}
 reads:
+  # GET /v1/communities: every room the caller is ACTIVE in, two-person chats included (0.6 `is_pair_room`,
+  # `chat_with`; §2.2). On 0.6 every row's `cohort_scope` is `community`: the pill's circle.
   rooms:
     via: {verb: GET, path: /v1/communities}
     of: []
@@ -140,11 +283,11 @@ reads:
       # refused: a non-2xx with a reason id. not_mounted: an id-less 404, the route
       # is not on this node (CommunitiesViewModel.classify).
       kind:    {type: enum, values: [listed, refused, not_mounted]}
-      # at least one room at this tier, pair rooms included (roomsFor, includePairs = true)
+      # at least one room, pair rooms included (roomsFor, includePairs = true)
       any:     {type: bool}
       # the room is a pair room (0.5 `kind: pair`; 0.6 `is_pair_room: true`)
       pair:    {type: bool}
-      # GET /v1/contacts names a contact whose chat_community_id is the room's id.
+      # the pair room is with one of the person's contacts (0.6 `chat_with`; 0.5 the derived chat_community_id).
       # Best effort: a failed contacts read is no contact (CSD-110 §3).
       contact: {type: bool}
     where:
@@ -154,14 +297,65 @@ reads:
       - "rooms.any or (not rooms.pair and not rooms.contact)"
       # Only a pair room is with a contact (pairContact).
       - "rooms.pair or not rooms.contact"
+  # GET /v1/notes (CSD-008): the person's notes to self, one row in this list. `{self_rooms, notes: [...], total}`.
+  notes:
+    via: {verb: GET, path: /v1/notes}
+    of: []
+    carries:
+      any: {type: bool, facet: data}
+  # GET /v1/agent/history (CSD-010): the agent's conversation, one row, only where an agent is attached (it is the
+  # agent's route, asked only in `mode = agent`).
+  agent:
+    via: {verb: GET, path: /v1/agent/history}
+    of: []
+  # GET /v1/self/invites (CSD-106, CSD-109): invitations to a group or a chat, and contact requests, that wait for this
+  # person's answer (src/membership_invites.rs `inbox`).
+  inbox:
+    via: {verb: GET, path: /v1/self/invites}
+    of: []
+    carries:
+      waiting: {type: bool, facet: data}
+  # GET /v1/self/add-device (CSD-094): a device asking to join, held for the person's answer (a row in phase `held`).
+  devices:
+    via: {verb: GET, path: /v1/self/add-device}
+    of: []
+    carries:
+      waiting: {type: bool, facet: data}
+  # GET /v1/contacts (CSD-005): the people New chat picks from, asked when it opens.
+  contacts:
+    via: {verb: GET, path: /v1/contacts}
+    of: []
+    carries:
+      rows: {type: bool, facet: data}
+writes:
+  # POST /v1/chat {key_id}: founds the two-person chat with the picked person and invites them (CIRISServer
+  # src/communities.rs `start_chat`; on 0.6 the pair room is a community, CSD-005 `accept`). The founding signs a
+  # `group:roster` attest and a `membership:{stage}` attest at stage proposal, both `always` in CC's cell: one confirm
+  # covers both (the model holds one row per write, the proposal). Entered on the list, at `self` (registry draft 6),
+  # placed at the room's scope. Shows afterwards as the pair room in the rooms read, which the unknown branch asks again.
+  start: {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: self, stage: proposal, confirm: true, observed_by: rooms.pair}
 defs:
-  listed: "rooms = ok and rooms.kind = listed and rooms.any"
+  listed:    "rooms = ok and rooms.kind = listed and rooms.any"
+  has_notes: "notes = ok and notes.any"
+  has_agent: "mode = agent and agent = ok"
+  # Every conversation read answered with nothing: only then is the list's sentence drawn (L3). An attached agent's
+  # conversation is always a row.
+  nothing:   "mode = node and rooms = ok and rooms.kind = listed and not rooms.any and notes = ok and not notes.any"
+  waits:     "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)"
+  # Whether a conversation with the picked person exists is known only from an answered list (L3, L8).
+  known:     "rooms = ok and rooms.kind = listed"
+  has_chat:  "known and rooms.pair and rooms.contact"
+  people:    "picking and contacts = ok and contacts.rows"
 ```
 
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
 instances:
+  - {id: screen, primitive: CardShell, was: screen_community_chats}
+  # The circle filter: no effect, no read. Never the statement: no row's pill reads it.
+  - {id: filter, primitive: Choice, var: filter}
+  # ── the conversations, one block per read ──
   - id: rooms
     primitive: StateBlock
     of: rooms
@@ -174,41 +368,130 @@ instances:
       empty:            "rooms = ok and rooms.kind = listed and not rooms.any"
       populated:        listed
     was: {loading: community_chats_loading, error: community_chats_error, refused: community_chats_error, not_on_this_node: community_chats_not_on_this_node, empty: community_chats_empty, populated: community_chats_list}
-  - {id: screen, primitive: CardShell, was: screen_community_chats}
   - {id: room, primitive: ItemRow, of: rooms, per: room, present: listed, was: "community_chat_row_$id"}
+  - {id: room_scope, primitive: ScopePill, of: rooms, per: room, present: listed, slots: [group]}
+  - {id: room_time, primitive: FieldRow, of: rooms, per: room, present: listed}
   - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "listed and rooms.pair and not rooms.contact", was: "txt_community_chats_not_a_contact.$id"}
+  - id: notes
+    primitive: StateBlock
+    of: notes
+    states:
+      idle:      "notes = idle"
+      loading:   "notes = pending"
+      error:     "notes = failed"
+      empty:     "notes = ok and not notes.any"
+      populated: has_notes
+  - {id: note, primitive: ItemRow, of: notes, per: note, present: has_notes}
+  - {id: note_scope, primitive: ScopePill, of: notes, per: note, present: has_notes}
+  - id: agent
+    primitive: StateBlock
+    of: agent
+    present: "mode = agent"
+    states:
+      idle:      "agent = idle"
+      loading:   "agent = pending"
+      error:     "agent = failed"
+      populated: "agent = ok"
+  - {id: agent_row, primitive: ItemRow, of: agent, per: agent, present: has_agent}
+  - {id: agent_scope, primitive: ScopePill, of: agent, present: has_agent}
+  # The AI mark (CC 3.4.14, R1 and R2): the agent's row never reads as a person.
+  - {id: agent_ai, primitive: Chip, of: agent, present: has_agent}
+  # The list's sentence for nothing, naming the filter: only when every read answered with nothing.
+  - {id: list_empty, primitive: FieldRow, present: "nothing and filter = all"}
+  - {id: filter_empty, primitive: FieldRow, present: "nothing and filter = circle"}
+  # ── Waiting for you, above the list ──
+  - {id: waiting, primitive: CardShell, present: waits}
+  # The count is drawn only when every read it sums answered (L4).
+  - {id: waiting_count, primitive: FieldRow, of: inbox, present: "waits and inbox = ok and devices = ok"}
+  - id: inbox
+    primitive: StateBlock
+    of: inbox
+    states:
+      idle:      "inbox = idle"
+      loading:   "inbox = pending"
+      error:     "inbox = failed"
+      empty:     "inbox = ok and not inbox.waiting"
+      populated: "inbox = ok and inbox.waiting"
+  - {id: invite, primitive: ItemRow, of: inbox, per: invite, present: "inbox = ok and inbox.waiting"}
+  - {id: invite_scope, primitive: ScopePill, of: inbox, per: invite, present: "inbox = ok and inbox.waiting", slots: [group]}
+  - id: devices
+    primitive: StateBlock
+    of: devices
+    states:
+      idle:      "devices = idle"
+      loading:   "devices = pending"
+      error:     "devices = failed"
+      empty:     "devices = ok and not devices.waiting"
+      populated: "devices = ok and devices.waiting"
+  - {id: device, primitive: ItemRow, of: devices, per: request, present: "devices = ok and devices.waiting"}
+  - {id: device_scope, primitive: ScopePill, of: devices, per: request, present: "devices = ok and devices.waiting"}
   - {id: founding, primitive: CardShell, present: founding, was: card_community_create}
+  # ── New chat ──
+  - id: people
+    primitive: StateBlock
+    of: contacts
+    present: picking
+    states:
+      loading:   "contacts = pending"
+      error:     "contacts = failed"
+      empty:     "contacts = ok and not contacts.rows"
+      populated: people
+  - {id: person, primitive: ItemRow, of: contacts, per: contact, present: people}
+  # Whether a conversation with them exists is not known until the rooms read answered: the row says so.
+  - {id: person_unknown, primitive: FieldRow, of: contacts, per: contact, present: "people and not known"}
+  - {id: start_refused, primitive: FieldRow, present: "picking and start_result = refused"}
+  - {id: start_unknown, primitive: FieldRow, present: "picking and start_result = failed"}
+  # Who will see it, before the chat is founded (CSD-149 §2.4, 3): fact_1 says it.
+  - id: start
+    primitive: ConfirmSheet
+    while: people
+    shows: []
+    confirm:
+      - issue: start
+        on_ok:      [{set: {picking: false}}, {leave: true}]
+        on_refused: [{set: {start_result: refused}}]
+        on_fail:    [{set: {start_result: failed}}, {ask: rooms}]
 ```
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, effect: [{ask: rooms}], was: btn_community_chats_refresh}
-  - {id: found_open, present: "not founding", effect: [{set: {founding: true}}], was: btn_community_create_open}
+  # The list asks by itself when it opens (`LaunchedEffect`), and the Kotlin also offers the press; the model writes both
+  # as this press. Not a control when the list opens.
+  - {id: refresh, effect: [{ask: rooms}, {ask: notes}, {ask: inbox}, {ask: devices}], was: btn_community_chats_refresh}
+  # The agent's conversation is asked only where an agent is attached. Not a control.
+  - {id: load_agent, present: "mode = agent", effect: [{ask: agent}]}
+  - {id: found_open, present: "not founding and not picking", effect: [{set: {founding: true}}], was: btn_community_create_open}
   - {id: found_cancel, present: founding, effect: [{set: {founding: false}}]}
+  # Opening a row is navigation and signs nothing.
   - {id: open_room, per: room, present: "listed and not rooms.pair", effect: [{leave: true}]}
   - {id: open_pair, per: room, present: "listed and rooms.pair", enabled: "rooms.contact",
      reason: mobile.community_chat_not_a_contact, effect: [{leave: true}]}
+  - {id: open_note, per: note, present: has_notes, effect: [{leave: true}]}
+  - {id: open_agent, present: has_agent, effect: [{leave: true}]}
+  # A waiting row opens the card where it is answered (its permanent home, CSD-149 §2.5).
+  - {id: open_invite, per: invite, present: "inbox = ok and inbox.waiting", effect: [{leave: true}]}
+  - {id: open_device, per: request, present: "devices = ok and devices.waiting", effect: [{leave: true}]}
+  # New chat: the people the person has as contacts.
+  - {id: new_chat, present: "not picking and not founding", effect: [{set: {picking: true}}, {ask: contacts}]}
+  - {id: new_chat_close, present: picking, effect: [{set: {picking: false}}, {drop: [contacts]}]}
+  - {id: people_retry, present: "picking and contacts = failed", effect: [{ask: contacts}]}
+  # Picking a person: the conversation that exists opens (navigation); where none exists, the sheet (who will see it).
+  - {id: pick_open, per: contact, present: "people and has_chat", effect: [{leave: true}]}
+  - {id: pick_new, per: contact, present: "people and known and not has_chat", effect: [{open: start}]}
 ```
 
-**CC's L6 readings (CC 4.5.13, 2026-12-02) change nothing in this model**,
-because it issues no write. Two writes drawn here belong to other cards: the
-founding record (CSD-102; a `membership:{stage}` attest, which the table
-confirms always), and the inbox's Decline (CSD-106), which today stands behind
-`AnswerConfirm`. CC settled it (CC 4.5.13, 2026-12-02): declining ANY
-invitation, a community's as well as a pair room's, is a way out and takes one
-step. The row is an attest on `membership:{stage}` at stage decline (the
-server's `membership:decline`, `refs.answers` the proposal, signed by the
-invitee). The pinned cell answers by stage (`transitions.json`, `membership:{stage}` attest): confirm
-is `true`, and `false` at stages `decline` and `resignation`. The inbox drawn on
-this list asks for a confirm before a decline, so that
-is a code gap here (`invite-decline-confirmed`); an accept stays confirmed
-(`membership:{stage}` attest, `confirm: true`).
+**CC's L6 readings change nothing for the rows.** Opening is navigation. The
+one write, `start`, is confirmed (above). Two writes drawn from here belong to
+other cards: the founding record (CSD-102; a `membership:{stage}` attest,
+confirmed always), and an invitation's Accept and Decline (CSD-106), answered
+on that card after a waiting row opens it. CC settled the decline (CC 4.5.13,
+2026-12-02): declining any invitation is a way out and takes one step; the
+inbox this list draws today asks a confirm before a decline (gap
+`invite-decline-confirmed`).
 
-The screen asks `rooms` on its own when it is composed (`LaunchedEffect`); the
-model writes that as the refresh press, which the Kotlin also offers. A pair
-room whose contact is gone is drawn with its sentence and does not open: the
-model's disabled `open_pair` with that sentence as its reason is the same thing,
-since the row has no press and the flag beside it is the reason.
+A pair room whose contact is gone is drawn with its sentence and does not open:
+the model's disabled `open_pair` with that sentence as its reason is the same
+thing, since the row has no press and the flag beside it is the reason.
 
 ### 2.2 On a 0.6 node (edition 2)
 
@@ -256,42 +539,13 @@ Measured on a real 0.6 node (2026-12-02):
 * **`GET /v1/contacts` on 0.6 has no `chat_community_id`.** Its rows are
   `{key_id, node, identity, kind, dial_hints, recorded_at, contact: true}` (the
   dial-hint records), so on 0.6 the contact comes from `chat_with` alone.
+* **The row carries no time of its last message.** Nothing in the 0.6 room row
+  above is a last-message time; `founded_at` is when the room began. Newest
+  first needs one: **0.6: pending (CIRISServer)**, and the row's time is drawn
+  from no read until it is served (gap `chats-newest-first`).
 
 * **`POST /v1/communities` on 0.6** reads `name`, `members`, `tier`, `private`
   only; `cohort_subkind` is not read (CSD-102 §3 has the contract).
-
-```yaml csd:code_gaps
-- id: chat-roster-from-chat-answer
-  card: 'a pair names the other person from the room row''s chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)'
-  code: 'on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer''s memberKeyIds'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: 'pairRoster\(community\?\.memberKeyIds'
-- id: not-asked-drawn-as-loading
-  card: 'before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
-  code: 'roomsOrState draws community_chats_loading for CommunityListRead.NotAsked as well as for Loading'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
-- id: invite-decline-confirmed
-  card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
-  code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InvitationsViewModel.kt
-  open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
-- id: failure-drawn-as-refusal
-  card: 'a refusal (the node answered no) and a failure (nothing readable arrived) are two states, refused and error'
-  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_chats_error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'else -> CommunityReadFailure\.Refused\(null'
-- id: reread-keeps-list
-  card: 'a re-read is pending until the node answers, and the list shows the loading block while it is (CSD/5 L3)'
-  code: 'refresh leaves a Loaded list drawn while the re-read is in flight, with nothing saying a read is out'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'if \(_rooms\.value !is CommunityListRead\.Loaded\) _rooms\.value = CommunityListRead\.Loading'
-- id: refusal-body-says-no-answer
-  card: 'a refusal says the node refused, in its reason''s words; only a failure says the node did not answer'
-  code: 'CommunityFailureBlock draws community_read_failed_body ("The node was asked and did not answer") under every Refused, a reason id included'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'body = s\("community_read_failed_body"\),'
-```
 
 ### 2.2.1 What an invitation into a room lets the new member read
 
@@ -339,21 +593,26 @@ non-founder in a room of three may not be told who the third person is.
 
 ## 3. Contracts (who)
 
-CIRISServer 0.5.217, `src/communities.rs`; node URL
-only, as CSD-102 §3 states and pins.
+CIRISServer 0.5.217 and 0.6 (edition 2), `src/communities.rs`; node URL only,
+as CSD-102 §3 states and pins, except the agent's conversation, which is the
+agent's.
 
 | value | route | handler | notes |
 |---|---|---|---|
 | the rooms (0.5) | `GET /v1/communities` | `list_communities` :1418 | every room the caller is ACTIVE in, pair rooms included (`kind_of` :202); the tier filter is the client's, on the row's `tier` |
-| the rooms (0.6, edition 2) | `GET /v1/communities` | `src/communities.rs::list_communities` :280 | `200 {communities: [room…], total, resume: null}`; each row as §2.2 lists, `kind` always `room`, `is_pair_room` and `chat_with` mark a pair room. A pair room of ours that lost a both-opened race is left out. Refusals, each `{error, reason_id}`: `401 auth.owner_gate.missing_bearer`, `401 auth.owner_gate.invalid_session`, `403 auth.owner_gate.not_owner`, `403 community.delegation_denied` (a delegate without `chat_read`), `503 chat.store_unavailable`, `503 auth.owner_gate.store_unavailable`, `503 auth.owner_gate.no_self_identity`, `403 auth.owner_gate.node_unowned`, `503 community.undecided`. An empty 404 is the route not mounted (`not_on_this_node`); a 404 with a body is a refusal |
+| the rooms (0.6, edition 2) | `GET /v1/communities` | `src/communities.rs::list_communities` :280 | `200 {communities: [room…], total, resume: null}`; each row as §2.2 lists, `kind` always `room`, `is_pair_room` and `chat_with` mark a pair room, `cohort_scope` is the pill's circle. A pair room of ours that lost a both-opened race is left out. Refusals, each `{error, reason_id}`: `401 auth.owner_gate.missing_bearer`, `401 auth.owner_gate.invalid_session`, `403 auth.owner_gate.not_owner`, `403 community.delegation_denied` (a delegate without `chat_read`), `503 chat.store_unavailable`, `503 auth.owner_gate.store_unavailable`, `503 auth.owner_gate.no_self_identity`, `403 auth.owner_gate.node_unowned`, `503 community.undecided`. An empty 404 is the route not mounted (`not_on_this_node`); a 404 with a body is a refusal |
+| notes to self | `GET /v1/notes` | CSD-008 §3 | `{self_rooms, notes: [...], total}`; the row's circle is `self` |
+| the agent's conversation | `GET /v1/agent/history` (the agent's) | CSD-010 §3 | asked only where an agent is attached; the row is marked as an AI |
+| what waits: invitations and contact requests | `GET /v1/self/invites` | CIRISServer `src/membership_invites.rs` `inbox` (CSD-106, CSD-109) | `{invitee_key_id, invites: [...], contact_requests}`; each invitation carries `group_kind`, `group_name`, `is_pair_room` |
+| the invitee's inbox drawn on today's list (0.6: each invitation also carries `group_kind: community`, `is_pair_room`, `chat_with`, `superseded`) | `GET /v1/self/invites` · `POST /v1/self/invites/{id}/accept` · `POST /v1/self/invites/{id}/decline` | CIRISServer (CSD-106) | today drawn on Communities and Affiliations, not on Local rooms (an invitation carries no `cohort_subkind` yet), with Accept and Decline on the row. Under Waiting for you a row opens CSD-106, where the answer is that card's write (§2.1) |
+| what waits: a device asking to join | `GET /v1/self/add-device` | CIRISServer `src/add_device.rs:1378` (CSD-094) | a row in phase `held` waits for the owner's answer |
+| the people New chat picks from | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005) | whether a conversation with them exists comes from the rooms read (`chat_with`), never from this one on 0.6 |
+| found a chat with a new person | `POST /v1/chat` `{key_id}` | `start_chat` (`src/communities.rs` on 0.6; `contacts_chat.rs` on 0.5) | founds the pair room and invites the other person: a `group:roster` attest and a `membership:{stage}` attest at stage proposal, both confirmed always (CC's cell). Today CSD-091's `UserChatViewModel.enter` calls it when the chat screen opens, with no sheet (gap `chats-start-without-sheet`) |
 | the node's edition | `GET /v1/federation/conformance` | CIRISServer (CSD-102 §3) | `CommunitiesViewModel.refresh` reads `edition` (`2` is 0.6, no member is 0.5.x) once, for the founding card; the list itself is drawn the same on both and reads no edition, so it is context, not an input |
-| found a room | `POST /v1/communities` | `create_community` | sends `tier` and nothing else of place; `cohort_subkind` is **0.6: pending (CIRISServer#852)** (CSD-102 §1). The code still sends `cohort_subkind: geographic` from Local community (CSD-102 `csd:code_gaps`) |
+| found a room | `POST /v1/communities` | `create_community` | CSD-102's write; sends `tier` and nothing else of place; `cohort_subkind` is **0.6: pending (CIRISServer#852)** |
 | the room just selected | `GET /v1/communities/{id}` | `CommunitiesViewModel.select` | after founding, the list opens the new room |
-| the invitee's inbox (0.6: each invitation also carries `group_kind: community`, `is_pair_room`, `chat_with`, `superseded`) | `GET /v1/self/invites` · `POST /v1/self/invites/{id}/accept` · `POST /v1/self/invites/{id}/decline` | CIRISServer (CSD-106) | drawn on Communities and Affiliations, not on Local rooms: an invitation carries no `cohort_subkind` yet |
-| the contact a pair room is with | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005) | each contact carries the derived `chat_community_id`; the pair room whose id equals it is that contact's. Best effort: a failed contacts read leaves every pair room listed as "not a contact any more", which is the honest reading of "no grant this node can see" |
-| opening a pair room | `POST /v1/chat` `{key_id}` | `contacts_chat.rs::start_chat` | not called here — CSD-091's `UserChatViewModel.enter` calls it on the chat screen this row opens |
-| opening a room of more than two | `GET /v1/chat/{id}/messages`, `POST /v1/chat/{id}/messages` | `contacts_chat.rs` (CIRISServer#594) | not called here — the row hands the room's id to CSD-091's chat screen, which reads and writes the room by id |
-| a pair room still joining (0.5.218) | `GET /v1/communities` lists the rooms the caller is ACTIVE in | CIRISServer (`src/communities.rs::list_communities`) | **by the route, not listed here**: since 0.5.218 a pair room opens by invitation (CIRISServer#706), and until both people are seated the invitee is in no room, so the Chats list cannot show an invitation; the opener's one-member room is listed only once its record is held. An invitation to talk is shown on the contact's People row (CSD-005) and the waiting room in the chat itself (CSD-091 `chat_pair_waiting`) |
+| opening a room of more than two | `GET /v1/chat/{id}/messages`, `POST /v1/chat/{id}/messages` | `contacts_chat.rs` (CIRISServer#594) | not called here — the row hands the room's id to CSD-091's chat screen |
+| a room's last message time | none | — | **0.6: pending (CIRISServer)**: no read serves it (§2.2) |
 | a room's files | the files panel of CSD-091 (`btn_chat_files`), this room's drive | CIRISServer | **live** (0.5.242) — CSD-091 §3 has the routes |
 
 ## 4. Flow (how)
@@ -368,23 +627,133 @@ expect:
 
 *Cannot assert on one node:* a pair row (`community_chat_row_*` with a
 contact) and the chat it opens need a peered contact; a room of more than two
-needs CSD-102's founding on a node with contacts.
+needs CSD-102's founding on a node with contacts. *Cannot assert at all yet:*
+the merged list, the filter, Waiting for you and New chat (§6).
 
 ## 5. QA plan
 
-**Platforms.** All five; the chain ends on the tab.
+**Platforms.** All five.
 
-**Acceptance — functional**
+**Acceptance — functional (today's rooms list)**
 1. A pair room lists under Communities and never under Affiliations (`CommunitiesLogicTest.chatsShowPairRoomsAtTheCommunityTierOnly`).
 2. A pair room resolves to the contact whose `chat_community_id` is its id, and
    to nobody otherwise (`CommunitiesLogicTest.aPairRoomIsWithTheContactWhosePairIdItIs`).
 3. A room of more than two opens by its id, never through `POST /v1/chat`
    (`UserChatViewModelTest` pins the chat side).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **18 states** and finds no
-law broken; TLC on `formal/csd5/CSD110.tla` reaches the same 18 distinct states and finds no invariant violated. It is small
-because the screen is: one read, one disclosure, and presses that leave. Its tags are tied to the Kotlin by `was:` rows (§2.1). Read from source, not observed on a node: every `where:`
-clause. Observed on a 0.6 node: the facts of §2.2.
+**When the list is built.** No row is drawn without its pill; a filter asks
+nothing; the empty sentence only when every read answered; the count only when
+every read it sums answered; picking a person with a conversation opens it, and
+one without meets the sheet before `POST /v1/chat` is sent.
+
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **57,020 states** and finds
+no law broken; TLC on `formal/csd5/CSD110.tla` must reach the same count. The
+six reads multiply; none can be merged without saying two reads were one. Read from
+source, not observed on a node: every `where:` clause and the routes of §3
+beyond the rooms list. Observed on a 0.6 node: the facts of §2.2.
 
 **Not tested here.** The transcript — CSD-091's. Whether the fold is right —
-the node's.
+the node's. Answering a waiting thing — its card's.
+
+## 6. Delta: card vs code
+
+Every place the code does not do what this card says. Today the code is the
+rooms list of one tier, so most of the card is ahead of it.
+
+```yaml csd:code_gaps
+- id: chat-roster-from-chat-answer
+  card: 'a pair names the other person from the room row''s chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)'
+  code: 'on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer''s memberKeyIds'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'pairRoster\(community\?\.memberKeyIds'
+- id: not-asked-drawn-as-loading
+  card: 'before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
+  code: 'roomsOrState draws community_chats_loading for CommunityListRead.NotAsked as well as for Loading'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
+- id: invite-decline-confirmed
+  card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
+  code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InvitationsViewModel.kt
+  open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
+- id: failure-drawn-as-refusal
+  card: 'a refusal (the node answered no) and a failure (nothing readable arrived) are two states, refused and error'
+  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_chats_error'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_while: 'else -> CommunityReadFailure\.Refused\(null'
+- id: reread-keeps-list
+  card: 'a re-read is pending until the node answers, and the list shows the loading block while it is (CSD/5 L3)'
+  code: 'refresh leaves a Loaded list drawn while the re-read is in flight, with nothing saying a read is out'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_while: 'if \(_rooms\.value !is CommunityListRead\.Loaded\) _rooms\.value = CommunityListRead\.Loading'
+- id: refusal-body-says-no-answer
+  card: 'a refusal says the node refused, in its reason''s words; only a failure says the node did not answer'
+  code: 'CommunityFailureBlock draws community_read_failed_body ("The node was asked and did not answer") under every Refused, a reason id included'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'body = s\("community_read_failed_body"\),'
+- id: chats-one-list
+  card: 'one list of every conversation the person is in, across circles, and the app opens on it (CSD-149 section 2.2)'
+  code: 'this screen lists the rooms of one tier and is placed in the Chats tab of Communities and affiliations only'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
+  open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
+  blocked_on: 'CIRISClient#382'
+- id: chats-notes-and-agent-are-rows
+  card: 'notes to self and the agent''s conversation are rows of this list (section 2.0)'
+  code: 'Notes and Interact are screens of their own, placed in the Chats tab of Just me'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
+  open_while: 'Placement\(NavSurface\.Notes, Tab\.CHATS'
+  blocked_on: 'CIRISClient#382'
+- id: chats-scope-pill
+  card: 'every row draws its circle as a ScopePill, with its group, whatever filter is picked'
+  code: 'a room row draws its name and its count of people; no row carries a circle'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_until: 'scope_community_chats_'
+  blocked_on: 'CIRISClient#385'
+- id: chats-circle-filter
+  card: 'a filter row above the list, All then one per circle, local: it asks nothing and sends nothing'
+  code: 'the circle is chosen before the list, in the shell''s bar; the list has no filter'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_until: 'opt_community_chats_filter'
+  blocked_on: 'CIRISClient#385'
+- id: chats-newest-first
+  card: 'newest first, each row drawing the time of its last message (section 2.0); 0.6 serves no such time yet (section 2.2)'
+  code: 'rooms of more than two first, then pairs, each by name'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_while: 'compareBy<CommunityRoom> \{ it\.isPair \}'
+  blocked_on: 'CIRISClient#382'
+- id: chats-empty-from-one-read
+  card: 'one sentence for nothing, drawn only when every read behind the list answered with nothing, naming the filter'
+  code: 'the rooms read alone draws community_empty ("You are not in any community yet")'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'emptyMessage = s\("community_empty\$tierKey"\)'
+  blocked_on: 'CIRISClient#382'
+- id: chats-waiting-above
+  card: 'Waiting for you above the list: invitations, contact requests and devices asking to join, each with its pill, a count only when every read answered'
+  code: 'the community inbox (CSD-106) is drawn at the top of each tier''s list, for that tier''s invitations only; contact requests and devices are not drawn here'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY'
+  blocked_on: 'CIRISClient#385'
+- id: chats-other-waiting
+  card: 'a ballot, a request from one of your devices, a deferral, an accord invocation and a held change to your devices also wait here (CSD-149 section 2.5); not in this model'
+  code: 'each is drawn only on its own card'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_until: 'waiting_for_you'
+  blocked_on: 'CIRISClient#385'
+- id: chats-new-chat
+  card: 'New chat on the list: pick a person; an existing conversation opens, a new one meets the sheet'
+  code: 'a chat with a person starts only from that person''s row on People (CSD-005 Open chat)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_until: 'btn_community_chats_new_chat'
+  blocked_on: 'CIRISClient#382'
+- id: chats-start-without-sheet
+  card: 'starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)'
+  code: 'the chat screen founds the pair room with POST /v1/chat when it opens, with no sheet'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
+  open_while: 'callTyped\("startChat"\)'
+  blocked_on: 'CIRISClient#385'
+```
+
+**Not checked against the code, and so not declared:** that the pill draws the
+scope the row's read serves and not another the item reports (the registry's
+`ScopePill`; CSD.md §11, item 8: the card's claim), and that the sheet names
+the right person.

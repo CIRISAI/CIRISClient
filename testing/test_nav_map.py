@@ -160,3 +160,61 @@ def test_flow_only_is_derived_and_disjoint_from_the_tree():
         assert pre in flow, pre
     assert not flow & set(nav_map.build(has_agent=True)), "a flow-only screen the tree reaches is not flow-only"
     assert not flow & screen_atlas.SHELL
+
+
+# ── arm B: the destinations shell, derived from CSD-149 and nothing else ─────
+
+@pytest.fixture(scope="module")
+def card149() -> dict:
+    return nav_map.shell_card()
+
+
+def test_every_placement_of_csd149_has_a_way_or_says_it_has_none(card149):
+    hops = nav_map.build_destinations(has_agent=True)
+    routed = {s for s, _ in nav_map._routes(nav_map.APP.read_text(encoding="utf-8"))}
+    reached = {v["surface"] for v in hops.values()}
+    for surface, p in card149["placed"].items():
+        if p is None:
+            assert surface not in reached, f"{surface} has no row in CSD-149 and a way in the map"
+        elif surface in routed:
+            assert surface in reached, f"{surface} is placed on {p['destination']} and the map has no way there"
+    assert all(v["chain"][0].startswith("destination_") for v in hops.values())
+
+
+def test_the_destinations_follow_the_cards_rule():
+    hops = nav_map.build_destinations(has_agent=True)
+    assert hops["Contacts"]["chain"] == ["destination_people"]
+    assert hops["Files"]["chain"] == ["destination_files"]
+    assert hops["CommunityChats"]["chain"] == hops["AffiliationsChats"]["chain"] == ["destination_chats"]
+    assert hops["Help"]["chain"] == ["destination_more", "nav_more_help"]              # a row of one card opens it
+    assert hops["IdentityManagement"]["chain"] == [
+        "destination_me", "nav_me_devices", "nav_epistemic_identity_management"]      # a row of several lists them
+    assert hops["IdentityManagement"]["proposed"] == [True, True, False]
+    assert hops["CommunityRoster"]["chain"] == ["destination_people", "row_contacts_group.<group>"]
+    assert hops["UserChat"]["chain"][0] == "destination_chats"
+
+
+def test_more_s_agent_row_is_there_only_with_an_agent():
+    assert "LLMSettings" in nav_map.build_destinations(has_agent=True)
+    assert "LLMSettings" not in nav_map.build_destinations(has_agent=False)
+
+
+def test_the_open_destination_is_not_pressed_again():
+    place = nav_map.opening_destinations()
+    assert nav_map.hops_destinations(place, "CommunityChats", has_agent=False) == ([], [])
+    assert nav_map.hops_destinations(place, "Contacts", has_agent=False) == (["destination_people"], [True])
+
+
+def test_a_placement_the_frame_cannot_reach_fails_loudly(monkeypatch):
+    text = nav_map.SHELL_CARD.read_text(encoding="utf-8")
+    broken = text.replace("| Help | CSD-042 | Help | **More**, help | |", "| Help | CSD-042 | Help | **Elsewhere**, help | |")
+    assert broken != text
+    with pytest.raises(ValueError, match="Elsewhere"):
+        nav_map.shell_card(broken)
+    # More's help row taken out of §2.11: Help is still placed there, and the map will not guess a way
+    gone = re.sub(r"^\| More: help \|.*$", "", text, flags=re.M)
+    assert gone != text
+    parsed = nav_map.shell_card(gone)
+    monkeypatch.setattr(nav_map, "shell_card", lambda text=None: parsed)
+    with pytest.raises(ValueError, match="Help is placed under more, 'help'"):
+        nav_map.build_destinations(has_agent=True)
