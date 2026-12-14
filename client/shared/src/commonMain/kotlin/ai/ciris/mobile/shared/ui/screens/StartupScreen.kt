@@ -85,7 +85,12 @@ fun StartupScreen(
     // agent service lights do not apply — hide that row. AGENT (or not-yet-probed)
     // keeps the current 22-light behavior. Verify/prep/boot steps apply to both.
     val clientMode by viewModel.clientMode.collectAsState()
-    val showServiceLights = clientMode?.isNode != true
+    // The lights are for a start. Over a backend that was already serving
+    // (CIRISClient#459) this launch counted none, so no lights row is drawn:
+    // the phase word, the elapsed time and the status line remain.
+    val lightsSkipped by viewModel.lightsSkipped.collectAsState()
+    val showLights = !lightsSkipped
+    val showServiceLights = showLights && clientMode?.isNode != true
     val nodeWait by viewModel.nodeWait.collectAsState()
     val brainWait by viewModel.brainWait.collectAsState()
 
@@ -114,6 +119,8 @@ fun StartupScreen(
         val shouldRotate = languagesPreloaded && !phase.settled
         if (shouldRotate) {
             while (true) {
+                // Each turn re-renders the whole splash in another language: not in the background.
+                ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
                 delay(2500)
                 rotationLanguageIndex = (rotationLanguageIndex + 1) % SUPPORTED_LANGUAGES.size
                 val nextLang = SUPPORTED_LANGUAGES[rotationLanguageIndex]
@@ -198,15 +205,17 @@ fun StartupScreen(
             )
 
             // Prep lights row (6 lights for pydantic/native lib setup)
-            PrepLightsRow(
-                prepStepsCompleted = prepStepsCompleted,
-                hasError = hasError,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            if (showLights) {
+                PrepLightsRow(
+                    prepStepsCompleted = prepStepsCompleted,
+                    hasError = hasError,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
 
             // Prep label (above prep lights like Android)
             // Shows rotating languages if no explicit selection
-            Column(
+            if (showLights) Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(bottom = 16.dp)
             ) {
@@ -247,7 +256,7 @@ fun StartupScreen(
 
             // Verify lights row (11 steps: Phase 1 = 5, Phase 2 = 6)
             // Shown after prep completes, before services
-            if (prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
+            if (showLights && prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
                 VerifyLightsRow(
                     verifyStepsCompleted = verifyStepsCompleted,
                     hasError = hasError,

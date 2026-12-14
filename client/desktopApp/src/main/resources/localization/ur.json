@@ -4757,6 +4757,7 @@
     "setup_agent_provider": "کون سا پرووائیڈر؟",
     "setup_agent_on_device": "اسی آلے پر",
     "setup_agent_on_device_cost": "یہاں ایک چھوٹا ماڈل چلتا ہے۔ نجی اور مفت، لیکن سست۔",
+    "on_device_not_yet": "مزید جانچ کی ضرورت ہے۔ جلد آرہا ہے۔ فی الحال، کسی فراہم کنندہ کے ساتھ اپنی API کلید استعمال کریں (BYOK)۔",
     "setup_agent_ollama": "اس کمپیوٹر پر Ollama",
     "setup_agent_ollama_cost": "کسی کلید کی ضرورت نہیں۔ Ollama کا چلنا ضروری ہے۔",
     "setup_agent_other_provider": "کوئی اور پرووائیڈر",

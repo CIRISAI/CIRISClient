@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 6,
- "distinct_states": 1140600,
+ "distinct_states": 1068240,
  "context": [
   "mode"
  ],
@@ -190,7 +190,7 @@
     "openai",
     "other_provider"
    ],
-   "lives_while": "step = review or (step = agent and (provider != on_device or on_device_offered) and (provider != local or server_offered))"
+   "lives_while": "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"
   },
   "api_key": {
    "type": "text",
@@ -295,6 +295,8 @@
   "trace_asked": "not (disclosure = ok and not disclosure.trace)",
   "own_drawn": "want = yes and (llm = own or (signin != provider and llm = none))",
   "on_device_offered": "device = ok and device.on_device",
+  "on_device_enabled": "false",
+  "on_device_open": "on_device_offered and on_device_enabled",
   "server_offered": "device = ok and not device.on_device",
   "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
  },
@@ -678,6 +680,16 @@
    "tags": {
     "root": "opt_setup_agent_provider.other_provider",
     "cost": "opt_setup_agent_provider__cost.other_provider"
+   }
+  },
+  {
+   "id": "agent_on_device_not_yet",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and on_device_offered and not on_device_enabled",
+   "tags": {
+    "root": "txt_setup_agent_on_device_not_yet"
    }
   },
   {

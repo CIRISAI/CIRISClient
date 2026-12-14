@@ -82,6 +82,8 @@ object SetupTags {
     const val WANT = "opt_setup_agent_want"
     const val MODE = "opt_setup_agent_mode"
     const val HOSTED_ABSENT = "txt_setup_agent_hosted_absent"
+    /** Beside "On this device" while it is closed: why it cannot be picked (CSD-083 `agent_on_device_not_yet`). */
+    const val ON_DEVICE_NOT_YET = "txt_setup_agent_on_device_not_yet"
     const val LLM_PROVIDER = "opt_setup_agent_provider"
     const val MORE_PROVIDERS = "chip_setup_agent_providers"
     const val API_KEY = "input_setup_agent_key"

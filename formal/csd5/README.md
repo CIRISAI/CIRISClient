@@ -63,8 +63,12 @@ CIRISConstitution `formal/event_lifecycle`, which CC plans and has not built.
   The fifth holds the clean module against a state count that is off by one
   and requires the comparison to fail.
 
-CI runs `--self-test --tlc` and `--tlc` on every push (`build.yml`), fetching
-the jar by its release URL and refusing it unless the sha256 above matches.
+CI runs `--self-test --tlc` and `--tlc` in the `csd5 (TLC)` job of `build.yml`
+whenever something the walk reads changed (cards, these modules, the registry,
+the checkers, the client's Kotlin: `packaging/ci_scope.py`), fetching the jar
+by its release URL, or from the cache kept under its hash, and refusing it
+unless the sha256 above matches. That job is the one place a build run walks
+the cards; the tag's gates (`packaging/gates.sh`) run the walk without TLC.
 
 ## Run it
 

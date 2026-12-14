@@ -228,10 +228,12 @@ class CIRISApiClient internal constructor(
      * APIs get the same plugin through [httpClientConfig]), so every request
      * passes [AgentRateLimit]: the one place agent-bound traffic is paced
      * against the agent's 60/min limiter, and where a 429 on any route pauses
-     * the background pollers of every call site at once ([AgentRateGovernor]).
+     * the background pollers of every call site at once ([AgentRateGovernor]),
+     * and [AppVisibilityGate]: past the background grace no request leaves
+     * until the app is visible again, except during a call.
      */
     private fun agentHttpClient(block: HttpClientConfig<*>.() -> Unit = {}): io.ktor.client.HttpClient {
-        val withLimit: HttpClientConfig<*>.() -> Unit = { block(); install(AgentRateLimit) }
+        val withLimit: HttpClientConfig<*>.() -> Unit = { block(); install(AppVisibilityGate); install(AgentRateLimit) }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
     }
 
@@ -610,6 +612,7 @@ class CIRISApiClient internal constructor(
     }
 
     private val httpClientConfig: (HttpClientConfig<*>) -> Unit = {
+        it.install(AppVisibilityGate)
         it.install(AgentRateLimit)
         it.install(ContentNegotiation) {
             json(jsonConfig)

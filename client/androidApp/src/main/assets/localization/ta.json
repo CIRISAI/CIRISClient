@@ -1472,6 +1472,7 @@
     "setup_agent_provider": "எந்த வழங்குநர்?",
     "setup_agent_on_device": "இந்தச் சாதனத்தில்",
     "setup_agent_on_device_cost": "ஒரு சிறிய மாதிரி இங்கே இயங்குகிறது. தனிப்பட்டது மற்றும் இலவசம், ஆனால் மெதுவானது.",
+    "on_device_not_yet": "மேலும் சோதனை தேவை. விரைவில் வருகிறது. தற்போதைக்கு, ஒரு வழங்குநருடன் உங்கள் சொந்த API key-ஐ பயன்படுத்தவும் (BYOK).",
     "setup_agent_ollama": "இந்தக் கணினியில் Ollama",
     "setup_agent_ollama_cost": "சாவி தேவையில்லை. Ollama இயங்கிக் கொண்டிருக்க வேண்டும்.",
     "setup_agent_other_provider": "வேறொரு வழங்குநர்",

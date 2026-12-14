@@ -1438,6 +1438,7 @@
     "setup_agent_provider": "どのプロバイダーですか？",
     "setup_agent_on_device": "このデバイス上",
     "setup_agent_on_device_cost": "小さなモデルがここで実行されます。プライベートかつ無料ですが、速度は遅くなります。",
+    "on_device_not_yet": "さらなるテストが必要です。近日公開です。それまでは、プロバイダーで独自のAPIキー（BYOK）をご利用ください。",
     "setup_agent_ollama": "このコンピューター上のOllama",
     "setup_agent_ollama_cost": "キーは不要です。Ollamaが起動している必要があります。",
     "setup_agent_other_provider": "他のプロバイダー",

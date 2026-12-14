@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.StartLocalServerResult
+import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -482,8 +483,11 @@ fun LocalLlmServerDiscovery(
         } else if (!state.isDiscovering && state.discoveredServers.isEmpty() && state.errorMessage == null) {
             // No servers found - show "Start Local Server" option if device is capable
             val isCapable = localInferenceCapability?.isReady == true
+            // Starting a model on this device is closed while ON_DEVICE_INFERENCE_ENABLED is false (the owner's
+            // ruling of 2026-12-13): a capable device draws the reason in place of the start card.
+            val startOpen = isCapable && onDeviceNotYet() == null
 
-            if (isCapable && !state.isStartingServer && state.serverStartProgress == null) {
+            if (startOpen && !state.isStartingServer && state.serverStartProgress == null) {
                 // Show start server card
                 Card(
                     modifier = Modifier
@@ -617,6 +621,8 @@ fun LocalLlmServerDiscovery(
                         )
                     }
                 }
+            } else if (isCapable) {
+                OnDeviceNotYetNote(tag = "${LLM_ON_DEVICE_NOT_YET_TAG}.start")
             } else {
                 // Device not capable or hasn't probed capability yet
                 Text(

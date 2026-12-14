@@ -17,6 +17,11 @@ import ai.ciris.mobile.shared.viewmodels.HostedAiOffer
 import ai.ciris.mobile.shared.viewmodels.LLMSettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.LlmAdapterItem
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
+import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
+import ai.ciris.mobile.shared.ui.components.LLM_ON_DEVICE_NOT_YET_TAG
+import ai.ciris.mobile.shared.ui.components.OnDeviceNotYetNote
+import ai.ciris.mobile.shared.ui.components.llmProviderRows
+import ai.ciris.mobile.shared.ui.components.showsOnDeviceNote
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -1654,15 +1659,24 @@ private fun ProvidersContent(
                 expanded = providerExpanded,
                 onDismissRequest = { providerExpanded = false }
             ) {
-                viewModel.availableProviders.forEach { (key, label) ->
+                // The on-device provider stays listed, disabled with its reason, while it is closed (the owner's
+                // ruling of 2026-12-13, ON_DEVICE_INFERENCE_ENABLED); the agent already on it may keep it.
+                llmProviderRows(viewModel.availableProviders, running = llmConfig?.provider).forEach { row ->
+                    val key = row.id
                     DropdownMenuItem(
-                        text = { Text(label) },
+                        text = {
+                            Column {
+                                Text(row.label)
+                                if (row.reason != null) OnDeviceNotYetNote(tag = "${LLM_ON_DEVICE_NOT_YET_TAG}.$key")
+                            }
+                        },
+                        enabled = row.enabled,
                         onClick = {
                             viewModel.onProviderChanged(key)
                             providerExpanded = false
                             onEditingChange(true)
                         },
-                        modifier = Modifier.testableClickable("menu_provider_$key") {
+                        modifier = Modifier.testableClickable("menu_provider_$key", enabled = row.enabled) {
                             viewModel.onProviderChanged(key)
                             providerExpanded = false
                             onEditingChange(true)
@@ -1671,6 +1685,9 @@ private fun ProvidersContent(
                 }
             }
         }
+
+        // Already on the model on this device: it keeps running, and the screen says it is closed to new choices.
+        if (showsOnDeviceNote(llmProvider)) OnDeviceNotYetNote()
 
         // Model selection (only show if not local_inference OR if a server is selected)
         if (llmProvider != "local_inference" || selectedServer != null) {
@@ -1988,7 +2005,9 @@ private fun AddProviderCardLocal(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
-                // On-device server start is handled by LocalLlmServerDiscovery below
+                // On-device server start is handled by LocalLlmServerDiscovery below, and is closed while
+                // ON_DEVICE_INFERENCE_ENABLED is false: the reason is drawn here.
+                if (onDeviceNotYet() != null) OnDeviceNotYetNote(tag = "${LLM_ON_DEVICE_NOT_YET_TAG}.card")
             } else if (localInferenceCapability.isComingSoon) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),

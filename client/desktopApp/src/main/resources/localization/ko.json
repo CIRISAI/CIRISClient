@@ -1586,6 +1586,7 @@
     "setup_agent_provider": "어떤 제공업체인가요?",
     "setup_agent_on_device": "이 기기에서",
     "setup_agent_on_device_cost": "작은 모델이 여기서 실행됩니다. 비공개이고 무료이지만 더 느립니다.",
+    "on_device_not_yet": "추가 테스트가 필요합니다. 곧 출시될 예정입니다. 지금은 제공업체와 함께 자체 API 키(BYOK)를 사용하세요.",
     "setup_agent_ollama": "이 컴퓨터의 Ollama",
     "setup_agent_ollama_cost": "키가 필요 없습니다. Ollama가 실행 중이어야 합니다.",
     "setup_agent_other_provider": "다른 제공업체",

@@ -26,6 +26,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
     private var _serverStarted = false
     private var _outputLineCallback: ((String) -> Unit)? = null
     private var _lastReportedServiceCount = 0
+    private var _healthyOnFirstCheck = false
+    override val answeredFirstHealthCheck: Boolean get() = _healthyOnFirstCheck
 
     // The PORT is no longer fixed: after a run-without-AI setup the brain shuts
     // down and only the node serves, on 4243 (CIRISAgent#1149). Defaults to the
@@ -49,6 +51,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
     actual override suspend fun startServer(): Result<String> {
         println("[PythonRuntime.iOS] startServer() called — polling for server at $serverUrl")
 
+        _healthyOnFirstCheck = false
         for (attempt in 0 until 60) {
             // Drive UI service lights from file on each poll
             pollStartupStatus()
@@ -60,6 +63,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             if (isHealthy) {
                 pollStartupStatus() // Final poll
                 _serverStarted = true
+                _healthyOnFirstCheck = attempt == 0
                 println("[PythonRuntime.iOS] Server is healthy after $attempt attempts")
                 return Result.success(serverUrl)
             }

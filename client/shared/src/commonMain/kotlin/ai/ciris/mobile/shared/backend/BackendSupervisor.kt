@@ -266,6 +266,9 @@ class BackendSupervisor(
     fun run(scope: CoroutineScope, fastMs: Long = 500, steadyMs: Long = 5_000): Job =
         scope.launch {
             while (isActive) {
+                // Its probe is a request too: past the background grace it waits
+                // for the app to return, like every other (AppVisibility).
+                ai.ciris.mobile.shared.platform.AppVisibility.awaitMaySend()
                 tick()
                 delay(if (_state.value is BackendState.Thawing) fastMs else steadyMs)
             }

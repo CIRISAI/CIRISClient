@@ -245,6 +245,35 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * An intent for an Activity that is already on top (CIRISClient#459).
+     *
+     * The manifest declares this Activity `singleTop`, so an intent that used
+     * to create a second copy arrives here and the screen stays as it is. Every
+     * intent that reaches this Activity today asks for exactly that:
+     *
+     * - the launcher icon (MAIN/LAUNCHER) and the foreground-service
+     *   notification (`PythonRuntimeService.createNotification`) carry nothing;
+     * - a task notification (`ScheduledTaskNotifications`) carries
+     *   `navigate_to` and `task_id`, and `OAuthCallbackActivity` carries
+     *   `oauth_code` and `oauth_error`. Nothing in this app reads any of the
+     *   four, here or in `onCreate`, so nothing is lost by not reading them now;
+     * - `AppRestarter` clears the task and kills the process, so its intent
+     *   reaches `onCreate` of a new process and never comes here.
+     *
+     * The launch intent is deliberately NOT replaced (`setIntent`): `onCreate`
+     * reads the A/B variants from it (`CIRIS_VARIANT_*`), and an Activity
+     * recreated later must read the ones it was launched with.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Log.i(
+            TAG,
+            "onNewIntent: action=${intent.action} extras=${intent.extras?.keySet()?.sorted()} " +
+                "(already on top: the screen stays where it is)",
+        )
+    }
+
+    /**
      * Initialize Google Sign-In client
      */
     private fun initGoogleSignIn() {
@@ -490,14 +519,22 @@ class MainActivity : ComponentActivity() {
         try {
             // Kill any existing logcat reader and get a new generation ID
             // This ensures stale readers from activity recreation don't corrupt state
+            val alreadyRunning = PythonRuntimeService.isRunning
             val generation = PythonRuntime.prepareNewLogcatReader()
             PythonRuntime.resetPrepCount()
-            Log.i(TAG, "Starting logcat reader (generation $generation)")
+            Log.i(TAG, "Starting logcat reader (generation $generation, backend already running: $alreadyRunning)")
 
             // Use -T 100 to catch recent messages (last 100 lines) plus new ones
             // This handles the race condition where Python starts outputting prep steps
             // before the logcat reader is fully initialized
-            val process = Runtime.getRuntime().exec(arrayOf("logcat", "-v", "raw", "-T", "100", "python.stdout:I", "python.stderr:W", "CIRISVerify:I", "*:S"))
+            //
+            // A backend this process already runs has no start to catch up on
+            // (CIRISClient#459): replaying its last 100 lines would count lights
+            // from the start that happened before this Activity existed, and a
+            // screen recreated over it would then wait on lights that cannot
+            // finish counting.
+            val tail = if (alreadyRunning) "1" else "100"
+            val process = Runtime.getRuntime().exec(arrayOf("logcat", "-v", "raw", "-T", tail, "python.stdout:I", "python.stderr:W", "CIRISVerify:I", "*:S"))
 
             // Register process and check if still valid
             if (!PythonRuntime.registerLogcatProcess(process, generation)) {

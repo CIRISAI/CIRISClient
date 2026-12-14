@@ -2016,6 +2016,7 @@
     "setup_agent_provider": "မည်သည့် provider နည်း။",
     "setup_agent_on_device": "ဤ device ပေါ်တွင်",
     "setup_agent_on_device_cost": "model သေးသေးလေးတစ်ခု ဤနေရာတွင် run ပါသည်။ ကိုယ်ပိုင်ဖြစ်ပြီး အခမဲ့ ဖြစ်သော်လည်း ပိုနှေးပါသည်။",
+    "on_device_not_yet": "ပိုမိုစမ်းသပ်ရန် လိုအပ်ပါသည်။ မကြာမီ ရောက်ရှိမည်။ ယခုအတွက်၊ ဝန်ဆောင်မှုပေးသူနှင့်အတူ သင့်ကိုယ်ပိုင် API key ကို အသုံးပြုပါ (BYOK)။",
     "setup_agent_ollama": "ဤကွန်ပျူတာပေါ်ရှိ Ollama",
     "setup_agent_ollama_cost": "key မလိုအပ်ပါ။ Ollama ကို run ထားရမည်ဖြစ်သည်။",
     "setup_agent_other_provider": "အခြား provider",
