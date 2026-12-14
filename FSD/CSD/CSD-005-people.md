@@ -268,8 +268,12 @@ say depends on the edition: on any edition other than 1 (0.6, or not yet read) t
 contact is removed from this node's list and that nothing was signed or sent; on edition 1
 (0.5) they say the consent is withdrawn and who signs.
 * **Accepting an invitation to talk** attests a `membership:{stage}` row at stage
-  `acceptance`, confirmed `always`. Provisional: the scope written for it is not read
-  by an `always` cell. No `observed_by` is given for it: the press leaves this screen,
+  `acceptance`, confirmed `always`, placed at `community`: every room the server founds,
+  a two-person chat included, is a community, and households are not in 0.6 (CIRISServer
+  775fd259 `src/rooms.rs:5551-5552`, `pr::accept_invitation(.., GroupKind::Community, ..)`
+  put as `membership:acceptance`; the later-device path at `4653-4654` is the same call).
+  The card said `family` until 2026-12-13, against CSD-091 §2.3 and the server; the
+  `always` cell reads no scope, so the confirm does not move. No `observed_by` is given for it: the press leaves this screen,
   and the read that shows the acceptance is the chat screen's (CSD-091).
 * **Declining one is a way out, one step** (CC 4.5.13), as is declining any
   invitation, a community's or a pair room's (CSD-106 draws the community ones). The
@@ -355,13 +359,18 @@ writes:
   # dial-hint records for that key (answers {key_id, removed}); signs nothing.
   # Shows afterwards as the contact's row gone from the list the press reads again.
   remove:  {via: {verb: DELETE, path: "/v1/contacts/{key_id}"}, sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false, observed_by: contacts.rows}
-  # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Provisional. Same on 0.6 (§3.1).
-  accept:  {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: acceptance, confirm: true}
+  # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Same on 0.6 (§3.1). The pair
+  # room is a community: CIRISServer 775fd259 src/rooms.rs:5551-5552 and 4653-4654 sign the
+  # acceptance with `pr::accept_invitation(.., GroupKind::Community, ..)` as `membership:acceptance`,
+  # and src/rooms.rs passes `GroupKind::Family` nowhere.
+  accept:  {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: acceptance, confirm: true}
   # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
   # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13;
   # the cell's `stages.decline`).
+  # At the room's scope, a community: src/rooms.rs:4697-4698 `pr::decline_invitation(.., GroupKind::Community, ..)`,
+  # and src/membership_invites.rs:151 answers `group_kind: "community"` (CIRISServer 775fd259).
   # Shows afterwards as no invitation waiting in the inbox the press reads again.
-  decline: {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/decline"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, stage: decline, confirm: false, observed_by: invites.waiting}
+  decline: {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/decline"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: decline, confirm: false, observed_by: invites.waiting}
 defs:
   listed:   "contacts = ok and not contacts.refused"
   has_rows: "listed and contacts.rows"
