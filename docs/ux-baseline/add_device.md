@@ -13,7 +13,7 @@ CSD-094 on the desktop, CSD-083, CSD-093 and CSD-147 on the phone).
   shipped install does and meet through the canonical.
 - **Versions:** client 0.6.11 (`client/` as on main at `2243d8a2`; the run's commit is `4b39c73d`, which changes
   only the run spec, the caller and the test host), ciris-server v0.6.13, CIRISHarness v0.9.0 plus
-  CIRISHarness#55 (commit `f4dbb117`, not released).
+  CIRISHarness#55 (commit `f4dbb117`), released since as v0.9.1.
 - **Result:** the scene passed, 66 of 66 steps, every beat `pass`. Both screens drew the same number, `339036`
   (the plan's `agree` step reads it from each screen). The phone ended signed in. Afterwards the phone's node
   reported one direct link to another node (recorded, not judged). Both clips were verified by the engine and read
@@ -184,7 +184,8 @@ from.
 - **The node's own account of the join.** A scene checks each step against what the screen draws. It does not read
   the destination's post-conditions from the node afterwards (`GET /v1/setup/add-device` and the others), as a
   first run to one destination does.
-- **A released engine.** The run used CIRISHarness#55 at `f4dbb117`. Record it again when that is released.
+- **A run on the released engine.** The run used CIRISHarness#55 at `f4dbb117`. That code is released as v0.9.1,
+  which this repo now pins; the scene has not been run again on the tag.
 - **A phone clip longer than three minutes.** `screenrecord` stops at 180 s, and a longer clip is joined from
   segments. That join failed in an earlier run (49221559712) and is fixed. This run's clip was 176.6 s, one
   segment, so the fix was shown on that earlier run's two segments by hand and in a unit test, not in CI.

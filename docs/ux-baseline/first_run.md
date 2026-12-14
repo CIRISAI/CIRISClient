@@ -10,27 +10,31 @@ A new CIRIS ID on a device that has none, to the destination `new_id` (`testing/
 
 | Platform | Mode | Screens | Steps | The person takes | The app takes | Answers | Clip | Frames |
 |---|---|---|---|---|---|---|---|---|
-| Linux | device only | 4 | 28 | 13 | 7 | 8 | 13.0 s | 65 |
-| macOS | device only | 4 | 28 | 13 | 7 | 8 | 18.4 s | 92 |
-| Windows | device only | 4 | 28 | 13 | 7 | 8 | 12.0 s | 60 |
-| Android | device only | 4 | 28 | 13 | 7 | 8 | 14.6 s | 65 |
-| iOS | with the agent | 5 | 35 | 16 | 9 | 10 | 19.0 s | 721 |
+| Linux | device only | 4 | 28 | 10 | 10 | 8 | 13.0 s | 65 |
+| macOS | device only | 4 | 28 | 10 | 10 | 8 | 18.4 s | 92 |
+| Windows | device only | 4 | 28 | 10 | 10 | 8 | 12.0 s | 60 |
+| Android | device only | 4 | 28 | 10 | 10 | 8 | 14.6 s | 65 |
+| iOS | with the agent | 5 | 35 | 12 | 13 | 10 | 19.0 s | 721 |
+
+The plan names three of the app's steps "press" (`open_signin`, `open_options`, `open_disclosure`, and on iOS
+`open_device`). They are reads the wizard asks when a step opens, not controls (CSD-083), so they are counted as
+the app's. The registry does not yet say who performs an act; that is asked of it as draft 7.
 
 The screens are You, Secure, Private and Review; the iOS app carries the agent, so it has Your agent as well.
 
 ## What the person does (Linux, macOS, Windows, Android)
 
-1. Opens sign-in and chooses a local account (2 presses).
+1. Chooses a local account (1 press).
 2. **You:** picks "18 or older", types a name, a username, a password and the password again, presses Next (6).
 3. **Secure:** presses Next (1).
-4. **Private:** opens the options and the disclosure, presses Next (3).
+4. **Private:** presses Next (1).
 5. **Review:** presses Apply (1).
 
 Then the app runs seven items by itself (identity, claim, session, age, visibility, privacy, open), each answered by
-the device's server, and opens.
+the device's server, and opens. With the three reads above, that is ten steps the app takes.
 
-On iOS the person also answers "Your agent" with "no" and presses Next, and opens the device section on Private
-(16 steps); the app runs nine items.
+On iOS the person also answers "Your agent" with "no" and presses Next (12 steps); the app runs nine items and
+four reads.
 
 ## What the clips show
 
