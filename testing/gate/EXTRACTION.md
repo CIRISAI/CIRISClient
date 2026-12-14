@@ -495,18 +495,28 @@ in the report of the change that added this section). Not run anywhere: the mesh
 from PyPI or a candidate's assets, a roll from a 0.5.x release (the 0.5.255 binary here starts a node on `--help`,
 so it was not used), a fixture download, and any `platform: api` dial step on a node.
 
-## 12. Journeys: a task across cards, and what the engine lacks for it
+## 12. Journeys: a task across cards, in the engine
 
 The UX refactor is judged on four tasks (CIRISClient#385). Two of them, find a chat with a person and add someone
-to a group, are DESTINATIONS here (`case_overlays/destinations/chat_with_person.yaml`,
-`group_member_invited.yaml`) that ciris-harness 0.9.0 can load and cannot plan. `testing/gate/task_run.py` plans
-and drives them from the engine's own parts (`card_plan.CardGraph`, `search`, `steps_of`; `card_drive.DeviceDriver`;
-`capture`, `stills`, `run_record`), and a run spec runs it as a leg suite after the leg's first run
-(`harness_runs/ux_before_chat.yaml`, `ux_before_group.yaml`). It is host code and no copy of the engine
-(`test_harness_layering.py` still passes: it is not an engine module and defines none of the engine's names).
+to a group, are JOURNEYS here (`case_overlays/destinations/chat_with_person.yaml`, `group_member_invited.yaml`).
+ciris-harness 0.9.0 could load them and not plan them, so `testing/gate/task_run.py` planned and drove them from the
+engine's parts as a leg suite. Each row below was a request to CIRISHarness; CIRISHarness#57 (`ciris_harness.journey`)
+does all ten, and `task_run.py` and its tests are deleted. What stays here is this repository's: the journey files, the
+two host parts in `host_adapters.py` (`shell`: nav_map's opening and presses; `seed`: `task_seed.py`), the run specs
+(`harness_runs/ux_before_chat.yaml`, `ux_before_group.yaml`: the journey as the device's destination, no suite), and
+`testing/test_journeys.py`, which holds the counts to the baseline's.
 
-It exists because of what the engine does not do. Each row is a request to CIRISHarness, with the file, the
-behaviour and the test that would show it; when one lands, the matching part of `task_run.py` is deleted.
+Where the engine's word differs from the request: `ends_showing:` is `ends_on:`; the destination that makes the app
+owned is the journey's `owned_by:` (else the leg's target); a still may also follow an answer (`CSD-091.room`); the
+manifest's `destinations` is the directory. What the engine's journey does not do (as `task_run.py` did not): arm the
+case proxy, cycles, `replay`.
+
+Arm B of the UX refactor (CSD-149's destinations shell) rides the same seam: the engine asks the `shell` part with no
+variant, so the part reads `CIRIS_VARIANT_SHELL` itself (`destinations`: nav_map.opening_destinations,
+hops_destinations). What the engine does not take is a journey whose PATH differs by variant: a destination has one
+`path:` and refuses an unknown member, so the chat as a person does it under that shell is a second journey,
+`chat_with_person_destinations`. A `variants: {<name>: {path: [...]}}` member, chosen by the leg's variant, would
+let one journey carry both arms; that is a request to CIRISHarness, not code here.
 
 | # | file | what 0.9.0 does | what a journey needs | test that would show it |
 |---|---|---|---|---|
@@ -521,7 +531,3 @@ behaviour and the test that would show it; when one lands, the matching part of 
 | J9 | `run_spec.py`, `stills.py` | a still is `after: <step number>` | `after: <act id>` (or `<card>.<act>`): arm A's and arm B's plans differ in length, and a numbered still lands on different moments | two plans of different lengths, one spec: both stills are taken after the same act |
 | J10 | `platform_leg.py` (`_values`), `ab.py` | a suite is not told the leg's `capture`; `ab compare` reads steps and seconds of the first run only | `{capture}` and `{capture_dir}` as slots; the comparison reading a task's `counts` (steps, the person's, navigation) and seconds | a suite command naming `{capture}`; a comparison over two task records |
 
-What `task_run.py` does NOT do that the engine's `run` does: arm the case proxy (every answer is the real
-node's), cycles, display names, the host's `facts` part, and `replay`. Its record (`task_record.json`) carries the
-engine's provenance (the cards' and the overlay's digests, the engine's version) and is not an engine run record:
-`first_run replay` does not read it, and `ab compare` does not compare it.

@@ -28,13 +28,10 @@ not read this directory (it reads `<card>.yaml` only).
 ### A task across cards: `chat_with_person.yaml`, `group_member_invited.yaml`
 
 One journey per file: a destination a signed-in app is taken to across the shell and two or three cards, the
-UX refactor's acceptance tasks 3 and 4 (CIRISClient#385). The members the engine reads (`cards:`, `node:`, a
-destination's `says:`, `from:`, `ends:`, `holds:`) are written as in `first_run.yaml`, and
-`card_plan.load_overlay` loads each file. Four members are this repository's, because ciris-harness 0.9.0 has no
-word for them: `needs:` (the app is owned and stands where it opens), `seed:` (what the node holds first, made by
-`testing/gate/task_seed.py`), a destination's `path:` (the journey: `reach: <Screen>` for the shell's presses,
-`card:` with its `to:` marks) and `then:` (what follows the person's last step, over the API). Two members of
-`cards:` are too: `not_drawn:` (an instance the model draws and the code does not, by the `csd:code_gaps` entry that
-declares it) and `blank_ok:`. `python3 -m testing.gate.task_run plan <name>` prints a plan and its counts (steps,
-the person's, navigation); `testing/gate/EXTRACTION.md` section 12 is the request to the engine, row by row.
-`python3 -m testing.gate.first_run destinations` does not check these files: it checks the manifest's one.
+UX refactor's acceptance tasks 3 and 4 (CIRISClient#385). Every member is the engine's (CIRISHarness
+docs/reference.md, "Journeys"): `needs:`, `owned_by:`, `seed:` (made by the host's `seed` part,
+`testing/gate/task_seed.py`), a destination's `path:` (`reach: <Screen>` for the shell's presses, `card:` with its
+`to:` marks), `ends_on:`, `holds:` and `then:`, and in `cards:` the members `not_drawn:` and `blank_ok:`. The
+manifest's `destinations` is this directory, so `ciris-harness plan <name> --mode node` prints a plan and its counts
+(steps, the person's, navigation). The destinations check reads every file here and checks each file's one-card
+destinations with that file's `cards:`; a journey is checked by planning it (`testing/test_journeys.py`).

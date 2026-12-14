@@ -3,7 +3,7 @@
 **CSD**: CSD-110 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route-coverage gate (#111); rewritten 2026-12-14 as the Chats list by the client lead's decision on CSD-149 §6.3, 5 (CIRISClient#385, #382)
 **Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens. Today the nearest screen is `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats`, one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`: the rooms of one tier. That screen is the code this card is tied to; everything else here is ahead of it (§6).
 **Reads with**: CSD-149 (the frame it is drawn in, and the rule of §2.4 it follows), CSD-091 (the chat a row opens), CSD-008 (notes to self, a row here), CSD-010 (the agent's conversation, a row here), CSD-106 and CSD-109 (invitations and contact requests, under Waiting for you), CSD-094 (a device asking to join, under Waiting for you), CSD-005 (the people New chat picks from), CSD-103 (who is in each room), CSD-102 (founding a group)
-**Flow**: none yet. Arm B of `chat_with_person` plans through this card (`python3 -m testing.gate.task_run plan chat_with_person --variant destinations`): a plan from the cards, not a run
+**Flow**: none yet. Arm B of `chat_with_person` plans through this card (the journey `chat_with_person_destinations`: `CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node`): a plan from the cards, not a run
 
 ```yaml csd:stage
 stage: building

@@ -314,7 +314,7 @@ def opening(has_agent: bool = True) -> dict[str, str]:
     `homeScreen(hasAgent)` names the screen and `defaultCircle` the circle the shell stands in before the person
     has chosen one; the tab is the one the screen's card is placed in. A node client opens on Contacts in
     Communities and affiliations, a client with an assistant on Interact in Just me. A journey's navigation is
-    counted from here (task_run.py), so a parser that finds neither construct is an error, never a default.
+    counted from here (the host's `shell` part in host_adapters.py, which ciris_harness.journey asks), so a parser that finds neither construct is an error, never a default.
     """
     app_src = APP.read_text(encoding="utf-8")
     tree_src = TREE.read_text(encoding="utf-8")

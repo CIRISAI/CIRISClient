@@ -18,6 +18,9 @@ the function that needs it, so registering costs nothing and a part the run neve
   node_reader  the engine's own (card_drive.HttpNodeReader): the CIRIS node's routes need nothing of this repo's
   platform     platform_host.ClientPlatform: the five platform legs (bringup.py's plans, run_platform.walk) behind
                the engine's platform port (ciris_harness.platform_leg), for the reusable workflow's platform job
+  shell        a journey's shell (ciris_harness.journey): where a signed-in app opens and the presses to a screen,
+               nav_map's; today's shell, or CSD-149's destinations shell with CIRIS_VARIANT_SHELL=destinations
+  seed         what a journey starts from: task_seed.py's peer, contact, chat and group
   pins()       what `pin` means here for the reusable workflow's `resolve` (ciris_harness.resolve.host_pins): the
                server commit client/VENDORING.md §1 records, and this tree's own commit for the client
 """
@@ -91,9 +94,73 @@ def display_name(device: str, drv, name: str) -> bool:
     return drv.set_display_name(name)
 
 
+class _Shell:
+    """How a person moves about the shell, for a journey (ciris_harness.journey): where a signed-in app opens, and
+    the presses that reach a screen from a place, both read by nav_map; and where the app stands, from its /state.
+
+    WHICH SHELL. Today's (nav_map.build, read from the client's own source), or, with CIRIS_VARIANT_SHELL=destinations
+    in the environment, CSD-149's destinations shell (nav_map.build_destinations, read from that card's §2.7 and
+    §2.11). The engine asks this part `opening(has_agent)` and `hops(place, screen, has_agent, window)` and passes no
+    variant, so the variant is read here, at each call, the way the harness gives it: `ab_variant:
+    CIRIS_VARIANT_SHELL=destinations` is exported on a B leg, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan
+    <journey>` plans arm B at a desk. A misspelt variant is an error (nav_map.variant), never today's shell.
+
+    Arm B is a PREDICTION: that shell is not built and every tag of its frame is `proposed:` in CSD-149. On a leg it
+    stops before the first step: the opening it names (`destination: chats`) is not where today's app stands, and the
+    engine refuses a journey that does not start where the app opens.
+    """
+
+    def __init__(self, variant: str | None = None):
+        self._variant = variant          # None: CIRIS_VARIANT_SHELL at each call
+
+    def variant(self) -> str:
+        from testing.gate import nav_map  # noqa: PLC0415
+        return nav_map.variant(self._variant)
+
+    def opening(self, has_agent: bool) -> dict:
+        from testing.gate import nav_map  # noqa: PLC0415
+        if self.variant() == nav_map.DESTINATIONS:
+            return nav_map.opening_destinations()
+        return nav_map.opening(has_agent)
+
+    def hops(self, place: dict, screen: str, has_agent: bool, window: str):
+        from testing.gate import nav_map  # noqa: PLC0415
+        if self.variant() == nav_map.DESTINATIONS:
+            got = nav_map.hops_destinations(place, screen, has_agent=has_agent)
+            return None if got is None else got[0]
+        return nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
+
+    @staticmethod
+    def place(device: str, drv) -> dict:
+        state = drv.state() or {}
+        return {"screen": str(state.get("screen") or ""), "circle": str(state.get("circle") or ""),
+                "tab": str(state.get("tab") or ""), "destination": str(state.get("destination") or "")}
+
+
+class _Seed:
+    """What a journey starts from (testing/gate/task_seed.py): a peer who is a contact, a room the person founded.
+    `run` is the leg's values: its node, the node binary a peer runs, and the work directory the peer's home goes
+    under."""
+
+    @staticmethod
+    def check(seeds: list) -> list:
+        from testing.gate import task_seed  # noqa: PLC0415
+        return task_seed.check(seeds)
+
+    @staticmethod
+    def make(seeds: list, run: dict):
+        from pathlib import Path  # noqa: PLC0415
+        from testing.gate import task_seed  # noqa: PLC0415
+        binary = run.get("node_binary") or os.environ.get("CIRIS_NODE_BINARY") or ""
+        work = Path(run.get("work") or os.environ.get("RUNNER_TEMP") or "/tmp") / "two-node"
+        return task_seed.run(seeds, node_url=run.get("node_url") or "http://127.0.0.1:4243",
+                             node_binary=Path(binary) if binary else None, peer_work=work,
+                             username=run.get("username") or "qaadmin", password=run.get("password") or "QaAdmin!2345")
+
+
 def register_host() -> ports.Host:
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
-                          still=still, record=record, display_name=display_name)
+                          still=still, record=record, display_name=display_name, shell=_Shell(), seed=_Seed())
 
 
 def pins() -> dict:

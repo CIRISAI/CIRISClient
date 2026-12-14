@@ -19,7 +19,7 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 runs, since that shell is not built.
 
 The last two tasks start on a device that already has a CIRIS ID. Their run specs take the app through the first
-run, then run the task as its own plan (`python3 -m testing.gate.task_run plan <name>` prints it), so each run
+run, then run the task as an engine journey (`ciris-harness plan <name> --mode node` prints its plan), so each run
 leaves two clips per platform: the first run's, and the task's under `task/`.
 
 The chat and group tasks were recorded on the app without the agent, which opens on People. The app with the agent

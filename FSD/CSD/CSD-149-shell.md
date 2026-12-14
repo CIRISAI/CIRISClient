@@ -4,7 +4,7 @@
 **Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it: unassigned, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
 **Placed**: this card is the frame every placed card is drawn in: the top bar with the stop, the five destinations, and what the frame draws while a destination's list is read or could not be. **No screen of its own** (§2). The lists are their cards' (§6.3, 5): Chats is CSD-110, People CSD-005, Files CSD-007.
 **Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`, the pin). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
-**Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `python3 -m testing.gate.task_run plan <task> --variant destinations` prints a task's plan from it: a prediction from the cards, not a run.
+**Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part reads the variant): a prediction from the cards, not a run.
 
 ```yaml csd:stage
 stage: envisioned
@@ -666,8 +666,8 @@ small because the frame is: one destination, one stand-in read for the open
 list, and rows that leave. Nothing in it was observed on a node or in an app:
 the shell is not built.
 
-**Arm B's plans (§2.11).** `python3 -m testing.gate.task_run plan <task>
---variant destinations` prints, for the journeys that cross the shell, the
+**Arm B's plans (§2.11).** `CIRIS_VARIANT_SHELL=destinations ciris-harness
+plan <journey> --mode node` prints, for the journeys that cross the shell, the
 presses §2.11 predicts and each card's own acts. They are plans from cards, not
 runs; `docs/ux-baseline/predicted.md` sets them beside today's.
 

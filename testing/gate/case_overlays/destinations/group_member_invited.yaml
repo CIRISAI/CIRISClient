@@ -1,13 +1,13 @@
 # THE TASK "add someone to a group": acceptance task 4 of the UX refactor (CIRISClient#385, docs/ux-refactor-brief.md
-# "Task 4"). A DESTINATION, planned from the cards: where the app opens, what the person presses to reach the
-# group's members, and the card that invites, in its own acts.
+# "Task 4"). A JOURNEY, planned from the cards by the engine (ciris_harness.journey): where the app opens, what the
+# person presses to reach the group's members, and the card that invites, in its own acts.
 #
-#     python3 -m testing.gate.task_run plan group_member_invited
-#     python3 -m testing.gate.task_run run group_member_invited --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
-#         --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node"
+#     ciris-harness plan group_member_invited --mode node
+#     ciris-harness run group_member_invited --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
+#         --leg-values values.json
 #
-# The members that are the engine's and the four that are not (`needs`, `seed`, `path`, `then`, and what `holds:`
-# takes here) are said once, in `chat_with_person.yaml`.
+# A journey's members (`needs`, `owned_by`, `seed`, `path`, `ends_on`, `then`, and what `holds:` takes here) are said
+# once, in `chat_with_person.yaml`.
 #
 # THE PERSON'S TASK ENDS AT THE INVITATION. Nobody joins a room without saying yes (CSD-106, CC 4.4.3.2.3), so "add
 # someone" is "invite them": the destination holds when the invited person's node holds the invitation. Their yes
@@ -17,8 +17,8 @@
 # /v1/communities/{id}/invites` answers `invites: []` always ("an invitation is an envelope, not a row", CIRISServer
 # v0.6.13 src/communities.rs `list_invites`). The node that lists it is the invited person's, in their inbox.
 
-journey: group_member_invited
 needs: owned
+owned_by: {node: new_id, agent: new_id_with_agent}
 seed:
   # The other person, as in chat_with_person: a contact, so the picker offers them by name, and a person whose
   # device this node has met, so the invitation can be sealed to it (a 0.6 node refuses 409
@@ -76,7 +76,7 @@ destinations:
     # Where the person's task ends on screen: the group's page saying the invitation was sent. A 0.6 group's page
     # lists no invitation (the room keeps none), so the line is all the person sees of it. The run waits for it
     # after the last step, so the clip ends on it.
-    ends_showing: {tag: txt_community_roster_invited, says: "the group's page says the invitation was sent"}
+    ends_on: {tag: txt_community_roster_invited, says: "the group's page says the invitation was sent"}
     holds:
       # CIRISServer v0.6.13 src/membership_invites.rs `inbox`: {invitee_key_id, invites: [{proposal_id, group_kind,
       # group_id, group_name, is_pair_room, private, proposer_key_id, proposed_at, expires_at, ...}], contact_requests}.

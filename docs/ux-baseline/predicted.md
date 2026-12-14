@@ -11,14 +11,24 @@ row says which.
 
 ## How the plans are made
 
+With the engine's journey planner (ciris-harness v0.10.0, `ciris_harness.journey`):
+
 ```
-python3 -m testing.gate.task_run plan chat_with_person [--mode agent] [--window compact] [--variant destinations]
-python3 -m testing.gate.task_run plan group_member_invited [--mode agent] [--window compact] [--variant destinations]
+ciris-harness plan chat_with_person --mode node|agent [--window compact]
+ciris-harness plan group_member_invited --mode node|agent [--window compact]
+CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
+CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited --mode node|agent [--window compact]
 python3 -m testing.gate.nav_map --screen IdentityManagement [--node] [--variant destinations]
 ```
 
-`--variant destinations`, or the environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's
-`ab_variant` form), selects arm B. `task_run run` refuses it, because there is nothing to run yet.
+The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_variant` form, exported on a B leg)
+selects arm B. The engine passes no variant: this repository's `shell` part (`testing/gate/host_adapters.py`) reads
+it and answers from CSD-149 through `nav_map`. A journey has one `path:`, so arm B's chat, which a person finds on the
+Chats list and not through People, is its own journey, `chat_with_person_destinations`, with the same seed, end and
+holds. On a leg, arm B stops before its first step: the opening it names is not where today's app stands, and the
+engine refuses a journey that does not start where the app opens. Task 2's navigation is the shell part's presses to
+`IdentityManagement`; it is a first run and a dial, not a journey. `testing/test_journeys.py` holds every number below
+that is planned.
 
 ## How the numbers are counted
 
@@ -78,7 +88,10 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
   agent it opens on the agent's chat in Just me; the person presses the People tab, and on a phone also the Contacts
   row.
 - Arm B: the app opens on Chats in both modes, and the chat is a row of that list (CSD-110 `open_pair`). The three
-  steps are the row, typing the message, and Send. The screens are Chats and the chat.
+  steps are the row, typing the message, and Send. The screens are Chats and the chat. This is the journey
+  `chat_with_person_destinations`. `chat_with_person` itself, planned under arm B, walks today's path through People
+  with that shell's presses: one press (`destination_people`), so 4 steps of which 1 navigation, in both modes and
+  both windows. That path is still there under arm B; it is not the shortest.
 - In both arms the app takes 2 steps by itself and the server answers 3 times.
 - Arm B assumes the conversation is listed on Chats. It is in this task: the run's seed makes it before the first
   step. Starting a chat with someone for the first time is not this task; under arm B it is New chat, the person's

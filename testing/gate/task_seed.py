@@ -1,6 +1,6 @@
 """What a task starts from: the state a journey's `seed:` names, made over the node's own routes.
 
-A journey that `needs: owned` (testing/gate/task_run.py) starts on a signed-in app whose node already holds the
+A journey that `needs: owned` (ciris_harness.journey; the host's `seed` part in host_adapters.py calls this) starts on a signed-in app whose node already holds the
 other person. Each seed here is one named piece of that state, made the way an install makes it: through routes
 the node serves, as the owner of the node that calls them. Nothing is written into a node's home.
 
