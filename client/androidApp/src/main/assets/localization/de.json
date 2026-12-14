@@ -4300,7 +4300,6 @@
     "files_save_copy": "Kopie speichern",
     "files_saved_to": "Gespeichert unter {path}",
     "files_save_failed": "Auf diesem Gerät konnte keine Kopie gespeichert werden.",
-    "files_render_awaiting_node": "Vorschauen von {format} stammen aus einer sicheren Kopie, die dieses Gerät zuerst erstellt. Dieses Gerät kann dies noch nicht. Speichern Sie eine Kopie, um sie zu öffnen.",
     "files_render_refused": "{format}-Dateien werden hier niemals geöffnet: Sie können Code ausführen oder Inhalte von anderswo laden.",
     "files_render_not_utf8": "Dieser Text ist kein gültiges UTF-8, deshalb wird er nicht angezeigt. Eine geratene Darstellung könnte etwas aussagen, das die Datei nicht enthält.",
     "files_render_mismatch": "Diese Datei gibt an, {declared} zu sein, aber ihre Bytes entsprechen {sniffed}. Sie wird weder angezeigt noch gespeichert.",

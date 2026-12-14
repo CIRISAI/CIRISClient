@@ -4081,7 +4081,6 @@
     "files_save_copy": "Hifadhi nakala",
     "files_saved_to": "Imehifadhiwa kwenye {path}",
     "files_save_failed": "Imeshindikana kuhifadhi nakala kwenye kifaa hiki.",
-    "files_render_awaiting_node": "Onyesho la awali la {format} hutoka kwenye nakala salama ambayo kifaa hiki hutengeneza kwanza. Kifaa hiki hakiwezi kufanya hivyo bado. Hifadhi nakala ili kulifungua.",
     "files_render_refused": "Faili za {format} hazifunguliwi hapa kamwe: zinaweza kuendesha msimbo au kupakia vitu kutoka mahali pengine.",
     "files_render_not_utf8": "Maandishi haya si UTF-8 sahihi, hivyo hayaonyeshwi. Uwasilishaji wa kubahatisha unaweza kusema kitu ambacho faili haisemi.",
     "files_render_mismatch": "Faili hili linasema ni {declared}, lakini baiti zake ni {sniffed}. Halionyeshwi wala halihifadhiwi.",

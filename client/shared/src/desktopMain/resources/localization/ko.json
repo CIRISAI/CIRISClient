@@ -4296,7 +4296,6 @@
     "files_save_copy": "복사본 저장",
     "files_saved_to": "{path}에 저장됨",
     "files_save_failed": "이 기기에 복사본을 저장하지 못했습니다.",
-    "files_render_awaiting_node": "{format}의 미리보기는 이 기기가 먼저 만드는 안전한 사본에서 생성됩니다. 이 기기는 아직 그렇게 할 수 없습니다. 열려면 사본을 저장하세요.",
     "files_render_refused": "{format} 파일은 여기서 절대 열리지 않습니다. 코드를 실행하거나 외부에서 무언가를 불러올 수 있기 때문입니다.",
     "files_render_not_utf8": "이 텍스트는 유효한 UTF-8이 아니므로 표시되지 않습니다. 추측한 렌더링은 파일에 없는 내용을 나타낼 수 있습니다.",
     "files_render_mismatch": "이 파일은 자신이 {declared}라고 밝히지만, 실제 바이트는 {sniffed}입니다. 표시되거나 저장되지 않습니다.",

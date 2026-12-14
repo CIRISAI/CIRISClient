@@ -4216,7 +4216,6 @@
     "files_save_copy": "Enregistrer une copie",
     "files_saved_to": "Enregistré dans {path}",
     "files_save_failed": "Impossible d'enregistrer une copie sur cet appareil.",
-    "files_render_awaiting_node": "Les aperçus de {format} proviennent d'une copie sécurisée que cet appareil crée au préalable. Cet appareil ne peut pas encore le faire. Enregistrez une copie pour l'ouvrir.",
     "files_render_refused": "Les fichiers {format} ne sont jamais ouverts ici : ils peuvent exécuter du code ou charger des éléments depuis l'extérieur.",
     "files_render_not_utf8": "Ce texte n'est pas un UTF-8 valide, il n'est donc pas affiché. Un rendu supposé pourrait dire quelque chose que le fichier ne dit pas.",
     "files_render_mismatch": "Ce fichier indique être {declared}, mais ses octets correspondent à {sniffed}. Il n'est ni affiché ni enregistré.",

@@ -3544,7 +3544,6 @@
     "files_save_copy": "Lưu một bản sao",
     "files_saved_to": "Đã lưu vào {path}",
     "files_save_failed": "Không thể lưu bản sao trên thiết bị này.",
-    "files_render_awaiting_node": "Bản xem trước của {format} đến từ một bản sao an toàn mà thiết bị này tạo ra trước. Thiết bị này chưa thể làm điều đó. Hãy lưu một bản sao để mở tập tin.",
     "files_render_refused": "Tệp {format} không bao giờ được mở ở đây: chúng có thể chạy mã hoặc tải nội dung từ nơi khác.",
     "files_render_not_utf8": "Văn bản này không hợp lệ theo UTF-8, nên không được hiển thị. Một cách hiển thị đoán mò có thể nói ra điều mà tệp không hề chứa.",
     "files_render_mismatch": "Tệp này cho biết nó là {declared}, nhưng các byte của nó lại là {sniffed}. Nó không được hiển thị hoặc lưu lại.",

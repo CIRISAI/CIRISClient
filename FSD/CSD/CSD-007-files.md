@@ -189,7 +189,7 @@ sheet's header and the platform's "Save a copy" get `RenderTier.typeToDeclare`
 |---|---|---|
 | `text/plain`, valid UTF-8, ≤ the cap | the text, with every bidi control shown as a mark (`⟨RLO⟩`) | yes |
 | `text/plain`, not UTF-8 | "not shown", no guessed rendering | yes |
-| Tier A image / audio / video | **waiting for the node's rendition**: a client renders only bytes a memory-safe encoder we control produced (MEDIA_EDGE §7); the node says `renditions: false` (CIRISServer#614) | yes |
+| Tier A image / audio / video | **no preview yet**: a client renders only bytes a memory-safe encoder we control produced (MEDIA_EDGE §7), and on 0.6 nothing makes them (`renditions: false`, CIRISServer#614; open question 13). The sheet says that previews are not built yet and that it is no fault on the device | yes |
 | a PNG or JPEG with a camera's own trailer after its end marker | the same as the picture alone | yes, as received |
 | a PNG or JPEG with any other data after its end marker | the same as the picture alone | **the picture only**: the bytes through the end marker, and `txt_files_picture_only` says so |
 | PDF, Tier B raw (HEIC, AVIF, WebM, MOV, Ogg, FLAC, WAV), over-cap, unknown binary | no preview | yes |
@@ -205,14 +205,15 @@ picture. A Samsung camera writes its own data after the end marker, and a phone
 that takes HDR or motion photos appends a second picture or a clip. Through client
 0.6.11 any byte after the last `FFD9` made the file a polyglot, so a person could
 neither see nor save a photo from their own camera, and the sheet said the file
-"can run code", which was not what the check had found. The rule now (the client
-lead's, 2026-12-14; the owner confirms it before it ships, open question 12):
+"can run code", which was not what the check had found. The rule now is the
+owner's ruling of 2026-12-14 (recorded on CIRISClient#474), and it ships in client
+0.6.12:
 
 - **A picture is drawn from its own bytes, which stop at its end marker.** What
   follows the marker is no part of what is drawn, so it never changes the tier. A
   picture with data after it shows exactly what the same picture alone shows. Today
-  that is the wait for a rendition, on every platform (the row above); the data
-  after the marker is not what it waits on.
+  that is the wait for a rendition, on every platform (the row above, and open
+  question 13); the data after the marker is not what it waits on.
 - **A camera's own trailer goes with the file.** Save a copy saves it as received.
   Two trailers are recognised, each by its layout and never by a magic string:
   - *Samsung SEF.* The file ends with a length and `SEFT`; that many bytes earlier
@@ -253,8 +254,8 @@ flagged is saved as received now, except a camera trailer that was verified.
 can write them, and a block's contents are not read. The check rules out the cheap
 disguise (a file that also opens as an archive, loose bytes after the marker), not
 a careful one. The name a copy is saved under is still held to the
-dangerous-extension block, and the platform is told the sniffed type. This is the
-residual risk the owner is asked to accept in open question 12. The layouts were
+dangerous-extension block, and the platform is told the sniffed type. That is the
+risk the ruling carries, stated so it is not mistaken for a guarantee. The layouts were
 read from ExifTool's `ProcessSamsung` and from CIPA DC-007, and the tests build
 them; no file from a real Samsung camera has been run through this check.
 
@@ -279,6 +280,24 @@ and nothing of the kind for JPEG, and nothing enforces either. So the node takes
 every file this card refuses, and what the opener sees is decided here alone. That
 is why every refusal on this sheet has to say what was found. The differences are
 listed for CIRISServer in open question 14.
+
+**Which pictures preview today: none, on any platform (CIRISClient#475).** The
+ruling says a picture is always shown, and this is where the code does not yet do
+it (§6: `picture-not-drawn`). The
+client has no path that decodes a received image: not the platform's decoder, not
+a library, on Android, iOS, desktop or web. That is the rule, not an omission. A
+Tier A picture is drawn only from bytes the person's own node re-encoded with a
+memory-safe decoder (CC 5.3.2.12: "every client renders only bytes the node's safe
+encoder produced"; "Decoders for every Tier-A format MUST be memory-safe"). On 0.6
+no node makes such a copy (§3.1), so there is nothing to draw and nothing to wait
+for. Text is the one thing previewed (`text/plain`, on every platform). Through
+0.6.11 the sheet said "Previews of image/png come from a safe copy that this device
+makes first. This device can't do that yet.", which the owner read as a fault in
+the phone. It now says "image/png files can't be previewed yet. A preview is drawn
+from a safe copy of the file, and making that copy isn't built yet. This is not a
+fault on your device. Save a copy to open it." The words follow the build: when a
+node serves a rendition, the sentence goes and the picture is drawn. What would
+make one visible sooner is open question 13.
 
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
 file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
@@ -801,6 +820,7 @@ do is a code gap in §6.
 | a write's refusals, `POST /v1/files` | 400 `files.empty`; 413 `files_chunked_not_served`; 400 for a body that is not `{community_id?, name, format?, data_base64}` or whose base64 is bad; 500 `files.bytes_not_kept` and 503 `files.blob_plane_failed`, both AFTER the row is admitted, so the file may stand in the room; the writer's 403s (`community.delegate_may_not_author`, `community.author_signer_unavailable`); the room refusals of chat (a non-member of `community_id`). A 5xx or no answer is "not known" and the list is read again |
 | the listing's refusal | 403 `drive.delegated_session` ("A delegated sign-in can't open the drive or notes.") |
 | media policy, the moderation acts on a file | `GET /v1/media/policy` is served on `v0.6.13` (`src/drive.rs` `router`, merged in `src/compose.rs`; in the wheel's `routes.tsv`; read from source, not observed), with `room_file_max_bytes` and `renditions: false`. This row used to say the route answers a bare 404 on 0.6; on a node where it does, the client shows the built-in table (`file_policy_builtin`). The moderation routes are CSD-065's and CSD-091's |
+| a rendition (the safe copy a picture is drawn from) | **0.6: pending (CIRISServer).** No route serves one on `v0.6.13`: `src/media_render.rs` (decode, re-encode, thumbnail, in memory-safe Rust) is compiled in and has no caller (`src/lib.rs`: "not wired to a route yet"), and the policy says `renditions: false`. The 0.5.255 line served `GET /v1/files/{id}/rendition?size=display\|thumb\|info`, made by the READER's own node on the first GET with no pending state; this client never called it. So no picture is drawn on any platform (open question 13) |
 
 ### 3.2 File management, route by route (CIRISServer e06b8e71)
 
@@ -964,6 +984,13 @@ commit that closes it.
   code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
+- id: picture-not-drawn
+  card: 'a received PNG or JPEG is always shown (the owner''s ruling of 2026-12-14, CIRISClient#474), drawn from the copy CC 5.3.2.12 allows: bytes the person''s own node re-encoded with a memory-safe decoder'
+  code: 'no picture is drawn on any platform: RenderTier answers AwaitingNodeRendition for every Tier A image and the sheet draws a sentence. The client has no decode path, and 0.6 serves no rendition (v0.6.13: media_render has no caller, renditions false). 0.6: pending (CIRISServer), or a ruling on open question 13'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/RenderTier.kt
+  open_while: 'else -> Decision\.AwaitingNodeRendition\(sniffed\)'
+  blocked_on: 'CIRISServer#614'
+  decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
 - id: withdraw-wording
   card: 'the withdraw confirm says what the node does with the bytes, following withdraw_effect.file: on 0.6 they are removed from every holder but the author''s own node, which keeps its copy and shows it to no one; on 0.5 this node''s copy is deleted unless another live file uses the same bytes; and the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
@@ -1030,25 +1057,62 @@ commit that closes it.
    the model still cannot see: it keeps one outcome for the write `add`, so once a
    second start is pressed the first one's progress, Stop and outcome are not
    followed (`CSD5.md` §6). Owner: CIRISClient.
-12. **Data after a picture's end marker: the rule, and CC's recommended row**
-    (CIRISClient#474). The rule in §2 is the client lead's (2026-12-14) and ships
-    when the owner confirms it. Asked of the owner: that a camera trailer
-    recognised by its layout is saved as received, knowing the layout can be
-    written by anyone and a block's contents are not read; and that the recognised
-    layouts are Samsung SEF and MPF, so a clip appended the way Google's motion
-    photos do it is left out of the saved copy, with the sentence saying so. Asked
-    of CIRISConstitution: CC 5.3.2.12's recommended row for JPEG, PNG and GIF says
-    "reject bytes after `IEND` / `FFD9`". This card reads that as "those bytes are
-    never drawn and never handed on", and no longer refuses the picture before
-    them. The row can also be read as "refuse the file", which is what 0.6.11 did
-    and what made a camera's own photo unviewable. The row is recommended, not
-    normative, so the card does not wait on the answer; the two should still say
-    the same thing. Also for CIRISConstitution: CC 3.3.13 has the sender
-    canonicalise before hashing, which would remove a trailer before the file is
-    sent. No client does that (`FSD/MEDIA_EDGE.md` §8), and on 0.6 no node does
+12. **Data after a picture's end marker: what the ruling leaves open**
+    (CIRISClient#474). The rule in §2 is the owner's ruling of 2026-12-14, so the
+    rule itself is closed. Three things are not. (a) *"Shown".* The ruling says a
+    picture is always shown, from a decode of the image itself. CC 5.3.2.12 says
+    whose decode: "every client renders only bytes the node's safe encoder
+    produced", and "Decoders for every Tier-A format MUST be memory-safe". 0.6
+    serves no such copy, so the client draws no picture, with or without data
+    after the marker (§6: `picture-not-drawn`). The card does not pick between the
+    ruling and CC: it implements what both allow (the data after the marker never
+    blocks, and decides only the save) and leaves the decode to open question 13.
+    (b) *CC's recommended row.* For JPEG, PNG and GIF it says "reject bytes after
+    `IEND` / `FFD9`". This card reads that as "those bytes are never drawn and
+    never handed on", and no longer refuses the picture before them. The row can
+    also be read as "refuse the file", which is what 0.6.11 did and what made a
+    camera's own photo unviewable. The row is recommended, not normative, so the
+    card does not wait on the answer; the two should still say the same thing.
+    (c) *Canonicalising at the sender.* CC 3.3.13 has the sender canonicalise
+    before hashing, which would remove a trailer before the file is sent. No client
+    does that (`FSD/MEDIA_EDGE.md` §8), and on 0.6 no node does
     (`media_render::canonicalize` has no caller at `v0.6.13`), so received photos
-    carry what the camera wrote, its EXIF and location included. Who decides: Eric
-    (the rule); CIRISConstitution (the row's words).
+    carry what the camera wrote, its EXIF and location included. Also stated, not
+    asked: the recognised layouts are Samsung SEF and MPF, so a clip appended the
+    way Google's motion photos do it is left out of the saved copy, with the
+    sentence saying so. Who decides: CIRISConstitution (a, with Eric, and b);
+    CIRISServer and CIRISClient (c).
+13. **What makes a received picture visible** (CIRISClient#475). No image is drawn
+    in 0.6.11 on any platform. The owner's ruling (2026-12-14) is that a picture is
+    always shown; CC 5.3.2.12 allows one way to do it, the node's rendition, and
+    0.6 serves none. So the gap (`picture-not-drawn`) cannot be closed in the
+    client alone without a ruling on how. The options:
+    - **A. The node serves the rendition it can already make.** `media_render::render`
+      gets a route on the reader's own node (0.5.255 had `GET /v1/files/{id}/rendition`);
+      the client fetches it, checks its digest and draws it. Within CC 5.3.2.12 and
+      this card. Risk: it waits on a CIRISServer release, and on a phone the decode
+      runs in the node on that phone, in its memory and time.
+    - **B. The app decodes the verified original itself**, with the platform's
+      decoder, inside byte and pixel caps, off the main thread. Ships in the client
+      alone. Risk: it is what CC 5.3.2.12 forbids (a stranger's bytes in an
+      in-process C decoder, `FSD/MEDIA_EDGE.md` §1), so it needs CC changed.
+    - **C. B, only for files the person's own key wrote** (their own photos on
+      their own devices). Risk: still the platform's decoder, "own" is the node's
+      word about the author, and CC has no such exception.
+    - **D. A memory-safe decoder inside the app** (the Rust core through UniFFI,
+      `MEDIA_EDGE.md` §4). Within CC. Risk: the largest build, a new native library
+      on five platforms.
+
+    For CIRISServer: its session said renditions come from the room's author node
+    and asked for the room and file id to tell pending from failed. At `v0.6.13` and
+    on `next/0.6.14` there is no rendition route, `media_render` has no caller, and
+    the policy says `renditions: false`, so there is no pending or failed answer for
+    the client to draw; the 0.5.255 route was the READER's node, made on the first
+    GET, with no pending state. Which node makes a rendition on 0.6, the route, and
+    what it answers while the copy is not ready are CIRISServer's to state. The
+    client will then draw pending apart from failed by the answer's id, and will ask
+    with the room and the file id it already holds for every opened file. Who
+    decides: Eric and CIRISConstitution (A to D); CIRISServer (the route).
 14. **Where the node's check and this card differ** (for CIRISServer; read from
     `v0.6.13` source, not observed). (a) An upload takes any bytes under any declared
     type: no sniff, no declared-equals-sniffed, no filename cleanup. The client

@@ -1860,7 +1860,6 @@
     "files_save_copy": "保存副本",
     "files_saved_to": "已保存到 {path}",
     "files_save_failed": "无法在此设备上保存副本。",
-    "files_render_awaiting_node": "{format} 格式的预览来自此设备事先生成的安全副本。此设备尚不能执行此操作。请保存一份副本以打开它。",
     "files_render_refused": "{format} 文件在此处绝不会被打开：它们可能运行代码或从其他位置加载内容。",
     "files_render_not_utf8": "此文本不是有效的 UTF-8 编码，因此不会显示。猜测性的渲染可能会呈现出文件本身并不包含的内容。",
     "files_render_mismatch": "此文件声称是 {declared}，但其字节内容显示为 {sniffed}。它不会被显示或保存。",

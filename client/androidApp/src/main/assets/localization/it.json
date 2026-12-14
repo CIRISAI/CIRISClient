@@ -4059,7 +4059,6 @@
     "files_save_copy": "Salva una copia",
     "files_saved_to": "Salvato in {path}",
     "files_save_failed": "Non è stato possibile salvare una copia su questo dispositivo.",
-    "files_render_awaiting_node": "Le anteprime di {format} provengono da una copia sicura che questo dispositivo crea prima. Questo dispositivo non può ancora farlo. Salva una copia per aprirlo.",
     "files_render_refused": "I file {format} non vengono mai aperti qui: possono eseguire codice o caricare contenuti da altre fonti.",
     "files_render_not_utf8": "Questo testo non è UTF-8 valido, quindi non viene mostrato. Una visualizzazione presunta potrebbe mostrare qualcosa che il file non contiene.",
     "files_render_mismatch": "Questo file dichiara di essere {declared}, ma i suoi byte corrispondono a {sniffed}. Non viene mostrato né salvato.",

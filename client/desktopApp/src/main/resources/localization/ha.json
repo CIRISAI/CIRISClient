@@ -2622,7 +2622,6 @@
     "files_save_copy": "Ajiye kwafi",
     "files_saved_to": "An ajiye zuwa {path}",
     "files_save_failed": "An kasa ajiye kwafi a wannan na'ura.",
-    "files_render_awaiting_node": "Samfoti na {format} suna fitowa ne daga kwafi mai aminci wanda wannan na'urar ke fara yi. Wannan na'urar ba za ta iya yin hakan ba tukuna. Ajiye kwafi don buɗe shi.",
     "files_render_refused": "Fayilolin {format} ba a taɓa buɗe su a nan ba: suna iya gudanar da lambar shiri ko loda abubuwa daga wani wuri.",
     "files_render_not_utf8": "Wannan rubutu ba shi da ingantacciyar UTF-8, don haka ba a nuna shi ba. Nuni na zato yana iya nuna abin da fayil ɗin bai faɗa ba.",
     "files_render_mismatch": "Fayil ɗin ya ce shi {declared} ne, amma bytes ɗinsa {sniffed} ne. Ba a nuna shi ko a ajiye shi ba.",

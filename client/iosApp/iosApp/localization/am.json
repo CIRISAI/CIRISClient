@@ -2406,7 +2406,6 @@
     "files_save_copy": "ቅጂ አስቀምጥ",
     "files_saved_to": "በ{path} ላይ ተቀምጧል",
     "files_save_failed": "በዚህ መሣሪያ ላይ ቅጂ ማስቀመጥ አልተቻለም።",
-    "files_render_awaiting_node": "የ{format} ቅድመ-ዕይታዎች የሚመጡት ይህ መሣሪያ መጀመሪያ ከሚያዘጋጀው አስተማማኝ ቅጂ ነው። ይህ መሣሪያ እስካሁን ያንን ማድረግ አይችልም። ለመክፈት ቅጂ ያስቀምጡ።",
     "files_render_refused": "የ{format} ፋይሎች እዚህ ፈጽሞ አይከፈቱም፦ ኮድ ማስኬድ ወይም ከሌላ ቦታ ነገሮችን መጫን ይችላሉ።",
     "files_render_not_utf8": "ይህ ጽሑፍ ትክክለኛ UTF-8 አይደለም፤ ስለዚህ አይታይም። የተገመተ አቀራረብ ፋይሉ የማይለውን ነገር ሊል ይችላል።",
     "files_render_mismatch": "ይህ ፋይል {declared} ነው ይላል፣ ነገር ግን ባይቶቹ {sniffed} ናቸው። አይታይም ወይም አይቀመጥም።",
