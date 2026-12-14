@@ -1,0 +1,95 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-149",
+ "surface": "frame",
+ "registry_draft": 6,
+ "distinct_states": 34,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "destination": {
+   "type": "enum",
+   "values": [
+    "chats",
+    "people",
+    "files",
+    "me",
+    "more"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "list": {
+   "of": [
+    "destination"
+   ],
+   "carries": {
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "destination in [chats, people, files]"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "destination",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "destination"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_frame_destination.more"
+   }
+  },
+  {
+   "id": "top_bar",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_frame_top_bar"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "list"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "state_frame_list",
+    "idle": "state_frame_list__idle",
+    "loading": "state_frame_list__loading",
+    "error": "state_frame_list__error",
+    "empty": "state_frame_list__empty",
+    "populated": "state_frame_list__populated"
+   },
+   "states": {
+    "idle": "list = idle",
+    "loading": "list = pending",
+    "error": "list = failed",
+    "empty": "list = ok and not list.any",
+    "populated": "list = ok and list.any"
+   }
+  }
+ ]
+}

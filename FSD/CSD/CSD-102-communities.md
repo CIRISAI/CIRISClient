@@ -2,6 +2,7 @@
 
 **CSD**: CSD-102 · **Standard**: CSD/5 (`FSD/CSD5.md`; the CSD/3 sections below are kept) · **Origin**: the Locked Spec, B6 Local community / B7 Communities and affiliations
 **Companion**: CSD-103 (who is in it, in People; the rooms you talk in, in Chats) — one view model per tier serves both.
+**Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). This card cites it and owns no member list of its own there; it is reached from the group's row on People (CSD-149 §2.11).
 **Flow**: `testing/flows/drafts/csd-102-communities.yaml` (floor `unreleased`)
 
 ```yaml csd:stage

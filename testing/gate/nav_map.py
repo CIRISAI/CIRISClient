@@ -31,6 +31,7 @@ per AGENTS.md: a check that requires a build has already lost.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -450,24 +451,234 @@ def structure() -> dict:
     }
 
 
+# ─── arm B: the destinations shell (CSD-149), a prediction from the card ─────────
+#
+# TODAY'S GRID is derived from CirclesNav.kt above. THE DESTINATIONS SHELL is not built: it exists as CSD-149, an
+# `envisioned` card, and this map is derived from that card alone, from its placement map (§2.7, the "Moves to"
+# column) and its table of the frame's tags and the rule that reaches a placed card (§2.11). Every tag of the frame is
+# `proposed:` there, so a hop here is a PREDICTION: no Kotlin draws it, and a plan made from it says so. The card is
+# the one source; nothing here restates a placement. A card row the parser cannot place is an error, never a guess.
+#
+# The variant is chosen the way the harness's A/B chooses arm B (`ab_variant: CIRIS_VARIANT_<NAME>=<value>`): the
+# environment variable CIRIS_VARIANT_SHELL=destinations, or an argument that says so. Absent, or `control`, is today.
+
+CARDS = Path(__file__).resolve().parents[2] / "FSD" / "CSD"
+SHELL_CARD = CARDS / "CSD-149-shell.md"
+VARIANT_ENV = "CIRIS_VARIANT_SHELL"
+GRID, DESTINATIONS = "control", "destinations"
+VARIANTS = (GRID, DESTINATIONS)
+#: The five destinations, in the frame's order (CSD-149 §2.2); the model's `destination` local, first value first.
+DESTINATION_NAMES = ("chats", "people", "files", "me", "more")
+
+
+def variant(name: str | None = None, env: dict | None = None) -> str:
+    """`destinations` or `control`: the argument when one is given, else CIRIS_VARIANT_SHELL. Anything else is an
+    error: a misspelt variant read as today's shell would plan arm A and call it arm B."""
+    said = name if name is not None else (os.environ if env is None else env).get(VARIANT_ENV, "")
+    said = (said or "").strip().lower() or GRID
+    if said not in VARIANTS:
+        raise ValueError(f"{VARIANT_ENV}={said!r}: the shell variants are {list(VARIANTS)}")
+    return said
+
+
+def _section(text: str, head: str) -> str:
+    """The text of `### <head>` up to the next heading of the same or a higher level."""
+    m = re.search(r"^### " + re.escape(head) + r".*?$(.*?)(?=^#{2,3} )", text, re.M | re.S)
+    if not m:
+        raise ValueError(f"{SHELL_CARD.name}: no section `### {head}` — the parser is wrong, not the card")
+    return m.group(1)
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _card_screen(card: str) -> str:
+    """The `screen:` of a card's `csd:surface` block."""
+    hits = sorted(CARDS.glob(f"{card}-*.md"))
+    if len(hits) != 1:
+        raise ValueError(f"{card}: {len(hits)} card files match — the parser is wrong, not the cards")
+    m = re.search(r"^```yaml csd:surface\s*\n.*?^screen:\s*(\w+)\s*$", hits[0].read_text(encoding="utf-8"), re.M | re.S)
+    if not m:
+        raise ValueError(f"{hits[0].name}: no `screen:` in its csd:surface block")
+    return m.group(1)
+
+
+def shell_card(text: str | None = None) -> dict:
+    """CSD-149's navigation data: the frame's tags (§2.11), the first page of each list destination (§2.11, rule 2),
+    and every placement of §2.7 as (destination, entry). Raises on anything it cannot read."""
+    text = SHELL_CARD.read_text(encoding="utf-8") if text is None else text
+    rules = _section(text, "2.11")
+    # Rule 2 names the cards the three list destinations open on, in the order chats, people, files.
+    m = re.search(r"card's list \((CSD-\d+), (CSD-\d+), (CSD-\d+)\)", rules)
+    if not m:
+        raise ValueError(f"{SHELL_CARD.name} §2.11: rule 2 names no three cards — the parser is wrong, not the card")
+    first_card = dict(zip(("chats", "people", "files"), m.groups()))
+    dest_tag, entries, group_row, chat_row = {}, {}, None, None
+    for line in rules.splitlines():
+        if not line.startswith("| ") or "`" not in line:
+            continue
+        place, tag, named = _cells(line)[:3]
+        tag = tag.strip("`")
+        if ":" not in place:
+            dest_tag[place.lower()] = tag
+            continue
+        where, what = (x.strip() for x in place.split(":", 1))
+        if where in ("More", "Me"):
+            entries.setdefault(where.lower(), []).append({"name": what, "tag": tag, "named": what.lower()})
+        elif where == "People":
+            group_row = {"tag": tag, "named": [n.strip().lower() for n in named.split(";")]}
+        elif where == "Chats":
+            chat_row = {"tag": tag}
+    if tuple(dest_tag) != DESTINATION_NAMES:
+        raise ValueError(f"{SHELL_CARD.name} §2.11: the destinations read are {list(dest_tag)}, not {list(DESTINATION_NAMES)}")
+    if not entries.get("more") or not entries.get("me") or group_row is None or chat_row is None:
+        raise ValueError(f"{SHELL_CARD.name} §2.11: More's rows, Me's entries, the group's row and the conversation's "
+                         "row must all be in the table — the parser is wrong, not the card")
+    placed = {}
+    for line in _section(text, "2.7").splitlines():
+        cells = _cells(line) if line.startswith("| ") else []
+        if len(cells) != 5 or not re.fullmatch(r"[A-Z]\w+", cells[0]) or cells[0] == "Surface":
+            continue                                    # not a row, or a table's header
+        surface, cards, moves = cells[0], re.findall(r"CSD-\d+", cells[1]), cells[3]
+        dest = re.search(r"\*\*(\w+)\*\*", moves)
+        if not dest:
+            if not re.match(r"(no row|removed)\b", moves):
+                raise ValueError(f"{SHELL_CARD.name} §2.7: {surface} moves to {moves!r}, which names no destination")
+            placed[surface] = None
+            continue
+        name = dest.group(1).lower()
+        if name not in DESTINATION_NAMES:
+            raise ValueError(f"{SHELL_CARD.name} §2.7: {surface} moves to **{dest.group(1)}**, no destination of the frame")
+        rest = moves[dest.end():].split(";")[0].lstrip(", ").strip().lower()
+        placed[surface] = {"destination": name, "entry": rest, "cards": cards}
+    if len(placed) < 50:
+        raise ValueError(f"{SHELL_CARD.name} §2.7: {len(placed)} placements parsed — the parser is wrong, not the card")
+    # A conversation a person opens only from a row today, placed by the card as a row in Chats.
+    np = re.search(r"\*\*Not placed today, and placed by this card\.\*\*(.*?)\n\n", text, re.S)
+    rows_in_chats = re.findall(r"`Screen\.(\w+)`", np.group(1)) if np else []
+    return {"destination_tag": dest_tag, "entries": entries, "group_row": group_row, "chat_row": chat_row,
+            "first_card": first_card, "first_screen": {d: _card_screen(c) for d, c in first_card.items()},
+            "placed": placed, "rows_in_chats": rows_in_chats}
+
+
+def _entry_of(d: dict, dest: str, text: str) -> dict | None:
+    """The Me entry or More row a §2.7 "Moves to" names: the longest entry name the text starts with."""
+    best = None
+    for e in d["entries"].get(dest, []):
+        if text.startswith(e["named"]) and (best is None or len(e["named"]) > len(best["named"])):
+            best = e
+    return best
+
+
+def build_destinations(has_agent: bool = True) -> dict[str, dict]:
+    """Screen -> {"chain": [tags], "proposed": [bool per tag], "destination": name}, under the destinations shell.
+
+    Rule (CSD-149 §2.11): the destination; on Chats, People and Files nothing more (a conversation is a row of the
+    Chats list, a group's page a group's row on People); on Me and More the entry or row that holds the card, then,
+    where it holds several cards on this build, the card's own row (today's `nav_epistemic_<id>`). The More row of
+    the agent, and an agent-only card, exist only with an agent.
+    """
+    d = shell_card()
+    nav_src = NAV.read_text(encoding="utf-8")
+    ids = _surface_ids(nav_src)
+    shape = structure()["surfaces"]
+    app_src = APP.read_text(encoding="utf-8")
+    routes = _routes(app_src)
+    screen_of_surface = {}
+    for s, sc in routes:
+        screen_of_surface.setdefault(s, sc)
+    agent_only = {s for s, v in shape.items() if v["agent_only"]}
+
+    def held(dest: str, entry: dict) -> list[str]:
+        return [s for s, p in d["placed"].items() if p and p["destination"] == dest
+                and _entry_of(d, dest, p["entry"]) is entry and (has_agent or s not in agent_only)]
+
+    out: dict[str, dict] = {}
+    for surface, p in d["placed"].items():
+        if p is None or surface not in screen_of_surface or surface not in ids:
+            continue
+        if surface in agent_only and not has_agent:
+            continue
+        screen, dest = screen_of_surface[surface], p["destination"]
+        chain = [(d["destination_tag"][dest], True)]
+        if dest in ("chats", "people", "files"):
+            if d["first_card"][dest] in p["cards"][:1]:
+                pass                                            # the destination's first page: its card's list
+            elif dest == "chats":
+                chain.append((d["chat_row"]["tag"], True))      # a conversation: a row of the Chats list
+            elif dest == "people" and p["entry"] in d["group_row"]["named"]:
+                chain.append((d["group_row"]["tag"], True))     # a group's page: the group's row on People
+            elif dest == "people" and p["entry"] == "contacts":
+                pass
+            else:
+                raise ValueError(f"CSD-149 §2.7: {surface} is placed on {dest}, {p['entry']!r}, which §2.11 does not reach")
+        else:
+            entry = _entry_of(d, dest, p["entry"])
+            if entry is None:
+                raise ValueError(f"CSD-149 §2.7: {surface} is placed under {dest}, {p['entry']!r}, which is none of "
+                                 f"§2.11's {[e['name'] for e in d['entries'][dest]]}")
+            if entry["named"] == "the agent" and not has_agent:
+                continue                                        # More's agent row is drawn only with an agent
+            chain.append((entry["tag"], True))
+            if len(held(dest, entry)) > 1:
+                chain.append((nav_tag(ids[surface]), False))    # the card's row in the entry's list: today's tag
+        out.setdefault(screen, {"chain": [t for t, _ in chain], "proposed": [x for _, x in chain],
+                                "destination": dest, "surface": surface})
+    for screen in d["rows_in_chats"]:
+        out.setdefault(screen, {"chain": [d["destination_tag"]["chats"], d["chat_row"]["tag"]], "proposed": [True, True],
+                                "destination": "chats", "surface": None})
+    return out
+
+
+def opening_destinations() -> dict[str, str]:
+    """Where the app opens under the destinations shell: Chats (CSD-149 §2.2, the model's `destination` starts there),
+    on the first page of Chats, the same with an agent and without."""
+    d = shell_card()
+    return {"screen": d["first_screen"][DESTINATION_NAMES[0]], "destination": DESTINATION_NAMES[0], "circle": "", "tab": ""}
+
+
+def hops_destinations(place: dict, screen: str, has_agent: bool = True) -> tuple[list[str], list[bool]] | None:
+    """(tags, proposed per tag) a person presses to reach `screen` from `place` under the destinations shell, or None.
+    The destination is not pressed when the app stands on its first page; the same on a phone and a desktop."""
+    if place.get("screen") == screen:
+        return [], []
+    hop = build_destinations(has_agent=has_agent).get(screen)
+    if hop is None:
+        return None
+    chain, proposed = list(hop["chain"]), list(hop["proposed"])
+    d = shell_card()
+    here = place.get("destination")
+    if here and chain[0] == d["destination_tag"].get(here) and place.get("screen") == d["first_screen"].get(here):
+        chain, proposed = chain[1:], proposed[1:]
+    return chain, proposed
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--screen", help="print the hop for one screen")
     ap.add_argument("--node", action="store_true", help="the node build (no agent-only surfaces)")
+    ap.add_argument("--variant", choices=VARIANTS, help=f"the shell: today's ({GRID}) or CSD-149's ({DESTINATIONS}); "
+                    f"default: {VARIANT_ENV}, else {GRID}")
     args = ap.parse_args(argv)
 
-    hops = build(has_agent=not args.node)
+    if variant(args.variant) == DESTINATIONS:
+        b = build_destinations(has_agent=not args.node)
+        hops = {s: v["chain"] for s, v in b.items()}
+        note = "  (the destinations shell, CSD-149 §2.11: every tag but nav_epistemic_* is proposed; a prediction)"
+    else:
+        hops, note = build(has_agent=not args.node), ""
     if args.screen:
         chain = hops.get(args.screen)
-        if not chain:
+        if chain is None:
             print(f"no route to {args.screen!r}", file=sys.stderr)
             return 1
-        print(" -> ".join(chain))
+        print(" -> ".join(chain) or "(the screen the app opens on)")
         return 0
     for screen in sorted(hops):
         print(f"  {screen:<28} {' -> '.join(hops[screen])}")
-    print(f"\n  {len(hops)} screens reachable from the shell")
+    print(f"\n  {len(hops)} screens reachable from the shell" + (f"\n{note}" if note else ""))
     return 0
 
 

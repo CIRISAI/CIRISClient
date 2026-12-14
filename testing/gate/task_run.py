@@ -26,6 +26,13 @@ from where the app stands (nav_map.opening, nav_map.hops_from, derived from the 
 is a step the person takes: counted, paced and filmed like a card's. The engine's `navigate` step is one step of
 the host's that presses several tags; a task is measured in presses, so the presses are the steps.
 
+ARM B, THE DESTINATIONS SHELL (CSD-149). `plan --variant destinations` (or CIRIS_VARIANT_SHELL=destinations, the
+harness's `ab_variant` form) plans the same task under the shell CSD-149 describes: the app opens on Chats, a
+`reach:` is the presses CSD-149 §2.11 gives (nav_map.hops_destinations), and a journey that crosses the shell another
+way says so in its destination's `variants: {destinations: {path: [...]}}`. That shell is not built and its tags are
+`proposed:`, so such a plan is a PREDICTION from the cards; every press on a proposed tag says so, and `run` refuses
+the variant.
+
 THE COUNTS. `steps`: every step of the plan. `person`: the steps the person takes (a press, a pick, a type, a
 confirm). `navigation`: of those, the shell's presses. The app's own acts and the node's answers are the rest.
 
@@ -86,6 +93,12 @@ class Task:
     def legs(self) -> list:
         return list(self.body.get("path") or [])
 
+    def legs_for(self, variant: str) -> list:
+        """The journey under a shell variant: the destination's `variants: {<variant>: {path: [...]}}` where it gives
+        one, else its own `path:` (the same cards, reached by that shell's presses)."""
+        own = ((self.body.get("variants") or {}).get(variant) or {}).get("path")
+        return list(own) if own else self.legs
+
 
 def find(name: str, cfg: Optional[hc.HarnessConfig] = None) -> Path:
     """A journey file: a path, else `<overlays>/destinations/<name>.yaml` of the harness configuration."""
@@ -121,8 +134,17 @@ def load(path: Path, destination: Optional[str] = None) -> Task:
     legs = body.get("path")
     if not isinstance(legs, list) or not legs:
         raise TaskError(f"{path}: destination `{name}` has no `path:` (the journey, in order)")
-    for i, leg in enumerate(legs):
-        where = f"{path}: {name} path[{i}]"
+    from testing.gate import nav_map  # noqa: PLC0415
+    variants = body.get("variants") or {}
+    if not isinstance(variants, dict) or set(variants) - set(nav_map.VARIANTS[1:]) or any(
+            not isinstance(v, dict) or set(v) - {"path", "says"} or not isinstance(v.get("path"), list) or not v["path"]
+            for v in variants.values()):
+        raise TaskError(f"{path}: {name}: `variants:` is {{<{' | '.join(nav_map.VARIANTS[1:])}>: {{path: [...], says?}}}}, "
+                        f"not {variants!r}")
+    every = [(f"path[{i}]", leg) for i, leg in enumerate(legs)] + [
+        (f"variants.{v}.path[{i}]", leg) for v, body_v in variants.items() for i, leg in enumerate(body_v["path"])]
+    for at, leg in every:
+        where = f"{path}: {name} {at}"
         if not isinstance(leg, dict) or set(leg) - PATH_KEYS or ("reach" in leg) == ("card" in leg):
             raise TaskError(f"{where}: one of `reach: <Screen>` or `card: CSD-NNN` with `to:`, not {leg!r}")
         if "card" in leg:
@@ -132,9 +154,10 @@ def load(path: Path, destination: Optional[str] = None) -> Task:
             for m in marks:
                 if not isinstance(m, dict) or set(m) - MARK_KEYS or ("through" in m) == ("until" in m):
                     raise TaskError(f"{where}: a mark is `through: <act>` or `until: <guard>`, not {m!r}")
-    if "card" not in legs[-1]:
-        raise TaskError(f"{path}: destination `{name}` ends on a `reach:`; the last of a path is a card, whose "
-                        "state `ends:` is read in")
+    for at, last in [("path", legs[-1])] + [(f"variants.{v}.path", b["path"][-1]) for v, b in variants.items()]:
+        if "card" not in last:
+            raise TaskError(f"{path}: destination `{name}` {at} ends on a `reach:`; the last of a path is a card, "
+                            "whose state `ends:` is read in")
     showing = body.get("ends_showing")
     if showing is not None and (not isinstance(showing, dict) or set(showing) - SHOWING_KEYS or not showing.get("tag")):
         raise TaskError(f"{path}: {name}: `ends_showing:` is {{tag, text?, says?}}, not {showing!r}")
@@ -165,6 +188,7 @@ class Plan:
     steps: list                   # card_plan.Step
     finals: dict                  # card -> its values where its part of the journey ends
     texts: dict = field(default_factory=dict, repr=False)
+    variant: str = "control"
 
     def not_asked(self) -> dict:
         """card -> {instance: gap id}: what the cards' models draw on this path and the run does not ask of the
@@ -186,27 +210,39 @@ class Plan:
         return [s.line(self.texts) for s in self.steps]
 
     def as_dict(self) -> dict:
-        return {"task": self.task, "place": self.place, "has_agent": self.has_agent, "window": self.window,
+        return {"task": self.task, "variant": self.variant, "predicted": self.variant != "control",
+                "place": self.place, "has_agent": self.has_agent, "window": self.window,
                 "cards": self.cards, "contexts": self.contexts, "counts": self.counts(), "finals": self.finals,
                 "not_asked": self.not_asked(),
                 "steps": [asdict(s) for s in self.steps]}
 
 
-def _reach(place: dict, screen: str, has_agent: bool, window: str) -> list:
-    """The shell's presses from `place` to `screen`, each a step the person takes."""
+def _reach(place: dict, screen: str, has_agent: bool, window: str, variant: str = "control") -> list:
+    """The shell's presses from `place` to `screen`, each a step the person takes. Under the destinations shell
+    (CSD-149) a press on a `proposed:` tag says so: that shell is not built."""
     from testing.gate import nav_map  # noqa: PLC0415
-    tags = nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
+    if variant == nav_map.DESTINATIONS:
+        got = nav_map.hops_destinations(place, screen, has_agent=has_agent)
+        tags, proposed = got if got is not None else (None, None)
+    else:
+        tags = nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
+        proposed = [False] * len(tags or [])
     if tags is None:
         raise TaskError(f"reach {screen}: the nav map has no way there on this build "
-                        f"({'with' if has_agent else 'without'} an assistant)")
+                        f"({'with' if has_agent else 'without'} an assistant)"
+                        + (" under the destinations shell (CSD-149 §2.7, §2.11)" if variant == nav_map.DESTINATIONS else ""))
     out = []
-    for i, tag in enumerate(tags):
-        kind = "the circle" if tag.startswith("circle_") else "the tab" if tag.startswith("tab_") else "the row"
+    for i, (tag, new) in enumerate(zip(tags, proposed)):
+        kind = ("the circle" if tag.startswith("circle_") else "the tab" if tag.startswith("tab_")
+                else "the destination" if tag.startswith("destination_") else "the row")
         other = {"navigation": True, "reach": screen}
+        if new:
+            other["proposed"] = True
         if i == len(tags) - 1:
             other["arrive"] = screen
-        out.append(cp.Step(0, SHELL, "press", f"press {tag} ({kind}, on the way to {screen})", inst=tag,
-                           primitive="Action", tags=[tag], other=other))
+        out.append(cp.Step(0, SHELL, "press", f"press {tag} ({kind}, on the way to {screen}"
+                           + ("; a proposed tag, CSD-149" if new else "") + ")",
+                           inst=tag, primitive="Action", tags=[tag], other=other))
     return out
 
 
@@ -258,13 +294,16 @@ def _graph(j: cp.Journey, card: str) -> cp.CardGraph:
     return g
 
 
-def _card_leg(j: cp.Journey, leg: dict, window: str, where: str) -> tuple:
-    """(steps, context, the card's values where the leg ends): the card from its start to each mark in turn."""
+def _card_leg(j: cp.Journey, leg: dict, window: str, where: str, has_agent: Optional[bool] = None) -> tuple:
+    """(steps, context, the card's values where the leg ends): the card from its start to each mark in turn. A card
+    that reads `window` or `mode` and whose leg does not name it is planned in the build's own."""
     card = str(leg["card"])
     g = _graph(j, card)
     ctx = {str(k): str(v) for k, v in (leg.get("context") or {}).items()}
     if "window" in g.m.context and "window" not in ctx:
         ctx["window"] = window
+    if "mode" in g.m.context and "mode" not in ctx and has_agent is not None:
+        ctx["mode"] = "agent" if has_agent else "node"
     state = g.start(ctx)
     steps: list = []
     defaults = j.ov.node_default(card)
@@ -317,23 +356,26 @@ def _card_leg(j: cp.Journey, leg: dict, window: str, where: str) -> tuple:
 
 
 def plan(task: Task, place: dict, has_agent: bool, window: str, texts: Optional[dict] = None,
-         j: Optional[cp.Journey] = None) -> Plan:
+         j: Optional[cp.Journey] = None, variant: str = "control") -> Plan:
     """The task's steps from `place`: each `reach:` as the shell's presses, each card to its marks. The same
-    arguments give the same plan."""
+    arguments give the same plan. `variant` is the shell (nav_map.VARIANTS): today's, or CSD-149's destinations."""
+    from testing.gate import nav_map  # noqa: PLC0415
     if window not in ("wide", "compact"):
         raise TaskError(f"window is wide or compact, not {window!r}")
+    if variant not in nav_map.VARIANTS:
+        raise TaskError(f"variant is one of {list(nav_map.VARIANTS)}, not {variant!r}")
     j = j or cp.Journey(overlay=task.overlay)
     texts = {**task.texts, **(texts or {})}
     steps, cards, contexts, finals = [], [], {}, {}
     at = dict(place)
-    for i, leg in enumerate(task.legs):
+    for i, leg in enumerate(task.legs_for(variant)):
         where = f"{task.name} path[{i}]"
         if "reach" in leg:
             screen = str(leg["reach"])
-            steps += _reach(at, screen, has_agent, window)
+            steps += _reach(at, screen, has_agent, window, variant)
             at = {**at, "screen": screen}
             continue
-        seg, ctx, vals = _card_leg(j, leg, window, where)
+        seg, ctx, vals = _card_leg(j, leg, window, where, has_agent)
         card = str(leg["card"])
         steps += seg
         cards.append(card)
@@ -355,13 +397,19 @@ def plan(task: Task, place: dict, has_agent: bool, window: str, texts: Optional[
     if not ends(tuple(finals[last].get(n, "-") if g.m.kind[n] != "snapshot" else "-" for n in g.m.slots)):
         raise TaskError(f"{task.name}: the path ends in a state of {last} where `ends:` ({task.body['ends']}) does "
                         "not hold")
-    return Plan(task.name, dict(place), has_agent, window, cards, contexts, steps, finals, texts)
+    return Plan(task.name, dict(place), has_agent, window, cards, contexts, steps, finals, texts, variant)
 
 
 def print_plan(p: Plan, out: Callable = print) -> None:
     c = p.counts()
-    out(f"task: {p.task}   starts on: {p.place.get('screen')} (circle {p.place.get('circle')}, tab "
-        f"{p.place.get('tab')})   window: {p.window}   cards: {' -> '.join(p.cards)}")
+    if p.variant != "control":
+        out(f"arm B, the destinations shell (CIRIS_VARIANT_SHELL={p.variant}): a PREDICTION from the cards (CSD-149 is "
+            "envisioned; its tags are proposed and no code draws them), not a run")
+        where = f"destination {p.place.get('destination')}"
+    else:
+        where = f"circle {p.place.get('circle')}, tab {p.place.get('tab')}"
+    out(f"task: {p.task}   starts on: {p.place.get('screen')} ({where})   window: {p.window}   "
+        f"cards: {' -> '.join(p.cards)}")
     for line in p.lines():
         out(line)
     for card, insts in p.not_asked().items():
@@ -541,7 +589,12 @@ def cmd_plan(args) -> int:
     try:
         task = load(find(args.task), args.destination)
         has_agent = args.mode == "agent"
-        p = plan(task, nav_map.opening(has_agent), has_agent, args.window)
+        variant = nav_map.variant(args.variant)
+        place = nav_map.opening_destinations() if variant == nav_map.DESTINATIONS else nav_map.opening(has_agent)
+        p = plan(task, place, has_agent, args.window, variant=variant)
+    except ValueError as e:
+        print(f"FAIL {e}")
+        return 1
     except cp.PlanError as e:
         print(f"FAIL {e}")
         return 1
@@ -553,6 +606,11 @@ def cmd_plan(args) -> int:
 
 
 def cmd_run(args) -> int:  # noqa: PLR0915 — one run, top to bottom, as first_run.cmd_run is
+    from testing.gate import nav_map as _nm  # noqa: PLC0415
+    if _nm.variant() != _nm.GRID:
+        print(f"FAIL {_nm.VARIANT_ENV}={_nm.variant()}: the destinations shell (CSD-149) is not built, so arm B is "
+              "planned (`plan --variant destinations`) and not run")
+        return 1
     from ciris_harness import capture as cap  # noqa: PLC0415
     from ciris_harness import card_drive as dr  # noqa: PLC0415
     from ciris_harness import harness_ports as ports  # noqa: PLC0415
@@ -764,6 +822,9 @@ def main(argv: Optional[list] = None) -> int:
     p.add_argument("--destination", help="which destination, when the file names several")
     p.add_argument("--mode", choices=("node", "agent"), default="node", help="the build: without or with an assistant")
     p.add_argument("--window", choices=("wide", "compact"), default="wide")
+    p.add_argument("--variant", choices=("control", "destinations"),
+                   help="the shell: today's (control) or CSD-149's (destinations); default: CIRIS_VARIANT_SHELL, "
+                        "else control")
     p.add_argument("--json", action="store_true")
     r = sub.add_parser("run", help="seed, plan from where the app stands, drive, read the node")
     r.add_argument("task")

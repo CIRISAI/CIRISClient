@@ -2,6 +2,7 @@
 
 **CSD**: CSD-100 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the plan's B5 Family; CIRISServer 0.5.216 (`/v1/families`, #627)
 **Pairs with**: CSD-101 (the roster, on Family › People) · CSD-050 (the layer hub frame this renders inside)
+**Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). This card cites it and owns no member list of its own there; it is reached from the group's row on People (CSD-149 §2.11).
 **Flow**: `testing/flows/drafts/csd-100-household.yaml` (staged; floor `unreleased`)
 
 ```yaml csd:stage

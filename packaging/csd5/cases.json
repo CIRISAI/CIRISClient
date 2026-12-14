@@ -27,11 +27,12 @@
   "CSD-104": 22,
   "CSD-106": 30,
   "CSD-107": 7,
-  "CSD-110": 5,
+  "CSD-110": 20,
   "CSD-133": 4,
   "CSD-134": 25,
   "CSD-145": 5,
-  "CSD-147": 226
+  "CSD-147": 226,
+  "CSD-149": 2
  },
  "cases": [
   {
@@ -5206,6 +5207,28 @@
    "view_tags": []
   },
   {
+   "id": "CSD-110 start_result=refused",
+   "card": "CSD-110",
+   "member": "start_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": [
+    "txt_community_chats_start_refused"
+   ]
+  },
+  {
+   "id": "CSD-110 start_result=failed",
+   "card": "CSD-110",
+   "member": "start_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": [
+    "txt_community_chats_start_unknown"
+   ]
+  },
+  {
    "id": "CSD-110 rooms=ok",
    "card": "CSD-110",
    "member": "rooms",
@@ -5222,6 +5245,109 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
+  },
+  {
+   "id": "CSD-110 notes=ok",
+   "card": "CSD-110",
+   "member": "notes",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 notes=failed",
+   "card": "CSD-110",
+   "member": "notes",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 agent=ok",
+   "card": "CSD-110",
+   "member": "agent",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 agent=failed",
+   "card": "CSD-110",
+   "member": "agent",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 inbox=ok",
+   "card": "CSD-110",
+   "member": "inbox",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_community_chats_open_invite.<invite>",
+    "row_community_chats_invite.<invite>",
+    "scope_community_chats_invite_scope.<invite>",
+    "scope_community_chats_invite_scope__group.<invite>",
+    "txt_community_chats_waiting_count"
+   ]
+  },
+  {
+   "id": "CSD-110 inbox=failed",
+   "card": "CSD-110",
+   "member": "inbox",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 devices=ok",
+   "card": "CSD-110",
+   "member": "devices",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_community_chats_open_device.<request>",
+    "row_community_chats_device.<request>",
+    "scope_community_chats_device_scope.<request>",
+    "txt_community_chats_waiting_count"
+   ]
+  },
+  {
+   "id": "CSD-110 devices=failed",
+   "card": "CSD-110",
+   "member": "devices",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 contacts=ok",
+   "card": "CSD-110",
+   "member": "contacts",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 contacts=failed",
+   "card": "CSD-110",
+   "member": "contacts",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_community_chats_people_retry"
+   ]
   },
   {
    "id": "CSD-110 rooms.kind=listed",
@@ -5248,6 +5374,33 @@
    "kind": "read",
    "outcome": "not_mounted",
    "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 start=done",
+   "card": "CSD-110",
+   "member": "start",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 start=refused",
+   "card": "CSD-110",
+   "member": "start",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 start=failed",
+   "card": "CSD-110",
+   "member": "start",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
    "view_tags": []
   },
   {
@@ -8621,6 +8774,24 @@
    "context": {
     "mode": "agent"
    }
+  },
+  {
+   "id": "CSD-149 list=ok",
+   "card": "CSD-149",
+   "member": "list",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-149 list=failed",
+   "card": "CSD-149",
+   "member": "list",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
   }
  ]
 }

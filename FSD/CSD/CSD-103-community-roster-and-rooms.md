@@ -4,6 +4,7 @@
 **Companion**: CSD-102 (the community itself, on the circle's Rules hub) — the same `CommunitiesViewModel` per tier.
 **Reads with**: CSD-106 (the invitations drawn under each room's members), CSD-110 (the rooms you talk in, the Chats list this card used to describe), CSD-091 (the chat a pair room opens), CSD-005 (the contacts that name members)
 **Flow**: `testing/flows/drafts/csd-103-community-roster.yaml` (floor `unreleased`)
+**Under the destinations shell**: the one page every kind of group uses for its members and its invitations: a community's, an affiliation's and a household's (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). CSD-100, CSD-101 and CSD-102 cite it. It is reached from a group's row on People (CSD-149 §2.11).
 
 ```yaml csd:stage
 stage: building
@@ -33,6 +34,16 @@ changed and what is pending is CIRISServer#650; the node serves the current
 roster `{key_id, role, joined_at}` and two plane counts. The card says so
 (`txt_community_group_book_unavailable`) rather than dressing a roster as a
 history.
+
+**The one page of every group (decided 2026-12-14).** Under the destinations
+shell (CSD-149) a person opens a group from its row on People and lands here,
+and adding, inviting and removing a member happen here and nowhere else; a
+chat's details link here. Two things are not so yet, and neither is in this
+card's model: a household's members are CSD-101's own screen (gap
+`households-on-this-page`), and this page lists every group the person is in,
+each in its own section, where the shell says one page per group (CSD-149
+§6.3, 11, open: drawing one group means the page takes the group as its
+input, which changes the model).
 
 **The Chats list moved to CSD-110.** This card's first edition also described
 `community-chats` and `affiliations-chats`. Those are `CommunityChatsScreen`,
@@ -461,6 +472,12 @@ observed on a running node.** The exact shapes are §3.2.
 ```
 
 ```yaml csd:code_gaps
+- id: households-on-this-page
+  card: 'a household''s members and invitations are on this page, as every group''s are (section 1, decided 2026-12-14)'
+  code: 'a household''s members are their own card and screen (HouseholdMembers, CSD-101), in the People tab of Family'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
+  open_while: 'Placement\(NavSurface\.HouseholdMembers, Tab\.PEOPLE'
+  blocked_on: 'CIRISClient#383'
 - id: roster-not-asked-drawn-as-loading
   card: 'before the rooms are asked for, the roster is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'roomsOrState draws community_roster_loading for CommunityListRead.NotAsked as well as for Loading'
