@@ -1,5 +1,5 @@
 # The CSD/5 registry is CIRISConstitution's manifests/ui_primitives.json at this commit, byte for byte.
 # Re-vendor it from CC (check_csd5.py --vendor <commit>); never edit it here. check_csd5.py fails on any difference.
 repo	CIRISAI/CIRISConstitution
-commit	ac10449b12a71c9614a77efb0e6a625106156c71
-file	ui_primitives.json	795fb867aea574910b89883641e51278da743c952c052989390324a0a7c4309e	manifests/ui_primitives.json
+commit	a6405c2c1015d5a5f7cb3b3453d299a384d9ddc1
+file	ui_primitives.json	a9b891eb578bcac4741a189603ae66d1dd4e70e344af793a13b0fb78691040e7	manifests/ui_primitives.json

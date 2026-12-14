@@ -2,9 +2,10 @@
 
 `namespace_registry.json` and `namespace_match_vectors.json` are byte copies of
 `manifests/` in CIRISAI/CIRISConstitution at the commit `packaging/model/PIN.tsv`
-names, the same commit as the formal model: tag **`v1.0-rc24-pre1`**
-(commit `ac10449b12a71c9614a77efb0e6a625106156c71`), re-vendored from rc23
-(`c9e0360c`) on 2026-12-12 (rc22 -> rc23 was 2026-12-07; rc6 -> rc22 was 2026-11-25, CIRISClient#150).
+names, the same commit as the formal model: tag **`v1.0-rc24-pre2`**
+(commit `a6405c2c1015d5a5f7cb3b3453d299a384d9ddc1`, registry draft 6), re-vendored from rc24-pre1
+(`ac10449b`) on 2026-12-13, and from rc23 (`c9e0360c`) on 2026-12-12 (rc22 -> rc23 was 2026-12-07; rc6 -> rc22 was 2026-11-25, CIRISClient#150).
+rc24-pre2 moves only `_meta.source_sha256` here (a Part 3 wording edit): the families and the grammar hash are unchanged.
 **The pin is a gate, not this table**: `python3 packaging/check_csd_model.py --verify-pin`
 (gates.sh and build.yml) fails on a one-byte difference in either file, and
 `model-drift.yml` fails daily while the pin is not CIRISConstitution's newest `v1.0-rc*` tag.
@@ -12,12 +13,12 @@ Neither file is ever edited here.
 
 | pin | value |
 |---|---|
-| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc24-pre1` / `ac10449b12a71c9614a77efb0e6a625106156c71` |
+| repo / tag / commit | `CIRISAI/CIRISConstitution` / `v1.0-rc24-pre2` / `a6405c2c1015d5a5f7cb3b3453d299a384d9ddc1` |
 | `cc_version` | `1.0-rc24` |
 | families | 195 (rc23 had 194; rc24-pre1 adds `provenance:file_manifest:{target}` and retires none. rc22 had 187; rc6 had 158; rc22 retired 16 and folded 11 of them into rows with a closed final segment) |
 | `_meta.registry_sha256` — **what every CSD `registry_sha256:` pins** (CIRISConstitution#112: sha256 of the grammar, i.e. canonical JSON of `families` + `_meta` minus the two hashes and `cc_version`; a Part 3 wording edit does not move it) | `462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0` |
-| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `bdaf4264ee834e87316c5b72e5f5b5ecf0e2a75e7efec660469636a956284910` |
-| sha256 of `namespace_registry.json` | `3ebcb435ea52634225240aafdb7e8040e4b820cc0cd10ee23ccda6b503718685` |
+| `_meta.source_sha256` (hash of `constitution/part_3_the_namespace.md`; the CSD pin until rc5, now informational) | `c77f46ce1fe18ba9c452137cec663bc81489766f900ebf0d8baea74f774623ce` |
+| sha256 of `namespace_registry.json` | `5411d3fc67599240ddc3b8de4939314d8a7f47c66c169e7355b68dbd2b70cb35` |
 | sha256 of `namespace_match_vectors.json` (1391 dimension vectors, 310 admitted; `_meta.registry_sha256` = the above) | `a93904e1ab3006e5c95a9176e38bdf3415e5e7a5cac3ffc90024bc69dfe7c111` |
 
 `gen_dimension_table.py` and `packaging/check_csd_v3.py` both RECOMPUTE

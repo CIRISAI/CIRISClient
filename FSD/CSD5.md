@@ -211,6 +211,25 @@ laws.
   surface may be sent only while the card is opened in that circle; the gate
   walks the states and holds it.
 
+  **Draft 6 (CIRISConstitution#278, ruled 2026-12-13; rc24 `a6405c2c`).** An
+  `entered_at:` is one circle, the context `circle`, or `item`, and never a
+  local: a pick chooses `row.scope` and never where a write is entered
+  (`pick_as_entry`). A list of items of several circles is opened in no one
+  circle; it reads no `circle`, and a write entered on it says `entered_at:
+  self`. `entered_at: item` is the scope of the item of the ItemRow the write is
+  drawn on, and `row.scope` may be `item` only on such a write. The gate holds
+  its conditions: `sends:` and `adds:` empty (`carried_as_row_entry`); every act
+  that issues it declares one `per:`, and an ItemRow and a ScopePill with that
+  `per:` exist and are present in every state where such an act is
+  (`row_entry_undrawn`). `item` equals `item` alone, so a row placed in a circle
+  from a row widens. A scope is a circle and its group: a row placed by a
+  picked local at the circle it is entered on may be another group of it, so
+  the gate reads that placement as widening too and a boolean `confirm:` fails
+  there (`group_ignored`; the card declares two writes). Where the pill draws
+  the right scope, that nothing from off the row rides along, and whether a
+  write is a share or a forward (`opened_as_entry`) stay the card's claim (CC
+  `csd/CSD.md` §11, item 8).
+
   **A cell may answer by stage.** `membership:{stage}` attest is confirmed, and
   not at stages `decline` and `resignation`. A write names its `stage:`, and the
   gate reads the `widens` and `confirm` cells there. A stage the table does not
@@ -636,8 +655,10 @@ What the gate fails on:
 * a write whose `confirm:` is not what CC's transition table says for its row;
 * a write that does not say `confirm:` and `row:`, or whose row names a family
   the pinned namespace registry does not have, a verb outside the five, a
-  scope or an `entered_at` that is neither a circle, the context `circle` nor a
-  local whose values are circles, or a `stage:` the table does not name;
+  scope that is neither a circle, the context `circle`, a local whose values are
+  circles nor `item`, an `entered_at` that is neither a circle, the context
+  `circle` nor `item`, an `entered_at: item` whose conditions fail (draft 6), or a
+  `stage:` the table does not name;
 * a CSD/5 card breaks any law in any reachable state. The failure prints the
   shortest sequence of edits, presses and answers that reaches it;
 * a tag in the card's Kotlin files that carries its surface word and that the model does not account for, a reference to a
@@ -667,7 +688,7 @@ What the gate fails on:
   refuses (rc 1, nothing written) when any card does not load or has a law
   problem, or when it is given one card.
 
-`--self-test` plants 170 defects, one or more per law plus the Kotlin, TLA+ and
+`--self-test` plants 181 defects, one or more per law plus the Kotlin, TLA+ and
 ratchet checks, a `confirm:` that disagrees with CC's table, and a registry
 edited here instead of re-vendored. It fails unless every one goes red. Twenty-two
 of them are draft 4's, planted on a small card written inside the self-test (a
@@ -676,7 +697,13 @@ in one step, a message in its own room behind a confirm, a surface the card is
 not opened in, a decline behind a confirm, an acceptance in one step, an unknown
 stage, a replacement in one step, the seven breaks of CC's screen model, a count
 that is not this device's own or is drawn after the end, a second control that
-ends a write in flight, and a registry without `write_outcomes` or L13. It also plants two
+ends a write in flight, and a registry without `write_outcomes` or L13. Ten more
+are draft 6's, on a list opened in no one circle: five of the six breaks CC's
+`formal/screen` property 9 names (`row_entry_undrawn` three ways,
+`carried_as_row_entry` two ways, `pick_as_entry`, `group_ignored`,
+`list_as_undeclared`), a row placed in a circle from a row in one step, and a row
+at `item` from a write not entered there; the list itself, with a note to self
+and an on-row act each in one step, must stay green. It also plants two
 things that must stay green: an exit sent in one step from an Action, with no
 sheet; and that small card as written, where a message at the scope of its
 surface, a decline and a write in flight with its Stop each take one step.
