@@ -77,7 +77,7 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    two. One existing exception is open, not decided here: on `compact` the bar
    gives way to a chat's composer (CIRISClient#186; §6.3, 7).
 4. **My things is gone.** What was behind the avatar is under Me (what is
-   about the person) or More (what is about the node and the system). §2.7
+   about the person) or More (what is about this device and the system). §2.7
    places each row.
 
 ### 2.2 The five destinations
@@ -88,7 +88,7 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 | **People** | contacts; and groups (household, community, affiliation), each with **one** page that owns its members and its invitations | contacts and groups |
 | **Files** | files across every circle | one list |
 | **Me** | what is about the person: their ID, Your devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
-| **More** | what is about the node and the system: the node, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
+| **More** | what is about this device and the system: this device, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
 
 Each of the five is a `destination` of the registry's `shell_prefixes`, "a
 top-level place of the shell that is not a circle" (registry draft 6, the
@@ -105,11 +105,28 @@ drawn only where an agent is attached (the probed `ClientMode`, the registry's
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
 added to the owner's list in the table.
 
-**More is six rows, never one list.** It opens on the agent, this node,
+**More is six rows, never one list.** It opens on the agent, this device,
 rules, decisions, the record and help. Each is a list of its own, so the 32
 map rows under More are never drawn flat: 10, 13, 3, 4, 1 and 1 (§2.7). A
 person who only chats never needs More: the stop is in the top bar, and
 anything under More that needs their answer comes to Chats (§2.5).
+
+**The person's word is "device".** The owner's ruling of 2026-12-14, from a
+phone on which a person could not find or send logs: "why is it node instead
+of device?", and "the local device is still called a node on the log screen
+... my device has no link to logs". So what a person reads calls the thing
+they hold **this device**, and their others **your devices**. "Node" is the
+system's word: it is drawn only inside closed technical detail, and for a
+machine that is not the person's own device (a server someone runs). Today
+489 of the 6,391 English strings say "node" (CIRISClient#381 holds the
+count and the check).
+
+**This device is one page with two doors.** The row for this device under
+Me, Your devices, and More's "This device" row open the same page: whether
+it is working, what it stores, its logs, and the technical detail closed
+below them. Logs is one press from that page, and Help carries "Send logs",
+which goes straight to Download and Share (CSD-029; CIRISClient#477: one
+stream, Download always there).
 
 **Depth is by picking.** A list of rows, then the picked thing's page, then,
 closed inside it, its technical detail (#381). Adding, inviting and removing a
@@ -145,7 +162,7 @@ that page (#383).
    has no hub and no row (§2.7), and stays as a filter. Picked on a node that
    does not serve it (no `communities.geographic` capability, CSD-102 §1), the
    list says so in one sentence, "Local community isn't available on this
-   node yet.", from the node's own answer. On a node that serves it and holds
+   device yet.", from the node's own answer. On a node that serves it and holds
    nothing there, the list says "Nothing in Local community yet." Neither
    sentence is drawn when the read failed.
 
@@ -241,7 +258,7 @@ either place is the same act on the same card.
 | a contact request | CSD-109 | People, with contacts |
 | a device asking to join; a held change to your devices | CSD-094, CSD-095 | Me, under Your devices |
 | a ballot | CSD-070 | More, under decisions |
-| a request from one of your nodes | CSD-131 | More, under the node |
+| a request from one of your devices | CSD-131 | More, under this device |
 | a deferral sent to a person seated to answer it | CSD-041 | More, under decisions |
 | an accord invocation this holder may answer | CSD-067 | More, under rules |
 
@@ -285,7 +302,7 @@ lists them.
 | Interact | CSD-010 | Chats: Just me, agent only | **Chats** | the agent's conversation is a row, marked as an AI |
 | Notes | CSD-008 | Chats: Just me | **Chats** | |
 | Contacts | CSD-005, CSD-006, CSD-092, CSD-109 | People: every circle | **People**, contacts | one list, not one per circle (#382) |
-| Users | CSD-043 | People: Communities | **More**, the node | it lists the sign-ins on this node, not the people in a circle (CSD-043 §1) |
+| Users | CSD-043 | People: Communities | **More**, this device | it lists the sign-ins on this node, not the people in a circle (CSD-043 §1) |
 | Moderation | CSD-065 | Safety: Local community, Communities, Everyone | **People**, the group's page; its Everyone form under **More**, rules | moderating a group is an act on that group, and one page owns it (#383); Everyone has no group page |
 | ChildSafety | CSD-066 | Safety: every circle | **Me**, age and safety; its watchlist opt-in on the group's page (**People**) | the posture is about the person; the watchlist is turned on for one group, so the opt-in is on that group's page |
 | Accord | CSD-067 | Safety: Everyone | **More**, rules | the halt authority is the system's |
@@ -296,8 +313,8 @@ lists them.
 | LayerLocalCommunity | CSD-050 (CSD-106) | Rules: Local community | no row | nothing place-bound is served (CSD-102 §1); no row until a node serves one. The circle stays as a filter (§2.3, 6) |
 | LayerGlobalCommunities | CSD-102 (CSD-050, CSD-106) | Rules: Communities | **People**, the community's page | the group's one page |
 | LayerAffiliations | CSD-102 | Rules: Communities | **People**, the affiliation's page | the group's one page |
-| LayerGlobalCommons | CSD-051 | Rules: Everyone | **More**, the node | what it opens is the node's transport settings (CSD-051 §1) |
-| Trust | CSD-052 | Rules: every circle | **More**, the node | a fact about this install, the same in every circle (CSD-052 §1) |
+| LayerGlobalCommons | CSD-051 | Rules: Everyone | **More**, this device | what it opens is the node's transport settings (CSD-051 §1) |
+| Trust | CSD-052 | Rules: every circle | **More**, this device | a fact about this install, the same in every circle (CSD-052 §1) |
 | ManageConsent | CSD-053 | Rules: every circle | **Me**, privacy and consent | |
 | Consent | CSD-054 | Rules: every circle | **Me**, privacy and consent | |
 | Delegations | CSD-055 | Rules: every circle | **Me**, who may act for you | it is authority the person has handed out. On a 0.6 node the write cannot land until Persist 62.10 (CIRISClient#441, CIRISServer#995); CSD-055 is where that is said, and #441 asks it to |
@@ -323,7 +340,7 @@ lists them.
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
 | ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
 | Data | CSD-039 | Everything I shared | **Me**, your data | |
-| Storage | CSD-040 | Everything I shared | **More**, the node | it counts what this node holds on disk (CSD-040 §1 calls its group wrong) |
+| Storage | CSD-040 | Everything I shared | **More**, this device | it counts what this node holds on disk (CSD-040 §1 calls its group wrong) |
 | LLMSettings | CSD-021 | This agent | **More**, the agent | |
 | Adapters | CSD-020 | This agent | **More**, the agent | |
 | Services | CSD-016 | This agent | **More**, the agent | |
@@ -334,15 +351,15 @@ lists them.
 | Scheduler | CSD-012 | This agent | **More**, the agent | |
 | Tools | CSD-014 | This agent | **More**, the agent | |
 | Skills | CSD-015 | This agent | **More**, the agent | |
-| Nodes | CSD-035, CSD-131 | This node | **More**, the node | a node's request also waits in Chats (§2.5) |
-| Transport | CSD-031 | This node | **More**, the node | |
-| NetworkOps | CSD-036 | This node | **More**, the node | |
-| Config | CSD-023 | This node | **More**, the node | |
-| Logs | CSD-029 | This node | **More**, the node | |
-| System | CSD-025 | This node | **More**, the node | |
-| Memory | CSD-027 | This node | **More**, the node | |
-| GraphMemory | CSD-028 | This node | **More**, the node | |
-| NodeSelf | CSD-045 | This node | **More**, the node | |
+| Nodes | CSD-035, CSD-131 | This node | **More**, this device | a node's request also waits in Chats (§2.5) |
+| Transport | CSD-031 | This node | **More**, this device | |
+| NetworkOps | CSD-036 | This node | **More**, this device | |
+| Config | CSD-023 | This node | **More**, this device | |
+| Logs | CSD-029 | This node | **More**, this device | |
+| System | CSD-025 | This node | **More**, this device | |
+| Memory | CSD-027 | This node | **More**, this device | |
+| GraphMemory | CSD-028 | This node | **More**, this device | |
+| NodeSelf | CSD-045 | This node | **More**, this device | |
 | WiseAuthority | CSD-041 | Someone I trust, agent only | **More**, decisions | a deferral is a decision asked of a person; one that waits is also in Chats (§2.5) |
 | Help | CSD-042 | Help | **More**, help | |
 
@@ -454,7 +471,7 @@ registry's own since draft 6 (`shell_prefixes.destination`, the ruling on
 populated: {tag: "proposed:state_shell_list", renders: "the open destination's rows, each with its circle; in Chats, what waits for the person first"}
 empty:     {tag: "proposed:state_shell_list__empty", renders: "one sentence that names the filter: 'No conversations yet.' under All, 'Nothing in Family yet.' under Family. Only when every read behind the list answered with nothing"}
 loading:   {tag: "proposed:state_shell_list__loading", renders: "the frame, the destinations and the stop are drawn; the list shows progress and no sentence"}
-error:     {tag: "proposed:state_shell_list__error", renders: "'Couldn't read your conversations from this node.' The destinations and the stop stay. A list drawn from several reads, where one failed, shows the rows that were answered and a line naming what could not be read; it is never drawn as the whole list, and never as empty"}
+error:     {tag: "proposed:state_shell_list__error", renders: "'Couldn't read your conversations from this device.' The destinations and the stop stay. A list drawn from several reads, where one failed, shows the rows that were answered and a line naming what could not be read; it is never drawn as the whole list, and never as empty"}
 ```
 
 ## 3. Contracts (who)
@@ -535,7 +552,7 @@ each list reads (the cards in §2.7).
   open_while: 'val tab: Tab,'
   blocked_on: 'CIRISClient#385'
 - id: shell-my-things
-  card: 'what is about the person is under Me and what is about the node and the system is under More; there is no My things'
+  card: 'what is about the person is under Me and what is about this device and the system is under More; there is no My things'
   code: 'six instruments sit behind the avatar in the top bar'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'const val MY_THINGS_TAG = "btn_my_things"'
