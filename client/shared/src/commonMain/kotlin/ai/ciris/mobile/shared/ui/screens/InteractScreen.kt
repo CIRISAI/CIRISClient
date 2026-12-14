@@ -321,6 +321,8 @@ fun InteractScreen(
     val vizModeState = rememberUpdatedState(visualizationMode)
     LaunchedEffect(Unit) {
         while (isActive) {
+            // A delay loop, not the frame clock: it would run at 60 Hz in the background.
+            ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             kotlinx.coroutines.delay(16)  // ~60 FPS
 
             if (vizModeState.value == VisualizationMode.FOREGROUND) {

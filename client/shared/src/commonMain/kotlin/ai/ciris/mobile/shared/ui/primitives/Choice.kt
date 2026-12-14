@@ -56,6 +56,8 @@ data class ChoiceOption(
     val recommended: Boolean = false,
     /** Non-null: the answer is not open here, and this sentence says why. */
     val unavailable: String? = null,
+    /** The tag the card gives that sentence, when it names one (a FieldRow of the card); else it is drawn untagged. */
+    val unavailableTag: String? = null,
 )
 
 @Composable
@@ -134,7 +136,12 @@ private fun OptionCard(tag: String, option: ChoiceOption, selected: Boolean, mar
                 )
             }
             if (option.unavailable != null) {
-                Text(option.unavailable, style = type.body, color = t.dim)
+                Text(
+                    option.unavailable,
+                    style = type.body,
+                    color = t.dim,
+                    modifier = option.unavailableTag?.let { Modifier.testable(it, option.unavailable) } ?: Modifier,
+                )
             }
         }
     }

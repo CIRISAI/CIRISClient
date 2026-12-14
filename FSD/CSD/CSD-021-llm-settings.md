@@ -204,6 +204,22 @@ expect:
   visible: [btn_confirm_disable_ciris, btn_cancel_disable_ciris]
 ```
 
+**The model on this device is closed** (the owner's ruling, 2026-12-13, verbatim: "Disable on device
+LLM inference as an option behind "needs more testing, coming soon or use BYOK""). The switch is one
+constant, `ON_DEVICE_INFERENCE_ENABLED` (`SetupRequest.kt`), `false` on every device, whatever the
+capability check (`LocalInferenceCapability`) says; that check and its own "coming soon" block stay
+for when it re-opens. The reason, everywhere it is drawn, is `mobile.on_device_not_yet`: "Needs more
+testing. Coming soon. For now, use your own API key with a provider (BYOK)."
+
+| where | while it is closed |
+|---|---|
+| the provider list (`input_llm_provider`), its row `menu_provider_mobile_local` | listed, **disabled**, its reason under the label (`txt_llm_on_device_not_yet.mobile_local`); `onProviderChanged` refuses it too (`refusesOnDevicePick`) |
+| Add provider, "Local (On-Device)" on a capable device | the capability line, then the reason (`txt_llm_on_device_not_yet.card`) |
+| "Start Local Inference" (`card_start_local_server`, `btn_start_local_server`) | **absent** on a capable device; the reason is drawn in its place (`txt_llm_on_device_not_yet.start`), so nothing starts a model here |
+| an agent that already runs on it (provider `mobile_local`) | **not switched off.** The current provider reads "On-Device (Local Gemma 4)" as before, its row stays enabled (choosing what one has changes nothing), the note is drawn under the current provider (`txt_llm_on_device_not_yet`), and every keyed provider can be picked and saved |
+
+Nobody can newly pick it; nobody already on it loses it. Covered by `OnDeviceNotYetTest`.
+
 ## 5. QA plan
 
 **Platforms.** All five. `discoverLocalLlmServers` uses mDNS and a 12-second

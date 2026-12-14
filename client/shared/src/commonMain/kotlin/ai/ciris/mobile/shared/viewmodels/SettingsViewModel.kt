@@ -460,6 +460,12 @@ class SettingsViewModel(
         }
 
         val method = "onProviderChanged"
+        // Closed to new choices while ON_DEVICE_INFERENCE_ENABLED is false (the owner's ruling of 2026-12-13); the
+        // provider the agent already runs is never refused, so an install already on it keeps it.
+        if (refusesOnDevicePick(provider, running = _llmConfig.value?.provider)) {
+            logWarn(method, "On-device inference is not open yet; $provider not picked")
+            return
+        }
         logInfo(method, "Provider changed to: $provider")
 
         _llmProvider.value = provider

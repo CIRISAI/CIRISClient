@@ -3802,6 +3802,7 @@ mobile.notes_save	client	client	literal	-	-	-	-
 mobile.notes_save_not_known	client	client	literal	-	-	-	-
 mobile.notes_save_reason	client	client	literal	-	-	-	-
 mobile.notes_title	client	client	literal	-	303	same	-
+mobile.on_device_not_yet	client	client	literal	-	-	-	-
 mobile.own_id_copied	client	client	literal	-	-	-	-
 mobile.own_id_copy_long	client	client	literal	-	-	-	-
 mobile.own_id_copy_name	client	client	literal	-	-	-	-

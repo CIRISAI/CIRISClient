@@ -340,6 +340,11 @@ kotlin {
                 implementation("androidx.core:core-ktx:1.12.0")
                 implementation("androidx.security:security-crypto:1.1.0-alpha06")
                 implementation("androidx.activity:activity-compose:1.9.3")
+                // ProcessLifecycleOwner for the request gate (platform/AppVisibility.android.kt):
+                // the version the Compose lifecycle 2.8.4 above already resolves. The AAR is a
+                // bare file, so a host must ship it too (both shells do); one that does not
+                // falls back to the activity callbacks rather than crashing.
+                implementation("androidx.lifecycle:lifecycle-process:2.8.5")
 
                 // Google Play Services
                 // On-device YubiKey PIV over NFC (YubiKey-backed fed-ID). Ed25519

@@ -1,0 +1,13 @@
+# ffmpeg for the legs that film (capture: clips | marketing): the desktop recorder encodes the app's readback with
+# it, and the Android recorder joins screenrecord's 180 s segments with it (testing/gate/capture_parts.py). A hosted
+# runner has none (run 49129619161: "no ffmpeg on this runner" on linux, macos and windows). imageio-ffmpeg is a
+# wheel that carries a static ffmpeg per platform, so one hash-pinned pip line serves every runner and no leg needs
+# apt, brew or choco. Installed only by .github/actions/harness-platform, only on a filming leg, with
+# --require-hashes --only-binary :all:. It is a tool on the runner: nothing of it ships in a wheel or the app.
+imageio-ffmpeg==0.8.2 \
+    --hash=sha256:4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1 \
+    --hash=sha256:adc2265a001ea60b92b11898c01e47a4d1f3ff8443d7d5992c8e907dbfe8da92 \
+    --hash=sha256:113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3 \
+    --hash=sha256:f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5 \
+    --hash=sha256:c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7 \
+    --hash=sha256:bfff5584740caa1e84375f53d3e7dc2dd12051d5c56e3bc3611c76c6e2300c76

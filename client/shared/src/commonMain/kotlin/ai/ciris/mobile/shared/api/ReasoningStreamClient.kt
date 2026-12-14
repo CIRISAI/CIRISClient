@@ -76,6 +76,8 @@ class ReasoningStreamClient(
             }
             // A (re)connect is a request against the agent's limiter like any other.
             install(AgentRateLimit)
+            // And waits, as every request does, while the app sleeps.
+            install(AppVisibilityGate)
         }
         val client = engine?.let { HttpClient(it, config) } ?: HttpClient(config)
 

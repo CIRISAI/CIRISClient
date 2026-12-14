@@ -1298,6 +1298,7 @@
     "setup_agent_provider": "Wanne mai bada sabis?",
     "setup_agent_on_device": "A wannan na'urar",
     "setup_agent_on_device_cost": "Ƙaramin samfuri yana gudana a nan. Na sirri ne kuma kyauta, amma a hankali.",
+    "on_device_not_yet": "Yana buƙatar ƙarin gwaji. Yana zuwa nan ba da daɗewa ba. Na yanzu, yi amfani da maɓallin API naka tare da mai samarwa (BYOK).",
     "setup_agent_ollama": "Ollama a wannan kwamfuta",
     "setup_agent_ollama_cost": "Ba a buƙatar maɓalli. Dole ne Ollama ta kasance tana gudana.",
     "setup_agent_other_provider": "Wani mai bada sabis",

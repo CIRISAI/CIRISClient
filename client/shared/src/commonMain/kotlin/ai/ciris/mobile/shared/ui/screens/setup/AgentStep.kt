@@ -15,12 +15,17 @@ import ai.ciris.mobile.shared.ui.primitives.ErrorLine
 import ai.ciris.mobile.shared.ui.primitives.Field
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LOCAL_ON_DEVICE_PROVIDER_ID
+import ai.ciris.mobile.shared.viewmodels.LlmAnswers
 import ai.ciris.mobile.shared.viewmodels.LlmMode
+import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_INFERENCE_ENABLED
+import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_NOT_YET
 import ai.ciris.mobile.shared.viewmodels.ReadStatus
 import ai.ciris.mobile.shared.viewmodels.SETUP_LLM_PROVIDERS
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.onDevice
 import ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered
+import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
+import ai.ciris.mobile.shared.viewmodels.refusesOnDevicePick
 import ai.ciris.mobile.shared.viewmodels.withProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +64,48 @@ internal fun providerForMember(member: String, top: List<String>): String =
     top.firstOrNull { providerMember(it) == member } ?: member
 
 private const val OTHER = "other_provider"
+
+/** The words the provider question draws, by key (resolved where the question is composed). */
+private val PROVIDER_TEXTS = listOf(
+    "mobile.setup_agent_on_device", "mobile.setup_agent_on_device_cost", ON_DEVICE_NOT_YET,
+    "mobile.setup_agent_ollama", "mobile.setup_agent_ollama_cost", "mobile.setup_agent_other_provider",
+)
+
+/**
+ * The answers of the provider question (CSD-083 `agent_provider`), [text] resolving a key. The model on this device
+ * stays an answer where the device runs one, and while [onDeviceEnabled] is false (the owner's ruling of 2026-12-13,
+ * [ON_DEVICE_INFERENCE_ENABLED]) it is drawn disabled with its reason beside it (`txt_setup_agent_on_device_not_yet`).
+ */
+internal fun providerOptions(
+    top: List<String>,
+    names: Map<String, String>,
+    text: (String) -> String,
+    onDeviceEnabled: Boolean = ON_DEVICE_INFERENCE_ENABLED,
+): List<ChoiceOption> = top.map { id ->
+    when (id) {
+        LOCAL_ON_DEVICE_PROVIDER_ID -> ChoiceOption(
+            providerMember(id), text("mobile.setup_agent_on_device"), cost = text("mobile.setup_agent_on_device_cost"),
+            unavailable = onDeviceNotYet(onDeviceEnabled)?.let(text), unavailableTag = SetupTags.ON_DEVICE_NOT_YET,
+        )
+        "local" -> ChoiceOption(id, text("mobile.setup_agent_ollama"), cost = text("mobile.setup_agent_ollama_cost"))
+        else -> ChoiceOption(id, names[id] ?: id)
+    }
+} + ChoiceOption(OTHER, text("mobile.setup_agent_other_provider"))
+
+/**
+ * The provider answers after [member] is picked, or null when the pick is refused: the model on this device while it
+ * is closed ([refusesOnDevicePick]; first run has nothing running yet).
+ */
+internal fun pickProvider(
+    llm: LlmAnswers,
+    member: String,
+    top: List<String>,
+    onDeviceEnabled: Boolean = ON_DEVICE_INFERENCE_ENABLED,
+): LlmAnswers? {
+    val id = providerForMember(member, top)
+    if (refusesOnDevicePick(id, running = null, enabled = onDeviceEnabled)) return null
+    return if (id == LOCAL_ON_DEVICE_PROVIDER_ID) llm.onDevice() else llm.withProvider(id)
+}
 
 /** Providers that take an address (a server you run, or one that is not a known cloud). */
 private val NEEDS_URL = setOf("local", "local_inference", "openai_compatible", "other", "azure")
@@ -129,16 +176,12 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
     val top = remember { topProviders() }
     var more by remember { mutableStateOf(llm.provider.isNotBlank() && llm.provider !in top) }
     val names = SETUP_LLM_PROVIDERS.toMap()
+    val resolved = PROVIDER_TEXTS.associateWith { localizedString(it) }
+    val text: (String) -> String = { resolved[it] ?: it }
     Choice(
         tag = SetupTags.LLM_PROVIDER,
         question = localizedString("mobile.setup_agent_provider"),
-        options = top.map { id ->
-            when (id) {
-                LOCAL_ON_DEVICE_PROVIDER_ID -> ChoiceOption(providerMember(id), localizedString("mobile.setup_agent_on_device"), cost = localizedString("mobile.setup_agent_on_device_cost"))
-                "local" -> ChoiceOption(id, localizedString("mobile.setup_agent_ollama"), cost = localizedString("mobile.setup_agent_ollama_cost"))
-                else -> ChoiceOption(id, names[id] ?: id)
-            }
-        } + ChoiceOption(OTHER, localizedString("mobile.setup_agent_other_provider")),
+        options = providerOptions(top, names, text),
         selected = when {
             more -> OTHER
             llm.provider.isBlank() -> null
@@ -149,12 +192,10 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
                 more = true
                 vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(mode = LlmMode.OWN, provider = ""))) }
             } else {
+                // A disabled answer is never picked (L5): the part refuses the press, and so does this.
+                if (pickProvider(llm, k, top) == null) return@Choice
                 more = false
-                val id = providerForMember(k, top)
-                vm.edit { c ->
-                    val next = if (id == LOCAL_ON_DEVICE_PROVIDER_ID) c.agent.llm.onDevice() else c.agent.llm.withProvider(id)
-                    c.copy(agent = c.agent.copy(llm = next))
-                }
+                vm.edit { c -> c.copy(agent = c.agent.copy(llm = pickProvider(c.agent.llm, k, top) ?: c.agent.llm)) }
             }
         },
     )

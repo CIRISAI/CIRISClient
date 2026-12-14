@@ -455,6 +455,7 @@ fun ApproveDeviceCard(
     // The window's countdown and each row's age tick locally between polls.
     LaunchedEffect(Unit) {
         while (true) {
+            ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             delay(1_000)
             now = Clock.System.now().toEpochMilliseconds()
         }

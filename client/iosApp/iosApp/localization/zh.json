@@ -4757,6 +4757,7 @@
     "setup_agent_provider": "哪家提供商？",
     "setup_agent_on_device": "在此设备上",
     "setup_agent_on_device_cost": "一个小型模型在此运行。私密且免费，但速度较慢。",
+    "on_device_not_yet": "尚需更多测试，即将推出。目前请使用您自己的 API 密钥搭配提供方（BYOK）。",
     "setup_agent_ollama": "此计算机上的 Ollama",
     "setup_agent_ollama_cost": "无需密钥。Ollama 必须正在运行。",
     "setup_agent_other_provider": "其他提供商",

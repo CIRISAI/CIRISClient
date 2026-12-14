@@ -149,6 +149,8 @@ private fun CylinderCanvasContent(
     // Animation loop for rotation and time scroll momentum
     LaunchedEffect(Unit) {
         while (isActive) {
+            // A delay loop, not the frame clock: it would recompose at 60 Hz in the background.
+            ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             delay(16) // ~60 FPS
             frameCount++ // Force recomposition
 

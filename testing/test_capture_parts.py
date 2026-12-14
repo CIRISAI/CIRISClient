@@ -213,7 +213,8 @@ def _adb_sh(calls, pulled=True):
             Path(cmd[-1]).write_bytes(b"seg:" + cmd[-2].encode())
         if cmd[0] == "ffmpeg":
             Path(cmd[-1]).write_bytes(b"joined")
-        return done(cmd, stderr="")
+        # the device reports screenrecord at once, so a recorder under test starts without waiting
+        return done(cmd, stdout="4242\n" if "pidof" in cmd else b"", stderr="")
     return sh
 
 
@@ -297,3 +298,63 @@ def test_an_ios_recorder_that_wrote_nothing_returns_false(tmp_path):
 def test_record_refuses_a_platform_it_does_not_know():
     with pytest.raises(ValueError):
         cp.record("app", SCREEN, "/tmp/x.mp4", platform="wasm")
+
+
+def test_find_tool_prefers_the_hooks_ffmpeg_and_ignores_one_that_is_not_there(tmp_path):
+    exe = tmp_path / "ffmpeg-bin"
+    exe.write_bytes(b"x")
+    assert cp.find_tool("ffmpeg", env={"CIRIS_FFMPEG": str(exe)}, which=lambda _: "/usr/bin/ffmpeg") == str(exe)
+    # a path that names no file falls back to PATH, and to None when PATH has none
+    assert cp.find_tool("ffmpeg", env={"CIRIS_FFMPEG": str(tmp_path / "gone")}, which=lambda _: "/usr/bin/ffmpeg") \
+        == "/usr/bin/ffmpeg"
+    assert cp.find_tool("ffmpeg", env={}, which=lambda _: None) is None
+    # only ffmpeg reads the variable
+    assert cp.find_tool("ffprobe", env={"CIRIS_FFMPEG": str(exe)}, which=lambda _: None) is None
+
+
+def test_android_waits_until_the_device_is_recording_before_the_first_step(tmp_path, monkeypatch):
+    monkeypatch.setattr(cp.time, "sleep", lambda s: None)
+    calls, answers = [], iter(["", "", "4242\n"])
+
+    def sh(cmd, **kw):
+        calls.append(cmd)
+        return done(cmd, stdout=next(answers, "4242\n") if "pidof" in cmd else "", stderr="")
+
+    r = cp.AndroidRecorder(tmp_path / "app.mp4", adb=["adb"], sh=sh, popen=lambda cmd, **kw: FakeAdbProc(cmd, ends=False))
+    assert [c for c in calls if "pidof" in c] == [["adb", "shell", "pidof", "screenrecord"]] * 3 and r.notes == []
+    r._stop.set()
+
+
+def test_android_that_never_reports_screenrecord_says_the_clip_may_begin_late(tmp_path, monkeypatch):
+    monkeypatch.setattr(cp.time, "sleep", lambda s: None)
+    r = cp.AndroidRecorder(tmp_path / "app.mp4", adb=["adb"], sh=lambda cmd, **kw: done(cmd, stdout="", stderr=""),
+                           popen=lambda cmd, **kw: FakeAdbProc(cmd, ends=False))
+    assert any("may begin late" in n for n in r.notes)
+    r._stop.set()
+
+
+class _Stderr:
+    def __init__(self, data: bytes):
+        self.data = bytearray(data)
+
+    def read(self, n=1):
+        out, self.data = bytes(self.data[:n]), self.data[n:]
+        return out
+
+
+def test_ios_returns_once_simctl_says_it_is_recording(tmp_path):
+    def popen(cmd, **kw):
+        p = FakeSimctl(cmd)
+        p.stderr = _Stderr(b"Recording to app.mp4 (screenID: 1, name: LCD)\nRecording started\n")
+        return p
+    r = cp.IOSRecorder(tmp_path / "app.mp4", udid="U-1", popen=popen, started_timeout_s=5)
+    assert r.notes == [] and r.stop() is True
+
+
+def test_ios_that_never_says_it_is_recording_is_filmed_anyway_and_says_so(tmp_path):
+    def popen(cmd, **kw):
+        p = FakeSimctl(cmd)
+        p.stderr = _Stderr(b"")
+        return p
+    r = cp.IOSRecorder(tmp_path / "app.mp4", udid="U-1", popen=popen, started_timeout_s=0.05)
+    assert any("may begin late" in n for n in r.notes) and r.stop() is True

@@ -17,6 +17,28 @@ const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
 fun onDeviceModelOffered(platform: Platform = getPlatform()): Boolean =
     platform == Platform.ANDROID || platform == Platform.IOS
 
+/**
+ * Whether the model on this device may be newly chosen. FALSE by the owner's ruling of 2026-12-13: "Disable on device
+ * LLM inference as an option behind 'needs more testing, coming soon or use BYOK'". While it is false the choice stays
+ * drawn, disabled, with [ON_DEVICE_NOT_YET] beside it, on EVERY device (the capability check included): first run's
+ * provider question (CSD-083) and the LLM settings screen (CSD-021). An install already running it is not switched off:
+ * its agent keeps the provider it has, and settings shows it with the same note. Re-enabling is this one line.
+ */
+const val ON_DEVICE_INFERENCE_ENABLED: Boolean = false
+
+/** The reason drawn beside the on-device choice while [ON_DEVICE_INFERENCE_ENABLED] is false (registry law L5). */
+const val ON_DEVICE_NOT_YET = "mobile.on_device_not_yet"
+
+/** The reason key the on-device choice draws, or null when it can be chosen. */
+fun onDeviceNotYet(enabled: Boolean = ON_DEVICE_INFERENCE_ENABLED): String? = if (enabled) null else ON_DEVICE_NOT_YET
+
+/**
+ * Whether choosing [next] is refused: it is the on-device provider, it is closed, and it is not what the agent already
+ * runs ([running]). Choosing the provider one already has changes nothing and is never refused.
+ */
+fun refusesOnDevicePick(next: String, running: String?, enabled: Boolean = ON_DEVICE_INFERENCE_ENABLED): Boolean =
+    !enabled && next == LOCAL_ON_DEVICE_PROVIDER_ID && running != LOCAL_ON_DEVICE_PROVIDER_ID
+
 /** The older display label for it, still mapped. */
 const val LOCAL_ON_DEVICE_DISPLAY_NAME = "Mobile Local (On-Device)"
 

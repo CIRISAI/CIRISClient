@@ -33,6 +33,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <application>
+        <!--
+          The client sleeps when the node sleeps (platform/AppVisibility.kt):
+          tells the HTTP gate whether the app is visible, in every host that
+          embeds this library, through manifest merging. Not exported.
+        -->
+        <provider
+            android:name="ai.ciris.mobile.shared.platform.AppVisibilityInitProvider"
+            android:authorities="${applicationId}.ciris-app-visibility"
+            android:exported="false" />
         <service
             android:name="ai.ciris.mobile.shared.calls.media.CallScreenShareService"
             android:exported="false"

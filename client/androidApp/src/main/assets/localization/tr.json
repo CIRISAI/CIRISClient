@@ -1347,6 +1347,7 @@
     "setup_agent_provider": "Hangi sağlayıcı?",
     "setup_agent_on_device": "Bu cihazda",
     "setup_agent_on_device_cost": "Burada küçük bir model çalışır. Özel ve ücretsizdir, ancak daha yavaştır.",
+    "on_device_not_yet": "Daha fazla test gerekiyor. Çok Yakında. Şimdilik bir sağlayıcıyla kendi API anahtarınızı (BYOK) kullanın.",
     "setup_agent_ollama": "Bu bilgisayarda Ollama",
     "setup_agent_ollama_cost": "Anahtara gerek yok. Ollama çalışıyor olmalı.",
     "setup_agent_other_provider": "Başka bir sağlayıcı",

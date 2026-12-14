@@ -213,6 +213,10 @@ actual class PythonRuntime : PythonRuntimeProtocol {
     private var pythonInitialized = false
     private var serverStarted = false
 
+    @Volatile
+    private var healthyOnFirstCheck = false
+    override val answeredFirstHealthCheck: Boolean get() = healthyOnFirstCheck
+
     // Server URL - must use localhost (not 127.0.0.1) for Same-Origin Policy.
     //
     // The PORT is no longer fixed: after a run-without-AI setup the brain shuts
@@ -244,11 +248,13 @@ actual class PythonRuntime : PythonRuntimeProtocol {
     actual override suspend fun startServer(): Result<String> = withContext(Dispatchers.IO) {
         // Wait for server to become healthy
         // Service status comes from logcat reader in MainActivity, forwarded via _outputLineCallback
+        healthyOnFirstCheck = false
         repeat(120) { attempt ->
             val health = checkHealth()
             Log.d(TAG, "[startServer] Health check attempt $attempt: ${health.getOrNull()}")
             if (health.getOrNull() == true) {
                 Log.i(TAG, "[startServer] Server is healthy after $attempt attempts")
+                healthyOnFirstCheck = attempt == 0
                 serverStarted = true
                 return@withContext Result.success(serverUrl)
             }

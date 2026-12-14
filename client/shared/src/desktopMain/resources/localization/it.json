@@ -1265,6 +1265,7 @@
     "setup_agent_provider": "Quale provider?",
     "setup_agent_on_device": "Su questo dispositivo",
     "setup_agent_on_device_cost": "Qui viene eseguito un modello piccolo. Privato e gratuito, ma più lento.",
+    "on_device_not_yet": "Richiede ulteriori test. In arrivo. Per ora, usa la tua chiave API con un provider (BYOK).",
     "setup_agent_ollama": "Ollama su questo computer",
     "setup_agent_ollama_cost": "Non serve nessuna chiave. Ollama deve essere in esecuzione.",
     "setup_agent_other_provider": "Un altro provider",
