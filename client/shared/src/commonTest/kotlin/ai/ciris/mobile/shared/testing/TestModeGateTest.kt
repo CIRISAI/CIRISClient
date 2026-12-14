@@ -54,9 +54,22 @@ class TestModeGateTest {
         assertFalse(TestModeGate.enabled(hostForced = false, debuggable = { true }, switches = nothingOn))
     }
 
-    @Test fun theHostsOwnDecisionStands() {
-        assertTrue(TestModeGate.enabled(hostForced = true, debuggable = { false }, switches = nothingOn))
+    @Test fun aReleaseBuildIgnoresTheHostsForceToo() {
+        // No exception for a host's mistake: a release build never sends a test pattern and never opens the server.
+        assertFalse(TestModeGate.enabled(hostForced = true, debuggable = { false }, switches = nothingOn))
+        assertFalse(TestModeGate.enabled(hostForced = true, debuggable = { false }, switches = everythingOn()))
+    }
+
+    @Test fun aDebuggableBuildTakesTheHostsForce() {
         assertTrue(TestModeGate.enabled(hostForced = true, debuggable = { true }, switches = nothingOn))
+    }
+
+    @Test fun aReleaseBuildNamesTheForceItIgnored() {
+        assertEquals(
+            listOf(TestModeGate.HOST_FORCE),
+            TestModeGate.ignored(debuggable = { false }, switches = nothingOn, hostForced = true),
+        )
+        assertEquals(emptyList(), TestModeGate.ignored(debuggable = { true }, switches = nothingOn, hostForced = true))
     }
 
     @Test fun theFileIsTheOneTheHarnessArms() {

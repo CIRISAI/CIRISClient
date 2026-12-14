@@ -16,16 +16,20 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Android implementation of test automation.
  * Delegates to shared TestAutomationState when test mode is enabled.
- * In test mode (AndroidTestAutomationServer.isTestModeEnabled: the host's own
- * decision, or a switch outside the app on a debuggable build only), tracks
+ * In test mode (AndroidTestAutomationServer.isTestModeEnabled: on a debuggable
+ * build only, the host's own force or a switch outside the app), tracks
  * element positions for the Ktor HTTP server.
  */
 actual object TestAutomation {
     actual val textInputRequests: StateFlow<TextInputRequest?> = TestAutomationState.textInputRequests
     actual val fileInjectionRequests: StateFlow<PickedFile?> = TestAutomationState.fileInjectionRequests
 
+    /**
+     * The server's one answer, remembered once it is yes. `TestAutomationState.isEnabled`
+     * is a public var, so it is asked through the same gate as `forceTestMode`: on a
+     * build that is not debuggable a yes left there counts for nothing (CIRISClient#473).
+     */
     actual fun isEnabled(): Boolean {
-        if (TestAutomationState.isEnabled) return true
         val enabled = AndroidTestAutomationServer.isTestModeEnabled()
         if (enabled) TestAutomationState.isEnabled = true
         return enabled

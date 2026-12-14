@@ -21,9 +21,12 @@ actual object TestAutomation {
     actual val textInputRequests: StateFlow<TextInputRequest?> = TestAutomationState.textInputRequests
     actual val fileInjectionRequests: StateFlow<PickedFile?> = TestAutomationState.fileInjectionRequests
 
+    /**
+     * [ai.ciris.mobile.shared.testing.IosTestMode]'s one answer, remembered once it is yes:
+     * the variable, or a host's own yes, on a simulator or development-signed build only.
+     * A release build answers no whatever `TestAutomationState.isEnabled` holds (CIRISClient#473).
+     */
     actual fun isEnabled(): Boolean {
-        if (TestAutomationState.isEnabled) return true
-        // The variable, on a simulator or development-signed build only (CIRISClient#473).
         val enabled = ai.ciris.mobile.shared.testing.IosTestMode.enabled()
         if (enabled) TestAutomationState.isEnabled = true
         return enabled

@@ -44,8 +44,14 @@ object IosTestMode {
     /** A simulator build, or a device build signed for development. */
     fun debuggable(): Boolean = builtForSimulator || developmentSigned
 
-    fun enabled(): Boolean = TestModeGate.enabled(hostForced = false, debuggable = ::debuggable, switches = switches)
+    /**
+     * iOS has no `forceTestMode`, but `TestAutomationState.isEnabled` is a public
+     * var a host's own code can set, so it is the host's force here: taken on a
+     * simulator or development-signed build, ignored on a release one.
+     */
+    fun enabled(): Boolean =
+        TestModeGate.enabled(hostForced = TestAutomationState.isEnabled, debuggable = ::debuggable, switches = switches)
 
-    /** The switches that are on and not honoured, for one line in the log at startup. */
-    fun ignored(): List<String> = TestModeGate.ignored(::debuggable, switches)
+    /** What is on and not honoured, for one line in the log at startup. */
+    fun ignored(): List<String> = TestModeGate.ignored(::debuggable, switches, hostForced = TestAutomationState.isEnabled)
 }

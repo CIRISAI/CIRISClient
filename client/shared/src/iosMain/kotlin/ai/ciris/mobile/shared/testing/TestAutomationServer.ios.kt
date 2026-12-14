@@ -354,36 +354,41 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
         fun startIfEnabled() {
             // CIRIS_TEST_MODE, on a simulator or development-signed build only (CIRISClient#473):
             // a release build never opens this server, whatever its environment says.
-            if (!IosTestMode.enabled()) {
+            //
+            // THE VARIANTS ARE LOADED INSIDE THIS BRANCH AND NOWHERE ELSE: the A/B arm's
+            // CIRIS_VARIANT_* are taken only where test mode is known to be on, which now also
+            // means a simulator or development-signed build (testing/test_ux_variants_hook.py).
+            if (IosTestMode.enabled()) {
+                val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
+                // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
+                UxVariants.load(
+                    platform.Foundation.NSProcessInfo.processInfo.environment.entries
+                        .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
+                        .toMap(),
+                    testMode = true,
+                )
+                // ONE SERVER, ONCE (CIRISClient#31).
+                //
+                // Without this a second call built a second server whose bind
+                // FAILED on the already-taken port, and then overwrote
+                // `instance` with the broken one — so a later stop() stopped
+                // the wrong object and left the working server running. The
+                // reporter found it on iOS; Android had the identical hole, and
+                // it matters the moment a host wants to start earlier than
+                // CIRISApp's LaunchedEffect.
+                if (instance != null) {
+                    NSLog("[TestAutomation.ios] Server already started; ignoring")
+                    return
+                }
+                nsLogVerbatim("[TestAutomation.ios] Test mode enabled, starting server on port $port")
+                instance = IOSTestAutomationServer(port).also { it.start() }
+            } else {
+                // Said at startup: a release build that was asked for test mode says why it is not in it.
                 val ignored = IosTestMode.ignored()
                 if (ignored.isNotEmpty()) {
                     nsLogVerbatim("[TestAutomation.ios] Test mode NOT enabled: this is a release build, so it ignores $ignored")
                 }
-                return
             }
-            val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
-            // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
-            UxVariants.load(
-                platform.Foundation.NSProcessInfo.processInfo.environment.entries
-                    .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
-                    .toMap(),
-                testMode = true,
-            )
-            // ONE SERVER, ONCE (CIRISClient#31).
-            //
-            // Without this a second call built a second server whose bind
-            // FAILED on the already-taken port, and then overwrote
-            // `instance` with the broken one — so a later stop() stopped
-            // the wrong object and left the working server running. The
-            // reporter found it on iOS; Android had the identical hole, and
-            // it matters the moment a host wants to start earlier than
-            // CIRISApp's LaunchedEffect.
-            if (instance != null) {
-                NSLog("[TestAutomation.ios] Server already started; ignoring")
-                return
-            }
-            nsLogVerbatim("[TestAutomation.ios] Test mode enabled, starting server on port $port")
-            instance = IOSTestAutomationServer(port).also { it.start() }
         }
 
         fun stop() {

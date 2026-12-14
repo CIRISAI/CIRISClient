@@ -253,10 +253,13 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
         private var instance: AndroidTestAutomationServer? = null
 
         /**
-         * The HOST's own decision, made in its build: both hosts set it from a
-         * `BuildConfig` field that is true in their debug build type only. It
-         * is the one way a build that is not debuggable enters test mode;
-         * nothing left on a device can (CIRISClient#473, [TestModeGate]).
+         * The HOST's own switch, set in its build: both hosts set it from a
+         * `BuildConfig` field that is true in their debug build type only.
+         * Taken on a debuggable build ONLY. On a build that is not debuggable
+         * it is ignored like every switch outside the app, with a warning in
+         * logcat: a release build never sends a test pattern or a tone and
+         * never opens the automation server, and a host's mistake is no
+         * exception (CIRISClient#473, [TestModeGate]).
          */
         @Volatile
         var forceTestMode: Boolean = false
@@ -281,14 +284,14 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
                     Log.i(TAG, "Server already started; ignoring")
                     return
                 }
-                if (!RunningApp.isDebuggable()) {
-                    Log.w(TAG, "Test mode is forced by the host's own code on a build that is not debuggable")
-                }
                 Log.i(TAG, "Test mode enabled, starting server on port $port")
                 instance = AndroidTestAutomationServer(port).also { it.start() }
             } else {
-                // Said at startup, not on every read: a release app with a leftover file says why it is not in test mode.
-                val ignored = TestModeGate.ignored(RunningApp::isDebuggable, outsideSwitches)
+                // Said at startup, not on every read: a release app with a leftover file, or a host that
+                // forced test mode in a release build by mistake, says why it is not in test mode.
+                val ignored = TestModeGate.ignored(
+                    RunningApp::isDebuggable, outsideSwitches, hostForced = forceTestMode || TestAutomationState.isEnabled,
+                )
                 if (ignored.isEmpty()) Log.d(TAG, "Test mode not enabled")
                 else Log.w(TAG, "Test mode NOT enabled: this build is not debuggable, so it ignores $ignored")
             }
@@ -312,18 +315,19 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
         )
 
         /**
-         * Whether the app is in test mode: the host said so in its own code
-         * ([forceTestMode]), or the RUNNING app is debuggable and a switch
-         * outside it is on.
+         * Whether the app is in test mode: the RUNNING app is debuggable, and
+         * either the host said so in its own code ([forceTestMode]) or a switch
+         * outside the app is on.
          *
-         * A build that is not debuggable never enters test mode from outside
+         * A build that is not debuggable never enters test mode, whoever asks
          * (CIRISClient#473). This used to answer true on every build when the
          * file existed, so a release app on a person's phone sent the test
          * pattern and a tone into a call, and listened on 9091, because of a
          * file left on the phone months earlier.
          */
         fun isTestModeEnabled(): Boolean = TestModeGate.enabled(
-            hostForced = forceTestMode,
+            // The remembered yes (`TestAutomationState.isEnabled`) is a public var too: the same gate.
+            hostForced = forceTestMode || TestAutomationState.isEnabled,
             debuggable = RunningApp::isDebuggable,
             switches = outsideSwitches,
         )

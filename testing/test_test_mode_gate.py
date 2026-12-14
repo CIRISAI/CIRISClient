@@ -86,7 +86,8 @@ def test_the_gate_names_the_file_the_harness_arms():
 
     gate = read(GATE)
     assert f'ANDROID_SENTINEL = "{bringup.ANDROID_TEST_SENTINEL}"' in gate
-    assert "hostForced || (debuggable() && switches.any { it.isOn() })" in gate
+    # Debuggable first, for everyone: the host's own force is no exception on a release build.
+    assert "debuggable() && (hostForced || switches.any { it.isOn() })" in gate
 
 
 def test_android_asks_the_running_app_not_the_library():
@@ -107,15 +108,24 @@ def test_android_asks_the_running_app_not_the_library():
     assert "?: return false" in running_app
 
 
+def remembered_yes_bypasses(body: str) -> bool:
+    """`TestAutomationState.isEnabled` is a public var; an `isEnabled()` that returns on it answers beside the gate."""
+    return re.search(r"if\s*\(\s*TestAutomationState\.isEnabled\s*\)\s*return\s+true", body) is not None
+
+
 def test_androids_actual_goes_through_the_server_s_one_answer():
     body = function_body(read(ANDROID_ACTUAL), "actual fun isEnabled()")
     assert "AndroidTestAutomationServer.isTestModeEnabled()" in body
+    assert not remembered_yes_bypasses(body)
+    # The remembered yes is the host's force, asked through the gate.
+    server = function_body(read(ANDROID_SERVER), "fun isTestModeEnabled()")
+    assert "hostForced = forceTestMode || TestAutomationState.isEnabled" in server
 
 
 def test_ios_honours_the_variable_on_a_simulator_or_development_build_only():
     mode = read(IOS_MODE)
     assert "fun debuggable(): Boolean = builtForSimulator || developmentSigned" in mode
-    assert "TestModeGate.enabled(hostForced = false, debuggable = ::debuggable" in mode
+    assert "TestModeGate.enabled(hostForced = TestAutomationState.isEnabled, debuggable = ::debuggable" in mode
     assert "TestModeGate.provisionAllowsDebugging(" in mode
     # The simulator answer is the compiler target's, never the environment's.
     assert "SIMULATOR" not in mode
@@ -127,10 +137,16 @@ def test_ios_honours_the_variable_on_a_simulator_or_development_build_only():
         actual = read(SHARED / source_set / "kotlin/ai/ciris/mobile/shared/testing/BuiltForSimulator.kt")
         assert f"internal actual val builtForSimulator: Boolean = {answer}" in actual
 
-    assert "IosTestMode.enabled()" in function_body(read(IOS_ACTUAL), "actual fun isEnabled()")
+    actual = function_body(read(IOS_ACTUAL), "actual fun isEnabled()")
+    assert "IosTestMode.enabled()" in actual
+    assert not remembered_yes_bypasses(actual)
     start = function_body(read(IOS_SERVER), "fun startIfEnabled()")
-    assert "if (!IosTestMode.enabled())" in start
-    assert start.index("if (!IosTestMode.enabled())") < start.index("IOSTestAutomationServer(port)")
+    # The server and the A/B variants live inside the one test-mode branch (test_ux_variants_hook.py finds the same).
+    branch = re.search(r"if \(IosTestMode\.enabled\(\)\) \{(.*?)\n\s*\} else \{(.*)", start, re.S)
+    assert branch, "startIfEnabled has no `if (IosTestMode.enabled()) { ... } else { ... }`"
+    for inside in ("IOSTestAutomationServer(port)", "UxVariants.load("):
+        assert inside in branch.group(1), f"{inside} is not inside the test-mode branch"
+        assert inside not in branch.group(2), f"{inside} is also outside the test-mode branch"
 
 
 #: What each server's bind must say, and what it must not.
@@ -174,6 +190,17 @@ def test_the_stray_read_check_fails_on_the_old_android_code():
     '''
     found = stray_switch_reads({"shared/src/androidMain/Old.kt": old})
     assert found == ["shared/src/androidMain/Old.kt: ciris_test_mode", "shared/src/androidMain/Old.kt: CIRIS_TEST_MODE"]
+
+
+def test_the_remembered_yes_check_fails_on_the_old_actual():
+    old = """
+        if (TestAutomationState.isEnabled) return true
+        val enabled = AndroidTestAutomationServer.isTestModeEnabled()
+        if (enabled) TestAutomationState.isEnabled = true
+        return enabled
+    """
+    assert remembered_yes_bypasses(old)
+    assert not remembered_yes_bypasses("if (enabled) TestAutomationState.isEnabled = true\nreturn enabled")
 
 
 def test_the_stray_read_check_ignores_a_comment_that_names_a_switch():
