@@ -205,7 +205,7 @@ private fun ConfigValue.toDisplayString(): String {
  */
 class CIRISApiClient internal constructor(
     baseUrl: String,
-    private var accessToken: String?,
+    accessToken: String?,
     /**
      * The HTTP engine every request of this client uses; null is the platform
      * default. Tests pass an in-process fake agent so the pollers run against
@@ -224,6 +224,13 @@ class CIRISApiClient internal constructor(
     ) : this(baseUrl, accessToken, null)
 
     /**
+     * The session every request of this client carries, read when the request is sent. A host builds the
+     * client before anyone has signed in and passes a stand-in for "none yet" ([sessionOrNone]); that is no
+     * session, and nothing is sent for it.
+     */
+    private var accessToken: String? = sessionOrNone(accessToken)
+
+    /**
      * Where a 401 is judged against the session this client holds NOW (CIRISClient#455): a read that crossed a
      * renewal carries the session the node has just revoked, and is sent again once with the one that replaced
      * it. Session swaps run inside [ai.ciris.mobile.shared.auth.SessionGate.settling]. And where a session that
@@ -231,7 +238,7 @@ class CIRISApiClient internal constructor(
      * the gate's `recovery`. Declared first: the generated APIs below build their HttpClient, with
      * [SessionRetry] on it, while this class is constructed.
      */
-    val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(accessToken) }
+    val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(this.accessToken) }
 
     /** [SessionRetry] for this client: its gate, and the node its sessions come from. */
     private fun HttpClientConfig<*>.installSessionRetry() {
@@ -401,6 +408,17 @@ class CIRISApiClient internal constructor(
 
     companion object {
         private const val TAG = "CIRISApiClient"
+
+        /** What the Android hosts pass as the session before anyone has signed in. */
+        const val NO_SESSION_YET = "pending"
+
+        /**
+         * [token] when it is a session, null when it stands for none: blank (iOS and the browser pass `""`) or
+         * [NO_SESSION_YET]. A phone's node logged `rejected bearer token (family=unrecognized)` one second into
+         * every launch (CIRISClient#476): the stand-in, sent as `Bearer pending` by the launch's first reads.
+         */
+        internal fun sessionOrNone(token: String?): String? =
+            token?.takeUnless { it.isBlank() || it == NO_SESSION_YET }
 
         /** The address a local node uses when nobody has said otherwise. */
         const val DEFAULT_LOCAL_NODE_URL = "http://127.0.0.1:4243"
@@ -11563,7 +11581,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.get("$baseUrl/v1/wa/status") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
 
             if (response.status != HttpStatusCode.OK) {
@@ -12439,7 +12457,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.get("$baseUrl/v1/system/health") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
 
             if (response.status != HttpStatusCode.OK) {
@@ -12496,7 +12514,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.get("$baseUrl/v1/system/tools") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
 
             if (response.status != HttpStatusCode.OK) {
@@ -14019,7 +14037,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=true") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
 
             if (response.status != HttpStatusCode.OK) {
@@ -14076,7 +14094,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.post("$baseUrl/v1/memory/query") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("scope", "environment")  // GraphScope enum values are lowercase
@@ -14159,7 +14177,7 @@ class CIRISApiClient internal constructor(
             }
 
             val response = client.post("$baseUrl/v1/memory/store") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("node", buildJsonObject {
@@ -14211,7 +14229,7 @@ class CIRISApiClient internal constructor(
 
             // Pass scope=environment to delete from correct graph scope
             val response = client.delete("$baseUrl/v1/memory/$nodeId?scope=environment") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
 
             client.close()
@@ -14567,7 +14585,7 @@ class CIRISApiClient internal constructor(
                 expectedStatus?.let { put("expected_status", it) }
             }.toString()
             val response = client.patch("$baseUrl/v1/tickets/$ticketId") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(body)
             }
@@ -14623,7 +14641,7 @@ class CIRISApiClient internal constructor(
         return try {
             val path = ai.ciris.mobile.shared.approvals.BudgetApprovalSeam.grantPath(ticketId)
             val response = client.post("$baseUrl$path") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(
                     ai.ciris.mobile.shared.approvals.BudgetApprovalSeam.buildGrantBody(
@@ -14705,7 +14723,7 @@ class CIRISApiClient internal constructor(
         return try {
             val path = ai.ciris.mobile.shared.approvals.BudgetApprovalSeam.budgetPath(ticketId)
             val response = client.get("$baseUrl$path") {
-                header("Authorization", "Bearer $accessToken")
+                authHeader()?.let { header("Authorization", it) }
             }
             val statusCode = response.status.value
             val bodyText = response.bodyAsText()

@@ -1,0 +1,87 @@
+package ai.ciris.mobile.shared.auth
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * **HOW THE LAUNCH IS WIRED IN `CIRISApp`** (CIRISClient#476, a phone's launch on 2026-12-13).
+ *
+ * Each rule below is proved where it can run (`TokenManagerHandshakeTest`, `SessionRetryTest`,
+ * `TrustChipPollTest`); this pins that the app is wired to it. There is no Compose harness in this module, so it
+ * reads the source, the trade `SignOutReachTest` makes.
+ */
+class LaunchWiringTest {
+
+    private val app: String by lazy {
+        val roots = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
+        val f = roots.map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.firstOrNull { it.exists() }
+            ?: error("CIRISApp.kt not found from ${File(".").absolutePath}")
+        f.readText()
+    }
+
+    /** The source without its comments, so a rule cannot be satisfied (or broken) by prose. */
+    private val code: String by lazy { app.lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n") }
+
+    @Test
+    fun theStoredSessionIsRenewedBeforeTheClientHoldsIt() {
+        // The node revokes the session it renews. Put on the client first, it was sent by every read not keyed on
+        // currentAccessToken into the renewal that revoked it ("not a live session token", two seconds on).
+        val renew = code.indexOf("sessionRenewal.renewIfDue(storedToken)")
+        val hold = code.indexOf("apiClient.setAccessToken(storedToken)")
+        assertTrue(renew > 0 && hold > 0, "the launch's renewal or its hold did not parse: the test is wrong, not the app")
+        assertTrue(renew < hold, "the launch puts the stored session on the client before renewing it")
+        assertEquals(1, Regex("""apiClient\.setAccessToken\(storedToken\)""").findAll(code).count())
+        assertTrue("if (renewed == null) apiClient.setAccessToken(storedToken)" in code, "a renewed session's predecessor is still put on the client")
+    }
+
+    @Test
+    fun theLaunchMakesNoTrustReadOfItsOwn() {
+        // The trust chip has one reader (TrustChipPoll, CSD-010 section 3), and no screen waits on attestation.
+        assertFalse("getVerifyStatus" in code, "CIRISApp reads /v1/system/verify-status itself: the trust chip's reader is the one reader")
+    }
+
+    @Test
+    fun theClientIsKeptWithTheViewModelsThatHoldIt() {
+        // A `remember` is rebuilt by an Activity recreated for a configuration change; the view models are not.
+        assertTrue(
+            "val apiClient = viewModel { ApiClientHolder(CIRISApiClient(apiBaseUrl, accessToken)) }.client" in code,
+            "the app's client is not kept in the view model store",
+        )
+        assertFalse(Regex("""remember\s*\{\s*CIRISApiClient\(""").containsMatchIn(code), "a client built in a remember does not survive a recreated screen")
+    }
+
+    @Test
+    fun aBillingRefreshHasItsOwnWriterAndTheLaunchLooksAhead() {
+        assertTrue("tokenManager.setOnBillingTokenRefreshed" in code, "a silent billing refresh has no writer: it would be dropped")
+        val writer = code.substringAfter("tokenManager.setOnBillingTokenRefreshed").substringBefore("tokenManager.refreshBillingTokenIfStale")
+        assertTrue("envFileUpdater.updateEnvWithToken(idToken)" in writer, "billing's writer does not write .env")
+        assertFalse("nativeAuth" in writer, "billing's writer exchanges the token for a session")
+        assertFalse("setAccessToken" in writer, "billing's writer replaces the session")
+        assertTrue("tokenManager.refreshBillingTokenIfStale(" in code, "the launch does not renew a billing token already past its hour")
+    }
+
+    @Test
+    fun aTokenThePathHasAlreadyExchangedIsNotExchangedAgain() {
+        // Every hand-off to TokenManager from a sign-in that has just exchanged the token says so. The default
+        // (exchange = true) asked the node for a second session and tripped .config_reload a second time.
+        val handOffs = Regex("""tokenManager\.handleNewToken\(([^\n]*)\)""").findAll(code).map { it.groupValues[1] }.toList()
+        assertTrue(handOffs.isNotEmpty(), "no handleNewToken call parsed: the test is wrong, not the app")
+        assertTrue(handOffs.all { "exchange = false" in it }, "a sign-in path hands TokenManager a token to exchange again: $handOffs")
+    }
+
+    @Test
+    fun everySessionPutOnTheClientIsAlsoGivenToTheHost() {
+        // The host keeps a client of its own (purchases, the device attestation), fed only by onTokenUpdated.
+        val sets = Regex("""apiClient\.setAccessToken\(([A-Za-z.]+)\)""").findAll(code).toList()
+        assertTrue(sets.size >= 6, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
+        val missing = sets.filter { m ->
+            val arg = m.groupValues[1]
+            val near = code.substring((m.range.first - 600).coerceAtLeast(0), (m.range.last + 2600).coerceAtMost(code.length))
+            "onTokenUpdated?.invoke($arg)" !in near
+        }.map { it.groupValues[1] }
+        assertTrue(missing.isEmpty(), "a session is put on the client and never given to the host: $missing")
+    }
+}

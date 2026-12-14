@@ -287,7 +287,6 @@ class InteractViewModel(
 
     // Device attestation callback for triggering Play Integrity at startup
     private var deviceAttestationCallback: ai.ciris.mobile.shared.DeviceAttestationCallback? = null
-    private var deviceAttestationTriggered = false  // Track if we've already triggered it
 
     /**
      * Set the device attestation callback for Play Integrity.
@@ -1514,13 +1513,18 @@ class InteractViewModel(
         publish = { status ->
             val before = _trustStatus.value
             _trustStatus.value = status
+            if (status.isLoaded && !status.levelPending) attestationAsk.settled()
             if (status.isLoaded && (status.maxLevel != before.maxLevel || status.levelPending != before.levelPending)) {
                 logInfo("trustPoll", "Trust: level=${status.maxLevel}/5, pending=${status.levelPending} (was ${before.maxLevel}, pending=${before.levelPending})")
             }
         },
-        onPending = { requestDeviceAttestationOnce() },
+        onPending = { requestDeviceAttestation() },
         log = { logWarn("trustPoll", it) },
     )
+
+    /** When the device attestation is asked for, and asked for again ([DeviceAttestationAsk], CIRISClient#476). */
+    private val attestationAsk = DeviceAttestationAsk { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() }
+    private var noAttestationHostSaid = false
 
     private fun startTrustPolling(initialDelayMs: Long = 2000L) {
         if (trustPollJob?.isActive == true) return
@@ -1529,13 +1533,24 @@ class InteractViewModel(
         trustPollJob = viewModelScope.launch { trustPoll.run(initialDelayMs) }
     }
 
-    /** Level pending: ask for the device attestation (Play Integrity), once. */
-    private fun requestDeviceAttestationOnce() {
-        val method = "requestDeviceAttestationOnce"
-        if (deviceAttestationTriggered || deviceAttestationCallback == null) return
-        logInfo(method, "Level pending=true, triggering device attestation automatically...")
-        deviceAttestationTriggered = true
-        deviceAttestationCallback?.onDeviceAttestationRequested { result ->
+    /**
+     * Level pending: ask the host for the device attestation (Play Integrity), now and again while the level
+     * stays pending ([DeviceAttestationAsk]). It was asked once per process, so an ask that failed was the last
+     * (CIRISClient#476). A host that offers none is said once in the log, not passed over in silence.
+     */
+    private fun requestDeviceAttestation() {
+        val method = "requestDeviceAttestation"
+        val callback = deviceAttestationCallback
+        if (callback == null) {
+            if (!noAttestationHostSaid) {
+                noAttestationHostSaid = true
+                logWarn(method, "the level is pending and this host offers no device attestation: nothing to ask, the level stays pending")
+            }
+            return
+        }
+        if (!attestationAsk.dueOnPending()) return
+        logInfo(method, "Level pending=true, asking the host for the device attestation...")
+        callback.onDeviceAttestationRequested { result ->
             logInfo(method, "Device attestation completed: $result")
             // The backend re-attests with the device attestation included; read it once it has had time to.
             viewModelScope.launch {
