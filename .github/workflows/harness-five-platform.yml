@@ -80,7 +80,12 @@ permissions:
 
 jobs:
   qa:
-    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.9.0
+    # TEMPORARY, UNTIL CIRISHarness#55 IS RELEASED: not the pinned tag but the head of CIRISHarness's throwaway branch
+    # run/cirisclient-472, which is #55's head (12f7edd7: v0.9.0 plus two fixes this branch's scene needs) and one
+    # line that installs the engine from that commit. testing/test_harness_caller.py and
+    # testing/test_harness_layering.py fail while this line is not the tag in testing/requirements.txt; that is
+    # the reminder. To undo: release #55, set both lines to the new tag, delete the throwaway branch.
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@ee921538e4fb778830f5aa2e418811ec79a9f57e
     # Nothing on the platform path writes, and a scene across runners does not either: its mailbox is the run's own
     # artifacts, with the credential every job already holds for them, so no `issues: write` and no secret
     # (CIRISHarness docs/cross-runner.md). No attestation. No secrets: these legs are node-only (`model: mock`);
