@@ -280,6 +280,37 @@ session; the API client waits for the swap and sends that read again, once,
 with the session held now, and any other 401 stands (`SessionGate`,
 `SessionRetry`; CSD-081 §4.2). Tests: `SessionGateTest`, `SessionRetryTest`.
 
+**What the launch sends, and what it waits on (CIRISClient#476).** Between the
+backend answering and the first screen, Startup stays drawn and these run one
+after another, each a wait the person sits through: the node's bind (asked
+again for up to 90 s, then the error with Retry); `GET /v1/setup/status`; one
+gate probe (`GET /v1/system/health`); the first-run check (`/v1/setup/status`,
+then `GET /v1/setup/owned-nodes`, asked again every 500 ms for up to 30 s
+while the backend does not answer); the kept session's load (5 s); `GET
+/v1/auth/me` (10 s); the renewal, `POST /v1/auth/refresh` (15 s); `GET
+/v1/system/health` with the session (10 s); and, where there is an agent, its
+WORK state (200 ms polls, 30 s). The times are each request's own limit, not
+what a healthy node takes. Three rules hold across them:
+
+* **No stand-in is sent as a session.** A host builds the client before anyone
+  has signed in and passes a stand-in (`pending` on Android, an empty string
+  on iOS and in the browser). It is no session and no `Authorization` header
+  is sent for it; a node used to log a refused bearer one second into every
+  launch (`SessionRetryTest.aHostsStandInForNoSessionYetIsNotSentAsABearer`).
+* **The stored session is renewed before the client holds it.** The session
+  the node is about to revoke is sent on the renewal alone; the client is
+  given the renewed one, or the stored one when nothing was renewed
+  (`LaunchWiringTest`).
+* **The launch waits on nothing about attestation.** It makes no trust read;
+  the trust shield's one reader starts with the first screen and draws "…"
+  until a read answers (CSD-010 §3). The "Platform Attestation" row on this
+  screen counts the runtime's own start-up lines and gates nothing.
+
+The billing token is looked at here too, off this path: when the provider ID
+token `.env` holds is past its hour, it is renewed silently as soon as the
+silent sign-in exists, and written back with `.config_reload` tripped, before
+the agent is refused with it (CSD-056 §2; `TokenManagerHandshakeTest`).
+
 ## 4. Flow (how)
 
 Cold start with the backend up.
