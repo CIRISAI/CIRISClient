@@ -23,6 +23,7 @@ import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered
 import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
 import ai.ciris.mobile.shared.viewmodels.refusesOnDevicePick
+import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,7 +55,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnDeviceNotYetTest {
     @BeforeTest fun arm() { Dispatchers.setMain(Dispatchers.Unconfined); FirstRunKit.arm() }
-    @AfterTest fun disarm() { FirstRunKit.disarm(); Dispatchers.resetMain() }
+    /** Every view model a test builds, stopped AND joined before Main is reset (client/tools/check_test_vm_stop.py). */
+    private val made = mutableListOf<androidx.lifecycle.ViewModel>()
+    @AfterTest fun disarm() { FirstRunKit.disarm(); stopViewModels(made); Dispatchers.resetMain() }
 
     private val seen get() = FirstRunKit.registered
     private val names = SETUP_LLM_PROVIDERS.toMap()
@@ -158,7 +161,7 @@ class OnDeviceNotYetTest {
                 200, """{"data":{"llm_provider":"mobile_local","llm_model":"gemma-4-e2b","llm_base_url":"http://127.0.0.1:8091/v1","llm_api_key_set":false}}""",
             ) else null
         }
-        val vm = SettingsViewModel(SecureStorage(), CIRISApiClient(agent.url, "tok", agent.engine), EnvFileUpdater())
+        val vm = SettingsViewModel(SecureStorage(), CIRISApiClient(agent.url, "tok", agent.engine), EnvFileUpdater()).also { made += it }
         try {
             vm.refresh()
             withTimeout(10_000) { while (vm.llmConfig.value == null) delay(20) }
@@ -181,7 +184,7 @@ class OnDeviceNotYetTest {
     @Test
     fun aFreshInstallCannotPickOnDeviceInSettings() = runBlocking {
         val agent = FakeRateLimitedAgent(Dispatchers.Default, { System.currentTimeMillis() }, initialTokens = 600.0, rate = 600)
-        val vm = SettingsViewModel(SecureStorage(), CIRISApiClient(agent.url, "tok", agent.engine), EnvFileUpdater())
+        val vm = SettingsViewModel(SecureStorage(), CIRISApiClient(agent.url, "tok", agent.engine), EnvFileUpdater()).also { made += it }
         try {
             vm.refresh()
             withTimeout(10_000) { while (vm.llmConfig.value == null) delay(20) }
