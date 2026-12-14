@@ -4151,7 +4151,6 @@
     "files_render_not_utf8": "Ọ̀rọ̀ yìí kì í ṣe UTF-8 tí ó tọ́, nítorí náà a kò fi hàn. Àwòrán tí a fojú bù lè sọ ohun tí fáìlì náà kò sọ.",
     "files_render_mismatch": "Fáìlì yìí sọ pé òun ni {declared}, ṣùgbọ́n àwọn byte rẹ̀ jẹ́ {sniffed}. A kò fi hàn tàbí fi pamọ́.",
     "files_render_polyglot": "Fáìlì {format} yìí ní fáìlì kejì tí a fi pamọ́ sínú rẹ̀, nítorí náà a kò fi hàn tàbí fi pamọ́.",
-    "files_save_blocked": "A kò fúnni ní ìfipamọ́: irú fáìlì yìí lè ṣiṣẹ́ code lórí ẹ̀rọ rẹ, tàbí kì í ṣe ohun tí ó sọ pé òun ni.",
     "files_empty_family": "Ìdílé yìí kò tíì ní fáìlì kankan. Ohunkóhun tí o bá fi kún un níhìín yóò dé ọ̀dọ̀ gbogbo ẹ̀rọ tí ó wà nínú rẹ̀.",
     "files_no_household": "Kò sí ìdílé tí a yàn. Yan ọ̀kan nínú Ìdílé › Àwọn Òfin, àwọn fáìlì rẹ̀ yóò sì hàn níhìín.",
     "files_no_household_yet": "Ìwọ kò tíì sí nínú ìdílé kan. Dá ọ̀kan nínú Ìdílé › Àwọn Òfin, àwọn fáìlì rẹ̀ yóò sì hàn níhìín.",

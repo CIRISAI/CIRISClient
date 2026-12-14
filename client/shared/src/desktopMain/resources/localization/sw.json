@@ -4086,7 +4086,6 @@
     "files_render_not_utf8": "Maandishi haya si UTF-8 sahihi, hivyo hayaonyeshwi. Uwasilishaji wa kubahatisha unaweza kusema kitu ambacho faili haisemi.",
     "files_render_mismatch": "Faili hili linasema ni {declared}, lakini baiti zake ni {sniffed}. Halionyeshwi wala halihifadhiwi.",
     "files_render_polyglot": "Faili hili la {format} lina faili la pili lililofichwa ndani yake, kwa hivyo halionyeshwi wala halihifadhiwi.",
-    "files_save_blocked": "Kuhifadhi hakutolewi: aina hii ya faili inaweza kuendesha msimbo kwenye kifaa chako, au si kile inachodai kuwa.",
     "files_empty_family": "Kaya hii haina faili bado. Kile unachoongeza hapa hufika kwenye kila kifaa ndani yake.",
     "files_no_household": "Hakuna kaya iliyochaguliwa. Chagua moja katika Familia › Kanuni na faili zake zitaonyeshwa hapa.",
     "files_no_household_yet": "Hauko katika kaya bado. Unda moja katika Familia › Kanuni na faili zake zitaonyeshwa hapa.",

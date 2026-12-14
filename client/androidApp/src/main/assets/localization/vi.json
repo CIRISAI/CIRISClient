@@ -3549,7 +3549,6 @@
     "files_render_not_utf8": "Văn bản này không hợp lệ theo UTF-8, nên không được hiển thị. Một cách hiển thị đoán mò có thể nói ra điều mà tệp không hề chứa.",
     "files_render_mismatch": "Tệp này cho biết nó là {declared}, nhưng các byte của nó lại là {sniffed}. Nó không được hiển thị hoặc lưu lại.",
     "files_render_polyglot": "Tệp {format} này có một tệp thứ hai được ẩn bên trong nó, nên nó không được hiển thị hoặc lưu lại.",
-    "files_save_blocked": "Không hỗ trợ lưu: loại tệp này có thể chạy mã trên thiết bị của bạn, hoặc không phải là loại tệp nó tự khai báo.",
     "files_empty_family": "Gia đình này chưa có tệp nào. Những gì bạn thêm vào đây sẽ đến được mọi thiết bị trong đó.",
     "files_no_household": "Chưa có gia đình nào được chọn. Hãy chọn một gia đình trong Gia đình › Quy tắc và các tệp của nó sẽ hiển thị ở đây.",
     "files_no_household_yet": "Bạn chưa ở trong gia đình nào. Hãy thành lập một gia đình trong Gia đình › Quy tắc, và các tệp của nó sẽ hiển thị ở đây.",

@@ -2142,7 +2142,6 @@
     "files_render_not_utf8": "Bu metin geçerli bir UTF-8 değil, bu nedenle gösterilmiyor. Tahmini bir gösterim, dosyanın söylemediği bir şeyi söyleyebilir.",
     "files_render_mismatch": "Bu dosya {declared} olduğunu söylüyor, ancak baytları {sniffed}. Gösterilmiyor veya kaydedilmiyor.",
     "files_render_polyglot": "Bu {format} dosyasının içinde gizlenmiş ikinci bir dosya var, bu nedenle gösterilmiyor veya kaydedilmiyor.",
-    "files_save_blocked": "Kaydetme seçeneği sunulmuyor: bu tür dosyalar cihazınızda kod çalıştırabilir veya göründüğü şey olmayabilir.",
     "files_empty_family": "Bu ailenin henüz dosyası yok. Buraya eklediğiniz her şey ailedeki her cihaza ulaşır.",
     "files_no_household": "Seçili bir aile yok. Aile › Kurallar bölümünden bir aile seçin ve dosyaları burada görünsün.",
     "files_no_household_yet": "Henüz bir ailede değilsiniz. Aile › Kurallar bölümünden bir aile kurun; dosyaları burada görünecek.",

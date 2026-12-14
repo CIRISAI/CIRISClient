@@ -4305,7 +4305,6 @@
     "files_render_not_utf8": "Dieser Text ist kein gültiges UTF-8, deshalb wird er nicht angezeigt. Eine geratene Darstellung könnte etwas aussagen, das die Datei nicht enthält.",
     "files_render_mismatch": "Diese Datei gibt an, {declared} zu sein, aber ihre Bytes entsprechen {sniffed}. Sie wird weder angezeigt noch gespeichert.",
     "files_render_polyglot": "Diese {format}-Datei enthält eine zweite, versteckte Datei, daher wird sie weder angezeigt noch gespeichert.",
-    "files_save_blocked": "Speichern wird nicht angeboten: Diese Art von Datei kann Code auf Ihrem Gerät ausführen oder ist nicht das, was sie vorgibt zu sein.",
     "files_empty_family": "Dieser Haushalt hat noch keine Dateien. Was Sie hier hinzufügen, erreicht jedes Gerät darin.",
     "files_no_household": "Kein Haushalt ist ausgewählt. Wählen Sie einen unter Familie › Regeln aus, und dessen Dateien werden hier angezeigt.",
     "files_no_household_yet": "Sie sind noch in keinem Haushalt. Bilden Sie einen unter Familie › Regeln, und dessen Dateien werden hier angezeigt.",

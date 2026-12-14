@@ -110,10 +110,14 @@ class RenderTierTest {
     }
 
     @Test
-    fun bytesAfterAJpegsEndMarkerAreAPolyglot() {
-        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0x10, 0xFF.toByte(), 0xD9.toByte()) +
-            "<script>".encodeToByteArray()
-        assertEquals(Decision.Polyglot("image/jpeg"), RenderTier.decide("image/jpeg", jpeg))
+    fun bytesAfterAJpegsEndMarkerAreNotSavedWithIt() {
+        // CIRISClient#474: they are no part of the picture, so they do not decide the tier; they are left out of the copy.
+        val picture = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0x10, 0xFF.toByte(), 0xD9.toByte())
+        val file = picture + "<script>".encodeToByteArray()
+        val seen = RenderTier.inspect("image/jpeg", "photo.jpg", file)
+        assertEquals(Decision.AwaitingNodeRendition("image/jpeg"), seen.decision)
+        assertEquals(RenderTier.Save.PictureOnly(picture.size), seen.save)
+        assertTrue(RenderTier.bytesToSave(seen.save, file).contentEquals(picture))
     }
 
     @Test

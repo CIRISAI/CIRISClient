@@ -4221,7 +4221,6 @@
     "files_render_not_utf8": "Ce texte n'est pas un UTF-8 valide, il n'est donc pas affiché. Un rendu supposé pourrait dire quelque chose que le fichier ne dit pas.",
     "files_render_mismatch": "Ce fichier indique être {declared}, mais ses octets correspondent à {sniffed}. Il n'est ni affiché ni enregistré.",
     "files_render_polyglot": "Ce fichier {format} contient un second fichier caché à l'intérieur, il n'est donc ni affiché ni enregistré.",
-    "files_save_blocked": "L'enregistrement n'est pas proposé : ce type de fichier peut exécuter du code sur votre appareil, ou n'est pas ce qu'il prétend être.",
     "files_empty_family": "Ce foyer n'a pas encore de fichiers. Ce que vous ajoutez ici atteint tous les appareils qui en font partie.",
     "files_no_household": "Aucun foyer n'est sélectionné. Choisissez-en un dans Famille › Règles et ses fichiers s'afficheront ici.",
     "files_no_household_yet": "Vous ne faites pas encore partie d'un foyer. Formez-en un dans Famille › Règles et ses fichiers s'afficheront ici.",

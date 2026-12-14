@@ -1865,7 +1865,6 @@
     "files_render_not_utf8": "此文本不是有效的 UTF-8 编码，因此不会显示。猜测性的渲染可能会呈现出文件本身并不包含的内容。",
     "files_render_mismatch": "此文件声称是 {declared}，但其字节内容显示为 {sniffed}。它不会被显示或保存。",
     "files_render_polyglot": "此 {format} 文件内部隐藏了第二个文件，因此不会被显示或保存。",
-    "files_save_blocked": "此处不提供保存功能：此类文件可能在您的设备上运行代码，或其真实内容与其声称的不符。",
     "files_empty_family": "此家族尚无任何文件。您在此添加的内容将送达其中的每一台设备。",
     "files_no_household": "尚未选择家族。请在“家族 › 规则”中选择一个，其文件将显示在此处。",
     "files_no_household_yet": "您尚未加入任何家族。请在“家族 › 规则”中创建一个，其文件将显示在此处。",

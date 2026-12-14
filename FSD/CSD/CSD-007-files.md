@@ -125,9 +125,14 @@ loading:   {tag: files_loading, renders: "the frame with a progress affordance a
 error:     {tag: files_error, renders: "a refusal: 'Files could not be listed' with the node's reason by its id. A read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for these files' with Retry (`btn_files_list_retry`). Never the empty sentence, and no version of any server"}
 ```
 
-### What an opened file shows (CC 5.3.2.5 and 5.3.2.6)
+### What an opened file shows (CC 5.3.2.11 and 5.3.2.12)
 
-**First the digest (CC 5.3.2.5).** `GET /v1/files/{id}` carries
+The two rules are `full-sha` and `render-tier`. At the pinned commit
+(`packaging/model/PIN.tsv`) they are CC 5.3.2.11 and CC 5.3.2.12; they were 5.3.2.5
+and 5.3.2.6 when this card was first written, and the passages of this card and of
+`FSD/MEDIA_EDGE.md` that still say so mean the same two rules.
+
+**First the digest (CC 5.3.2.11).** `GET /v1/files/{id}` carries
 `content_digest` (lowercase hex SHA-256 of the PLAINTEXT) and
 `content_digest_alg: "sha-256"` (CIRISServer `src/drive.rs:2088-2089`;
 `plaintext_digest` at `:173`). `DigestCheck.of` hashes the decoded bytes
@@ -145,13 +150,14 @@ a signature: a digest SIGNED into the row itself waits on CIRISEdge#638
 (`src/drive.rs:170-172`), and the LISTING (`GET /v1/drive`) carries none, so
 the receipt's `receipt_dimension` still says the node did not send it.
 
-**Then the tier (CC 5.3.2.6).** The sheet never decides from the declared
-`media_type`. `RenderTier.decide` works from the bytes:
+**Then the tier (CC 5.3.2.12).** The sheet never decides from the declared
+`media_type`. `RenderTier.inspect` works from the bytes:
 
 1. Sniff the first 2 KB with a masked-prefix table and the `ftyp` brand.
-2. Refuse a **polyglot**: a ZIP end-of-central-directory record in the last 64 KB, or bytes after PNG `IEND` or JPEG `FFD9`.
-3. Require the sniffed essence to **equal** the declared one. A mismatch is a refusal, not a correction.
-4. Apply the policy table.
+2. For a PNG or a JPEG, find where the picture ends and say what follows it: nothing, a camera's own trailer, or anything else ("Data after a picture's end marker", below).
+3. Refuse a **polyglot**: a ZIP end-of-central-directory record in the last 64 KB of a file that is not an archive. One that lies after a picture's end marker is not this: it is data after the picture (step 2).
+4. Require the sniffed essence to **equal** the declared one. A mismatch is a refusal, not a correction.
+5. Apply the policy table.
 
 **The policy table is the node's.** `GET /v1/media/policy` (0.5.217,
 CIRISServer#643; handler `src/drive.rs:2978`, body `src/media_gate.rs:294`)
@@ -184,13 +190,95 @@ sheet's header and the platform's "Save a copy" get `RenderTier.typeToDeclare`
 | `text/plain`, valid UTF-8, ≤ the cap | the text, with every bidi control shown as a mark (`⟨RLO⟩`) | yes |
 | `text/plain`, not UTF-8 | "not shown", no guessed rendering | yes |
 | Tier A image / audio / video | **waiting for the node's rendition**: a client renders only bytes a memory-safe encoder we control produced (MEDIA_EDGE §7); the node says `renditions: false` (CIRISServer#614) | yes |
+| a PNG or JPEG with a camera's own trailer after its end marker | the same as the picture alone | yes, as received |
+| a PNG or JPEG with any other data after its end marker | the same as the picture alone | **the picture only**: the bytes through the end marker, and `txt_files_picture_only` says so |
 | PDF, Tier B raw (HEIC, AVIF, WebM, MOV, Ogg, FLAC, WAV), over-cap, unknown binary | no preview | yes |
-| HTML, SVG, archives, executables, scripts | refused | no if it runs code (sniffed, or by the saved name's extension) |
-| mismatch or polyglot | refused, in the error tone | **no** |
+| HTML, SVG, archives, executables, scripts | refused | no if it runs code (sniffed, or by the saved name's extension); `file_save_blocked` says that, and only then |
+| mismatch, or a polyglot (a ZIP directory that is not after a picture's end marker) | refused, in the error tone: "It isn't shown or saved." | **no** |
 
 Tags: `file_preview_text`, `file_not_rendered`, `file_save_blocked`,
-`file_unreadable`, `file_digest_verified`, `file_digest_not_sent`,
-`file_policy_builtin`.
+`txt_files_picture_only`, `file_unreadable`, `file_digest_verified`,
+`file_digest_not_sent`, `file_policy_builtin`.
+
+**Data after a picture's end marker (CIRISClient#474).** A camera JPEG is not only a
+picture. A Samsung camera writes its own data after the end marker, and a phone
+that takes HDR or motion photos appends a second picture or a clip. Through client
+0.6.11 any byte after the last `FFD9` made the file a polyglot, so a person could
+neither see nor save a photo from their own camera, and the sheet said the file
+"can run code", which was not what the check had found. The rule now (the client
+lead's, 2026-12-14; the owner confirms it before it ships, open question 12):
+
+- **A picture is drawn from its own bytes, which stop at its end marker.** What
+  follows the marker is no part of what is drawn, so it never changes the tier. A
+  picture with data after it shows exactly what the same picture alone shows. Today
+  that is the wait for a rendition, on every platform (the row above); the data
+  after the marker is not what it waits on.
+- **A camera's own trailer goes with the file.** Save a copy saves it as received.
+  Two trailers are recognised, each by its layout and never by a magic string:
+  - *Samsung SEF.* The file ends with a length and `SEFT`; that many bytes earlier
+    is a directory that opens `SEFH` and lists each block by how far before the
+    directory it starts and by its size. Each block must open with the same four
+    bytes as its directory entry and then a short name, and the blocks must fill
+    the space up to the directory with no gap and no overlap.
+  - *MPF* (CIPA DC-007). The first picture's `APP2` `MPF` index lists the pictures
+    that follow by offset and size (a gain map, a depth map, a large preview). Each
+    must be a whole JPEG that ends exactly where the index says, with no gap.
+
+  A file may carry both, the MPF pictures and then the SEF blocks. Every byte after
+  the first picture must be accounted for by one of the two.
+- **Anything else after the end marker is not saved.** The picture still shows.
+  Save a copy writes the picture alone, the bytes through its end marker, and the
+  sheet says so in one sentence: "This file came with extra data after the picture.
+  A saved copy is the picture without that data." That covers an archive, a page or
+  a script, loose bytes, a second JPEG no index lists, a Samsung trailer that is
+  not whole, a clip appended the way Google's motion photos do it (described in
+  XMP, which this client does not read), and any data after a PNG's `IEND` (no
+  camera writes one). A ZIP directory anywhere after the picture is never a
+  camera's trailer, whatever else the trailer looks like.
+- **What stays refused.** A file whose leading bytes are not the type it claims is
+  a mismatch, as before. A ZIP directory that is not after a picture's end marker
+  (in a file that is no picture, in a picture whose end cannot be found, or inside
+  the picture's own bytes) is a polyglot, as before: there is nothing to cut away.
+
+**How the end is found.** By walking the format from its first byte: a JPEG's
+segments by their lengths and its scans to the next real marker, a PNG's chunks to
+`IEND`. Not by the last `FFD9`: a camera JPEG has one inside its EXIF thumbnail,
+and a trailer can hold any bytes. No pixel is decoded. Where the walk fails (a
+damaged file, or one built to fail it) the end is the last end marker in the file
+and what follows is never taken for a camera's; with no end marker at all nothing
+is known to follow and the file is saved as it arrived. So nothing the older rule
+flagged is saved as received now, except a camera trailer that was verified.
+
+**What recognising a trailer does not prove.** Both layouts are public, so anyone
+can write them, and a block's contents are not read. The check rules out the cheap
+disguise (a file that also opens as an archive, loose bytes after the marker), not
+a careful one. The name a copy is saved under is still held to the
+dangerous-extension block, and the platform is told the sniffed type. This is the
+residual risk the owner is asked to accept in open question 12. The layouts were
+read from ExifTool's `ProcessSamsung` and from CIPA DC-007, and the tests build
+them; no file from a real Samsung camera has been run through this check.
+
+**What CC says.** CC 5.3.2.12's rule is that the tier is the receiver's, decided
+from verified, sniffed bytes, and a mismatch is a refusal; this card keeps both.
+"Reject bytes after `IEND` / `FFD9`" is a condition of the JPEG, PNG and GIF row in
+its **recommended** set, which CC marks "not normative" and of which it says a
+wider set "is its own risk to own, and this Part does not endorse it". Under this
+card the bytes after the marker are still never drawn and, unless a camera's,
+never saved; what is no longer refused is the picture before them. Whether the
+recommended row should say that is CIRISConstitution's (open question 12).
+
+**What the node's own check does** (CIRISServer `v0.6.13`, read from source, not
+observed). `POST /v1/chat/{room}/files` (`src/communities.rs`, `upload_file`) checks
+the writer's session and room, that the file is not empty, and that it is at most
+`room_file_max_bytes` (100 MB). It stores `name` and `format` as sent. It does not
+sniff, does not compare the declared type with the bytes, does not look for data
+after an end marker or for a ZIP directory, and does not clean the filename:
+`media_gate::check_format` and `sanitize_filename`, the 0.5.217 write gate, have no
+caller on 0.6. Its published policy says `reject_trailing_after_iend: true` for PNG
+and nothing of the kind for JPEG, and nothing enforces either. So the node takes
+every file this card refuses, and what the opener sees is decided here alone. That
+is why every refusal on this sheet has to say what was found. The differences are
+listed for CIRISServer in open question 14.
 
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
 file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
@@ -399,9 +487,13 @@ reads:
       digest:  {type: enum, values: [verified, not_sent]}
       # The node's media policy could not be read, so the compiled-in table decides (file_policy_builtin).
       builtin: {type: bool}
+      # The bytes are a PNG or a JPEG with data after the picture's end marker that is not a camera's own
+      # trailer (§2, "Data after a picture's end marker"). Read from the bytes, never from the row.
+      extra:   {type: bool}
     where:
       - "file.outcome = opened or file.digest = not_sent"
       - "file.outcome = opened or not file.builtin"
+      - "file.outcome = opened or not file.extra"
   # GET /v1/files/{attestation_id}/meta: one file's row without its bytes, found in any room
   # the person is in: {attestation_id, community_id, author, name, format, size, sha256,
   # digest, status, unopened_reason, asserted_at} (§3.2). Asked when a receipt opens, so the
@@ -508,6 +600,9 @@ instances:
     was_why: "the sheet drew a failed open and bytes that do not hash to the digest (file_unreadable) as two tags; both are a read that could not be used, so the model has one error state"
   - {id: digest, primitive: FieldRow, of: file, present: opened, was: [file_digest_verified, file_digest_not_sent], was_why: "the sheet drew one tag for a matching digest and another for none sent; the model has one line whose words follow file.digest"}
   - {id: policy, primitive: FieldRow, of: file, present: "opened and file.builtin", was: file_policy_builtin}
+  # "A saved copy is the picture without that data.": drawn with Save a copy, only where the bytes carry
+  # data after the picture's end marker that is no camera's own (CIRISClient#474).
+  - {id: picture_only, primitive: FieldRow, of: file, present: "opened and file.extra"}
   - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)", was: files_add_status}
   # The progress of the write in flight: drawn only while it is pending (L3).
   - {id: uploading, primitive: FieldRow, of: add, present: "on_screen and add = pending"}
@@ -615,8 +710,8 @@ view:
         on_fail: [{set: {withdraw_result: failed}}, {ask: drive}]
 ```
 
-**Old tags.** Two tags on this screen are already the derived ones
-(`btn_files_add_cancel`, `btn_files_add_status_close`), and the literals the scan can
+**Old tags.** Three tags on this screen are already the derived ones
+(`btn_files_add_cancel`, `btn_files_add_status_close`, `txt_files_picture_only`), and the literals the scan can
 read are under `was:`. The rest are built from `FilesTags` constants, which the tag
 scan cannot read (it reads only a literal at the call), so they are listed here.
 Nothing is renamed with this card.
@@ -705,7 +800,7 @@ do is a code gap in §6.
 | the bytes, refusals of `GET /v1/files/{id}` | 404 `files.not_found`; 409 `files.bytes_not_held` (the row did not open); 410 `files.withdrawn`; 404 `files.bytes_not_held` (this node holds no blob at the row's digest); 409 `files.key_not_held` (a private room's key for the file has not arrived: a named wait with Check again, like 0.5's `drive.awaiting_key`); 500 `files.digest_mismatch`; 503 `files.blob_plane_failed`; 409 with the wait token as the id (from 0.6.4, `files.chunks_pending` and `blob_no_candidate_holder` while a large file's parts arrive: the named wait, worded for parts); 404 `files.not_found` also for a row that is not a file |
 | a write's refusals, `POST /v1/files` | 400 `files.empty`; 413 `files_chunked_not_served`; 400 for a body that is not `{community_id?, name, format?, data_base64}` or whose base64 is bad; 500 `files.bytes_not_kept` and 503 `files.blob_plane_failed`, both AFTER the row is admitted, so the file may stand in the room; the writer's 403s (`community.delegate_may_not_author`, `community.author_signer_unavailable`); the room refusals of chat (a non-member of `community_id`). A 5xx or no answer is "not known" and the list is read again |
 | the listing's refusal | 403 `drive.delegated_session` ("A delegated sign-in can't open the drive or notes.") |
-| media policy, the moderation acts on a file | 0.6: pending (CIRISServer). The client asks `GET /v1/media/policy`, gets a bare 404, and shows the built-in table (`file_policy_builtin`). The moderation routes are CSD-065's and CSD-091's |
+| media policy, the moderation acts on a file | `GET /v1/media/policy` is served on `v0.6.13` (`src/drive.rs` `router`, merged in `src/compose.rs`; in the wheel's `routes.tsv`; read from source, not observed), with `room_file_max_bytes` and `renditions: false`. This row used to say the route answers a bare 404 on 0.6; on a node where it does, the client shows the built-in table (`file_policy_builtin`). The moderation routes are CSD-065's and CSD-091's |
 
 ### 3.2 File management, route by route (CIRISServer e06b8e71)
 
@@ -802,6 +897,17 @@ has closed or moved on is not drawn); `DriveV62Test` pins the `/meta` row's memb
 `DriveWireTest` pins that the call goes to the node. Rename and Move are gone from the
 receipt, the view model and the API. None of it has been compiled by its author or run
 on a node, on any platform.
+
+**Data after a picture's end marker (2026-12-14, CIRISClient#474): built,
+unit-tested, not run on a device.** `ReceivedImageFixtures` builds real bytes in the
+test: a whole baseline JPEG and a whole PNG (both decode in an ordinary viewer), a
+Samsung SEF trailer, an MPF second picture, an archive, a page, loose bytes.
+`CameraPhotoTest` calls only `decide` and `saveAllowed`, so it runs against the
+older rule too, where its two Samsung cases fail ("expected
+AwaitingNodeRendition(image/jpeg) but was Polyglot(image/jpeg)"). `ReceivedImageSaveTest`
+pins each case's decision and what Save a copy writes, the trailers that are not
+whole, and what stays refused. Not verified: a file from a real Samsung camera
+(the layout is from ExifTool's reader), and the sheet itself on any device.
 
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses are read from the 0.5 server source §3 cites. The 0.6 shapes in §3.1 were
@@ -924,3 +1030,34 @@ commit that closes it.
    the model still cannot see: it keeps one outcome for the write `add`, so once a
    second start is pressed the first one's progress, Stop and outcome are not
    followed (`CSD5.md` §6). Owner: CIRISClient.
+12. **Data after a picture's end marker: the rule, and CC's recommended row**
+    (CIRISClient#474). The rule in §2 is the client lead's (2026-12-14) and ships
+    when the owner confirms it. Asked of the owner: that a camera trailer
+    recognised by its layout is saved as received, knowing the layout can be
+    written by anyone and a block's contents are not read; and that the recognised
+    layouts are Samsung SEF and MPF, so a clip appended the way Google's motion
+    photos do it is left out of the saved copy, with the sentence saying so. Asked
+    of CIRISConstitution: CC 5.3.2.12's recommended row for JPEG, PNG and GIF says
+    "reject bytes after `IEND` / `FFD9`". This card reads that as "those bytes are
+    never drawn and never handed on", and no longer refuses the picture before
+    them. The row can also be read as "refuse the file", which is what 0.6.11 did
+    and what made a camera's own photo unviewable. The row is recommended, not
+    normative, so the card does not wait on the answer; the two should still say
+    the same thing. Also for CIRISConstitution: CC 3.3.13 has the sender
+    canonicalise before hashing, which would remove a trailer before the file is
+    sent. No client does that (`FSD/MEDIA_EDGE.md` §8), and on 0.6 no node does
+    (`media_render::canonicalize` has no caller at `v0.6.13`), so received photos
+    carry what the camera wrote, its EXIF and location included. Who decides: Eric
+    (the rule); CIRISConstitution (the row's words).
+14. **Where the node's check and this card differ** (for CIRISServer; read from
+    `v0.6.13` source, not observed). (a) An upload takes any bytes under any declared
+    type: no sniff, no declared-equals-sniffed, no filename cleanup. The client
+    refuses to show or save a mismatch the node accepted. That is the design (the
+    receiver decides), but the sender is told nothing at upload. (b) The node's
+    policy says `reject_trailing_after_iend: true` for PNG, nothing for JPEG, and
+    enforces neither. This card no longer refuses either and saves the picture
+    alone. A node that refused data after `FFD9` at upload would refuse every
+    Samsung camera photo. (c) The node does not canonicalise an image at write on
+    0.6, so EXIF, GPS and camera trailers travel as the camera wrote them. (d) The
+    client declares the sniffed type at upload, and the node does not check it.
+    Owner: CIRISServer.

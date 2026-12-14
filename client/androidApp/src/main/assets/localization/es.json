@@ -3764,7 +3764,6 @@
     "files_render_not_utf8": "Este texto no es UTF-8 válido, así que no se muestra. Una representación adivinada podría decir algo que el archivo no dice.",
     "files_render_mismatch": "Este archivo dice ser {declared}, pero sus bytes son {sniffed}. No se muestra ni se guarda.",
     "files_render_polyglot": "Este archivo {format} tiene un segundo archivo oculto dentro, así que no se muestra ni se guarda.",
-    "files_save_blocked": "Guardar no está disponible: este tipo de archivo puede ejecutar código en tu dispositivo, o no es lo que dice ser.",
     "files_empty_family": "Este hogar todavía no tiene archivos. Lo que añadas aquí llega a todos los dispositivos que lo forman.",
     "files_no_household": "No se ha elegido ningún hogar. Elige uno en Familia › Reglas y sus archivos aparecerán aquí.",
     "files_no_household_yet": "Todavía no formas parte de ningún hogar. Forma uno en Familia › Reglas y sus archivos aparecerán aquí.",

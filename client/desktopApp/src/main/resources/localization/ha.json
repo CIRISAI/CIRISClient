@@ -2627,7 +2627,6 @@
     "files_render_not_utf8": "Wannan rubutu ba shi da ingantacciyar UTF-8, don haka ba a nuna shi ba. Nuni na zato yana iya nuna abin da fayil ɗin bai faɗa ba.",
     "files_render_mismatch": "Fayil ɗin ya ce shi {declared} ne, amma bytes ɗinsa {sniffed} ne. Ba a nuna shi ko a ajiye shi ba.",
     "files_render_polyglot": "Wannan fayil na {format} yana da wani fayil na biyu a ɓoye a cikinsa, don haka ba a nuna shi ko a ajiye shi ba.",
-    "files_save_blocked": "Ba a bayar da ajiye ba: irin wannan fayil yana iya gudanar da lambar shiri a na'urarku, ko kuma ba shi ne abin da yake cewa yake ba.",
     "files_empty_family": "Wannan iyali bai da fayiloli tukuna. Abin da kuka ƙara a nan yana isa kowace na'ura da ke cikinsa.",
     "files_no_household": "Ba a zaɓi iyali ba. Ku zaɓi ɗaya a Iyali › Ƙa'idodi kuma fayilolinsa za su bayyana a nan.",
     "files_no_household_yet": "Ba ku cikin iyali tukuna. Ku kafa ɗaya a Iyali › Ƙa'idodi kuma fayilolinsa za su bayyana a nan.",

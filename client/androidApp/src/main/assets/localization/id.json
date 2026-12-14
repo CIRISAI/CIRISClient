@@ -3934,7 +3934,6 @@
     "files_render_not_utf8": "Teks ini bukan UTF-8 yang valid, sehingga tidak ditampilkan. Tampilan hasil tebakan dapat menyatakan sesuatu yang tidak ada dalam berkas ini.",
     "files_render_mismatch": "Berkas ini mengaku sebagai {declared}, tetapi byte-nya adalah {sniffed}. Berkas ini tidak ditampilkan atau disimpan.",
     "files_render_polyglot": "Berkas {format} ini memiliki berkas kedua yang tersembunyi di dalamnya, sehingga tidak ditampilkan atau disimpan.",
-    "files_save_blocked": "Penyimpanan tidak ditawarkan: jenis berkas ini dapat menjalankan kode di perangkat Anda, atau bukan seperti yang diakuinya.",
     "files_empty_family": "Keluarga ini belum memiliki berkas apa pun. Apa yang Anda tambahkan di sini akan sampai ke setiap perangkat di dalamnya.",
     "files_no_household": "Belum ada keluarga yang dipilih. Pilih satu di Keluarga › Aturan dan berkasnya akan ditampilkan di sini.",
     "files_no_household_yet": "Anda belum menjadi anggota keluarga mana pun. Bentuk satu di Keluarga › Aturan, dan berkasnya akan ditampilkan di sini.",

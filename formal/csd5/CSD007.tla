@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 514813 distinct states with this model; TLC
+   The Python explorer reaches 743613 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_drive(s) == [s EXCEPT !.r_drive = "pending", !.c_drive_refused = "-", !.c_drive_rows = "-", !.c_drive_withheld = "-", !.c_drive_limited = "-"]
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_two = "-"]
-Ask_file(s) == [s EXCEPT !.r_file = "pending", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-"]
+Ask_file(s) == [s EXCEPT !.r_file = "pending", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-", !.c_file_extra = "-"]
 Ask_households(s) == [s EXCEPT !.r_households = "pending", !.c_households_refused = "-", !.c_households_picked = "-"]
 Ask_meta(s) == [s EXCEPT !.r_meta = "pending", !.c_meta_refused = "-"]
 Set_add_result_failed(s) == [s EXCEPT !.l_add_result = "failed"]
@@ -31,7 +31,7 @@ Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
 Start_add(s) == [s EXCEPT !.w_add = "pending"]
 Drop_add(s) == [s EXCEPT !.w_add = "idle"]
 Drop_choosing(s) == [s EXCEPT !.l_choosing = "false"]
-Drop_file(s) == [s EXCEPT !.r_file = "idle", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-"]
+Drop_file(s) == [s EXCEPT !.r_file = "idle", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-", !.c_file_extra = "-"]
 Drop_meta(s) == [s EXCEPT !.r_meta = "idle", !.c_meta_refused = "-"]
 Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
 Match_edition(s) == TRUE
@@ -67,6 +67,7 @@ Init == st \in {
          c_file_outcome |-> "-",
          c_file_digest |-> "-",
          c_file_builtin |-> "-",
+         c_file_extra |-> "-",
          r_meta |-> "idle",
          c_meta_refused |-> "-",
          w_add |-> "idle",
@@ -94,12 +95,12 @@ Answer_drive ==
     /\ \/ st' = Norm([st EXCEPT !.r_drive = "failed"])
        \/ \E a \in Answers_drive : st' = Norm([st EXCEPT !.r_drive = "ok", !.c_drive_refused = a.refused, !.c_drive_rows = a.rows, !.c_drive_withheld = a.withheld, !.c_drive_limited = a.limited])
 
-Answers_file == {a \in [outcome : {"opened", "waiting", "refused"}, digest : {"verified", "not_sent"}, builtin : {"false", "true"}] : ((a.outcome = "opened") \/ (a.digest = "not_sent")) /\ ((a.outcome = "opened") \/ (~(a.builtin = "true")))}
+Answers_file == {a \in [outcome : {"opened", "waiting", "refused"}, digest : {"verified", "not_sent"}, builtin : {"false", "true"}, extra : {"false", "true"}] : ((a.outcome = "opened") \/ (a.digest = "not_sent")) /\ ((a.outcome = "opened") \/ (~(a.builtin = "true"))) /\ ((a.outcome = "opened") \/ (~(a.extra = "true")))}
 
 Answer_file ==
     /\ st.r_file = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_file = "failed"])
-       \/ \E a \in Answers_file : st' = Norm([st EXCEPT !.r_file = "ok", !.c_file_outcome = a.outcome, !.c_file_digest = a.digest, !.c_file_builtin = a.builtin])
+       \/ \E a \in Answers_file : st' = Norm([st EXCEPT !.r_file = "ok", !.c_file_outcome = a.outcome, !.c_file_digest = a.digest, !.c_file_builtin = a.builtin, !.c_file_extra = a.extra])
 
 Answers_meta == {a \in [refused : {"false", "true"}] : TRUE}
 
@@ -334,6 +335,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_limited = "true")) => st.r_drive = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")
     /\ ((((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) /\ (st.c_file_builtin = "true")) => st.r_file = "ok")
+    /\ ((((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) /\ (st.c_file_extra = "true")) => st.r_file = "ok")
     /\ (((st.x_circle # "federation") /\ (st.w_add = "pending")) => st.w_add = "pending")
 Inv_L13_add_stop_only_while_pending ==
     ((st.x_circle # "federation") /\ (st.w_add = "pending")) => st.w_add = "pending"
