@@ -1,47 +1,32 @@
 # The "before" of acceptance task 3 (CIRISClient#385): a person finds their chat with a person and sends a message,
-# on the app as it is, on a real node, filmed. The task is the destination `chat_with_person`
-# (testing/gate/case_overlays/destinations/chat_with_person.yaml), planned from the cards by testing/gate/task_run.py.
+# on the app as it is, on a real node, filmed. The task is the journey `chat_with_person`
+# (testing/gate/case_overlays/destinations/chat_with_person.yaml), planned and driven by the engine
+# (CIRISHarness docs/reference.md, "Journeys").
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_before_chat -f platforms="linux android" \
 #        -f capture=clips -f server_version=v0.6.13 -f duration_minutes=25
 #
-# WHAT A LEG DOES. The engine's own first run takes the app to `new_id` (the workflow's `target`): that is the
-# owned, signed-in app the task `needs`, standing where it opens. Then the suite below seeds the other person, plans
-# the task from where the app stands, drives it, and reads the node. With `capture=clips` the leg leaves two clips:
-# both in `harness-clips-<leg>`: the engine's, of the first run (`app.mp4`), and the task's (`task/app.mp4`, with
-# its own `task/manifest.json`). The task's stills (`task/stills/`), cut list (`task/cuts.json`) and record
-# (`task/task_record.json`) are in `harness-capture-<leg>`.
+# WHAT A LEG DOES. The device's destination is a journey, so the leg first runs the first run that makes the app
+# owned (the journey's `owned_by:`, `new_id` on a device with no agent), unfilmed, with its own record
+# (`first_run-<leg>.json`). Then the journey: the host's `seed` part (testing/gate/task_seed.py, through
+# host_adapters) makes the other person; the engine plans from where the app opens (the host's `shell` part, nav_map),
+# films, drives, waits for the message on screen, and reads both nodes. Its record is `journey-<leg>.json`; its clip
+# (`app.mp4`) and cut list are in `harness-clips-<leg>` and `harness-capture-<leg>`.
 #
-# WHY A SUITE AND NOT THE LEG'S `target` (ciris-harness 0.9.0). A leg's `run` plans one card from a first-run app
-# in the context `{mode: ...}`; this task starts owned, crosses two cards and is read from a seeded room. The
-# request to the engine is in testing/gate/EXTRACTION.md, "Journeys"; when it lands this file becomes
-# `devices: {app: {destination: chat_with_person}}` with no suite.
-#
-# THE STILLS ARE THE TASK'S. `after:` counts the steps of `task_run plan chat_with_person`, not of the first run, and
-# the suite takes them. Dispatch this spec with `capture=clips` (or `none`): the engine takes no stills when it
-# films, and with `capture=stills` its first run would take these names at its own steps 2 and 5.
-# testing/test_task_run.py holds each number to the step it names.
+# THE STILLS NAME ACTS AND ANSWERS, not step numbers, so they land on the same moment in a plan of another length (the
+# refactor's arm B). The engine takes stills when the capture is `stills`; with `clips` it films and takes none.
 harness_run: 1
 run: ux_before_chat
 says: "task 3 as the app is today: from where the app opens, find the chat with a person and send a message"
 components: {server: pin, client: pin, agent: none}
 duration_minutes: 25
-# One second held after each step the person takes, when the run films (the engine's first run and the task alike).
-pace: {step_s: 1.0}
+# One second held after each step the person takes, and three on the screen the person lands on, when the run films.
+pace: {step_s: 1.0, end_s: 3.0}
 devices:
-  app: {destination: new_id}
+  app: {destination: chat_with_person}
 stills:
-  # 2: `node contacts answered`. People, as the app opens on it, with the person's row and its "Open chat".
-  - {name: people, device: app, after: 2, caption: "where the app opens: People, with the person's row"}
-  # 5: `node room answered`. The chat, open on the message already in it, before anything is typed.
-  - {name: chat_open, device: app, after: 5, caption: "the chat with that person, open"}
+  # CSD-005's `contacts` answered: People, as the app opens on it, with the person's row and its "Open chat".
+  - {name: people, device: app, after: CSD-005.contacts, caption: "where the app opens: People, with the person's row"}
+  # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
+  - {name: chat_open, device: app, after: CSD-091.room, caption: "the chat with that person, open"}
   - {name: sent, device: app, caption: "the message sent, in the chat"}
-suites:
-  task:
-    says: "the task chat_with_person: seeded, planned from the cards from where the app opens, driven, read from the node"
-    legs: all
-    # --capture is the leg's own (HARNESS_LEG), so the dispatch decides whether the task films.
-    cmd: "{python} -m testing.gate.task_run run chat_with_person --test-url {test_url} --node-url {node_url} --node-binary {node_binary} --peer-work {work}/two-node --spec testing/gate/harness_runs/ux_before_chat.yaml --capture-dir {capture_dir}/task --clips-dir {capture_dir}/clips/task --report {evidence}/task.harness.json"
-    report: "{evidence}/task.harness.json"
-    format: json
-    timeout_minutes: 15

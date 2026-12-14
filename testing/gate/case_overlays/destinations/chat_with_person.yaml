@@ -1,36 +1,33 @@
 # THE TASK "find a chat with a person, and send a message": acceptance task 3 of the UX refactor (CIRISClient#385,
-# docs/ux-refactor-brief.md "Task 3"). A DESTINATION, planned from the cards: where the app opens, what the person
-# presses to reach the screen, and each card on the way, in the cards' own acts.
+# docs/ux-refactor-brief.md "Task 3"). A JOURNEY, planned from the cards by the engine (ciris_harness.journey): where
+# the app opens, what the person presses to reach the screen, and each card on the way, in the cards' own acts.
 #
-#     python3 -m testing.gate.task_run plan chat_with_person
-#     python3 -m testing.gate.task_run run chat_with_person --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
-#         --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node"
+#     ciris-harness plan chat_with_person --mode node            # the plan and its counts, from where the app opens
+#     ciris-harness run chat_with_person --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
+#         --leg-values values.json                               # {node_binary, work}: where the seeded peer runs
 #
 # An overlay, as `../README.md` says: members CSD/5 has no word for yet, kept outside the gate. `check_csd5.py` never
-# reads this file. `testing/gate/task_run.py` plans it with the engine's own search over each card
-# (`ciris_harness.card_plan`), and drives it with the engine's driver.
+# reads this file.
 #
-# WHAT IS THE ENGINE'S GRAMMAR AND WHAT IS NOT (ciris-harness 0.9.0). `cards:`, `node:` and a destination's `says:`,
-# `from:`, `ends:` and `holds:` are `first_run.yaml`'s, and `card_plan.load_overlay` loads this file. The engine
-# cannot PLAN it: a `run` starts on a first-run app, plans one card (or a wizard and its chain) in the context
-# `{mode: ...}`, and reads `holds:` from fixed routes. Four members here are this repository's until the engine
-# takes them (the request is in testing/gate/EXTRACTION.md, "Journeys"):
+# THE ENGINE'S MEMBERS (CIRISHarness docs/reference.md, "Journeys"). `cards:`, `node:` and a destination's `says:`,
+# `ends:` and `holds:` are first_run.yaml's. A journey adds:
 #
-#   needs:   what the app must be before the first step. `owned`: its node has an owner, the app is signed in as
-#            that owner and stands where it opens (nav_map.opening). The leg's own first run to `new_id` makes it.
-#   seed:    what the node holds before the first step, made over its own routes (testing/gate/task_seed.py).
-#   path:    the journey, in order. `reach: <Screen>` is the presses the shell needs from where the app stands
-#            (nav_map.hops_from: the circle, the tab, the row), each a step the person takes. `card:` is that
-#            card walked from its start to each of its `to:` marks in turn: `through: <act>` (the person takes
-#            that act) or `until: <guard>` (the card's own grammar).
-#   then:    what happens after the person's last step, over the API, with what the node must hold after it.
-#   ends_showing: what the screen draws where the person's task ends, waited for so a clip ends on it.
+#   needs:     what the app must be before the first step. `owned`: its node has an owner, the app is signed in as
+#              that owner and stands where it opens (the host's `shell.opening`, nav_map.opening).
+#   owned_by:  the destination a leg runs first to make it so, per build; recorded apart, not filmed.
+#   seed:      what the node holds before the first step, made by the host's `seed` part (testing/gate/task_seed.py).
+#   path:      the journey, in order. `reach: <Screen>` is the presses the shell needs from where the app stands (the
+#              host's `shell.hops`, nav_map.hops_from), each a step the person takes, counted as navigation.
+#              `card:` is that card walked from its start to each of its `to:` marks in turn: `through: <act>` or
+#              `until: <guard>` (the card's own grammar).
+#   ends_on:   what the screen draws where the person's task ends, waited for so a clip ends on it.
+#   then:      what happens after the person's last step, over the API, and what the node must hold after it.
 #
-# and `holds:` takes two things the engine's does not: `{name}` in a route or a value (a seed's value, or a text
-# the run typed), and `host: peer` (the seeded peer's node).
+# `holds:` takes `{name}` in a route or a value (a seed's value, or a text the run typed), `name[k=v]` in a pick, and
+# `host: peer` (any host the seed made).
 
-journey: chat_with_person
 needs: owned
+owned_by: {node: new_id, agent: new_id_with_agent}
 seed:
   # The other person: a second node with its own owner, each a contact of the other, their two-person chat
   # founded and accepted, one message from them in it. On 0.6 every room is a community, a two-person chat too
@@ -94,7 +91,7 @@ destinations:
             answers: {room: [{ops: true}]}
     # Where the person's task ends on screen: their message, drawn in the chat with the words they typed. The run
     # waits for it after the last step, so the clip ends on it.
-    ends_showing: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
+    ends_on: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
     holds:
       # CIRISServer v0.6.13 src/communities.rs `list_messages`: {community_id, messages: [{attestation_id, body,
       # mine, author_person, status, ...}], total}. `messages[mine]` is the first message this owner wrote in the

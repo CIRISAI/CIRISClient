@@ -91,9 +91,52 @@ def display_name(device: str, drv, name: str) -> bool:
     return drv.set_display_name(name)
 
 
+class _Shell:
+    """How a person moves about the shell, for a journey (ciris_harness.journey): where a signed-in app opens, and
+    the presses that reach a screen from a place, both read from the client's own source by nav_map; and where the
+    app stands, from its /state."""
+
+    @staticmethod
+    def opening(has_agent: bool) -> dict:
+        from testing.gate import nav_map  # noqa: PLC0415
+        return nav_map.opening(has_agent)
+
+    @staticmethod
+    def hops(place: dict, screen: str, has_agent: bool, window: str):
+        from testing.gate import nav_map  # noqa: PLC0415
+        return nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
+
+    @staticmethod
+    def place(device: str, drv) -> dict:
+        state = drv.state() or {}
+        return {"screen": str(state.get("screen") or ""), "circle": str(state.get("circle") or ""),
+                "tab": str(state.get("tab") or "")}
+
+
+class _Seed:
+    """What a journey starts from (testing/gate/task_seed.py): a peer who is a contact, a room the person founded.
+    `run` is the leg's values: its node, the node binary a peer runs, and the work directory the peer's home goes
+    under."""
+
+    @staticmethod
+    def check(seeds: list) -> list:
+        from testing.gate import task_seed  # noqa: PLC0415
+        return task_seed.check(seeds)
+
+    @staticmethod
+    def make(seeds: list, run: dict):
+        from pathlib import Path  # noqa: PLC0415
+        from testing.gate import task_seed  # noqa: PLC0415
+        binary = run.get("node_binary") or os.environ.get("CIRIS_NODE_BINARY") or ""
+        work = Path(run.get("work") or os.environ.get("RUNNER_TEMP") or "/tmp") / "two-node"
+        return task_seed.run(seeds, node_url=run.get("node_url") or "http://127.0.0.1:4243",
+                             node_binary=Path(binary) if binary else None, peer_work=work,
+                             username=run.get("username") or "qaadmin", password=run.get("password") or "QaAdmin!2345")
+
+
 def register_host() -> ports.Host:
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
-                          still=still, record=record, display_name=display_name)
+                          still=still, record=record, display_name=display_name, shell=_Shell(), seed=_Seed())
 
 
 def pins() -> dict:
