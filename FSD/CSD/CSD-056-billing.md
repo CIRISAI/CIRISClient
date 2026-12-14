@@ -92,6 +92,23 @@ token the hand-off also returns is deliberately ignored. A hand-off without an
 `id_token` is the named `mobile.billing_refresh_node_too_old` state
 (ciris-server < 0.5.177), not a generic error.
 
+**One stale token is answered once, and never with a new session
+(CIRISClient#476).** On Android the silent renewal (`TokenManager`) used to
+take the session's path for every billing ask: each one signed in to Google,
+exchanged the token for a new session (`POST /v1/auth/native/google`) over the
+owner's, and wrote `.env`. A phone's launch did that twice in five seconds for
+one expired token, because the credits read's 401 and the agent's
+`.token_refresh_needed` each started their own. Now a renewal for billing
+writes the token through `EnvFileUpdater` with `.config_reload` tripped and
+does nothing else, on the silent path, at the native picker and on desktop
+alike; renewals run one at a time; and a billing ask that arrives within 30 s
+of a renewal whose token is still good is answered by that renewal, with no
+second sign-in and no second write. Only a renewal for the session (a 401 the
+node confirms) is exchanged for one. At launch the token `.env` holds is read,
+and one already past its hour is renewed before the agent spends it (CSD-080
+§3); where no silent path answers, nothing is raised until the agent is
+refused, as before. Tests: `TokenManagerHandshakeTest`, `LaunchWiringTest`.
+
 **Every row is `x_private:` and that is correct, not a shortcut.** There is no
 billing, payment, wallet or currency family in the registry — none among the
 158 prefixes at rc6 (CIRISClient#150). `bond_posted:{currency}` is a forfeitable Sybil-resistance stake, not a

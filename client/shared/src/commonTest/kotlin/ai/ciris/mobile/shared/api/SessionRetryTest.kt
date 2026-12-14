@@ -58,6 +58,42 @@ class SessionRetryTest {
         }
     }
 
+    // ── What is not a session is never sent as one (CIRISClient#476) ─────────────────────────────────────────
+
+    @Test
+    fun aHostsStandInForNoSessionYetIsNotSentAsABearer() = runTest {
+        // A phone's node logged `rejected bearer token (family=unrecognized)` one second into every launch:
+        // the Android host builds the client with "pending" (iOS and the browser with ""), and the launch's
+        // first reads sent it as `Bearer pending`.
+        val node = node { hit ->
+            if (hit.path == "/v1/system/health") FakeSessionNode.Reply(200, """{"data":{"status":"healthy","cognitive_state":"WORK"}}""") else null
+        }
+        for (standIn in listOf(CIRISApiClient.NO_SESSION_YET, "", "  ")) {
+            val client = CIRISApiClient(node.url, standIn, node.engine)
+            assertEquals("WORK", client.getSystemStatus().cognitive_state)
+            assertEquals(null, client.getAccessToken(), "\"$standIn\" is no session")
+        }
+        assertEquals(listOf<String?>(null, null, null), node.hits("/v1/system/health").map { it.hit.bearer })
+
+        // A session is still a session, whatever its shape.
+        val signedIn = CIRISApiClient(node.url, "sess:stored", node.engine)
+        signedIn.getSystemStatus()
+        assertEquals("sess:stored", node.hits("/v1/system/health").last().hit.bearer)
+    }
+
+    @Test
+    fun aClientWithNoSessionSendsNoBearerAtAll() = runTest {
+        // Ten routes wrote the header as "Bearer $accessToken": signed out, that is the bearer "null".
+        val node = node()
+        val client = CIRISApiClient(node.url, null, node.engine)
+
+        runCatching { client.getWAStatus() }
+        runCatching { client.getSystemHealth() }
+
+        assertEquals(listOf<String?>(null), node.hits("/v1/wa/status").map { it.hit.bearer })
+        assertTrue(node.answered.none { it.hit.bearer == "null" }, "sent: ${node.answered.map { it.hit.path to it.hit.bearer }}")
+    }
+
     @Test
     fun aReadSentWhileTheSessionIsBeingRenewedWaitsAndSucceeds() = runTest {
         val node = node()

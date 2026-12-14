@@ -70,7 +70,8 @@ suspend fun adoptBillingIdToken(
     tokenManager: TokenManager,
 ): Result<Boolean> =
     envFileUpdater.updateEnvWithToken(idToken).onSuccess {
-        tokenManager.handleNewToken(idToken, provider.ifBlank { "google" })
+        // Billing's token, written above: held, never exchanged for a session (TokenManager.acceptBillingToken).
+        tokenManager.acceptBillingToken(idToken, provider.ifBlank { "google" })
     }
 
 /**
