@@ -466,6 +466,11 @@ reads:
       invite_refused: {type: bool}
       # the transcript names at least one message
       any:            {type: bool}
+      # The transcript names a row that is not a plain message, or a message that carries a line of its own: a
+      # system note, a file's row, a call's opening row, a duty badge, an unopened body, a moderation note, an
+      # attachment, a withheld row. The model does not say which (as CSD-005's `flagged`). A transcript of plain
+      # messages has none, and draws none of them.
+      extras:         {type: bool, facet: data}
       # a row's `viewer_ops` lists supersede, withdraw and recant (author-only, live-only; 0.6 sends it)
       ops:            {type: bool}
       # the transcript says `accepts_attachments: true` (0.5.243; a 0.6 transcript has no such member)
@@ -485,6 +490,7 @@ reads:
       # No transcript is read until the pair is open (UserChatViewModel.openPair).
       - "room.phase = open or (not room.any and not room.ops and not room.attach)"
       - "room.any or not room.ops"
+      - "room.any or not room.extras"
       # 0.5.218 sends `invited` with a refused invitation never; a 0.6 opener's answer has no `state`, so it is open.
       - "not room.invite_refused or (room.v62 and room.phase = open)"
       # src/communities.rs: a 0.6 pair answer is open (no state, or a seated roster) or `accepted` (joining);
@@ -528,10 +534,10 @@ instances:
       populated: "open_room and room.any"
     was: {loading: chat_loading, error: chat_refusal, refused: chat_refusal, waiting: chat_pair_waiting, empty: chat_empty, populated: chat_transcript}
   - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_${message.attestationId}"}
-  - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: populated, was: "chat_note_${message.attestationId}"}
-  - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: populated, was: "note_chat_file_added.${row.entry.attestationId}"}
+  - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "chat_note_${message.attestationId}"}
+  - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: "populated and room.extras", was: "note_chat_file_added.${row.entry.attestationId}"}
   # A `chat:call:v1` row: no words, drawn as the line "{who} started a call" (mobile.call_notice).
-  - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: populated, was: "note_chat_call.${message.attestationId}"}
+  - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "note_chat_call.${message.attestationId}"}
   # 0.6: the opener's invitation did not leave. The node's reason, by id, above the room's block.
   - id: invite_not_sent
     primitive: StateBlock
@@ -540,9 +546,9 @@ instances:
     states:
       refused: "room = ok and room.invite_refused"
     was: {refused: state_chat_invite_not_sent}
-  - {id: duty_badge, primitive: Chip, of: room, per: message, present: populated, was: "chat_msg_duty_badge_${message.attestationId}"}
-  - {id: unopened, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_msg_unopened_${message.attestationId}"}
-  - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: populated, was: "chat_moderation_note_${message.attestationId}"}
+  - {id: duty_badge, primitive: Chip, of: room, per: message, present: "populated and room.extras", was: "chat_msg_duty_badge_${message.attestationId}"}
+  - {id: unopened, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_msg_unopened_${message.attestationId}"}
+  - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
   - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
@@ -569,6 +575,11 @@ acts:
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
+  # The screen opens the room by itself when it is composed (`LaunchedEffect(communityId, contactKeyId)`,
+  # `viewModel.enter` / `enterRoom`). It is not a control and no tag is drawn for it; the model writes it as a press,
+  # offered once, while the room has not been asked (as CSD-093's `probe`). A run does not press it: the journeys'
+  # overlays list it under `auto:`.
+  - {id: load, present: "room = idle", effect: [{ask: room}]}
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
   # The open room reads itself again every 5 s while it is on screen (Eric, 2026-12-06). It is not a
   # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
@@ -637,13 +648,13 @@ acts:
         on_fail: [{set: {revise_note: true}}, {ask: room}]
   - {id: revise_note_dismiss, present: revise_note, effect: [{set: {revise_note: false}}]}
   # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; 0.6: pending (CIRISServer).
-  - {id: reveal, per: message, present: populated, effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
+  - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
   - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
   - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
-  - {id: file_added_open, per: file, present: populated, effect: [{set: {files_open: true}}], was: "btn_chat_file_added_open.${row.entry.attestationId}"}
-  - {id: attachment_open, per: message, present: populated, effect: [{set: {files_open: true}}], was: "btn_chat_attachment_${message.attestationId}"}
+  - {id: file_added_open, per: file, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_file_added_open.${row.entry.attestationId}"}
+  - {id: attachment_open, per: message, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_attachment_${message.attestationId}"}
 ```
 
 **Draft, not gated: Replace.** This fence is not a `csd:` block, so `check_csd5.py`
@@ -892,6 +903,11 @@ formal model (pinned in `packaging/model/`) and held to it by
 ```
 
 ```yaml csd:code_gaps
+- id: counter-past-half-ceiling
+  card: 'the model draws the byte counter under every draft that is not blank: a text is blank or filled in the model (CSD5.md section 6), so it cannot say "past half the ceiling"'
+  code: 'the counter is drawn only when the draft is past half the ceiling (8,192 of 16,384 bytes), which is what csd:shows says of it; a short message draws none'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'if \(draftBytes > MAX_MESSAGE_BYTES / 2\)'
 - id: pair-open-unconfirmed
   card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
   code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'

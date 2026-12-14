@@ -1,0 +1,35 @@
+# The "before" of acceptance task 4 (CIRISClient#385): a person adds someone to a group, on the app as it is, on a
+# real node, filmed. The task is the destination `group_member_invited`
+# (testing/gate/case_overlays/destinations/group_member_invited.yaml), planned from the cards by
+# testing/gate/task_run.py.
+#
+#     gh workflow run harness-five-platform.yml -f spec=ux_before_group -f platforms="linux android" \
+#        -f capture=clips -f server_version=v0.6.13 -f duration_minutes=25
+#
+# What a leg does, why the task is a suite and not the leg's `target`, and why the stills are the task's and the
+# spec is dispatched with `capture=clips`, are said once, in ux_before_chat.yaml. `after:` counts the steps of
+# `task_run plan group_member_invited`; testing/test_task_run.py holds each number to the step it names.
+harness_run: 1
+run: ux_before_group
+says: "task 4 as the app is today: from where the app opens, find a group and invite a contact to it"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 25
+pace: {step_s: 1.0}
+devices:
+  app: {destination: new_id}
+stills:
+  # 4: `node rooms answered`. Community members, after the two presses that reach it, with the group's section.
+  - {name: members, device: app, after: 4, caption: "the group's members, two presses from where the app opens"}
+  # 6: `node contacts answered`. "Invite someone" pressed: the contacts to pick from.
+  - {name: picker, device: app, after: 6, caption: "Invite someone: the contacts to pick from"}
+  # 8: `press add_submit_invite`. The sheet that says what inviting does, before it is confirmed.
+  - {name: confirm, device: app, after: 8, caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, caption: "the invitation sent"}
+suites:
+  task:
+    says: "the task group_member_invited: seeded, planned from the cards from where the app opens, driven, read from both nodes"
+    legs: all
+    cmd: "{python} -m testing.gate.task_run run group_member_invited --test-url {test_url} --node-url {node_url} --node-binary {node_binary} --peer-work {work}/two-node --spec testing/gate/harness_runs/ux_before_group.yaml --capture-dir {capture_dir}/task --report {evidence}/task.harness.json"
+    report: "{evidence}/task.harness.json"
+    format: json
+    timeout_minutes: 15

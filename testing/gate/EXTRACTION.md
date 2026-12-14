@@ -494,3 +494,34 @@ kill), the long jump 0.6.7 -> 0.6.7, and CIRISServer-067 `harness/native` scenar
 in the report of the change that added this section). Not run anywhere: the mesh job on a GitHub runner, an install
 from PyPI or a candidate's assets, a roll from a 0.5.x release (the 0.5.255 binary here starts a node on `--help`,
 so it was not used), a fixture download, and any `platform: api` dial step on a node.
+
+## 12. Journeys: a task across cards, and what the engine lacks for it
+
+The UX refactor is judged on four tasks (CIRISClient#385). Two of them, find a chat with a person and add someone
+to a group, are DESTINATIONS here (`case_overlays/destinations/chat_with_person.yaml`,
+`group_member_invited.yaml`) that ciris-harness 0.9.0 can load and cannot plan. `testing/gate/task_run.py` plans
+and drives them from the engine's own parts (`card_plan.CardGraph`, `search`, `steps_of`; `card_drive.DeviceDriver`;
+`capture`, `stills`, `run_record`), and a run spec runs it as a leg suite after the leg's first run
+(`harness_runs/ux_before_chat.yaml`, `ux_before_group.yaml`). It is host code and no copy of the engine
+(`test_harness_layering.py` still passes: it is not an engine module and defines none of the engine's names).
+
+It exists because of what the engine does not do. Each row is a request to CIRISHarness, with the file, the
+behaviour and the test that would show it; when one lands, the matching part of `task_run.py` is deleted.
+
+| # | file | what 0.9.0 does | what a journey needs | test that would show it |
+|---|---|---|---|---|
+| J1 | `card_plan.py` (`plan`, `_plan_from`, `Destination`) | plans ONE card, or a wizard and the chain its `hands_off:` names | a destination's `path:`: legs in order, each a card walked from its start to its `to:` marks (`through: <act>`, `until: <guard>`, an answer a mark names keeping the rest of the node's default answer) | two fixture cards, a path over both: the plan has each card's steps in order, is the same twice, and a `through:` naming no act is a PlanError naming the mark |
+| J2 | `harness_ports.py` (Navigator), `card_plan.py` | a `navigate` step is ONE step the host performs, only in a dial | `reach: <Screen>` in a path: the host says where a signed-in app opens (`opening(has_agent)`) and which tags reach a screen from a place (`hops(place, screen, has_agent, window)`); each tag is one `press` step, counted, paced and filmed, and the last is checked by the app's own screen name | a fake navigator giving two tags: two `you press` steps, `capture.held_after` true of each, a wrong arrival a DriveFailure naming the screen |
+| J3 | `platform_leg.py` (`run_mode`), `first_run.py` (`cmd_run`), `resolve.py` (`pace_checks`) | a leg's `run` starts on a first-run app and passes `--mode`; `plan` then refuses any card that has no `mode` context (`CSD-005: no start with mode = node`), and resolve counts a paced run's holds the same way | `needs: owned` on a journey: the leg first reaches the consumer's first-run destination (not part of the task's clip), calls a host `seed` part with the journey's `seed:` (it returns values and owner sessions), plans from where the app stands (`Screen.state()`), then films; `--mode` is given only to a card that declares `mode`; a start that is not where the app opens is refused by name | a fake leg: the record has the prelude and the seed as rows, the clip's first cut is the task's first step, and a journey over a card with `context: [window]` plans |
+| J4 | `harness_config.py` (`destinations`) | one file | a directory, or a list: one journey per file, a destination's name unique across them | two files: `plan` finds a destination of each; the same name in both is refused naming both files |
+| J5 | `card_drive.py` (`check_holds`, `pick`) | fixed routes on the node or the agent; `name[k]` | `{name}` in `read`, `pick` and `is` (a seed's value, a text the run typed); `name[k=v]`; `host:` any host the seed made (the peer); `then:` (a call over the API, then holds) recorded apart from the task's own holds | a fake `get`: a route with `{room_id}`, a pick by `[body={draft}]`, a hold on `host: peer` |
+| J6 | `card_plan.py` (`CardGraph.tags_of`) | a pick gets only the old tags an option owns, and `_option_owns` refuses a keyed one | a Choice claimed by a keyed `was:` family that no option owns (`row_community_add_contact_$key`, the gate's `was_family`) gives the family to the pick | a Choice with `was: "row_$key"`: the pick step's tags include it |
+| J7 | `card_plan.py` (`allowed_edges`) | never sends a write with one of its `sends:` texts blank | not when the act's own `enabled:` holds with it blank (CSD-103 `invite`: `add_key != blank or picked = contact`); or the overlay's `blank_ok` | that card shape: the pick alone reaches the confirm |
+| J8 | `card_drive.py` (`settle`) | strict asks the app for every instance the model draws; lenient asks for none | `not_drawn: {instance: <gap id>}` (optionally `under: <sheet>`) in the overlay: an instance a declared `csd:code_gaps` entry says the code does not draw is not asked for, the record says which and why, and a gap the card no longer declares fails the plan | a card with a gap and one without: the first passes strict with the instance absent and names the gap; the second is a PlanError |
+| J9 | `run_spec.py`, `stills.py` | a still is `after: <step number>` | `after: <act id>` (or `<card>.<act>`): arm A's and arm B's plans differ in length, and a numbered still lands on different moments | two plans of different lengths, one spec: both stills are taken after the same act |
+| J10 | `platform_leg.py` (`_values`), `ab.py` | a suite is not told the leg's `capture`; `ab compare` reads steps and seconds of the first run only | `{capture}` and `{capture_dir}` as slots; the comparison reading a task's `counts` (steps, the person's, navigation) and seconds | a suite command naming `{capture}`; a comparison over two task records |
+
+What `task_run.py` does NOT do that the engine's `run` does: arm the case proxy (every answer is the real
+node's), cycles, display names, the host's `facts` part, and `replay`. Its record (`task_record.json`) carries the
+engine's provenance (the cards' and the overlay's digests, the engine's version) and is not an engine run record:
+`first_run replay` does not read it, and `ab compare` does not compare it.

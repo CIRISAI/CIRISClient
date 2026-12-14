@@ -149,6 +149,13 @@ object CommunityTags {
     /** The populated state: the column of per-room sections, present only when there is at least one. */
     const val ROSTER_LIST = "community_roster_list"
     const val ROSTER_REFRESH = "btn_community_roster_refresh"
+    /**
+     * The roster's one notice line: "Invitation sent." (CSD-103 `invited`, whose derived tag this is), and until
+     * they are modelled the lines for a withdrawal and a seat, which the same Text draws. It was
+     * `InviteTags.INBOX_NOTICE + "_roster"` (`invitation_notice_roster`): a `+` no tag scan could read, so no card
+     * claimed it and a run that drove the card looked for a tag the screen never drew.
+     */
+    const val ROSTER_NOTICE = "txt_community_roster_invited"
     fun rosterSection(id: String) = "community_roster_section_${slug(id)}"
     fun member(id: String, key: String) = "row_community_member_${slug(id)}_$key"
     fun memberLate(id: String, key: String) = "txt_community_roster_member_late.${slug(id)}_$key"
@@ -1010,7 +1017,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
                 CommunitiesViewModel.NOTICE_SEAT_AWAITING -> "invites_notice_seat_awaiting"
                 else -> "invites_notice_invited"
             })
-            Text(text, style = type.body, color = t.ok, modifier = Modifier.testable(InviteTags.INBOX_NOTICE + "_roster", text))
+            Text(text, style = type.body, color = t.ok, modifier = Modifier.testable(CommunityTags.ROSTER_NOTICE, text))
         }
         if (pending.values.any { CommunitiesViewModel.heldHere(it) }) Text(s("community_roster_pending_note"), style = type.body, color = t.brand)
 

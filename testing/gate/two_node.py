@@ -1339,6 +1339,10 @@ class TwoNodeFixture:
                              bootstrap_peers=[transport_of(self.node_url)])
         self.node: Optional[PeerNode] = None
         self.values: Optional[FixtureValues] = None
+        #: The two nodes as the seeding saw them (URL and owner session), for a caller that seeds more over the
+        #: same routes (task_seed.py names the peer, founds a room). In memory only: a session is never written.
+        self.local: Optional[Party] = None
+        self.peer: Optional[Party] = None
 
     def up(self) -> Dict[str, str]:
         self.spec.binary = resolve_binary(self.spec.binary)
@@ -1357,6 +1361,7 @@ class TwoNodeFixture:
              f"home {self.spec.home}, dialling {self.spec.bootstrap_peers}")
         self.node.start()
         remote = self.node.claim()
+        self.local, self.peer = local, remote
         try:
             self.values = seed(local, remote, message=self.message, **self.waits)
         except NeverSeated:

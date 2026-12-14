@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 6,
- "distinct_states": 9220,
+ "distinct_states": 12292,
  "context": [
   "window"
  ],
@@ -71,6 +71,10 @@
     "any": {
      "type": "bool"
     },
+    "extras": {
+     "type": "bool",
+     "facet": "data"
+    },
     "ops": {
      "type": "bool"
     },
@@ -94,6 +98,7 @@
     "not room.refused or (room.phase = open and not room.invite_refused and not room.any and not room.ops and not room.attach)",
     "room.phase = open or (not room.any and not room.ops and not room.attach)",
     "room.any or not room.ops",
+    "room.any or not room.extras",
     "not room.invite_refused or (room.v62 and room.phase = open)",
     "not room.v62 or (room.phase in [open, joining] and not room.attach)"
    ],
@@ -288,7 +293,7 @@
     "read": "room"
    },
    "per": "message",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "note_chat_system.<message>"
    }
@@ -300,7 +305,7 @@
     "read": "room"
    },
    "per": "file",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "note_chat_file_added.<file>"
    }
@@ -312,7 +317,7 @@
     "read": "room"
    },
    "per": "message",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "note_chat_call_note.<message>"
    }
@@ -340,7 +345,7 @@
     "read": "room"
    },
    "per": "message",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "chip_chat_duty_badge.<message>"
    }
@@ -352,7 +357,7 @@
     "read": "room"
    },
    "per": "message",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_unopened.<message>"
    }
@@ -364,7 +369,7 @@
     "read": "room"
    },
    "per": "message",
-   "present": "populated",
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_moderation_note.<message>"
    }

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 9220 distinct states with this model; TLC
+   The Python explorer reaches 12292 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_room(s) == [s EXCEPT !.r_room = "pending", !.c_room_refused = "-", !.c_room_phase = "-", !.c_room_invite_refused = "-", !.c_room_any = "-", !.c_room_ops = "-", !.c_room_attach = "-", !.c_room_v62 = "-", !.c_room_gone = "-"]
+Ask_room(s) == [s EXCEPT !.r_room = "pending", !.c_room_refused = "-", !.c_room_phase = "-", !.c_room_invite_refused = "-", !.c_room_any = "-", !.c_room_extras = "-", !.c_room_ops = "-", !.c_room_attach = "-", !.c_room_v62 = "-", !.c_room_gone = "-"]
 Set_attached_false(s) == [s EXCEPT !.l_attached = "false"]
 Set_attached_true(s) == [s EXCEPT !.l_attached = "true"]
 Set_files_open_false(s) == [s EXCEPT !.l_files_open = "false"]
@@ -51,6 +51,7 @@ Init == st \in {
          c_room_phase |-> "-",
          c_room_invite_refused |-> "-",
          c_room_any |-> "-",
+         c_room_extras |-> "-",
          c_room_ops |-> "-",
          c_room_attach |-> "-",
          c_room_v62 |-> "-",
@@ -58,12 +59,12 @@ Init == st \in {
          sheet |-> "none"] :
         window0 \in {"compact", "wide"}}
 
-Answers_room == {a \in [refused : {"false", "true"}, phase : {"open", "invited", "joining", "awaiting"}, invite_refused : {"false", "true"}, any : {"false", "true"}, ops : {"false", "true"}, attach : {"false", "true"}, v62 : {"false", "true"}, gone : {"here", "left", "removed"}] : ((a.gone = "here") \/ (a.refused = "true")) /\ ((~(a.refused = "true")) \/ (((((a.phase = "open") /\ (~(a.invite_refused = "true"))) /\ (~(a.any = "true"))) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.phase = "open") \/ (((~(a.any = "true")) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.any = "true") \/ (~(a.ops = "true"))) /\ ((~(a.invite_refused = "true")) \/ ((a.v62 = "true") /\ (a.phase = "open"))) /\ ((~(a.v62 = "true")) \/ ((a.phase \in {"open", "joining"}) /\ (~(a.attach = "true"))))}
+Answers_room == {a \in [refused : {"false", "true"}, phase : {"open", "invited", "joining", "awaiting"}, invite_refused : {"false", "true"}, any : {"false", "true"}, extras : {"false", "true"}, ops : {"false", "true"}, attach : {"false", "true"}, v62 : {"false", "true"}, gone : {"here", "left", "removed"}] : ((a.gone = "here") \/ (a.refused = "true")) /\ ((~(a.refused = "true")) \/ (((((a.phase = "open") /\ (~(a.invite_refused = "true"))) /\ (~(a.any = "true"))) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.phase = "open") \/ (((~(a.any = "true")) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.any = "true") \/ (~(a.ops = "true"))) /\ ((a.any = "true") \/ (~(a.extras = "true"))) /\ ((~(a.invite_refused = "true")) \/ ((a.v62 = "true") /\ (a.phase = "open"))) /\ ((~(a.v62 = "true")) \/ ((a.phase \in {"open", "joining"}) /\ (~(a.attach = "true"))))}
 
 Answer_room ==
     /\ st.r_room = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_room = "failed"])
-       \/ \E a \in Answers_room : st' = Norm([st EXCEPT !.r_room = "ok", !.c_room_refused = a.refused, !.c_room_phase = a.phase, !.c_room_invite_refused = a.invite_refused, !.c_room_any = a.any, !.c_room_ops = a.ops, !.c_room_attach = a.attach, !.c_room_v62 = a.v62, !.c_room_gone = a.gone])
+       \/ \E a \in Answers_room : st' = Norm([st EXCEPT !.r_room = "ok", !.c_room_refused = a.refused, !.c_room_phase = a.phase, !.c_room_invite_refused = a.invite_refused, !.c_room_any = a.any, !.c_room_extras = a.extras, !.c_room_ops = a.ops, !.c_room_attach = a.attach, !.c_room_v62 = a.v62, !.c_room_gone = a.gone])
 
 Edit_body ==
     /\ st.sheet = "none"
@@ -96,6 +97,12 @@ Press_files_close ==
     /\ (st.l_files_open = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_files_open_false(st)}}
+
+Press_load ==
+    /\ st.sheet = "none"
+    /\ (st.r_room = "idle")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_room(st)}}
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -147,7 +154,7 @@ Press_revise_note_dismiss ==
 
 Press_reveal ==
     /\ st.sheet = "none"
-    /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true"))
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_revealing_true(st)}}
 
@@ -177,13 +184,13 @@ Press_attachment_remove ==
 
 Press_file_added_open ==
     /\ st.sheet = "none"
-    /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true"))
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_files_open_true(st)}}
 
 Press_attachment_open ==
     /\ st.sheet = "none"
-    /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true"))
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_files_open_true(st)}}
 
@@ -194,6 +201,7 @@ Next ==
     \/ Press_call
     \/ Press_files
     \/ Press_files_close
+    \/ Press_load
     \/ Press_refresh
     \/ Press_room_poll
     \/ Press_send
@@ -257,10 +265,10 @@ Inv_L3_invite_not_sent_honest_zero ==
     /\ (((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) => st.r_room = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
 ================================================================

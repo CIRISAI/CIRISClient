@@ -1,0 +1,109 @@
+# THE TASK "find a chat with a person, and send a message": acceptance task 3 of the UX refactor (CIRISClient#385,
+# docs/ux-refactor-brief.md "Task 3"). A DESTINATION, planned from the cards: where the app opens, what the person
+# presses to reach the screen, and each card on the way, in the cards' own acts.
+#
+#     python3 -m testing.gate.task_run plan chat_with_person
+#     python3 -m testing.gate.task_run run chat_with_person --test-url http://127.0.0.1:9091 --node-url http://127.0.0.1:4243 \
+#         --node-binary node/ciris-server --peer-work "$RUNNER_TEMP/two-node"
+#
+# An overlay, as `../README.md` says: members CSD/5 has no word for yet, kept outside the gate. `check_csd5.py` never
+# reads this file. `testing/gate/task_run.py` plans it with the engine's own search over each card
+# (`ciris_harness.card_plan`), and drives it with the engine's driver.
+#
+# WHAT IS THE ENGINE'S GRAMMAR AND WHAT IS NOT (ciris-harness 0.9.0). `cards:`, `node:` and a destination's `says:`,
+# `from:`, `ends:` and `holds:` are `first_run.yaml`'s, and `card_plan.load_overlay` loads this file. The engine
+# cannot PLAN it: a `run` starts on a first-run app, plans one card (or a wizard and its chain) in the context
+# `{mode: ...}`, and reads `holds:` from fixed routes. Four members here are this repository's until the engine
+# takes them (the request is in testing/gate/EXTRACTION.md, "Journeys"):
+#
+#   needs:   what the app must be before the first step. `owned`: its node has an owner, the app is signed in as
+#            that owner and stands where it opens (nav_map.opening). The leg's own first run to `new_id` makes it.
+#   seed:    what the node holds before the first step, made over its own routes (testing/gate/task_seed.py).
+#   path:    the journey, in order. `reach: <Screen>` is the presses the shell needs from where the app stands
+#            (nav_map.hops_from: the circle, the tab, the row), each a step the person takes. `card:` is that
+#            card walked from its start to each of its `to:` marks in turn: `through: <act>` (the person takes
+#            that act) or `until: <guard>` (the card's own grammar).
+#   then:    what happens after the person's last step, over the API, with what the node must hold after it.
+#
+# and `holds:` takes two things the engine's does not: `{name}` in a route or a value (a seed's value, or a text
+# the run typed), and `host: peer` (the seeded peer's node).
+
+journey: chat_with_person
+needs: owned
+seed:
+  # The other person: a second node with its own owner, each a contact of the other, their two-person chat
+  # founded and accepted, one message from them in it. On 0.6 every room is a community, a two-person chat too
+  # (CIRISServer src/communities.rs `start_chat`).
+  - peer_contact: {name: "Sam Rivera", message: "Are we still on for Saturday?"}
+
+# What the person types. The cards hold a text as blank or filled; the words are the run's.
+texts:
+  draft: "Yes. See you at ten."
+
+cards:
+  CSD-005:
+    # "The screen asks by itself when it opens" (the card's `load`); "the list reads itself again every 10 s ...
+    # It is not a control" (`list_poll`).
+    auto: [load]
+    poll: [list_poll]
+  CSD-091:
+    # The screen opens the room when it is composed (`load`); the open room reads itself again every 5 s
+    # (`room_poll`). Neither is a control.
+    auto: [load]
+    poll: [room_poll]
+    # What the card's model draws on this path and the code does not, by the `csd:code_gaps` entry that declares it.
+    # The run does not ask the app for it and its record says so. The model draws the byte counter under every
+    # draft; the code draws it past half the ceiling, and this message is twenty characters.
+    not_drawn: {length_counter: counter-past-half-ceiling}
+
+# What a 0.6 node answers when the run says nothing else, read on ciris-server 0.6.13 with the seed above
+# (GET /v1/contacts, GET /v1/self/invites, GET /v1/chat/{id}/messages).
+node:
+  CSD-005:
+    # One contact (`kind: user`), held under the person; a 0.6 row has no `trust`, no reach, no stale line.
+    contacts: {refused: false, rows: true, keys_missing: false, held: false, flagged: false, trust_sent: false}
+    # The chat was accepted by the seed, so no invitation waits.
+    invites: {waiting: false}
+    # Not the node's: the device's. It decides nothing on this path (the add card is closed over a list with rows).
+    scanner: {camera: false}
+  CSD-091:
+    # An open pair room with messages; a 0.6 transcript has no `accepts_attachments`; the seeded transcript is plain
+    # messages. `ops` is the viewer's own messages': false before the person has sent one.
+    room: {refused: false, phase: open, invite_refused: false, any: true, extras: false, ops: false, attach: false,
+           v62: true, gone: here}
+
+destinations:
+  chat_with_person:
+    says: "the person found their chat with a person they already talk to, typed a message and sent it, and the
+           node lists that message in that chat"
+    # The first card the journey walks, in the contexts it runs in (the engine's member; `path:` is what is planned).
+    from: {CSD-005: [{window: wide}, {window: compact}]}
+    # Over the LAST card (CSD-091): the room is open and lists messages, nothing is held unsent, the box is empty.
+    ends: "populated and draft = blank and not unsent and send_result = none"
+    path:
+      - reach: Contacts                      # People: where a chat with a person opens from today (CIRISClient#382)
+      - card: CSD-005
+        to:
+          - through: chat                    # the row's "Open chat" (per contact); it leaves for the chat
+      - card: CSD-091
+        to:
+          - until: "populated and draft != blank"          # the chat is open on its messages, the words typed
+          - through: send
+          - until: "populated and draft = blank"           # the room read again after the send, with the message in it
+            answers: {room: [{ops: true}]}
+    holds:
+      # CIRISServer v0.6.13 src/communities.rs `list_messages`: {community_id, messages: [{attestation_id, body,
+      # mine, author_person, status, ...}], total}. `messages[mine]` is the first message this owner wrote in the
+      # room; the seeded room holds none before the run.
+      - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[mine].body", is: "{draft}",
+         says: "the node lists the message in the chat with that person, with the words typed"}
+      - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[mine].status", is: live,
+         says: "the message is live (not withdrawn, not held)"}
+    then:
+      # Not the person's task: whether the words reached the other person's node. Read on the peer, as its owner.
+      - says: "the other person's node lists the message too"
+        holds:
+          - {read: "GET /v1/chat/{room_id}/messages", host: peer, auth: owner, pick: "messages[body={draft}].status",
+             is: live, says: "the peer's node lists the message with the same words"}
+    unreadable:
+      - "that the other person SAW the message: a node lists rows, and keeps no read receipt"

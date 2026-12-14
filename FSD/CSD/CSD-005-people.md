@@ -228,8 +228,12 @@ answered write drawn as one of four lines. A person whose code named several nod
 `GET /v1/federation/peers`) is another screen, now in `PeerPicker.kt`, modelled in CSD-055;
 this file no longer draws it (§6, open question 3). The
 screen asks the contacts, the invitations and the peers when it opens, so `idle`
-lasts only until then; CSD/5 has no read a screen starts by itself, and the model
-starts the reads from Refresh.
+lasts only until then; CSD/5 has no read a screen starts by itself, so the model
+writes that first read as the act `load`, offered once while nothing has been asked
+and drawn by no control (as CSD-093 writes `probe`). Refresh asks the same reads
+again. A run that walks this card (`testing/gate/case_overlays/destinations/chat_with_person.yaml`)
+lists `load` as the app's own act, so the person is never planned to press Refresh
+to see their list.
 
 **The list reads itself again (Eric, 2026-12-06: it is "supposed to refresh itself").**
 While the list is on screen and has been answered, every 10 s the contacts
@@ -467,6 +471,10 @@ instances:
 acts:
   - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: code_open, effect: [{leave: true}], was: btn_contact_code_open}
+  # The screen asks by itself when it opens (`LaunchedEffect(Unit) { viewModel.load() }`). It is not a control and no
+  # tag is drawn for it; the model writes it as a press, offered once, while nothing has been asked (as CSD-093's
+  # `probe`). A run does not press it: the journeys' overlays list it under `auto:`.
+  - {id: load, present: "contacts = idle", effect: [{ask: contacts}, {ask: invites}, {ask: scanner}]}
   - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: scanner}]}
   # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
   # drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list.
