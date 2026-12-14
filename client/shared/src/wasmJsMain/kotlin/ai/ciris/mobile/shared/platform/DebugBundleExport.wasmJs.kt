@@ -13,4 +13,6 @@ actual fun saveFileCopy(fileName: String, mediaType: String, bytes: ByteArray): 
 
 actual fun canShareFiles(): Boolean = false
 actual fun shareFile(fileName: String, mediaType: String, bytes: ByteArray): Boolean = false
+actual fun canRevealFiles(): Boolean = false
+actual fun revealFile(path: String): Boolean = false
 actual fun zipTextEntry(zip: ByteArray, name: String): String? = null

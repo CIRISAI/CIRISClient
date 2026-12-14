@@ -17072,7 +17072,7 @@ class CIRISApiClient internal constructor(
 
     /**
      * `GET {nodeUrl}/v1/node/telemetry/logs` — a 0.6 node's OWN logs (rev 21; operator-gated, so the
-     * owner's session). Asked only of a node reporting `edition` 2 ([logsRouteFor]); an earlier node
+     * owner's session). Asked only of a node reporting `edition` 2 ([logsAsks]); an earlier node
      * serves its logs at `/v1/telemetry/logs`.
      */
     suspend fun getNodeOwnLogs(

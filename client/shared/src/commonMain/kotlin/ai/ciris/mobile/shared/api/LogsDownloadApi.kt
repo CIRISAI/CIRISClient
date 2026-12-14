@@ -40,18 +40,135 @@ fun isNodeGatewayRefusal(status: Int, body: String): Boolean =
 enum class LogsRoute { BRAIN, NODE_OWN }
 
 /**
- * Which route the Logs screen's source reads (CIRISClient#374). On a 0.6 node (`edition` 2, rev 21) the
- * node's own logs are at `/v1/node/telemetry/logs`, and `/v1/telemetry/logs` is the agent's, reached
- * through the node's proxy: asking it for the NODE's logs fails whenever the agent is down. On an
- * earlier node, or one whose edition is not read, `/v1/telemetry/logs` is the only route there is.
+ * Where a log line came from, in the person's words (CIRISClient#477): this DEVICE (the node's own
+ * log) or the AGENT on it. System Logs is one list; this is the label each line carries and the
+ * thing the filter narrows by. There is no source to choose before a list is shown.
  */
-fun logsRouteFor(
-    source: ai.ciris.mobile.shared.ui.screens.LogsSource,
+enum class LogOrigin { DEVICE, AGENT }
+
+/** One read the one stream makes: whose lines they are, and the route that serves them. */
+data class LogsAsk(val origin: LogOrigin, val route: LogsRoute)
+
+/**
+ * The reads behind System Logs (CIRISClient#374, #477). On a 0.6 node (`edition` 2, rev 21) the
+ * device's own lines are at `/v1/node/telemetry/logs`, which does not pass through the agent, and
+ * the agent's are at `/v1/telemetry/logs` through the node's proxy: both are asked when there is an
+ * agent, so a silent agent hides nothing of the device's. On an earlier node, or one whose edition
+ * is not read, `/v1/telemetry/logs` is the only route and its host is the agent where there is one.
+ */
+fun logsAsks(
+    hasAgent: Boolean,
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
-): LogsRoute =
-    if (source == ai.ciris.mobile.shared.ui.screens.LogsSource.NODE &&
-        edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
-    ) LogsRoute.NODE_OWN else LogsRoute.BRAIN
+): List<LogsAsk> =
+    if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
+        listOfNotNull(
+            LogsAsk(LogOrigin.DEVICE, LogsRoute.NODE_OWN),
+            LogsAsk(LogOrigin.AGENT, LogsRoute.BRAIN).takeIf { hasAgent },
+        )
+    } else {
+        listOf(LogsAsk(if (hasAgent) LogOrigin.AGENT else LogOrigin.DEVICE, LogsRoute.BRAIN))
+    }
+
+private val LOG_LEVEL_RANK = mapOf("TRACE" to 0, "DEBUG" to 1, "INFO" to 2, "WARN" to 3, "WARNING" to 3, "ERROR" to 4, "CRITICAL" to 5)
+
+/** How severe a level is; WARN and WARNING are one. A level neither host names reads as INFO. */
+fun logLevelRank(level: String): Int = LOG_LEVEL_RANK[level.trim().uppercase()] ?: 2
+
+/**
+ * The level spellings to ask [route] for, to get every line at or above [min]. Both hosts match a
+ * level EXACTLY (CIRISServer `telemetry_logs.rs` `eq_ignore_ascii_case`; CIRISAgent
+ * `telemetry_logs_reader.py` `entry.level != level.upper()`), so "INFO and above" is one request
+ * per level. The node writes TRACE, DEBUG, INFO, WARN, ERROR; the agent DEBUG, INFO, WARNING,
+ * ERROR, CRITICAL; before edition 2 the one route may be either host, so it is asked for both
+ * spellings of a warning. Null asks for everything in one request.
+ */
+fun wireLevelsAtOrAbove(
+    min: String?,
+    route: LogsRoute,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+): List<String?> {
+    if (min == null) return listOf(null)
+    val spoken = when {
+        route == LogsRoute.NODE_OWN -> listOf("TRACE", "DEBUG", "INFO", "WARN", "ERROR")
+        edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 ->
+            listOf("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+        else -> listOf("TRACE", "DEBUG", "INFO", "WARNING", "WARN", "ERROR", "CRITICAL")
+    }
+    return spoken.filter { logLevelRank(it) >= logLevelRank(min) }
+}
+
+/**
+ * A log timestamp as microseconds since the epoch, or null when it is not a time. The node writes
+ * RFC 3339 with microseconds and `Z`; the agent an ISO time with an offset, or with none.
+ */
+fun logTimeMicros(timestamp: String): Long? {
+    val t = timestamp.trim().replace(' ', 'T')
+    if (t.isEmpty()) return null
+    val instant = runCatching { kotlinx.datetime.Instant.parse(t) }.getOrNull()
+        ?: runCatching { kotlinx.datetime.Instant.parse(t + "Z") }.getOrNull()
+        ?: return null
+    return instant.epochSeconds * 1_000_000L + instant.nanosecondsOfSecond / 1_000L
+}
+
+/** Oldest first, whichever way the host sent them (the node answers newest first, the agent oldest first). */
+private fun oldestFirst(lines: List<SystemLogApiData>): List<SystemLogApiData> {
+    val first = lines.firstOrNull()?.let { logTimeMicros(it.timestamp) } ?: return lines
+    val last = logTimeMicros(lines.last().timestamp) ?: return lines
+    return if (first > last) lines.asReversed() else lines
+}
+
+/** One line of the one stream: the line and where it came from. */
+data class OriginLine(val origin: LogOrigin, val line: SystemLogApiData)
+
+/**
+ * **The one stream** (CIRISClient#477): every origin's page in one list, ordered by time, oldest
+ * first, each line keeping its origin, cut to the newest [limit]. A line whose timestamp is not a
+ * time sorts as the oldest. The sort is stable, so lines of one origin in one microsecond keep the
+ * order their host wrote them in.
+ */
+fun mergeLogLines(pages: Map<LogOrigin, List<SystemLogApiData>>, limit: Int): List<OriginLine> =
+    pages.flatMap { (origin, lines) -> lines.map { OriginLine(origin, it) } }
+        .sortedBy { logTimeMicros(it.line.timestamp) ?: Long.MIN_VALUE }
+        .takeLast(limit.coerceAtLeast(0))
+
+/**
+ * Reads one origin's page at or above a level, asking as little as the answers allow.
+ *
+ * With no level, one request. With one, the first request asks for everything: when the answer is
+ * not a full page, or holds nothing below the level, it IS the page and that was the only request
+ * (the usual case once the node's own filter is `info`, CIRISAgent 3.0.10). When lines below the
+ * level crowd a full page (a node writing `PKT_TX` at DEBUG once a millisecond), the origin is
+ * remembered as crowded and asked once per level at or above the one wanted
+ * ([wireLevelsAtOrAbove]) from then on, until [forget].
+ */
+class LogsPageReader(private val reads: LogsReadApi) {
+    private val crowded = mutableSetOf<LogsAsk>()
+
+    /** Ask for everything first again: a manual refresh, a changed filter, the screen opening. */
+    fun forget() = crowded.clear()
+
+    suspend fun page(
+        ask: LogsAsk,
+        edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
+        min: String?,
+        service: String?,
+        limit: Int,
+    ): List<SystemLogApiData> {
+        suspend fun get(level: String?): List<SystemLogApiData> = oldestFirst(
+            if (ask.route == LogsRoute.NODE_OWN) reads.nodeLogs(level, service, limit).logs
+            else reads.brainLogs(level, service, limit).logs,
+        )
+        if (min == null) return get(null)
+        val floor = logLevelRank(min)
+        if (ask !in crowded) {
+            val all = get(null)
+            val kept = all.filter { logLevelRank(it.level) >= floor }
+            if (kept.size == all.size || all.size < limit) return kept
+            crowded += ask
+        }
+        return wireLevelsAtOrAbove(min, ask.route, edition).flatMap { get(it) }
+    }
+}
 
 /** `GET /v1/node/telemetry/logs`'s body: `{data: {logs: [{timestamp, level, service, message}], total, has_more}}`. */
 fun parseNodeLogs(raw: String): SystemLogsData {

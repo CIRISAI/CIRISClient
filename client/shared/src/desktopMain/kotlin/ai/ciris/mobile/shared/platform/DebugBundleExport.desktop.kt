@@ -43,6 +43,21 @@ private fun freeName(dir: File, fileName: String): File {
 actual fun canShareFiles(): Boolean = false
 actual fun shareFile(fileName: String, mediaType: String, bytes: ByteArray): Boolean = false
 
+/**
+ * Desktop's hand-off after a download (CIRISClient#477): the saved path is
+ * shown, and the folder holding it opens in the system's file manager. False on
+ * a headless JVM and where the desktop has no "open" action.
+ */
+actual fun canRevealFiles(): Boolean = runCatching {
+    java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)
+}.getOrDefault(false)
+
+actual fun revealFile(path: String): Boolean = runCatching {
+    val dir = File(path).absoluteFile.parentFile?.takeIf { it.isDirectory } ?: return false
+    java.awt.Desktop.getDesktop().open(dir)
+    true
+}.getOrDefault(false)
+
 actual fun zipTextEntry(zip: ByteArray, name: String): String? = runCatching {
     java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
         generateSequence { z.nextEntry }.firstOrNull { it.name == name }?.let { z.readBytes().decodeToString() }

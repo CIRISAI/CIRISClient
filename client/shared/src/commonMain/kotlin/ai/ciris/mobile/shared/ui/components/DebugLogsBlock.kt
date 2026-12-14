@@ -232,7 +232,7 @@ private fun fullLogsLine(got: ai.ciris.mobile.shared.api.LogsDownload?): String 
     null -> ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_tails_only")
     is ai.ciris.mobile.shared.api.LogsDownload.Got ->
         ai.ciris.mobile.shared.platform.saveFileCopy(got.fileName, "application/zip", got.bytes)
-            ?.let { ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_saved", mapOf("path" to it)) }
+            ?.let { ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_saved_to", mapOf("path" to it)) }
             ?: ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_not_written")
     ai.ciris.mobile.shared.api.LogsDownload.AgentTooOld ->
         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.debug_logs_full_too_old")
