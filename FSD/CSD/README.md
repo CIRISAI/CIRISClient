@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **34 cards, 206 gaps** today.
+ahead of, or behind, its code: **35 cards, 207 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -38,7 +38,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | — | — | — | — | none yet |
 | [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 385,356 | 31 | 17 | **7** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | — | — | — | — | `testing/flows/csd-006-receipt.yaml` |
-| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 743,613 | 18 | 4 | **4** | `testing/flows/drafts/csd-007-files.yaml` |
+| [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 514,813 | 18 | 4 | **3** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
 | [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 150,528 | 13 | 0 | **6** | none yet |
 | [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the agent's own state, under This node) | `building` | — | — | — | — | — | none yet |
@@ -56,7 +56,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | — | — | — | — | — | none yet |
 | [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | — | — | — | — | — | none yet |
 | [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | — | — | — | — | — | none yet |
-| [CSD-029](CSD-029-logs.md) | Logs (what happened, from the node or from the brain) | `building` | — | — | — | — | — | none yet |
+| [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
 | [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | — | — | — | — | — | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-032-network-identity.yaml` |

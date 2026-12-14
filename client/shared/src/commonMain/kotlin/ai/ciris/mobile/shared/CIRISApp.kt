@@ -1669,7 +1669,9 @@ fun CIRISApp(
         AuditViewModel(apiClient)
     }
     val logsViewModel: LogsViewModel = viewModel {
-        LogsViewModel(apiClient, edition = { capsNow.value.edition })
+        // Whether there is an agent is the probed ClientMode, read when asked:
+        // it decides whose lines the one stream has and what Download writes.
+        LogsViewModel(apiClient, edition = { capsNow.value.edition }, hasAgent = { isAgentMode() })
     }
     val transportViewModel: ai.ciris.mobile.shared.viewmodels.TransportViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TransportViewModel(apiClient)
@@ -4516,7 +4518,7 @@ fun CIRISApp(
                         logsViewModel.downloadLogs()
                     },
                     onShare = if (logsViewModel.canShare) ({ logsViewModel.shareLogs() }) else null,
-                    onSourceSelected = { logsViewModel.setSource(it) },
+                    onShowInFolder = if (logsViewModel.canReveal) ({ logsViewModel.showInFolder() }) else null,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Logs] User triggered refresh")
                         logsViewModel.refresh()
@@ -4534,9 +4536,6 @@ fun CIRISApp(
                         logsViewModel.toggleAutoScroll()
                     },
                     onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    // Reflect the existing backend mode: in node mode the "Agent"
-                    // log source is disabled/grayed in the source dropdown.
-                    isNodeMode = !isAgentMode()
                 )
             }
 

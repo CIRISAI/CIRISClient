@@ -309,8 +309,12 @@ class RuntimeGroupReviewTest {
 
     @Test
     fun logs_warn_asks_both_spellings() {
-        assertEquals(listOf("WARNING", "WARN"), wireLevels("WARN"))
-        assertEquals(listOf<String?>("ERROR"), wireLevels("ERROR"))
-        assertEquals(listOf<String?>(null), wireLevels(null))
+        // A level is a minimum now (CIRISClient#477), and both hosts still match one exactly: a
+        // route that may be either host is asked for both spellings of a warning, and what is above it.
+        val either = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
+        val brain = ai.ciris.mobile.shared.api.LogsRoute.BRAIN
+        assertEquals(listOf<String?>("WARNING", "WARN", "ERROR", "CRITICAL"), ai.ciris.mobile.shared.api.wireLevelsAtOrAbove("WARN", brain, either))
+        assertEquals(listOf<String?>("ERROR", "CRITICAL"), ai.ciris.mobile.shared.api.wireLevelsAtOrAbove("ERROR", brain, either))
+        assertEquals(listOf<String?>(null), ai.ciris.mobile.shared.api.wireLevelsAtOrAbove(null, brain, either))
     }
 }
