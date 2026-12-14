@@ -91,6 +91,22 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- The logs FileProvider (CIRISClient#249, #477): what lets System Logs
+             hand a downloaded file to the share sheet. The shared library asks
+             for the authority `<package>.logs` (`canShareFiles()`,
+             DebugBundleExport.android.kt) and writes the copy under the cache
+             directory's `logs/`; without this provider Share is not offered.
+             CIRISAgent's Android app has declared the same since 2.17.0. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.logs"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/logs_file_paths" />
+        </provider>
+
     </application>
 
 </manifest>

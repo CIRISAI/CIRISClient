@@ -187,6 +187,10 @@ actual fun shareFile(fileName: String, mediaType: String, bytes: ByteArray): Boo
     }.getOrElse { shareFailed("${it::class.simpleName}: ${it.message}"); false }
 }
 
+/** A phone has no folder to open: the saved file is in Downloads, and Share is the next act. */
+actual fun canRevealFiles(): Boolean = false
+actual fun revealFile(path: String): Boolean = false
+
 actual fun zipTextEntry(zip: ByteArray, name: String): String? = jvmZipTextEntry(zip, name)
 
 internal fun jvmZipTextEntry(zip: ByteArray, name: String): String? = runCatching {

@@ -368,7 +368,12 @@ fun CIRISApp(
     platformLog(TAG, "[INIT] CIRISApp composable invoked - googleSignInCallback=${if (googleSignInCallback != null) "PRESENT (${googleSignInCallback.hashCode()})" else "NULL"}")
 
     val coroutineScope = rememberCoroutineScope()
-    val apiClient = remember { CIRISApiClient(apiBaseUrl, accessToken) }
+    // THE CLIENT LIVES WHERE THE VIEW MODELS THAT HOLD IT LIVE (CIRISClient#476). It was a `remember`, which
+    // an Activity recreated for a configuration change (dark mode at dusk, a font size, a language) builds
+    // again, while every `viewModel { X(apiClient) }` below is kept by the Activity's store with the client it
+    // was built on. The new composition then renewed the stored session on ITS client (the node revokes the one
+    // it renews), and every kept view model went on polling with the revoked one until the process ended.
+    val apiClient = viewModel { ApiClientHolder(CIRISApiClient(apiBaseUrl, accessToken)) }.client
 
     // WHICH BACKEND IS SERVING, read from the home's `.env` (CIRISClient#43).
     //
@@ -914,6 +919,35 @@ fun CIRISApp(
                     }
                 }
             }
+
+            // A silent refresh FOR BILLING writes the token where the agent reads it and trips
+            // `.config_reload`: nothing else (CIRISClient#476). It used to take the session's path above, so
+            // every billing ask (the agent's `.token_refresh_needed`, a 401 on the credits read) minted a new
+            // session over the owner's with `POST /v1/auth/native/google`, without the check a sign-in gets
+            // (providerSessionNotLinked), and a phone's launch did it twice in five seconds. The billing
+            // credential is not the session (CSD-056, CIRISClient#171).
+            tokenManager.setOnBillingTokenRefreshed { idToken, provider ->
+                coroutineScope.launch {
+                    envFileUpdater.updateEnvWithToken(idToken)
+                        .onSuccess { platformLog(TAG, "[INFO][billing] fresh $provider ID token written to .env; .config_reload tripped; the session is untouched") }
+                        .onFailure { e -> platformLog(TAG, "[ERROR][billing] could not write the fresh $provider ID token to .env: ${e.message}") }
+                }
+            }
+
+            // THE BILLING TOKEN IS RENEWED AT LAUNCH WHEN IT IS ALREADY PAST ITS HOUR (CIRISClient#476), from
+            // the token `.env` holds, as soon as the silent path exists and before the backend is asked
+            // anything. It used to wait for the agent to be refused with it: thirteen seconds into WORK on the
+            // phone, then up to ten more for the signal file to be seen. Quiet: where no silent path answers
+            // (a password owner, Apple) nothing is raised here, and the agent's refusal decides as before.
+            // The home is named a moment into the start on Android: `.env` is asked for until it reads, for ten
+            // seconds, in this effect and on nobody's path.
+            var rawEnv: String? = null
+            for (attempt in 0 until 20) {
+                rawEnv = runCatching { envFileUpdater.readRawEnv() }.getOrNull()
+                if (rawEnv != null) break
+                delay(500)
+            }
+            tokenManager.refreshBillingTokenIfStale(ai.ciris.mobile.shared.platform.TokenHandshake.billingTokenIn(rawEnv))
         }
     }
 
@@ -1085,19 +1119,21 @@ fun CIRISApp(
                 val outcome: BillingCredentialRefreshOutcome = try {
                     if (googleSignInCallback != null) {
                         platformLog(TAG, "[INFO][billing] native $billingProvider sign-in for a fresh billing token")
-                        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+                        val picked = kotlinx.coroutines.suspendCancellableCoroutine<NativeSignInResult> { continuation ->
                             googleSignInCallback.onGoogleSignInRequested(forceAccountChooser = false) { result ->
-                                val mapped = when (result) {
-                                    is NativeSignInResult.Success -> {
-                                        // onTokenRefreshed exchanges it and writes .env, as on the silent path.
-                                        tokenManager.handleNewToken(result.idToken, result.provider)
-                                        BillingCredentialRefreshOutcome.Refreshed
-                                    }
-                                    NativeSignInResult.Cancelled -> BillingCredentialRefreshOutcome.Cancelled
-                                    is NativeSignInResult.Error -> BillingCredentialRefreshOutcome.Failed(result.message)
-                                }
-                                continuation.resumeWith(Result.success(mapped))
+                                continuation.resumeWith(Result.success(result))
                             }
+                        }
+                        when (picked) {
+                            // Written to .env with .config_reload tripped, as on the silent path and on desktop.
+                            // Not exchanged for a session: this door renews credits and leaves the session alone.
+                            is NativeSignInResult.Success ->
+                                ai.ciris.mobile.shared.auth.adoptBillingIdToken(picked.idToken, picked.provider, envFileUpdater, tokenManager).fold(
+                                    onSuccess = { BillingCredentialRefreshOutcome.Refreshed },
+                                    onFailure = { e -> BillingCredentialRefreshOutcome.WriteFailed(e.message ?: e::class.simpleName ?: "unknown") },
+                                )
+                            NativeSignInResult.Cancelled -> BillingCredentialRefreshOutcome.Cancelled
+                            is NativeSignInResult.Error -> BillingCredentialRefreshOutcome.Failed(picked.message)
                         }
                     } else {
                         val nonce = newAppNonce()
@@ -1633,7 +1669,9 @@ fun CIRISApp(
         AuditViewModel(apiClient)
     }
     val logsViewModel: LogsViewModel = viewModel {
-        LogsViewModel(apiClient, edition = { capsNow.value.edition })
+        // Whether there is an agent is the probed ClientMode, read when asked:
+        // it decides whose lines the one stream has and what Download writes.
+        LogsViewModel(apiClient, edition = { capsNow.value.edition }, hasAgent = { isAgentMode() })
     }
     val transportViewModel: ai.ciris.mobile.shared.viewmodels.TransportViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TransportViewModel(apiClient)
@@ -2223,7 +2261,28 @@ fun CIRISApp(
                                     // (backend may have restarted, invalidating old tokens)
                                     PlatformLogger.i(TAG, " Stored token not expired, verifying with backend...")
                                     startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_verifying_token"))
-                                    apiClient.setAccessToken(storedToken)
+                                    // Renew it while it is live, so a phone used daily never
+                                    // meets a sign-in (auth/SessionRenewal).
+                                    //
+                                    // RENEWED BEFORE IT IS PUBLISHED (CIRISClient#455). The node
+                                    // revokes the session it renews, and everything keyed on
+                                    // currentAccessToken (the approval watch among them) starts
+                                    // reading the moment it is set: published first, the stored
+                                    // session was read with and revoked in the same second, and
+                                    // the watch's first read answered 401 on every launch. Inside
+                                    // the client's gate, so a read already out waits for the swap.
+                                    //
+                                    // AND BEFORE THE CLIENT HOLDS IT (CIRISClient#476). The stored
+                                    // session used to go onto the client first, for the check below,
+                                    // and every read not keyed on currentAccessToken carried it into
+                                    // the renewal that revoked it. Now the session the node is about
+                                    // to revoke is sent on one request only, the renewal itself.
+                                    val renewed = if (signInLock.state.value.changeable) {
+                                        apiClient.sessionGate.settling {
+                                            sessionRenewal.renewIfDue(storedToken)?.also { adoptSession(it) }
+                                        }
+                                    } else null
+                                    if (renewed == null) apiClient.setAccessToken(storedToken)
 
                                     // Test API call to verify token is actually accepted
                                     try {
@@ -2231,21 +2290,6 @@ fun CIRISApp(
                                         PlatformLogger.i(TAG, " Token verified OK - backend status: ${status.status}")
                                         startupViewModel.setStatus("Token verified OK")
                                         // Token verified OK - use it.
-                                        // Renew it while it is live, so a phone used daily
-                                        // never meets a sign-in (auth/SessionRenewal).
-                                        //
-                                        // RENEWED BEFORE IT IS PUBLISHED (CIRISClient#455). The node
-                                        // revokes the session it renews, and everything keyed on
-                                        // currentAccessToken (the approval watch among them) starts
-                                        // reading the moment it is set: published first, the stored
-                                        // session was read with and revoked in the same second, and
-                                        // the watch's first read answered 401 on every launch. Inside
-                                        // the client's gate, so a read already out waits for the swap.
-                                        val renewed = if (signInLock.state.value.changeable) {
-                                            apiClient.sessionGate.settling {
-                                                sessionRenewal.renewIfDue(storedToken)?.also { adoptSession(it) }
-                                            }
-                                        } else null
                                         if (renewed != null) {
                                             platformLog(TAG, "[INFO][auth] session renewed at launch")
                                         } else {
@@ -2279,9 +2323,13 @@ fun CIRISApp(
                                         } else {
                                             PlatformLogger.w(TAG, " Backend check failed (non-auth): ${e.message}")
                                             startupViewModel.setStatus("Backend error: ${e.message?.take(30)}")
-                                            // Non-401 error - use stored token anyway
-                                            onTokenUpdated?.invoke(storedToken)
-                                            currentAccessToken = storedToken
+                                            // Non-401 error - use stored token anyway (unless it was
+                                            // renewed above: the renewed one is already held everywhere,
+                                            // and the stored one is revoked).
+                                            if (renewed == null) {
+                                                onTokenUpdated?.invoke(storedToken)
+                                                currentAccessToken = storedToken
+                                            }
                                             apiClient.logTokenState()
                                         }
                                     }
@@ -2379,18 +2427,10 @@ fun CIRISApp(
                                 billingViewModel.loadBalance()
                                 adaptersViewModel.fetchAdapters()
                                 interactViewModel.startPolling() // Start polling now that token is set
-
-                                // Run CIRISVerify attestation at boot (not first run)
-                                launch(kotlinx.coroutines.Dispatchers.Default) {
-                                    try {
-                                        PlatformLogger.i(TAG, " Running boot-time attestation check...")
-                                        val verifyResult = apiClient.getVerifyStatus()
-                                        PlatformLogger.i(TAG, " Boot attestation: loaded=${verifyResult.loaded}, maxLevel=${verifyResult.maxLevel}, " +
-                                            "dns_us=${verifyResult.dnsUsOk}, dns_eu=${verifyResult.dnsEuOk}, https=${verifyResult.httpsUsOk}")
-                                    } catch (e: Exception) {
-                                        PlatformLogger.w(TAG, " Boot attestation failed: ${e.message}")
-                                    }
-                                }
+                                // NO TRUST READ FROM THE LAUNCH (CIRISClient#476). A second read of
+                                // /v1/system/verify-status ran here "at boot" and only logged its answer. The
+                                // trust chip has one reader (TrustChipPoll, started by startPolling above,
+                                // CSD-010 §3), and the launch waits on nothing about attestation.
 
                                 // A session the node refused, with no silent path, is a
                                 // sign-in: Login, or on a phone the sheet over the app.
@@ -2657,8 +2697,11 @@ fun CIRISApp(
                                                     kotlinx.coroutines.delay(1500)
                                                     PlatformLogger.i(TAG, " Python reload wait complete")
 
-                                                    // Handle new token with TokenManager for periodic refresh
-                                                    tokenManager.handleNewToken(result.idToken, result.provider)
+                                                    // Handle new token with TokenManager for periodic refresh.
+                                                    // exchange = false: this path has just exchanged it and
+                                                    // written .env; the default asked the node for a second
+                                                    // session and wrote .config_reload a second time.
+                                                    tokenManager.handleNewToken(result.idToken, result.provider, exchange = false)
                                                     // A sign-in by hand: the session is new, and it
                                                     // counts as the sign-in a lock turn-off needs.
                                                     sessionRenewal.onFreshSession()
@@ -2968,8 +3011,10 @@ fun CIRISApp(
                                 // had never signed up for.
                                 platformLog(TAG, "[INFO] Local sign-in session token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
 
-                                // Set the token on the API client
+                                // Set the token on the API client, and tell the host, whose own client
+                                // (purchases, the device attestation) otherwise keeps the session before it.
                                 apiClient.setAccessToken(cirisToken)
+                                onTokenUpdated?.invoke(cirisToken)
                                 currentAccessToken = cirisToken
                                 apiClient.logTokenState()
 
@@ -4473,7 +4518,7 @@ fun CIRISApp(
                         logsViewModel.downloadLogs()
                     },
                     onShare = if (logsViewModel.canShare) ({ logsViewModel.shareLogs() }) else null,
-                    onSourceSelected = { logsViewModel.setSource(it) },
+                    onShowInFolder = if (logsViewModel.canReveal) ({ logsViewModel.showInFolder() }) else null,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Logs] User triggered refresh")
                         logsViewModel.refresh()
@@ -4491,9 +4536,6 @@ fun CIRISApp(
                         logsViewModel.toggleAutoScroll()
                     },
                     onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    // Reflect the existing backend mode: in node mode the "Agent"
-                    // log source is disabled/grayed in the source dropdown.
-                    isNodeMode = !isAgentMode()
                 )
             }
 
@@ -7034,6 +7076,9 @@ private fun CIRISTopBar(
  */
 private fun homeScreen(hasAgent: Boolean): Screen =
     if (hasAgent) Screen.Interact else Screen.Contacts
+
+/** Keeps the app's one API client in the store its view models are kept in, so a recreated screen gets the same one. */
+internal class ApiClientHolder(val client: CIRISApiClient) : androidx.lifecycle.ViewModel()
 
 /**
  * Navigation screens. `internal` (not private) only so ScreenToSurfaceTest can

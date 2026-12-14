@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the logs FileProvider may hand out: the copy of a downloaded log file
+     that System Logs' Share writes under <cache>/logs/ (shareFile,
+     DebugBundleExport.android.kt). Nothing else of the app's files. -->
+<paths>
+    <cache-path name="logs" path="logs/" />
+</paths>

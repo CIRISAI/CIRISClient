@@ -40,10 +40,21 @@ internal class TrustChipPoll(
                 levelPending = read.levelPending,
             )
 
-        /** How long until the next read. [failures] counts the failed reads in a row, this one included. */
-        fun nextDelayMs(status: TrustStatus, failures: Int): Long = when {
+        /**
+         * How many reads in a row may answer "pending" at [PENDING_MS] (one minute's worth) before the pace
+         * slows. A phone reported the level pending for a whole session (CIRISClient#476): at 5 s for good,
+         * that one chip spent twelve of the thirty background requests a minute the agent allows.
+         */
+        const val PENDING_FAST_READS = 12
+
+        /**
+         * How long until the next read. [failures] counts the failed reads in a row, this one included;
+         * [pendingReads] the reads in a row that answered with the level pending, this one included.
+         */
+        fun nextDelayMs(status: TrustStatus, failures: Int, pendingReads: Int = 0): Long = when {
             !status.isLoaded -> (RETRY_BASE_MS shl (failures - 1).coerceIn(0, 10)).coerceAtMost(SETTLED_MS)
-            status.levelPending -> PENDING_MS
+            status.levelPending ->
+                (PENDING_MS shl (pendingReads - PENDING_FAST_READS).coerceIn(0, 10)).coerceAtMost(SETTLED_MS)
             else -> SETTLED_MS
         }
     }
@@ -59,6 +70,7 @@ internal class TrustChipPoll(
     suspend fun run(initialDelayMs: Long = 0L) {
         if (initialDelayMs > 0) waitOrWoken(initialDelayMs)
         var failures = 0
+        var pendingReads = 0
         while (true) {
             // A wake that arrived before this read is answered by it.
             wake.tryReceive()
@@ -73,15 +85,60 @@ internal class TrustChipPoll(
             publish(status)
             if (status.isLoaded) {
                 failures = 0
-                if (status.levelPending) onPending(status)
+                if (status.levelPending) {
+                    pendingReads++
+                    onPending(status)
+                } else {
+                    pendingReads = 0
+                }
             } else {
                 failures++
                 log("the trust read did not answer (${answer?.error ?: "no answer"}); read $failures in a row, asking again")
             }
-            if (waitOrWoken(nextDelayMs(status, failures))) failures = 0
+            if (waitOrWoken(nextDelayMs(status, failures, pendingReads))) {
+                failures = 0
+                pendingReads = 0
+            }
         }
     }
 
     /** True when [readNow] ended the wait. */
     private suspend fun waitOrWoken(ms: Long): Boolean = withTimeoutOrNull(ms) { wake.receive() } != null
+}
+
+/**
+ * **When the device attestation is asked for** (CIRISClient#476).
+ *
+ * The level stays pending until the device attests (Play Integrity on Android). It used to be asked for once
+ * per process: an ask that failed, or whose answer never came back, was the last one, and the level stayed
+ * pending for the session. Now a read that answers "pending" asks at once the first time, and again while the
+ * level is still pending: [FIRST_RETRY_MS] after the ask before, doubling to [MAX_RETRY_MS] (each ask costs
+ * the host a provider call, so a level that never settles is asked about seven times in the first hour and
+ * hourly after). A level that settles starts it over. Nothing the person does waits on any of it.
+ */
+internal class DeviceAttestationAsk(private val clock: () -> Long) {
+    companion object {
+        const val FIRST_RETRY_MS = 60_000L
+        const val MAX_RETRY_MS = 3_600_000L
+
+        /** How long after ask number [asks] (1 is the first) the next one may go. */
+        fun retryAfterMs(asks: Int): Long = (FIRST_RETRY_MS shl (asks - 1).coerceIn(0, 10)).coerceAtMost(MAX_RETRY_MS)
+    }
+
+    private var asks = 0
+    private var lastAskMs = 0L
+
+    /** A read answered with the level pending. True when the device attestation is to be asked for now. */
+    fun dueOnPending(): Boolean {
+        val now = clock()
+        if (asks > 0 && now - lastAskMs < retryAfterMs(asks)) return false
+        asks++
+        lastAskMs = now
+        return true
+    }
+
+    /** A read answered with the level settled: the next pending level is asked about at once. */
+    fun settled() {
+        asks = 0
+    }
 }

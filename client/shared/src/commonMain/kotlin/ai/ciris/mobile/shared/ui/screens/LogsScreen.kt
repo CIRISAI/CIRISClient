@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.LogOrigin
 import ai.ciris.mobile.shared.localization.localizedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,16 +37,22 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import kotlinx.coroutines.launch
 
 /**
- * System logs viewer screen.
- * Based on CIRISGUI-Standalone/apps/agui/app/logs/page.tsx
+ * System Logs (CSD-029).
  *
- * Features:
- * - Real-time system logs viewing
- * - Filtering by log level and service
- * - Search functionality
- * - Auto-scroll to latest logs
- * - Expandable log entries for metadata
- * - Color-coded log levels
+ * The owner's ruling of 2026-12-14 (CIRISClient#477), after a person on an
+ * Android phone could not send logs for a call problem: "download always
+ * available, logs are one stream, that is what filter is for", and the word a
+ * person reads is "device", not "node".
+ *
+ * - **Download is always drawn**: it takes no source, mode or filter. It is
+ *   disabled only while a download is being prepared, and the line under the
+ *   bar says so (`mobile.logs_download_working`).
+ * - **One list.** This device's lines and the agent's are one stream ordered by
+ *   time; each line carries where it came from, and the filter narrows by
+ *   level, by where it came from, by service and by search. There is no source
+ *   to choose first.
+ * - **Share is the act after a download** wherever the app can share (Android,
+ *   iOS); desktop shows the folder.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,20 +63,16 @@ fun LogsScreen(
     onSearchChange: (String) -> Unit,
     onToggleAutoScroll: () -> Unit,
     onNavigateBack: () -> Unit,
+    /** Download the logs. Not optional: the action is drawn on every install, in every state. */
+    onDownload: () -> Unit,
     modifier: Modifier = Modifier,
-    // Existing backend mode (clientMode in CIRISApp). When the backend is a bare
-    // node (no cognitive brain) the "Agent" log source is unavailable and the
-    // dropdown item is disabled/grayed.
-    isNodeMode: Boolean = true,
-    /** The agent's log zip (CIRISClient#249): what the last download did. */
+    /** What the last download did. */
     downloadState: ai.ciris.mobile.shared.viewmodels.LogsDownloadState =
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Idle,
-    /** Download the agent-and-node log zip; null hides the action. Agent only: a bare node has no route. */
-    onDownload: (() -> Unit)? = null,
-    /** Share the downloaded zip; null where this app cannot share (no logs FileProvider). */
+    /** Share the downloaded file; null where this app has no share sheet (desktop, the web). */
     onShare: (() -> Unit)? = null,
-    /** Node or Agent was chosen: the view model reads that source's route. Null keeps a plain refresh. */
-    onSourceSelected: ((LogsSource) -> Unit)? = null,
+    /** Open the folder the file was saved to; null where there is none to open (phones, the web). */
+    onShowInFolder: (() -> Unit)? = null,
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var expandedLogId by remember { mutableStateOf<String?>(null) }
@@ -109,14 +112,15 @@ fun LogsScreen(
                     }
                 },
                 actions = {
-                    if (onDownload != null && !isNodeMode) {
-                        val working = downloadState == ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Working
-                        TextButton(
-                            onClick = { if (!working) onDownload() },
-                            enabled = !working,
-                            modifier = Modifier.testableClickable("btn_logs_download") { if (!working) onDownload() },
-                        ) { Text(localizedString("mobile.logs_download")) }
-                    }
+                    // ALWAYS drawn (CIRISClient#477). 0.6.11 hid it whenever the
+                    // source was Node, and a person could not send logs. It is
+                    // disabled only while a download is being prepared, and
+                    // `logs_download_result` below says that.
+                    TextButton(
+                        onClick = { if (logsDownloadEnabled(downloadState)) onDownload() },
+                        enabled = logsDownloadEnabled(downloadState),
+                        modifier = Modifier.testableClickable(LogsTags.DOWNLOAD) { if (logsDownloadEnabled(downloadState)) onDownload() },
+                    ) { Text(localizedString("mobile.logs_download")) }
                     // Filter toggle
                     TextButton(
                         onClick = { showFilters = !showFilters },
@@ -126,7 +130,6 @@ fun LogsScreen(
                     }
                     IconButton(
                         onClick = onRefresh,
-                        enabled = !logsState.isLoading,
                         modifier = Modifier.testableClickable("btn_logs_refresh") { onRefresh() }
                     ) {
                         Icon(
@@ -148,22 +151,30 @@ fun LogsScreen(
                 .padding(paddingValues)
         ) {
             LogsDownloadResult(downloadState)
-            if (onShare != null && downloadState is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Saved) {
-                TextButton(
-                    onClick = onShare,
-                    modifier = Modifier.padding(horizontal = 8.dp).testableClickable("btn_logs_share") { onShare() },
-                ) { Text(localizedString("mobile.logs_share")) }
-            }
-
-            // Log source selector (Node / Agent) at the top of the screen.
-            LogsSourceSelector(
-                isNodeMode = isNodeMode,
-                onSourceSelected = { chosen ->
-                    // The view model reads the chosen source's route: on a 0.6 node
-                    // the node's own logs have their own (CIRISClient#374).
-                    if (onSourceSelected != null) onSourceSelected(chosen) else onRefresh()
+            // The act after a download, for whatever file was written (the
+            // agent's zip or this device's own bundle): Share where the app
+            // has a share sheet, the folder on a desktop.
+            val after = logsAfterDownload(downloadState, canShare = onShare != null, canReveal = onShowInFolder != null)
+            if (after.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (LogsAfterDownload.SHARE in after && onShare != null) {
+                        Button(
+                            onClick = onShare,
+                            modifier = Modifier.testableClickable(LogsTags.SHARE) { onShare() },
+                        ) { Text(localizedString("mobile.logs_share")) }
+                    }
+                    if (LogsAfterDownload.SHOW_IN_FOLDER in after && onShowInFolder != null) {
+                        OutlinedButton(
+                            onClick = onShowInFolder,
+                            modifier = Modifier.testableClickable(LogsTags.SHOW_IN_FOLDER) { onShowInFolder() },
+                        ) { Text(localizedString("mobile.logs_show_in_folder")) }
+                    }
                 }
-            )
+            }
 
             // Filters section
             if (showFilters) {
@@ -171,10 +182,29 @@ fun LogsScreen(
                     filter = logsState.filter,
                     searchQuery = logsState.searchQuery,
                     services = logsState.availableServices,
+                    origins = logsState.origins,
                     autoScroll = logsState.autoScroll,
                     onFilterChange = onFilterChange,
                     onSearchChange = onSearchChange,
                     onToggleAutoScroll = onToggleAutoScroll
+                )
+            }
+
+            // An origin that was asked and did not answer, while another did:
+            // the lines that are shown are not all of them, and whose are
+            // missing is said (never an empty list offered as the answer).
+            logsState.unread.forEach { origin ->
+                val text = localizedString(
+                    if (origin == LogOrigin.AGENT) "mobile.logs_unread_agent" else "mobile.logs_unread_device"
+                )
+                Text(
+                    text = text,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testable(LogsTags.unread(origin), text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -202,7 +232,7 @@ fun LogsScreen(
             LogsStatsBar(
                 totalLogs = logsState.logs.size,
                 autoScroll = logsState.autoScroll,
-                refreshInterval = logsState.refreshIntervalSeconds
+                level = logsState.filter.level,
             )
 
             // Logs list with dark terminal-like background
@@ -257,8 +287,20 @@ fun LogsScreen(
                 }
             }
 
-            // Auto-refresh indicator
-            if (logsState.refreshIntervalSeconds > 0) {
+            // What the list is doing by itself: re-reading on a timer, or
+            // waiting for a call to end (it does not re-read during one).
+            if (logsState.pausedForCall) {
+                val paused = localizedString("mobile.logs_paused_call")
+                Text(
+                    text = paused,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp)
+                        .testable(LogsTags.PAUSED, paused),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (logsState.refreshIntervalSeconds > 0) {
                 Text(
                     text = localizedString("mobile.logs_auto_refresh", mapOf("seconds" to logsState.refreshIntervalSeconds.toString())),
                     modifier = Modifier
@@ -272,117 +314,21 @@ fun LogsScreen(
     }
 }
 
-/**
- * Source dropdown (Node / Agent) shown at the top of the Logs screen.
- *
- * Defaults to Node. The Agent item is disabled (and visually grayed by
- * Material3's `enabled = false`) whenever the backend is in node mode, since a
- * bare node has no cognitive brain to stream agent logs. Selecting Node queries
- * node logs via the existing getSystemLogs path.
- */
+/** The words for where a line came from: "Device" and "Agent". Never "Node" (CIRISClient#477). */
 @Composable
-private fun LogsSourceSelector(
-    isNodeMode: Boolean,
-    onSourceSelected: (LogsSource) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var selectedSource by remember { mutableStateOf(LogsSource.NODE) }
-    var expanded by remember { mutableStateOf(false) }
-
-    // If the backend reports node mode, never leave Agent selected.
-    LaunchedEffect(isNodeMode) {
-        if (isNodeMode && selectedSource == LogsSource.AGENT) {
-            selectedSource = LogsSource.NODE
-        }
+private fun originLabel(origin: LogOrigin): String = localizedString(
+    when (origin) {
+        LogOrigin.DEVICE -> "mobile.source_device"
+        LogOrigin.AGENT -> "mobile.source_agent"
     }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = localizedString("mobile.logs_source_label"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Box {
-            FilterChip(
-                selected = true,
-                onClick = { expanded = !expanded },
-                label = {
-                    Text(
-                        text = when (selectedSource) {
-                            LogsSource.NODE -> localizedString("mobile.source_node")
-                            LogsSource.AGENT -> localizedString("mobile.source_agent")
-                        }
-                    )
-                },
-                trailingIcon = {
-                    Icon(
-                        imageVector = if (expanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                modifier = Modifier.testableClickable("dropdown_logs_source") { expanded = !expanded }
-            )
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(localizedString("mobile.source_node")) },
-                    onClick = {
-                        selectedSource = LogsSource.NODE
-                        expanded = false
-                        onSourceSelected(LogsSource.NODE)
-                    },
-                    modifier = Modifier.testableClickable("menu_logs_source_node") {
-                        selectedSource = LogsSource.NODE
-                        expanded = false
-                        onSourceSelected(LogsSource.NODE)
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(localizedString("mobile.source_agent"))
-                            if (isNodeMode) {
-                                Text(
-                                    text = localizedString("mobile.source_agent_unavailable"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    enabled = !isNodeMode,
-                    onClick = {
-                        selectedSource = LogsSource.AGENT
-                        expanded = false
-                        onSourceSelected(LogsSource.AGENT)
-                    },
-                    modifier = Modifier.testableClickable("menu_logs_source_agent") {
-                        if (!isNodeMode) {
-                            selectedSource = LogsSource.AGENT
-                            expanded = false
-                            onSourceSelected(LogsSource.AGENT)
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
+)
 
 @Composable
 private fun LogsFiltersSection(
     filter: LogsFilter,
     searchQuery: String,
     services: List<String>,
+    origins: List<LogOrigin>,
     autoScroll: Boolean,
     onFilterChange: (LogsFilter) -> Unit,
     onSearchChange: (String) -> Unit,
@@ -426,17 +372,56 @@ private fun LogsFiltersSection(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("ALL", "ERROR", "WARN", "INFO", "DEBUG").forEach { level ->
+                    // A level is a MINIMUM: INFO shows INFO, WARN and ERROR.
+                    // ALL adds DEBUG and TRACE.
+                    LOGS_LEVEL_CHOICES.forEach { level ->
                         FilterChip(
-                            selected = filter.level == level || (filter.level == null && level == "ALL"),
-                            onClick = {
-                                onFilterChange(filter.copy(level = if (level == "ALL") null else level))
-                            },
-                            label = { Text(level, fontSize = 11.sp) },
-                            modifier = Modifier.testableClickable("chip_logs_level_${level.lowercase()}") {
-                                onFilterChange(filter.copy(level = if (level == "ALL") null else level))
+                            selected = filter.level == level,
+                            onClick = { onFilterChange(filter.copy(level = level)) },
+                            label = { Text(logsLevelLabel(level), fontSize = 11.sp) },
+                            modifier = Modifier.testableClickable(LogsTags.level(level)) {
+                                onFilterChange(filter.copy(level = level))
                             }
                         )
+                    }
+                }
+            }
+
+            // Where a line came from: drawn when this install has more than
+            // one origin (a device with an agent). All of them by default.
+            if (origins.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = localizedString("mobile.logs_source_label"),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.width(50.dp)
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = filter.origin == null,
+                            onClick = { onFilterChange(filter.copy(origin = null)) },
+                            label = { Text(localizedString("mobile.common_all"), fontSize = 11.sp) },
+                            modifier = Modifier.testableClickable(LogsTags.origin(null)) {
+                                onFilterChange(filter.copy(origin = null))
+                            }
+                        )
+                        origins.forEach { origin ->
+                            FilterChip(
+                                selected = filter.origin == origin,
+                                onClick = { onFilterChange(filter.copy(origin = origin)) },
+                                label = { Text(originLabel(origin), fontSize = 11.sp) },
+                                modifier = Modifier.testableClickable(LogsTags.origin(origin)) {
+                                    onFilterChange(filter.copy(origin = origin))
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -528,7 +513,7 @@ private fun LogsFiltersSection(
 private fun LogsStatsBar(
     totalLogs: Int,
     autoScroll: Boolean,
-    refreshInterval: Int,
+    level: String?,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -542,6 +527,15 @@ private fun LogsStatsBar(
             text = localizedString("mobile.logs_entries", mapOf("count" to totalLogs.toString())),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium
+        )
+        // The level the list is cut at, with the filter closed too: the
+        // default hides DEBUG, and the bar says so.
+        Text(
+            text = logsLevelLabel(level),
+            modifier = Modifier.testable(LogsTags.LEVEL_SHOWN, logsLevelLabel(level)),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (autoScroll) {
             Text(
@@ -583,11 +577,11 @@ private fun LogEntryRow(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Main log row
+        // The line's facts: when, how severe, where it came from, which part.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             // Timestamp
             Text(
@@ -609,25 +603,29 @@ private fun LogEntryRow(
                 fontSize = 10.sp
             )
 
+            // Where it came from: this device, or the agent on it. One list,
+            // so every line says (CIRISClient#477).
+            val from = originLabel(log.origin)
+            Text(
+                text = from,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.tertiary,
+                fontSize = 10.sp,
+                maxLines = 1,
+                modifier = Modifier.testable(LogsTags.rowOrigin(log.rowKey), log.origin.name.lowercase())
+            )
+
             // Service
             Text(
                 text = "[${log.service}]",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = SemanticColors.Default.info,
-                fontSize = 10.sp
-            )
-
-            // Message
-            Text(
-                text = log.message,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 11.sp,
-                modifier = Modifier.weight(1f).testable("logs_row_msg_${log.rowKey}"),
-                maxLines = if (isExpanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
 
             // Expand indicator
@@ -640,6 +638,18 @@ private fun LogEntryRow(
                 )
             }
         }
+
+        // The line itself, on its own row: a phone has no width for it beside the facts.
+        Text(
+            text = log.message,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().testable("logs_row_msg_${log.rowKey}"),
+            maxLines = if (isExpanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis
+        )
 
         // Expanded metadata
         if (isExpanded && hasMetadata) {
@@ -676,16 +686,68 @@ private fun getLogLevelColor(level: String): Color {
 // Data classes
 
 /**
- * Log source for the top-of-screen dropdown. NODE = the local node's system
- * logs: `/v1/node/telemetry/logs` on a 0.6 node, `/v1/telemetry/logs` before
- * (`logsRouteFor`). AGENT = the CIRIS agent's logs (`/v1/telemetry/logs`),
- * only available when the backend is a full agent (not a bare node).
+ * The tags System Logs draws its controls under (CSD-029), in one place so a
+ * test names them without a screen. There is no `dropdown_logs_source` and no
+ * `menu_logs_source_*`: the source selector is gone (CIRISClient#477).
  */
-enum class LogsSource { NODE, AGENT }
+object LogsTags {
+    const val DOWNLOAD = "btn_logs_download"
+    const val SHARE = "btn_logs_share"
+    const val SHOW_IN_FOLDER = "btn_logs_show_in_folder"
+    const val PAUSED = "txt_logs_paused"
+    const val LEVEL_SHOWN = "txt_logs_level_shown"
+
+    /** A level chip: `chip_logs_level_all`, `_info`, `_warn`, `_error`. */
+    fun level(level: String?): String = "chip_logs_level_${level?.lowercase() ?: "all"}"
+
+    /** A where-from chip: `chip_logs_origin_all`, `_device`, `_agent`. */
+    fun origin(origin: LogOrigin?): String = "chip_logs_origin_${origin?.name?.lowercase() ?: "all"}"
+
+    /** The line saying an origin was asked and did not answer: `txt_logs_unread_agent`, `txt_logs_unread_device`. */
+    fun unread(origin: LogOrigin): String = "txt_logs_unread_${origin.name.lowercase()}"
+
+    /** A row's where-from label: `txt_logs_row_origin_<rowKey>`, its value `device` or `agent`. */
+    fun rowOrigin(rowKey: String): String = "txt_logs_row_origin_$rowKey"
+}
+
+/** The level chips, in order. A level is a minimum; null is everything. */
+internal val LOGS_LEVEL_CHOICES: List<String?> = listOf(null, "INFO", "WARN", "ERROR")
+
+/** What a level chip reads: `ALL`, `INFO+`, `WARN+`, `ERROR+`. Level names are not translated. */
+internal fun logsLevelLabel(level: String?): String = if (level == null) "ALL" else "$level+"
 
 /**
- * State for the Logs screen
+ * Pure: may Download be pressed? In every state but one: a download already
+ * being prepared, which `logs_download_result` says in words
+ * (`mobile.logs_download_working`). Whether it is DRAWN is not a question:
+ * it always is (CIRISClient#477).
  */
+internal fun logsDownloadEnabled(state: ai.ciris.mobile.shared.viewmodels.LogsDownloadState): Boolean =
+    state != ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Working
+
+/** What is offered for the file a download wrote. */
+enum class LogsAfterDownload { SHARE, SHOW_IN_FOLDER }
+
+/**
+ * Pure: the acts drawn right after a download. Only once a file was written
+ * (the agent's zip or this device's own bundle): Share where the app has a
+ * share sheet ([canShare]: Android with the logs FileProvider, iOS), the
+ * folder where there is one to open ([canReveal]: desktop).
+ */
+internal fun logsAfterDownload(
+    state: ai.ciris.mobile.shared.viewmodels.LogsDownloadState,
+    canShare: Boolean,
+    canReveal: Boolean,
+): List<LogsAfterDownload> {
+    val saved = state is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Saved ||
+        state is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal
+    if (!saved) return emptyList()
+    return listOfNotNull(
+        LogsAfterDownload.SHARE.takeIf { canShare },
+        LogsAfterDownload.SHOW_IN_FOLDER.takeIf { canReveal },
+    )
+}
+
 /**
  * Pure: does [state] draw "No matching logs"? Only for a read that SUCCEEDED
  * and matched nothing — never under a failed read (CSD-029).
@@ -693,7 +755,9 @@ enum class LogsSource { NODE, AGENT }
 internal fun logsShowsEmpty(state: LogsScreenState): Boolean =
     !state.isLoading && state.logs.isEmpty() && state.error == null
 
+/** State for the Logs screen. */
 data class LogsScreenState(
+    /** The one stream: every origin's lines, oldest first, at most [LogsFilter.limit] of them. */
     val logs: List<LogEntryData> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
@@ -701,16 +765,26 @@ data class LogsScreenState(
     val searchQuery: String = "",
     val autoScroll: Boolean = true,
     val availableServices: List<String> = emptyList(),
-    val refreshIntervalSeconds: Int = 5
+    val refreshIntervalSeconds: Int = 10,
+    /** Origins that were asked and did not answer while another did: their lines are not in [logs]. */
+    val unread: Set<LogOrigin> = emptySet(),
+    /** The origins this install has. The where-from filter is drawn when there is more than one. */
+    val origins: List<LogOrigin> = listOf(LogOrigin.DEVICE),
+    /** The list is not re-reading itself because a call or a ring is live. */
+    val pausedForCall: Boolean = false,
 )
 
 /**
- * Filter options for logs
+ * What narrows the one stream. [level] is a MINIMUM (INFO shows INFO, WARN and
+ * ERROR; null shows everything) and INFO is the default: a node can write a
+ * DEBUG line a millisecond during a call. [origin] is where a line came from;
+ * null is every origin.
  */
 data class LogsFilter(
-    val level: String? = null,
+    val level: String? = "INFO",
     val service: String? = null,
-    val limit: Int = 100
+    val limit: Int = 100,
+    val origin: LogOrigin? = null,
 )
 
 /**
@@ -723,7 +797,9 @@ data class LogEntryData(
     val service: String,
     val message: String,
     val metadata: String = "",
-    val traceId: String? = null
+    val traceId: String? = null,
+    /** Where the line came from: this device, or the agent on it. */
+    val origin: LogOrigin = LogOrigin.DEVICE,
 ) {
     /**
      * The row's address in test tags (`logs_row_ts_<key>`, `logs_row_msg_<key>`,
@@ -769,9 +845,22 @@ private fun LogsDownloadResult(state: ai.ciris.mobile.shared.viewmodels.LogsDown
         is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Saved ->
             if (state.fileCount != null) localizedString("mobile.logs_download_saved", mapOf("count" to state.fileCount.toString(), "where" to state.where))
             else localizedString("mobile.logs_download_saved_where", "where", state.where)
-        is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal ->
-            if (state.why == null) localizedString("mobile.logs_download_agent_silent", "where", state.where)
-            else localizedString("mobile.logs_download_local_only", mapOf("why" to state.why, "where" to state.where))
+        is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal -> {
+            // This device's own logs were written. Why it is those and not the
+            // agent's zip, then where they are.
+            val device = localizedString("mobile.logs_download_device_saved", "where", state.where)
+            when (state.cause) {
+                ai.ciris.mobile.shared.viewmodels.LocalCause.NO_AGENT -> device
+                ai.ciris.mobile.shared.viewmodels.LocalCause.AGENT_SILENT ->
+                    localizedString("mobile.logs_download_agent_silent", "where", state.where)
+                ai.ciris.mobile.shared.viewmodels.LocalCause.AGENT_REFUSED ->
+                    localizedString("mobile.logs_download_local_only", mapOf("why" to state.why.orEmpty(), "where" to state.where))
+                ai.ciris.mobile.shared.viewmodels.LocalCause.AGENT_TOO_OLD ->
+                    localizedString("mobile.logs_download_too_old") + "\n" + device
+                ai.ciris.mobile.shared.viewmodels.LocalCause.NOT_OWNER ->
+                    localizedString("mobile.logs_download_not_owner") + "\n" + device
+            }
+        }
         is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.NotWritten -> localizedString("mobile.logs_download_not_written")
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.AgentTooOld -> localizedString("mobile.logs_download_too_old")
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.NotOwner -> localizedString("mobile.logs_download_not_owner")
