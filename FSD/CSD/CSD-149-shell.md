@@ -3,7 +3,7 @@
 **CSD**: CSD-149 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: CIRISClient#385 (the shell is a grid), with #381, #382 and #383; Eric, 2026-12-10 and again 2026-12-13: option 1 of #385, the circle as a label; his bar: *"best in class usable, which means a simple UX implementing best practices"*
 **Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it: unassigned, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-091, CSD-110, CSD-010 and CSD-008 (the conversations), CSD-005 (contacts), CSD-100 to CSD-103 and CSD-106 (groups, their members and invitations), CSD-007 (files)
 **Placed**: this card is the frame every placed card is drawn in: the top bar, the five destinations, the filter row. **No screen of its own** (§2).
-**Registry**: a CSD/5 model of this card is blocked on CIRISConstitution#278 (§6.2). It carries none of the three CSD/5 blocks (inputs, view, acts).
+**Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`, the pin). A CSD/5 model of this card is no longer blocked; it is not written yet, and this card carries none of the three CSD/5 blocks (inputs, view, acts) (§6.2).
 **Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4).
 
 ```yaml csd:stage
@@ -90,6 +90,13 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 | **Me** | what is about the person: their ID, Your devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
 | **More** | what is about the node and the system: the node, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
 
+Each of the five is a `destination` of the registry's `shell_prefixes`, "a
+top-level place of the shell that is not a circle" (registry draft 6, the
+ruling on CIRISConstitution#278, item 4). `circle` stays the prefix of "a
+circle drawn as a top-level place of the shell", which this shell has none
+of; `tab` is "a tab of a top-level place" and `nav` "a row under a tab or a
+top-level place".
+
 The app opens on Chats. The agent's conversation and More's agent row are
 drawn only where an agent is attached (the probed `ClientMode`, the registry's
 `mode`).
@@ -113,11 +120,19 @@ that page (#383).
 
 1. **A label on the row.** Every row in a list that spans circles carries its
    circle as a `ScopePill`, with the group where the circle has more than one
-   (the pill's `group` slot).
+   (the pill's `group` slot). The pill draws the scope of the surface the row
+   opens, as the row's own read serves it: one of the registry's five
+   circles, with its group. It does not draw another scope the item reports,
+   such as the audience of a contact's grant, and it never draws a grouping
+   of the client's own (registry draft 6, `ScopePill`).
 2. **A filter over the list.** A fixed first filter, All, then one filter per
    circle, in `CohortScope`'s order and by the circle's name (`nav.circle.*`).
    A filter is local: picking one asks nothing new of the node and writes
-   nothing.
+   nothing. The filter's list is the client's own grouping (§6.3, 2), and it
+   is never what a pill draws. A list of several circles is opened in no one
+   circle: it reads no `circle` from the context, and a filter over it never
+   stands for one (L6, draft 6). A write entered on the list is entered at
+   `self` whatever filter is picked.
 3. **The filter is never the statement.** With one circle picked, each row
    still carries its pill. A person who did not look at the filter row is told
    the same thing.
@@ -134,28 +149,85 @@ that page (#383).
    nothing there, the list says "Nothing in Local community yet." Neither
    sentence is drawn when the read failed.
 
-The registry and the client do not list the same circles (§6.3, 2). This card
-writes "one per circle" and cites `CohortScope`; it does not count them.
+The registry and the client do not list the same circles. That is settled
+(§6.3, 2): the pill draws the registry's, the filter is the client's. This
+card writes "one per circle" for the filter and cites `CohortScope`; it does
+not count them.
 
 ### 2.4 Who will see it, before the act
 
 Wherever a person can write, send or share, the screen states who will be able
 to see it **before** the act:
 
-1. **On a row.** An act on a row acts in that row's circle, and the row's pill
-   is beside it.
+The rules below are CIRISConstitution's ruling on #278 (2026-12-13), held in
+registry draft 6 as L6 (`a6405c2c`, the pin).
+
+1. **On a row.** An act on a row is entered at the scope of that row's item
+   (`entered_at: item`), on four conditions: every act that issues the write
+   declares the row's `per:`; the row (an `ItemRow` with that `per:`) and its
+   `ScopePill` are drawn wherever such an act is; the write sends nothing
+   chosen or entered off the row (its `sends:` is empty); and no
+   `DestinationPicker` places it. Where any of them fails, the act is entered
+   on the list (item 3). What this costs, as the ruling states it:
+   * An act on the wrong row goes to that row's room in one press. The pill
+     is the only statement the person gets.
+   * A reply typed on the list is confirmed, for a field at the top of the
+     list and for a field drawn on each row, because a typed value belongs to
+     the card and not to one row. The one-step path for typed content is the
+     opened conversation.
+   * A file added from a row is confirmed: the file is chosen off the row.
+   * A write issued both on a row and off it is two writes. An Accept on a
+     banner above the list is entered on the list.
+   * The shell's own on-row acts do not move. Join or accept is a
+     `membership:{stage}` attest at acceptance, `always`, so it meets a sheet
+     wherever it is entered; decline is one step; approving a device is
+     `identity:occurrence`, `always`, behind CSD-094's sheet; deny signs no
+     row; withdrawing a contact is one step.
+
+   That the pill draws the right scope, and that the write carries nothing
+   from off its row, are this card's claim: no checker can see them (CSD.md
+   §11, item 8).
 2. **On a composer.** A composer says, in one sentence and before the send,
    who will see what is sent: the circle, and the group by name ("Everyone in
    Rivera household will see this."). The top bar's title is not that
    sentence.
-3. **Off a row.** An act that is not on a row (a new chat, adding a file,
-   sharing something) either opens a `DestinationPicker` first, where each
-   place says who is there, or is confirmed by a sheet that says it. It is
-   never sent unconfirmed by default (CIRISConstitution#278, proposal 3).
+3. **Off a row.** An act off every row (a new chat, adding a file, sharing
+   something) is entered on the list, at `self`, and is confirmed exactly as
+   its cell reads there: one step when its row is placed at `self` or the
+   cell says one step, a sheet when its row widens or has no way back. A
+   ConfirmSheet is never put in front of a write the rule leaves to one step,
+   so a note to self, and an add that signs no row and can be undone, take
+   one step.
+   * **A pick places a row and decides nothing else.** A `DestinationPicker`
+     chooses the scope a row is placed at, with its group. A pick never
+     decides where a write is entered and is never the confirm; a pill on a
+     picker's entry does not change that.
+   * **A share or a forward is entered where the thing was chosen.** A
+     destination picked or opened afterwards does not move it, so every share
+     or forward into another room is confirmed, also when the client carries
+     the thing into that room's composer first. Where the picker also offers
+     `self`, or the place the thing was chosen, those placements take one
+     step and the others a sheet, and the card that draws it declares two
+     writes, because one boolean `confirm:` cannot say both.
+   * **Opening a destination first is navigation.** A pick that opens a
+     conversation signs nothing, and what is then typed there is entered on
+     that conversation and takes one step.
+   * **Starting a chat with a new person always meets a sheet.** Where the
+     conversation exists, the pick opens it. Where it does not, the write that
+     founds it is a `group:roster` attest and a `membership:{stage}` attest,
+     both `always`, so it is confirmed whatever was picked. That sheet is
+     where this section's "who will see it" is said. Whether the conversation
+     exists is known only from a read that was answered (L3, L8).
+   * **Adding a contact by code takes one step.** On 0.6 it signs no row and
+     can be undone.
+   * **Adding a file from Files** has two outcomes. Opened in the room, the
+     add is entered on the room and takes one step. Started on the list, it
+     is entered at `self`, whether a picker or a row names the room: one step
+     into the person's own space, a sheet into any other.
 4. **Widening is still confirmed.** L6 keeps its meaning: a write that
    widens, or has no way back, is sent only from a confirm, and every other
-   write takes one step. What a write on a row of a mixed list is "entered
-   on" is proposal 2 of #278, and is pending.
+   write takes one step. A scope is a circle and its group, so a row placed
+   in another group of the same circle widens.
 
 ### 2.5 Waiting for you
 
@@ -374,9 +446,9 @@ fields:
 
 **Every field is `x_private:`.** The registry names families of signed rows,
 and a frame signs none. A row's circle is its envelope's `cohort_scope` (CC
-2.3.3), which is a field and not a family. The `destination_` prefix is a
-placeholder: the registry's `shell_prefixes` has no top level but `circle`
-(#278, proposal 4).
+2.3.3), which is a field and not a family. The `destination_` prefix is the
+registry's own since draft 6 (`shell_prefixes.destination`, the ruling on
+#278, item 4); the tags stay `proposed:` until the shell is built.
 
 ```yaml csd:states
 populated: {tag: "proposed:state_shell_list", renders: "the open destination's rows, each with its circle; in Chats, what waits for the person first"}
@@ -412,10 +484,14 @@ builds).
 ## 5. QA plan
 
 Unsigned. When the shell is built: `commonTest` holds the map (every surface
-in exactly one destination, as `CirclesNavTest` holds today's tree), that no
-row of a mixed list is drawn without its pill, and that an act off a row
-cannot be sent without a picker or a confirm. Evidence from today's grid does
-not count for this card.
+in exactly one destination, as `CirclesNavTest` holds today's tree), and that
+no row of a list of several circles is drawn without its pill. The flows hold
+§2.4 as ruled on #278: an act on a row is not drawn without its row's pill; an
+act off every row is entered at `self` and confirmed as its cell reads there,
+so a note to self and an add by code take one step and a share into a room
+meets a sheet; a pick is never the confirm; and starting a chat with a new
+person always meets a sheet. Evidence from today's grid does not count for
+this card.
 
 **Not tested here.** The stop (CSD-145). The conditions notice (CSD-146). What
 each list reads (the cards in §2.7).
@@ -451,7 +527,7 @@ each list reads (the cards in §2.7).
   code: 'the bottom bar and the rail draw one entry per circle (CirclesNav.circles), and a strip of tabs sits under the top bar'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
   open_while: 'CirclesNav\.circleTag\(c\)'
-  blocked_on: 'CIRISConstitution#278 (proposal 4); CIRISClient#385'
+  blocked_on: 'CIRISClient#385'
 - id: shell-placed-by-circle-and-tab
   card: 'every card is reached from exactly one destination (the placement map)'
   code: 'a Placement binds a surface to one tab and a set of circles, so one card is listed in up to every circle'
@@ -469,7 +545,7 @@ each list reads (the cards in §2.7).
   code: 'conversations are placed per circle: the agent and notes in Just me, rooms in Communities, none in Family, and a chat with a person is in no tab'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
-  blocked_on: 'CIRISClient#382; CIRISConstitution#278'
+  blocked_on: 'CIRISClient#382'
 - id: shell-one-people-list
   card: 'People holds one list of contacts'
   code: 'Contacts is placed in the People tab of every circle'
@@ -487,7 +563,7 @@ each list reads (the cards in §2.7).
   code: 'the circle is named once, in the top bar, from the circle the person navigated through'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
   open_while: '"shell_circle_name"'
-  blocked_on: 'CIRISConstitution#278 (proposals 1 to 3)'
+  blocked_on: 'CIRISClient#385'
 - id: shell-waiting-for-you
   card: 'what needs the person''s answer is listed at the top of Chats under Waiting for you, and keeps its home'
   code: 'each thing that waits is drawn only on its own card; the nav tree has no such filter'
@@ -508,47 +584,61 @@ of the code. It holds a gap's `blocked_on` to a tracked item, and prints this
 card's gaps on the gate's day-one line, where they are the distance between
 this card and what a new person meets today.
 
-### 6.2 Why this card is not modelled (CSD/5)
+### 6.2 What the ruling makes possible (CSD/5)
 
-A CSD/5 card is a function of its context, and `context.circle` in the pinned
-registry (`packaging/csd5/ui_primitives.json`) is one circle, fixed for a run.
-Chats, People, Files and the record list rows of several circles, so no value
-of `circle` is true of them, and L6 has no surface to compare a row's scope
-with. CIRISConstitution#278 proposes the value (`mixed`), the per-row reading
-of L6 and a top level for `shell_prefixes`. Until it is ruled, this card is
-CSD/3 only and cites the registry as pinned. The registry is vendored byte for
-byte and is not edited here.
+Until 2026-12-13 a CSD/5 model of this card had nothing to stand on:
+`context.circle` is one circle, fixed for a run, and Chats, People, Files and
+the record list rows of several circles. CIRISConstitution ruled #278 without
+adding a value for that. `mixed` is refused, and registry draft 6 (pinned at
+`a6405c2c`) says what such a list is instead: a surface opened in no one
+circle, which reads no `circle`; a write entered on it says `entered_at:
+self`; a write drawn on a row whose pill draws its item's scope says
+`entered_at: item`; and the five places are `destination` prefixes.
+
+So **a CSD/5 model of the shell is unblocked**, and `check_csd5.py` holds what
+draft 6 adds: `entered_at: item` with its conditions, no pick as `entered_at`,
+a pick of a circle read with its group, and five of the six breaks CC lists
+(CC `csd/CSD.md` 6.2) planted in its self-test. The sixth, `opened_as_entry`,
+is the card's claim: no checker can tell a share or a forward (CSD.md §11,
+item 8). **This PR writes no CSD/5 blocks.** Writing them is a separate step
+for the client lead. It waits on which card owns each merged list (§6.3, 5),
+because the lists' reads belong to the cards placed in §2.7 and not to the
+frame. The registry is vendored byte for byte and is not edited here.
 
 ### 6.3 Open questions
 
-1. **CIRISConstitution#278**, proposals 1 to 4 (`context.circle: mixed`; a
-   pill per row, with the row's circle as an act's `entered_at`; a picker or a
-   confirm for an act off a row; a neutral top level in `shell_prefixes`).
-   **Decides: CIRISConstitution.** Asked 2026-12-10 and again 2026-12-13; no
-   answer. A refusal of 4 alone leaves the cards on `circle` and `tab`
-   prefixes under this shell, which the client can live with. A refusal of 1
-   to 3 leaves §2.3 and §2.4 as this card's rules with no model behind them.
-2. **Which list of circles.** The filter is the client's (`CohortScope`); the
-   registry's `context.circle` is the wire's. They differ: the client folds
-   `community` and `affiliations` into one circle and has Local community,
-   which has no registry value. Under `mixed`, which list a row's pill takes
-   its value from is not said. **Decides: CIRISConstitution**, with #278; the
-   filter's own list is the client lead's.
+1. **CIRISConstitution#278: ruled 2026-12-13**, registry draft 6 at
+   `a6405c2c` (CIRISConstitution#278, comment 7683788471). Proposal 1
+   (`context.circle: mixed`) is refused: the list reads no `circle` and a
+   write entered on it is entered at `self`. Proposal 2 (a row's circle as the
+   entry scope) is taken on conditions. Proposal 3 (a picker or a confirm) is
+   changed: a pick places a row and is never the confirm. Proposal 4 (a top
+   level in `shell_prefixes`) is taken as `destination`. §2.2, §2.3 and §2.4
+   follow it. Closed.
+2. **Which list of circles: answered** (the ruling on #278). The pill draws a
+   scope that a read serves: one of the registry's five, with its group. The
+   filter's list (the fold of community and affiliations, and Local
+   community) is the client's own grouping. It is the client's to draw as a
+   filter, and it is never what a pill draws. The filter's own list stays the
+   client lead's.
 3. **An unread marker and an unread filter.** The registry has no slot or
    state for unread, and no read says how far a person has read. This card
    draws neither. **To ask of CIRISConstitution** (the registry) and of
-   CIRISServer (the read); not filed yet.
-4. **A list drawn from several reads.** The registry gives one `StateBlock`
-   per read. A list that interleaves rows of several reads by time, where one
-   read failed, has no state of its own; `csd:states` above says what this
-   card draws. **Decides: CIRISConstitution**, with #278.
+   CIRISServer (the read). Not filed with CC, so CC has not ruled it.
+4. **A list drawn from several reads: answered** (the ruling on #278). No
+   registry change. `StateBlock` is "One block per read, so one surface may
+   hold several", and L4 holds a number to its read. A count summed over
+   reads is drawn only when every read was answered, which §2.5 already says.
+   `csd:states` above says what this card draws when one read failed.
 5. **Which card owns each merged list.** *Recommended:* CSD-110 becomes the
    Chats list, CSD-005 the People list, and CSD-103 the one page every kind of
    group uses, with CSD-100, CSD-101 and CSD-102 folded into it or citing it.
    **Decides: the client lead**, in #382 and #383.
-6. **The AI mark's source.** CSD-091 cites CIRISClient#37, and L10 covers
-   Media only. Which CC section a row's AI mark cites is not known here.
-   **Decides: CIRISConstitution.**
+6. **The AI mark's source: answered** (the ruling on #278). A row's AI mark
+   cites CC 3.4.14 (R1 and R2), the section L10 already cites. L10 covers
+   Media only, so no law of the registry covers a row's mark today. A law for
+   it would be a registry ask of its own, to CIRISConstitution; it is not
+   filed.
 7. **Two things today's shell does that the decision does not mention.** On
    `compact` the bar gives way to a chat's composer (CIRISClient#186, so the
    keyboard does not cover the field), and on `wide` the rail can be put away.
@@ -580,9 +670,9 @@ is changed in this PR. Each names who would change it.
 | # | What was awkward | Where | Who would change it |
 |---|---|---|---|
 | 1 | No block for a card that is a frame and not a screen: `csd:surface` needs a `Screen`, so §2's block is plain `yaml` and the checker reads nothing from it (as on CSD-145 and CSD-108) | `CSD.md` §2.0, `check_csd_v3.py` | CSD/3, in this repo |
-| 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo; the registry, at CIRISConstitution (§6.3, 4) |
+| 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo. The registry needs no change: one `StateBlock` per read, several on one surface (§6.3, 4) |
 | 3 | The standard encodes the grid this card retires: a surface's hop is derived as circle, tab, row, and `csd:surface` is resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | CSD/3, in this repo, in the PR that changes the tree |
-| 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | the registry, at CIRISConstitution (§6.3, 2), with #278 |
+| 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | nobody: ruled on #278 (§6.3, 2). The pill cites the registry's list and the filter the client's |
 | 5 | CSD-146 is cited by three cards and has no row in `numbers.tsv`, so the roster lists it as free | `FSD/CSD/numbers.tsv` | this repo: a `reserved` row, or PR #358 landing |
 | 6 | `csd:code_gaps` wants one pattern per mismatch. For a shell that is not built, most of this card's gaps are one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
 | 7 | AGENTS.md says every card has `csd:surface`, `csd:shows` and `csd:states`; the checker asks only for `csd:stage` at `envisioned`, and `CSD.md` §1 asks for the mission and the families touched | AGENTS.md, `check_csd_v3.py` `REQUIRED_AT` | CSD/3, in this repo: the three do not agree |

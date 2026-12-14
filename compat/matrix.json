@@ -3821,7 +3821,7 @@
       ],
       "node_min": "0.5.168",
       "node_min_reason": "the floor constant is unchanged from 0.5.244. The 0.6 surfaces are gated on the node reporting edition 2 (GET /v1/federation/conformance), never on its version string. The 0.5 mesh was retired on 2026-12-05 and nothing carries over: a person coming from it sees the new-start notice in first run.",
-      "node_max_tested": "0.6.11",
+      "node_max_tested": "0.6.13",
       "agent_min_tested": "3.0.7",
       "capabilities": [
         "contacts",
@@ -3941,7 +3941,7 @@
         "languages": 29,
         "keys": 6390
       },
-      "notes": "For CIRISAgent 3.0.9 with ciris-server 0.6.12 when they exist; node_max_tested stays 0.6.11, the newest server a run has passed on. TESTED LIVE (2026-12-13, ciris-server v0.6.11, harness v0.9.0): the first run to new_id by card, filmed and paced, passed on Linux, macOS, Windows, Android and iOS (CIRISClient run 49167905480) on the tree of #454, which has the card fixes and neither the wallet removal, #461 nor #466. NOT verified on a device: the startup resume and singleTop (#461: unit tests, a one-second READY test that fails with the old wait restored, Android, desktop and iOS compiles); the trust chip (#466: 7 unit tests, 5 of them red with the old stop restored; iOS not compiled locally); the wallet removal on a phone. Still open and not in this release: an expired session is not recovered while the app runs (#443); a read is sent before the session is usable (#455); the client's own phone hosts do not yet tell the node the app went to the background (#451; the agent's hosts do, CIRISAgent#1455); an iOS call cannot outlive the background (#458); the Android generatePythonSecrets build step leaves with the release that follows agent 3.0.9 (#464).",
+      "notes": "For CIRISAgent 3.0.9 with ciris-server 0.6.13 (0.6.12 was tagged and never published). TESTED LIVE ON 0.6.13 (2026-12-14, client main at 0.6.11, harness v0.9.0, run 49209525997): the first run to new_id by card passed on Linux, macOS, Windows, Android and iOS. Not run by the client on 0.6.13: contacts, chat, a call, add-device and background-and-return on its own screens; the server's own harness passed those scenarios on 0.6.13's code at the route level. EARLIER, ON 0.6.11: TESTED LIVE (2026-12-13, ciris-server v0.6.11, harness v0.9.0): the first run to new_id by card, filmed and paced, passed on Linux, macOS, Windows, Android and iOS (CIRISClient run 49167905480) on the tree of #454, which has the card fixes and neither the wallet removal, #461 nor #466. NOT verified on a device: the startup resume and singleTop (#461: unit tests, a one-second READY test that fails with the old wait restored, Android, desktop and iOS compiles); the trust chip (#466: 7 unit tests, 5 of them red with the old stop restored; iOS not compiled locally); the wallet removal on a phone. Still open and not in this release: an expired session is not recovered while the app runs (#443); a read is sent before the session is usable (#455); the client's own phone hosts do not yet tell the node the app went to the background (#451; the agent's hosts do, CIRISAgent#1455); an iOS call cannot outlive the background (#458); the Android generatePythonSecrets build step leaves with the release that follows agent 3.0.9 (#464).",
       "published": null
     }
   ]
