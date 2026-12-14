@@ -42,6 +42,20 @@ object TokenHandshake {
      *  one release so a mismatched client/agent pair still recovers; never
      *  written any more. */
     const val LEGACY_DESKTOP_TOKEN_VAR = "CIRIS_BILLING_OAUTH_TOKEN"
+
+    /**
+     * The provider ID token the agent spends for billing, as [rawEnv] (the text of `.env`) holds it: the value
+     * of [GOOGLE_TOKEN_VAR], else of [APPLE_TOKEN_VAR], without its quotes. Null when neither is set. Read at
+     * launch to renew a token already past its hour before the agent is refused with it.
+     */
+    fun billingTokenIn(rawEnv: String?): String? {
+        if (rawEnv == null) return null
+        val values = rawEnv.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+            .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"").removeSurrounding("'") }
+        return listOf(GOOGLE_TOKEN_VAR, APPLE_TOKEN_VAR).firstNotNullOfOrNull { values[it]?.takeIf(String::isNotBlank) }
+    }
 }
 
 expect class EnvFileUpdater {

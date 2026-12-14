@@ -120,6 +120,85 @@ class TrustChipPollTest {
         assertFalse(drawn.last().levelPending)
     }
 
+    // ── A level that stays pending (CIRISClient#476: pending for the whole session on a phone) ──────────────
+
+    @Test
+    fun aLevelThatStaysPendingIsReadFastForAMinuteThenAtTheSettledPace() = runTest {
+        val node = Node(then = answered(1, pending = true))
+        val drawn = mutableListOf<TrustStatus>()
+        val poll = TrustChipPoll(read = { node.read() }, publish = { drawn += it })
+        backgroundScope.launch { poll.run() }
+
+        // The first minute: every 5 s, as before.
+        advanceTimeBy(TrustChipPoll.PENDING_FAST_READS * TrustChipPoll.PENDING_MS - 1)
+        assertEquals(TrustChipPoll.PENDING_FAST_READS, node.reads)
+        // Ten minutes more used to be 120 reads, twelve of the agent's thirty background requests a minute.
+        advanceTimeBy(600_000L)
+        val readsInTenMinutes = node.reads - TrustChipPoll.PENDING_FAST_READS
+        assertTrue(readsInTenMinutes in 10..14, "one a minute once it has backed off, read $readsInTenMinutes")
+        assertTrue(drawn.all { it.isLoaded && it.levelPending && it.maxLevel == 1 }, "and the chip still draws what was read")
+    }
+
+    @Test
+    fun thePendingPaceDoublesFromFiveSecondsToTheSettledPace() {
+        val pending = TrustStatus(maxLevel = 1, isLoaded = true, levelPending = true)
+        val fast = TrustChipPoll.PENDING_FAST_READS
+        assertEquals(TrustChipPoll.PENDING_MS, TrustChipPoll.nextDelayMs(pending, 0, pendingReads = 1))
+        assertEquals(TrustChipPoll.PENDING_MS, TrustChipPoll.nextDelayMs(pending, 0, pendingReads = fast))
+        assertEquals(
+            listOf(10_000L, 20_000L, 40_000L, 60_000L, 60_000L),
+            (1..5).map { TrustChipPoll.nextDelayMs(pending, 0, pendingReads = fast + it) },
+        )
+    }
+
+    @Test
+    fun aWakeReadsAPendingLevelFastAgain() = runTest {
+        val node = Node(then = answered(1, pending = true))
+        val poll = TrustChipPoll(read = { node.read() }, publish = {})
+        backgroundScope.launch { poll.run() }
+        advanceTimeBy(1_200_000L)
+        val before = node.reads
+
+        // The device attestation just finished, or the screen opened: read now, and fast for a minute.
+        poll.readNow()
+        runCurrent()
+        advanceTimeBy(2 * TrustChipPoll.PENDING_MS + 1)
+        assertEquals(before + 3, node.reads)
+    }
+
+    @Test
+    fun theDeviceAttestationIsAskedForAgainWhileTheLevelStaysPendingWithBackOff() {
+        var now = 0L
+        val ask = DeviceAttestationAsk { now }
+        val askedAt = mutableListOf<Long>()
+        // A read answers "pending" every 5 s for two hours; the first ask failed and so did every one after.
+        while (now <= 7_200_000L) {
+            if (ask.dueOnPending()) askedAt += now
+            now += 5_000L
+        }
+        // Once per process was the bug: after a failed ask the level stayed pending for the session.
+        assertEquals(
+            listOf(0L, 60_000L, 180_000L, 420_000L, 900_000L, 1_860_000L, 3_780_000L),
+            askedAt,
+            "at once, then 1, 2, 4, 8, 16 and 32 minutes after the ask before: seven asks in two hours",
+        )
+        // Then hourly: each ask is a provider call the host pays for.
+        assertEquals(DeviceAttestationAsk.MAX_RETRY_MS, DeviceAttestationAsk.retryAfterMs(7))
+        assertEquals(DeviceAttestationAsk.MAX_RETRY_MS, DeviceAttestationAsk.retryAfterMs(40))
+    }
+
+    @Test
+    fun aLevelThatSettlesStartsTheAskingOver() {
+        var now = 0L
+        val ask = DeviceAttestationAsk { now }
+        assertTrue(ask.dueOnPending())
+        now += 5_000L
+        assertFalse(ask.dueOnPending(), "the ask is out: the next read does not ask again")
+        ask.settled()
+        now += 5_000L
+        assertTrue(ask.dueOnPending(), "a level that is pending again later is asked about at once")
+    }
+
     @Test
     fun comingBackToTheForegroundReadsAtOnceAndStartsTheBackOffOver() = runTest {
         val node = Node(timedOut(), timedOut(), timedOut(), then = answered(5))
