@@ -42,6 +42,8 @@ stills:
   - {name: owner_code, device: a, after: 33, caption: "the desktop: the add-a-device window is open and the code is shown"}
   - {name: phone_first_step, device: b, after: 35, caption: "the phone: step 1, after choosing to add this device"}
   - {name: phone_match, device: b, after: 42, caption: "the phone: the request is sent; the number and words"}
-  - {name: owner_match, device: a, after: 43, caption: "the desktop: the request, with the same number and words"}
+  # After 46, not 43: on a 1200 x 800 window the request and its number are below the fold until the owner
+  # scrolls to it, which the plan does at step 46 (press device_approve_open). Run 49221559712.
+  - {name: owner_match, device: a, after: 46, caption: "the desktop: the request with its number and words, and the question"}
   - {name: owner_approved, device: a, after: 48, caption: "the desktop: after the owner approved"}
   - {name: phone_done, device: b, after: 64, caption: "the phone: where the wizard ends, signed in"}

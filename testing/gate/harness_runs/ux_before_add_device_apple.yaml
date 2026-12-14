@@ -1,0 +1,43 @@
+# The same task as ux_before_add_device.yaml, on Apple's two: a Mac makes a CIRIS ID, then an iPhone is added to it.
+#
+#   python3 -m ciris_harness scene plan ux_before_add_device_apple
+#   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device_apple \
+#       -f platforms="macos ios" -f capture=clips -f duration_minutes=30
+#
+# What differs from the Linux and Android scene, and why:
+#   * `mode: agent` on the phone. The iOS app embeds the agent's runtime, so its wizard has the agent step and
+#     Apply has two more items (the plan is 73 steps, not 66). The phone answers "no" to the agent, which is what
+#     the cards plan when the spec gives no answer.
+#   * The phone's node is the app's own (testing/gate/platform_host.py, `node`): it dials the canonical as every
+#     shipped iOS app does, with nothing for the host to change.
+#
+# TWO macOS RUNNERS, and the simulator app's build is the long part of the iOS leg. The organisation has about five
+# macOS runners: dispatch it alone.
+harness_run: 1
+scene: ux_before_add_device_apple
+says: "a person adds an iPhone to the CIRIS ID they made on a Mac"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 30
+devices:
+  a: {platform: macos, destination: new_id, answers: {name: QA Owner, age: adult, visible: false}}
+  b: {platform: ios, mode: agent, destination: add_device, of: a, answers: {visible: false}}
+content: {username: qaadmin, password: "QaAdmin!2345", confirm: "QaAdmin!2345"}
+pace: {step_s: 1.0, beat_s: 2.0}
+# The same seven cuts, on the same acts.
+beats:
+  - {name: owner_makes_id, device: a, through: auto_open}
+  - {name: owner_shows_code, device: a, through: device_contact_code}
+  - {name: phone_first_step, device: b, through: you_add_device}
+  - {name: phone_sends_code, device: b, through: send}
+  - {name: same_number_and_words, device: a, through: device_match}
+  - {name: owner_approves, device: a, through: device_approve}
+  - {name: phone_finishes, device: b, to: add_device}
+stills:
+  - {name: owner_code, device: a, after: 33, caption: "the Mac: the add-a-device window is open and the code is shown"}
+  - {name: phone_first_step, device: b, after: 35, caption: "the iPhone: step 1, after choosing to add this device"}
+  - {name: phone_match, device: b, after: 42, caption: "the iPhone: the request is sent; the number and words"}
+  # After 46, not 43: on a 1200 x 800 window the request and its number are below the fold until the owner
+  # scrolls to it, which the plan does at step 46 (press device_approve_open). Run 49221559712.
+  - {name: owner_match, device: a, after: 46, caption: "the Mac: the request with its number and words, and the question"}
+  - {name: owner_approved, device: a, after: 48, caption: "the Mac: after the owner approved"}
+  - {name: phone_done, device: b, after: 71, caption: "the iPhone: where the wizard ends, signed in"}

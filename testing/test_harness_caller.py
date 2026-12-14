@@ -180,6 +180,28 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
         sc.plan({**spec, "beats": [{"name": "x", "device": "b", "through": "no_such_act"}]}, sc.card_planner(cfg))
 
 
+def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in_agent_mode():
+    """ux_before_add_device_apple.yaml: a Mac and an iPhone. The iOS app embeds the agent's runtime, so the phone
+    is planned in mode agent (the wizard's agent step, two more Apply items); the beats are cut on the same acts."""
+    from ciris_harness import crossrun
+    from ciris_harness import scene as sc
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    linux = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
+    apple = run_spec.load(run_spec.find("ux_before_add_device_apple", cfg.runs, ROOT))
+    assert [(b["name"], b.get("through"), b.get("to")) for b in apple["beats"]] == [
+        (b["name"], b.get("through"), b.get("to")) for b in linux["beats"]]
+    assert (apple["devices"]["a"]["platform"], apple["devices"]["b"]["platform"]) == ("macos", "ios")
+    assert apple["devices"]["b"]["mode"] == "agent" and "ab" not in apple
+    sp = sc.plan(apple, sc.card_planner(cfg))
+    by_n = {s.n: s for s in sp.steps}
+    assert sp.devices["b"]["context"] == {"mode": "agent"} and sp.devices["a"]["context"] == {"mode": "node"}
+    assert {"run_agent", "run_anchor"} <= {s.inst for s in sp.steps if s.device == "b"}, "the agent's Apply items"
+    for s in apple["stills"]:
+        assert by_n[s["after"]].device == s["device"], s
+    cross = crossrun.plan(apple, ["macos", "ios"], sc.app_devices(apple), "1-1")
+    assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
+
+
 def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     spec = run_spec.load(cfg.runs / "five_platform.yaml")

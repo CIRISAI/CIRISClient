@@ -311,9 +311,15 @@ class AndroidRecorder:
                 return False
             lst = self.path.with_suffix(".concat.txt")
             lst.write_text("".join(f"file '{p.name}'\n" for p in local), encoding="utf-8")
+            # ABSOLUTE PATHS, AND NO cwd. The engine names the clip relative to the leg's working directory
+            # (capture/clips/b.mp4). This call used to pass that relative list and output AND run ffmpeg in the
+            # clip's own directory, so ffmpeg looked for capture/clips/capture/clips/b.concat.txt: "Error opening
+            # input file capture/clips/b.concat.txt" (run 49221559712, the first Android clip longer than one
+            # 180 s segment; the scene itself had passed). The list's `file` lines are bare names, which the
+            # concat demuxer reads against the list's own directory, so no working directory is needed.
             r = self.sh([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i",
-                         str(lst), "-c", "copy", str(self.path)], capture_output=True, text=True, timeout=600,
-                        cwd=str(self.path.parent))
+                         str(lst.resolve()), "-c", "copy", str(self.path.resolve())], capture_output=True, text=True,
+                        timeout=600)
             if r.returncode != 0:
                 self.notes.append(f"ffmpeg concat exit {r.returncode}: {(r.stderr or '')[-200:]}")
                 return False
