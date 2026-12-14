@@ -383,6 +383,17 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
 **Ruled by the owner**
 
 - The circle is a label and a filter, not a destination (2026-12-10, confirmed 2026-12-13).
+- The bar: "best in class usable, which means a simple UX implementing best practices". Design judgment is delegated
+  to the client lead, held to the mission through the cards.
+- The wallet feature is removed ("it was never fully enabled and no funds sat in them"); a wallet adapter may return
+  "once appropriate technology exists". Client: #453. Agent: CIRISAgent#1457.
+- On-device model inference is offered disabled everywhere, "needs more testing, coming soon or use BYOK"; an
+  install already on it keeps running. "The screen is enough": the agent does not refuse it. Client 0.6.11, CSD-083
+  and CSD-021.
+- A phone's node sleeps 30 seconds after the app is backgrounded; a live call holds the sleep off; it stays awake on
+  power, and the Android foreground service and a quiet notification stay while the node sleeps. The harness proves
+  resume, not restart (#451, CIRISHarness#47).
+- A startup sequence replayed over a backend that is already serving is a bug (#459).
 
 **Ruled by CIRISConstitution on #278, 2026-12-13 (registry draft 6, rc24 at a6405c2c)**
 
@@ -399,13 +410,21 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
   not filed with CC.
 - The ruling found CSD-005 and CSD-091 disagreeing on the scope of a two-person chat's acceptance. The server puts it
   at `community` (CIRISServer `src/rooms.rs`, `GroupKind::Community`), so CSD-005 was corrected.
-- The bar: "best in class usable, which means a simple UX implementing best practices". Design judgment is delegated
-  to the client lead, held to the mission through the cards.
-- The wallet feature is removed ("it was never fully enabled and no funds sat in them"); a wallet adapter may return
-  "once appropriate technology exists". Client: #453. Agent: CIRISAgent#1457.
-- A phone's node sleeps 30 seconds after the app is backgrounded; a live call holds the sleep off; it stays awake on
-  power. The harness proves resume, not restart (#451, CIRISHarness#47).
-- A startup sequence replayed over a backend that is already serving is a bug (#459).
+
+**What the harness needs from the standard (queued by CIRISConstitution as registry draft 7)**
+
+Each item came from a real run that broke on 2026-12-13. The Constitution chooses the shapes.
+
+1. Who performs an act: the person, or the app by itself. Getting it wrong broke the five-platform gate (CSD-147's
+   `run_link` read as a press) and pacing (a hold after the app's own steps).
+2. A surface that leaves by itself, when the app's own last act opens another surface.
+3. Facts of the device: an input kind that is neither a choice nor a read of the node (CSD-083's `device.on_device`).
+4. A product-level switch while a ruling holds (the on-device ruling needed a card-level literal).
+5. Reading a write back: the read that observes what a write became, so a runner checks the row landed by the card.
+6. A law on what a harness may observe: only what is drawn and what the node answers on cited routes.
+
+With the owner, not queued: whether the standard should describe a run across devices (adding a device, adding a
+contact, a call), which today lives in the client's dial files. Continuity across a background stays with CSD-149.
 
 **Design calls made by the client lead, each written into a card or an issue**
 
@@ -432,9 +451,19 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
 - Resume judged by the screen, not only the process: CIRISHarness#53.
 - iOS cannot keep a call up in the background: #458.
 
+**Proven on real apps, 2026-12-13**
+
+- A paced, filmed first run passed on Linux, macOS, Windows, Android and iOS at CIRISHarness v0.9.0 against
+  ciris-server v0.6.11 (CIRISClient run 49167905480): pace holds only after a step the person takes, and every clip
+  was read back and verified.
+- A run across runners passes values through the run's own artifacts with no token (CIRISHarness self-test, four
+  green runs).
+
 **Not yet true, and the refactor waits on it**
 
 - A comparison of two different builds on phones has not run.
 - The noise floor's thresholds are chosen, not measured.
 - Two devices in one recording, and a scripted scene, have not run on a real app.
+- Sleep and resume (`cycles`) and a device's own facts (`facts`) have run against fakes only; their first real runs
+  are CIRISAgent's phone legs on 3.0.9.
 - The four acceptance tasks have no recorded "before".
