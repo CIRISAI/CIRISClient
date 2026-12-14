@@ -1497,6 +1497,7 @@
     "setup_agent_provider": "कौन सा प्रदाता?",
     "setup_agent_on_device": "इस डिवाइस पर",
     "setup_agent_on_device_cost": "यहाँ एक छोटा मॉडल चलता है। निजी और मुफ़्त, लेकिन धीमा।",
+    "on_device_not_yet": "अधिक परीक्षण की आवश्यकता है। जल्द आ रहा है। फिलहाल, किसी प्रदाता के साथ अपनी खुद की API कुंजी का उपयोग करें (BYOK)।",
     "setup_agent_ollama": "इस कंप्यूटर पर Ollama",
     "setup_agent_ollama_cost": "किसी कुंजी की आवश्यकता नहीं है। Ollama चल रहा होना चाहिए।",
     "setup_agent_other_provider": "कोई अन्य प्रदाता",

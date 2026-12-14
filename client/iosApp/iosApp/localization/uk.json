@@ -1164,6 +1164,7 @@
     "setup_agent_provider": "Який постачальник?",
     "setup_agent_on_device": "На цьому пристрої",
     "setup_agent_on_device_cost": "Тут працює невелика модель. Приватно й безкоштовно, але повільніше.",
+    "on_device_not_yet": "Потребує додаткового тестування. Незабаром. Наразі використовуйте власний API-ключ постачальника (BYOK).",
     "setup_agent_ollama": "Ollama на цьому комп'ютері",
     "setup_agent_ollama_cost": "Ключ не потрібен. Ollama повинна бути запущена.",
     "setup_agent_other_provider": "Інший постачальник",

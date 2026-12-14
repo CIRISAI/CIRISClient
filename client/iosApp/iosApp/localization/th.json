@@ -4737,6 +4737,7 @@
     "setup_agent_provider": "ผู้ให้บริการใด",
     "setup_agent_on_device": "บนอุปกรณ์นี้",
     "setup_agent_on_device_cost": "โมเดลขนาดเล็กทำงานที่นี่ เป็นส่วนตัวและฟรี แต่ช้ากว่า",
+    "on_device_not_yet": "ต้องการการทดสอบเพิ่มเติม เร็วๆ นี้ ในระหว่างนี้ ให้ใช้คีย์เอพีไอของคุณเองกับผู้ให้บริการ (BYOK)",
     "setup_agent_ollama": "Ollama บนคอมพิวเตอร์เครื่องนี้",
     "setup_agent_ollama_cost": "ไม่ต้องใช้คีย์ Ollama ต้องกำลังทำงานอยู่",
     "setup_agent_other_provider": "ผู้ให้บริการอื่น",

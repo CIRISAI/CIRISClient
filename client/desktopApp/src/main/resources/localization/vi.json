@@ -1259,6 +1259,7 @@
     "setup_agent_provider": "Nhà cung cấp nào?",
     "setup_agent_on_device": "Trên thiết bị này",
     "setup_agent_on_device_cost": "Một mô hình nhỏ chạy tại đây. Riêng tư và miễn phí, nhưng chậm hơn.",
+    "on_device_not_yet": "Cần thêm thời gian thử nghiệm. Sắp ra mắt. Hiện tại, hãy sử dụng khóa API của riêng bạn với một nhà cung cấp (BYOK).",
     "setup_agent_ollama": "Ollama trên máy tính này",
     "setup_agent_ollama_cost": "Không cần khóa. Ollama phải đang chạy.",
     "setup_agent_other_provider": "Nhà cung cấp khác",

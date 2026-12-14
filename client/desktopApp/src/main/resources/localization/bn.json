@@ -1452,6 +1452,7 @@
     "setup_agent_provider": "কোন প্রোভাইডার?",
     "setup_agent_on_device": "এই ডিভাইসে",
     "setup_agent_on_device_cost": "এখানে একটি ছোট মডেল চলে। ব্যক্তিগত ও বিনামূল্যে, তবে ধীরগতির।",
+    "on_device_not_yet": "আরও পরীক্ষার প্রয়োজন। শীঘ্রই আসছে। আপাতত, কোনো প্রদানকারীর সাথে আপনার নিজের API কী ব্যবহার করুন (BYOK)।",
     "setup_agent_ollama": "এই কম্পিউটারে Ollama",
     "setup_agent_ollama_cost": "কোনো কী প্রয়োজন নেই। Ollama চালু থাকতে হবে।",
     "setup_agent_other_provider": "অন্য প্রোভাইডার",

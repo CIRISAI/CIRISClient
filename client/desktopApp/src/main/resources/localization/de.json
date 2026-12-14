@@ -1472,6 +1472,7 @@
     "setup_agent_provider": "Welcher Anbieter?",
     "setup_agent_on_device": "Auf diesem Gerät",
     "setup_agent_on_device_cost": "Hier läuft ein kleines Modell. Privat und kostenlos, aber langsamer.",
+    "on_device_not_yet": "Benötigt noch weitere Tests. Demnächst verfügbar. Verwenden Sie vorerst Ihren eigenen API-Schlüssel mit einem Anbieter (BYOK).",
     "setup_agent_ollama": "Ollama auf diesem Rechner",
     "setup_agent_ollama_cost": "Kein Schlüssel erforderlich. Ollama muss ausgeführt werden.",
     "setup_agent_other_provider": "Ein anderer Anbieter",
