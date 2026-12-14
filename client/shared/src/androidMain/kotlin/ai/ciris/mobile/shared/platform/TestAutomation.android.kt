@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Android implementation of test automation.
  * Delegates to shared TestAutomationState when test mode is enabled.
- * When CIRIS_TEST_MODE=true, tracks element positions for the Ktor HTTP server.
+ * In test mode (AndroidTestAutomationServer.isTestModeEnabled: the host's own
+ * decision, or a switch outside the app on a debuggable build only), tracks
+ * element positions for the Ktor HTTP server.
  */
 actual object TestAutomation {
     actual val textInputRequests: StateFlow<TextInputRequest?> = TestAutomationState.textInputRequests

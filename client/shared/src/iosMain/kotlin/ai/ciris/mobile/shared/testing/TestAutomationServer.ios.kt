@@ -24,8 +24,8 @@ private fun htonl(value: UInt): UInt {
 
 /**
  * Minimal HTTP server for iOS using POSIX sockets.
- * Provides the same test automation endpoints as the desktop Ktor server.
- * Only starts when CIRIS_TEST_MODE=true.
+ * Provides the same test automation endpoints as the desktop Ktor server, on loopback only.
+ * Only starts in test mode ([IosTestMode]): never in a release build.
  */
 class IOSTestAutomationServer(private val port: Int = 9091) {
 
@@ -352,32 +352,38 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
         private var instance: IOSTestAutomationServer? = null
 
         fun startIfEnabled() {
-            val testMode = platform.posix.getenv("CIRIS_TEST_MODE")?.toKString()?.lowercase()
-            if (testMode in listOf("true", "1", "yes")) {
-                val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
-                // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
-                UxVariants.load(
-                    platform.Foundation.NSProcessInfo.processInfo.environment.entries
-                        .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
-                        .toMap(),
-                    testMode = true,
-                )
-                                // ONE SERVER, ONCE (CIRISClient#31).
-                //
-                // Without this a second call built a second server whose bind
-                // FAILED on the already-taken port, and then overwrote
-                // `instance` with the broken one — so a later stop() stopped
-                // the wrong object and left the working server running. The
-                // reporter found it on iOS; Android had the identical hole, and
-                // it matters the moment a host wants to start earlier than
-                // CIRISApp's LaunchedEffect.
-                if (instance != null) {
-                    NSLog("[TestAutomation.ios] Server already started; ignoring")
-                    return
+            // CIRIS_TEST_MODE, on a simulator or development-signed build only (CIRISClient#473):
+            // a release build never opens this server, whatever its environment says.
+            if (!IosTestMode.enabled()) {
+                val ignored = IosTestMode.ignored()
+                if (ignored.isNotEmpty()) {
+                    nsLogVerbatim("[TestAutomation.ios] Test mode NOT enabled: this is a release build, so it ignores $ignored")
                 }
-                nsLogVerbatim("[TestAutomation.ios] Test mode enabled, starting server on port $port")
-                instance = IOSTestAutomationServer(port).also { it.start() }
+                return
             }
+            val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
+            // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
+            UxVariants.load(
+                platform.Foundation.NSProcessInfo.processInfo.environment.entries
+                    .mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }
+                    .toMap(),
+                testMode = true,
+            )
+            // ONE SERVER, ONCE (CIRISClient#31).
+            //
+            // Without this a second call built a second server whose bind
+            // FAILED on the already-taken port, and then overwrote
+            // `instance` with the broken one — so a later stop() stopped
+            // the wrong object and left the working server running. The
+            // reporter found it on iOS; Android had the identical hole, and
+            // it matters the moment a host wants to start earlier than
+            // CIRISApp's LaunchedEffect.
+            if (instance != null) {
+                NSLog("[TestAutomation.ios] Server already started; ignoring")
+                return
+            }
+            nsLogVerbatim("[TestAutomation.ios] Test mode enabled, starting server on port $port")
+            instance = IOSTestAutomationServer(port).also { it.start() }
         }
 
         fun stop() {

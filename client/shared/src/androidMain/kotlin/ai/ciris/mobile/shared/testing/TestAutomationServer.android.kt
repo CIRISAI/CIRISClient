@@ -18,8 +18,8 @@ private const val TAG = "TestAutomation.android"
 /**
  * Test Automation HTTP Server for Android.
  * Uses Ktor CIO engine (same as Desktop).
- * Provides HTTP endpoints for UI automation on port 8091.
- * Only starts when CIRIS_TEST_MODE=true.
+ * Provides HTTP endpoints for UI automation on port 9091, on loopback only.
+ * Only starts in test mode ([AndroidTestAutomationServer.isTestModeEnabled]).
  */
 class AndroidTestAutomationServer(private val port: Int = 9091) {
 
@@ -252,23 +252,23 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
 
         private var instance: AndroidTestAutomationServer? = null
 
-        // Can be set programmatically before app starts (e.g., from test runner)
+        /**
+         * The HOST's own decision, made in its build: both hosts set it from a
+         * `BuildConfig` field that is true in their debug build type only. It
+         * is the one way a build that is not debuggable enters test mode;
+         * nothing left on a device can (CIRISClient#473, [TestModeGate]).
+         */
         @Volatile
         var forceTestMode: Boolean = false
 
         /**
-         * Start the test server if CIRIS_TEST_MODE is enabled.
+         * Start the test server if the app is in test mode ([isTestModeEnabled]).
          * Call this from the main activity or application class.
-         *
-         * Test mode can be enabled via:
-         * 1. forceTestMode = true (set programmatically)
-         * 2. File /data/local/tmp/ciris_test_mode exists
-         * 3. System property (via adb shell setprop)
          */
         fun startIfEnabled() {
             if (isTestModeEnabled()) {
                 val port = 9091
-                                // ONE SERVER, ONCE (CIRISClient#31).
+                // ONE SERVER, ONCE (CIRISClient#31).
                 //
                 // Without this a second call built a second server whose bind
                 // FAILED on the already-taken port, and then overwrote
@@ -281,10 +281,16 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
                     Log.i(TAG, "Server already started; ignoring")
                     return
                 }
+                if (!RunningApp.isDebuggable()) {
+                    Log.w(TAG, "Test mode is forced by the host's own code on a build that is not debuggable")
+                }
                 Log.i(TAG, "Test mode enabled, starting server on port $port")
                 instance = AndroidTestAutomationServer(port).also { it.start() }
             } else {
-                Log.d(TAG, "Test mode not enabled")
+                // Said at startup, not on every read: a release app with a leftover file says why it is not in test mode.
+                val ignored = TestModeGate.ignored(RunningApp::isDebuggable, outsideSwitches)
+                if (ignored.isEmpty()) Log.d(TAG, "Test mode not enabled")
+                else Log.w(TAG, "Test mode NOT enabled: this build is not debuggable, so it ignores $ignored")
             }
         }
 
@@ -293,26 +299,33 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
             instance = null
         }
 
-        fun isTestModeEnabled(): Boolean {
-            // Check programmatic flag first
-            if (forceTestMode) return true
+        /**
+         * Everything outside the app that can ask for test mode: the file the
+         * harness arms with `adb shell touch` (testing/gate/bringup.py), the
+         * process environment, and the properties `CIRIS_TEST_MODE` and
+         * `debug.CIRIS_TEST_MODE`. Read only when the running app is debuggable.
+         */
+        private val outsideSwitches = TestModeGate.androidSwitches(
+            fileExists = { java.io.File(it).exists() },
+            env = { System.getenv(it) },
+            property = { System.getProperty(it) },
+        )
 
-            // Check for test mode file (can be created via: adb shell touch /data/local/tmp/ciris_test_mode)
-            try {
-                if (java.io.File("/data/local/tmp/ciris_test_mode").exists()) {
-                    Log.i(TAG, "Test mode enabled via /data/local/tmp/ciris_test_mode file")
-                    return true
-                }
-            } catch (e: Exception) {
-                // Ignore permission errors
-            }
-
-            // Check system properties and environment
-            // Also check debug.CIRIS_TEST_MODE for adb setprop support
-            val testMode = System.getenv("CIRIS_TEST_MODE")?.lowercase()
-                ?: System.getProperty("CIRIS_TEST_MODE")?.lowercase()
-                ?: System.getProperty("debug.CIRIS_TEST_MODE")?.lowercase()
-            return testMode in listOf("true", "1", "yes")
-        }
+        /**
+         * Whether the app is in test mode: the host said so in its own code
+         * ([forceTestMode]), or the RUNNING app is debuggable and a switch
+         * outside it is on.
+         *
+         * A build that is not debuggable never enters test mode from outside
+         * (CIRISClient#473). This used to answer true on every build when the
+         * file existed, so a release app on a person's phone sent the test
+         * pattern and a tone into a call, and listened on 9091, because of a
+         * file left on the phone months earlier.
+         */
+        fun isTestModeEnabled(): Boolean = TestModeGate.enabled(
+            hostForced = forceTestMode,
+            debuggable = RunningApp::isDebuggable,
+            switches = outsideSwitches,
+        )
     }
 }

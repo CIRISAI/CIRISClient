@@ -10,24 +10,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
-import kotlinx.cinterop.toKString
 import kotlinx.coroutines.flow.StateFlow
-import platform.posix.getenv
 
 /**
  * iOS implementation of test automation.
  * Delegates to shared TestAutomationState.
- * When CIRIS_TEST_MODE=true, tracks element positions for the POSIX HTTP server.
+ * In test mode (IosTestMode), tracks element positions for the POSIX HTTP server.
  */
 actual object TestAutomation {
     actual val textInputRequests: StateFlow<TextInputRequest?> = TestAutomationState.textInputRequests
     actual val fileInjectionRequests: StateFlow<PickedFile?> = TestAutomationState.fileInjectionRequests
 
-    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
     actual fun isEnabled(): Boolean {
         if (TestAutomationState.isEnabled) return true
-        val testMode = getenv("CIRIS_TEST_MODE")?.toKString()?.lowercase()
-        val enabled = testMode in listOf("true", "1", "yes")
+        // The variable, on a simulator or development-signed build only (CIRISClient#473).
+        val enabled = ai.ciris.mobile.shared.testing.IosTestMode.enabled()
         if (enabled) TestAutomationState.isEnabled = true
         return enabled
     }
