@@ -265,6 +265,9 @@ class CallViewModel(
         }.launchIn(scope)
         // Audio follows the node's ready; a member's departure releases their slot.
         state.onEach { s ->
+            // Calls keep the session alive (the owner's ruling): joining or in the call,
+            // the request gate stays open with the app in the background (AppVisibility).
+            ai.ciris.mobile.shared.platform.AppVisibility.hold(this@CallViewModel, s is CallState.Joining || s is CallState.InCall)
             if (s is CallState.InCall && s.ready && audio == null && !starting) {
                 starting = true
                 startAudio()
@@ -548,6 +551,7 @@ class CallViewModel(
 
     fun close() {
         leave()
+        ai.ciris.mobile.shared.platform.AppVisibility.hold(this, false)
         // The scope ends only once the camera is let go: a sync may be holding it right now.
         scope.launch { videoLock.withLock { stopCamera() } }.invokeOnCompletion { scope.cancel() }
     }

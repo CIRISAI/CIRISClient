@@ -119,6 +119,8 @@ fun StartupScreen(
         val shouldRotate = languagesPreloaded && !phase.settled
         if (shouldRotate) {
             while (true) {
+                // Each turn re-renders the whole splash in another language: not in the background.
+                ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
                 delay(2500)
                 rotationLanguageIndex = (rotationLanguageIndex + 1) % SUPPORTED_LANGUAGES.size
                 val nextLang = SUPPORTED_LANGUAGES[rotationLanguageIndex]

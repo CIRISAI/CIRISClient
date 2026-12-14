@@ -187,6 +187,8 @@ class StartupViewModel(
                     break
                 }
                 _elapsedSeconds.value = ((Clock.System.now().toEpochMilliseconds() - startTime) / 1000).toInt()
+                // A 10 Hz tick for the splash's counter: not while the app is away.
+                ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
                 delay(100)  // Update more frequently for smoother display
             }
         }

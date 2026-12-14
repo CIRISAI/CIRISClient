@@ -904,6 +904,8 @@ fun CIRISApp(
     // that had passed its hour became "Your session is no longer valid".
     LaunchedEffect(Unit) {
         while (true) {
+            // A file read every 10 s: it sleeps with the app (AppVisibility).
+            ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             kotlinx.coroutines.delay(10_000)
             if (envFileUpdater.checkTokenRefreshSignal()) {
                 PlatformLogger.i(TAG, "[TOKEN_HANDSHAKE] agent asked for a fresh billing token - triggering refresh")

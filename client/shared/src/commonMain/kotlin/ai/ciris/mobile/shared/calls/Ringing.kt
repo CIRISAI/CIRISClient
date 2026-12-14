@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.calls
 
 import ai.ciris.mobile.shared.calls.media.AudioSink
 import ai.ciris.mobile.shared.calls.media.CallAudioFormat
+import ai.ciris.mobile.shared.platform.AppVisibility
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -139,6 +140,11 @@ interface RingTransport {
  * The stream is reopened when it drops, with a growing wait (1 s doubling to 30 s,
  * reset once a frame arrives), and every opening frame replaces what was held, so a
  * ring that ended while the stream was down does not linger.
+ *
+ * In the background ([AppVisibility]) an open stream stays open and still rings;
+ * past the grace, with nothing ringing, a dropped stream is reopened when the app
+ * returns, and its opening frame says what is ringing then. While something rings,
+ * the watcher holds the gate open, so the answer or the decline still goes.
  */
 class RingWatcher(
     private val transport: RingTransport,
@@ -183,7 +189,7 @@ class RingWatcher(
     fun stop() {
         job?.cancel()
         job = null
-        _ringing.value = emptyList()
+        setRinging(emptyList())
         noticeTimers.values.forEach { it.cancel() }
         noticeTimers.clear()
         _notices.value = emptyList()
@@ -194,7 +200,7 @@ class RingWatcher(
             is RingEvent.Now -> replace(event.ringing)
             is RingEvent.Ringing -> {
                 handled.remove(event.ring.room)
-                _ringing.value = _ringing.value.filterNot { it.room == event.ring.room } + event.ring
+                setRinging(_ringing.value.filterNot { it.room == event.ring.room } + event.ring)
             }
             is RingEvent.Notice -> {
                 val ring = event.ring
@@ -207,20 +213,30 @@ class RingWatcher(
             }
             is RingEvent.Ended -> {
                 PlatformLogger.i(TAG, "[ring] ended room=${event.room} why=${event.why.wire ?: "other"}")
-                _ringing.value = _ringing.value.filterNot { it.room == event.room && (event.callId.isEmpty() || it.callId == event.callId) }
+                setRinging(_ringing.value.filterNot { it.room == event.room && (event.callId.isEmpty() || it.callId == event.callId) })
             }
             RingEvent.Resync -> replace(runCatching { transport.ringingNow() }.getOrElse { _ringing.value })
         }
     }
 
+    /**
+     * What is ringing, and the request gate with it: an incoming ring keeps the
+     * session alive in the background as a call does (the node counts rings
+     * too, `live_call_counts`), so answering or declining it still reaches the node.
+     */
+    private fun setRinging(now: List<IncomingRing>) {
+        _ringing.value = now
+        AppVisibility.hold(this, now.isNotEmpty())
+    }
+
     private fun replace(now: List<IncomingRing>) {
-        _ringing.value = now.filterNot { it.room in handled }
+        setRinging(now.filterNot { it.room in handled })
     }
 
     /** This device is answering [room]: the call screen joins, and that join stops the ring here. */
     fun answered(room: String) {
         handled += room
-        _ringing.value = _ringing.value.filterNot { it.room == room }
+        setRinging(_ringing.value.filterNot { it.room == room })
         dismissNotice(room)
     }
 
@@ -233,7 +249,7 @@ class RingWatcher(
     /** Declines [room]'s ring. The ring goes from this device at once, whatever the node answers. */
     suspend fun decline(room: String, reason: DeclineReason): DeclineAnswer? {
         handled += room
-        _ringing.value = _ringing.value.filterNot { it.room == room }
+        setRinging(_ringing.value.filterNot { it.room == room })
         PlatformLogger.i(TAG, "[ring] decline room=$room reason=${reason.wire}")
         return runCatching { transport.decline(room, reason) }
             .onFailure { PlatformLogger.w(TAG, "[ring] decline failed: ${it.message?.take(120)}") }
