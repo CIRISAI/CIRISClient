@@ -139,6 +139,25 @@ def test_no_server_version_is_a_failure_by_name(env, monkeypatch):
         host.install(_leg(env, "linux"), 60)
 
 
+def test_a_leg_alone_dials_no_one_and_a_leg_of_a_run_across_runners_starts_as_shipped():
+    """`--bootstrap none` keeps a leg that needs no other device off the real network. A leg that is one place of
+    a scene or dial across runners has to meet the other runners' nodes, and the canonical is the only place it
+    can: it starts as a shipped install does. The leg's place is `cross` in HARNESS_LEG, as resolve writes it."""
+    alone = {"HARNESS_LEG": json.dumps({"platform": "linux", "mode": "run", "capture": "clips"})}
+    assert ph.node_args("/n/ciris-server", "/w/home", alone) == ["/n/ciris-server", "--home", "/w/home",
+                                                                  "--bootstrap", "none"]
+    assert ph.node_args("/n/ciris-server", "/w/home", {})[-2:] == ["--bootstrap", "none"]
+    cross = {"run": "49-1", "coordinator": "a", "devices": {"a": "linux", "b": "android"}, "device": "b",
+             "role": "worker", "mailbox": "artifacts"}
+    placed = {"HARNESS_LEG": json.dumps({"platform": "android", "mode": "scene", "cross": cross})}
+    assert ph.across_runners(placed) == cross
+    assert ph.node_args("/n/ciris-server", "/w/home", placed) == ["/n/ciris-server", "--home", "/w/home"]
+    # what is not a place is not read as one: no JSON, a list, an empty `cross`
+    for raw in ("not json", "[]", json.dumps({"cross": {}}), json.dumps({"cross": "yes"})):
+        assert ph.across_runners({"HARNESS_LEG": raw}) == {}, raw
+        assert "--bootstrap" in ph.node_args("/n/ciris-server", "/w/home", {"HARNESS_LEG": raw}), raw
+
+
 def test_teardown_with_nothing_started_is_quiet_and_can_run_twice(env):
     calls = []
     for p in pl.PLATFORMS:

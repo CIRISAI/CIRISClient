@@ -1,0 +1,57 @@
+# The UX refactor's acceptance task "add a second device", on the app as it is (CIRISClient#385, "Acceptance";
+# docs/ux-refactor-brief.md). A scene: a desktop makes a CIRIS ID, then a phone is added to it. The cards plan every
+# step (destination `new_id` on the desktop; destination and conversation `add_device` on the phone, approver
+# CSD-094, joiner CSD-083, CSD-093 and CSD-147, testing/gate/case_overlays/destinations/first_run.yaml). The beats
+# only say where the cuts fall.
+#
+#   python3 -m ciris_harness scene plan ux_before_add_device      # the beats and their steps, from the cards
+#   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device \
+#       -f platforms="linux android" -f capture=marketing -f duration_minutes=30
+#
+# `capture=marketing` is a scene's clips and stills together; `clips` or `stills` takes one of them. The recorded
+# "before" on client 0.6.11 (run 49226253460) is docs/ux-baseline/add_device.md.
+#
+# It runs across two runners: the Linux leg (`a`, the device of the first beat) coordinates and the Android leg is
+# its worker, through the run's own artifacts (CIRISHarness docs/cross-runner.md). Each leg's node starts as a
+# shipped install does and the two reach each other through the canonical (testing/gate/platform_host.py, `node`).
+#
+# THE SAME SPEC IS BOTH ARMS OF AN A/B. Nothing here names a client: arm A is the `client` input and arm B the `ab`
+# input. Both arms are planned from the cards of the commit the run is dispatched from (an arm B leg builds its
+# client from arm B's tree; the plan is still made from the checkout's cards). A beat names an act of a card, so
+# cards with no such act are refused by resolve, by name, before any node starts.
+harness_run: 1
+scene: ux_before_add_device
+says: "a person adds a phone to the CIRIS ID they made on a desktop"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 30
+devices:
+  a: {platform: linux,   destination: new_id, answers: {name: QA Owner, age: adult, visible: false}}
+  b: {platform: android, destination: add_device, of: a, answers: {visible: false}}
+content: {username: qaadmin, password: "QaAdmin!2345", confirm: "QaAdmin!2345"}
+# step_s is held after each step the person takes (never inside the app's own chain); beat_s after each beat.
+pace: {step_s: 1.0, beat_s: 2.0}
+beats:
+  # The desktop's own first run, to where it is signed in. Not part of the task; the task needs an ID to add to.
+  - {name: owner_makes_id, device: a, through: auto_open}
+  # The task starts here. The owner opens the add-a-device window; the code is on the screen when the beat ends.
+  - {name: owner_shows_code, device: a, through: device_contact_code}
+  - {name: phone_first_step, device: b, through: you_add_device}
+  - {name: phone_sends_code, device: b, through: send}
+  # The node's answer on the phone, then the engine reads both screens: the same number and words.
+  - {name: same_number_and_words, device: a, through: device_match}
+  - {name: owner_approves, device: a, through: device_approve}
+  - {name: phone_finishes, device: b, to: add_device}
+  # THE END IS ON FILM. A clip stops after the last step, so both screens are held where the person lands:
+  # the phone signed in, and the owner's desktop with the request's line saying Added.
+  - {name: both_landed, wait: 5}
+stills:
+  - {name: owner_code, device: a, after: 33, caption: "the desktop: the add-a-device window is open and the code is shown"}
+  - {name: phone_first_step, device: b, after: 35, caption: "the phone: step 1, after choosing to add this device"}
+  - {name: phone_match, device: b, after: 42, caption: "the phone: the request is sent; the number and words"}
+  # After 46, not 43: on a 1200 x 800 window the request and its number are below the fold until the owner
+  # scrolls to it, which the plan does at step 46 (press device_approve_open). Run 49221559712.
+  - {name: owner_match, device: a, after: 46, caption: "the desktop: the request with its number and words, and the question"}
+  - {name: owner_approved, device: a, after: 48, caption: "the desktop: after the owner approved"}
+  - {name: phone_done, device: b, after: 64, caption: "the phone: where the wizard ends, signed in"}
+  # 65 is the owner's last step (its sign-out at the node, which leaves the app's screen as it is).
+  - {name: owner_end, device: a, after: 65, caption: "the desktop at the end: the request's line says Added"}

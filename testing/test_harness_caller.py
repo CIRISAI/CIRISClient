@@ -68,7 +68,11 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     assert set(job["with"]) <= set(harness["on"]["workflow_call"]["inputs"]), set(job["with"])
     assert job["permissions"] == {"contents": "read"} and caller["permissions"] == {"contents": "read"}
     assert "secrets" not in job and "secrets: inherit" not in CALLER.read_text(encoding="utf-8")
-    assert (job["with"]["mode"], job["with"]["target"], job["with"]["model"]) == ("run", "new_id", "mock")
+    # mode: the gate's `run` unless a dispatch asks for a scene; a schedule has no inputs and so runs the gate
+    mode = caller["on"]["workflow_dispatch"]["inputs"]["mode"]
+    assert (mode["default"], mode["options"]) == ("run", ["run", "scene"])
+    assert job["with"]["mode"] == "${{ inputs.mode || 'run' }}"
+    assert (job["with"]["target"], job["with"]["model"]) == ("new_id", "mock")
     # The gate now: nightly, as five-platform-live-qa.yml was. `schedule` has no inputs, so every input the caller
     # forwards falls back to a literal (an empty `platforms` would run no leg at all).
     assert [s["cron"] for s in caller["on"]["schedule"]] == ["0 6 * * *"]
@@ -128,6 +132,81 @@ def test_the_demo_variant_a_b_spec_resolves_on_the_linux_leg():
     assert spec["devices"]["app"]["destination"] in set(cp.Journey(cfg=cfg).ov.destinations)
     kt = ROOT / "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/testing/UxVariants.kt"
     assert 'const val DEMO = "DEMO"' in kt.read_text(encoding="utf-8")
+
+
+def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone():
+    """testing/gate/harness_runs/ux_before_add_device.yaml, the "before" of the UX refactor's acceptance task "add
+    a second device" (CIRISClient#385): a desktop to `new_id`, a phone to `add_device` of it, cut into beats. The
+    steps are the cards'; a beat that names an act the cards do not plan is refused by the planner here, as it is
+    by resolve. Laid over its two legs, the device of the first beat coordinates and the other is its worker."""
+    from ciris_harness import capture, crossrun
+    from ciris_harness import scene as sc
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    spec = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
+    assert "ab" not in spec, "the same spec is both arms of an A/B: it names no arm B of its own"
+    devices = spec["devices"]
+    assert (devices["a"]["platform"], devices["a"]["destination"]) == ("linux", "new_id")
+    assert (devices["b"]["platform"], devices["b"]["destination"], devices["b"]["of"]) == ("android", "add_device", "a")
+    assert all(d["answers"]["visible"] is False for d in devices.values()), "a test device is not announced"
+    sp = sc.plan(spec, sc.card_planner(cfg))
+    cut = {b.name: (b.device, b.first, b.last) for b in sp.beats}
+    by_n = {s.n: s for s in sp.steps}
+    # each beat ends on the step it names, on the device it names, and the beats cover the plan in order
+    assert [b.name for b in sp.beats] == ["owner_makes_id", "owner_shows_code", "phone_first_step",
+                                          "phone_sends_code", "same_number_and_words", "owner_approves",
+                                          "phone_finishes", "both_landed", "end"]
+    driven = [b for b in sp.beats if b.kind != "wait"]
+    assert [b.first for b in driven][1:] == [b.last + 1 for b in driven][:-1] and driven[-1].last == len(sp.steps)
+    # the end is on film: a wait after the phone's last step and before the sign-outs, and a still of each
+    # device where the person lands (a clip stops after the last step)
+    landed = next(b for b in sp.beats if b.name == "both_landed")
+    assert landed.kind == "wait" and sp.beats.index(landed) == len(sp.beats) - 2
+    ends = {s["name"]: s["after"] for s in spec["stills"] if s["name"] in ("phone_done", "owner_end")}
+    assert by_n[ends["phone_done"]].kind == "observe" and by_n[ends["owner_end"]].kind == "signout"
+    for name, inst in (("owner_makes_id", "auto_open"), ("owner_shows_code", "device_contact_code"),
+                       ("phone_first_step", "you_add_device"), ("phone_sends_code", "send"),
+                       ("same_number_and_words", "device_match"), ("owner_approves", "device_approve")):
+        device, _, last = cut[name]
+        assert (by_n[last].device, by_n[last].inst) == (device, inst), (name, by_n[last].label)
+    assert by_n[cut["same_number_and_words"][2]].kind == "agree"
+    assert by_n[cut["phone_finishes"][2]].device == "b"
+    # the task itself starts after the owner's own first run: every later step is on CSD-094, CSD-083/093 or CSD-147
+    assert {s.card for s in sp.steps if cut["owner_makes_id"][2] < s.n <= cut["phone_finishes"][2]} == {
+        "CSD-094", "CSD-083", "CSD-093", "CSD-147"}
+    # each still is after a step its own device runs (a leg's camera sees only its own device's steps)
+    for s in spec["stills"]:
+        assert by_n[s["after"]].device == s["device"], s
+    # across runners: one leg per device, the first beat's device the coordinator
+    assert capture.leg_device(spec, "linux") == ("a", "") and capture.leg_device(spec, "android") == ("b", "")
+    cross = crossrun.plan(spec, ["linux", "android"], sc.app_devices(spec), "1-1")
+    assert cross == {"run": "1-1", "coordinator": "a", "devices": {"a": "linux", "b": "android"}}
+    assert crossrun.leg_cross(cross, "android")["role"] == "worker"
+    with pytest.raises(crossrun.CrossError, match="no leg runs them"):
+        crossrun.plan(spec, ["linux"], sc.app_devices(spec), "1-1")
+    with pytest.raises(sc.SceneError, match="not a step of"):
+        sc.plan({**spec, "beats": [{"name": "x", "device": "b", "through": "no_such_act"}]}, sc.card_planner(cfg))
+
+
+def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in_agent_mode():
+    """ux_before_add_device_apple.yaml: a Mac and an iPhone. The iOS app embeds the agent's runtime, so the phone
+    is planned in mode agent (the wizard's agent step, two more Apply items); the beats are cut on the same acts."""
+    from ciris_harness import crossrun
+    from ciris_harness import scene as sc
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    linux = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
+    apple = run_spec.load(run_spec.find("ux_before_add_device_apple", cfg.runs, ROOT))
+    assert [(b["name"], b.get("through"), b.get("to")) for b in apple["beats"]] == [
+        (b["name"], b.get("through"), b.get("to")) for b in linux["beats"]]
+    assert (apple["devices"]["a"]["platform"], apple["devices"]["b"]["platform"]) == ("macos", "ios")
+    assert apple["devices"]["b"]["mode"] == "agent" and "ab" not in apple
+    sp = sc.plan(apple, sc.card_planner(cfg))
+    by_n = {s.n: s for s in sp.steps}
+    assert sp.devices["b"]["context"] == {"mode": "agent"} and sp.devices["a"]["context"] == {"mode": "node"}
+    assert {"run_agent", "run_anchor"} <= {s.inst for s in sp.steps if s.device == "b"}, "the agent's Apply items"
+    for s in apple["stills"]:
+        assert by_n[s["after"]].device == s["device"], s
+    cross = crossrun.plan(apple, ["macos", "ios"], sc.app_devices(apple), "1-1")
+    assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
 
 
 def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():

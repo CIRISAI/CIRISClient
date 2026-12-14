@@ -13,8 +13,10 @@ the node binary comes from, which screens count as arrived, and what a red leg s
               declared, the APK installed (bringup.android_plan up to `install`). iOS: uninstall, install.
     node      the run's node, started as the retired .github/actions/ciris-node started it (--home in the leg's work directory,
               --bootstrap none, CIRIS_DEVICE_CLASS=laptop, the identity TTL the engine derived), its ports free first,
-              /health on :4243, and node_guard's mesh check. iOS: the app embeds its own node (the agent's pin), so
-              none is started here; the TTL crosses into the app at launch instead.
+              /health on :4243, and node_guard's mesh check. A leg that is one place of a run across runners (a scene
+              or a dial whose other devices are on other runners) starts it as a shipped install does instead, with
+              no `--bootstrap`: see `node_args`. iOS: the app embeds its own node (the agent's pin), so none is
+              started here; the TTL crosses into the app at launch instead.
     launch    desktop: the jar with CIRIS_TEST_MODE (under xvfb-run on Linux). Android: the claim PIN handed over,
               the node reversed, the automation port forwarded, `am start` until there is a pid. iOS: terminate,
               camera and microphone granted, `simctl launch` with SIMCTL_CHILD_* test mode, run kind and TTL.
@@ -81,6 +83,34 @@ def _server_tag(env: Optional[dict] = None) -> str:
         raise LegFailed("no server version: $HARNESS_COMPONENTS names none (the workflow's resolve job decides it, "
                         "once, for every leg)")
     return tag
+
+
+def across_runners(env: Optional[dict] = None) -> dict:
+    """This leg's place in a run across runners, or {}: `cross` of the leg's matrix entry, which the reusable
+    workflow puts in HARNESS_LEG (resolve writes it for a scene whose beats drive two devices and for a dial with
+    no topology: {run, coordinator, devices, device, role, mailbox}). The engine hands a leg's host no reach
+    (resolve: "each platform leg's node is started by the host's bring-up"), so the host reads it here, as the
+    setup hook reads the leg's `capture` from the same variable."""
+    try:
+        cross = json.loads((os.environ if env is None else env).get("HARNESS_LEG") or "{}").get("cross")
+    except (ValueError, AttributeError):
+        return {}
+    return cross if isinstance(cross, dict) else {}
+
+
+def node_args(binary, home, env: Optional[dict] = None) -> list:
+    """How this leg's node is started.
+
+    ALONE ON ITS RUNNER: `--bootstrap none`. The node dials no one, so a leg that needs no other device puts no
+    identity on the real network (CIRISEdge#1117).
+
+    ONE PLACE OF A RUN ACROSS RUNNERS: as a shipped install starts, with no `--bootstrap`, so its dial set is the
+    canonical seats (ciris_harness.card_reach, `canonical`). The other devices are on other runners, a hosted
+    runner takes no inbound connection, and the canonical is the only place two of them can meet. With
+    `--bootstrap none` the phone's add-device request would have nowhere to go. The node still carries the identity
+    TTL the engine derived (`leg.node_env`), so it leaves the network by itself."""
+    args = [str(binary), "--home", str(home)]
+    return args if across_runners(env) else args + ["--bootstrap", "none"]
 
 
 class ClientPlatform:
@@ -232,8 +262,8 @@ class ClientPlatform:
         env = {**os.environ, "CIRIS_DEVICE_CLASS": os.environ.get("CIRIS_DEVICE_CLASS") or "laptop", **leg.node_env}
         kw: dict = {"start_new_session": True} if os.name == "posix" else {}
         with log.open("wb") as fh:
-            self.node_proc = subprocess.Popen([str(self.node_binary), "--home", str(home), "--bootstrap", "none"],
-                                              stdout=fh, stderr=subprocess.STDOUT, env=env, **kw)
+            self.node_proc = subprocess.Popen(node_args(self.node_binary, home), stdout=fh,
+                                              stderr=subprocess.STDOUT, env=env, **kw)
         if os.name == "posix":
             from ciris_harness import teardown as engine_teardown  # noqa: PLC0415
             engine_teardown.register_process(Path(leg.work).parent, os.getpgid(self.node_proc.pid))
@@ -249,7 +279,11 @@ class ClientPlatform:
                 why = node_guard.mesh_verdict(health, log.read_text(encoding="utf-8", errors="replace"))
                 if why:
                     raise LegFailed(f"the node serves without a mesh, so the run would be invalid: {why}")
-                return f"ciris-server {_server_tag()} serving at {url} (TTL {leg.node_env})"
+                cross = across_runners()
+                leg.info["node_reach"] = "canonical" if cross else "none"
+                how = (f"started as shipped, dialling the canonical: device {cross.get('device')} of a run across "
+                       "runners" if cross else "--bootstrap none")
+                return f"ciris-server {_server_tag()} serving at {url} ({how}; TTL {leg.node_env})"
             time.sleep(2)
         raise LegFailed(f"the node never served at {url} within {timeout_s:.0f}s")
 
