@@ -89,7 +89,7 @@ internal object ImageTrailer {
             }
             "image/jpeg" -> {
                 jpeg = walkJpeg(bytes, 0, bytes.size)
-                end = jpeg?.end ?: lastIndexOf(bytes, "ÿÙ")?.let { it + 2 } ?: return null
+                end = jpeg?.end ?: lastIndexOf(bytes, "\u00FF\u00D9")?.let { it + 2 } ?: return null
             }
             else -> return null
         }

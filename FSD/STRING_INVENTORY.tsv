@@ -2906,6 +2906,7 @@ mobile.files_room_title	client	client	literal	-	-	-	-
 mobile.files_save_blocked	client	client	literal	-	-	-	-
 mobile.files_save_copy	client	client	literal	-	-	-	-
 mobile.files_save_failed	client	client	literal	-	-	-	-
+mobile.files_save_picture_only	client	client	literal	-	-	-	-
 mobile.files_saved_to	client	client	literal	-	232	differs:11	-
 mobile.files_title	client	client	literal	-	172	differs:1	-
 mobile.files_too_large	client	client	literal	-	-	-	-
