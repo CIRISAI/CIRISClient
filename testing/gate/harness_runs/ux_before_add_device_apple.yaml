@@ -32,6 +32,9 @@ beats:
   - {name: same_number_and_words, device: a, through: device_match}
   - {name: owner_approves, device: a, through: device_approve}
   - {name: phone_finishes, device: b, to: add_device}
+  # THE END IS ON FILM. A clip stops after the last step, so both screens are held where the person lands:
+  # the iPhone signed in, and the owner's Mac with the request's line saying Added.
+  - {name: both_landed, wait: 5}
 stills:
   - {name: owner_code, device: a, after: 33, caption: "the Mac: the add-a-device window is open and the code is shown"}
   - {name: phone_first_step, device: b, after: 35, caption: "the iPhone: step 1, after choosing to add this device"}
@@ -41,3 +44,5 @@ stills:
   - {name: owner_match, device: a, after: 46, caption: "the Mac: the request with its number and words, and the question"}
   - {name: owner_approved, device: a, after: 48, caption: "the Mac: after the owner approved"}
   - {name: phone_done, device: b, after: 71, caption: "the iPhone: where the wizard ends, signed in"}
+  # 72 is the owner's last step (its sign-out at the node, which leaves the app's screen as it is).
+  - {name: owner_end, device: a, after: 72, caption: "the Mac at the end: the request's line says Added"}

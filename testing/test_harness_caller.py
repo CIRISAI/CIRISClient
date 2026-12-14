@@ -154,8 +154,15 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     # each beat ends on the step it names, on the device it names, and the beats cover the plan in order
     assert [b.name for b in sp.beats] == ["owner_makes_id", "owner_shows_code", "phone_first_step",
                                           "phone_sends_code", "same_number_and_words", "owner_approves",
-                                          "phone_finishes", "end"]
-    assert [b.first for b in sp.beats][1:] == [b.last + 1 for b in sp.beats][:-1] and sp.beats[-1].last == len(sp.steps)
+                                          "phone_finishes", "both_landed", "end"]
+    driven = [b for b in sp.beats if b.kind != "wait"]
+    assert [b.first for b in driven][1:] == [b.last + 1 for b in driven][:-1] and driven[-1].last == len(sp.steps)
+    # the end is on film: a wait after the phone's last step and before the sign-outs, and a still of each
+    # device where the person lands (a clip stops after the last step)
+    landed = next(b for b in sp.beats if b.name == "both_landed")
+    assert landed.kind == "wait" and sp.beats.index(landed) == len(sp.beats) - 2
+    ends = {s["name"]: s["after"] for s in spec["stills"] if s["name"] in ("phone_done", "owner_end")}
+    assert by_n[ends["phone_done"]].kind == "observe" and by_n[ends["owner_end"]].kind == "signout"
     for name, inst in (("owner_makes_id", "auto_open"), ("owner_shows_code", "device_contact_code"),
                        ("phone_first_step", "you_add_device"), ("phone_sends_code", "send"),
                        ("same_number_and_words", "device_match"), ("owner_approves", "device_approve")):
