@@ -6,16 +6,19 @@
 #
 #   python3 -m ciris_harness scene plan ux_before_add_device      # the beats and their steps, from the cards
 #   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device \
-#       -f platforms="linux android" -f capture=clips -f duration_minutes=30
+#       -f platforms="linux android" -f capture=marketing -f duration_minutes=30
+#
+# `capture=marketing` is a scene's clips and stills together; `clips` or `stills` takes one of them. The recorded
+# "before" on client 0.6.11 (run 49226253460) is docs/ux-baseline/add_device.md.
 #
 # It runs across two runners: the Linux leg (`a`, the device of the first beat) coordinates and the Android leg is
 # its worker, through the run's own artifacts (CIRISHarness docs/cross-runner.md). Each leg's node starts as a
 # shipped install does and the two reach each other through the canonical (testing/gate/platform_host.py, `node`).
 #
 # THE SAME SPEC IS BOTH ARMS OF AN A/B. Nothing here names a client: arm A is the `client` input and arm B the `ab`
-# input. Both arms are planned from the cards of the commit the run is dispatched from (the engine builds arm B's
-# client from its own tree and plans from the checkout's cards). A beat names an act of a card, so cards with no
-# such act are refused by resolve, by name, before any node starts.
+# input. Both arms are planned from the cards of the commit the run is dispatched from (an arm B leg builds its
+# client from arm B's tree; the plan is still made from the checkout's cards). A beat names an act of a card, so
+# cards with no such act are refused by resolve, by name, before any node starts.
 harness_run: 1
 scene: ux_before_add_device
 says: "a person adds a phone to the CIRIS ID they made on a desktop"

@@ -11,7 +11,7 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 | Task | Run spec | Page | Recorded |
 |---|---|---|---|
 | Finish setup | `testing/gate/harness_runs/capture_all.yaml` | [first_run.md](first_run.md) | five platforms |
-| Add a second device | not yet | not yet | no |
+| Add a second device | `testing/gate/harness_runs/ux_before_add_device.yaml` | [add_device.md](add_device.md) | a Linux desktop and an Android phone, on two runners |
 | Find a chat with a person | not yet | not yet | no |
 | Add someone to a group | not yet | not yet | no |
 
