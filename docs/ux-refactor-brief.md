@@ -12,7 +12,7 @@ two disagree, the card and the model win, and this file is corrected.
 
 The client's shell is a grid of five circles by seven tabs. A person picks a circle and a tab before they see anything, and the same thing (a contact, a chat, a member list) shows up in several cells or in none. The refactor replaces the grid with destinations by task.
 
-**The decision (Eric, 2026-12-10, confirmed 2026-12-13): the circle is a label, not a destination.** Each row shows its circle and the circle can filter a list. The registry ruling this needs is asked in CIRISConstitution#278 and has no answer yet.
+**The decision (Eric, 2026-12-10, confirmed 2026-12-13): the circle is a label, not a destination.** Each row shows its circle and the circle can filter a list. CIRISConstitution ruled the registry question on #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`).
 
 **The bar:** best in class to use, which means a simple design that follows established practice. The ambition is to stand in for Discord, Slack, YouTube, Reddit and Wikipedia.
 
@@ -283,7 +283,7 @@ These are read from the registry's list of parts, slots and states. Each needs c
 
 | Gap | Why it is needed | Seen in | Status |
 | --- | --- | --- | --- |
-| A list that spans circles, and a top level that is not a circle | The Chats and People lists have no single circle; the registry names the shell's top level "a circle" | Element X, Signal | Asked: CIRISConstitution#278, no answer yet |
+| A list that spans circles, and a top level that is not a circle | The Chats and People lists have no single circle; the registry names the shell's top level "a circle" | Element X, Signal | Ruled 2026-12-13, draft 6 at a6405c2c (CIRISConstitution#278). A list of several circles reads no circle, and a write on it is entered at `self`; a top level that is not a circle is a `destination` |
 | An unread marker and an unread filter | Catching up is the main use of a chat list | All four chat apps | To ask. ItemRow's `flag` slot may already serve |
 | Topics inside a conversation | Long group conversations, and the forum shape | Zulip; Telegram's optional topics | To ask, as optional per group |
 | A ranked ordering | The Reddit and YouTube shapes order by votes or activity, not time | Lemmy, Discourse "Top" | To ask, after the chat shell |
@@ -291,12 +291,12 @@ These are read from the registry's list of parts, slots and states. Each needs c
 
 ### Order of work
 
-1. Chats as the first screen, with the circle as a filter and a label. This is Task 3 and depends on #278.
+1. Chats as the first screen, with the circle as a filter and a label. This is Task 3. It depended on #278, which is now ruled.
 2. One page per group. This is Task 4.
-3. Setup cut to one screen, and scan-to-link for a second device. These are Tasks 1 and 2 and do not depend on #278.
+3. Setup cut to one screen, and scan-to-link for a second device. These are Tasks 1 and 2 and never depended on #278.
 4. Wording, measured by the check in CIRISClient#381, alongside each of the above.
 
-Steps 3 and 4 can start before the ruling. Steps 1 and 2 can be built behind a variant and compared, but cannot ship until the registry allows them.
+The registry now allows steps 1 and 2 (draft 6, pinned by the client at `a6405c2c`). They can still be built behind a variant and compared first.
 
 ## The cards this touches, and the mission each states
 
@@ -376,14 +376,29 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
 **Ours**
 
 - CIRISClient issues #385 (the refactor), #381 (wording), #382 (conversations), #383 (group members); CIRISConstitution#278 (the registry ruling)
-- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 5; plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
+- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 6; plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
 
 ## Decisions and follow-ups, 2026-12-13
 
 **Ruled by the owner**
 
-- The circle is a label and a filter, not a destination (2026-12-10, confirmed 2026-12-13). The registry ruling it
-  needs is CIRISConstitution#278, open.
+- The circle is a label and a filter, not a destination (2026-12-10, confirmed 2026-12-13).
+
+**Ruled by CIRISConstitution on #278, 2026-12-13 (registry draft 6, rc24 at a6405c2c)**
+
+- `context.circle: mixed` is refused. A list of several circles reads no circle, and a write entered on it is
+  entered at `self`. A filter over the list is the client's own grouping and never what a pill draws.
+- An act on a row is entered at that row's scope, on conditions: the row and its pill are drawn wherever the act is,
+  and the act sends nothing chosen or typed off the row. An act on the wrong row goes to that row's room in one press,
+  and a reply typed on the list is confirmed.
+- A pick places a row and decides nothing else. A pick is never the confirm. A share or a forward is entered where
+  the thing was chosen, so a share into another room is confirmed. Starting a chat with a new person always meets a
+  sheet, and that sheet says who will see it. Adding a contact by code takes one step.
+- The shell's five places are `destination`, "a top-level place of the shell that is not a circle".
+- CSD-149 follows the ruling, and a CSD/5 model of the shell is unblocked, not yet written. Unread is still open and
+  not filed with CC.
+- The ruling found CSD-005 and CSD-091 disagreeing on the scope of a two-person chat's acceptance. The server puts it
+  at `community` (CIRISServer `src/rooms.rs`, `GroupKind::Community`), so CSD-005 was corrected.
 - The bar: "best in class usable, which means a simple UX implementing best practices". Design judgment is delegated
   to the client lead, held to the mission through the cards.
 - The wallet feature is removed ("it was never fully enabled and no funds sat in them"); a wallet adapter may return
