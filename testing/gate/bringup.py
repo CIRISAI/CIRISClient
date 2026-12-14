@@ -27,6 +27,9 @@ THE ORDERING INVARIANTS, AND WHY EACH ONE COST SOMEBODY SOMETHING
      sentinel file read once at startup (`/data/local/tmp/ciris_test_mode`), so
      touching it after `am start` produces an app with no automation server and
      a /health that never answers. That is indistinguishable from a crash.
+     The file is honoured by a DEBUGGABLE app only (CIRISClient#473): this gate
+     installs `assembleDebug`, and a release APK ignores it and says so in
+     logcat ("Test mode NOT enabled: this build is not debuggable").
 
   2. THE NODE IS REACHABLE BEFORE THE APP STARTS. The client probes its backend
      during startup. `adb reverse` after launch means the first probe fails and

@@ -34,8 +34,9 @@ Two of its exclusions are load-bearing:
     per Kotlin change.
 
 A missing input is hashed as absent rather than skipped. `iosArm64Main` and
-`iosSimulatorArm64Main` have no files today (both are `dependsOn(iosMain)` and
-nothing else), and the day someone adds one the key must move.
+`iosSimulatorArm64Main` had no files until CIRISClient#473 gave each one (which
+target a binary was compiled for, `BuiltForSimulator.kt`), and the key moved
+with them, as it must for the next.
 """
 
 from __future__ import annotations

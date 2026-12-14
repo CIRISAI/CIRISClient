@@ -24,8 +24,8 @@ private fun htonl(value: UInt): UInt {
 
 /**
  * Minimal HTTP server for iOS using POSIX sockets.
- * Provides the same test automation endpoints as the desktop Ktor server.
- * Only starts when CIRIS_TEST_MODE=true.
+ * Provides the same test automation endpoints as the desktop Ktor server, on loopback only.
+ * Only starts in test mode ([IosTestMode]): never in a release build.
  */
 class IOSTestAutomationServer(private val port: Int = 9091) {
 
@@ -352,8 +352,13 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
         private var instance: IOSTestAutomationServer? = null
 
         fun startIfEnabled() {
-            val testMode = platform.posix.getenv("CIRIS_TEST_MODE")?.toKString()?.lowercase()
-            if (testMode in listOf("true", "1", "yes")) {
+            // CIRIS_TEST_MODE, on a simulator or development-signed build only (CIRISClient#473):
+            // a release build never opens this server, whatever its environment says.
+            //
+            // THE VARIANTS ARE LOADED INSIDE THIS BRANCH AND NOWHERE ELSE: the A/B arm's
+            // CIRIS_VARIANT_* are taken only where test mode is known to be on, which now also
+            // means a simulator or development-signed build (testing/test_ux_variants_hook.py).
+            if (IosTestMode.enabled()) {
                 val port = platform.posix.getenv("CIRIS_TEST_PORT")?.toKString()?.toIntOrNull() ?: 9091
                 // The A/B arm's UX variants: SIMCTL_CHILD_CIRIS_VARIANT_* arrive as the process environment.
                 UxVariants.load(
@@ -362,7 +367,7 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
                         .toMap(),
                     testMode = true,
                 )
-                                // ONE SERVER, ONCE (CIRISClient#31).
+                // ONE SERVER, ONCE (CIRISClient#31).
                 //
                 // Without this a second call built a second server whose bind
                 // FAILED on the already-taken port, and then overwrote
@@ -377,6 +382,12 @@ class IOSTestAutomationServer(private val port: Int = 9091) {
                 }
                 nsLogVerbatim("[TestAutomation.ios] Test mode enabled, starting server on port $port")
                 instance = IOSTestAutomationServer(port).also { it.start() }
+            } else {
+                // Said at startup: a release build that was asked for test mode says why it is not in it.
+                val ignored = IosTestMode.ignored()
+                if (ignored.isNotEmpty()) {
+                    nsLogVerbatim("[TestAutomation.ios] Test mode NOT enabled: this is a release build, so it ignores $ignored")
+                }
             }
         }
 
