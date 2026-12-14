@@ -340,3 +340,62 @@ def test_a_task_films_when_its_leg_does():
     assert tr.leg_capture({"HARNESS_LEG": "{}"}) == "none"
     assert tr.leg_capture({}) == "none"
     assert tr.window_of("android") == "compact" and tr.window_of("linux") == "wide"
+
+
+# ── arm B: the destinations shell (CSD-149), planned from the cards ──────────
+
+def _plan_b(task, has_agent=False, window="wide"):
+    return tr.plan(task, nav_map.opening_destinations(), has_agent, window, variant=nav_map.DESTINATIONS)
+
+
+def test_under_the_destinations_shell_the_app_opens_on_chats_with_and_without_an_agent():
+    assert nav_map.opening_destinations() == {"screen": "CommunityChats", "destination": "chats", "circle": "", "tab": ""}
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_arm_b_finds_the_chat_on_the_chats_list_with_no_navigation(chat, has_agent, window):
+    p = _plan_b(chat, has_agent, window)
+    assert p.variant == "destinations" and p.as_dict()["predicted"] is True
+    assert p.cards == ["CSD-110", "CSD-091"]
+    assert p.contexts["CSD-110"] == {"mode": "agent" if has_agent else "node"}
+    assert p.counts() == {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}
+    assert [s.label for s in p.steps if s.kind in cp.PERSON] == ["press open_pair", "type body", "press send (send done)"]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+def test_arm_b_reaches_the_group_through_people_and_says_its_tags_are_proposed(group, has_agent):
+    p = _plan_b(group, has_agent)
+    assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
+    nav = [s for s in p.steps if s.other.get("navigation")]
+    assert [s.inst for s in nav] == ["destination_people", "row_contacts_group.<group>"]
+    assert all(s.other.get("proposed") and "proposed tag" in s.label for s in nav)
+
+
+def test_arm_a_is_unchanged_by_the_variant(chat, group):
+    # the journeys' own `path:` under today's shell: the numbers docs/ux-baseline records
+    assert _plan(chat).counts()["person"] == 3 and _plan(group).counts()["person"] == 6
+    assert _plan(chat, has_agent=True).counts()["navigation"] == 1
+    assert _plan(group, has_agent=True).counts()["navigation"] == 3
+
+
+def test_a_variants_member_is_checked(chat, tmp_path):
+    doc = copy.deepcopy(chat.doc)
+    doc["destinations"]["chat_with_person"]["variants"] = {"grid2": {"path": [{"reach": "Contacts"}]}}
+    with pytest.raises(tr.TaskError, match="`variants:`"):
+        tr.load(_write(tmp_path, doc))
+    doc["destinations"]["chat_with_person"]["variants"] = {"destinations": {"path": [{"reach": "Contacts"}]}}
+    with pytest.raises(tr.TaskError, match="ends on a `reach:`"):
+        tr.load(_write(tmp_path, doc))
+
+
+def test_the_variant_comes_from_the_environment_and_run_refuses_arm_b(monkeypatch, capsys):
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinations")
+    assert nav_map.variant() == "destinations"
+    assert tr.cmd_run(object()) == 1
+    assert "not built" in capsys.readouterr().out
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinatons")
+    with pytest.raises(ValueError, match="destinatons"):
+        nav_map.variant()
+    monkeypatch.delenv(nav_map.VARIANT_ENV)
+    assert nav_map.variant() == "control"

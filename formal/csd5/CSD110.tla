@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 18 distinct states with this model; TLC
+   The Python explorer reaches 57020 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,23 +14,57 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Ask_agent(s) == [s EXCEPT !.r_agent = "pending"]
+Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_rows = "-"]
+Ask_devices(s) == [s EXCEPT !.r_devices = "pending", !.c_devices_waiting = "-"]
+Ask_inbox(s) == [s EXCEPT !.r_inbox = "pending", !.c_inbox_waiting = "-"]
+Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_any = "-"]
 Ask_rooms(s) == [s EXCEPT !.r_rooms = "pending", !.c_rooms_kind = "-", !.c_rooms_any = "-", !.c_rooms_pair = "-", !.c_rooms_contact = "-"]
+Open_start(s) == [s EXCEPT !.sheet = "start"]
 Set_founding_false(s) == [s EXCEPT !.l_founding = "false"]
 Set_founding_true(s) == [s EXCEPT !.l_founding = "true"]
+Set_picking_false(s) == [s EXCEPT !.l_picking = "false"]
+Set_picking_true(s) == [s EXCEPT !.l_picking = "true"]
+Set_start_result_failed(s) == [s EXCEPT !.l_start_result = "failed"]
+Set_start_result_refused(s) == [s EXCEPT !.l_start_result = "refused"]
+Drop_contacts(s) == [s EXCEPT !.r_contacts = "idle", !.c_contacts_rows = "-"]
+Drop_start_result(s) == [s EXCEPT !.l_start_result = "none"]
 Match_rooms(s) == TRUE
+Match_notes(s) == TRUE
+Match_agent(s) == TRUE
+Match_inbox(s) == TRUE
+Match_devices(s) == TRUE
+Match_contacts(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
-Norm(s) == s
+Norm(s) ==
+    LET n1 == IF (s.l_picking = "true") THEN s ELSE Drop_start_result(s)
+        n2 == IF (((n1.l_picking = "true") /\ (n1.r_contacts = "ok")) /\ (n1.c_contacts_rows = "true")) \/ n1.sheet # "start" THEN n1 ELSE Close(n1)
+    IN  n2
 
-Init == st =
-        [l_founding |-> "false",
+Init == st \in {
+        [x_mode |-> mode0,
+         l_filter |-> "all",
+         l_founding |-> "false",
+         l_picking |-> "false",
+         l_start_result |-> "none",
          r_rooms |-> "idle",
          c_rooms_kind |-> "-",
          c_rooms_any |-> "-",
          c_rooms_pair |-> "-",
          c_rooms_contact |-> "-",
-         sheet |-> "none"]
+         r_notes |-> "idle",
+         c_notes_any |-> "-",
+         r_agent |-> "idle",
+         r_inbox |-> "idle",
+         c_inbox_waiting |-> "-",
+         r_devices |-> "idle",
+         c_devices_waiting |-> "-",
+         r_contacts |-> "idle",
+         c_contacts_rows |-> "-",
+         sheet |-> "none"] :
+        mode0 \in {"node", "agent"}}
 
 Answers_rooms == {a \in [kind : {"listed", "refused", "not_mounted"}, any : {"false", "true"}, pair : {"false", "true"}, contact : {"false", "true"}] : ((a.kind = "listed") \/ (((~(a.any = "true")) /\ (~(a.pair = "true"))) /\ (~(a.contact = "true")))) /\ ((a.any = "true") \/ ((~(a.pair = "true")) /\ (~(a.contact = "true")))) /\ ((a.pair = "true") \/ (~(a.contact = "true")))}
 
@@ -39,15 +73,71 @@ Answer_rooms ==
     /\ \/ st' = Norm([st EXCEPT !.r_rooms = "failed"])
        \/ \E a \in Answers_rooms : st' = Norm([st EXCEPT !.r_rooms = "ok", !.c_rooms_kind = a.kind, !.c_rooms_any = a.any, !.c_rooms_pair = a.pair, !.c_rooms_contact = a.contact])
 
+Answers_notes == {a \in [any : {"false", "true"}] : TRUE}
+
+Answer_notes ==
+    /\ st.r_notes = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_notes = "failed"])
+       \/ \E a \in Answers_notes : st' = Norm([st EXCEPT !.r_notes = "ok", !.c_notes_any = a.any])
+
+Answers_agent == {0}
+
+Answer_agent ==
+    /\ st.r_agent = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_agent = "failed"])
+       \/ \E a \in Answers_agent : st' = Norm([st EXCEPT !.r_agent = "ok"])
+
+Answers_inbox == {a \in [waiting : {"false", "true"}] : TRUE}
+
+Answer_inbox ==
+    /\ st.r_inbox = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_inbox = "failed"])
+       \/ \E a \in Answers_inbox : st' = Norm([st EXCEPT !.r_inbox = "ok", !.c_inbox_waiting = a.waiting])
+
+Answers_devices == {a \in [waiting : {"false", "true"}] : TRUE}
+
+Answer_devices ==
+    /\ st.r_devices = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_devices = "failed"])
+       \/ \E a \in Answers_devices : st' = Norm([st EXCEPT !.r_devices = "ok", !.c_devices_waiting = a.waiting])
+
+Answers_contacts == {a \in [rows : {"false", "true"}] : TRUE}
+
+Answer_contacts ==
+    /\ st.r_contacts = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_contacts = "failed"])
+       \/ \E a \in Answers_contacts : st' = Norm([st EXCEPT !.r_contacts = "ok", !.c_contacts_rows = a.rows])
+
+Confirm_start ==
+    /\ st.sheet = "start"
+    /\ st' \in {Norm(t) : t \in ({Ask_rooms(Set_start_result_failed(Close(st)))} \cup {Set_picking_false(Close(st))} \cup {Set_start_result_refused(Close(st))})}
+
+Cancel_start ==
+    /\ st.sheet = "start"
+    /\ st' \in {Norm(t) : t \in {Close(st)}}
+
+Pick_filter ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ \E v \in {"all", "circle"} \ {st.l_filter} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_filter = v]}}
+
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_rooms(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_devices(Ask_inbox(Ask_notes(Ask_rooms(st))))}}
+
+Press_load_agent ==
+    /\ st.sheet = "none"
+    /\ (st.x_mode = "agent")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_agent(st)}}
 
 Press_found_open ==
     /\ st.sheet = "none"
-    /\ (~(st.l_founding = "true"))
+    /\ ((~(st.l_founding = "true")) /\ (~(st.l_picking = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_founding_true(st)}}
 
@@ -69,17 +159,94 @@ Press_open_pair ==
     /\ (st.c_rooms_contact = "true")
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_open_note ==
+    /\ st.sheet = "none"
+    /\ ((st.r_notes = "ok") /\ (st.c_notes_any = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_open_agent ==
+    /\ st.sheet = "none"
+    /\ ((st.x_mode = "agent") /\ (st.r_agent = "ok"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_open_invite ==
+    /\ st.sheet = "none"
+    /\ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_open_device ==
+    /\ st.sheet = "none"
+    /\ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_new_chat ==
+    /\ st.sheet = "none"
+    /\ ((~(st.l_picking = "true")) /\ (~(st.l_founding = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_contacts(Set_picking_true(st))}}
+
+Press_new_chat_close ==
+    /\ st.sheet = "none"
+    /\ (st.l_picking = "true")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_contacts(Set_picking_false(st))}}
+
+Press_people_retry ==
+    /\ st.sheet = "none"
+    /\ ((st.l_picking = "true") /\ (st.r_contacts = "failed"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_contacts(st)}}
+
+Press_pick_open ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_pair = "true")) /\ (st.c_rooms_contact = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_pick_new ==
+    /\ st.sheet = "none"
+    /\ (((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed"))) /\ (~((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_pair = "true")) /\ (st.c_rooms_contact = "true"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Open_start(st)}}
+
 Next ==
     \/ Answer_rooms
+    \/ Answer_notes
+    \/ Answer_agent
+    \/ Answer_inbox
+    \/ Answer_devices
+    \/ Answer_contacts
+    \/ Confirm_start
+    \/ Cancel_start
+    \/ Pick_filter
     \/ Press_refresh
+    \/ Press_load_agent
     \/ Press_found_open
     \/ Press_found_cancel
     \/ Press_open_room
     \/ Press_open_pair
+    \/ Press_open_note
+    \/ Press_open_agent
+    \/ Press_open_invite
+    \/ Press_open_device
+    \/ Press_new_chat
+    \/ Press_new_chat_close
+    \/ Press_people_retry
+    \/ Press_pick_open
+    \/ Press_pick_new
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_rooms # "idle" => Match_rooms(st))
+    /\ (st.r_notes # "idle" => Match_notes(st))
+    /\ (st.r_agent # "idle" => Match_agent(st))
+    /\ (st.r_inbox # "idle" => Match_inbox(st))
+    /\ (st.r_devices # "idle" => Match_devices(st))
+    /\ (st.r_contacts # "idle" => Match_contacts(st))
 Inv_L2_rooms_exactly_one_state ==
     TRUE =>
     /\ ((st.r_rooms = "idle") \/ (st.r_rooms = "pending") \/ (st.r_rooms = "failed") \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
@@ -113,7 +280,111 @@ Inv_L3_rooms_honest_zero ==
     /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) => st.r_rooms = "ok")
     /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) => st.r_rooms = "ok")
     /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
+Inv_L2_notes_exactly_one_state ==
+    TRUE =>
+    /\ ((st.r_notes = "idle") \/ (st.r_notes = "pending") \/ (st.r_notes = "failed") \/ ((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))) \/ ((st.r_notes = "ok") /\ (st.c_notes_any = "true")))
+    /\ ~((st.r_notes = "idle") /\ (st.r_notes = "pending"))
+    /\ ~((st.r_notes = "idle") /\ (st.r_notes = "failed"))
+    /\ ~((st.r_notes = "idle") /\ ((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))))
+    /\ ~((st.r_notes = "idle") /\ ((st.r_notes = "ok") /\ (st.c_notes_any = "true")))
+    /\ ~((st.r_notes = "pending") /\ (st.r_notes = "failed"))
+    /\ ~((st.r_notes = "pending") /\ ((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))))
+    /\ ~((st.r_notes = "pending") /\ ((st.r_notes = "ok") /\ (st.c_notes_any = "true")))
+    /\ ~((st.r_notes = "failed") /\ ((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))))
+    /\ ~((st.r_notes = "failed") /\ ((st.r_notes = "ok") /\ (st.c_notes_any = "true")))
+    /\ ~(((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))) /\ ((st.r_notes = "ok") /\ (st.c_notes_any = "true")))
+Inv_L3_notes_honest_zero ==
+    TRUE =>
+    /\ ((st.r_notes = "idle") => st.r_notes = "idle")
+    /\ ((st.r_notes = "pending") => st.r_notes = "pending")
+    /\ ((st.r_notes = "failed") => st.r_notes = "failed")
+    /\ (((st.r_notes = "ok") /\ (~(st.c_notes_any = "true"))) => st.r_notes = "ok")
+    /\ (((st.r_notes = "ok") /\ (st.c_notes_any = "true")) => st.r_notes = "ok")
+Inv_L2_agent_exactly_one_state ==
+    (st.x_mode = "agent") =>
+    /\ ((st.r_agent = "idle") \/ (st.r_agent = "pending") \/ (st.r_agent = "failed") \/ (st.r_agent = "ok"))
+    /\ ~((st.r_agent = "idle") /\ (st.r_agent = "pending"))
+    /\ ~((st.r_agent = "idle") /\ (st.r_agent = "failed"))
+    /\ ~((st.r_agent = "idle") /\ (st.r_agent = "ok"))
+    /\ ~((st.r_agent = "pending") /\ (st.r_agent = "failed"))
+    /\ ~((st.r_agent = "pending") /\ (st.r_agent = "ok"))
+    /\ ~((st.r_agent = "failed") /\ (st.r_agent = "ok"))
+Inv_L3_agent_honest_zero ==
+    (st.x_mode = "agent") =>
+    /\ ((st.r_agent = "idle") => st.r_agent = "idle")
+    /\ ((st.r_agent = "pending") => st.r_agent = "pending")
+    /\ ((st.r_agent = "failed") => st.r_agent = "failed")
+    /\ ((st.r_agent = "ok") => st.r_agent = "ok")
+Inv_L2_inbox_exactly_one_state ==
+    TRUE =>
+    /\ ((st.r_inbox = "idle") \/ (st.r_inbox = "pending") \/ (st.r_inbox = "failed") \/ ((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))) \/ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")))
+    /\ ~((st.r_inbox = "idle") /\ (st.r_inbox = "pending"))
+    /\ ~((st.r_inbox = "idle") /\ (st.r_inbox = "failed"))
+    /\ ~((st.r_inbox = "idle") /\ ((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))))
+    /\ ~((st.r_inbox = "idle") /\ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")))
+    /\ ~((st.r_inbox = "pending") /\ (st.r_inbox = "failed"))
+    /\ ~((st.r_inbox = "pending") /\ ((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))))
+    /\ ~((st.r_inbox = "pending") /\ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")))
+    /\ ~((st.r_inbox = "failed") /\ ((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))))
+    /\ ~((st.r_inbox = "failed") /\ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")))
+    /\ ~(((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))) /\ ((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")))
+Inv_L3_inbox_honest_zero ==
+    TRUE =>
+    /\ ((st.r_inbox = "idle") => st.r_inbox = "idle")
+    /\ ((st.r_inbox = "pending") => st.r_inbox = "pending")
+    /\ ((st.r_inbox = "failed") => st.r_inbox = "failed")
+    /\ (((st.r_inbox = "ok") /\ (~(st.c_inbox_waiting = "true"))) => st.r_inbox = "ok")
+    /\ (((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")) => st.r_inbox = "ok")
+Inv_L2_devices_exactly_one_state ==
+    TRUE =>
+    /\ ((st.r_devices = "idle") \/ (st.r_devices = "pending") \/ (st.r_devices = "failed") \/ ((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))) \/ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")))
+    /\ ~((st.r_devices = "idle") /\ (st.r_devices = "pending"))
+    /\ ~((st.r_devices = "idle") /\ (st.r_devices = "failed"))
+    /\ ~((st.r_devices = "idle") /\ ((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))))
+    /\ ~((st.r_devices = "idle") /\ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")))
+    /\ ~((st.r_devices = "pending") /\ (st.r_devices = "failed"))
+    /\ ~((st.r_devices = "pending") /\ ((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))))
+    /\ ~((st.r_devices = "pending") /\ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")))
+    /\ ~((st.r_devices = "failed") /\ ((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))))
+    /\ ~((st.r_devices = "failed") /\ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")))
+    /\ ~(((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))) /\ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")))
+Inv_L3_devices_honest_zero ==
+    TRUE =>
+    /\ ((st.r_devices = "idle") => st.r_devices = "idle")
+    /\ ((st.r_devices = "pending") => st.r_devices = "pending")
+    /\ ((st.r_devices = "failed") => st.r_devices = "failed")
+    /\ (((st.r_devices = "ok") /\ (~(st.c_devices_waiting = "true"))) => st.r_devices = "ok")
+    /\ (((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")) => st.r_devices = "ok")
+Inv_L2_people_exactly_one_state ==
+    (st.l_picking = "true") =>
+    /\ ((st.r_contacts = "pending") \/ (st.r_contacts = "failed") \/ ((st.r_contacts = "ok") /\ (~(st.c_contacts_rows = "true"))) \/ (((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")))
+    /\ ~((st.r_contacts = "pending") /\ (st.r_contacts = "failed"))
+    /\ ~((st.r_contacts = "pending") /\ ((st.r_contacts = "ok") /\ (~(st.c_contacts_rows = "true"))))
+    /\ ~((st.r_contacts = "pending") /\ (((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")))
+    /\ ~((st.r_contacts = "failed") /\ ((st.r_contacts = "ok") /\ (~(st.c_contacts_rows = "true"))))
+    /\ ~((st.r_contacts = "failed") /\ (((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")))
+    /\ ~(((st.r_contacts = "ok") /\ (~(st.c_contacts_rows = "true"))) /\ (((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")))
+Inv_L3_people_honest_zero ==
+    (st.l_picking = "true") =>
+    /\ ((st.r_contacts = "pending") => st.r_contacts = "pending")
+    /\ ((st.r_contacts = "failed") => st.r_contacts = "failed")
+    /\ (((st.r_contacts = "ok") /\ (~(st.c_contacts_rows = "true"))) => st.r_contacts = "ok")
+    /\ ((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) => st.r_contacts = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
+    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
+    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
     /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (st.c_rooms_pair = "true")) /\ (~(st.c_rooms_contact = "true"))) => st.r_rooms = "ok")
+    /\ (((st.r_notes = "ok") /\ (st.c_notes_any = "true")) => st.r_notes = "ok")
+    /\ (((st.r_notes = "ok") /\ (st.c_notes_any = "true")) => st.r_notes = "ok")
+    /\ (((st.x_mode = "agent") /\ (st.r_agent = "ok")) => st.r_agent = "ok")
+    /\ (((st.x_mode = "agent") /\ (st.r_agent = "ok")) => st.r_agent = "ok")
+    /\ (((st.x_mode = "agent") /\ (st.r_agent = "ok")) => st.r_agent = "ok")
+    /\ ((((((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")) \/ ((st.r_devices = "ok") /\ (st.c_devices_waiting = "true"))) /\ (st.r_inbox = "ok")) /\ (st.r_devices = "ok")) => st.r_inbox = "ok")
+    /\ (((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")) => st.r_inbox = "ok")
+    /\ (((st.r_inbox = "ok") /\ (st.c_inbox_waiting = "true")) => st.r_inbox = "ok")
+    /\ (((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")) => st.r_devices = "ok")
+    /\ (((st.r_devices = "ok") /\ (st.c_devices_waiting = "true")) => st.r_devices = "ok")
+    /\ ((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) => st.r_contacts = "ok")
+    /\ (((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ (~((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")))) => st.r_contacts = "ok")
 ================================================================

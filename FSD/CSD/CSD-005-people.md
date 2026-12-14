@@ -40,6 +40,15 @@ surface: contacts
 screen: Contacts
 ```
 
+**Under the destinations shell this card is the People list** (the client
+lead's decision of 2026-12-14, CSD-149 §6.3, 5): the People destination opens
+on it, and it holds contacts and the groups the person is in, a group's row
+opening that group's page (CSD-103). The group rows are not in this card's
+model: they need a read of the groups and a row that leaves for CSD-103, which
+changes the model (CSD-149 §6.3, 10, open; gap `people-group-rows`). A chat
+with a person also opens from its row on Chats (CSD-110); the row's Open chat
+here stays. Until the shell is built, today's placement below holds.
+
 **Contacts is placed on People in every circle, and is the whole tab in two of
 them.** `CirclesNav.placements` puts `NavSurface.Contacts` on `Tab.PEOPLE` for
 `ALL` circles. In Just me and Everyone it is the only card there, so `nav_map`
@@ -843,6 +852,12 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
+- id: people-group-rows
+  card: 'People lists the groups the person is in beside the contacts, each row opening that group''s page, CSD-103 (section 2, decided 2026-12-14)'
+  code: 'the contacts screen lists contacts only; a group''s members are reached through a circle''s People tab'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_until: 'row_contacts_group'
+  blocked_on: 'CIRISClient#383'
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
   code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'

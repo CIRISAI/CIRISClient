@@ -25,6 +25,9 @@
 #            that act) or `until: <guard>` (the card's own grammar).
 #   then:    what happens after the person's last step, over the API, with what the node must hold after it.
 #   ends_showing: what the screen draws where the person's task ends, waited for so a clip ends on it.
+#   variants: the journey under another shell, by the harness's variant name: `destinations` is CSD-149's shell
+#            (CIRIS_VARIANT_SHELL=destinations), and its `path:` is what a person does there. A variant with no
+#            path of its own walks `path:` with that shell's presses. Planned only: that shell is not built.
 #
 # and `holds:` takes two things the engine's does not: `{name}` in a route or a value (a seed's value, or a text
 # the run typed), and `host: peer` (the seeded peer's node).
@@ -42,6 +45,11 @@ texts:
   draft: "Yes. See you at ten."
 
 cards:
+  CSD-110:
+    # Arm B only (the destinations shell): the Chats list asks its reads by itself when it opens (the card's
+    # `refresh`, and `load_agent` where an agent is attached). Neither is a control, and the card offers both in
+    # every state, so they are the app's own acts that never stand in the person's way (CSD-103's `load_rooms`).
+    poll: [refresh, load_agent]
   CSD-005:
     # "The screen asks by itself when it opens" (the card's `load`); "the list reads itself again every 10 s ...
     # It is not a control" (`list_poll`).
@@ -60,6 +68,14 @@ cards:
 # What a 0.6 node answers when the run says nothing else, read on ciris-server 0.6.13 with the seed above
 # (GET /v1/contacts, GET /v1/self/invites, GET /v1/chat/{id}/messages).
 node:
+  CSD-110:
+    # Arm B only. The seed's two-person chat, with the contact it is with; nothing else is a conversation (no notes);
+    # nothing waits (the seed accepted the chat; no device asks to join).
+    rooms: {kind: listed, any: true, pair: true, contact: true}
+    notes: {any: false}
+    inbox: {waiting: false}
+    devices: {waiting: false}
+    contacts: {rows: true}
   CSD-005:
     # One contact (`kind: user`), held under the person; a 0.6 row has no `trust`, no reach, no stale line.
     contacts: {refused: false, rows: true, keys_missing: false, held: false, flagged: false, trust_sent: false}
@@ -92,6 +108,20 @@ destinations:
           - through: send
           - until: "populated and draft = blank"           # the room read again after the send, with the message in it
             answers: {room: [{ops: true}]}
+    variants:
+      destinations:
+        says: "under CSD-149's shell the app opens on Chats, which lists the chat with that person: its row opens it"
+        path:
+          - reach: CommunityChats            # Chats: where the app opens under the destinations shell (no press)
+          - card: CSD-110
+            to:
+              - through: open_pair           # the chat's row on the Chats list; it leaves for the chat
+          - card: CSD-091
+            to:
+              - until: "populated and draft != blank"
+              - through: send
+              - until: "populated and draft = blank"
+                answers: {room: [{ops: true}]}
     # Where the person's task ends on screen: their message, drawn in the chat with the words they typed. The run
     # waits for it after the last step, so the clip ends on it.
     ends_showing: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}

@@ -7,12 +7,35 @@
  "card": "CSD-110",
  "surface": "community_chats",
  "registry_draft": 6,
- "distinct_states": 18,
- "context": [],
+ "distinct_states": 57020,
+ "context": [
+  "mode"
+ ],
  "locals": {
+  "filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "circle"
+   ],
+   "lives_while": null
+  },
   "founding": {
    "type": "bool",
    "lives_while": null
+  },
+  "picking": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "start_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": "picking"
   }
  },
  "reads": {
@@ -46,14 +69,156 @@
     "verb": "GET",
     "path": "/v1/communities"
    }
+  },
+  "notes": {
+   "of": [],
+   "carries": {
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/notes"
+   }
+  },
+  "agent": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/history"
+   }
+  },
+  "inbox": {
+   "of": [],
+   "carries": {
+    "waiting": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
+  },
+  "devices": {
+   "of": [],
+   "carries": {
+    "waiting": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/add-device"
+   }
+  },
+  "contacts": {
+   "of": [],
+   "carries": {
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts"
+   }
   }
  },
  "previews": {},
  "defs": {
-  "listed": "rooms = ok and rooms.kind = listed and rooms.any"
+  "listed": "rooms = ok and rooms.kind = listed and rooms.any",
+  "has_notes": "notes = ok and notes.any",
+  "has_agent": "mode = agent and agent = ok",
+  "nothing": "mode = node and rooms = ok and rooms.kind = listed and not rooms.any and notes = ok and not notes.any",
+  "waits": "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)",
+  "known": "rooms = ok and rooms.kind = listed",
+  "has_chat": "known and rooms.pair and rooms.contact",
+  "people": "picking and contacts = ok and contacts.rows"
  },
- "writes": {},
+ "writes": {
+  "start": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "start",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_community_chats_start",
+      "fact_1": "sheet_community_chats_start__fact_1",
+      "fact_2": "sheet_community_chats_start__fact_2",
+      "fact_3": "sheet_community_chats_start__fact_3",
+      "note": "sheet_community_chats_start__note",
+      "confirm": "sheet_community_chats_start__confirm",
+      "cancel": "sheet_community_chats_start__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "people",
+     "opened_by": [
+      {
+       "id": "pick_new",
+       "present": "people and known and not has_chat",
+       "enabled": null,
+       "per": "contact",
+       "tags": {
+        "root": "btn_community_chats_pick_new.<contact>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "stage": "proposal",
+   "observed_by": "rooms.pair",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat"
+   }
+  }
+ },
  "drawn": [
+  {
+   "id": "screen",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_community_chats_screen"
+   }
+  },
+  {
+   "id": "filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "filter"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_community_chats_filter.circle"
+   }
+  },
   {
    "id": "rooms",
    "primitive": "StateBlock",
@@ -83,16 +248,6 @@
    }
   },
   {
-   "id": "screen",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "card_community_chats_screen"
-   }
-  },
-  {
    "id": "room",
    "primitive": "ItemRow",
    "bound_to": {
@@ -102,6 +257,31 @@
    "present": "listed",
    "tags": {
     "root": "row_community_chats_room.<room>"
+   }
+  },
+  {
+   "id": "room_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed",
+   "tags": {
+    "root": "scope_community_chats_room_scope.<room>",
+    "group": "scope_community_chats_room_scope__group.<room>"
+   }
+  },
+  {
+   "id": "room_time",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "listed",
+   "tags": {
+    "root": "txt_community_chats_room_time.<room>"
    }
   },
   {
@@ -117,6 +297,251 @@
    }
   },
   {
+   "id": "notes",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_community_chats_notes",
+    "idle": "state_community_chats_notes__idle",
+    "loading": "state_community_chats_notes__loading",
+    "error": "state_community_chats_notes__error",
+    "empty": "state_community_chats_notes__empty",
+    "populated": "state_community_chats_notes__populated"
+   },
+   "states": {
+    "idle": "notes = idle",
+    "loading": "notes = pending",
+    "error": "notes = failed",
+    "empty": "notes = ok and not notes.any",
+    "populated": "has_notes"
+   }
+  },
+  {
+   "id": "note",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": "note",
+   "present": "has_notes",
+   "tags": {
+    "root": "row_community_chats_note.<note>"
+   }
+  },
+  {
+   "id": "note_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": "note",
+   "present": "has_notes",
+   "tags": {
+    "root": "scope_community_chats_note_scope.<note>"
+   }
+  },
+  {
+   "id": "agent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "agent"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_community_chats_agent",
+    "idle": "state_community_chats_agent__idle",
+    "loading": "state_community_chats_agent__loading",
+    "error": "state_community_chats_agent__error",
+    "populated": "state_community_chats_agent__populated"
+   },
+   "states": {
+    "idle": "agent = idle",
+    "loading": "agent = pending",
+    "error": "agent = failed",
+    "populated": "agent = ok"
+   }
+  },
+  {
+   "id": "agent_row",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "agent"
+   },
+   "per": "agent",
+   "present": "has_agent",
+   "tags": {
+    "root": "row_community_chats_agent_row.<agent>"
+   }
+  },
+  {
+   "id": "agent_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "agent"
+   },
+   "per": null,
+   "present": "has_agent",
+   "tags": {
+    "root": "scope_community_chats_agent_scope"
+   }
+  },
+  {
+   "id": "agent_ai",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "agent"
+   },
+   "per": null,
+   "present": "has_agent",
+   "tags": {
+    "root": "chip_community_chats_agent_ai"
+   }
+  },
+  {
+   "id": "list_empty",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "nothing and filter = all",
+   "tags": {
+    "root": "txt_community_chats_list_empty"
+   }
+  },
+  {
+   "id": "filter_empty",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "nothing and filter = circle",
+   "tags": {
+    "root": "txt_community_chats_filter_empty"
+   }
+  },
+  {
+   "id": "waiting",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "waits",
+   "tags": {
+    "root": "card_community_chats_waiting"
+   }
+  },
+  {
+   "id": "waiting_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": null,
+   "present": "waits and inbox = ok and devices = ok",
+   "tags": {
+    "root": "txt_community_chats_waiting_count"
+   }
+  },
+  {
+   "id": "inbox",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_community_chats_inbox",
+    "idle": "state_community_chats_inbox__idle",
+    "loading": "state_community_chats_inbox__loading",
+    "error": "state_community_chats_inbox__error",
+    "empty": "state_community_chats_inbox__empty",
+    "populated": "state_community_chats_inbox__populated"
+   },
+   "states": {
+    "idle": "inbox = idle",
+    "loading": "inbox = pending",
+    "error": "inbox = failed",
+    "empty": "inbox = ok and not inbox.waiting",
+    "populated": "inbox = ok and inbox.waiting"
+   }
+  },
+  {
+   "id": "invite",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": "invite",
+   "present": "inbox = ok and inbox.waiting",
+   "tags": {
+    "root": "row_community_chats_invite.<invite>"
+   }
+  },
+  {
+   "id": "invite_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": "invite",
+   "present": "inbox = ok and inbox.waiting",
+   "tags": {
+    "root": "scope_community_chats_invite_scope.<invite>",
+    "group": "scope_community_chats_invite_scope__group.<invite>"
+   }
+  },
+  {
+   "id": "devices",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "devices"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_community_chats_devices",
+    "idle": "state_community_chats_devices__idle",
+    "loading": "state_community_chats_devices__loading",
+    "error": "state_community_chats_devices__error",
+    "empty": "state_community_chats_devices__empty",
+    "populated": "state_community_chats_devices__populated"
+   },
+   "states": {
+    "idle": "devices = idle",
+    "loading": "devices = pending",
+    "error": "devices = failed",
+    "empty": "devices = ok and not devices.waiting",
+    "populated": "devices = ok and devices.waiting"
+   }
+  },
+  {
+   "id": "device",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "devices"
+   },
+   "per": "request",
+   "present": "devices = ok and devices.waiting",
+   "tags": {
+    "root": "row_community_chats_device.<request>"
+   }
+  },
+  {
+   "id": "device_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "devices"
+   },
+   "per": "request",
+   "present": "devices = ok and devices.waiting",
+   "tags": {
+    "root": "scope_community_chats_device_scope.<request>"
+   }
+  },
+  {
    "id": "founding",
    "primitive": "CardShell",
    "bound_to": null,
@@ -124,6 +549,72 @@
    "present": "founding",
    "tags": {
     "root": "card_community_chats_founding"
+   }
+  },
+  {
+   "id": "people",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": null,
+   "present": "picking",
+   "tags": {
+    "root": "state_community_chats_people",
+    "loading": "state_community_chats_people__loading",
+    "error": "state_community_chats_people__error",
+    "empty": "state_community_chats_people__empty",
+    "populated": "state_community_chats_people__populated"
+   },
+   "states": {
+    "loading": "contacts = pending",
+    "error": "contacts = failed",
+    "empty": "contacts = ok and not contacts.rows",
+    "populated": "people"
+   }
+  },
+  {
+   "id": "person",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "people",
+   "tags": {
+    "root": "row_community_chats_person.<contact>"
+   }
+  },
+  {
+   "id": "person_unknown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "people and not known",
+   "tags": {
+    "root": "txt_community_chats_person_unknown.<contact>"
+   }
+  },
+  {
+   "id": "start_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "picking and start_result = refused",
+   "tags": {
+    "root": "txt_community_chats_start_refused"
+   }
+  },
+  {
+   "id": "start_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "picking and start_result = failed",
+   "tags": {
+    "root": "txt_community_chats_start_unknown"
    }
   }
  ]
