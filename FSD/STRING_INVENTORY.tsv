@@ -1684,7 +1684,7 @@ mobile.approve_device_effect	client	client	literal	-	-	-	-
 mobile.approve_device_empty	client	client	literal	-	-	-	-
 mobile.approve_device_expires	client	client	dynamic	-	-	-	-
 mobile.approve_device_fact_code	client	client	literal	-	-	-	fact
-mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:28	fact
+mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:2	fact
 mobile.approve_device_fact_effect	client	client	literal	-	-	-	fact
 mobile.approve_device_fact_signing	client	client	literal	-	157	differs:23	fact
 mobile.approve_device_give_code	client	client	dynamic	-	-	-	-
@@ -3176,7 +3176,7 @@ mobile.identity_refusal_status	client	client	literal	-	90	same	-
 mobile.identity_release_button	client	client	literal	-	-	-	-
 mobile.identity_release_effect	client	client	literal	-	-	-	-
 mobile.identity_release_fact_effect	client	client	literal	-	2	differs:18	fact
-mobile.identity_release_fact_node	client	client	literal	-	156	differs:28	fact
+mobile.identity_release_fact_node	client	client	literal	-	156	differs:2	fact
 mobile.identity_release_fact_session	client	client	literal	-	-	-	fact
 mobile.identity_release_fact_signer	client	client	literal	-	218	differs:15	fact
 mobile.identity_release_force_confirm	client	client	literal	-	-	-	-
@@ -4760,7 +4760,7 @@ mobile.skill_validate	client	client	dynamic	-	-	-	-
 mobile.skill_workshop	client	client	dynamic	-	-	-	-
 mobile.skill_workshop_desc	client	client	dynamic	-	-	-	-
 mobile.source_agent	client	client	literal	-	244	differs:2	-
-mobile.source_device	client	client	literal	-	156	differs:28	-
+mobile.source_device	client	client	literal	-	156	differs:2	-
 mobile.startup_api_ready	client	client	literal	-	-	-	-
 mobile.startup_attestation	client	client	literal	startup	324	differs:23	-
 mobile.startup_attestation_complete	client	client	literal	startup	-	-	-
