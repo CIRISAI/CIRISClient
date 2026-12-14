@@ -216,6 +216,8 @@ def test_each_still_follows_the_step_its_caption_names(spec, task, want):
     # the suite runs the task the spec is named for, against the leg's own app and node
     cmd = doc["suites"]["task"]["cmd"]
     assert f"task_run run {task} " in cmd and f"harness_runs/{spec}.yaml" in cmd
+    # the clip goes under the leg's own clips/, so it ships in `harness-clips-<leg>` with the first run's
+    assert "--clips-dir {capture_dir}/clips/task " in cmd
     assert doc["devices"] == {"app": {"destination": "new_id"}}       # what `needs: owned` is made by
 
 
@@ -300,6 +302,37 @@ def test_the_place_is_read_once_the_app_has_opened():
     lost = {"screen": "Files", "circle": "agent", "tab": "files"}
     got = tr.settled_state(_Opening(lost, after=0), nav_map.opening, 3.0, sleep=sleep, now=lambda: clock[0])
     assert tr.place_of(got) == lost
+
+
+class _El:
+    def __init__(self, tag, text=""):
+        self.test_tag, self.text = tag, text
+
+
+class _Screen:
+    def __init__(self, *frames):
+        self.frames = list(frames)
+
+    def tree(self):
+        return self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+
+
+def test_the_task_ends_on_what_the_journey_says_is_drawn(chat, group):
+    assert chat.body["ends_showing"]["tag"] == "chat_msg_*" and chat.body["ends_showing"]["text"] == "{draft}"
+    assert group.body["ends_showing"]["tag"] == "txt_community_roster_invited"
+    clock = [0.0]
+
+    def sleep(s):
+        clock[0] += s
+    theirs, mine = _El("chat_msg_a1", "Are we still on for Saturday?"), _El("chat_msg_b2", "Yes. See you at ten.")
+    # the other person's message is not the end; the run waits for the person's own
+    late = _Screen([theirs], [theirs], [theirs, mine])
+    assert tr._wait_tag(late, "chat_msg_*", "Yes. See you at ten.", 10.0, sleep=sleep, now=lambda: clock[0]) is None
+    never = _Screen([theirs])
+    last = tr._wait_tag(never, "chat_msg_*", "Yes. See you at ten.", 2.0, sleep=sleep, now=lambda: clock[0])
+    assert "Are we still on for Saturday?" in last
+    assert tr._wait_tag(_Screen([]), "txt_community_roster_invited", "", 1.0, sleep=sleep,
+                        now=lambda: clock[0]) == "not drawn"
 
 
 def test_a_task_films_when_its_leg_does():

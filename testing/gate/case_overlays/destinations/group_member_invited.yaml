@@ -73,6 +73,10 @@ destinations:
           - until: "picked = contact"        # the contact's row in the picker
           - through: add_submit_invite       # opens the three-fact sheet
           - until: "done = invited and invites = ok"       # confirmed, the invitation sent, the room's list read again
+    # Where the person's task ends on screen: the group's page saying the invitation was sent. A 0.6 group's page
+    # lists no invitation (the room keeps none), so the line is all the person sees of it. The run waits for it
+    # after the last step, so the clip ends on it.
+    ends_showing: {tag: txt_community_roster_invited, says: "the group's page says the invitation was sent"}
     holds:
       # CIRISServer v0.6.13 src/membership_invites.rs `inbox`: {invitee_key_id, invites: [{proposal_id, group_kind,
       # group_id, group_name, is_pair_room, private, proposer_key_id, proposed_at, expires_at, ...}], contact_requests}.

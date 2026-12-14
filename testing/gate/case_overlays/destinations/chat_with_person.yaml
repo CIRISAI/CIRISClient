@@ -24,6 +24,7 @@
 #            card walked from its start to each of its `to:` marks in turn: `through: <act>` (the person takes
 #            that act) or `until: <guard>` (the card's own grammar).
 #   then:    what happens after the person's last step, over the API, with what the node must hold after it.
+#   ends_showing: what the screen draws where the person's task ends, waited for so a clip ends on it.
 #
 # and `holds:` takes two things the engine's does not: `{name}` in a route or a value (a seed's value, or a text
 # the run typed), and `host: peer` (the seeded peer's node).
@@ -91,6 +92,9 @@ destinations:
           - through: send
           - until: "populated and draft = blank"           # the room read again after the send, with the message in it
             answers: {room: [{ops: true}]}
+    # Where the person's task ends on screen: their message, drawn in the chat with the words they typed. The run
+    # waits for it after the last step, so the clip ends on it.
+    ends_showing: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
     holds:
       # CIRISServer v0.6.13 src/communities.rs `list_messages`: {community_id, messages: [{attestation_id, body,
       # mine, author_person, status, ...}], total}. `messages[mine]` is the first message this owner wrote in the

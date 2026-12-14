@@ -51,6 +51,7 @@ from ciris_harness import harness_config as hc
 
 NEEDS = ("owned",)
 PATH_KEYS = {"reach", "card", "context", "to", "answers", "says"}
+SHOWING_KEYS = {"tag", "text", "says"}
 MARK_KEYS = {"through", "until", "answers"}
 HOLD_KEYS = {"read", "host", "auth", "pick", "is", "is_not", "in", "says"}
 #: The card a navigation press is filed under: the shell is not a modelled card (CSD-149 is the refactor's, and
@@ -58,6 +59,9 @@ HOLD_KEYS = {"read", "host", "auth", "pick", "is", "is_not", "in", "says"}
 SHELL = "shell"
 DEFAULT_LOGIN = {"username": "qaadmin", "password": "QaAdmin!2345"}
 OUT_RECORD = "task_record.json"
+#: Seconds the opening screen is given to draw what the seed made. People reads itself every 10 s; a name is a
+#: row in a room, so it can arrive one read after the contact does.
+SEED_SHOWN_S = 60.0
 #: Seconds the last screen is left before an unpaced run's `end` stills: the screen draws the node's last answer
 #: a moment after the engine has seen the card's state.
 END_STILL_SETTLE_S = 1.0
@@ -131,6 +135,9 @@ def load(path: Path, destination: Optional[str] = None) -> Task:
     if "card" not in legs[-1]:
         raise TaskError(f"{path}: destination `{name}` ends on a `reach:`; the last of a path is a card, whose "
                         "state `ends:` is read in")
+    showing = body.get("ends_showing")
+    if showing is not None and (not isinstance(showing, dict) or set(showing) - SHOWING_KEYS or not showing.get("tag")):
+        raise TaskError(f"{path}: {name}: `ends_showing:` is {{tag, text?, says?}}, not {showing!r}")
     for h in _all_holds(body):
         if not isinstance(h, dict) or set(h) - HOLD_KEYS or not h.get("read") or not h.get("pick"):
             raise TaskError(f"{path}: {name}: a hold is {{read, pick, is | is_not | in, host?, auth?, says?}}, "
@@ -217,6 +224,9 @@ def _graph(j: cp.Journey, card: str) -> cp.CardGraph:
                write with one of its texts blank (the node would refuse an empty name); a write that carries a
                text OR a pick (CSD-103's invitation: a typed key, or the contact picked) is sent with the text
                blank when the person picks.
+    (and a destination's `ends_showing: {tag, text?}`: what the screen draws where the person's task ends, waited
+    for after the last step so a clip ends on it)
+
     not_drawn  {instance: <gap id>} or {instance: {gap: <gap id>, under: <sheet>}}: an instance the card's model
                draws on this path and the code does not, by the `csd:code_gaps` entry of that card that declares
                it; with `under:`, only while that ConfirmSheet is open. A gap the card does not declare is an
@@ -498,17 +508,24 @@ def _wait_screen(drv, screen: str, seconds: float) -> Optional[str]:
         time.sleep(0.25)
 
 
-def _wait_tag(drv, tag: str, seconds: float) -> bool:
-    end = time.monotonic() + seconds
+def _wait_tag(drv, tag: str, text: str, seconds: float, sleep: Callable = time.sleep,
+              now: Callable = time.monotonic) -> Optional[str]:
+    """None once `tag` is drawn saying `text` (any text when it is empty); else what was drawn last. A `tag`
+    ending in `*` is every tag with that head (one row of a list, whose key the journey cannot know)."""
+    end, last = now() + seconds, "not drawn"
+    head = tag[:-1] if tag.endswith("*") else None
     while True:
         try:
-            if any(e.test_tag == tag for e in drv.tree()):
-                return True
-        except Exception:  # noqa: BLE001
-            pass
-        if time.monotonic() >= end:
-            return False
-        time.sleep(0.5)
+            hits = [e for e in drv.tree() if (e.test_tag.startswith(head) if head is not None else e.test_tag == tag)]
+        except Exception:  # noqa: BLE001 — a tree read mid-transition is not an answer
+            hits = []
+        if hits:
+            if not text or any(text in str(e.text or "") for e in hits):
+                return None
+            last = "drawn saying " + " | ".join(repr(str(e.text or "")) for e in hits[:4])
+        if now() >= end:
+            return last
+        sleep(0.5)
 
 
 def _report(path: Optional[Path], name: str, status: str, why: str) -> None:
@@ -583,9 +600,14 @@ def cmd_run(args) -> int:  # noqa: PLR0915 — one run, top to bottom, as first_
         print_plan(p)
         # The app reads its lists by itself (People every 10 s): the run starts once it draws what the seed made,
         # so the clip opens on the screen a person opening the app would see.
-        for screen, tag in seeded.shown_by:
-            if place["screen"] == screen and not _wait_tag(drv, tag, 45.0):
-                raise TaskError(f"the seed made {tag}, and {screen} did not draw it within 45 s of the seed")
+        for screen, tag, text in seeded.shown_by:
+            if place["screen"] != screen:
+                continue
+            last = _wait_tag(drv, tag, text, SEED_SHOWN_S)
+            if last is not None:
+                raise TaskError(f"the seed made {tag}" + (f" saying {text!r}" if text else "") + f", and {screen} "
+                                f"had it {last} {SEED_SHOWN_S:.0f} s after the seed (the list reads itself "
+                                "every 10 s)")
 
         def arrive(st) -> None:
             want = st.other.get("arrive")
@@ -604,7 +626,8 @@ def cmd_run(args) -> int:  # noqa: PLR0915 — one run, top to bottom, as first_
                                        **stills.floor_settings(spec))
                 hooks.append(camera.after_step)
         if args.capture in ("clips", "marketing") and capture_dir is not None:
-            clips = cap.Clips(capture_dir / cap.CLIPS_DIR, {device: drv}, spec, limit_s=args.clip_limit_s)
+            clips = cap.Clips(Path(args.clips_dir) if args.clips_dir else capture_dir / cap.CLIPS_DIR,
+                              {device: drv}, spec, limit_s=args.clip_limit_s)
             clips.start(timeline)
             hooks.append(clips.after_step)
         said = cap.run_pace(spec, args.capture)
@@ -626,6 +649,17 @@ def cmd_run(args) -> int:  # noqa: PLR0915 — one run, top to bottom, as first_
         t0 = time.monotonic()
         d.run(p.steps, after_step=lambda st: [h(st) for h in hooks])
         wall = time.monotonic() - t0
+        # THE TASK'S END IS ON FILM. A clip stops at the last step, and a plan's last step is the node's answer:
+        # the first-run clips ended on the screen before the one the person ends on. So the run waits for what the
+        # journey says the person ends on (`ends_showing:`), and only then holds and stops the clip.
+        showing = task.body.get("ends_showing")
+        if showing:
+            tag, text = str(showing["tag"]), str(_fill(showing.get("text") or "", {**p.texts, **seeded.values}))
+            last = _wait_tag(drv, tag, text, args.timeout)
+            rec.doc["ends_showing"] = {"tag": tag, "text": text, "drawn": last is None, "last": last}
+            if last is not None:
+                raise dr.DriveFailure(f"the task ends on `{tag}`" + (f" saying {text!r}" if text else "")
+                                      + f"; after the last step the screen had it {last}")
         time.sleep(closing_hold)
         if camera is not None:
             camera.finish()                       # the `end` stills, on the screen the last step left
@@ -746,6 +780,8 @@ def main(argv: Optional[list] = None) -> int:
     r.add_argument("--capture", choices=("none", "stills", "clips", "marketing"),
                    help="default: the leg's own (HARNESS_LEG's `capture`), else none")
     r.add_argument("--capture-dir", help="stills/, clips/, the cut list and the record go here")
+    r.add_argument("--clips-dir", help="where the clip and its manifest go (default: <capture-dir>/clips). On a leg "
+                   "this is under the leg's own clips/, so the task's clip ships in `harness-clips-<leg>`")
     r.add_argument("--clip-limit-s", type=float, default=900.0)
     r.add_argument("--record", help=f"where the record goes (default: <capture-dir>/{OUT_RECORD})")
     r.add_argument("--report", type=Path, help="the suite report the leg reads (`format: json`)")

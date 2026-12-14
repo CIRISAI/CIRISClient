@@ -36,7 +36,8 @@ class Seeded:
 
     values: Dict[str, str] = field(default_factory=dict)
     sessions: Dict[str, tuple] = field(default_factory=dict)
-    #: (screen, tag) the app draws once it has read the seeded state: the runner waits for it before it films
+    #: (screen, tag, text) the app draws once it has read the seeded state: the runner waits for it before it
+    #: films. `text` is what the tag must say ("" for any): a row drawn before the person had a name is not it.
     shown_by: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     _down: list = field(default_factory=list, repr=False)
@@ -88,7 +89,7 @@ def peer_contact(s: Seeded, args: dict, *, node_url: str, node_binary: Path, pee
             time.sleep(2.0)
         s.values["peer_name"] = name
         log(f"  [seed] the leg's node lists the contact as {name!r} after {time.monotonic() - started:.0f}s")
-    s.shown_by.append(("Contacts", f"contacts_row_{v.peer_key_id}"))
+    s.shown_by.append(("Contacts", f"contacts_row_{v.peer_key_id}", name))
 
 
 def community(s: Seeded, args: dict, *, node_url: str, username: str, password: str, log: Callable = print,

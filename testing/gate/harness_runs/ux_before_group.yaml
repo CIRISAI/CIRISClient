@@ -29,7 +29,7 @@ suites:
   task:
     says: "the task group_member_invited: seeded, planned from the cards from where the app opens, driven, read from both nodes"
     legs: all
-    cmd: "{python} -m testing.gate.task_run run group_member_invited --test-url {test_url} --node-url {node_url} --node-binary {node_binary} --peer-work {work}/two-node --spec testing/gate/harness_runs/ux_before_group.yaml --capture-dir {capture_dir}/task --report {evidence}/task.harness.json"
+    cmd: "{python} -m testing.gate.task_run run group_member_invited --test-url {test_url} --node-url {node_url} --node-binary {node_binary} --peer-work {work}/two-node --spec testing/gate/harness_runs/ux_before_group.yaml --capture-dir {capture_dir}/task --clips-dir {capture_dir}/clips/task --report {evidence}/task.harness.json"
     report: "{evidence}/task.harness.json"
     format: json
     timeout_minutes: 15
