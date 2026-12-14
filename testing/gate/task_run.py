@@ -449,6 +449,25 @@ def place_of(state: dict) -> dict:
             "tab": str(state.get("tab") or "")}
 
 
+def settled_state(drv, opening: Callable, seconds: float, sleep: Callable = time.sleep,
+                  now: Callable = time.monotonic) -> dict:
+    """The app's `/state` once it stands where it opens, or the last one read when `seconds` have passed. A leg's
+    first run ends as the app opens itself (Setup, then Startup, then its landing), and the suite after it can
+    start inside that second: the place is read until it is the opening one, never taken from one read."""
+    end, state = now() + seconds, {}
+    while True:
+        try:
+            state = drv.state() or {}
+        except Exception:  # noqa: BLE001 — a read mid-transition is not an answer
+            state = {}
+        has_agent = str(state.get("clientMode") or "").upper() == "AGENT"
+        if state and place_of(state) == opening(has_agent):
+            return state
+        if now() >= end:
+            return state
+        sleep(0.5)
+
+
 def window_of(platform: Optional[str] = None) -> str:
     """The layout a leg's app draws: a phone's is compact, a desktop window's is wide (HARNESS_PLATFORM)."""
     p = (platform or os.environ.get("HARNESS_PLATFORM") or "desktop").strip().lower()
@@ -538,7 +557,7 @@ def cmd_run(args) -> int:  # noqa: PLR0915 — one run, top to bottom, as first_
         spec = run_spec.load(args.spec) if args.spec else None
         device = args.device or next(iter((spec or {}).get("devices") or {}), "app")
         drv = ports.need("screen")(args.test_url)
-        state = drv.state()
+        state = settled_state(drv, nav_map.opening, args.timeout)
         has_agent = str(state.get("clientMode") or "").upper() == "AGENT"
         place, opens = place_of(state), nav_map.opening(has_agent)
         window = args.window or window_of()

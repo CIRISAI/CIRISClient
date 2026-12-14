@@ -276,6 +276,32 @@ def test_holds_are_read_until_they_hold_or_time_runs_out():
     assert rows[0]["result"] == "fail"
 
 
+class _Opening:
+    """An app that is still opening for its first reads, then stands where `then` says."""
+
+    def __init__(self, then, after=2):
+        self.then, self.left = then, after
+
+    def state(self):
+        self.left -= 1
+        if self.left >= 0:
+            return {"screen": "Startup", "clientMode": "NODE", "circle": "global-communities"}
+        return {**self.then, "clientMode": "NODE"}
+
+
+def test_the_place_is_read_once_the_app_has_opened():
+    clock = [0.0]
+
+    def sleep(s):
+        clock[0] += s
+    got = tr.settled_state(_Opening(NODE), nav_map.opening, 30.0, sleep=sleep, now=lambda: clock[0])
+    assert tr.place_of(got) == NODE and clock[0] == 1.0
+    # an app that stands somewhere else is read for the whole wait, and then said as it is
+    lost = {"screen": "Files", "circle": "agent", "tab": "files"}
+    got = tr.settled_state(_Opening(lost, after=0), nav_map.opening, 3.0, sleep=sleep, now=lambda: clock[0])
+    assert tr.place_of(got) == lost
+
+
 def test_a_task_films_when_its_leg_does():
     assert tr.leg_capture({"HARNESS_LEG": '{"platform": "linux", "capture": "clips"}'}) == "clips"
     assert tr.leg_capture({"HARNESS_LEG": "{}"}) == "none"
