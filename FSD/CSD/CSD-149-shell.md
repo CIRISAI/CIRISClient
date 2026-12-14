@@ -128,6 +128,12 @@ below them. Logs is one press from that page, and Help carries "Send logs",
 which goes straight to Download and Share (CSD-029; CIRISClient#477: one
 stream, Download always there).
 
+The same page holds the switch that lets others reach this device directly
+through the router (port mapping). The owner's ruling of 2026-12-14: it is
+a setting, off by default, with one sentence saying what it opens and who
+can then reach the device, and it is never a question in setup
+(CIRISClient#369).
+
 **Depth is by picking.** A list of rows, then the picked thing's page, then,
 closed inside it, its technical detail (#381). Adding, inviting and removing a
 member happen on the group's page and nowhere else; a chat's details link to
