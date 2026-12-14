@@ -1150,6 +1150,7 @@
     "setup_agent_provider": "Mtoa huduma gani?",
     "setup_agent_on_device": "Kwenye kifaa hiki",
     "setup_agent_on_device_cost": "Muundo mdogo unaendesha hapa. Ni wa faragha na bure, lakini wa polepole zaidi.",
+    "on_device_not_yet": "Inahitaji majaribio zaidi. Inakuja Hivi Karibuni. Kwa sasa, tumia ufunguo wako wa API na mtoa huduma (BYOK).",
     "setup_agent_ollama": "Ollama kwenye kompyuta hii",
     "setup_agent_ollama_cost": "Hakuna ufunguo unaohitajika. Ollama lazima iwe inaendesha.",
     "setup_agent_other_provider": "Mtoa huduma mwingine",

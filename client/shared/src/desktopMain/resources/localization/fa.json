@@ -1485,6 +1485,7 @@
     "setup_agent_provider": "کدام ارائه‌دهنده؟",
     "setup_agent_on_device": "روی این دستگاه",
     "setup_agent_on_device_cost": "یک مدل کوچک اینجا اجرا می‌شود. خصوصی و رایگان، اما کندتر.",
+    "on_device_not_yet": "به آزمایش بیشتری نیاز دارد. به‌زودی. فعلاً از کلید API خود نزد یک ارائه‌دهنده (BYOK) استفاده کنید.",
     "setup_agent_ollama": "Ollama روی این رایانه",
     "setup_agent_ollama_cost": "نیازی به کلید نیست. Ollama باید در حال اجرا باشد.",
     "setup_agent_other_provider": "ارائه‌دهندهٔ دیگر",

@@ -1561,6 +1561,7 @@
     "setup_agent_provider": "أي مزوّد؟",
     "setup_agent_on_device": "على هذا الجهاز",
     "setup_agent_on_device_cost": "يعمل نموذج صغير هنا. خاص ومجاني، لكنه أبطأ.",
+    "on_device_not_yet": "يحتاج إلى مزيد من الاختبار. قريباً. في الوقت الحالي، استخدم مفتاح API الخاص بك مع أحد المزوّدين (BYOK).",
     "setup_agent_ollama": "Ollama على هذا الحاسوب",
     "setup_agent_ollama_cost": "لا حاجة إلى مفتاح. يجب أن يكون Ollama قيد التشغيل.",
     "setup_agent_other_provider": "مزوّد آخر",

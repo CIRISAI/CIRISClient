@@ -493,6 +493,19 @@ fun CIRISApp(
 
     // Navigation state
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Startup) }
+    // A screen recreated while the process lived (CIRISClient#459). `currentScreen`
+    // is this composition's; the process keeps the route (ScreenResume). What it
+    // held when this composition began is where the person was. The first landing
+    // spends it, so a later pass through Startup lands where a start lands.
+    var heldAtCreation by remember { mutableStateOf(ScreenResume.held) }
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(currentScreen) {
+        ScreenResume.held = heldAfter(ScreenResume.held, currentScreen, landed)
+        if (currentScreen != Screen.Startup) {
+            landed = true
+            heldAtCreation = null
+        }
+    }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
     LaunchedEffect(pastSignIn) {
@@ -918,6 +931,8 @@ fun CIRISApp(
     // that had passed its hour became "Your session is no longer valid".
     LaunchedEffect(Unit) {
         while (true) {
+            // A file read every 10 s: it sleeps with the app (AppVisibility).
+            ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             kotlinx.coroutines.delay(10_000)
             if (envFileUpdater.checkTokenRefreshSignal()) {
                 PlatformLogger.i(TAG, "[TOKEN_HANDSHAKE] agent asked for a fresh billing token - triggering refresh")
@@ -1697,6 +1712,12 @@ fun CIRISApp(
 
     // Watch startup phase to check first-run when ready
     val phase by startupViewModel.phase.collectAsState()
+    // The view model outlives an Activity recreated for a configuration change
+    // (the system's dark mode at dusk, a font size, a language), and is then
+    // READY before this composition has asked anything: the same recreated
+    // screen over a running backend as CIRISClient#459, by another road.
+    val readyAtCreation = remember { startupViewModel.phase.value == StartupPhase.READY }
+    fun overRunningBackend(): Boolean = readyAtCreation || startupViewModel.backendAlreadyServing
 
     /**
      * Commit a RESOLVED [ModeProbe] to the one gate and everything that reads it.
@@ -2345,8 +2366,10 @@ fun CIRISApp(
                                     startupViewModel.setStatus(if (shouldWaitForAgent()) "Agent ready!" else "Node ready!")
                                 }
 
-                                // Brief pause to show ready state
-                                kotlinx.coroutines.delay(500)
+                                // Brief pause to show ready state. Not for a screen recreated
+                                // over a running backend: there was no start to show ready,
+                                // and the person is waiting to be back where they were.
+                                if (!(heldAtCreation != null && overRunningBackend())) kotlinx.coroutines.delay(500)
 
                                 // Stop timer before navigating away
                                 startupViewModel.setKeepTimerAlive(false)
@@ -2371,11 +2394,22 @@ fun CIRISApp(
 
                                 // A session the node refused, with no silent path, is a
                                 // sign-in: Login, or on a phone the sheet over the app.
-                                currentScreen = launchScreenFor(
-                                    ai.ciris.mobile.shared.auth.launchRoute(
-                                        signInLock.state.value, storedToken, tokenManager.needsInteractiveLogin.value,
-                                    ),
+                                val route = ai.ciris.mobile.shared.auth.launchRoute(
+                                    signInLock.state.value, storedToken, tokenManager.needsInteractiveLogin.value,
                                 )
+                                // A screen recreated over a running backend returns the person
+                                // to where they were, not to the landing (CIRISClient#459). Only
+                                // where the session is open: a sign-in lands where it always did.
+                                val resumed = if (route == ai.ciris.mobile.shared.auth.LaunchRoute.HOME) {
+                                    resumeTarget(heldAtCreation, overRunningBackend())
+                                } else null
+                                platformLog(
+                                    TAG,
+                                    "[INFO][resume] held=${heldAtCreation?.let { it::class.simpleName }} " +
+                                        "overRunningBackend=${overRunningBackend()} route=$route -> " +
+                                        (resumed?.let { "back to ${it::class.simpleName}" } ?: "the ordinary landing"),
+                                )
+                                currentScreen = resumed ?: launchScreenFor(route)
                             } else {
                                 // Token invalid and couldn't refresh - need interactive login
                                 PlatformLogger.i(TAG, " Token invalid/expired and silent refresh failed - redirecting to login")
@@ -7343,7 +7377,7 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.nav.NavSurface.HouseholdMembers
 }
 
-private fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Screen = when (s) {
+internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Screen = when (s) {
     ai.ciris.mobile.shared.ui.nav.NavSurface.Interact -> Screen.Interact
     ai.ciris.mobile.shared.ui.nav.NavSurface.Sessions -> Screen.Sessions
     ai.ciris.mobile.shared.ui.nav.NavSurface.Tickets -> Screen.Tickets

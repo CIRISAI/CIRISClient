@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1140600 distinct states with this model; TLC
+   The Python explorer reaches 1068240 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -92,7 +92,7 @@ Norm(s) ==
         n15 == IF (n14.l_traces = "yes") THEN n14 ELSE Drop_scored(n14)
         n16 == IF (n15.l_step \in {"agent", "review"}) THEN n15 ELSE Drop_want(n15)
         n17 == IF ((n16.l_step \in {"agent", "review"}) /\ ((n16.l_signin = "provider") \/ (n16.l_llm # "hosted"))) THEN n16 ELSE Drop_llm(n16)
-        n18 == IF ((n17.l_step = "review") \/ (((n17.l_step = "agent") /\ ((n17.l_provider # "on_device") \/ ((n17.r_device = "ok") /\ (n17.c_device_on_device = "true")))) /\ ((n17.l_provider # "local") \/ ((n17.r_device = "ok") /\ (~(n17.c_device_on_device = "true")))))) THEN n17 ELSE Drop_provider(n17)
+        n18 == IF ((n17.l_step = "review") \/ (((n17.l_step = "agent") /\ ((n17.l_provider # "on_device") \/ (((n17.r_device = "ok") /\ (n17.c_device_on_device = "true")) /\ FALSE))) /\ ((n17.l_provider # "local") \/ ((n17.r_device = "ok") /\ (~(n17.c_device_on_device = "true")))))) THEN n17 ELSE Drop_provider(n17)
         n19 == IF ((n18.l_step \in {"agent", "review"}) /\ (n18.l_provider = "openai")) THEN n18 ELSE Drop_api_key(n18)
         n20 == IF (n19.l_step = "agent") THEN n19 ELSE Drop_agent_open(n19)
     IN  n20

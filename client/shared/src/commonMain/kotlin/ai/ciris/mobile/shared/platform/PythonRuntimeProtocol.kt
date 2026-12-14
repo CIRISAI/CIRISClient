@@ -26,6 +26,17 @@ interface PythonRuntimeProtocol {
     suspend fun startServer(): Result<String>
 
     /**
+     * Did the last [startServer] find the backend healthy on its FIRST check?
+     *
+     * True means the backend was serving before this screen asked: the screen
+     * is new, the backend is not (an Activity recreated while the process
+     * lived, CIRISClient#459). A backend that had to be waited for, even one
+     * second, is a start. Defaults to false, so a runtime that does not say is
+     * treated as a start.
+     */
+    val answeredFirstHealthCheck: Boolean get() = false
+
+    /**
      * Start Python server with full lifecycle management
      *
      * This handles:

@@ -1156,6 +1156,7 @@
     "setup_agent_provider": "ਕਿਹੜਾ ਪ੍ਰੋਵਾਈਡਰ?",
     "setup_agent_on_device": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ",
     "setup_agent_on_device_cost": "ਇੱਥੇ ਇੱਕ ਛੋਟਾ ਮਾਡਲ ਚੱਲਦਾ ਹੈ। ਨਿੱਜੀ ਅਤੇ ਮੁਫ਼ਤ, ਪਰ ਹੌਲੀ।",
+    "on_device_not_yet": "ਹੋਰ ਟੈਸਟਿੰਗ ਦੀ ਲੋੜ ਹੈ। ਜਲਦੀ ਆ ਰਿਹਾ ਹੈ। ਹੁਣ ਲਈ, ਕਿਸੇ ਪ੍ਰਦਾਤਾ ਨਾਲ ਆਪਣੀ API ਕੁੰਜੀ ਵਰਤੋ (BYOK)।",
     "setup_agent_ollama": "ਇਸ ਕੰਪਿਊਟਰ 'ਤੇ Ollama",
     "setup_agent_ollama_cost": "ਕਿਸੇ ਕੁੰਜੀ ਦੀ ਲੋੜ ਨਹੀਂ। Ollama ਚੱਲ ਰਿਹਾ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ।",
     "setup_agent_other_provider": "ਕੋਈ ਹੋਰ ਪ੍ਰੋਵਾਈਡਰ",

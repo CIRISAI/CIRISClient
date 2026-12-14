@@ -52,6 +52,18 @@ SCREENRECORD_LIMIT_S = 180
 DESKTOP = ("linux", "windows", "macos", "desktop")
 
 
+def find_tool(name: str, env: Optional[dict] = None, which: Callable = shutil.which) -> Optional[str]:
+    """Where `ffmpeg` is on this runner. CIRIS_FFMPEG first: the setup hook (.github/actions/harness-platform)
+    installs testing/gate/ffmpeg-requirements.txt on a filming leg and exports the binary's path there, because a
+    hosted runner has no ffmpeg on PATH. Then PATH, for a developer's machine. A CIRIS_FFMPEG that names no file is
+    ignored and said nowhere: the recorder's own note ("no ffmpeg on this runner") covers it."""
+    if name == "ffmpeg":
+        given = ((os.environ if env is None else env).get("CIRIS_FFMPEG") or "").strip()
+        if given and Path(given).is_file():
+            return given
+    return which(name)
+
+
 def platform_of(env: Optional[dict] = None) -> str:
     """The leg's platform: `desktop`, `android` or `ios`. HARNESS_PLATFORM, else desktop (a local run)."""
     p = ((os.environ if env is None else env).get("HARNESS_PLATFORM") or "desktop").strip().lower()
@@ -116,7 +128,7 @@ class DesktopRecorder:
     A frame that takes longer than one tick is repeated for the ticks it covered, so the clip's clock is the wall
     clock and not the readback's speed."""
 
-    def __init__(self, base_url: str, path: Path, *, fps: int = DESKTOP_FPS, which: Callable = shutil.which,
+    def __init__(self, base_url: str, path: Path, *, fps: int = DESKTOP_FPS, which: Callable = find_tool,
                  popen: Callable = subprocess.Popen, fetch: Callable = _fetch_png,
                  clock: Callable = time.monotonic, sleep: Callable = time.sleep, soft_bytes: int = CLIP_SOFT_BYTES):
         self.base, self.path, self.fps = base_url, Path(path), int(fps)
@@ -224,7 +236,7 @@ class AndroidRecorder:
     REMOTE = "/sdcard/ciris-harness-clip-{n:03d}.mp4"
 
     def __init__(self, path: Path, *, adb: Optional[list] = None, popen: Callable = subprocess.Popen,
-                 sh: Callable = subprocess.run, which: Callable = shutil.which, limit_s: int = SCREENRECORD_LIMIT_S):
+                 sh: Callable = subprocess.run, which: Callable = find_tool, limit_s: int = SCREENRECORD_LIMIT_S):
         self.path, self.adb, self.popen, self.sh, self.which = Path(path), adb or _adb(), popen, sh, which
         self.limit = int(limit_s)
         self.segments: list[str] = []
@@ -233,6 +245,7 @@ class AndroidRecorder:
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._next()
+        self._await_started()
         self._thread = threading.Thread(target=self._loop, name="ciris-android-recorder", daemon=True)
         self._thread.start()
 
@@ -241,6 +254,20 @@ class AndroidRecorder:
         self.segments.append(remote)
         self.proc = self.popen(self.adb + ["shell", "screenrecord", "--time-limit", str(self.limit), remote],
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def _await_started(self, polls: int = 40, every_s: float = 0.25, settle_s: float = 0.5) -> None:
+        """Return once the DEVICE is recording. Popen returns when adb has started, and screenrecord opens its
+        encoder a second or more after that; the engine starts the first step as soon as this constructor
+        returns, and a first run by card is over in about five seconds (run 49129619161: the Android clip began on
+        the second screen). `pidof` answers once the process is up; the settle covers its encoder opening. A device
+        that never reports it is noted and filmed anyway: a late clip is better than none."""
+        for _ in range(polls):
+            r = self.sh(self.adb + ["shell", "pidof", "screenrecord"], capture_output=True, text=True, timeout=30)
+            if (getattr(r, "stdout", "") or "").strip():
+                time.sleep(settle_s)
+                return
+            time.sleep(every_s)
+        self.notes.append(f"screenrecord was not seen running within {polls * every_s:.0f} s: the clip may begin late")
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -299,12 +326,41 @@ class IOSRecorder:
     """`xcrun simctl io <udid> recordVideo`, stopped by SIGINT (simctl's own documented stop, which finalises the
     file). No segment limit on the simulator."""
 
-    def __init__(self, path: Path, *, udid: Optional[str] = None, popen: Callable = subprocess.Popen):
+    STARTED = b"Recording started"
+
+    def __init__(self, path: Path, *, udid: Optional[str] = None, popen: Callable = subprocess.Popen,
+                 started_timeout_s: float = 60.0):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.notes: list[str] = []
         self.proc = popen(["xcrun", "simctl", "io", udid or _udid(), "recordVideo", "--codec", "h264", "--force",
                            str(self.path.resolve())], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self._await_started(started_timeout_s)
+
+    def _await_started(self, timeout_s: float) -> None:
+        """Return once simctl says "Recording started" (stderr). It says so 0.3 s after launch on a desktop and
+        much later on a hosted runner, and it writes a frame only when the display changes: run 49129619161's iOS
+        clip was ONE frame, because the recording began after the first run had finished and the screen then stood
+        still. A reader thread, so a simctl that says nothing cannot hold the leg: after the timeout the leg is
+        filmed anyway and the note says the clip may begin late."""
+        err = getattr(self.proc, "stderr", None)
+        if err is None or not hasattr(err, "read"):
+            return
+        seen = threading.Event()
+
+        def read() -> None:
+            buf = b""
+            while not seen.is_set():
+                c = err.read(1)
+                if not c:
+                    return
+                buf = (buf + c)[-64:]
+                if self.STARTED in buf:
+                    seen.set()
+
+        threading.Thread(target=read, name="ciris-ios-recorder-started", daemon=True).start()
+        if not seen.wait(timeout_s):
+            self.notes.append(f"simctl did not say it was recording within {timeout_s:.0f} s: the clip may begin late")
 
     def stop(self) -> bool:
         if self.proc.poll() is None:

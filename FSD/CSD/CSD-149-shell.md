@@ -59,6 +59,8 @@ surface: null
 placed: the frame of every destination (the top bar, the destination bar or rail, the filter row)
 ```
 
+While the app is not visible, after a 30-second grace, the client sends nothing until it returns, except during a call (`platform/AppVisibility.kt`, the one gate every request awaits).
+
 ### 2.1 The frame
 
 1. **Top bar.** It names the open destination, or the opened thing with its

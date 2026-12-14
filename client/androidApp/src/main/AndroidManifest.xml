@@ -47,10 +47,19 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="31">
 
-        <!-- Main Activity (Compose) -->
+        <!-- Main Activity (Compose).
+             singleTop (CIRISClient#459): a tap on the foreground-service
+             notification, or on the launcher icon, used to stack a second
+             MainActivity over the first, and the second played the startup again
+             over a backend that was already serving. With singleTop the copy on
+             top takes the intent in onNewIntent and no second one is created.
+             Not singleTask: that would also close whatever this Activity has
+             opened above itself (Google's sign-in, the purchase sheet) whenever
+             a notification is tapped. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.CIRIS"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize">

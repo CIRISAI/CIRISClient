@@ -1406,6 +1406,7 @@
     "setup_agent_provider": "Penyedia mana?",
     "setup_agent_on_device": "Di perangkat ini",
     "setup_agent_on_device_cost": "Model kecil berjalan di sini. Pribadi dan gratis, tetapi lebih lambat.",
+    "on_device_not_yet": "Masih perlu pengujian lebih lanjut. Segera hadir. Untuk saat ini, gunakan kunci API Anda sendiri dengan penyedia (BYOK).",
     "setup_agent_ollama": "Ollama di komputer ini",
     "setup_agent_ollama_cost": "Tidak perlu kunci. Ollama harus sedang berjalan.",
     "setup_agent_other_provider": "Penyedia lain",

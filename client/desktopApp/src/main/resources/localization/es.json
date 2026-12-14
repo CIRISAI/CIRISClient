@@ -1370,6 +1370,7 @@
     "setup_agent_provider": "¿Qué proveedor?",
     "setup_agent_on_device": "En este dispositivo",
     "setup_agent_on_device_cost": "Un modelo pequeño se ejecuta aquí. Privado y gratuito, pero más lento.",
+    "on_device_not_yet": "Necesita más pruebas. Próximamente. Por ahora, usa tu propia clave API con un proveedor (BYOK).",
     "setup_agent_ollama": "Ollama en esta computadora",
     "setup_agent_ollama_cost": "No se necesita clave. Ollama debe estar en ejecución.",
     "setup_agent_other_provider": "Otro proveedor",

@@ -1274,6 +1274,7 @@
     "setup_agent_provider": "Qual provedor?",
     "setup_agent_on_device": "Neste dispositivo",
     "setup_agent_on_device_cost": "Um modelo pequeno é executado aqui. Privado e gratuito, mas mais lento.",
+    "on_device_not_yet": "Precisa de mais testes. Em breve. Por enquanto, use sua própria chave API com um provedor (BYOK).",
     "setup_agent_ollama": "Ollama neste computador",
     "setup_agent_ollama_cost": "Nenhuma chave necessária. O Ollama precisa estar em execução.",
     "setup_agent_other_provider": "Outro provedor",

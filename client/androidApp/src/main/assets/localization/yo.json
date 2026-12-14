@@ -1342,6 +1342,7 @@
     "setup_agent_provider": "Olùpèsè wo?",
     "setup_agent_on_device": "Lórí ẹ̀rọ yìí",
     "setup_agent_on_device_cost": "Àwòṣe kékeré kan ń ṣiṣẹ́ níhìn-ín. Ó jẹ́ ìkọ̀kọ̀ àti ọ̀fẹ́, ṣùgbọ́n ó lọ́ra.",
+    "on_device_not_yet": "Ó nílò àyẹ̀wò síwájú sí i. Ń Bọ̀ Láìpẹ́. Fún báyìí, lo kọ́kọ́rọ́ API tìrẹ pẹ̀lú olùpèsè kan (BYOK).",
     "setup_agent_ollama": "Ollama lórí kọ̀mpútà yìí",
     "setup_agent_ollama_cost": "Kò nílò kọ́kọ́rọ́. Ollama gbọ́dọ̀ ń ṣiṣẹ́.",
     "setup_agent_other_provider": "Olùpèsè mìíràn",

@@ -268,6 +268,8 @@ class GraphMemoryViewModel(
 
         simulationJob = viewModelScope.launch {
             while (isActive && simulation.isActive()) {
+                // Local CPU each tick: the layout waits for the app to return.
+                ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
                 val nodes = _displayState.value.nodes
                 val edges = _displayState.value.edges
                 val nodeMap = _displayState.value.nodeMap

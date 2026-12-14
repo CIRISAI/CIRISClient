@@ -97,6 +97,8 @@ node:
     # `GET /state` `onDeviceModel`. The default here is a desktop's. A run on a phone is told
     # `--answers device.on_device=true` (a dial: `answers: {device.on_device: true}` on the device); nothing can arm it,
     # it is the app's own code. A run told the wrong one fails at the provider's step, naming the answer it could not pick.
+    # Since the owner's ruling of 2026-12-13 a phone draws "On this device" disabled with its reason, and the with-AI
+    # destination picks a provider with a key there (`new_id_with_agent` below).
     #
     # NOT LOOKED AT YET (ciris-harness 0.7.2). `observe:` below cannot say it: a row is one tag drawn on step 1, the
     # first row drawn wins, and nothing on step 1 draws this (the provider question is three steps on); the engine reads
@@ -184,10 +186,15 @@ destinations:
   new_id_with_agent:
     says: "a new CIRIS ID with the assistant on this device set up"
     from: {CSD-083: [{mode: agent}]}
-    # `api_key: blank`: the run types no key, so the provider is the device's own keyless answer (CSD-083 `provider`): the
-    # model on this device where the device runs one (`device.on_device`, a phone: nothing more to type), else a server
-    # the person runs (a desktop: the address and the model are drawn, prefilled). Never a provider that needs a key.
-    answers: {age: adult, want: "yes", api_key: blank}
+    # The provider is the one the device can take with the fewest answers (CSD-083 `provider`). A desktop takes its keyless
+    # answer, a server the person runs (`agent_provider.local`: the address and the model are drawn, prefilled), and types
+    # no key. A phone cannot: the model on this device is CLOSED (the owner's ruling of 2026-12-13; drawn disabled with its
+    # reason, never picked) and a server the person runs is a chip the model does not follow, so a phone takes a provider
+    # with a key (`agent_provider.openai`) and types the run's `api_key` text. A with-AI leg always carries one: the real
+    # key from its secret, or `api_key=mock` for `mock:<name>` (ciris-harness `platform_leg.py`, "THE MOCK MODEL"). The
+    # mock model is reached the same way on both: the host starts the agent with its mock LLM (`--mock-llm`), which
+    # answers whatever provider and key the wizard wrote; the provider picked here only has to let Next go on.
+    answers: {age: adult, want: "yes"}
     ends: "path = new and claim_result = done and not unclaimed_finish and want = yes and agent_result = done"
     holds:
       - {read: GET /v1/setup/status, pick: data.setup_required, is: false, says: "the node is no longer first-run"}

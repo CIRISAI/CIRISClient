@@ -17,6 +17,12 @@ name: build
 # payload that raises on every artifact lookup and says why. That path is no
 # longer the expected one; it is what keeps a broken build from quietly shipping
 # a wheel that installs and contains no client.
+#
+# REQUIRED, WHEN THE CHANGE CAN AFFECT THEM (CIRISClient#429). `scope` decides
+# which of csd5-tlc, gradle, ios-kotlin, wheels and e2e a change starts, from
+# the paths it changed (packaging/ci_scope.py); `checks` runs on every event.
+# A job that was not started is not a job that passed: the summary of `scope`
+# says which were, and why. The tag build (publish.yml) is not scoped.
 
 on:
   pull_request:
@@ -32,54 +38,81 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ── What changed. A PR that touches only cards, models and their checkers ───
-  # does not need the one macOS runner: nothing it changes is compiled there, and
-  # that runner is the scarce one (2026-12-02: "The job was not acquired by Runner
-  # of type hosted even after multiple attempts" cancelled ios-kotlin on a card
-  # PR and held its merge). `client` is true for every push to main, for every
-  # manual run, and for any PR that touches a file outside CARD_ONLY below, so a
-  # path this list does not know is BUILT, never skipped. Remove this job and the
-  # `if` on ios-kotlin if a card-only path ever starts feeding the iOS build.
+  # ── What changed, and so which jobs start (CIRISClient#429) ──────────────────
+  # ONE PLACE DECIDES: packaging/ci_scope.py. It maps each changed path to the
+  # jobs that read it, prints the decision to this job's summary, and every
+  # heavy job below carries `if: needs.scope.outputs.<its key> == 'true'`.
+  #
+  # 2026-12-13, measured over 44 runs: a green run cost about 84 runner-minutes
+  # whatever the change was (csd5 27, checks 23, ios-kotlin 23 on macOS,
+  # gradle 8), the organization runs 20 jobs at once with about five macOS
+  # runners, and twelve pushes to main each rebuilt the tree a pull request had
+  # just built. The owner asked for the cut that day.
+  #
+  # What keeps it safe is in the script's docstring and held by
+  # testing/test_ci_scope.py: a path no rule knows starts EVERY job, and so do
+  # an empty diff and a manual run; a push to main skips only when it is the
+  # merge of one pull request whose green run recorded building this exact
+  # tree (the `scope-<tree>` artifact below is that record). If the script
+  # cannot decide it exits non-zero, this job is red, and every job that needs
+  # it is skipped in a red run: nothing is skipped quietly.
+  #
+  # NOT HERE: the tag build. publish.yml runs the gates and every leg and never
+  # asks this job, so a release is checked exactly as before.
   scope:
     name: scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read   # which pull request a pushed commit merged
+      actions: read         # that pull request's run, its jobs and its recorded tree
     outputs:
-      client: ${{ steps.diff.outputs.client }}
+      cards: ${{ steps.decide.outputs.cards }}
+      gradle: ${{ steps.decide.outputs.gradle }}
+      ios: ${{ steps.decide.outputs.ios }}
+      wheels: ${{ steps.decide.outputs.wheels }}
+      e2e: ${{ steps.decide.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: diff
+      - id: decide
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != "pull_request" ]; then
-            echo "client=true" >> "$GITHUB_OUTPUT"; echo "not a pull request: build everything"; exit 0
-          fi
-          CARD_ONLY='^(FSD/|formal/|docs/|evidence/|packaging/csd5/|packaging/csd4/|packaging/model/|packaging/check_csd[a-z0-9_]*\.py$|packaging/gen_csd_roster\.py$|[A-Za-z0-9_-]+\.md$)'
-          files=$(git diff --name-only "$BASE...$HEAD")
-          if [ -z "$files" ]; then
-            echo "client=true" >> "$GITHUB_OUTPUT"; echo "no diff found: build everything"; exit 0
-          fi
-          other=$(printf '%s\n' "$files" | grep -Ev "$CARD_ONLY" || true)
-          if [ -n "$other" ]; then
-            echo "client=true" >> "$GITHUB_OUTPUT"; echo "outside the card-only paths:"; printf '%s\n' "$other" | head -20
-          else
-            echo "client=false" >> "$GITHUB_OUTPUT"; echo "card-only change: ios-kotlin is skipped"
-          fi
+          python3 packaging/ci_scope.py --event "$EVENT" --base "$BASE" --head "$HEAD" \
+            --before "$BEFORE" --sha "$SHA" --ref "$REF" --repo "$REPO" \
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY" --record scope.json
+      - name: Record the tree this run builds
+        # A later push to main reads this name to know a pull request's run built
+        # the same tree. A pull_request run checks out refs/pull/N/merge, so the
+        # tree is the merge's, not the head's; nothing else in the API says which.
+        uses: actions/upload-artifact@v4
+        with:
+          name: scope-${{ steps.decide.outputs.tree }}
+          path: scope.json
+          overwrite: true
+          retention-days: 30
 
-  # ── Seconds, no toolchain, and they fail for reasons you can act on ─────────
+  # ── Minutes, no toolchain, and they fail for reasons you can act on ─────────
+  # EVERY EVENT. This job is not decided by `scope`: it is what a docs-only
+  # change still runs.
   checks:
     name: localization + vendoring
     runs-on: ubuntu-latest
-    # 45, not 30: the CSD/5 walk alone took 12–17 min on main (2026-12-13) and the job up to 23.5, so one card
-    # gaining states (CSD-147's link step, #437) ran it into a 30-minute ceiling mid-walk. Revisit when the walk
-    # is split or cached; a cancelled job here reads as a pass nobody saw.
-    timeout-minutes: 45
+    # 30 again. It was 45 while this job also walked every CSD/5 card; the walk now runs once, in csd5-tlc. Over the
+    # 26 green runs of 2026-12-13 the walk step was 16.5 min median (26.5 max) and everything else 5.7 (7.1 max).
+    # A cancelled job here reads as a pass nobody saw, so raise this before it bites.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -183,7 +216,8 @@ jobs:
             testing/test_platform_host.py testing/test_harness_caller.py \
             testing/test_csd093_scan_variant.py testing/test_model_pin.py \
             testing/test_capture_parts.py testing/test_display_name_hook.py testing/test_harness_stills.py \
-            testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py -q
+            testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
+            testing/test_ci_scope.py -q
 
       - name: A published version must offer a universal wheel
         # Only for versions already on the index — a PR's VERSION is normally
@@ -325,28 +359,41 @@ jobs:
           python3 packaging/check_csd_routes.py --self-test
           python3 packaging/check_csd_routes.py
 
-      - name: CSD/5 — every tag has one owner, and a CSD/5 card holds its laws in every state
-        # FSD/CSD5.md. A card that carries csd:inputs / csd:view / csd:acts is
-        # explored state by state against the twelve laws of
-        # packaging/csd5/ui_primitives.json, its Kotlin tags are accounted for,
-        # and formal/csd5/<card>.tla must be what the card generates. For the
-        # rest of the client it is a ratchet: packaging/csd5/baseline.json
-        # counts tags under a prefix no primitive owns and disabled Actions
-        # that draw no reason, and neither count may rise. --self-test plants
-        # 30 defects first; the first is the one that shipped on CSD-070.
+      - name: The card -> test join is current
+        # packaging/gates.sh has run these three since the join existed and this
+        # workflow never did, so a stale packaging/csd5/cases.json or a
+        # `csd-case:` marker no card declares went green on the pull request and
+        # red on the tag. Seconds: --cases-check loads the cards and compares,
+        # it does not explore them.
         run: |
-          python3 packaging/check_csd5.py --self-test
-          python3 packaging/check_csd5.py
+          python3 packaging/check_csd5.py --cases-check
+          python3 packaging/check_csd_cases.py --self-test
+          python3 packaging/check_csd_cases.py
+
+      # THE CSD/5 WALK IS NOT HERE ANY MORE (CIRISClient#429). This job ran
+      # `check_csd5.py --self-test` and `check_csd5.py`, and csd5-tlc below ran
+      # the same two with `--tlc`: the same planted defects and the same walk of
+      # every card, 12–17 minutes of it, twice per run. `--tlc` only ADDS (in
+      # `gate()` it is one more call per card after the explorer and the drift
+      # check; in `self_test()` it is extra twins after the full self-test), so
+      # the csd5-tlc job is the one copy. packaging/gates.sh still runs the
+      # walk without TLC, at the keyboard and on the tag (publish.yml).
 
 
-  # ── CSD/5, checked a second time by TLC ─────────────────────────────────────
-  # The `checks` job walks each CSD/5 card with the Python explorer. This job
-  # hands the committed formal/csd5/<card>.tla to TLC and requires the same
-  # number of distinct states and no violated invariant: two readings of one
-  # card that must agree. It is its own job so that `checks` stays stdlib-only
-  # and does not go red when a release download does.
+  # ── CSD/5: the walk, and TLC's second reading of it ─────────────────────────
+  # The ONE place a build run walks the CSD/5 cards. `check_csd5.py --tlc` is
+  # the gate (registry pin, every card explored against the laws, its Kotlin
+  # tags, the baselines and ratchets, formal/csd5/<card>.tla current) and then,
+  # per card, TLC on the committed module: the same number of distinct states
+  # and no violated invariant, two readings of one card that must agree.
+  #
+  # Starts when something the walk reads changed: cards, models, the registry,
+  # the checkers it imports, the client's Kotlin, the English bundle
+  # (packaging/ci_scope.py, `cards`).
   csd5-tlc:
     name: csd5 (TLC)
+    needs: [scope]
+    if: needs.scope.outputs.cards == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -364,28 +411,51 @@ jobs:
         # and has to say so too: its first run died in 11 s on the import.
         run: python3 -m pip install --quiet pyyaml
 
+      - name: tla2tools v1.7.4, kept between runs
+        # The walk used to have a copy in `checks` that needed no download. It
+        # does not now, so a release download that fails must not be what turns
+        # the walk red: the jar is cached under its own hash, and the step
+        # below checks that hash whichever way the file arrived.
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tla
+          key: tla2tools-1.7.4-936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
       - name: Fetch tla2tools v1.7.4, by hash
         # The release CIRISConstitution's formal/ uses. A release asset can be
         # replaced under its URL; the sha256 is what is trusted. The jar gets a
         # directory of its own, away from anything Python imports.
         run: |
           mkdir -p "$RUNNER_TEMP/tla"
-          curl -sSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/tla/tla2tools.jar" \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          if [ ! -s "$RUNNER_TEMP/tla/tla2tools.jar" ]; then
+            curl -sSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/tla/tla2tools.jar" \
+              https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          fi
           echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $RUNNER_TEMP/tla/tla2tools.jar" | sha256sum -c -
 
-      - name: TLC goes red on planted defects, then agrees with the explorer on every card
-        # --self-test --tlc: the planted defects of the checks job, then four modules
+      - name: Planted defects go red (the explorer's, then TLC's); then every card holds its laws and TLC agrees
+        # --self-test --tlc: every planted defect of the plain self-test (the
+        # first is the one that shipped on CSD-070), then four modules
         # generated from a card that breaks L2, L7, L11 and L12, where TLC must
         # name an invariant of that law, and a state count that is off by one.
+        # --tlc: the gate (FSD/CSD5.md): each card explored state by state
+        # against the laws of packaging/csd5/ui_primitives.json, its Kotlin
+        # tags accounted for, formal/csd5/<card>.tla what the card generates,
+        # and packaging/csd5/baseline.json's ratchets (tags under a prefix no
+        # primitive owns, disabled Actions that draw no reason: neither count
+        # may rise); then TLC on each committed module.
         run: |
           python3 packaging/check_csd5.py --self-test --tlc "$RUNNER_TEMP/tla/tla2tools.jar"
           python3 packaging/check_csd5.py --tlc "$RUNNER_TEMP/tla/tla2tools.jar"
 
 
   # ── The client itself. ONE build ────────────────────────────────────────────
+  # Starts when client/, the version, a file Gradle reads from outside client/
+  # or the e2e runner changed (packaging/ci_scope.py, `gradle`).
   gradle:
     name: gradle
+    needs: [scope]
+    if: needs.scope.outputs.gradle == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -594,13 +664,21 @@ jobs:
           retention-days: 7
 
   # ── iOS. The only host that can compile the Kotlin or check the Swift ───────
+  # AN ALLOW-LIST (packaging/ci_scope.py, `ios`): commonMain, commonTest,
+  # iosMain, iosTest, the cinterop, generated-api, client/iosApp, every Gradle
+  # build file, VERSION, and the files the build reads from outside client/.
+  # It was "everything but cards", which started a macOS runner for a change
+  # under testing/ or packaging/ that nothing here compiles; that runner is the
+  # scarce one (2026-12-02: "The job was not acquired by Runner of type hosted
+  # even after multiple attempts" cancelled this job on a card PR and held its
+  # merge). A path under client/ that no rule knows still starts it.
   ios-kotlin:
     name: ios-kotlin
     # macos-15: GitHub stopped serving macos-14 on 2026-11-05 ("The configuration
     # 'macos-14-arm64-us-default' is not supported"), cancelling this job in two seconds.
     runs-on: macos-15
     needs: [scope]
-    if: needs.scope.outputs.client == 'true'
+    if: needs.scope.outputs.ios == 'true'
     # 70, not 45: the job now also LINKS a debug simulator framework so the
     # Swift can be type-checked against it. Debug linking is minutes, not the
     # ~161 measured for the release XCFramework, but it is not free either.
@@ -884,10 +962,14 @@ jobs:
           PY
 
   # ── Package. Runs whatever gradle managed, and says so ──────────────────────
+  # Starts when gradle starts, or when the distribution's own files changed
+  # (packaging/ci_scope.py, `wheels`). `always()` is what lets it run after a
+  # gradle that failed or was not started: either way it stages the placeholder
+  # that refuses, and says which of the two happened.
   wheels:
     name: wheels
-    needs: [gradle]
-    if: always()
+    needs: [scope, gradle]
+    if: always() && needs.scope.outputs.wheels == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -912,6 +994,12 @@ jobs:
           if [ -n "$jar" ]; then
             python3 packaging/stage_artifacts.py \
               --artifact "desktop-uber-jar@linux-x86_64=$jar"
+          elif [ "${{ needs.scope.outputs.gradle }}" != "true" ]; then
+            # Not a failure: nothing this change touches is compiled, so there
+            # is no jar to carry, and the distribution's own files are what is
+            # being checked. The wheel still refuses every artifact lookup.
+            python3 packaging/stage_artifacts.py \
+              --placeholder "the gradle job was not started in run ${{ github.run_id }}: no client input changed (scope)"
           else
             # Named precisely. "no gradle artifact" tells the next person to
             # look at the gradle job; a generic "unavailable" does not.
@@ -998,9 +1086,13 @@ jobs:
   # universal client has to be complete against.
   #
   # See testing/README.md for the matrix and for the one corner it cannot cover.
+  #
+  # Starts when the jar or the runner that walks it changed (packaging/
+  # ci_scope.py, `e2e`); the script never starts it without gradle.
   e2e-desktop:
     name: e2e (desktop)
-    needs: [gradle]
+    needs: [scope, gradle]
+    if: needs.scope.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

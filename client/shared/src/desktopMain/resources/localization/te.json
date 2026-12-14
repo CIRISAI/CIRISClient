@@ -3061,6 +3061,7 @@
     "setup_agent_provider": "ఏ ప్రొవైడర్?",
     "setup_agent_on_device": "ఈ పరికరంలో",
     "setup_agent_on_device_cost": "ఒక చిన్న మోడల్ ఇక్కడ నడుస్తుంది. ప్రైవేట్ మరియు ఉచితం, కానీ నెమ్మదిగా ఉంటుంది.",
+    "on_device_not_yet": "మరింత పరీక్ష అవసరం. త్వరలో వస్తుంది. ప్రస్తుతానికి, ప్రొవైడర్‌తో మీ స్వంత API కీని ఉపయోగించండి (BYOK).",
     "setup_agent_ollama": "ఈ కంప్యూటర్‌లో Ollama",
     "setup_agent_ollama_cost": "కీ అవసరం లేదు. Ollama తప్పనిసరిగా నడుస్తూ ఉండాలి.",
     "setup_agent_other_provider": "మరొక ప్రొవైడర్",

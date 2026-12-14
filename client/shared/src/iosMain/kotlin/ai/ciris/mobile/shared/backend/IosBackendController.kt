@@ -203,6 +203,8 @@ object IosBackendBridge {
      * Thawing forever, which would look like a hang rather than an error.
      */
     fun start() {
+        // The request gate's observer starts with the backend, whoever calls first.
+        ai.ciris.mobile.shared.platform.AppVisibility.state
         if (job != null) return
         val scope = kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.Dispatchers.Default + kotlinx.coroutines.SupervisorJob()
@@ -216,16 +218,27 @@ object IosBackendBridge {
         NSLog("[IosBackendBridge] supervisor started")
     }
 
-    /** `scenePhase == .active` */
+    /**
+     * `scenePhase == .active`. Also opens the request gate
+     * ([ai.ciris.mobile.shared.platform.AppVisibility]): every request that
+     * waited while the app was away goes now. Main thread, repeatable.
+     */
     fun reportResumed() {
         NSLog("[IosBackendBridge] resumed")
         start()
         supervisor.onResumed()
+        // After the thaw window opens, so the supervisor's first probe back is read as a thaw.
+        ai.ciris.mobile.shared.platform.AppVisibility.reportForeground()
     }
 
-    /** `scenePhase == .background` */
+    /**
+     * `scenePhase == .background`. Also starts the request gate's 30 s grace
+     * ([ai.ciris.mobile.shared.platform.AppVisibility]); after it, requests wait
+     * for [reportResumed] unless a call is live. Main thread, repeatable.
+     */
     fun reportBackgrounded() {
         NSLog("[IosBackendBridge] backgrounded")
+        ai.ciris.mobile.shared.platform.AppVisibility.reportBackground()
         supervisor.onBackgrounded()
     }
 }

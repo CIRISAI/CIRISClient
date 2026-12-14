@@ -1401,6 +1401,7 @@
     "setup_agent_provider": "የትኛው አቅራቢ?",
     "setup_agent_on_device": "በዚህ መሣሪያ ላይ",
     "setup_agent_on_device_cost": "አንድ ትንሽ ሞዴል እዚህ ይሠራል። የግል እና ነፃ ነው፣ ነገር ግን ዘገምተኛ ነው።",
+    "on_device_not_yet": "ተጨማሪ ሙከራ ያስፈልጋል። በቅርቡ ይመጣል። ለአሁኑ፣ ከአቅራቢ ጋር የራስዎን API ቁልፍ ይጠቀሙ (BYOK)።",
     "setup_agent_ollama": "Ollama በዚህ ኮምፒውተር ላይ",
     "setup_agent_ollama_cost": "ምንም ቁልፍ አያስፈልግም። Ollama መሥራት አለበት።",
     "setup_agent_other_provider": "ሌላ አቅራቢ",
