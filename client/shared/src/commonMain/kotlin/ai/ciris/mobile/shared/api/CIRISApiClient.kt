@@ -224,16 +224,37 @@ class CIRISApiClient internal constructor(
     ) : this(baseUrl, accessToken, null)
 
     /**
+     * Where a 401 is judged against the session this client holds NOW (CIRISClient#455): a read that crossed a
+     * renewal carries the session the node has just revoked, and is sent again once with the one that replaced
+     * it. Session swaps run inside [ai.ciris.mobile.shared.auth.SessionGate.settling]. And where a session that
+     * has ended is replaced from the remember token while the app runs (CIRISClient#443), once the app has set
+     * the gate's `recovery`. Declared first: the generated APIs below build their HttpClient, with
+     * [SessionRetry] on it, while this class is constructed.
+     */
+    val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(accessToken) }
+
+    /** [SessionRetry] for this client: its gate, and the node its sessions come from. */
+    private fun HttpClientConfig<*>.installSessionRetry() {
+        install(SessionRetry) {
+            gate = sessionGate
+            node = { this@CIRISApiClient.baseUrl }
+        }
+    }
+
+    /**
      * EVERY HttpClient this class makes comes from here (and the generated
-     * APIs get the same plugin through [httpClientConfig]), so every request
+     * APIs get the same plugins through [httpClientConfig]), so every request
      * passes [AgentRateLimit]: the one place agent-bound traffic is paced
      * against the agent's 60/min limiter, and where a 429 on any route pauses
      * the background pollers of every call site at once ([AgentRateGovernor]),
      * and [AppVisibilityGate]: past the background grace no request leaves
      * until the app is visible again, except during a call.
+     * And [SessionRetry], outside both, so a request sent again is paced again.
      */
     private fun agentHttpClient(block: HttpClientConfig<*>.() -> Unit = {}): io.ktor.client.HttpClient {
-        val withLimit: HttpClientConfig<*>.() -> Unit = { block(); install(AppVisibilityGate); install(AgentRateLimit) }
+        val withLimit: HttpClientConfig<*>.() -> Unit = {
+            installSessionRetry(); block(); install(AppVisibilityGate); install(AgentRateLimit)
+        }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
     }
 
@@ -612,6 +633,7 @@ class CIRISApiClient internal constructor(
     }
 
     private val httpClientConfig: (HttpClientConfig<*>) -> Unit = {
+        it.installSessionRetry()
         it.install(AppVisibilityGate)
         it.install(AgentRateLimit)
         it.install(ContentNegotiation) {
@@ -729,6 +751,7 @@ class CIRISApiClient internal constructor(
         val method = "setAccessToken"
         logInfo(method, "Setting access token: ${maskToken(token)}, length=${token.length}")
         accessToken = token
+        sessionGate.sessionIs(token)
         // Set bearer token on all API instances
         try {
             agentApi.setBearerToken(token)
@@ -758,6 +781,7 @@ class CIRISApiClient internal constructor(
         val method = "clearAccessToken"
         logInfo(method, "Clearing in-memory access token")
         accessToken = null
+        sessionGate.sessionIs(null)
     }
 
     /**

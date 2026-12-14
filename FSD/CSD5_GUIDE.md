@@ -180,9 +180,13 @@ A screen is decided by three kinds of input and nothing else (L8).
      row at one scope, and a wider scope can change whether it is confirmed.
      `row: null` only for a write that puts down no row.
    - `entered_at:` the scope of the surface the write is entered on: one circle,
-     `circle` (the circle the card is opened in, when the card reads it), or an
-     enum local of circles. Leave it out and the write is read by its scope alone,
-     which over-confirms.
+     `circle` (the circle the card is opened in, when the card reads it), or
+     `item` (draft 6). Never a local: a pick chooses the row's scope, not where
+     the write is entered. On a list of several circles, which reads no
+     `circle`, write `self`. Write `item` only for an act drawn on a row, with
+     the act and the row's ScopePill declaring the row's `per:` and `sends: []`
+     (`CSD5.md` §4, draft 6). Leave it out and the write is read by its scope
+     alone, which over-confirms.
    - `stage:` for a family whose cell answers by stage (`membership:{stage}`:
      `proposal`, `acceptance`, `decline`, `resignation`, and the rest the table
      names).
