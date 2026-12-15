@@ -141,6 +141,11 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   address: `usted`, `Lei`, `Sie`, `vous`, `Вы`, `Ви`, `siz`, `आप`, `آپ`, `Anda`.
   A glossary's conversational rule covers interface labels only. Spanish safety
   exemplars came back in `tú` and passed review at MQM 100; a reviewer flags it.
+- **The AI assistant is not a person.** Render "AI assistant" by its glossary
+  row, keeping "AI" in it, and refer back to it by repeating the noun, never by
+  a pronoun that gives it a gender. Never add "personal", "friend", a name or a
+  feeling the source does not have. Render "device" and "this device" by their
+  rows, never with the word for "node".
 - **Orthography is meaning.** Yoruba tone marks and sub-dots disambiguate words
   (`okun` is beach, rope or strength by marks alone), so unmarked text is
   ambiguous rather than merely informal. Amharic takes `።` and `፣`; Hausa keeps

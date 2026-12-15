@@ -140,6 +140,17 @@ This glossary defines the canonical translations for key CIRIS terms in Russian.
 | Scheduler | Планировщик | Planirovshchik |
 | Wallet | Кошелёк | Koshelyok |
 
+## Person-Facing Words (2026-12-14)
+
+Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the **AI assistant** and the person's machine is a **device**. "Agent" and "node" stay the system's words (code, routes, closed technical detail): their rows above still render them when the English source uses them. Each rendering below is the one the shipped corpus already uses most.
+
+| English | Russian | Notes |
+|---------|---------|-------|
+| AI assistant | ИИ-ассистент | What a person reads calls the agent this; never a personal name, he/she, or "personal"/"friend" (CIRISClient#381) |
+| this device | Это устройство | The device the person is holding. Never "node" in person-facing text |
+| device | Устройство | The person's own machine. "Node" stays only in closed technical detail or for a server someone runs |
+| your devices | ваши устройства | The person's other devices, as a group |
+
 ## Cultural Considerations
 
 ### Formality Level

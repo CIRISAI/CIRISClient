@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.AgentShed
 import ai.ciris.mobile.shared.api.AgentShedGaveUp
 import ai.ciris.mobile.shared.api.asAgentBackground
+import ai.ciris.mobile.shared.api.asAgentUser
 import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.api.ReasoningEvent
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -1509,7 +1510,13 @@ class InteractViewModel(
      * published as not read, never as a level. It also asks for the device attestation when the level is pending.
      */
     private val trustPoll = TrustChipPoll(
-        read = { asAgentBackground { apiClient.getVerifyStatus() } },
+        // Until the chip has a level, the person is looking at "…": that read is theirs, not a poll's, and is
+        // never queued behind ambient reads (CIRISClient#494: on a phone the first level came 28 s after the
+        // chat opened, with no read failing). Once loaded, it is a poll again.
+        read = {
+            if (_trustStatus.value.isLoaded) asAgentBackground { apiClient.getVerifyStatus() }
+            else asAgentUser { apiClient.getVerifyStatus() }
+        },
         publish = { status ->
             val before = _trustStatus.value
             _trustStatus.value = status
@@ -1677,6 +1684,18 @@ class InteractViewModel(
             while (isActive) {
                 try {
                     fetchHistory()
+                } catch (e: Exception) {
+                    logError(method, "Message polling failed: ${e::class.simpleName}: ${e.message}")
+                } finally {
+                    // The chat's spinner is the history's, and ends with it: it used to wait for the
+                    // audit read below too, 8 s more on a phone (CIRISClient#494).
+                    if (isFirstLoad) {
+                        logInfo(method, "First load complete")
+                        _isLoading.value = false
+                        isFirstLoad = false
+                    }
+                }
+                try {
                     // Audit actions are pushed by SSE as they happen; this is a
                     // slow backstop, NOT the live path. Riding the 3s poll here
                     // doubled the request rate and tripped the server's own
@@ -1686,13 +1705,7 @@ class InteractViewModel(
                         fetchAuditActions()
                     }
                 } catch (e: Exception) {
-                    logError(method, "Message polling failed: ${e::class.simpleName}: ${e.message}")
-                } finally {
-                    if (isFirstLoad) {
-                        logInfo(method, "First load complete")
-                        _isLoading.value = false
-                        isFirstLoad = false
-                    }
+                    logError(method, "Audit backstop failed: ${e::class.simpleName}: ${e.message}")
                 }
                 val interval = if (replyWaitLeftMs > 0) REPLY_POLL_INTERVAL_MS else POLL_INTERVAL_MS
                 delay(interval)
@@ -1719,7 +1732,10 @@ class InteractViewModel(
     private suspend fun fetchHistory() {
         val method = "fetchHistory"
         try {
-            val messages = asAgentBackground { apiClient.getMessages(limit = 50) }
+            // The first read fills an empty chat the person is watching spin (CIRISClient#494: 24 s on a phone);
+            // every later read is a poll.
+            val messages = if (isFirstLoad) asAgentUser { apiClient.getMessages(limit = 50) }
+            else asAgentBackground { apiClient.getMessages(limit = 50) }
             // Success - clear any auth error
             if (_authError.value != null) {
                 logInfo(method, "Auth restored, clearing error")
