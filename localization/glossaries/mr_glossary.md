@@ -185,3 +185,15 @@ Decided for client 0.5.239 so these terms stop being left in English. "corpus" m
 | memory consolidation | स्मृती एकत्रीकरण | smruti ekatrikaran | corpus: the agent's periodic pass that summarises and reorganises what it remembers |
 | setup wizard | सेटअप विझार्ड | setap vizard | corpus: the step-by-step screens that set up the app the first time |
 | Secure Enclave | Secure Enclave | Secure Enclave | Apple's product name; keep in English as Apple writes it |
+
+## Person-Facing Words (2026-12-14)
+
+Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the **AI assistant** and the person's machine is a **device**. "Agent" and "node" stay the system's words (code, routes, closed technical detail): their rows above still render them when the English source uses them. Each rendering below is the one the shipped corpus already uses most.
+
+| English | Marathi | Notes |
+|---------|---------|-------|
+| AI assistant | AI सहाय्यक | What a person reads calls the agent this; never a personal name, he/she, or "personal"/"friend" (CIRISClient#381) |
+| this device | हे डिव्हाइस | The device the person is holding. Never "node" in person-facing text |
+| device | डिव्हाइस | The person's own machine. "Node" stays only in closed technical detail or for a server someone runs |
+| your devices | तुमचे डिव्हाइसेस | The person's other devices, as a group |
+

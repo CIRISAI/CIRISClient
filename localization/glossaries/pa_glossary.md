@@ -109,6 +109,17 @@ This glossary provides both scripts where practical, with Gurmukhi as the defaul
 | "Please wait while I process this" | "ਕਿਰਪਾ ਕਰਕੇ ਉਡੀਕ ਕਰੋ ਜਦੋਂ ਮੈਂ ਇਸ ਨੂੰ ਪ੍ਰੋਸੈਸ ਕਰਦਾ ਹਾਂ" |
 | "I understand your request" | "ਮੈਂ ਤੁਹਾਡੀ ਬੇਨਤੀ ਸਮਝਦਾ ਹਾਂ" |
 
+## Person-Facing Words (2026-12-14)
+
+Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the **AI assistant** and the person's machine is a **device**. "Agent" and "node" stay the system's words (code, routes, closed technical detail): their rows above still render them when the English source uses them. Each rendering below is the one the shipped corpus already uses most.
+
+| English | Gurmukhi | Notes |
+|---------|---------|-------|
+| AI assistant | AI ਸਹਾਇਕ | What a person reads calls the agent this; never a personal name, he/she, or "personal"/"friend" (CIRISClient#381) |
+| this device | ਇਹ ਡਿਵਾਈਸ | The device the person is holding. Never "node" in person-facing text |
+| device | ਡਿਵਾਈਸ | The person's own machine. "Node" stays only in closed technical detail or for a server someone runs |
+| your devices | ਤੁਹਾਡੀਆਂ ਡਿਵਾਈਸਾਂ | The person's other devices, as a group |
+
 ## Cultural Considerations
 
 ### Formality Level

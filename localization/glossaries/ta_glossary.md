@@ -105,6 +105,17 @@ This glossary defines the canonical translations for key CIRIS terms in Tamil. A
 | "Please wait while I process this" | "நான் இதை செயலாக்கும் வரை தயவுசெய்து காத்திருங்கள்" |
 | "I understand your request" | "உங்கள் கோரிக்கையை நான் புரிந்துகொள்கிறேன்" |
 
+## Person-Facing Words (2026-12-14)
+
+Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the **AI assistant** and the person's machine is a **device**. "Agent" and "node" stay the system's words (code, routes, closed technical detail): their rows above still render them when the English source uses them. Each rendering below is the one the shipped corpus already uses most.
+
+| English | Tamil | Notes |
+|---------|---------|-------|
+| AI assistant | AI உதவியாளர் | What a person reads calls the agent this; never a personal name, he/she, or "personal"/"friend" (CIRISClient#381) |
+| this device | இந்த சாதனம் | The device the person is holding. Never "node" in person-facing text |
+| device | சாதனம் | The person's own machine. "Node" stays only in closed technical detail or for a server someone runs |
+| your devices | உங்கள் சாதனங்கள் | The person's other devices, as a group |
+
 ## Cultural Considerations
 
 ### Formality Level
