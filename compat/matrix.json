@@ -3951,7 +3951,7 @@
       ],
       "node_min": "0.5.168",
       "node_min_reason": "the floor constant is unchanged from 0.5.244. The 0.6 surfaces are gated on the node reporting edition 2 (GET /v1/federation/conformance), never on its version string. The 0.5 mesh was retired on 2026-12-05 and nothing carries over: a person coming from it sees the new-start notice in first run.",
-      "node_max_tested": "0.6.13",
+      "node_max_tested": "0.6.15",
       "agent_min_tested": "3.0.7",
       "capabilities": [
         "contacts",
@@ -4071,7 +4071,7 @@
         "languages": 29,
         "keys": 6396
       },
-      "notes": "For CIRISAgent 3.0.10 with ciris-server 0.6.13. NOT RUN ON A DEVICE at the tag: every change in this row is unit-tested and compiled, and the release build passed its gate (desktop end to end); the owner's phone run on 3.0.10 is their first. node_max_tested 0.6.13 is the newest server a first run by card has passed on (client 0.6.11, five platforms, run 49209525997; and the two-device add-device scene on a Linux desktop and an Android phone, run 49226253460). The harness pin is CIRISHarness v0.9.1.",
+      "notes": "For CIRISAgent 3.0.10 with ciris-server 0.6.13. NOT RUN ON A DEVICE at the tag: every change in this row is unit-tested and compiled, and the release build passed its gate (desktop end to end); the owner's phone run on 3.0.10 is their first. node_max_tested 0.6.13 is the newest server a first run by card has passed on (client 0.6.11, five platforms, run 49209525997; and the two-device add-device scene on a Linux desktop and an Android phone, run 49226253460). The harness pin is CIRISHarness v0.9.1. TESTED ON 0.6.15 (2026-12-15, client 0.6.12 on main, CIRISHarness v0.10.0, run 49430187743): the first run by card and every flow passed on Linux, Windows and Android (Android on a rerun once ciris-server 0.6.15 reached PyPI, which the Android app bundles). macOS and iOS were not run in CI (the owner's rule while releases waited on hosted macOS runners); the client changes nothing for 0.6.14 or 0.6.15: the embedded API on loopback, the port-mapping route (not yet used by the client) and the sign-in link answering 200 already-linked, which the client reads as linked.",
       "published": null
     }
   ]
