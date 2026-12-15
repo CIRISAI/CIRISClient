@@ -639,9 +639,9 @@ class NodeSwitcherViewModel(
 
                 if (_notice.value == null) {
                     _notice.value = if (announce) {
-                        "Fed ID added and announced — federation visibility takes effect on next launch."
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_announced")
                     } else {
-                        "Fed ID added. Your node stays private (self-scoped)."
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_private")
                     }
                 }
                 reload()

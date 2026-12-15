@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.approvals
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import ai.ciris.mobile.shared.platform.SecureStorage
@@ -306,22 +307,29 @@ class SecureStorageNotifiedApprovalStore(
 /**
  * Notification copy. Extracted so tests assert on structure rather than
  * wording, and so a localized provider can be injected without touching the
- * dedupe logic. Defaults are English; [ai.ciris.mobile.shared.localization.LocalizationHelper]
- * is used by the app-level factory to localize them.
+ * dedupe logic. The defaults read the bundle (`mobile.approval_notify_*`) through
+ * [LocalizationHelper], in the person's language.
  */
 open class ApprovalNotificationStrings {
     open fun title(approval: PendingApproval): String = when {
-        approval.needsBudgetDecision ->
-            "Budget approval needed: ${approval.requestedBudget?.requestedAmount} " +
-                "${approval.requestedBudget?.requestedCurrency}"
-        approval.kind == ApprovalKind.TICKET_PROPOSAL -> "The agent needs your approval"
-        else -> "The agent is waiting on you"
+        approval.needsBudgetDecision -> {
+            val amount = approval.requestedBudget?.requestedAmount.toString()
+            val currency = approval.requestedBudget?.requestedCurrency.toString()
+            val key = "mobile.approval_notify_budget"
+            val text = LocalizationHelper.getString(key, mapOf("amount" to amount, "currency" to currency))
+            // Before the bundle is loaded the helper answers with the key, which is never
+            // shown; the amount must still reach the person without opening the app.
+            if (text == key) "Budget approval needed: $amount $currency" else text
+        }
+        approval.kind == ApprovalKind.TICKET_PROPOSAL -> LocalizationHelper.getString("mobile.approval_notify_proposal")
+        else -> LocalizationHelper.getString("mobile.approval_notify_waiting")
     }
 
     open fun body(approval: PendingApproval): String = approval.title.take(180)
 
-    open fun summaryTitle(count: Int): String = "$count approvals waiting on you"
+    open fun summaryTitle(count: Int): String =
+        LocalizationHelper.getString("mobile.approval_notify_summary_title", mapOf("count" to count.toString()))
 
     open fun summaryBody(count: Int): String =
-        "The agent is blocked on $count decisions. Open CIRIS to review them."
+        LocalizationHelper.getString("mobile.approval_notify_summary_body", mapOf("count" to count.toString()))
 }

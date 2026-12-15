@@ -1,6 +1,6 @@
 csd: CSD-105
 flow: csd_105_trust_root
-title: This node's trust root, from the Accord card
+title: This device's trust root, from the Accord card
 description: >-
   CSD-105 §4, the trust-root detail (split from CSD-067 at the accord review). On the node's own machine the card shows
   the genesis state and the roots this node knows, refuses a non-JSON seed

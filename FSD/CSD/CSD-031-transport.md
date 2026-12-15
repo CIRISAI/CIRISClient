@@ -117,7 +117,7 @@ leak into the other. The family exists precisely to make that visible.
 populated: {tag: card_transport_current}
 empty:     {tag: "proposed:transport_no_peers", renders: "Nobody reachable yet — zero peers on a fresh node. Distinct from a failed read: a node that just started has an address and no peers, which is normal."}
 loading:   {tag: "proposed:transport_loading", renders: "TransportScreen.kt:88 — a spinner and 'Loading…' while `isLoading && identity == null`"}
-error:     {tag: "proposed:transport_error", renders: "TransportScreen.kt:95 renders 'Transport facts unavailable (node degraded?).' for `identity == null`. `TransportScreenState.error` carries the real message and is never shown."}
+error:     {tag: "proposed:transport_error", renders: "TransportScreen.kt:95 renders 'Transport facts unavailable (device degraded?).' for `identity == null`. `TransportScreenState.error` carries the real message and is never shown."}
 ```
 
 **The error sentence is both collapsed and speculative.** One branch covers a

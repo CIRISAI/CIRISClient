@@ -124,7 +124,7 @@ node A is known, a grant is **named** (`aToBGrantId`), and nothing is running. E
 
 | state | how the screen knows | renders (tag) |
 |---|---|---|
-| **no named grant** | `aToBGrantId` null and no outcome to show | "Revoke names one grant, and this node doesn't list its peering grants yet, so it works on a grant set up here in this session." — `text_consent_revoke_needs_grant`. The node serves no read of its peering grants, so a grant made elsewhere cannot be named here. |
+| **no named grant** | `aToBGrantId` null and no outcome to show | "Revoke names one grant, and this device doesn't list its peering grants yet, so it works on a grant set up here in this session." — `text_consent_revoke_needs_grant`. The node serves no read of its peering grants, so a grant made elsewhere cannot be named here. |
 | **live** | a grant this screen saw granted | the button, enabled |
 | **revoking** | `isRevoking` | the progress affordance inside the button |
 

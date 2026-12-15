@@ -2342,7 +2342,7 @@ fun CIRISApp(
                                 startupViewModel.setKeepTimerAlive(true)
                                 startupViewModel.setStatus(
                                     if (shouldWaitForAgent()) LocalizationHelper.getString("mobile.status_waiting_agent")
-                                    else "Connecting to node..."
+                                    else LocalizationHelper.getString("mobile.status_connecting")
                                 )
 
                                 // Poll for WORK state with timeout
@@ -2356,7 +2356,7 @@ fun CIRISApp(
                                     // NODE mode, or a gate that has not answered yet — either
                                     // way there is no cognitive brain / WORK state to wait for.
                                     PlatformLogger.i(TAG, " No agent to wait for (clientMode=${clientMode ?: "unprobed"}) — skipping WORK-state wait")
-                                    startupViewModel.setStatus("Node ready")
+                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_ready"))
                                     agentReady = true
                                 }
 
@@ -2383,7 +2383,7 @@ fun CIRISApp(
 
                                         if (cogState != lastState) {
                                             PlatformLogger.i(TAG, " Agent state: $cogState")
-                                            startupViewModel.setStatus("Agent state: $cogState")
+                                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString())))
                                             lastState = cogState
                                         }
 
@@ -2405,13 +2405,13 @@ fun CIRISApp(
 
                                 if (!agentReady) {
                                     PlatformLogger.w(TAG, " Agent did not reach WORK state within timeout, proceeding anyway")
-                                    startupViewModel.setStatus("Agent ready (timeout)")
+                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_ready_timeout"))
                                 } else {
                                     // `shouldWaitForAgent`, not `isAgentMode`: this line
                                     // reports the OUTCOME of the wait above, and on an
                                     // unprobed gate that wait was skipped after setting
                                     // "Node ready" — the agent default contradicted it.
-                                    startupViewModel.setStatus(if (shouldWaitForAgent()) "Agent ready!" else "Node ready!")
+                                    startupViewModel.setStatus(LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.backend_live" else "mobile.status_ready"))
                                 }
 
                                 // Brief pause to show ready state. Not for a screen recreated
@@ -2709,7 +2709,7 @@ fun CIRISApp(
 
                                                     // Check for degraded mode first - skip WORK state wait if no LLM
                                                     loginStatusMessage =
-                                                        if (shouldWaitForAgent()) "Waiting for agent..." else "Connecting to node..."
+                                                        LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
                                                     var agentReady = false
                                                     var inDegradedMode = false
                                                     var pollAttempts = 0
@@ -2744,7 +2744,7 @@ fun CIRISApp(
                                                                 agentReady = true
                                                                 break
                                                             }
-                                                            loginStatusMessage = "Agent state: $cogState"
+                                                            loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
                                                         } catch (e: Exception) {
                                                             loginStatusMessage = "Connecting to backend..."
                                                         }
@@ -3038,7 +3038,7 @@ fun CIRISApp(
                                 // reader gets the fact instead of the guess.
                                 PlatformLogger.i(TAG, " Local login successful, waiting for ${if (shouldWaitForAgent()) "agent" else "node"} (clientMode=${clientMode ?: "unprobed"})...")
                                 loginStatusMessage =
-                                    if (shouldWaitForAgent()) "Waiting for agent..." else "Connecting to node..."
+                                    LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
                                 var agentReady = false
                                 var inDegradedMode = false
                                 var pollAttempts = 0
@@ -3077,7 +3077,7 @@ fun CIRISApp(
                                             agentReady = true
                                             break
                                         }
-                                        loginStatusMessage = "Agent state: $cogState"
+                                        loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
                                     } catch (e: Exception) {
                                         loginStatusMessage = "Connecting to backend..."
                                     }
@@ -3285,8 +3285,7 @@ fun CIRISApp(
                                 // was not.
                                 platformLog(TAG, "[WARN][onResetSetup] local data erased; the CIRIS node at $attachedLive is still running with its previous state — restart it to finish")
                                 loginErrorMessage =
-                                    "Local data erased. The CIRIS node at $attachedLive is still running " +
-                                        "with its previous state — restart it to finish the reset."
+                                    LocalizationHelper.getString("mobile.reset_still_running", mapOf("address" to attachedLive.toString()))
                             }
 
                             if (!wiped) {
@@ -7653,7 +7652,7 @@ private fun VersionMismatchBanner(
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Node is v$nodeVersion — app built for v$clientVersion. Update recommended.",
+                text = localizedString("mobile.version_mismatch_banner", mapOf("server" to nodeVersion.toString(), "client" to clientVersion.toString())),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )

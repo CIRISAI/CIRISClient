@@ -446,10 +446,10 @@ private fun TrustSummaryCard(
 
             Text(
                 text = when {
-                    level >= 5 -> "Identity Validated - Full attestation complete"
-                    level == 4 -> "Agent Validated - Awaiting identity confirmation"
-                    notAttempted -> "Pending - Attestation not yet started"
-                    else -> "Issues Detected - Verification incomplete"
+                    level >= 5 -> localizedString("mobile.trust_status_full")
+                    level == 4 -> localizedString("mobile.trust_status_agent")
+                    notAttempted -> localizedString("mobile.trust_status_pending")
+                    else -> localizedString("mobile.trust_status_issues")
                 },
                 fontSize = 14.sp,
                 color = textColor.copy(alpha = 0.8f),
@@ -1234,7 +1234,7 @@ private fun TierCardsSection(
         // L4: Agent Code Integrity
         ExpandableTierCard(
             level = 4,
-            title = "Agent Code Integrity",
+            title = localizedString("mobile.trust_tier_l4_title"),
             passed = status.moduleIntegrityOk,
             checksInfo = buildL4ChecksInfo(status),
             expanded = expandedTier == 4,
@@ -2611,7 +2611,7 @@ private fun VerificationDetailsCard(status: VerifyStatusResponse) {
             // === LEVEL 4: Agent Code Integrity (Recursive - needs registry manifest) ===
             TierSection(
                 level = 4,
-                title = "Agent Code Integrity",
+                title = localizedString("mobile.trust_tier_l4_title"),
                 badge = ""
             ) {
                 // File Integrity

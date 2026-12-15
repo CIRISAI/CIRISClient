@@ -84,7 +84,7 @@ fields:
     use: display-only
     type: string
     example: "att-owner-serve-1"
-    renders: "Owner delegation id — Named by this node (mono); the id a reader decision is taken under, read from GET /v1/admin/self on 0.5.218, typed on an older node and on a 0.6 node, which does not mount the route (input_reader_delegation_id + text_reader_delegation_fallback)"
+    renders: "Owner delegation id — Named by this device (mono); the id a reader decision is taken under, read from GET /v1/admin/self on 0.5.218, typed on an older node and on a 0.6 node, which does not mount the route (input_reader_delegation_id + text_reader_delegation_fallback)"
     tag: row_reader_owner_delegation
 ```
 
@@ -456,7 +456,7 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
 ```yaml csd:code_gaps
 - id: reader-not-on-this-node-drawn-as-refusal
   card: 'an id-less 404 is the route not mounted (every 0.6 node): the reader card draws not_on_this_node (ReadFailureBlock), never a refusal and never an empty fold'
-  code: 'readerFold folds every non-2xx without a standing into ReaderFoldOutcome.Refused, so a 404 draws banner_reader_refused ("The node refused this read") with the status'
+  code: 'readerFold folds every non-2xx without a standing into ReaderFoldOutcome.Refused, so a 404 draws banner_reader_refused ("This device refused this read") with the status'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'ReaderFoldOutcome\.NotMounted'
   blocked_on: 'a 0.6 node mounts no /v1/admin/*'

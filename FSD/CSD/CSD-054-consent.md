@@ -114,7 +114,7 @@ fields:
     use: display-only
     type: string
     example: "your agent"
-    renders: "Waiting on: your agent — on every row, because CC gives the accepting half to the agent"
+    renders: "Waiting on: your AI assistant — on every row, because CC gives the accepting half to the agent"
     tag: partnership_request_decider_0
   - ceg: x_private:partnership_age
     use: display-only
@@ -235,7 +235,7 @@ says it is not an undo.** Click `btn_stream_temporary` (or `btn_stream_anonymous
 ```yaml
 expect:
   visible: [sheet_stream, stream_fact_1, stream_fact_2, stream_fact_3, btn_stream_confirm, btn_stream_cancel]
-  text: {stream_fact_3: "Nobody. The agent files the change as an unsigned record under your sign-in id, not under your key (CIRISServer#423)."}
+  text: {stream_fact_3: "Nobody. The AI assistant files the change as an unsigned record under your sign-in id, not under your key (CIRISServer#423)."}
 ```
 
 When the current stream is `partnered`, `stream_fact_2` reads the decay: *"Your
@@ -308,7 +308,7 @@ given in its own reasoning (`partnership_utils.py:67-73`).
 (`routes/partnership.py:583`): the requester (one party signing both halves)
 and any administrator (answering in the agent's name, which the route's own
 header forbids at `:8`, and CC 1.13.2 forbids of any principal). **So the
-card calls `/decide` for nobody, and each row says "Waiting on: your agent".**
+card calls `/decide` for nobody, and each row says "Waiting on: your AI assistant".**
 
 **Placement.** Unchanged — it is this card's section, in Rules. A partnership
 is a `consent:*` object on the revocability axis (CC 2.3.3), not the agent's

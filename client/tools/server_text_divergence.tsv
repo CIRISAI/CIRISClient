@@ -2,7 +2,11 @@
 # A row passes only while its hash equals sha256 of the server's CURRENT text; generate rows with --print-divergence.
 # A truncated (prefix) value can never be declared.
 id	server_text_sha256	reason
+accord.canonical_supersede_awaits_persist	f9baa18332a19d6d178c0f0c94d0c92230ff57ad5609ef8f7b8730c9fbbe756d	person word: device for node (the sentence is otherwise the server's)
+accord.canonical_withdraw_awaits_persist	dc309b2808c34aafcc5854cab364ff6f88671216e5bdb27979bd73172879b754	person word: device for node (the sentence is otherwise the server's)
+accord.coscrub_awaits_persist	2cbff571c9d028415acc7099c8f1c4c8b7d486f989463f6fdeae3828669d3327	person word: device for node (the sentence is otherwise the server's)
 accord.duty.assemble	e15e65dd426a8fd8acbd8c19019dc457f3101fe0c016f64e6c457219054fde36	person word: device for node (the sentence is otherwise the server's)
+accord.family_cosign_awaits_persist	133ccd2bbb63461d0dd77ed13d13497590aefab660474ba5c2f6b83c0347c6ba	person word: device for node (the sentence is otherwise the server's)
 accord.invoke.bad_request	8a4fe8a8efdc5b2700e4ead78ff01c2afa0f091b11424b203ffaff50db79e714	the server's field names (key_id, usb / mldsa_seed) in a person's words: a holder key and one key location, a USB key or a seed
 accord.invoke.sign_failed	a27f59988a3d10256bceeee78fb508552c95dcb30d882ee8822fdf223279ab76	the server's fact (nothing was drafted) with its cause stated first: the token did not sign
 add_device.denied	8767adc82bce9446c496a8ccaffc37de82ae57a8a28ff3d86ab03a579c3fafd2	the server's two causes kept (codes didn't match, declined) plus the closed window, which the node also answers with this id (live pass 2026-12-06), and the way forward
@@ -40,6 +44,7 @@ family.bad_request	4b30d6377bbb785a7e5365c4f67e4f2ffbc158d127393c378a70bb28615fd
 family.owner_session_required	c5ac12cdcd624d0f6a2fbf217491e21dc49d84c2a8b2dfe9ee92332d4cd82d3c	person word: device for node (the sentence is otherwise the server's)
 family.store_unavailable	b5332677d036775c274d274014c736221366aba52da22036a9142ddecd216815	person word: device for node (the sentence is otherwise the server's)
 family.unknown_member_key	204bde55f2360878d0cae745bf2a2a1d6b49465e73dbb6f8b92e4b87726057a1	person word: device for node (the sentence is otherwise the server's)
+federation.adopt_scrubbed_awaits_persist	50c3f8cfb8dcf2c44ddc940408c0136839875b6d5b2b925bc4a8faf23418623b	person word: device for node (the sentence is otherwise the server's)
 federation.peering_not_in_0_6	18952ce287c6b858e4d42ea4b9c05018d40e710fa6347a4356fe9c52def7c212	person word: device for node, twice (the sentence is otherwise the server's)
 federation.people_nodes_not_in_62	c9b7f8b92eb8e82281a3482bbdf023e9429352d2f6f8bcaf43f7a27fb1510c23	person word: device for node (the sentence is otherwise the server's)
 federation.people_nodes_unavailable	5445150d7fb5dab293f109bd4106f3d41007f58d1006671cff29678404a9f8ae	person word: device for node (the sentence is otherwise the server's)
@@ -73,3 +78,8 @@ self.sessions_unavailable	7b5f34c98826ab0164dd35824c5f1c816540f25d922ebebba3b9ca
 self.store_unavailable	35ebeee1740a5c5c6aeed30272041a9e864197516c480a8bbccba02fe7266d23	person word: device for node (the sentence is otherwise the server's)
 traces.delegated_session	4fe702cda55b3729f6a9574bd52e630a8cd2084491740e5f1419478d0db7c99a	person word: 'the traces of the owner's AI assistant' for 'the owner's agent traces'
 traces.owner_session_required	aa621b779e78d06a6061d41cca8437d78bac56500407c65dca357830f167eb4f	person words: device for node, AI assistant for agent (the sentence is otherwise the server's)
+trust_root.bundle_not_in_force	5952ae62272b4a044b35f2b7d83c112a2531b83a33eb6a0240f00b2a55b139af	person word: device for node (the sentence is otherwise the server's)
+trust_root.genesis_unreadable	dd880e75e2347eb9cda1063cdfc9ea40c0bff6f891d5835c12a862c48e842b04	person word: device for node (the sentence is otherwise the server's)
+trust_root.import_refused	070bc441d8ef01b10edc327651539c0ec4a8ab9b351558e65d9e3489a73f7680	person word: device for node (the sentence is otherwise the server's)
+trust_root.not_a_seat	1109d1bd4a8f8be8deba4e16913deaf8332532cf5df5217aac7f9a6d9b287fb0	person word: device for node (the sentence is otherwise the server's)
+trust_root.withdraw_failed	67885553f8de115fc75ea78f8dd7c5990227f1f639094de78497de9c53b92d4f	person word: device for node (the sentence is otherwise the server's)
