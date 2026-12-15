@@ -26,12 +26,11 @@ steps:
       (derived by nav_map). Not the error state: a route the node does not have
       is a fact about the node, and `household_members_error` is for a read
       that failed.
-      NOT asserted: the sentence. CSD-101 §2 (csd:states, `error`) gives it as
-      "This node can't form households yet. It needs ciris-server 0.5.216 or
-      newer."; on an edition-2 node the app draws `households.pending_on_this_node`,
-      "Households are not on this node yet." (HouseholdsScreen.kt), which no
-      card names. The card and the app disagree, so the flow asserts the tag
-      they agree on and leaves the wording to whoever rules on it.
+      NOT asserted: the sentence. On an edition-2 node the app draws
+      `households.pending_on_this_node`, "Households aren't available on this
+      device yet.", which CSD-101 §2 (csd:states, `error`) now names; an older
+      node draws `households.not_on_this_node`. The flow asserts the tag, and
+      the wording stays the bundle's.
     requires:
       screen: HouseholdMembers
     do:

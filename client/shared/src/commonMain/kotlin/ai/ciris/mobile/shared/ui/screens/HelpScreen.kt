@@ -197,7 +197,7 @@ fun HelpScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "CIRIS Agent",
+                            text = localizedString("mobile.help_about_name"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

@@ -127,7 +127,7 @@ are the held list, the scan-missing state and removal (`mobile.skill_held_*`,
 
 ```yaml csd:states
 populated: {tag: card_skills_held, renders: "the held list above the editor — metadata, tools, environment — with `btn_skill_preview` to the rendered SKILL.md and `btn_skill_paste` to the paste door"}
-empty:     {tag: skills_held_empty, renders: "`GET /imported-skills` answered `[]`: 'This agent has no imported skills.' The editor is still offered"}
+empty:     {tag: skills_held_empty, renders: "`GET /imported-skills` answered `[]`: 'This AI assistant has no imported skills.' The editor is still offered"}
 loading:   {tag: skills_held_loading, renders: "the held list's StateBlock spinner; the Studio's own Loading state (SkillStudioScreen.kt) is still untagged"}
 error:     {tag: skills_held_error, renders: "the held list could not be read: StateBlock.Error, never the empty copy; `skills_held_not_on_this_node` when the host has no such route. The Studio's ErrorScreen (parse/validation) is still untagged"}
 ```

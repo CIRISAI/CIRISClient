@@ -72,7 +72,7 @@ owner: CIRISClient
   blocked_on: '0.6: pending (CIRISServer)'
 - id: ladder-not-on-this-node-undrawn
   card: 'on a node that does not serve the ladder routes the card says so (moderation.ladder.not_on_this_node) and offers no preview'
-  code: 'a refused preview with an empty body is drawn as "The node answered with a body this app could not read."'
+  code: 'a refused preview with an empty body is drawn as "This device answered with a body this app could not read."'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_until: 'moderation\.ladder\.not_on_this_node'
   blocked_on: '0.6: pending (CIRISServer)'
@@ -292,7 +292,7 @@ it at all (§2.3), so nothing depends on the range.
 populated: {tag: txt_named_moderator_verdict, renders: "the community's verdict, the fail-secure line under it, and the report form below"}
 empty:     {tag: txt_named_moderator_none, renders: "No community asked about yet. Type a community key and press Check."}
 loading:   {tag: spinner_named_moderator, renders: "the Check button carries the progress affordance and the verdict area stays BLANK — never the empty sentence"}
-error:     {tag: txt_named_moderator_error, renders: "Could not ask this node about that community ({detail}). This is NOT a report that it has a moderator. A node without the route draws `txt_named_moderator_not_on_this_node` instead: a fact about the node, in the neutral tone"}
+error:     {tag: txt_named_moderator_error, renders: "Could not ask this device about that community ({detail}). This is NOT a report that it has a moderator. A node without the route draws `txt_named_moderator_not_on_this_node` instead: a fact about the node, in the neutral tone"}
 ```
 
 **`error` and `empty` are different pixels.** A failed `loadNamedModerator()`
@@ -1005,7 +1005,7 @@ built screen does not read it yet. The last column is what the screen draws toda
 | `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
 | `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gaps `self-key-record-null-on-0-6`, `report-form-not-on-this-node`, `flag-form-not-on-this-node`) |
 | `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
-| `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | the preview gets a 404 with no body and draws "The node answered with a body this app could not read." (`block_ladder_refusal`); no preview is held, so no review button and no commit (gaps `ladder-not-on-this-node-undrawn`, `ladder-routes-from-operations`) |
+| `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | the preview gets a 404 with no body and draws "This device answered with a body this app could not read." (`block_ladder_refusal`); no preview is held, so no review button and no commit (gaps `ladder-not-on-this-node-undrawn`, `ladder-routes-from-operations`) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
 | `POST /v1/chat/{room}/items/{id}/{flag, clear, rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
 | `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | the node's rungs, with no fallback line, each looking committable. The target is that a rung is offered only where its route answers (gap `ladder-routes-from-operations`) |

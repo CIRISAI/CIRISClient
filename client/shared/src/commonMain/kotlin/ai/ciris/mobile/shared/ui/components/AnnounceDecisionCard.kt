@@ -107,23 +107,11 @@ fun AnnounceDecisionCard(
 
             // ── Tradeoff copy (distinct for ON vs OFF) ──────────────────────
             Text(
-                text = if (announce) {
-                    l10nOr(
-                        "mobile.announce_decision_body_on",
-                        "ON: your node becomes federation-visible. This is what lets you send " +
-                            "reasoning traces to the trusted canonical server group and join " +
-                            "communities as they come online. You can turn this off later.",
-                    )
-                } else {
-                    l10nOr(
-                        "mobile.announce_decision_body_off",
-                        "OFF: your node stays self-scoped. Everything works locally and syncs " +
-                            "across your own devices, but a node that does not announce gets no " +
-                            "service access on the mesh and no agent services — the accord's kill " +
-                            "switch is only meaningful against a node it can reach, so an " +
-                            "unreachable node is never served in the first place.",
-                    )
-                },
+                // The bundle carries both sentences; an English copy here drifted from it
+                // ("your node", "agent services") and is gone (wording pass, #381).
+                text = localizedString(
+                    if (announce) "mobile.announce_decision_body_on" else "mobile.announce_decision_body_off",
+                ),
                 color = onContainer,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
@@ -137,10 +125,7 @@ fun AnnounceDecisionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = l10nOr(
-                        "mobile.announce_decision_toggle_label",
-                        "Make my node federation-visible",
-                    ),
+                    text = localizedString("mobile.announce_decision_toggle_label"),
                     color = onContainer,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,

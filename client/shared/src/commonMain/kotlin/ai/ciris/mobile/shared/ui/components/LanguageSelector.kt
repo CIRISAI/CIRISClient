@@ -92,7 +92,7 @@ fun LanguageSelector(
                 // Hint text showing this affects agent reasoning too
                 if (centered) {
                     Text(
-                        text = "Interface + Agent",
+                        text = ai.ciris.mobile.shared.localization.localizedString("mobile.language_selector_hint"),
                         fontSize = 10.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.padding(top = 4.dp)

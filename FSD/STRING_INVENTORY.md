@@ -9,11 +9,11 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 
-**6396 keys in 29 languages.**
+**6447 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5287 |
+| client | 5338 |
 | server | 387 |
 | agent | 28 |
 | unclaimed | 694 |
@@ -30,11 +30,11 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-386 English strings sit under 1051 keys.
+387 English strings sit under 1058 keys.
 
-- **Same in every language:** 90 groups, 189 keys.
+- **Same in every language:** 89 groups, 187 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 277 groups, 820 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 279 groups, 829 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 19 groups, 42 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.
@@ -61,7 +61,7 @@ Sentences that differ, most languages first:
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
-| The node has not judged its accord holders yet. This is not a re | 2 | 3 |
+| This device has not judged its accord holders yet. This is not a | 2 | 3 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
 
 ## Dead root keys

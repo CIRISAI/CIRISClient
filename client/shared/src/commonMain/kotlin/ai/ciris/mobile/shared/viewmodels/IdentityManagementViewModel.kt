@@ -431,7 +431,7 @@ class IdentityManagementViewModel(
                 _error.value = when {
                     msg.contains("401") -> "Sign in as yourself first, then add the device."
                     msg.contains("400") && msg.contains("occurrence_key_record") ->
-                        "That fed-ID isn't known to this node yet — enroll it from the new device first (it must mint + publish its key)."
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.identity_fedid_unknown_here")
                     else -> "Couldn't add the device: ${e.message}"
                 }
             } finally {
@@ -574,7 +574,7 @@ class IdentityManagementViewModel(
                     msg.contains("401") || msg.contains("403") ->
                         "Sign in as the owner first, then create the portable occurrence."
                     msg.contains("no bound owner") || msg.contains("503") ->
-                        "This node has no bound owner fed-ID yet — claim ownership first."
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.identity_no_bound_owner")
                     else -> "Couldn't create the portable occurrence: ${e.message}"
                 }
             } finally {

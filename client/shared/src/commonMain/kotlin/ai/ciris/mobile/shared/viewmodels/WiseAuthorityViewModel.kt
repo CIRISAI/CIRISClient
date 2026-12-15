@@ -919,7 +919,7 @@ class WiseAuthorityViewModel(
         BudgetGrantError.ENDPOINT_UNAVAILABLE ->
             "This server does not support budget approval yet"
         BudgetGrantError.OVER_GRANT_UNCONFIRMED ->
-            "That is more than the agent asked for — confirm the amount to approve it"
+            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.budget_over_grant_unconfirmed")
         BudgetGrantError.INVALID_AMOUNT -> "Enter a valid amount"
         BudgetGrantError.INVALID_EXPIRY -> "Enter a valid expiry"
         BudgetGrantError.MISSING_PURPOSE -> "Say what the money is for"

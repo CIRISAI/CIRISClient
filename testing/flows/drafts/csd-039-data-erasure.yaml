@@ -164,7 +164,7 @@ steps:
       - click: btn_delete_traces
     expect:
       visible: [sheet_delete_traces, delete_traces_fact_1, delete_traces_fact_2, delete_traces_fact_3]
-      text: {delete_traces_fact_3: "Nobody. The agent files the request under your session; it does not sign it as you (CIRISAgent#1212)."}
+      text: {delete_traces_fact_3: "Nobody. The AI assistant files the request under your session; it does not sign it as you (CIRISAgent#1212)."}
 
   - step_id: the_lens_request_cancelled
     title: Cancel closes the lens-deletion confirm and nothing is requested

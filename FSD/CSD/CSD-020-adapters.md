@@ -97,13 +97,13 @@ fields:
     use: display-only
     type: "enum[registered,healthy,unhealthy,disabled]"
     example: "registered"
-    renders: "Handed over, never tested. That is not proof the agent can use it. — never 'Connected'"
+    renders: "Handed over, never tested. That is not proof the AI assistant can use it. — never 'Connected'"
     tag: adapters_connector_standing_0
   - ceg: x_private:connector_grant
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "What it lets your agent do — the SQL adapter's seven tools, labelled as what ANY SQL connector grants, because no route says what this one does"
+    renders: "What it lets your AI assistant do — the SQL adapter's seven tools, labelled as what ANY SQL connector grants, because no route says what this one does"
     tag: adapters_connector_grant_0
     blocked_by: CIRISAgent#1211
   - ceg: x_private:connector_delegation

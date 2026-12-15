@@ -1,6 +1,6 @@
 csd: CSD-020
 flow: csd_020_adapter_connectors
-title: Databases handed to your agent, without the word "Connected"
+title: Databases handed to your AI assistant, without the word "Connected"
 description: >-
   CSD-020 §7, driven. The Adapters card's connectors section lists the database
   credentials handed to the SQL adapter through /v1/connectors: what each lets

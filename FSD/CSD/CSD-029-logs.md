@@ -141,7 +141,7 @@ error:     {tag: logs_error, renders: "no origin answered. The failure is said; 
 **Part of the stream missing is not one of the four states, and is said.** When
 one origin answers and another does not, the list is `populated` with the lines
 that came, and a line above it says whose are missing: `txt_logs_unread_agent`
-("The agent isn't answering, so only this device's lines are shown.") or
+("The AI assistant isn't answering, so only this device's lines are shown.") or
 `txt_logs_unread_device`. It is never drawn as an empty list or as the whole
 answer.
 

@@ -163,7 +163,7 @@ which is why every row above is `x_private:`.
 populated: {tag: card_household, renders: "the switcher, the household row with its receipt, the rule card (name, who decides, founders, you are, members, formed), the governance sentence, Leave, Dissolve when this person's rule allows it, and the limits sentence"}
 empty:     {tag: households_empty, renders: "You're not in a household yet. Form one here, then add people from your contacts. The form card (card_household_create) is shown above it, because an empty list has one useful next move"}
 loading:   {tag: households_loading, renders: "a progress affordance and no sentence"}
-error:     {tag: households_error, renders: "Couldn't read this (a failed read), or 'The node wouldn't list your households.' with the node's refusal by id (family.owner_session_required, …). A node without the routes renders households_not_on_this_node: This node can't form households yet. It needs ciris-server 0.5.216 or newer."}
+error:     {tag: households_error, renders: "Couldn't read this (a failed read), or 'The node wouldn't list your households.' with the node's refusal by id (family.owner_session_required, …). A node without the routes renders households_not_on_this_node: This device can't form households yet. It needs ciris-server 0.5.216 or newer."}
 ```
 
 ### 2.1 Governance decides what is offered

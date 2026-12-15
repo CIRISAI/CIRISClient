@@ -1,7 +1,7 @@
 # CSD-133 — My devices (My things › Devices & keys)
 
 **CSD**: CSD-133 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the steward's ruling of 2026-11-04: self keys, devices and agents are three rosters, so three cards, because removing an occurrence is destructive and belongs on its own card
-**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (Agents you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device)
+**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device)
 **Flow**: none yet — release is driven under CSD-037's tags
 **Built**: `ui/screens/MyDevicesScreen.kt`, `NavSurface.MyDevices`, `ownedDevices()` (`models/federation/NodeCode.kt`); tested by `OwnedAgentsTest`. Read against the 0.6 candidate, CIRISServer `e06b8e71`; 0.5 is retired and this card has no 0.5 path
 
@@ -27,7 +27,7 @@ screen: MyDevices
 ```
 
 **Its own row under My things › Devices & keys,** between My keys and Agents
-you own. Every owned node is on exactly one of My devices and Agents you own, by
+you own. Every owned node is on exactly one of My devices and AI assistants you own, by
 `ownedAgents()`. "Your nodes" is gone as a term: a node you own is a device.
 **Add a device** goes to My keys (`Screen.IdentityManagement`), where the owner's
 side of adding one lives: CSD-094 opens the window and approves or denies the
@@ -54,7 +54,7 @@ fields:
 
 ```yaml csd:states
 populated: {tag: identity_node_list, renders: "one card per device"}
-empty:     {tag: identity_nodes_empty, renders: "'No devices are bound to you yet, apart from any that run an agent.'"}
+empty:     {tag: identity_nodes_empty, renders: "'No devices are bound to you yet, apart from any that run an AI assistant.'"}
 loading:   {tag: screen_my_devices, renders: "the intro and the two actions; the cards fill in when the owned nodes are read"}
 error:     {tag: state_my_devices_list__error, renders: "a read of the owned nodes that got no answer, said as such and never as the empty sentence; a refusal is `state_my_devices_list__refused` (the node's reason sentence). A 404 with no reason id is the same failed read: the node serves this route, so it is never drawn as a fact about the node. The failed read offers Retry (`btn_my_devices_list_retry`). A release refusal is drawn by `identity_release_outcome`"}
 ```
@@ -153,7 +153,7 @@ Read against CIRISServer `e06b8e71` (`src/auth/bootstrap.rs` `owned_nodes_of`,
   (`REV20` §8a; the server's word, 2026-12-05: a seated device is a node the person owns, read from
   `GET /v1/setup/owned-nodes`). Its `roster_member` may be false and its `agents` absent, which is also how a node
   that may run an agent looks, so `ownedDevices()` keeps every node not known to run an agent, and the same node
-  may also sit on Agents you own as "May run an agent". The server has not checked this on a running pair; a
+  may also sit on AI assistants you own as "May run an agent". The server has not checked this on a running pair; a
   two-device run decides (CSD-094 §5). `GET /v1/self/device-rows` is not a list and is not read here.
 * **0.6.0, observed on a running pair (2026-12-06), a stated limit: a device added for an owner who already
   has a contact lists no devices here.** On that new device `GET /v1/setup/owned-nodes` answers the owner with
@@ -304,4 +304,4 @@ row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 40
 3. **View** is absent on 0.6; whether the relay or another read of a second owned node returns
    for 0.6.0 (Eric, CIRISServer). `GET /v1/self/sessions` says which of the person's devices answers
    each exchange (`this_device`, `handler_label`) and could mark "This device" in the roster; not drawn.
-4. **Rename** is on Agents you own only; offering it here waits on a release that names plain devices.
+4. **Rename** is on AI assistants you own only; offering it here waits on a release that names plain devices.
