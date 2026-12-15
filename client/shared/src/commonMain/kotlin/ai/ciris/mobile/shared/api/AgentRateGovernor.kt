@@ -64,7 +64,9 @@ suspend fun <T> asAgentUser(block: suspend CoroutineScope.() -> T): T = withCont
  *     [UNCLASSIFIED_MAX_WAIT_MS]) rather than send into a bucket it
  *     knows is empty. The agent's answer corrects it — `X-RateLimit-Remaining`
  *     lowers the mirror, and a 429 empties it — because it also counts
- *     traffic this process did not send.
+ *     traffic this process did not send. An answer with no `X-RateLimit-*`
+ *     header was not counted (the node's own routes on :4243), so its token
+ *     is given back, on a port that has shown it carries the headers.
  *
  * Why a mirror (gate run 39764738615, linux-ai): with only the background
  * budget, unmarked traffic — screens that never said who was asking — still
@@ -126,6 +128,9 @@ class AgentRateGovernor internal constructor() {
     private var lastRemainingRoute: String? = null
     private var lastRemainingAtMs: Long? = null
 
+    /** Ports of this host that have answered with X-RateLimit-* headers: there, silence means "not counted". */
+    private val headerPorts = mutableSetOf<Int>()
+
     private class Sent(val atMs: Long, val route: String, val cls: AgentTrafficClass?)
 
     private val msPerAgentToken get() = 60_000.0 / agentLimit
@@ -135,18 +140,18 @@ class AgentRateGovernor internal constructor() {
      * and the spend are one step under the lock, so waiters released by the
      * same refill cannot all pass on one token.
      */
-    suspend fun admit(route: String, cls: AgentTrafficClass?) {
+    suspend fun admit(route: String, cls: AgentTrafficClass?): Double =
         when (cls) {
             AgentTrafficClass.USER -> state.withLock { spendLocked(clock(), route, cls) }
             AgentTrafficClass.BACKGROUND -> queue.withLock { waitAndSpend(route, cls, Long.MAX_VALUE) }
             null -> unmarkedQueue.withLock { waitAndSpend(route, cls, UNCLASSIFIED_MAX_WAIT_MS) }
         }
-    }
 
     /** Background acquirers' rule (budget, reserve, pause); unmarked's (floor, pause), until [maxWaitMs]. */
-    private suspend fun waitAndSpend(route: String, cls: AgentTrafficClass?, maxWaitMs: Long) {
+    private suspend fun waitAndSpend(route: String, cls: AgentTrafficClass?, maxWaitMs: Long): Double {
         var waited = 0L
         var why = ""
+        var spent = 0.0
         while (true) {
             val wait = state.withLock {
                 val now = clock()
@@ -160,7 +165,7 @@ class AgentRateGovernor internal constructor() {
                     else -> { tokens -= 1.0; 0L }
                 }
                 if (hold <= 0L || waited >= maxWaitMs) {
-                    spendLocked(now, route, cls)
+                    spent = spendLocked(now, route, cls)
                     // A wait long enough for a person to notice is said, with what held it: the one
                     // thing a phone's log could not tell us about a chip that took 28 s (CIRISClient#494).
                     if (waited >= SLOW_WAIT_LOG_MS) {
@@ -171,21 +176,24 @@ class AgentRateGovernor internal constructor() {
                     hold.coerceAtMost(maxWaitMs - waited)
                 }
             }
-            if (wait <= 0L) return
+            if (wait <= 0L) return spent
             delay(wait)
             waited += wait
         }
     }
 
-    private fun spendLocked(now: Long, route: String, cls: AgentTrafficClass?) {
+    /** Spend one mirror token for a request about to go; returns what was taken (less than 1 near empty). */
+    private fun spendLocked(now: Long, route: String, cls: AgentTrafficClass?): Double {
         refill(now)
         // The agent's bucket never goes below zero: a refused request costs it
         // nothing. A mirror allowed to go negative (every send counted, the
         // refused ones too) would hold background traffic for minutes after
         // the agent had refilled.
-        agentTokens = maxOf(0.0, agentTokens - 1.0)
+        val spent = minOf(1.0, agentTokens)
+        agentTokens -= spent
         recent.addLast(Sent(now, route, cls))
         while (recent.isNotEmpty() && recent.first().atMs < now - 60_000) recent.removeFirst()
+        return spent
     }
 
     /** Tokens the mirror says the agent has left (tests and the breakdown read it). */
@@ -201,10 +209,24 @@ class AgentRateGovernor internal constructor() {
         remainingHeader: String?,
         limitHeader: String?,
         route: String? = null,
+        port: Int? = null,
+        spent: Double = 0.0,
     ) {
         state.withLock {
             val now = clock()
             refill(now)
+            val counted = limitHeader != null || remainingHeader != null
+            if (counted && port != null) headerPorts += port
+            // NOT COUNTED, SO NOT SPENT (CIRISClient#499). The agent stamps X-RateLimit-* on every
+            // request its limiter counts and on none it does not (rate_limiter.py @ v3.0.10, lines
+            // 325-365). The node on :4243 answers its own routes (the Accord, devices, add-device)
+            // itself, with no headers, and those had been spending the mirror until the user's
+            // reserve held every poll for 24 s at launch. The token goes back, but only on a port
+            // that has shown it carries the headers: a proxy that dropped them would otherwise
+            // make counted requests look free.
+            if (!counted && status != 429 && spent > 0.0 && port != null && port in headerPorts) {
+                agentTokens = minOf(agentLimit.toDouble(), agentTokens + spent)
+            }
             limitHeader?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { agentLimit = it; agentLimited = true }
             if (status == 429) {
                 agentLimited = true
@@ -312,7 +334,9 @@ class AgentRateGovernor internal constructor() {
          * requests that cost the agent nothing.
          */
         val EXEMPT_PATHS = setOf(
-            "/openapi.json", "/docs", "/redoc", "/emergency/shutdown",
+            "/openapi.json", "/docs", "/redoc",
+            "/emergency/shutdown", "/emergency/resume", "/v1/emergency/shutdown", "/v1/emergency/resume",
+            "/v1/agent/conditions",
             "/v1/system/health", "/v1/system/adapters", "/v1/setup/adapter-types",
             // NOT in the agent's list. Reset's stop is bounded at 30 s and a
             // pause here can be up to 60 s, so a paced request could never
@@ -339,7 +363,24 @@ class AgentRateGovernor internal constructor() {
 
         internal suspend fun resetForTests() = registry.withLock { byHost.clear() }
 
-        fun isExempt(path: String): Boolean = path.trimEnd('/').ifEmpty { "/" } in EXEMPT_PATHS
+        /** Static files the agent never counts (`exempt_extensions`, and everything under `/_next/`). */
+        private val EXEMPT_EXTENSIONS = listOf(
+            ".js", ".css", ".map", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico",
+        )
+
+        fun isExempt(path: String): Boolean =
+            path.trimEnd('/').ifEmpty { "/" } in EXEMPT_PATHS ||
+                path.startsWith("/_next/") || EXEMPT_EXTENSIONS.any { path.endsWith(it) }
+
+        /**
+         * The user's messages have a bucket of their own on the agent (`interact_limiter`, POST
+         * only): they never spend the general one, and their `X-RateLimit-*` and 429s describe that
+         * other bucket, so none of it is folded into this mirror (CIRISClient#499).
+         */
+        private val OWN_BUCKET_PATHS = setOf("/v1/agent/interact", "/v1/agent/message")
+
+        fun hasOwnBucket(method: String, path: String): Boolean =
+            method.equals("POST", ignoreCase = true) && path.trimEnd('/') in OWN_BUCKET_PATHS
 
         /** `Retry-After` delta-seconds, clamped to [1, MAX_RETRY_AFTER_SECONDS]; absent or unreadable is 1 s. */
         fun retryAfterSeconds(header: String?): Long =
@@ -363,28 +404,31 @@ val AgentRateLimit = createClientPlugin("AgentRateLimit") {
         }
         val url = request.url.build()
         if (AgentRateGovernor.isExempt(url.encodedPath)) return@on proceed(request)
+        if (AgentRateGovernor.hasOwnBucket(request.method.value, url.encodedPath)) return@on proceed(request)
         val governor = AgentRateGovernor.forUrl(url)
         // USER is never queued (a 429 there is answered by the caller's visible retry);
         // BACKGROUND and unmarked wait per the governor's rules.
         // The port is in the route: :8080 (the agent) and :4243 (the node, which
         // proxies brain routes onto :8080) share this host's one budget.
         val route = "${request.method.value} :${url.port}${url.encodedPath}"
-        governor.admit(route, currentCoroutineContext()[AgentTraffic]?.cls)
+        val spent = governor.admit(route, currentCoroutineContext()[AgentTraffic]?.cls)
         val sentAt = AgentRateGovernor.clock()
         val call = proceed(request)
         val tookMs = AgentRateGovernor.clock() - sentAt
         if (tookMs >= AgentRateGovernor.SLOW_ANSWER_LOG_MS) {
             PlatformLogger.w("AgentRateGovernor", "slow answer: $route took ${tookMs}ms (status ${call.response.status.value})")
         }
-        call.response.observeInto(governor, route)
+        call.response.observeInto(governor, route, url.port, spent)
         call
     }
 }
 
-private suspend fun HttpResponse.observeInto(governor: AgentRateGovernor, route: String) = governor.observe(
+private suspend fun HttpResponse.observeInto(governor: AgentRateGovernor, route: String, port: Int, spent: Double) = governor.observe(
     status = status.value,
     retryAfterHeader = headers["Retry-After"],
     remainingHeader = headers["X-RateLimit-Remaining"],
     limitHeader = headers["X-RateLimit-Limit"],
     route = route,
+    port = port,
+    spent = spent,
 )

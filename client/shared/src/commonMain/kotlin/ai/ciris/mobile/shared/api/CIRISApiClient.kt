@@ -257,10 +257,15 @@ class CIRISApiClient internal constructor(
      * and [AppVisibilityGate]: past the background grace no request leaves
      * until the app is visible again, except during a call.
      * And [SessionRetry], outside both, so a request sent again is paced again.
+     * The caller's [block] (its HttpTimeout among them) goes INSIDE both: Send interceptors
+     * run in the order they are installed, so a timeout installed first counted the time a
+     * request was held before it was sent, and a capacity read held 24 s behind the user's
+     * reserve timed out at 20 s without reaching the agent (CIRISClient#499). A request's
+     * timeout starts when it is sent.
      */
     private fun agentHttpClient(block: HttpClientConfig<*>.() -> Unit = {}): io.ktor.client.HttpClient {
         val withLimit: HttpClientConfig<*>.() -> Unit = {
-            installSessionRetry(); block(); install(AppVisibilityGate); install(AgentRateLimit)
+            installSessionRetry(); install(AppVisibilityGate); install(AgentRateLimit); block()
         }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
     }
