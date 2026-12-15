@@ -110,6 +110,62 @@ def test_ios_launch_carries_test_mode_and_the_identity_ttl_into_the_app(env, mon
     assert "UDID-1" in steps["launch"].cmd
 
 
+def _ios_launched(env, monkeypatch, model: dict) -> tuple:
+    plans = Plans()
+    host = ph.ClientPlatform("ios", run_plan=plans, sh=fake_sh([]))
+    app = env / "iosApp.app"
+    app.mkdir(exist_ok=True)
+    monkeypatch.setenv(ph.IOS_APP_ENV, str(app))
+    leg = _leg(env, "ios")
+    leg.model = model
+    host.install(leg, 300)
+    host.launch(leg, 300)
+    return host, leg, plans.ran[-1][1]["launch"].env
+
+
+def test_a_with_ai_mock_ios_leg_launches_the_agent_on_its_mock_model(env, monkeypatch):
+    """`model: mock:llm`: the engine sets leg.model before bring-up, and the app's embedded agent is launched with
+    CIRIS_MOCK_LLM=true, which its runtime reads at bootstrap (CIRISAgent bootstrap_helpers.check_mock_llm)."""
+    _, _, launch_env = _ios_launched(env, monkeypatch, {"asked": "mock:llm", "provider": "mock", "id": "llm"})
+    assert launch_env["SIMCTL_CHILD_CIRIS_MOCK_LLM"] == "true"
+
+
+def test_a_node_ios_leg_launches_no_mock_model(env, monkeypatch):
+    _, _, launch_env = _ios_launched(env, monkeypatch, {})
+    assert "SIMCTL_CHILD_CIRIS_MOCK_LLM" not in launch_env
+
+
+def test_only_the_ios_leg_has_an_ai_part():
+    """The engine asks `callable(getattr(host, "ai", None))`: a leg without one is `unimplemented` by name, never a
+    quiet node run (ciris_harness.platform_leg.decide_model)."""
+    assert callable(getattr(ph.ClientPlatform("ios"), "ai", None))
+    for name in ("linux", "macos", "windows", "android"):
+        assert getattr(ph.ClientPlatform(name), "ai", None) is None, name
+
+
+def test_the_ios_ai_part_hands_over_the_embedded_agent(env, monkeypatch):
+    asked = []
+
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(url, timeout=0):
+        asked.append(url)
+        return Answer()
+    monkeypatch.setattr(ph.urllib.request, "urlopen", urlopen)
+    host, leg = ph.ClientPlatform("ios"), _leg(env, "ios")
+    leg.model = {"provider": "mock", "id": "llm"}
+    said = host.ai(leg, 30)
+    assert leg.agent_url == "http://127.0.0.1:8080" and asked == ["http://127.0.0.1:8080/v1/setup/status"]
+    assert "CIRIS_MOCK_LLM=true" in said and leg.info["agent"]["mock_llm"] is True
+
+
 def test_ios_without_the_hook_s_app_fails_by_name(env, monkeypatch):
     monkeypatch.delenv(ph.IOS_APP_ENV, raising=False)
     with pytest.raises(ph.LegFailed, match="CIRIS_IOS_APP"):

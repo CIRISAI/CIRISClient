@@ -24,6 +24,7 @@ It takes a run spec from `testing/gate/harness_runs`, then:
 | `--out` | `<cache>/runs/<spec>-<UTC time>` | the run's `records/`, `evidence/`, `capture/` and `run-record.json` |
 | `--agent-ref` | CIRISAgent's default branch now | the agent commit the app embeds |
 | `--duration-minutes` | the spec's | minutes the leg may hold its node |
+| `--model` | `mock` | `mock` is a node run. `mock:<name>` is a with-AI leg on the agent's mock model, launched with `CIRIS_MOCK_LLM=true`, and is what a phone journey needs (`ux_before_chat`, `ux_before_group`). A real provider is refused |
 | `--rebuild` | off | build the app again even when nothing it is made from moved |
 | `--build-only` | off | build or reuse the app, print where it is, and stop |
 
@@ -189,25 +190,25 @@ On the same tree, the local run matches CI's numbers exactly. The clip shows Peo
 and his seeded message, then the draft "Yes. See you at ten." being sent. Its window was 8.6 s against CI's
 23.3 s.
 
-On main the journey does not reach the task, and the cause is not this Mac. Since #489 the journey is an engine
-journey with `owned_by: {node: new_id, agent: new_id_with_agent}`. The iOS app carries the agent, so the leg first
-runs `new_id_with_agent`.
+On main the journey first stopped before the task, and the cause was not this Mac. The fixes are on this branch:
 
-1. At first the plan used the overlay's default `device.on_device: false` and picked `agent_provider.local`, which a
-   phone does not draw: "step 17 ... the card says Choice `agent_provider` can be picked here
-   (opt_setup_agent_provider.local)".
-2. This branch adds the host's `facts` part (`testing/gate/host_adapters.py`), which reads `onDeviceModel` from the
-   app's `/state`. With it, the phone plans a provider with a key, as CSD-083 and the destination's comment say.
-   Run again on main (`ux_before_chat-20261215T003318Z`), the first run now stops before driving anything: "the trace
-   types into ['api_key'], texts the model does not hold". `testing/test_csd083_on_device_provider.py` already holds
-   that rule as "a phone with no key has no plan".
+1. The iOS app carries the agent, so the leg makes the app owned with `new_id_with_agent`. Its plan used the
+   overlay's default `device.on_device: false` and picked `agent_provider.local`, which a phone does not draw. The
+   host's `facts` part now reads `onDeviceModel` from the app's `/state`, so a phone plans a provider with a key.
+2. That plan needs the `api_key` text, which only a with-AI leg is given. The client lead ruled that phone journeys
+   run as with-AI MOCK legs (`--model mock:llm`). The iOS host now has an `ai` part: the app is launched with
+   `CIRIS_MOCK_LLM=true`, and its embedded agent is handed over at `127.0.0.1:8080`.
+3. The plan pressed the Contacts row after the People tab on a phone. The app opens a tab's only card on every
+   layout, so `nav_map` no longer plans that press.
+4. On a phone the agent's chat puts the circle bar away (#186), so a circle press from there comes after the back
+   arrow. `nav_map` now plans that press too.
 
-`ux_before_chat` is a node run (`model: mock`). The engine passes `api_key` only to a with-AI leg (`model: mock:<name>`
-or a provider), and this repo's platform host has no `ai` part yet, so nothing on a node run gives the key.
-Choosing between three options is not this page's call:
+With these, both journeys passed on the simulator with the agent set up:
 
-- run phone journeys as with-AI mock legs (an `ai` part for iOS and Android);
-- key `owned_by` on whether the leg has a model rather than on the build's card mode (CIRISHarness);
-- give phones `owned_by: new_id` with "Your agent: no", which is what the passing run on `58b54c36` did.
+| journey | steps | the person's | navigation | clip |
+|---|---|---|---|---|
+| `chat_with_person` | 9 | 4 | 1: `tab_people` | 5.0 s, 106 frames |
+| `group_member_invited` | 12 | 8 | 4: `btn_nav_back`, `circle_global_communities`, `tab_people`, `nav_epistemic_community_roster` | 10.1 s, 180 frames |
 
-A hosted runner stops at the same step.
+Both clips open on the agent's chat (Interact) in "Just me". They are on the release `ux-baseline-0.6.11` as
+`*-ios-agent.*`, and `docs/ux-baseline/chat_with_person.md` and `group_member_invited.md` describe them.

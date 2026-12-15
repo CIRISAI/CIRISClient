@@ -33,6 +33,7 @@ def test_all_arguments():
     ["capture_all", "--variant", "CIRIS_VARIANT_SHELL=a b"],            # a value the harness never emits
     ["capture_all", "--variant", "CIRIS_VARIANT_X=1", "--variant", "CIRIS_VARIANT_X=2"],   # one name twice
     ["capture_all", "--cache", str(L.ROOT / "build-cache")],            # the cache inside the repository
+    ["ux_before_chat", "--model", "anthropic:claude"],                  # no real provider's key on a local leg
 ])
 def test_refused(argv):
     with pytest.raises(SystemExit):
@@ -151,3 +152,13 @@ def test_materialize_extracts_only_what_is_not_on_disk(tmp_path):
     assert L.materialize_resources(ios) == 1
     assert (ios / "Resources" / "app" / "tracked.py").read_text() == "current"
     assert (ios / "Resources" / "python" / "lib" / "python3.10" / "os.py").is_file()
+
+
+def test_a_phone_journey_runs_with_the_mock_model():
+    a = L.parse_args(["ux_before_chat", "--model", "mock:llm"])
+    assert L.resolve_inputs(a)["model"] == "mock:llm"
+    env = L.leg_env(outputs={"minutes": "25", "ttl_s": "3000", "components": "{}"}, leg={}, declared={},
+                    app={"app": "/a", "udid": "u", "embedded": "0.6.13"}, args=a, ffmpeg="",
+                    capture_dir=Path("/c"), gh_token="t")
+    assert env["HARNESS_MODEL"] == "mock:llm"
+    assert L.resolve_inputs(L.parse_args(["capture_all"]))["model"] == "mock"      # a node run unless asked

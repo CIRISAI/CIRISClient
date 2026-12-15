@@ -6,6 +6,17 @@
 #        -f capture=clips -f server_version=v0.6.13 -f duration_minutes=25
 #
 # What a leg does, and why the stills name acts and answers, are said once, in ux_before_chat.yaml.
+# A PHONE RUNS IT WITH THE AGENT SET UP, ON THE MOCK MODEL (the client lead, 2026-12-14). The phone apps carry the
+# agent, so the leg makes the app owned with `new_id_with_agent`. That needs a provider and its key (a phone's
+# `device.on_device` is read from the app by the host's `facts` part), and only a with-AI leg is handed a key. So
+# phones run as with-AI MOCK legs: the run's `model` is `mock:llm` (a run input, not a member of this file). The agent
+# answers with `--mock-llm` (on iOS, `CIRIS_MOCK_LLM=true` at launch), and the app opens where an agent user's app
+# opens: the agent's chat in "Just me". iOS runs on the local simulator (docs/local-ios.md):
+#
+#     python3 -m testing.gate.local_ios ux_before_group --capture clips --model mock:llm
+#
+# A desktop node run is unchanged (bare `mock`: no agent, `new_id`). Android has no `ai` part yet.
+#
 harness_run: 1
 run: ux_before_group
 says: "task 4 as the app is today: from where the app opens, find a group and invite a contact to it"

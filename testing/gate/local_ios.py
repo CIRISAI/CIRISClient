@@ -86,6 +86,7 @@ STRICTNESS = ("strict", "lenient", "report")
 #: The ports the embedded runtime binds on the loopback the simulator shares with this Mac (the action's
 #: "Free the ports the embedded runtime binds" step).
 EMBEDDED_PORTS = (4242, 4243, 8080)
+MOCK_MODEL_RE = re.compile(r"^mock:[A-Za-z0-9_.-]{1,64}$")
 VARIANT_RE = re.compile(r"^CIRIS_VARIANT_[A-Z][A-Z0-9_]{0,40}=[A-Za-z0-9_.-]{1,64}$")
 
 #: The action's steps this module runs, by name: (step name, runs under the build lock).
@@ -145,6 +146,9 @@ def parse_args(argv: Optional[list] = None, env: Optional[dict] = None) -> argpa
     ap.add_argument("--duration-minutes", type=int, default=None, help="minutes the leg may hold its node "
                     "(default: the run spec's `duration_minutes`, as resolve reads it)")
     ap.add_argument("--strictness", default="strict", choices=STRICTNESS)
+    ap.add_argument("--model", default="mock", help="mock (a node run, the default) or mock:<name>: a with-AI leg "
+                    "against the agent's mock model, which a phone journey needs (its app carries the agent, so it is "
+                    "made owned by `new_id_with_agent`); a real provider's key never reaches a local leg")
     ap.add_argument("--rebuild", action="store_true", help="build the app again even when its stamp matches")
     ap.add_argument("--build-only", action="store_true", help="build (or reuse) the app, print it, and stop")
     args = ap.parse_args(argv)
@@ -153,6 +157,8 @@ def parse_args(argv: Optional[list] = None, env: Optional[dict] = None) -> argpa
     for v in args.variant:
         if not VARIANT_RE.match(v):
             ap.error(f"--variant {v!r} is not CIRIS_VARIANT_<NAME>=<value> as the harness emits it")
+    if args.model != "mock" and not MOCK_MODEL_RE.match(args.model):
+        ap.error(f"--model {args.model!r} is mock or mock:<name>; a local leg runs no real provider")
     names = [v.split("=", 1)[0] for v in args.variant]
     if len(set(names)) != len(names):
         ap.error("--variant names one variable twice")
@@ -171,7 +177,7 @@ def resolve_inputs(args: argparse.Namespace) -> dict:
     """The harness inputs harness-five-platform.yml passes, for one iOS leg. The variant does not go through
     `ab_variant` (that is arm B of an A/B run); a local leg is one arm, and it carries its variant itself."""
     i = {"spec": args.spec, "mode": "run", "target": "new_id", "platforms": "ios", "server": args.server,
-         "client": "pin", "agent": "none", "model": "mock", "strictness": args.strictness, "capture": args.capture}
+         "client": "pin", "agent": "none", "model": args.model, "strictness": args.strictness, "capture": args.capture}
     if args.duration_minutes is not None:
         i["duration_minutes"] = args.duration_minutes
     return i
@@ -200,7 +206,7 @@ def leg_env(*, outputs: dict, leg: dict, declared: dict, app: dict, args: argpar
         "HARNESS_PLATFORM": "ios",
         "HARNESS_SPEC": args.spec,
         "HARNESS_STRICTNESS": args.strictness,
-        "HARNESS_MODEL": "mock",
+        "HARNESS_MODEL": args.model,
         "HARNESS_CAPTURE_DIR": str(capture_dir),
         "CIRIS_TRACE_RUN_KIND": "qa",
         "GH_TOKEN": gh_token,
@@ -739,7 +745,8 @@ def run(args: argparse.Namespace) -> int:
     t_leg = time.monotonic()
     try:
         say(f"platform run: {out}")
-        rc = sh(harness("platform", "run", *common, "--capture-dir", str(capture)), cwd=ROOT, env=env).returncode
+        rc = sh(harness("platform", "run", *common, "--capture-dir", str(capture), "--model", args.model), cwd=ROOT,
+                env=env).returncode
     finally:
         sh(harness("platform", "teardown", *common), cwd=ROOT, env=env)
         sh(harness("teardown", "--work", str(work), "--evidence", str(evidence)), cwd=ROOT, env=env)
