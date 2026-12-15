@@ -146,20 +146,26 @@ class AgentRateGovernor internal constructor() {
     /** Background acquirers' rule (budget, reserve, pause); unmarked's (floor, pause), until [maxWaitMs]. */
     private suspend fun waitAndSpend(route: String, cls: AgentTrafficClass?, maxWaitMs: Long) {
         var waited = 0L
+        var why = ""
         while (true) {
             val wait = state.withLock {
                 val now = clock()
                 refill(now)
                 val hold = when {
-                    pausedUntilMs > now -> pausedUntilMs - now
-                    cls == null -> if (agentLimited && agentTokens < UNMARKED_FLOOR) msUntilMirror(UNMARKED_FLOOR) else 0L
+                    pausedUntilMs > now -> { why = "a 429 pause"; pausedUntilMs - now }
+                    cls == null -> if (agentLimited && agentTokens < UNMARKED_FLOOR) { why = "the unmarked floor"; msUntilMirror(UNMARKED_FLOOR) } else 0L
                     !agentLimited -> 0L
-                    agentTokens < USER_RESERVE + 1 -> msUntilMirror(USER_RESERVE + 1.0)
-                    tokens < 1.0 -> ((1.0 - tokens) * MS_PER_BACKGROUND_TOKEN).toLong().coerceAtLeast(1L)
+                    agentTokens < USER_RESERVE + 1 -> { why = "the user's reserve (mirror ${(agentTokens * 10).toInt() / 10.0})"; msUntilMirror(USER_RESERVE + 1.0) }
+                    tokens < 1.0 -> { why = "the background budget"; ((1.0 - tokens) * MS_PER_BACKGROUND_TOKEN).toLong().coerceAtLeast(1L) }
                     else -> { tokens -= 1.0; 0L }
                 }
                 if (hold <= 0L || waited >= maxWaitMs) {
                     spendLocked(now, route, cls)
+                    // A wait long enough for a person to notice is said, with what held it: the one
+                    // thing a phone's log could not tell us about a chip that took 28 s (CIRISClient#494).
+                    if (waited >= SLOW_WAIT_LOG_MS) {
+                        PlatformLogger.w(TAG, "held ${cls?.name?.lowercase() ?: "unmarked"} $route ${waited}ms behind $why")
+                    }
                     0L
                 } else {
                     hold.coerceAtMost(maxWaitMs - waited)
@@ -290,6 +296,12 @@ class AgentRateGovernor internal constructor() {
         const val UNMARKED_FLOOR = 3.0
 
         private const val BREAKDOWN_EVERY_MS = 10_000L
+
+        /** A paced request held at least this long is logged with its reason. */
+        private const val SLOW_WAIT_LOG_MS = 2_000L
+
+        /** An agent answer slower than this is logged with its route. */
+        internal const val SLOW_ANSWER_LOG_MS = 5_000L
         private const val BREAKDOWN_TOP_ROUTES = 12
 
         private const val MS_PER_BACKGROUND_TOKEN = 60_000.0 / BACKGROUND_BUDGET_PER_MINUTE
@@ -358,7 +370,12 @@ val AgentRateLimit = createClientPlugin("AgentRateLimit") {
         // proxies brain routes onto :8080) share this host's one budget.
         val route = "${request.method.value} :${url.port}${url.encodedPath}"
         governor.admit(route, currentCoroutineContext()[AgentTraffic]?.cls)
+        val sentAt = AgentRateGovernor.clock()
         val call = proceed(request)
+        val tookMs = AgentRateGovernor.clock() - sentAt
+        if (tookMs >= AgentRateGovernor.SLOW_ANSWER_LOG_MS) {
+            PlatformLogger.w("AgentRateGovernor", "slow answer: $route took ${tookMs}ms (status ${call.response.status.value})")
+        }
         call.response.observeInto(governor, route)
         call
     }
