@@ -21,6 +21,8 @@ the function that needs it, so registering costs nothing and a part the run neve
   shell        a journey's shell (ciris_harness.journey): where a signed-in app opens and the presses to a screen,
                nav_map's; today's shell, or CSD-149's destinations shell with CIRIS_VARIANT_SHELL=destinations
   seed         what a journey starts from: task_seed.py's peer, contact, chat and group
+  facts        what is true of the device (ciris_harness.facts): `device.on_device` from the app's /state
+               `onDeviceModel`, so a phone plans a phone's first run
   pins()       what `pin` means here for the reusable workflow's `resolve` (ciris_harness.resolve.host_pins): the
                server commit client/VENDORING.md §1 records, and this tree's own commit for the client
 """
@@ -75,6 +77,33 @@ def navigator(has_agent: bool = False):
             return f"the nav map has no way to {target}"
         return asyncio.run(run_flows.navigate(SyncFlowHelper(drv), target, hops[target]))
     return go
+
+
+#: The device facts the app reports on its test server's GET /state, by the card input each answers.
+STATE_FACTS = {"device.on_device": "onDeviceModel"}
+
+
+def facts(device: str, drv) -> dict:
+    """What is true of the device and not chosen by the person (ciris_harness.facts): CSD-083's `device.on_device`,
+    whether this device runs a model itself. The app knows it and reports it on GET /state as `onDeviceModel`
+    (TestAutomationHandler.handleState -> onDeviceModelOffered(); in every app since v0.6.10). The engine asks once,
+    after the app is up and before it plans, and the answer sits under the spec's and the command line's.
+
+    Without it every plan was a desktop's (the overlay's default, `device: {on_device: false}`), and a phone leg that
+    planned `new_id_with_agent` picked `agent_provider.local`, which a phone does not draw (local iOS leg,
+    2026-12-14: "step 17 ... opt_setup_agent_provider.local"). A /state without the member (an app older than
+    v0.6.10) says nothing, so the default stands, as before; a value that is not true or false is refused by name
+    rather than guessed."""
+    state = drv.state()
+    out = {}
+    for name, member in STATE_FACTS.items():
+        if member not in state:
+            continue
+        value = state[member]
+        if not isinstance(value, bool):
+            raise ValueError(f"device {device}: GET /state `{member}` is {value!r}, not true or false")
+        out[name] = value
+    return out
 
 
 def _failure() -> type:
@@ -160,7 +189,8 @@ class _Seed:
 
 def register_host() -> ports.Host:
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
-                          still=still, record=record, display_name=display_name, shell=_Shell(), seed=_Seed())
+                          still=still, record=record, display_name=display_name, shell=_Shell(), seed=_Seed(),
+                          facts=facts)
 
 
 def pins() -> dict:

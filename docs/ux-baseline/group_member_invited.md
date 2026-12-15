@@ -57,6 +57,47 @@ Stills at four of those moments: `members`, `picker`, `confirm`, `invited`.
 - Then the run accepted it for that person over the API, which is not part of the person's task. The inviter's
   device then listed two members, the invited person as a member.
 
+## On a phone with the agent set up
+
+- **Run:** recorded on the owner's Mac with the local iOS leg (`docs/local-ios.md`), not on a GitHub runner,
+  2026-12-14: `python3 -m testing.gate.local_ios ux_before_group --capture clips --server v0.6.13 --model mock:llm`.
+- **Device:** the iOS simulator `CIRIS-gate-iPhone`, iOS 26.4, built with Xcode 26.4. The app embeds CIRISAgent
+  `aca4b63a` and its ciris-server 0.6.13; the run's server, the other person's, is v0.6.13.
+- **Model:** the agent's MOCK model (`mock:llm`, `CIRIS_MOCK_LLM=true` at launch). The agent is set up and answers,
+  but no real model was asked anything.
+- **Versions:** client 0.6.12 (branch `testing/local-ios`), CIRISHarness v0.10.0.
+- **Starts from:** the first run to `new_id_with_agent`, unfilmed (provider with a key, the mock key, the agent set up
+  and anchored), then the same seed as above.
+
+| Platform | Mode | Screens | Steps | The person takes | Of which navigation | The app takes | Answers | Clip | Frames |
+|---|---|---|---|---|---|---|---|---|---|
+| iOS (simulator) | with the agent | 5 | 12 | 8 | 4 | 1 | 3 | 10.1 s | 180 |
+
+The four navigation presses:
+
+1. The back arrow (`btn_nav_back`). The app opens on the agent's chat (Interact) in "Just me". On a phone a chat
+   puts the circle bar away ("the circles are back the moment you leave it, by the back arrow", #186), so there is
+   no circle to press until the person leaves the chat.
+2. "Communities and affiliations" (`circle_global_communities`).
+3. The People tab (`tab_people`).
+4. "Community members" (`nav_epistemic_community_roster`).
+
+The four steps after them are the same as above: Invite someone, the contact, Invite, and Send invitation.
+
+The plan before this drive had 3 navigation presses and 7 steps, and the drive stopped at its first press because
+no circle was drawn. `nav_map.hops_from` now puts the back arrow first on a phone, from a screen that hosts a
+composer (`screenHostsComposer`: Interact and a person's chat). On a desktop the circles stay drawn, so the plan
+there keeps 3 presses.
+
+The clip was verified by ffmpeg (10.1 s, 180 frames, a window of 12.8 s). Its frames show:
+
+- the first frame: "Just me", the Chats tab, Interact with "Welcome to Ally";
+- Community members in "Communities and affiliations", with Book club, Sam Rivera "Chosen" and "Invite";
+- the line "Sent. If their device isn't reached by …, send it again."
+
+On the release: `group_member_invited-ios-agent.mp4`, `.clip.json`, `.cuts.json`, `.run-record.json` (the
+journey's record) and `.local-host.json` (the Mac, Xcode, simulator and engine it was made on).
+
 ## Files
 
 On the release `ux-baseline-0.6.11`, for `<platform>` in `linux`, `android`:
@@ -71,9 +112,10 @@ clip of that run's first run (`app.mp4`); the stills, the cut list and the recor
 
 ## Not in this recording
 
-- macOS, Windows and iOS.
-- A device with an agent. It opens on the agent's chat in "Just me", so the plan there has three navigation
-  presses (the circle, the tab, the row) and seven steps the person takes. Planned, not driven.
+- macOS and Windows.
+- A desktop with an agent. It opens on the agent's chat in "Just me", so the plan there has three navigation
+  presses (the circle, the tab, the row) and seven steps the person takes. Planned, not driven. A phone with the
+  agent is in the section above.
 - Founding the group. It was made over the API before the first step.
 - The invited person's side on a screen: their device was driven over the API only.
 - The invitation on the inviter's own page. A 0.6 group keeps no list of the invitations it sent, so after the

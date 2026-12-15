@@ -23,6 +23,9 @@ the node binary comes from, which screens count as arrived, and what a red leg s
     health    the automation server answers (TestAutomationServer.wait_for_server).
     entry     run_platform.walk: the UI composed, an entry screen reached, /state sane for a bare node, nothing
               undrivable, no ghosts, a screenshot. Any of them red fails the step, with each one's line.
+    ai        a with-AI leg only (`model: <provider>:<id>` or `mock:<name>`), after entry. iOS: the app embeds the
+              agent; launch added CIRIS_MOCK_LLM=true on the mock model, and this waits for the agent's API on
+              :8080 and hands it over as `leg.agent_url`. Other legs have no `ai` part (unimplemented by name).
     teardown  bringup's teardown plans, the background app stopped, the node stopped, the two-node peer down, and
               the logs a red leg is read from copied into the evidence (node.log, the app's log, logcat, iOS os_log,
               kotlin_crash.log and the simulator's crash reports). Safe to call twice and on a leg that never started.
@@ -58,6 +61,17 @@ NODE_TRIPLE = {"linux": "x86_64-unknown-linux-gnu", "android": "x86_64-unknown-l
                "windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin", "ios": "aarch64-apple-darwin"}
 #: The platform names run_flows / run_platform / platforms.build_platform take.
 CLIENT_PLATFORM = {"linux": "desktop", "windows": "desktop", "macos": "desktop", "android": "android", "ios": "ios"}
+
+
+#: Where the iOS app's embedded agent serves its API (Main.ios.kt `apiBaseUrl`), on the shared loopback.
+IOS_AGENT_PORT = 8080
+
+
+def mock_llm_env(leg) -> dict:
+    """What the app's process is launched with on a with-AI leg against the mock model (`model: mock:<name>`, the
+    engine's `leg.model["provider"] == "mock"`): CIRIS_MOCK_LLM=true, which the agent's runtime reads at bootstrap
+    and then answers with its mock LLM whatever provider and key the wizard wrote. {} on any other leg."""
+    return {"CIRIS_MOCK_LLM": "true"} if (getattr(leg, "model", None) or {}).get("provider") == "mock" else {}
 
 
 def capture_dir(env: Optional[dict] = None) -> str:
@@ -308,14 +322,52 @@ class ClientPlatform:
             os.environ.setdefault("HARNESS_CARD_MODE", "agent")  # what CIRISHarness >= 0.1.6 reads
             plan = self._ios_plan()
             steps = []
+            child = {**leg.node_env, **mock_llm_env(leg)}
             for s in plan.steps[plan.index_of("install") + 1:]:
                 if s.name == "launch":
                     s = bringup.Step(s.name, s.cmd, s.optional,
-                                     {**s.env, **{f"SIMCTL_CHILD_{k}": v for k, v in leg.node_env.items()}})
+                                     {**s.env, **{f"SIMCTL_CHILD_{k}": v for k, v in child.items()}})
                 steps.append(s)
             done = self._plan(plan, timeout_s, steps)
         leg.test_url = plan.test_url
         return done
+
+    # ── the with-AI path (ciris_harness.platform_leg, "THE WITH-AI FIRST RUN" and "THE MOCK MODEL") ──────────
+
+    @property
+    def ai(self):
+        """The `ai` part, on the iOS leg only. The engine asks `callable(getattr(host, "ai", None))` before bring-up;
+        an AttributeError here makes every other leg `unimplemented` by name, never a quiet node run.
+
+        Android is not here yet: its app's Python reads no variable from outside the app (no `am start` extra
+        reaches os.environ), so nothing outside the APK can ask its agent for the mock model."""
+        if self.platform != "ios":
+            raise AttributeError(f"CIRISClient's {self.platform} leg has no `ai` part")
+        return self._ai_ios
+
+    def _ai_ios(self, leg, timeout_s: float) -> str:
+        """The iOS app EMBEDS the agent (ContentView starts its Python runtime before Compose shows), so nothing is
+        installed: the mock model was asked for at launch (`CIRIS_MOCK_LLM=true` in the app's environment,
+        `mock_llm_env`; the agent's bootstrap_helpers.check_mock_llm loads `mock_llm` on it), and the agent's API is
+        on the loopback the simulator shares with this machine, where Main.ios.kt points the client
+        (`apiBaseUrl = 127.0.0.1:8080`). This part waits for that API to answer and hands it to the first run as
+        `--agent-url`, so the destination's `host: agent` reads are checked."""
+        url = f"http://127.0.0.1:{IOS_AGENT_PORT}"
+        deadline = time.monotonic() + max(5.0, timeout_s - 5)
+        last = ""
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(f"{url}/v1/setup/status", timeout=5) as r:
+                    if r.status == 200:
+                        leg.agent_url = url
+                        mock = bool(mock_llm_env(leg))
+                        leg.info["agent"] = {"url": url, "embedded": True, "mock_llm": mock}
+                        return (f"the app's embedded agent answers at {url}"
+                                + ("; launched with CIRIS_MOCK_LLM=true (the mock model)" if mock else ""))
+            except (OSError, ValueError) as e:
+                last = f"{type(e).__name__}: {e}"
+            time.sleep(2)
+        raise LegFailed(f"the app's embedded agent never answered at {url}/v1/setup/status ({last or 'no answer'})")
 
     # ── health and entry ────────────────────────────────────────────────────
 

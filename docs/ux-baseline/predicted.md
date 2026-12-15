@@ -82,11 +82,13 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
 | device only | wide | measured (Linux, run 49232342526) | 2 | 3 | 0 | 2 | 3 | 0 |
 | device only | compact | measured (Android, run 49232342526) | 2 | 3 | 0 | 2 | 3 | 0 |
 | with an agent | wide | planned | 3 | 4 | 1 | 2 | 3 | 0 |
-| with an agent | compact | planned | 4 | 5 | 2 | 2 | 3 | 0 |
+| with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 3 | 4 | 1 | 2 | 3 | 0 |
 
 - Arm A: the app opens on People without an agent, where the chat opens from the person's row (Open chat). With an
-  agent it opens on the agent's chat in Just me; the person presses the People tab, and on a phone also the Contacts
-  row.
+  agent it opens on the agent's chat in Just me; the person presses the People tab, which opens Contacts at once on
+  a phone as on a desktop. The phone's plan used to add the Contacts row (5 steps, 2 navigation). The iOS drive
+  showed that the row is not there (`openTab` opens a tab's one card on every layout), and `nav_map` no longer
+  plans it.
 - Arm B: the app opens on Chats in both modes, and the chat is a row of that list (CSD-110 `open_pair`). The three
   steps are the row, typing the message, and Send. The screens are Chats and the chat. This is the journey
   `chat_with_person_destinations`. `chat_with_person` itself, planned under arm B, walks today's path through People
@@ -104,9 +106,11 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
 | device only | wide | measured (Linux, run 49226892189) | 3 | 6 | 2 | 3 | 6 | 2 |
 | device only | compact | measured (Android, run 49226892189) | 3 | 6 | 2 | 3 | 6 | 2 |
 | with an agent | wide | planned | 4 | 7 | 3 | 3 | 6 | 2 |
-| with an agent | compact | planned | 4 | 7 | 3 | 3 | 6 | 2 |
+| with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 5 | 8 | 4 | 3 | 6 | 2 |
 
-- Arm A: the People tab, then Community members (and, with an agent, the Communities circle first).
+- Arm A: the People tab, then Community members (and, with an agent, the Communities circle first). On a phone
+  with an agent the back arrow comes before the circle: the agent's chat puts the circle bar away (#186). The plan
+  had missed that, and the iOS drive found it.
 - Arm B: People, then the group's row (`destination_people`, `row_contacts_group.<group>`). The group's page is
   CSD-103's, and the four steps on it are the same in both arms: Invite someone, the contact's row, Invite, and Send
   invitation on the sheet.
@@ -117,8 +121,10 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
 ## What the predictions say, and what they do not
 
 - On a device without an agent, the shell changes no count in any of the four tasks.
-- With an agent, it removes the navigation of task 3 (1 press on a desktop, 2 on a phone) and one press of task 4,
-  because the app opens on Chats and People is one press from anywhere. Task 2 has the same number of presses in
+- With an agent, the shell removes the navigation of task 3: 1 press, on a desktop and on a phone. That press was
+  measured on iOS, where the plan had said 2. In task 4 it removes one press on a desktop and two on a phone, where
+  the back arrow out of the agent's chat is also gone. The app opens on Chats, and People is one press from
+  anywhere. Task 2 has the same number of presses in
   both arms.
 - These are counts of steps the cards give, on the shortest path from where the app opens. They say nothing about
   whether a person finds that path without help, which is the acceptance in CIRISClient#385 and needs people.

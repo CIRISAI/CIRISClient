@@ -49,6 +49,45 @@ Stills at three of those moments: `people`, `chat_open`, `sent`.
 - The person's device listed the message in that chat, with the words typed, as a live message.
 - The other person's device listed it too, with the same words. That is read after the task, over the API.
 
+## On a phone with the agent set up
+
+- **Run:** recorded on the owner's Mac with the local iOS leg (`docs/local-ios.md`), not on a GitHub runner,
+  2026-12-14: `python3 -m testing.gate.local_ios ux_before_chat --capture clips --server v0.6.13 --model mock:llm`.
+- **Device:** the iOS simulator `CIRIS-gate-iPhone`, iOS 26.4, built with Xcode 26.4. The app embeds CIRISAgent
+  `aca4b63a` and its ciris-server 0.6.13; the run's server, the other person's, is v0.6.13.
+- **Model:** the agent's MOCK model (`mock:llm`, `CIRIS_MOCK_LLM=true` at launch). The agent is set up and answers,
+  but no real model was asked anything.
+- **Versions:** client 0.6.12 (branch `testing/local-ios`), CIRISHarness v0.10.0.
+- **Starts from:** the first run to `new_id_with_agent`, unfilmed. The app picked a provider with a key, because the
+  app reported `onDeviceModel: true` and the host's `facts` part passed that on. It then typed the mock key, set up
+  the agent and anchored it. After that, the same seed as above.
+
+| Platform | Mode | Screens | Steps | The person takes | Of which navigation | The app takes | Answers | Clip | Frames |
+|---|---|---|---|---|---|---|---|---|---|
+| iOS (simulator) | with the agent | 3 | 9 | 4 | 1 | 2 | 3 | 5.0 s | 106 |
+
+The person's four steps:
+
+1. The People tab (`tab_people`), the one navigation press. The app opens on the agent's chat (Interact) in
+   "Just me", Chats tab.
+2. "Open chat" on Sam Rivera's row.
+3. Typing the message.
+4. "Send".
+
+The People tab opens Contacts at once. The plan used to add a second navigation press on a phone, the Contacts row
+(`nav_epistemic_contacts`), so `docs/ux-baseline/predicted.md` said 5 steps with 2 navigation. The app does not
+list a single card first on any layout: `openTab` opens a tab's only card. The first drive of this task failed on
+that planned press, with Contacts already drawn, and `nav_map.hops_from` no longer adds it.
+
+The clip was verified by ffmpeg (5.0 s, 106 frames, a window of 8.8 s). Its frames show:
+
+- the first frame: "Just me", the Chats tab, Interact with "Welcome to Ally";
+- People;
+- the chat with Sam Rivera and his message, the draft "Yes. See you at ten." and "Sending…".
+
+On the release: `chat_with_person-ios-agent.mp4`, `.clip.json`, `.cuts.json`, `.run-record.json` (the journey's
+record) and `.local-host.json` (the Mac, Xcode, simulator and engine it was made on).
+
 ## Files
 
 On the release `ux-baseline-0.6.11`, for `<platform>` in `linux`, `android`:
@@ -62,9 +101,9 @@ clip of that run's first run (`app.mp4`); the stills, the cut list and the recor
 
 ## Not in this recording
 
-- macOS, Windows and iOS.
-- A device with an agent. It opens on the agent's chat in "Just me", so the plan there has one navigation press on a
-  desktop (the People tab) and two on a phone (the tab, then the Contacts row). Planned, not driven.
+- macOS and Windows.
+- A desktop with an agent. It opens on the agent's chat in "Just me", so the plan there has one navigation press
+  (the People tab). Planned, not driven. A phone with the agent is in the section above.
 - Starting a chat with someone for the first time, which meets a confirm sheet, and adding the contact. Both were
   made over the API before the first step.
 - Any other way to the same chat, such as looking under the Chats tab first. The plan is the shortest path the

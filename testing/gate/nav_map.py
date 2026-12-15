@@ -335,6 +335,10 @@ def opening(has_agent: bool = True) -> dict[str, str]:
     return {"screen": screen, "circle": SCOPE_NAMES[scope], "tab": placed["tab"] if placed else ""}
 
 
+#: What `openTab` in CIRISApp.kt does with a tab of one card, on every layout: it opens the card.
+ONE_CARD_OPENS = "cards.size == 1 -> surfaceToScreen(cards[0])"
+
+
 def hops_from(place: dict, screen: str, has_agent: bool = True, compact: bool = False) -> list[str] | None:
     """The tags a person presses to reach `screen` from `place` (`{screen, circle, tab}`), or None with no way.
 
@@ -343,8 +347,19 @@ def hops_from(place: dict, screen: str, has_agent: bool = True, compact: bool = 
     (`onTab` opens the tab in the circle the shell is in). The tab is pressed even when it is the one selected:
     on a card, the tab's press shows the tab's own list, which is where the row is (measured on a 0.6.11 desktop).
 
-    `compact`: a phone's layout lists a tab's one card where the wide layout opens it (run_flows.navigate), so a
-    chain that ends on a tab gains that card's row.
+    `compact` (a phone's layout) changes one thing: ON A CHAT THE CIRCLES ARE PUT AWAY. On a phone, a screen that
+    hosts a composer (`screenHostsComposer` in CIRISApp.kt: Interact and a person's chat) owns the bottom edge, and
+    CirclesShell composes no circle bar there ("the circles are back the moment you leave it, by the back arrow",
+    #186). So a chain that starts with a circle press from such a screen starts with the back arrow
+    (`btn_nav_back`), as run_flows._surface_circles does. This was found by the local iOS leg of 2026-12-14
+    (`ux_before_group`, with the agent): from Interact in Just me, `circle_global_communities` was not drawn.
+
+    Otherwise `compact` changes nothing. A tab with one card opens that card on every layout:
+    CIRISApp.kt `openTab` has `cards.size == 1 -> surfaceToScreen(cards[0])` and no layout branch
+    (`ONE_CARD_OPENS`, held by testing/test_journeys.py). This used to add the card's row on a phone, from
+    run_flows.navigate's comment that "the compact layout lists the one card first". The first phone that drove it
+    showed otherwise: the local iOS leg of 2026-12-14 (`ux_before_chat`, with the agent) pressed People in Just me,
+    the app drew Contacts at once (`contacts_list`, no `nav_epistemic_contacts`), and the planned row press failed.
     """
     if place.get("screen") == screen:
         return []
@@ -352,13 +367,26 @@ def hops_from(place: dict, screen: str, has_agent: bool = True, compact: bool = 
     if chain is None:
         return None
     chain = list(chain)
-    if compact and chain and chain[-1].startswith("tab_"):
-        app_src = APP.read_text(encoding="utf-8")
-        surface = _screen_routes(app_src).get(screen)
-        chain.append(nav_tag(_surface_ids(NAV.read_text(encoding="utf-8"))[surface]))
     if chain and chain[0] == circle_tag(str(place.get("circle") or "")):
-        return chain[1:]
+        chain = chain[1:]
+    if compact and chain and chain[0].startswith("circle_") and str(place.get("screen") or "") in composer_screens():
+        chain = [BACK_TAG] + chain
     return chain
+
+
+#: The shell's back arrow (CirclesShell CardHeader), the press that leaves a chat on a phone.
+BACK_TAG = "btn_nav_back"
+
+
+def composer_screens() -> set[str]:
+    """The screens that host a composer, on which a phone draws no circle bar: read from CIRISApp.kt
+    `screenHostsComposer` (`s == Screen.X || s is Screen.Y`). A parser that finds nothing fails, never a guess."""
+    src = APP.read_text(encoding="utf-8")
+    m = re.search(r"fun screenHostsComposer\(s: Screen\): Boolean =([^\n]+)", src)
+    names = set(re.findall(r"Screen\.(\w+)", m.group(1))) if m else set()
+    if not names:
+        raise ValueError("fun screenHostsComposer not parsed from CIRISApp.kt — the parser is wrong, not the app")
+    return names
 
 
 def build_surfaces(has_agent: bool = True) -> dict[str, list[str]]:

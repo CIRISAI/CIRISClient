@@ -50,14 +50,39 @@ def test_the_shell_opens_where_nav_map_says():
     ("chat_with_person", False, "wide", {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}),
     ("chat_with_person", False, "compact", {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}),
     ("chat_with_person", True, "wide", {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}),
-    ("chat_with_person", True, "compact", {"steps": 10, "person": 5, "navigation": 2, "app": 2, "node": 3}),
+    # A phone is as a desktop here: People opens Contacts at once on every layout (nav_map.ONE_CARD_OPENS; measured on
+    # the local iOS leg, 2026-12-14, where the planned Contacts row press found Contacts already open).
+    ("chat_with_person", True, "compact", {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}),
     ("group_member_invited", False, "wide", {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}),
-    ("group_member_invited", True, "compact", {"steps": 11, "person": 7, "navigation": 3, "app": 1, "node": 3}),
+    # On a phone the agent's chat puts the circles away (#186): the back arrow first (nav_map.composer_screens;
+    # measured on the local iOS leg, 2026-12-14).
+    ("group_member_invited", True, "compact", {"steps": 12, "person": 8, "navigation": 4, "app": 1, "node": 3}),
 ])
 def test_each_journey_s_counts_from_where_the_app_opens(j, name, has_agent, window, counts):
     p = _plan(j, name, has_agent, window)
     assert p.counts() == counts
     assert _plan(j, name, has_agent, window).as_dict() == p.as_dict()
+
+
+def test_a_tab_of_one_card_opens_it_on_every_layout():
+    """nav_map plans no row press after a tab of one card, on a phone as on a desktop, because the app's `openTab`
+    opens that card whatever the layout. If the client grows a layout branch there, this fails first."""
+    src = nav_map.APP.read_text(encoding="utf-8")
+    body = src[src.index("fun openTab("):][:2000]
+    assert nav_map.ONE_CARD_OPENS in body
+    assert "compact" not in body.lower() and "windowsize" not in body.lower()
+    opening = nav_map.opening(has_agent=True)
+    assert nav_map.hops_from(opening, "Contacts", True, compact=True) == nav_map.hops_from(opening, "Contacts", True)
+
+
+def test_a_phone_leaves_a_chat_by_the_back_arrow_before_a_circle():
+    """On a phone, Interact and a person's chat compose no circle bar (CirclesShell `if (!hostsComposer)`), so a
+    circle press from there is preceded by the back arrow; on a desktop the rail is always there."""
+    assert nav_map.composer_screens() == {"Interact", "UserChat"}
+    opening = nav_map.opening(has_agent=True)
+    phone = nav_map.hops_from(opening, "CommunityRoster", True, compact=True)
+    assert phone[0] == nav_map.BACK_TAG and phone[1:] == nav_map.hops_from(opening, "CommunityRoster", True)
+    assert nav_map.hops_from(opening, "Contacts", True, compact=True) == ["tab_people"]   # no circle press, no back
 
 
 def test_the_chat_is_three_steps_of_the_person_s_and_never_a_refresh(j):
