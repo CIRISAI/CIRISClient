@@ -225,6 +225,11 @@ kotlin {
             includeDirs(project.file("src/nativeInterop/aom"), aomDir.map { it.dir("include") })
             extraOpts("-libraryPath", aomDir.get().dir("lib").asFile.absolutePath)
         }
+        // The client's log lines into Apple's unified log (PlatformLogger on iOS).
+        iosTarget.compilations.getByName("main").cinterops.create("oslog") {
+            defFile(project.file("src/nativeInterop/cinterop/oslog.def"))
+            includeDirs(project.file("src/nativeInterop/oslog"))
+        }
     }
 
     // Desktop (JVM)
