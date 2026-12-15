@@ -73,3 +73,60 @@ def test_a_desktop_types_no_key(journey):
     t = _plan(journey)
     assert t.text_keys == ["confirm", "name", "password", "username"]
     assert not any(s.kind == "pick" and s.value in ("openai", "other_provider", "on_device") for s in t.steps)
+
+
+# ── the device says which: the host's `facts` part (testing/gate/host_adapters.py) ────────────────────────────────
+
+class _App:
+    """An app's test server as the engine hands it to the part: GET /state, nothing else."""
+
+    def __init__(self, state: dict):
+        self._state = state
+
+    def state(self) -> dict:
+        return dict(self._state)
+
+
+def _plan_on(j, app: _App, key: str | None = None):
+    """Plan `new_id_with_agent` the way the engine's first run does on a live app: the host's facts read once
+    (ciris_harness.facts.read), layered under every explicit answer, then the plan."""
+    from ciris_harness import facts as fx
+    from testing.gate import host_adapters
+    said = fx.read("app", app, host_adapters.facts)
+    assert said["status"] == fx.READ, said
+    answers, sources = fx.layer(fact=said["said"])
+    texts = dict(TEXTS, **({"api_key": key} if key else {}))
+    return cp.plan(j, "new_id_with_agent", answers=answers or None, texts=texts), sources
+
+
+def test_a_phone_says_so_and_plans_the_keyed_provider(journey):
+    """A phone's app reports `onDeviceModel: true`: the plan picks a provider with a key and types the run's key."""
+    t, sources = _plan_on(journey, _App({"screen": "Setup", "onDeviceModel": True}), key="mock")
+    assert sources == {"device.on_device": "fact"}
+    assert _pick(t).tags[0] == "opt_setup_agent_provider.openai"
+    assert "api_key" in t.text_keys
+
+
+def test_a_desktop_says_so_and_plans_the_server_it_runs(journey):
+    t, sources = _plan_on(journey, _App({"screen": "Setup", "onDeviceModel": False}))
+    assert sources == {"device.on_device": "fact"}
+    assert _pick(t).tags[0] == "opt_setup_agent_provider.local"
+    assert t.text_keys == ["confirm", "name", "password", "username"]
+
+
+def test_an_app_that_does_not_report_it_leaves_the_default():
+    """A /state without the member (an app older than v0.6.10) says nothing; the overlay's default stands."""
+    from testing.gate import host_adapters
+    assert host_adapters.facts("app", _App({"screen": "Setup"})) == {}
+
+
+def test_a_value_that_is_not_a_boolean_is_refused_by_name():
+    from ciris_harness import facts as fx
+    from testing.gate import host_adapters
+    said = fx.read("app", _App({"onDeviceModel": "yes"}), host_adapters.facts)
+    assert said["status"] == fx.ERROR and "onDeviceModel" in said["why"]
+
+
+def test_the_host_registers_the_part():
+    from testing.gate import host_adapters
+    assert host_adapters.register_host().facts is host_adapters.facts

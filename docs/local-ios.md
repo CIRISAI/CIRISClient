@@ -191,9 +191,23 @@ and his seeded message, then the draft "Yes. See you at ten." being sent. Its wi
 
 On main the journey does not reach the task, and the cause is not this Mac. Since #489 the journey is an engine
 journey with `owned_by: {node: new_id, agent: new_id_with_agent}`. The iOS app carries the agent, so the leg first
-runs `new_id_with_agent`. With `device.on_device: false` (the overlay's default, which no leg overrides yet), that
-plan picks `agent_provider.local`, which a phone does not draw: "step 17 ... the card says Choice `agent_provider`
-can be picked here (opt_setup_agent_provider.local)". The comment in
-`testing/gate/case_overlays/destinations/first_run.yaml` predicts exactly this: "a phone leg that plans
-`new_id_with_agent` with this default picks `agent_provider.local` and stops there". Run on a hosted runner, main's
-iOS leg would stop at the same step.
+runs `new_id_with_agent`.
+
+1. At first the plan used the overlay's default `device.on_device: false` and picked `agent_provider.local`, which a
+   phone does not draw: "step 17 ... the card says Choice `agent_provider` can be picked here
+   (opt_setup_agent_provider.local)".
+2. This branch adds the host's `facts` part (`testing/gate/host_adapters.py`), which reads `onDeviceModel` from the
+   app's `/state`. With it, the phone plans a provider with a key, as CSD-083 and the destination's comment say.
+   Run again on main (`ux_before_chat-20261215T003318Z`), the first run now stops before driving anything: "the trace
+   types into ['api_key'], texts the model does not hold". `testing/test_csd083_on_device_provider.py` already holds
+   that rule as "a phone with no key has no plan".
+
+`ux_before_chat` is a node run (`model: mock`). The engine passes `api_key` only to a with-AI leg (`model: mock:<name>`
+or a provider), and this repo's platform host has no `ai` part yet, so nothing on a node run gives the key.
+Choosing between three options is not this page's call:
+
+- run phone journeys as with-AI mock legs (an `ai` part for iOS and Android);
+- key `owned_by` on whether the leg has a model rather than on the build's card mode (CIRISHarness);
+- give phones `owned_by: new_id` with "Your agent: no", which is what the passing run on `58b54c36` did.
+
+A hosted runner stops at the same step.

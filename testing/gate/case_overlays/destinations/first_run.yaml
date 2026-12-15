@@ -100,10 +100,12 @@ node:
     # Since the owner's ruling of 2026-12-13 a phone draws "On this device" disabled with its reason, and the with-AI
     # destination picks a provider with a key there (`new_id_with_agent` below).
     #
-    # NOT LOOKED AT YET (ciris-harness 0.7.2). `observe:` below cannot say it: a row is one tag drawn on step 1, the
-    # first row drawn wins, and nothing on step 1 draws this (the provider question is three steps on); the engine reads
-    # no answer from `/state`; and a platform leg's `run` passes no `--answers`. Until the engine reads it from the app,
-    # a phone leg that plans `new_id_with_agent` with this default picks `agent_provider.local` and stops there.
+    # READ FROM THE APP. `observe:` below cannot say it (nothing on step 1 draws it; the provider question is three
+    # steps on), so the host's `facts` part does (testing/gate/host_adapters.py `facts`, ciris-harness facts.py): the
+    # app's GET /state `onDeviceModel`, asked once before the plan, under the spec's and the command line's answers.
+    # This default is what a plan made with no app to ask uses (`ciris-harness plan` at a desk, a replay of an older
+    # record). Before the part, a phone leg that planned `new_id_with_agent` picked `agent_provider.local` and stopped
+    # there (local iOS leg, 2026-12-14).
     device: {on_device: false}
   CSD-093:
     # src/add_device.rs Progress on a fresh device: `idle` (resting) before anything is sent.
