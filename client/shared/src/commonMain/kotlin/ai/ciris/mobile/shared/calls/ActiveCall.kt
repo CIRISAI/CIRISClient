@@ -1,0 +1,106 @@
+package ai.ciris.mobile.shared.calls
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** What [ActiveCalls] needs of a call: its state, Leave, and letting it go. `CallViewModel` is one. */
+interface HeldCall {
+    val state: StateFlow<CallState>
+    fun leave(reason: LeaveReason = LeaveReason.LEFT)
+    fun close()
+}
+
+/**
+ * **The call this device is in, held by the app rather than by the call screen** (CSD-134 §2.3,
+ * CIRISClient#500). Leaving the call screen used to close the call: a person who looked at
+ * another room left the call without being asked, and their rejoin opened a new one (Eric's
+ * Linux and Windows call, 2026-12-15). Now a call that is joining or joined goes on while the
+ * person is elsewhere in the app, as the call bar; one that never started, or has ended, is
+ * let go as before. The app going to the background still leaves it.
+ *
+ * One call at a time. The app asks before a call in another room ([needsConfirm]); nothing
+ * here ends a call the person did not choose to end, except the background rule.
+ */
+class ActiveCalls<C : HeldCall> {
+
+    /** [room] is the room's community id; [nodeUrl] the node the call runs on; [label] the room's name. */
+    data class Active<C>(val room: String, val nodeUrl: String, val label: String, val call: C)
+
+    private val _active = MutableStateFlow<Active<C>?>(null)
+    val active: StateFlow<Active<C>?> = _active.asStateFlow()
+
+    /** The call held for [room] on [nodeUrl], to show again on its screen; null when there is none. */
+    fun callFor(room: String, nodeUrl: String): C? =
+        _active.value?.takeIf { it.room == room && it.nodeUrl == nodeUrl }?.call
+
+    /**
+     * The call screen shows [call] for [room]. It is the active call from now on. Another one
+     * still held is let go: the app asked before opening this screen (or the person answered
+     * a ring, whose banner says answering leaves the call they are in).
+     */
+    fun hold(room: String, nodeUrl: String, label: String, call: C) {
+        val prev = _active.value
+        if (prev != null && prev.call !== call) end(prev)
+        _active.value = Active(room, nodeUrl, label, call)
+    }
+
+    /**
+     * The call screen for [call] left composition. A call joining or joined goes on as the bar;
+     * any other (not yet joined, refused, left) is let go, as leaving the screen always did.
+     */
+    fun screenLeft(call: C) {
+        if (goesOn(call.state.value)) return
+        if (_active.value?.call === call) _active.value = null
+        call.close()
+    }
+
+    /** The app went to the background: a call it is in is left, and the others are told why (CSD-134 §2). */
+    fun backgrounded() {
+        val call = _active.value?.call ?: return
+        if (call.state.value is CallState.InCall) call.leave(LeaveReason.BACKGROUNDED)
+    }
+
+    /** Leave, pressed on the call bar: this device leaves and the bar goes. */
+    fun leave() {
+        val a = _active.value ?: return
+        a.call.leave(LeaveReason.LEFT)
+        end(a)
+    }
+
+    /**
+     * The held call ended while the person was elsewhere (removed, lost, refused on a rejoin,
+     * or left by the background rule): the bar goes and the call is let go. Not while its own
+     * screen shows it ([onItsScreen]): that screen says why, and lets it go when it is left.
+     */
+    fun endedAway(onItsScreen: Boolean) {
+        val a = _active.value ?: return
+        if (onItsScreen || goesOn(a.call.state.value)) return
+        end(a)
+    }
+
+    /** The node changed under the app: a call on the old one is let go. */
+    fun nodeChanged(nodeUrl: String) {
+        val a = _active.value ?: return
+        if (a.nodeUrl != nodeUrl) end(a)
+    }
+
+    /** Starting a call in [room] has to ask first: the device is in a call in another room. */
+    fun needsConfirm(room: String): Boolean {
+        val a = _active.value ?: return false
+        return a.room != room && goesOn(a.call.state.value)
+    }
+
+    /** The room of the call this device is in, for the ring banner; null when it is in none. */
+    fun inCallRoom(): String? = _active.value?.takeIf { goesOn(it.call.state.value) }?.room
+
+    private fun end(a: Active<C>) {
+        if (_active.value === a) _active.value = null
+        a.call.close()
+    }
+
+    companion object {
+        /** A call the person is in, or on the way into: it outlives its screen. */
+        fun goesOn(state: CallState): Boolean = state is CallState.Joining || state is CallState.InCall
+    }
+}

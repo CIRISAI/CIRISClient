@@ -65,7 +65,7 @@ class CallViewModel(
     private val relayStore: RelayChoiceStore = RelayChoiceStore.device(relayNode),
     /** This phone's connection as it changes; a test passes its own. */
     network: () -> Flow<Boolean?> = { networkMetered() },
-) {
+) : ai.ciris.mobile.shared.calls.HeldCall {
     private val transportRef: CallTransport = transport(scope)
     val session = CallSession(room, transportRef, scope)
 
@@ -77,7 +77,14 @@ class CallViewModel(
     fun loadReach() {
         scope.launch { _reach.value = runCatching { transportRef.reach(room) }.getOrNull() }
     }
-    val state: StateFlow<CallState> = session.state
+    override val state: StateFlow<CallState> = session.state
+
+    /**
+     * What the devices allowed when this call was started, so its screen opens on the call
+     * again when the person comes back to it from elsewhere in the app (CSD-134 §2.3), not
+     * on the choice of Voice or Video.
+     */
+    var ready: ai.ciris.mobile.shared.platform.CallPermissionState.Ready? = null
 
     private val _relayChoice = MutableStateFlow(RelayChoice.Choice())
     /** The person's own relay choice for the node that carries this call. */
@@ -537,7 +544,7 @@ class CallViewModel(
     /** This device left but the node did not answer the leave. */
     val leaveUnconfirmed: StateFlow<Boolean> get() = session.leaveUnconfirmed
 
-    fun leave(reason: ai.ciris.mobile.shared.calls.LeaveReason = ai.ciris.mobile.shared.calls.LeaveReason.LEFT) {
+    override fun leave(reason: ai.ciris.mobile.shared.calls.LeaveReason) {
         stopAudio()
         session.leave(reason)
     }
@@ -549,7 +556,7 @@ class CallViewModel(
         session.join(wantsVideo, wantsAlert) { relayForJoin() }
     }
 
-    fun close() {
+    override fun close() {
         leave()
         ai.ciris.mobile.shared.platform.AppVisibility.hold(this, false)
         // The scope ends only once the camera is let go: a sync may be holding it right now.

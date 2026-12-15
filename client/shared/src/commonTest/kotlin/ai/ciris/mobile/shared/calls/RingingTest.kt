@@ -177,6 +177,22 @@ class RingingTest {
         assertEquals(NoAnswer.TIMEOUT, assertIs<CallState.Left>(s.state.value).noAnswer)
     }
 
+    /**
+     * CIRISServer#1010: a ring whose envelope found no route is resent while ring time remains,
+     * and a callee never reached ends the ring `unreachable`. That is its own line ("Couldn't
+     * reach anyone."), never a decline; a `why` this client does not know still reads as one.
+     */
+    @Test fun aRingThatReachedNobodySaysSoNotThatTheyDeclined() = runTest {
+        val t = FakeCall()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"no_answer","why":"unreachable"}"""))
+        runCurrent()
+        assertEquals(NoAnswer.UNREACHABLE, assertIs<CallState.InCall>(s.state.value).noAnswer)
+        assertEquals(NoAnswer.DECLINED, NoAnswer.of("something_new"))
+        assertEquals(NoAnswer.DECLINED, NoAnswer.of(null))
+    }
+
     /** The node's own end after 45 s (CIRISServer 0.5.255 `call_ended_values.no_answer`). */
     @Test fun theNodesNoAnswerEndIsNotALostCall() = runTest {
         val t = FakeCall()

@@ -152,9 +152,9 @@ screen being two; `state_call_alone` while nobody else is there; `btn_call_mute`
 in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
-`txt_call_audio_unavailable`. Today, leaving the screen leaves the call; §2.3 replaces
-that with a call bar that stays on screen. The app going to the background leaves the
-call in both.
+`txt_call_audio_unavailable`. Leaving the screen while joining or joined keeps the call,
+which is then the call bar on every other screen (§2.3, CIRISClient#500). The app going to
+the background leaves the call, from any screen.
 
 **Capture and codecs.** Audio is Opus on every platform. Video:
 
@@ -253,8 +253,12 @@ another of the person's devices, cancelled or timed out leaves the banner by the
 node's state): "Ringing {who}…", in another call, declined, can't be reached right now,
 or their device couldn't take the call. While someone is still ringing, the 20-second
 "hasn't reached anyone" line waits. Nobody answering is `txt_call_no_answer`
-(`declined` or `timeout`), and it stays on the screen after the node ends the call at
+(`declined`, `timeout` or `unreachable`), and it stays on the screen after the node ends the call at
 45 s, which the node reports as `call_ended {ended: no_answer}` ("Nobody answered.").
+`unreachable` is a ring that never reached anyone: its envelope found no route, the node
+resent it while ring time remained, and nobody was reached (CIRISServer#1010). It reads
+"Couldn't reach anyone.", never as a decline; a `why` this client does not know still
+reads as `declined`.
 
 **Whether it rings is the opener's choice (Eric, 2026-11-27; CIRISServer 0.5.255 `alert`).**
 Before a call starts, `opt_call_alert` offers Ring them (`btn_call_alert_ring`), Let them
@@ -445,10 +449,11 @@ context: [window]
 local:
   # Where the flow is: the room it starts from (CSD-091) or this screen.
   screen:   {type: enum, values: [room, call]}
-  kind:     {type: enum, values: [voice, video], lives_while: "screen = call"}
+  # The call's kind and alert live while the call does: on its screen, or held as the bar (§2.3).
+  kind:     {type: enum, values: [voice, video], lives_while: "screen = call or bar"}
   # The opener's choice (CIRISServer `alert`, src/call_ring.rs:100-131). The node's
   # default is ring for a room of at most four, else notify; the model starts at ring.
-  alert:    {type: enum, values: [ring, notify, open], lives_while: "screen = call"}
+  alert:    {type: enum, values: [ring, notify, open], lives_while: "screen = call or bar"}
   licence:  {type: bool, lives_while: "screen = call"}
   shared:   {type: enum, values: [none, live, refused, not_known, stop_unconfirmed], lives_while: video_ok}
   # A leave the node did not answer: this device is out (its socket is closed); only the node's record is unknown.
@@ -457,6 +462,10 @@ local:
   chat_open: {type: bool, lives_while: in_call}
   # A leave the node did not answer or refused: this device is out (its socket is closed); only the node's record is unknown. Leave is local first (CallSession.leave closes the socket and sets Left before the node answers): `left_here` is that Left, and the call's own answers are dropped with it. `left_unconfirmed` is the node's missing answer to the DELETE, drawn under the Left line; a join clears both (a Rejoin).
   left_here: {type: bool, lives_while: ready_dev}
+  # The call goes on while the person is elsewhere in the app: it is the call bar (§2.3).
+  bar: {type: bool, lives_while: joined_dev}
+  # The bar's Leave got no answer, or a refusal: the bar says so (code gap bar-leave-unconfirmed-unseen).
+  bar_unconfirmed: {type: bool, lives_while: away}
   left_unconfirmed: {type: bool, lives_while: left_here}
 reads:
   # GET /v1/chat/{room}/call, its `reach`: one row per other voice on the room's
@@ -497,8 +506,9 @@ reads:
       # decline (src/call_ring.rs:640-681, 700-712, 576-597); `refused` and `in_call` are
       # not member states on 0.6.
       rung:      {type: enum, values: [none, ringing, notified, declined, unreachable]}
-      # `no_answer {why: declined|timeout}` (src/call_ring.rs:740-758).
-      no_answer: {type: enum, values: [none, declined, timeout]}
+      # `no_answer {why: declined|timeout}` (src/call_ring.rs:740-758); `unreachable` when the
+      # ring never reached anyone (CIRISServer#1010).
+      no_answer: {type: enum, values: [none, declined, timeout, unreachable]}
       # Another person in the call: `in_call` (src/call_routes.rs:1657-1666), `attendee_joined` (563).
       tiles:     {type: bool}
       # stranded (src/call_routes.rs:908-910); video_limited = `video_allowed {allowed: false}`
@@ -520,6 +530,8 @@ reads:
       - "call.phase != refused or call.no_answer = none"
       # `no_answer {why: declined}` only once every target declined or was busy (src/call_ring.rs:742-750).
       - "call.phase != in_call or call.no_answer != declined or call.rung = declined"
+      # `no_answer {why: unreachable}` only when the ring reached nobody (CIRISServer#1010).
+      - "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable"
       - "call.line != paused or call.tiles"
   # Cisco's OpenH264 download on a desktop (calls/media H264Download): not the node.
   h264:
@@ -538,9 +550,13 @@ writes:
   share_stop:  {via: {verb: DELETE, path: "/v1/chat/{community_id}/call/share"}, sends: [], row: null, confirm: false, observed_by: reach_recheck}
 defs:
   on_screen: "screen = call"
-  ready_dev: "screen = call and access = ok and access.step = ready"
+  # The devices were granted: true on the call screen and, while the call goes on, away from it.
+  joined_dev: "access = ok and access.step = ready"
+  ready_dev: "screen = call and joined_dev"
   in_call:   "ready_dev and call = ok and call.phase = in_call and not left_here"
   video_ok:  "in_call and call.line != video_limited"
+  # Elsewhere in the app while the call goes on: the call bar. The model's only other screen is the room.
+  away:      "screen = room and bar"
 ```
 
 `access` and `h264` are reads of the device and of Cisco's server, not of the node:
@@ -552,8 +568,13 @@ the Kotlin stays at `call_asking`.
 flow: call
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallBar.kt
 instances:
   - {id: screen, primitive: CardShell, present: on_screen, was: call_screen}
+  # The call bar (§2.3): on every screen but the call's own while the call goes on. It names
+  # the room and how many are in the call, and has Mute, Camera and Leave; it has no close.
+  - {id: bar, primitive: CardShell, present: away}
+  - {id: bar_left_unconfirmed, primitive: FieldRow, present: "away and bar_unconfirmed"}
   # The room's own chat screen (CSD-091) for the call's room: beside the call on a wide window,
   # below it on a narrower or compact one (the tag's value says which). Its contents are CSD-091's.
   - {id: chat, primitive: CardShell, present: "in_call and chat_open"}
@@ -653,20 +674,17 @@ instances:
 ```yaml csd:acts
 acts:
   # The room's Call action, drawn by CSD-091 as `btn_chat_call` (ChatScreen.kt).
-  - {id: open, present: "screen = room", effect: [{set: {screen: call}}, {ask: reach}]}
+  # During a call the room's Call goes back to that call, as the bar's room name does (bar_return).
+  - {id: open, present: "screen = room and not bar", effect: [{set: {screen: call}}, {ask: reach}]}
   - id: back
     present: "screen = call and window = wide and not in_call and not left_here"
     effect: [{drop: [access, call, reach, reach_recheck]}, {set: {screen: room}}]
-  # In a call, back is Leave: onBack goes to the room, the call screen leaves composition and
-  # `callVm.close()` runs `leave()` (code gap call-ends-on-leaving-screen), local first, then the node is told.
-  - id: back_in_call
-    present: "in_call and window = wide"
-    effect:
-      - set: {left_here: true}
-      - issue: leave
-        on_ok:      [{drop: [access, call, reach, reach_recheck]}, {set: {screen: room}}]
-        on_refused: [{set: {left_unconfirmed: true}}, {ask: reach_recheck}]
-        on_fail:    [{set: {left_unconfirmed: true}}, {ask: reach_recheck}]
+  # In a call, back goes to the room and the call goes on, as the call bar (§2.3; CIRISClient#500).
+  # The app holds the call (ActiveCalls), so the call screen leaving composition does not end it.
+  # Away from its screen the model does not follow the call's events: leaving drops the call
+  # read, and coming back reads it again (bar_return). The H.264 read and the re-read are the call
+  # screen's, which the model opens with both absent, so leaving drops them too.
+  - {id: back_in_call, present: "in_call and window = wide", effect: [{drop: [call, h264, reach_recheck]}, {set: {screen: room, bar: true}}]}
   # Voice and Video say their kind themselves; the alert is the Choice beside them (L12).
   - id: voice
     present: "screen = call and access = idle and call = idle"
@@ -741,6 +759,20 @@ acts:
         on_ok:      [{set: {shared: none}}]
         on_refused: [{set: {shared: stop_unconfirmed}}, {ask: reach_recheck}]
         on_fail:    [{set: {shared: stop_unconfirmed}}, {ask: reach_recheck}]
+  # The call bar's own controls (§2.3). Its room name goes back to the call; Mute and Camera are
+  # local, as on the call screen; Leave leaves, local first, and the bar goes.
+  - {id: bar_return, present: away, effect: [{set: {screen: call, bar: false}}, {ask: call}]}
+  - {id: bar_mute, present: away, effect: []}
+  - {id: bar_camera, present: "away and access.device != lacks_video", effect: []}
+  # Answered, the bar goes. Unanswered or refused, the bar says the device did not confirm it;
+  # the code lets the bar go whatever the answer (code gap bar-leave-unconfirmed-unseen).
+  - id: bar_leave
+    present: away
+    effect:
+      - issue: leave
+        on_ok:      [{drop: [access, reach]}]
+        on_refused: [{set: {bar_unconfirmed: true}}, {ask: reach_recheck}]
+        on_fail:    [{set: {bar_unconfirmed: true}}, {ask: reach_recheck}]
   - {id: h264_on, present: "screen = call and h264 != pending and not (h264 = ok and h264.got = loaded)", effect: [{ask: h264}]}
   - {id: h264_off, present: "screen = call and h264 = ok and h264.got in [loaded, load_failed]", effect: [{drop: [h264]}]}
   - {id: h264_licence, present: on_screen, effect: [{toggle: licence}]}
@@ -765,7 +797,24 @@ acts:
   screen: on a phone `card_call_h264` is absent and Share opens the system's picker
   (no `share_pick`), and on a compact window the system's back does what `back` does.
   The H.264 library is modelled as absent when the screen opens.
-* **Back in a call is Leave.** `onBack` only goes to the room (`CIRISApp.kt`, `currentScreen = call.room`); the call screen then leaves composition and `DisposableEffect(callVm) { onDispose { callVm?.close() } }` (`CIRISApp.kt:4667`) runs `close()`, which runs `leave()`, local first. `back_in_call` models that; plain `back` is the pre-call exit. The "left, not confirmed" line is drawn on the call screen, which back has already left, so after back the code shows it nowhere.
+* **Back in a call keeps the call** (§2.3, CIRISClient#500). `onBack` goes to the room and the
+  app holds the call (`ActiveCalls`, `calls/ActiveCall.kt`): the call screen leaving
+  composition lets go only a call that was never joined or has ended. `back_in_call` models
+  that; plain `back` is the pre-call exit. The call bar is drawn on EVERY other screen; the
+  model has one other screen, the room, so it draws the bar there (`away`, the local `bar`).
+* **Away from its screen the model does not follow the call.** Back drops the call read and
+  `bar_return` reads it again, so what happens to the call while the person is elsewhere
+  (someone joins, the call ends, a share goes on) is read when they come back, not walked.
+  Following it kept every value of the call twice over: 8,550,108 states, against the gate's
+  3,000,000. In the app the bar watches the call and goes when it ends.
+* **A second call asks first** ("Leave the call in {room} and join this one?",
+  `sheet_call_second`): the model has one room, so it never has two calls to choose between.
+  The app asks when Call is pressed in another room while this device is in a call, not at
+  Voice or Video on the next screen: Call is the press that means joining there. Answering a
+  ring leaves the current call without a second question, because the banner already says so
+  (`txt_call_incoming_leaves_current`).
+* **The background leaves the call from any screen**, the app's lifecycle and not a press, so
+  it is not an act. It was the call screen's rule; the app holds it now, where it holds the call.
 * **The relay switch's press** (`row_call_relay__act.self`, `POST …/call/relay`, no row).
   Its tag is the row's `act` slot, and an ItemRow slot is not an Action the model can
   press. On 0.6 the answer is `relaying` as asked and `relaying_for: 0`
@@ -785,9 +834,10 @@ acts:
 **Status:** design, decided in outline by Eric (2026-12-02: "the text/file chat accessible
 in the call screen"; "all your rooms you can jump around to"). The chat with the call is
 built (2026-12-02): `csd:view` has `chat`, `csd:acts` has `chat`, and the model (§2.2)
-walks them. The call bar and the room list are not built. Each of those is a
-`csd:code_gaps` entry below, and `csd:view`, `csd:acts` and the model gain their instances
-in the commit that builds them.
+walks them. The call bar is built (CIRISClient#500, 2026-12-15): `csd:view` has `bar`,
+`csd:acts` has `bar_return`, `bar_mute`, `bar_camera` and `bar_leave`, and back in a call
+keeps the call. The room list is not built; it is a `csd:code_gaps` entry below, and
+`csd:view`, `csd:acts` and the model gain its instances in the commit that builds it.
 
 **The one rule everything here follows.** A call is never out of sight. While this device
 is in a call, something on screen says so, on every screen: which room, who is in it,
@@ -849,8 +899,23 @@ fills it with `ChatScreen` (CSD-091) for the call's room.
   opening the chat never rejoins.
 * **Inside the pane** the chat is the whole of CSD-091's screen, messages and files, with
   two things taken out: it has no Call button (`btn_chat_call`), and no jump to
-  Moderation. Both would leave the call screen, which today ends the call
-  (`call-ends-on-leaving-screen`). They come back with the call bar.
+  Moderation. Both were left out because leaving the call screen ended the call; with the
+  call bar it no longer does, and putting them back is a later change.
+* **The call bar** (`card_call_bar`, `ui/screens/CallBar.kt`) is drawn by the app around every
+  screen but the call's own while the call is joining or joined: across the top on a wide
+  window, at the bottom above the navigation on a phone. It names the room ("In a call:
+  {room}") and how many are in the call, this device's person included ("{count} in the
+  call"; "Joining…" until the join answers), with `btn_call_bar_mute` and
+  `btn_call_bar_camera` (the same words as on the call screen) and `btn_call_bar_leave`.
+  `btn_call_bar_return` (the room's name) goes back to the call screen, which opens on the
+  call again, not on Voice or Video. The camera keeps sending while the person is elsewhere,
+  the recommendation below, and the bar says "Camera off" as its action. The call
+  (`CallViewModel`) is held by the app (`calls/ActiveCall.kt`, `ActiveCalls`), not by the
+  call screen; `ActiveCallsTest` covers what outlives the screen and what does not.
+* **A second call asks first.** Call in another room while this device is in a call opens
+  `sheet_call_second`: "Leave the call in {room} and join this one?", with Leave and join
+  (`btn_call_second_confirm`) and Stay in the call (`btn_call_second_cancel`). Nothing is
+  left until the person answers.
 * **Before the call is joined** (asking for the microphone, connecting, refused, left)
   there is no pane and no Chat button.
 
@@ -1087,11 +1152,6 @@ so Edge's `is_base_or_audio` must agree. Device coverage is unmeasured.
 Kotlin does another.
 
 ```yaml csd:code_gaps
-- id: call-ends-on-leaving-screen
-  card: '2.3: the call goes with the person as a call bar on every screen; only Leave, a second call, or the background ends it'
-  code: 'the call view model is closed when Screen.Call leaves composition, so any navigation ends the call'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'DisposableEffect\(callVm\) \{ onDispose \{ callVm\?\.close\(\) \}'
 - id: call-rooms-not-listed
   card: '2.3: while in a call the room list is reachable, with the call''s room first and each live call''s count and Join'
   code: 'no room list knows about calls; a room shows a live call only as a ring banner'
@@ -1119,12 +1179,12 @@ Kotlin does another.
   code: 'CallSession.leave sets leaveUnconfirmed and draws txt_call_left_unconfirmed under the Left line, but does not re-read reach'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
   open_until: 'leaveReread|rereadAfterLeave'
-- id: back-leave-unconfirmed-unseen
-  card: 'a back-leave the node did not answer leaves "left, not confirmed" (txt_call_left_unconfirmed) where the person can see it: act back_in_call, on_fail'
-  code: 'back goes to the room and the call screen leaves composition, so onDispose closes the view model (CIRISApp.kt:4667, CallViewModel.close()); the room shows nothing of an unanswered leave'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'DisposableEffect\(callVm\) \{ onDispose \{ callVm\?\.close\(\) \}'
-  model: 'back_in_call.on_fail'
+- id: bar-leave-unconfirmed-unseen
+  card: 'L3: a Leave pressed on the call bar that the node did not answer says "left, not confirmed" (txt_call_left_unconfirmed) where the person can see it, as Leave on the call screen does'
+  code: 'ActiveCalls.leave leaves, then closes the view model and the bar goes; the screen the person is on shows nothing of an unanswered leave'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/ActiveCall.kt
+  open_while: 'a\.call\.leave\(LeaveReason\.LEFT\)'
+  model: 'bar_left_unconfirmed'
 - id: call-error-drawn-as-refusal
   card: 'L3: a join with no readable answer is the join block''s error state'
   code: 'a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows'

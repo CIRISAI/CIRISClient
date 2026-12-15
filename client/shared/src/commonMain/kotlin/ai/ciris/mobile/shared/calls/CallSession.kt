@@ -917,7 +917,7 @@ sealed interface CallEvent {
                 "declined" -> str("member")?.let { Declined(it, str("person"), str("reason") ?: "declined") }
                 "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it) }
                 "in_call" -> InCallChanged(InCallPeople.parse(o))
-                "no_answer" -> NoAnswerEvent(if (str("why") == "timeout") NoAnswer.TIMEOUT else NoAnswer.DECLINED)
+                "no_answer" -> NoAnswerEvent(NoAnswer.of(str("why")))
                 else -> null
             }
         }
@@ -1172,7 +1172,25 @@ enum class RungState(val wire: String?) {
 }
 
 /** Why nobody answered: everyone rung declined or was busy, or the 45 s ran out. */
-enum class NoAnswer { DECLINED, TIMEOUT }
+enum class NoAnswer {
+    DECLINED, TIMEOUT,
+
+    /**
+     * The ring never reached anyone: its envelope found no route, the node resent it while
+     * ring time remained, and nobody was reached (CIRISServer#1010). Said as its own line,
+     * never as a decline.
+     */
+    UNREACHABLE;
+
+    companion object {
+        /** `no_answer.why`. A word this client does not know reads as a decline, as before. */
+        fun of(why: String?): NoAnswer = when (why) {
+            "timeout" -> TIMEOUT
+            "unreachable" -> UNREACHABLE
+            else -> DECLINED
+        }
+    }
+}
 
 /**
  * How the room's other people hear of a call, the opener's choice (CIRISServer 0.5.255,
