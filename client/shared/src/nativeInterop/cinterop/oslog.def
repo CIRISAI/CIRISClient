@@ -1,0 +1,6 @@
+# The client's log lines into Apple's unified log: the one function in
+# ciris_oslog.h (os_log_with_type is a macro, and NSLog's varargs crash in Kotlin/Native).
+package = ai.ciris.mobile.shared.platform.oslog
+headers = ciris_oslog.h
+headerFilter = ciris_oslog.h
+compilerOpts = -std=c99
