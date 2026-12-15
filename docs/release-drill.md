@@ -70,7 +70,7 @@ gate. Agent 3.0.10 was held for it. Every job got a runner on the first attempt.
 Wait is from the job being created to a runner starting it. Run is from start to finish.
 
 | Job | Runner | 0.6.9 wait | 0.6.9 run | 0.6.10 wait | 0.6.10 run | 0.6.11 wait | 0.6.11 run | 0.6.12 wait | 0.6.12 run | 0.6.13 wait | 0.6.13 run |
-|---|---|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|---|---|
 | ios-xcframework (restores the upload) | macOS | 5:51 | 2:43 | 3:13 | 2:56 | 4:25 | 2:40 | 7:41 | 2:20 | 1:18 | 2:20 |
 | wheel (windows-x86_64) | Windows | 17:55 | 8:53 | 3:38 | 8:12 | 12:16 | 8:59 | 1:04 | 7:48 | 11:21 | 8:26 |
 | wheel (macos-arm64) | macOS | 18:49 | 7:50 | 37:39 | 9:05 | 11:22 | 9:47 | 24:09, no runner; 0:04 on the rerun | 9:34 | 5:35 | 8:31 |
