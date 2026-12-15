@@ -377,7 +377,12 @@ class CallViewModel(
             }
         }
         if (source == null || encoder == null) {
-            PlatformLogger.w(CALL_LOG_TAG, "[camera] unavailable: camera=${source != null} encoder=${encoder != null}")
+            // The encoder is tried only once a camera opened; when there is none the
+            // platform has already logged why ("[camera] not opened: ...").
+            PlatformLogger.w(
+                CALL_LOG_TAG,
+                if (source == null) "[camera] unavailable: no camera opened" else "[camera] unavailable: the camera opened but no encoder did",
+            )
             // Getting the source may already have opened the camera (desktop, the browser): let it go.
             source?.stop()
             cameraFailed = true
