@@ -97,6 +97,17 @@ This glossary defines the canonical translations for key CIRIS terms in Korean. 
 | "I cannot perform this action" | "해당 작업을 수행할 권한이 없습니다" | "haedang jageobeul suhanghal gwonhani eopsseumnida" |
 | "Could you explain in more detail?" | "무슨 뜻인지 좀 더 자세히 설명해 주시겠어요?" | "museun tteus-inji jom deo jasehi seolmyeonghae jusigesseoyo?" |
 
+## Person-Facing Words (2026-12-14)
+
+Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the **AI assistant** and the person's machine is a **device**. "Agent" and "node" stay the system's words (code, routes, closed technical detail): their rows above still render them when the English source uses them. Each rendering below is the one the shipped corpus already uses most.
+
+| English | Korean | Notes |
+|---------|---------|-------|
+| AI assistant | AI 어시스턴트 | What a person reads calls the agent this; never a personal name, he/she, or "personal"/"friend" (CIRISClient#381) |
+| this device | 이 기기 | The device the person is holding. Never "node" in person-facing text |
+| device | 기기 | The person's own machine. "Node" stays only in closed technical detail or for a server someone runs |
+| your devices | 사용자의 기기 | The person's other devices, as a group |
+
 ## Cultural Considerations
 
 ### Formality Level
