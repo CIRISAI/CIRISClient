@@ -358,3 +358,20 @@ fun providerSignInVerdict(role: String?, nodeClaimed: Boolean, ownerHeld: Boolea
 
 /** The line Login shows for [ProviderSignInVerdict.NOT_LINKED]. */
 const val SIGNIN_NOT_LINKED_KEY = "mobile.signin_not_linked_to_owner"
+
+/**
+ * Is the session the app is about to keep refused by the node? Only `/v1/auth/me`'s own
+ * answer says so ([live] false). A session renewed a moment ago is live; "could not tell"
+ * (null, an error) is not a refusal, and the launch's other check decides. A node's status
+ * route answers without a session, so it can never be the test of one.
+ */
+suspend fun launchSessionRefused(renewed: Boolean, live: suspend () -> Boolean?): Boolean {
+    if (renewed) return false
+    return try {
+        live() == false
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+}

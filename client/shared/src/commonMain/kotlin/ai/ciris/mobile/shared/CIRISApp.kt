@@ -2286,6 +2286,19 @@ fun CIRISApp(
 
                                     // Test API call to verify token is actually accepted
                                     try {
+                                        // ASK THE SESSION, NOT THE NODE (iPhone, agent 3.0.10 over 3.0.3,
+                                        // 2026-12-15). A node answers its status without a session, so a
+                                        // refused session passed this check as "verified OK" and was kept:
+                                        // every screen then said "invalid or expired session" and nothing
+                                        // offered a sign-in. `/v1/auth/me` is the session's own answer; only
+                                        // when it cannot tell does the status read below decide, as before.
+                                        if (ai.ciris.mobile.shared.auth.launchSessionRefused(
+                                                renewed = renewed != null,
+                                                live = { apiClient.sessionLiveness(storedToken) },
+                                            )
+                                        ) {
+                                            throw Exception("401 Unauthorized: the node refused the stored session")
+                                        }
                                         val status = apiClient.getSystemStatus()
                                         PlatformLogger.i(TAG, " Token verified OK - backend status: ${status.status}")
                                         startupViewModel.setStatus("Token verified OK")
