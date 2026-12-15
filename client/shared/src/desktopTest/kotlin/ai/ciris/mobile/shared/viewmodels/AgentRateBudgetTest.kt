@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.AgentRateLimit
 import ai.ciris.mobile.shared.api.AttachmentPolicyRead
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.asAgentBackground
 import ai.ciris.mobile.shared.models.MessageType
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -237,5 +239,33 @@ class AgentRateBudgetTest {
         assertTrue(policy !is AttachmentPolicyRead.Failed, "the user's read was refused behind the two ports' burst: $policy")
         assertTrue(refused.isEmpty(), "the two ports ran the agent dry: ${refused.size} refused")
     }
-}
 
+    /**
+     * CIRISClient#494 (agent 3.0.10 on a phone, 20:49): the chat opened at
+     * 27.85 s, status answered in 0.45 s, and yet the history arrived at 52.3 s
+     * and the trust chip's first level at 56.1 s, with no read failing. Both
+     * were background reads, queued behind the ambient ones (the live graph,
+     * refreshed on every event) in the background budget's FIFO. The person
+     * watches those two spin, so until each has loaded once it is THEIR read
+     * and goes at once, whatever the background queue holds.
+     */
+    @Test
+    fun theChatsFirstHistoryAndTrustReadsDoNotWaitBehindAmbientReads() = runTest {
+        AgentRateGovernor.resetForTests()
+        val (agent, vm) = chat()
+        val screens = HttpClient(agent.engine) { install(AgentRateLimit) }
+        // The host has said it has a limiter, and forty ambient reads are queued in the background budget.
+        screens.get("${agent.url}/v1/agent/status")
+        val ambient = (1..40).map { i -> async { asAgentBackground { screens.get("${agent.url}/v1/memory/graph?i=$i") } } }
+        runCurrent()
+        val opened = testScheduler.currentTime
+        vm.startPolling()
+        advanceTimeBy(5_000)
+        val firstHistory = agent.hits.firstOrNull { it.path == "/v1/agent/history" && it.atMs >= opened }?.let { it.atMs - opened }
+        val firstTrust = agent.hits.firstOrNull { it.path.endsWith("verify-status") && it.atMs >= opened }?.let { it.atMs - opened }
+        stop(vm)
+        ambient.forEach { it.cancel() }
+        assertTrue(firstHistory != null && firstHistory <= 1_000, "the first history read waited ${firstHistory}ms behind ambient reads")
+        assertTrue(firstTrust != null && firstTrust <= 3_000, "the first trust read waited ${firstTrust}ms behind ambient reads")
+    }
+}
