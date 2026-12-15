@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 6,
- "distinct_states": 2312652,
+ "distinct_states": 2525256,
  "context": [
   "window"
  ],
@@ -26,7 +26,7 @@
     "voice",
     "video"
    ],
-   "lives_while": "screen = call"
+   "lives_while": "screen = call or bar"
   },
   "alert": {
    "type": "enum",
@@ -35,7 +35,7 @@
     "notify",
     "open"
    ],
-   "lives_while": "screen = call"
+   "lives_while": "screen = call or bar"
   },
   "licence": {
    "type": "bool",
@@ -63,6 +63,14 @@
   "left_here": {
    "type": "bool",
    "lives_while": "ready_dev"
+  },
+  "bar": {
+   "type": "bool",
+   "lives_while": "joined_dev"
+  },
+  "bar_unconfirmed": {
+   "type": "bool",
+   "lives_while": "away"
   },
   "left_unconfirmed": {
    "type": "bool",
@@ -163,7 +171,8 @@
      "values": [
       "none",
       "declined",
-      "timeout"
+      "timeout",
+      "unreachable"
      ]
     },
     "tiles": {
@@ -193,6 +202,7 @@
     "call.phase = in_call or (call.rung = none and not call.tiles and call.line = none)",
     "call.phase != refused or call.no_answer = none",
     "call.phase != in_call or call.no_answer != declined or call.rung = declined",
+    "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable",
     "call.line != paused or call.tiles"
    ]
   },
@@ -214,9 +224,11 @@
  "previews": {},
  "defs": {
   "on_screen": "screen = call",
-  "ready_dev": "screen = call and access = ok and access.step = ready",
+  "joined_dev": "access = ok and access.step = ready",
+  "ready_dev": "screen = call and joined_dev",
   "in_call": "ready_dev and call = ok and call.phase = in_call and not left_here",
-  "video_ok": "in_call and call.line != video_limited"
+  "video_ok": "in_call and call.line != video_limited",
+  "away": "screen = room and bar"
  },
  "writes": {
   "open_call": {
@@ -306,18 +318,6 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "back_in_call",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_call_back_in_call"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "in_call and window = wide",
-     "enabled": null,
-     "per": null
-    },
-    {
      "id": "leave",
      "primitive": "Action",
      "tags": {
@@ -326,6 +326,18 @@
      "shows": [],
      "sent_from": "action",
      "present": "in_call",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "bar_leave",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_bar_leave"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "away",
      "enabled": null,
      "per": null
     }
@@ -406,6 +418,26 @@
    "present": "on_screen",
    "tags": {
     "root": "card_call_screen"
+   }
+  },
+  {
+   "id": "bar",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "away",
+   "tags": {
+    "root": "card_call_bar"
+   }
+  },
+  {
+   "id": "bar_left_unconfirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "away and bar_unconfirmed",
+   "tags": {
+    "root": "txt_call_bar_left_unconfirmed"
    }
   },
   {

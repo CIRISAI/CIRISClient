@@ -78,7 +78,10 @@ fun CallScreen(
     chat: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 ) {
     val media = rememberCallMediaPlatform()
-    var state by remember { mutableStateOf<CallPermissionState?>(null) }
+    // A call held while the person was elsewhere in the app opens on the call again (CSD-134 §2.3).
+    var state by remember(call) {
+        mutableStateOf<CallPermissionState?>(call?.ready?.takeIf { ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(call.state.value) })
+    }
     // How the room hears of the call, the opener's choice; the node's own default
     // until the person picks (CIRISServer 0.5.255). Answering alerts nobody.
     var alert by remember(roomPeople) { mutableStateOf(ai.ciris.mobile.shared.calls.CallAlert.defaultFor(roomPeople)) }
@@ -92,6 +95,7 @@ fun CallScreen(
             asked = asked,
         )
         state = next
+        if (next is CallPermissionState.Ready) call?.ready = next
         if (next is CallPermissionState.Asking) {
             media.requestAccess(next.source) { advance(kind, asked + next.source) }
         }
@@ -218,7 +222,12 @@ fun CallScreen(
                             modifier = Modifier.testable("call_not_connecting"),
                         )
                     } else {
-                        androidx.compose.runtime.LaunchedEffect(call) { call.join(video, if (answer != null || !alertOffered) null else alert) }
+                        // Joined once; a call already going (the person came back to it) is not joined again.
+                        androidx.compose.runtime.LaunchedEffect(call) {
+                            if (call.state.value is ai.ciris.mobile.shared.calls.CallState.Idle) {
+                                call.join(video, if (answer != null || !alertOffered) null else alert)
+                            }
+                        }
                         LiveCall(call, nameOf, onBack)
                     }
                 }
@@ -424,20 +433,8 @@ private fun LiveCall(
 ) {
     val state by call.state.collectAsState()
     val muted by call.muted.collectAsState()
-    // The app leaving the screen ends the call, and the others are told why
-    // (CSD-134). Nothing keeps a call running in the background in v1.
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    androidx.compose.runtime.DisposableEffect(lifecycle, call) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP &&
-                call.state.value is ai.ciris.mobile.shared.calls.CallState.InCall
-            ) {
-                call.leave(ai.ciris.mobile.shared.calls.LeaveReason.BACKGROUNDED)
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
+    // The app going to the background leaves the call, from any screen: the app holds that
+    // rule where it holds the call (CIRISApp.kt, ActiveCalls.backgrounded; CSD-134 §2.3).
     when (val s = state) {
         ai.ciris.mobile.shared.calls.CallState.Idle,
         ai.ciris.mobile.shared.calls.CallState.Joining -> Text(
@@ -974,8 +971,11 @@ private fun RungLines(s: ai.ciris.mobile.shared.calls.CallState.InCall, nameOf: 
 private fun NoAnswerLine(why: ai.ciris.mobile.shared.calls.NoAnswer) {
     Text(
         localizedString(
-            if (why == ai.ciris.mobile.shared.calls.NoAnswer.TIMEOUT) "mobile.call_no_answer_timeout"
-            else "mobile.call_no_answer_declined"
+            when (why) {
+                ai.ciris.mobile.shared.calls.NoAnswer.TIMEOUT -> "mobile.call_no_answer_timeout"
+                ai.ciris.mobile.shared.calls.NoAnswer.UNREACHABLE -> "mobile.call_no_answer_unreachable"
+                ai.ciris.mobile.shared.calls.NoAnswer.DECLINED -> "mobile.call_no_answer_declined"
+            }
         ),
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.testable("txt_call_no_answer", why.name.lowercase()),

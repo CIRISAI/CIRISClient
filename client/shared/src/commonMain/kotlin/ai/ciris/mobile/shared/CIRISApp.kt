@@ -2540,9 +2540,67 @@ fun CIRISApp(
                 onDispose { ringWatcher.stop() }
             }
 
+            // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
+            // Held by the app, not by the call screen: looking at another room keeps the
+            // call, which is then the call bar on every screen. The background still leaves it.
+            val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
+            val activeCall by activeCalls.active.collectAsState()
+            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
+            val onActiveCallScreen = activeCall != null &&
+                (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
+            LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
+            LaunchedEffect(effectiveNodeUrl) { activeCalls.nodeChanged(effectiveNodeUrl) }
+            run {
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                DisposableEffect(lifecycle, activeCalls) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.backgrounded()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose { lifecycle.removeObserver(observer) }
+                }
+            }
+            // A call in another room asks first; nothing is left until the person answers.
+            var secondCall by remember { mutableStateOf<Screen.Call?>(null) }
+            // The held call's room as it was opened (a pair's contact, a room's count), to go back to it.
+            var activeCallRoute by remember { mutableStateOf<Screen.UserChat?>(null) }
+            fun openCall(target: Screen.Call) {
+                if (activeCalls.needsConfirm(target.room.communityId)) secondCall = target
+                else currentScreen = target
+            }
+            secondCall?.let { target ->
+                ai.ciris.mobile.shared.ui.screens.SecondCallConfirm(
+                    currentRoom = activeCall?.label ?: "",
+                    onLeaveAndJoin = { activeCalls.leave(); secondCall = null; currentScreen = target },
+                    onStay = { secondCall = null },
+                )
+            }
+            // The bar: on every screen but the call's own, while the call goes on.
+            val callBar: @Composable () -> Unit = {
+                val held = activeCall
+                if (held != null && !onActiveCallScreen && activeCallState != null &&
+                    ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState)
+                ) {
+                    ai.ciris.mobile.shared.ui.screens.CallBar(
+                        roomLabel = held.label,
+                        call = held.call,
+                        onReturn = {
+                            currentScreen = Screen.Call(
+                                room = activeCallRoute?.takeIf { it.communityId == held.room }
+                                    ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label),
+                            )
+                        },
+                        onLeave = { activeCalls.leave() },
+                    )
+                }
+            }
 
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
-                androidx.compose.foundation.layout.Box(modifier = contentModifier) {
+                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
+                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
+                androidx.compose.foundation.layout.Column(modifier = contentModifier) {
+                if (barOnTop) callBar()
+                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
             // What is COMPOSED, reported from inside the content (CIRISClient#149).
             ReportComposedScreen(composedScreen(currentScreen, brainPresent))
             when (currentScreen) {
@@ -5060,7 +5118,7 @@ fun CIRISApp(
                     },
                     // Calls (CSD-134): only on a node that declares them.
                     onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                        { room -> currentScreen = Screen.Call(route.copy(communityId = room)) }
+                        { room -> openCall(Screen.Call(route.copy(communityId = room))) }
                     } else null,
                 )
             }
@@ -5071,7 +5129,9 @@ fun CIRISApp(
                 // Test mode captures a tone and a test pattern: the runner has no devices.
                 val roomId = call.room.communityId
                 val callVm = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                    remember(roomId, effectiveNodeUrl) {
+                    // The call already held for this room (the person came back to it), else a new one.
+                    val held = activeCalls.callFor(roomId, effectiveNodeUrl)
+                    held ?: remember(roomId, effectiveNodeUrl) {
                         val real = ai.ciris.mobile.shared.calls.media.platformCallMediaDevices()
                         ai.ciris.mobile.shared.viewmodels.CallViewModel(
                             room = roomId,
@@ -5083,8 +5143,15 @@ fun CIRISApp(
                         )
                     }
                 } else null
-                // Leaving the screen leaves the call: it never runs on unseen.
-                DisposableEffect(callVm) { onDispose { callVm?.close() } }
+                // The app holds the call (CSD-134 §2.3). Leaving this screen keeps a call that is
+                // joining or joined, as the call bar; one never joined, or ended, is let go here.
+                LaunchedEffect(callVm) {
+                    if (callVm != null) {
+                        activeCalls.hold(roomId, effectiveNodeUrl, call.room.contactLabel, callVm)
+                        activeCallRoute = call.room
+                    }
+                }
+                DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
                 val contacts by contactsViewModel.contacts.collectAsState()
                 CallScreen(
                     answer = call.answer,
@@ -6003,13 +6070,15 @@ fun CIRISApp(
                 val ringContacts by contactsViewModel.contacts.collectAsState()
                 ai.ciris.mobile.shared.ui.screens.IncomingCallBanner(
                     watcher = ringWatcher,
-                    inCallRoom = (currentScreen as? Screen.Call)?.room?.communityId,
+                    inCallRoom = activeCall?.room?.takeIf { activeCallState != null && ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState) },
                     nameOf = { person, room -> ai.ciris.mobile.shared.models.federation.ringCallerName(person, room, ringContacts) },
                     onAnswer = { ring ->
                         val pair = ringContacts.firstOrNull { it.chatCommunityId == ring.room }
                         val label = pair?.displayName()
                             ?: ring.byPerson?.let { p -> ringContacts.firstOrNull { it.keyId == p }?.displayName() }
                             ?: ""
+                        // The banner said answering leaves the call this device is in.
+                        if (activeCalls.needsConfirm(ring.room)) activeCalls.leave()
                         currentScreen = Screen.Call(
                             room = Screen.UserChat(
                                 contactKeyId = pair?.keyId,
@@ -6023,7 +6092,9 @@ fun CIRISApp(
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                 )
             }
-                } // close Box(modifier = contentModifier)
+                } // close Box(the screen)
+                if (!barOnTop) callBar()
+                } // close Column(modifier = contentModifier)
             } // close mainScreenContent lambda
 
             // ─── The shell (locked spec, wave 1) ─────────────────────────────
