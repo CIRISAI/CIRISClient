@@ -30,11 +30,11 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-386 English strings sit under 1051 keys.
+387 English strings sit under 1054 keys.
 
-- **Same in every language:** 90 groups, 189 keys.
+- **Same in every language:** 91 groups, 191 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 277 groups, 820 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 277 groups, 821 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 19 groups, 42 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.

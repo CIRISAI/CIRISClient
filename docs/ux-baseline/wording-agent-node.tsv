@@ -1,0 +1,759 @@
+key	old	new	reason
+accord.canonical_supersede_awaits_persist	Changing a seat isn't available on this node yet. A seat changes through the genesis ceremony's amendment.	KEEP	operator
+accord.canonical_withdraw_awaits_persist	Leaving a seat isn't available on this node yet. A seat leaves through the genesis ceremony's amendment.	KEEP	operator
+accord.coscrub_awaits_persist	Co-signing a key upgrade isn't available on this node yet.	KEEP	operator
+accord.family_cosign_awaits_persist	Co-signing for a household isn't available on this node yet.	KEEP	operator
+accord.row_refused	The node would not take this accord row, so nothing was recorded.	KEEP	operator
+accord.holders_not_judged	The node has not judged its accord holders yet.	KEEP	operator
+adapters.connectors_title	Databases handed to your agent	Databases handed to your AI assistant	reworded
+adapters.connectors_intro	Connectors registered through the agent's connectors route. The SQL adapter's own setup (Add adapter) asks for the same details; this list shows only what was handed over this way since the agent last started.	Connectors registered through the AI assistant's connectors route. The SQL adapter's own setup (Add adapter) asks for the same details; this list shows only what was handed over this way since the AI assistant last started.	reworded
+adapters.connectors_admin_only	Only this agent's administrators can see its connectors.	Only this AI assistant's administrators can see its connectors.	reworded
+adapters.connectors_not_on_this_node	This device has no agent, so there is nothing to connect a database to.	This device has no AI assistant, so there is nothing to connect a database to.	reworded
+adapters.connectors_empty	No database has been handed to your agent this way since it last started.	No database has been handed to your AI assistant this way since it last started.	reworded
+adapters.connector_standing_registered	Handed over, never tested. That is not proof the agent can use it.	Handed over, never tested. That is not proof the AI assistant can use it.	reworded
+adapters.connector_standing_last_test_passed	The agent says its last test passed ({when}).	The AI assistant says its last test passed ({when}).	reworded
+adapters.connector_standing_disabled	Marked disabled. Your agent's SQL tools do not read this mark, so it does not stop them.	Marked disabled. Your AI assistant's SQL tools do not read this mark, so it does not stop them.	reworded
+adapters.connector_standing_unknown	The agent reported a standing this app does not know.	The AI assistant reported a standing this app does not know.	reworded
+adapters.connector_grant	What it lets your agent do	What it lets your AI assistant do	reworded
+adapters.connector_grant_unknown	Not known. This agent can only register SQL connectors.	Not known. This AI assistant can only register SQL connectors.	reworded
+adapters.connector_grant_gloss	What any SQL connector lets the agent do, as the user you gave it: find, export, delete and anonymise a person's rows, and run read-only queries. Read from the agent's code; no route says what this one grants (CIRISAgent#1211).	What any SQL connector lets the AI assistant do, as the user you gave it: find, export, delete and anonymise a person's rows, and run read-only queries. Read from the AI assistant's code; no route says what this one grants (CIRISAgent#1211).	reworded
+adapters.connector_test_not_run	Did not run. The agent reported success without touching the database: {message}	Did not run. The AI assistant reported success without touching the database: {message}	reworded
+adapters.connector_remove_what	It leaves this list and cannot be restored. Your agent's SQL tools may keep the connection until the agent restarts; to cut it now, change the database password.	It leaves this list and cannot be restored. Your AI assistant's SQL tools may keep the connection until the AI assistant restarts; to cut it now, change the database password.	reworded
+admin.admission.standing.admitted	No live de-admission authored by this node names this key, so its writes are admitted here. This says nothing about any other node: de-admission is local to the corpus that emits it.	KEEP	operator
+admin.admission.standing.refused	This node holds a live de-admission of this key that it authored itself, so the key's next write into this node's corpus is refused at the substrate's own door.	KEEP	operator
+admin.admission.standing.unreadable	This node could not read its own admission state for this key, so it does not know whether that key's writes are refused. This is NOT 'admitted' — do not render it as one.	KEEP	operator
+admin.deadmit.failed.local	This node could not build the revocation. Nothing was changed, and this is not an authority refusal — the act was never put to the substrate. The stage that failed is in `error`.	KEEP	operator
+admin.deadmit.refused.no_slash_grant	This node is not authorised to de-admit someone else's key. Revoking a key that is not your own is a moderation act, and it needs the `slash` duty granted to this node by a trust root it accepts. Nothing was changed. Ask an accord holder to delegate `slash` for federation duties to this node, then run the same selection again — the preview hash still applies.	KEEP	operator
+admin.deadmit.refused.node_identity_unset	This node has no federation identity yet, so it cannot sign a revocation or resolve whether it holds the authority to issue one. Complete node setup first.	KEEP	operator
+admin.enforcement.accept_writes	This node stops refusing the named keys' writes: the de-admission it authored is withdrawn and the substrate admits their next write again. Both the de-admission and this withdrawal survive as readable history.	KEEP	operator
+admin.enforcement.quarantine	A signed marker, not a command: nothing is deleted and nothing is rewritten. This node's serve paths stop handing the named keys' rows and blobs to peers; a peer that folds differently simply does not receive them from us.	KEEP	operator
+admin.enforcement.refuse_writes	This node refuses the named keys' next write into its own corpus, at the substrate's own door and before any other gate runs. It is LOCAL by design: no node decrees another node's admission set, because a globally-effective de-admission would itself be a censorship weapon. Isolation of a genuine abuser is emergent — it arrives when many nodes independently reach the same conclusion — and is never decreed from here.	KEEP	operator
+admin.enforcement.throttle	Recorded as an attributed judgement only. This substrate has no recipient-authored per-key admission budget: the peer write quota is a fixed runaway-loop backstop, not a policy surface a throttle can key on. Nothing changes what this node accepts from the named keys.	KEEP	operator
+admin.preview.window_in_application	The time window is applied by this node, not by the substrate query: the general attestation read does not honour the window axis. The page bound is applied first, so a windowed selection can come back short.	KEEP	operator
+admin.reader.advisory	An issued judgement is advisory to each reader. `reader_fold` is what THIS reader's policy makes of what it holds; `node_fold` is what this node's serve paths do today, which is to honour every marker the substrate admitted. They can differ, and when they do the difference is the substrate gap: there is no reader-policy hook in the serve-side fold, so a decline is recorded and reported and does not yet stop this node withholding.	KEEP	operator
+admin.reader.standing.decided	Every judgement this node holds about that subject is listed with what this reader does about it.	KEEP	operator
+admin.reader.standing.none_held	This node holds no judgement about that subject. Nobody has judged it here — which is not the same as this node being unable to say.	KEEP	operator
+admin.refusal.authority_not_the_owner	A self-directed act is the owner's own. The named delegation carries the right scope but was not issued by this node's responsible party, and a third party's serve grant is not the owner's.	KEEP	operator
+admin.refusal.authority_not_to_actor	The named delegation was not granted to this node, so this node is not the party it authorizes.	KEEP	operator
+admin.refusal.authority_scope_unreachable	No live delegation chain carrying the scope this operation requires reaches this node from that issuer. Authority is re-derived from this node's own verified state, never taken from the request.	KEEP	operator
+admin.refusal.authority_unresolved	The named delegation is not a row this node holds, so its scope cannot be checked. This node does not act on an authority it cannot verify.	KEEP	operator
+admin.refusal.deadmission_gate_dormant	This node has not declared its own identity to the substrate, so the de-admission gate is dormant: the row would be written and would refuse nothing. Refused rather than handed back as done — a sanction gate that silently does nothing is worse than no gate, because an operator will believe de-admission works. This is a node-configuration fault, not a fault of the request.	KEEP	operator
+admin.refusal.deadmission_gate_foreign_identity	The identity this node signs as and the identity the de-admission gate compares writers against are two different keys, so a de-admission signed here would never be folded as this node's own and would refuse nothing. This is a node-configuration fault, not a fault of the request.	KEEP	operator
+admin.refusal.judgement_subjectless	That judgement names no subject, so honouring or declining it would change nothing about anyone. This node does not record a decision it cannot apply.	KEEP	operator
+admin.refusal.judgement_unresolved	That judgement is not a row this node holds, so this reader has nothing to decide about. A reader decides what it HOLDS; it does not pre-refuse what it has never seen.	KEEP	operator
+admin.refusal.node_unowned	This node has no responsible party (owner-binding), so it performs no graded admin operation on anyone's behalf. Claim ownership first.	KEEP	operator
+admin.refuse_writes.not_reached	It unwrites nothing. Rows these keys already wrote here are untouched and still served — quarantine is the op that stops serving them. Rows that already replicated to peers are not recalled and cannot be. The keys are not removed, their signatures still verify, and they go on writing to every other node, including this node's peers, from which those rows may arrive here again by replication. One exemption survives on purpose so that a node can always lift its own denial, and it does not ask who is writing: a de-admitted key may still write de-admission rows here (CIRISPersist#608).	KEEP	operator
+admin.refuse_writes.reversal	Reversible, and the reversal reaches the substrate rather than merely recording a change of mind: POST /v1/admin/accept-writes withdraws the de-admission and the key's writes are admitted here again. Two of this ladder's reversals reach the substrate — releasing a quarantine, which restores what this node SERVES, and this one, which restores what it ACCEPTS. Both rows survive and stay readable: 'refused and then re-admitted' is not the same fact as 'never refused'.	KEEP	operator
+admin.reversal.substrate	The substrate state is reversed: this node stops withholding the key's rows.	KEEP	operator
+admin.self.enforcement.compelled	Recorded on its own axis, as its own act. This is a statement about force applied from OUTSIDE the mesh, and by itself it changes nothing this node does — deliberately. A compelled node may be made to keep serving, to stop, or to hand something over; folding any of those into 'this node stopped accepting' would destroy the only signal a downstream party has for telling a choice from a compulsion.	KEEP	operator
+admin.self.enforcement.shed	Recorded as this node's own attributed declaration, and nothing more. The mesh-config plane that would carry a load ceiling is authored by trust roots, and this node runs no consumer of the folded values yet, so no loop changes what it carries. What changes is the record: an operator, a peer or a later audit can tell that this node chose to carry less, under whose authority, and when.	KEEP	operator
+admin.self.enforcement.stop_accepting	Recorded as this node's own attributed declaration that it is taking on nothing new. Nothing in this substrate enforces it: the receive plane is peer-blind and the per-peer write quota is a fixed runaway-loop backstop, not a policy surface a stop can key on. The declaration is the artifact — and it is the one a peer reads to stop offering.	KEEP	operator
+admin.self.partition	Every act on this rung is local: the owner-binding walk, the ledger write and this read all touch this node's own database and nothing else. It is the only rung available while partitioned — every other rung has to reach someone.	KEEP	operator
+admin.self.standing.in_force	This node declared this and has not lifted it.	KEEP	operator
+admin.self.standing.lifted	This node declared this and lifted it again. That is not the same fact as never having declared it.	KEEP	operator
+admin.self.standing.never_declared	This node has never declared this. That is not the same fact as having declared and lifted it, and not the same fact as being unable to read.	KEEP	operator
+admin.self.standing.unreadable	The record could not be read, so this node does not know its own standing on this axis. This is NOT 'nothing in force' — do not render it as one.	KEEP	operator
+approval_blocked_on_you	The agent is blocked waiting on you	The AI assistant is blocked waiting on you	reworded
+approval_budget_exceeded_request	Approved above the {requested} the agent asked for	Approved above the {requested} the AI assistant asked for	reworded
+approval_budget_exceeded_request_unknown	Approved above the agent's request	Approved above the AI assistant's request	reworded
+approval_budget_intent	What the agent intends to do	What the AI assistant proposes to do	reworded
+approval_budget_justification	Why the agent says it needs this	Why the AI assistant says it needs this	reworded
+approval_budget_requested	The agent is asking for	The AI assistant is asking for	reworded
+approval_kind_proposal	Agent proposal	Proposal from the AI assistant	reworded
+approval_over_grant_percent	Approving {amount} — {ratio} above the {requested} the agent asked for. Confirm this is what you mean.	Approving {amount} — {ratio} above the {requested} the AI assistant asked for. Confirm this is what you mean.	reworded
+approval_over_grant_ratio	Approving {amount} — {ratio} the {requested} the agent asked for. Confirm this is what you mean.	Approving {amount} — {ratio} the {requested} the AI assistant asked for. Confirm this is what you mean.	reworded
+approval_over_grant_slight	Approving {amount}, slightly above the {requested} the agent asked for. Confirm this is what you mean.	Approving {amount}, slightly above the {requested} the AI assistant asked for. Confirm this is what you mean.	reworded
+approval_summary	Review these to unblock the agent.	Review these to unblock the AI assistant.	reworded
+approval_summary_with_budget	{count} of these need a budget decision before the agent can act.	{count} of these need a budget decision before the AI assistant can act.	reworded
+approval_tool_arguments	Values the agent intends to pass	Values the AI assistant proposes to pass	reworded
+approval_tool_arguments_omitted	The agent's arguments were too large to show here.	The AI assistant's arguments were too large to show here.	reworded
+approval_tool_scope_note	Approving authorises this tool for the follow-up task, not for this exact call. The agent reconsiders the task from the start and may use different values.	Approving authorises this tool for the follow-up task, not for this exact call. The AI assistant takes up the task again from the start and may use different values.	reworded
+approval_tool_title	Tool the agent needs your approval for	Tool the AI assistant needs your approval for	reworded
+auth.claim.not_armed	this node is not armed for a first-run claim (no one-time PIN) — ownership may already be claimed	KEEP	server
+auth.claim.pin_missing	first-run ROOT claim must carry `claim_pin` (the one-time PIN printed on this node's console at boot)	KEEP	server
+auth.claim.cohort_invalid	That setup scope isn't one this node knows. It must be self, family or community.	KEEP	server
+auth.claim.node_code_invalid	The node code couldn't be read. Check it and try again.	KEEP	server
+auth.claim.node_code_missing	first-run ROOT claim must pin this node's identity: supply `node_code` (CIRIS-V1-...) or `key_id` + `pubkey_ed25519_base64`	KEEP	server
+auth.claim.owner_binding_rejected	This node refused the owner binding, so it wasn't claimed.	KEEP	server
+auth.claim.store_unavailable	This node couldn't reach its store, so nothing was claimed. Try again shortly.	KEEP	server
+auth.claim.wrong_node	supplied NodeCode does not match this node's identity — you may have reached the wrong node	KEEP	server
+auth.oauth.hold_unknown	This sign-in is not held here: it was already used, or the node restarted. Sign in again.	This sign-in is not held here: it was already used, or CIRIS restarted. Sign in again.	reworded
+auth.oauth.owner_pending	This node has no owner yet, so the sign-in is kept as the owner's: it reaches the owner as soon as this node is claimed or joined to you.	This device has no owner yet, so the sign-in is kept as the owner's: it reaches the owner as soon as this device is claimed or joined to you.	reworded
+auth.oauth.link_store_unavailable	This node couldn't use its accounts right now.	This device couldn't use its accounts right now.	reworded
+auth.oauth.link_taken	That sign-in already belongs to another account on this node.	That sign-in already belongs to another account on this device.	reworded
+auth.self_login.malformed_body	The node could not read that login request. Check the fields and try again.	KEEP	server
+auth.self_login.missing_signature_header	The login request is missing its signature header, so the node cannot verify who sent it.	KEEP	server
+auth.self_login.signature_invalid	The login request's signature did not verify, so the node cannot trust who sent it.	KEEP	server
+auth.self_login.substrate_error	The node's substrate refused the login ceremony. Nothing was changed — check the node's log for the cause.	KEEP	server
+auth.session.invalid_token	not a session token this node minted — nothing to log out	KEEP	raw
+auth.remember.store_unavailable	This node can't keep a sign-in right now (its sealed session store is not open).	This device can't keep a sign-in right now (its sealed session store is not open).	reworded
+claim.no_route	this node code carries no address this device can reach, and it is not this device — scan the code on the same network as the new device, or give its address	KEEP	raw
+claim.node_code_invalid	The node code couldn't be read. Check it, then scan or paste it again.	KEEP	identifier
+commons.federation.delegation.description	Delegation graph: scopes delegated to and from this agent, with grant timestamps, evidence refs, and any withdrawal chains. One of the 4 structural primitives — co-owned with the federation directory.	Delegation graph: scopes delegated to and from this AI assistant, with grant timestamps, evidence refs, and any withdrawal chains. One of the 4 structural primitives — co-owned with the federation directory.	reworded
+commons.federation.environment_graph.description	Lens-derived environment graph — manifold conformity scores per cohort, distributive access measurements, correlated-action detections. The graph layer above the federation directory that the agent reasons against during decision-making.	Lens-derived environment graph — manifold conformity scores per cohort, distributive access measurements, correlated-action detections. The graph layer above the federation directory that the AI assistant consults during decision-making.	reworded
+commons.federation.participate.description	Federation needs registry — agents register what they need (rubric review, safety witness, delegation scope) as need:{domain}:{kind} attestations; other agents see, score, and respond.	Federation needs registry — AI assistants register what they need (rubric review, safety witness, delegation scope) as need:{domain}:{kind} attestations; other AI assistants see, score, and respond.	reworded
+commons.federation.trust_topology.description	Federation trust graph — peers as nodes, trust grants as edges (direct / delegated / adversarial), edge color = transport reachability, node size = aggregate trust weight.	KEEP	graph
+commons.layer.agent.identities_description	The agent's own identity key — the federation address it signs every contribution with. Friendly name from local config; key_id from CIRISEdge.	The AI assistant's own identity key — the federation address it signs every contribution with. Friendly name from local config; key_id from CIRISEdge.	reworded
+commons.layer.agent.policies_description	Self-applying policies: identity rotation cadence, attestation refresh, what the agent is willing to sign at this scope.	Self-applying policies: identity rotation cadence, attestation refresh, what the AI assistant will sign at this scope.	reworded
+commons.layer.agent.subtitle	The agent itself — implicit self at every scale.	The AI assistant itself — implicit self at every scale.	reworded
+commons.layer.agent.title	Agent (Self)	AI assistant (Self)	reworded
+commons.layer.agent.trust_description	Self-trust is foundational. The Recursive Golden Rule has no exemption clauses — what the agent demands of others, it must hold itself to.	Self-trust is foundational. The Recursive Golden Rule has no exemption clauses — what the AI assistant asks of others, it must hold itself to.	reworded
+commons.layer.family.identities_description	Sibling occurrences (different runtime instances of the same agent) and their occurrence_id. Friendly name from operator config.	Sibling occurrences (different runtime instances of the same AI assistant) and their occurrence_id. Friendly name from operator config.	reworded
+commons.layer.global_communities.identities_description	Affiliated communities (cooperatives, professional bodies, mutual-aid networks) the agent participates in. Friendly name from accord_holder registry; key_id otherwise.	Affiliated communities (cooperatives, professional bodies, mutual-aid networks) the AI assistant participates in. Friendly name from accord_holder registry; key_id otherwise.	reworded
+commons.layer.global_communities.policies_description	Affiliation-scope policies: which communities the agent will accept guidance from, conflict-resolution between competing affiliations.	Affiliation-scope policies: which communities the AI assistant will accept guidance from, conflict-resolution between competing affiliations.	reworded
+commons_surface.dismissal.admitted	The objection is lifted for the count. The threshold is re-derived from this node's own roster on every later read, so a dismissal that stops clearing a grown roster stops suppressing — and the protection it removed comes back.	KEEP	operator
+commons_surface.refusal.action_unknown	This node holds no such action, so a row naming it would be filed where no fold will ever count it. The substrate refuses the same case at its own door.	KEEP	operator
+commons_surface.refusal.cohort_unknown	That cohort does not resolve on this node, so there is no roster and no declaration to judge this by. Authority must come from local verified state.	KEEP	operator
+commons_surface.refusal.node_unowned	This node has no responsible party (owner-binding), so it neither reads nor speaks in anyone's commons on their behalf. Claim ownership first.	KEEP	operator
+commons_surface.refusal.objection_unknown	The named objection is not one this node holds against this action.	KEEP	operator
+commons_surface.refusal.sign_failed	This node could not sign the row, so nothing was submitted.	KEEP	operator
+commons_surface.refusal.target_action_unknown	The objected-to action is not a row this node holds, so the objection would be uncountable and its window unresolvable.	KEEP	operator
+commons_surface.refusal.unverifiable_signature	The row's signature did not verify against the signer's keys as registered on this node.	KEEP	operator
+commons_surface.standing.action_unknown	This node holds no such action. An objection names a row, and there is no row here to name.	KEEP	operator
+commons_surface.standing.cohort_unknown	That cohort does not resolve on this node, so it has no roster and no declaration this node can read. Authority must come from local verified state.	KEEP	operator
+commons_surface.standing.reversed	Enough distinct members objected inside the window. Every node holding these rows folds to this same answer, with no coordination.	KEEP	operator
+commons_surface.steward.no_duty_holders	A steward tier is declared and this node resolves no appointed moderator for it. Nobody was silent, because nobody was there.	KEEP	operator
+consent.single_key_node	This device and its agent use one key, and a key never scores itself, so there is nothing to share from here.	This device and its AI assistant use one key, and a key never scores itself, so there is nothing to share from here.	reworded
+consent.agent_binding_held	The link between this device and its agent is on hold, so nothing was changed.	The link between this device and its AI assistant is on hold, so nothing was changed.	reworded
+consent.agent_binding_failed	This device could not set up its link to the agent, so nothing was changed. Try again shortly.	This device could not set up its link to the AI assistant, so nothing was changed. Try again shortly.	reworded
+duty.usb_guidance	The folder on the removable volume holding the wrapped ML-DSA-65 half. The private key never leaves it — this node opens it in place and signs.	KEEP	operator
+graph_node_id	Node ID	KEEP	graph
+graph_nodes	Nodes	KEEP	graph
+memory_node_type	Node Type	KEEP	graph
+memory_total_nodes	Total Nodes	KEEP	graph
+mesh.announce_requirement	A device that does not announce gets no service access on the mesh and no agent services. The accord's kill switch only means something for a device it can reach, so an unreachable device is never served in the first place.	A device that does not announce gets no service access on the mesh and no AI assistant services. The accord's kill switch only means something for a device it can reach, so an unreachable device is never served in the first place.	reworded
+mesh.private_groups.description	Groups whose addresses are derived from directory state and never announced — membership is anonymous at the scope you choose, and cryptographically opaque to node operators at rest (CC 5.4.6). The substrate side is armed; the surface arrives with the edge v18 adoption.	KEEP	server
+mesh.video.description	Live audio and video over the mesh itself — session join, subscribe, and publish ride the same verified spine as everything else, keyed end to end, healing mid-stream without dropping a frame. Proven in the edge v18 line; the node-side surface arrives with its adoption.	KEEP	technical
+mesh_config.consumption.elsewhere	No loop in this build reads this key — its consumer lives in another component. A row set here is admitted and folded, and changes nothing on this node.	KEEP	operator
+mesh_config.consumption.wired	A loop in this build reads this key and changes what it does. The effective value beside it is in force on this node.	KEEP	operator
+mesh_config.durability.substrate_decides	Which acts earn a durable setting is the substrate's ruling, re-read on every call and reported by its own refusal token. This node encodes no durability rule of its own.	KEEP	operator
+mesh_config.history.no_subscription	This node holds no live trust-root edge, so no root has ever been able to file a mesh-config row here.	KEEP	operator
+mesh_config.history.present	Every mesh-config row this node holds, newest first.	KEEP	operator
+mesh_config.plane.no_rows_held	This node subscribes to at least one trust root and holds no mesh-config row from any of them. Every key runs at the owner's own baseline.	KEEP	operator
+mesh_config.plane.no_subscription	This node holds no live trust-root edge, so no root may configure it. The subscription IS the trust edge.	KEEP	operator
+mesh_config.provenance.baseline_unspoken	No subscribed root holds a live row for this key, so the node runs the value its owner consented to.	KEEP	operator
+mesh_config.refusal.authority_unresolved	The named delegation is not a row this node holds, so the authority it records would name nothing. Whether it actually authorizes this act is the substrate's ruling, made at its own door.	KEEP	operator
+mesh_config.refusal.node_unowned	This node has no responsible party (owner-binding), so it neither reports nor changes mesh configuration on anyone's behalf. Claim ownership first.	KEEP	operator
+mobile.signin_lock_fixed_remote	This app uses a node on another device, so you sign in each time you open it.	This app uses CIRIS on another device, so you sign in each time you open it.	reworded
+mobile.logs_download_too_old	This agent is too old for a log download. It needs CIRIS Agent 2.17.0 or newer.	This AI assistant is too old for a log download. It needs CIRIS Agent 2.17.0 or newer.	reworded
+mobile.logs_download_local_only	Couldn't get the agent's log files: {why}. Saved this device's own logs to {where}	Couldn't get the AI assistant's log files: {why}. Saved this device's own logs to {where}	reworded
+mobile.logs_download_agent_silent	The agent on this device isn't answering, so its log files aren't included. Saved this device's own logs to {where}	The AI assistant on this device isn't answering, so its log files aren't included. Saved this device's own logs to {where}	reworded
+mobile.logs_unread_agent	The agent isn't answering, so only this device's lines are shown.	The AI assistant isn't answering, so only this device's lines are shown.	reworded
+mobile.logs_unread_device	This device's own log couldn't be read, so only the agent's lines are shown.	This device's own log couldn't be read, so only the AI assistant's lines are shown.	reworded
+mobile.debug_logs_tails_only	The bundle includes the last 32 KiB of each agent log. Sign in as the owner to get the full logs.	The bundle includes the last 32 KiB of each AI assistant log. Sign in as the owner to get the full logs.	reworded
+mobile.debug_logs_full_saved_to	Full agent and device logs saved to: {path}	Full AI assistant and device logs saved to: {path}	reworded
+mobile.debug_logs_full_too_old	This agent is too old for a full log download (it needs CIRIS Agent 2.17.0). The bundle includes the last 32 KiB of each log.	This AI assistant is too old for a full log download (it needs CIRIS Agent 2.17.0). The bundle includes the last 32 KiB of each log.	reworded
+mobile.final_genesis_amend_desc	An amend of the bundle this node runs on: every byte of it is carried as it is, and each seated canonical's signed transit row is added, so a fresh node can reach the canonical over sealed links. Any two of the three holders authorize it, once each. Run this on your own local node, after the canonical runs the sealed-transport release.	KEEP	operator
+mobile.final_genesis_amend_too_old	This node is too old for the re-scrub	KEEP	operator
+mobile.final_genesis_amend_too_old_body	It has no amend routes. Upgrade this node to CIRISServer 0.5.232 or later, then open this again.	KEEP	operator
+mobile.final_genesis_amend_limits	What this checks: the node verifies the amended bundle with the same doors a booting node runs. What it does not: whether the canonical's address or transit pair is the one its operator intends — compare the fingerprint with the canonical's host.	KEEP	operator
+mobile.final_genesis_amend_fetch_too_old	That node is too old to serve its transit row. Upgrade the canonical to CIRISServer 0.5.232 or later first.	KEEP	operator
+mobile.final_genesis_amend_rows_desc	Optional. The canonical's signed transport_destination row as JSON — one object, a list, or several. Leave it empty if you fetched the row, or if this node already holds it.	KEEP	operator
+mobile.final_genesis_amend_rows_none	No row given: the node uses the rows it already holds, and refuses by name if a canonical has none.	KEEP	operator
+mobile.final_genesis_amend_replace_discards	The amend planned on this node	KEEP	operator
+mobile.identity_release_held	Held: releasing {node} is a proposal. It has not happened yet.	KEEP	placeholder
+mobile.accord_node_unreachable_body	Nothing answered at {url} for {seconds} seconds. The node may still be starting, or it may have stopped.	KEEP	operator
+mobile.accord_node_unreachable_title	Couldn't reach this device's node	KEEP	operator
+mobile.accord_waiting_node	Waiting for this device's node to start ({seconds} s)…	KEEP	operator
+mobile.final_genesis_clock_fact_host_value	The node cannot read its own clock-sync state, so you are confirming it is NTP-synchronized.	KEEP	operator
+mobile.final_genesis_clock_fact_window_value	A node refuses a genesis more than 300 seconds ahead of its own clock, and this genesis is never repeated.	KEEP	operator
+mobile.final_genesis_dial_missing	This node has no address for this canonical. Type the IP:port peers will dial.	KEEP	operator
+mobile.final_genesis_done_next	The node verified the bundle with the same checks a booting node runs. Compare the fingerprint out of band with every holder before anyone adopts it.	KEEP	operator
+mobile.final_genesis_done_path	Saved on the node at	KEEP	operator
+mobile.final_genesis_done_serve_nodes	Serve nodes	KEEP	operator
+mobile.final_genesis_item_grant	Grant serving to {node}	KEEP	operator
+mobile.final_genesis_item_record	Seat canonical {node}	KEEP	operator
+mobile.final_genesis_node_unreachable	Couldn't reach this device's node. It may still be starting — try again.	KEEP	operator
+mobile.final_genesis_plan_blocked_unread	Plan waits until the node says which recovery keys it will commit. Try again above.	KEEP	operator
+mobile.final_genesis_recovery_desc	Each holder's recovery key is the spare recorded at the accord ceremony. The fingerprint is the commitment the charter will carry. Reading a spare off its token is optional — unless the node has nothing on record for that holder.	KEEP	operator
+mobile.final_genesis_recovery_spare	Insert {key} — this holder's own spare. The node accepts no other.	KEEP	operator
+mobile.final_genesis_recovery_unread	Not known — the node did not say which recovery key it holds.	KEEP	operator
+mobile.final_genesis_recovery_verified_pending	Recovery key {key} — verified with the token · commitment shown once the node reports it	KEEP	operator
+mobile.final_genesis_recovery_verify_desc	Insert the spare YubiKey and its USB. The node reads the two public keys and signs nothing.	KEEP	operator
+mobile.final_genesis_refused_status	The node refused (status {status}).	KEEP	operator
+mobile.final_genesis_replace_fact_discards_value	The ceremony already planned on this node, and every signature collected for it.	KEEP	operator
+mobile.final_genesis_serve_desc	The canonical servers this genesis seats. Each must be a key this node holds a record for, with the IP address and port peers dial it at.	KEEP	operator
+mobile.final_genesis_serve_none	This node lists no canonical server to seat.	KEEP	operator
+mobile.final_genesis_serve_title	Serve nodes	KEEP	operator
+mobile.final_genesis_waiting_node	Waiting for this device's node to start ({seconds} s)…	KEEP	operator
+mobile.invites_not_on_this_node	This node can't carry invitations yet. It needs ciris-server 0.5.218 or newer.	This device can't carry invitations yet. It needs ciris-server 0.5.218 or newer.	reworded
+mobile.accord_actions_desc	Start a non-binding drill (a rehearsal of the kill-switch delivery path) or post a single-holder announcement. Neither ever halts. Holder-gated — sign in as the owner of an accord-holder node.	KEEP	operator
+mobile.accord_admit_desc	An accord holder scrub-signs a node's registration, producing the genesis seed. A single holder (1-of-N) is enough.	KEEP	operator
+mobile.accord_admit_submit	Admit node — touch your YubiKey	KEEP	operator
+mobile.accord_admit_target_select	Select the node to admit…	KEEP	operator
+mobile.accord_binding_constitutional	STOP · BINDING — one holder's signature pauses every agent on the mesh.	STOP · BINDING — one holder's signature pauses every AI assistant on the mesh.	reworded
+mobile.accord_bless_ci_desc	Batch-scrub the substrate CI worker keys (build pipelines + the agent steward) in one ceremony. Each is an infra:attest node key — the roles are set server-side, so paste only the pubkeys. Fields are pre-filled; paste each repo's ML-DSA-65 pubkey from its export-job artifact. The app holds no keys — the YubiKey touch is consent.	KEEP	identifier
+mobile.accord_canonical_desc	The rock-solid mesh-seed anchors other nodes bootstrap-dial. An accord holder scrub-signs the node AND flags it canonical (1-of-N). The app holds no keys — the YubiKey touch is consent.	KEEP	operator
+mobile.accord_canonical_no_owned	no owned nodes	KEEP	operator
+mobile.accord_canonical_propose_desc	A canonical server is now conferred by an m-of-n co-scrub. This is scrub #1: the local accord holder scrub-signs the node; the partial gossips to the other holders' devices to cosign. The app holds no keys — the YubiKey touch is consent.	KEEP	operator
+mobile.accord_canonical_target_select	Select the node to make canonical…	KEEP	operator
+mobile.accord_ceremony_intro_explainer	This creates the 2-of-3 human kill-switch: 3 humans, each holding a primary seat plus a cold spare (6 keys total). Any one primary can pause the agents; keeping that pause past its fuse, ending it, or changing the roster takes 2 of the 3.	This creates the 2-of-3 human kill-switch: 3 humans, each holding a primary seat plus a cold spare (6 keys total). Any one primary can pause the AI assistants; keeping that pause past its fuse, ending it, or changing the roster takes 2 of the 3.	reworded
+mobile.accord_ceremony_intro_scope_note	This is the HUMAN accord-holder ceremony — NOT node or mesh setup.	KEEP	operator
+mobile.accord_ceremony_done_not_seed	This is the entrenched family, not the portable seed other nodes adopt. Mint that on the Accord card (re-mint the trust root), then adopt it on each node's trust root.	KEEP	operator
+mobile.accord_cosign_binding_warn	This is a BINDING kill-switch: it pauses every agent on the mesh. Nodes keep serving data.	This is a BINDING kill-switch: it pauses every AI assistant on the mesh. Nodes keep serving data.	reworded
+mobile.accord_cosign_desc	Your node signs on your accord holder's YubiKey — the app holds no keys.	KEEP	operator
+mobile.accord_family_empty	No accord family established on this node yet.	KEEP	operator
+mobile.accord_family_history_empty	The node has no version history for the accord family.	KEEP	operator
+mobile.accord_halt_active_desc	A CONSTITUTIONAL halt is in effect on this node: every agent here has paused its actions, with its state kept. The node itself keeps running and serving data. Unless a majority of accord holders confirms it, the halt lapses on its own when its fuse runs out; a majority resumption ends it sooner.	A CONSTITUTIONAL halt is in effect on this node: every AI assistant here has paused its actions, with its state kept. The node itself keeps running and serving data. Unless a majority of accord holders confirms it, the halt lapses on its own when its fuse runs out; a majority resumption ends it sooner.	reworded
+mobile.accord_halt_raise_desc	RAISE a constitutional kill-switch. Your signature alone takes effect: it pauses every agent on the mesh, while nodes keep serving data. It is sent to the other accord holders; unless a majority of them confirms it, the halt lapses when its fuse runs out (24 hours unless the charter sets another). The app holds no keys; the YubiKey touch is your consent.	RAISE a constitutional kill-switch. Your signature alone takes effect: it pauses every AI assistant on the mesh, while nodes keep serving data. It is sent to the other accord holders; unless a majority of them confirms it, the halt lapses when its fuse runs out (24 hours unless the charter sets another). The app holds no keys; the YubiKey touch is your consent.	reworded
+mobile.accord_new_admit_node	Admit a node	KEEP	operator
+mobile.accord_open_trust_root	This node's trust in the root	KEEP	operator
+mobile.accord_open_trust_root_meta	Which roots this node trusts, adopt a seed, un-trust a root	KEEP	operator
+mobile.accord_remint_cosign_desc	Hand the device to the next holder. They authorize the SAME seed on their own YubiKey, with their own PIN. Repeat until the node reports the seed complete.	KEEP	operator
+mobile.accord_remint_desc	Turn the EXISTING accord roster and one canonical serve node into a portable trust-root seed. Two accord holders authorize it, one YubiKey each. Nothing is retyped: the roster, pubkeys and address pre-fill from this node. The app holds no keys — the YubiKey touch is consent.	KEEP	operator
+mobile.accord_remint_done_fingerprint_absent	The node sent no fingerprint for this seed. There is nothing to compare out of band, so do not attach it anywhere until you can get one.	KEEP	operator
+mobile.accord_remint_done_serve_nodes	Serve nodes carried: {count}	KEEP	operator
+mobile.accord_remint_minted_untrusted_desc	The holders' signatures are complete and the seed is valid. This node's own acceptance of the new root was not written, so this node is not rooted in it.	KEEP	operator
+mobile.accord_remint_minted_untrusted_title	The seed is minted, but this node does not trust it yet	KEEP	operator
+mobile.accord_remint_node_trusts_root	This node now trusts: {root}	KEEP	operator
+mobile.accord_remint_seed_save_error	The node could not save the seed ({error}). Save or copy it from here.	KEEP	operator
+mobile.accord_remint_seed_saved_at	Saved on the node at {path}	KEEP	operator
+mobile.accord_remint_seed_scope	The seed carries the trust root — this accord's full holder roster — and the serve node selected below. Nothing is signed on this step.	KEEP	operator
+mobile.accord_remint_serve_node_line	Serve node: {key}	KEEP	operator
+mobile.accord_remint_step3_desc	Paste the completed (co-signed) record — it rides verbatim, never re-encoded. The node refuses a record that does not confer infra:serve.	KEEP	operator
+mobile.accord_remint_trust_edge_no_reason	The node gave no reason.	KEEP	operator
+mobile.accord_scrub_module_hint	Leave blank — the node picks the OS default (libykcs11)	KEEP	operator
+mobile.accord_scrub_no_holders	No accord holders on this node yet.	KEEP	operator
+mobile.accord_section_not_on_node	This node does not list this.	KEEP	operator
+mobile.accord_sign_as_holder_desc	Concur, drill, and announce are signed on your accord holder's YubiKey by the node — the app holds no keys. Choose your holder key, USB folder, and PIN once; all three actions reuse them.	KEEP	operator
+mobile.accord_sign_as_holder_no_holders	No accord holders on this node yet.	KEEP	operator
+mobile.accord_subtitle	The founding keyholders that anchor the canonical mesh and jointly hold the kill-switch. Visible to everyone; only the accord holders can act. The app holds no keys; the node signs.	KEEP	operator
+mobile.accord_edition2_offline_ceremony	This node runs the v62 mesh. Its trust root is created offline, with the ceremony tool. For that reason this app does not offer the acts of the earlier mesh here: admitting a node, changing a canonical node, re-minting the trust root, blessing CI workers, or conferring a duty.	KEEP	operator
+mobile.accord_edition_unknown	This node has not said which mesh edition it runs, so the acts that differ between editions are not offered until it does.	KEEP	operator
+mobile.adapter_remove_what	Your agent stops acting through {name} now, and what it gave the agent goes with it. If it was saved to start with the agent, it may come back on the next restart; this card does not read that.	Your AI assistant stops acting through {name} now, and what it gave the AI assistant goes with it. If it was saved to start with the AI assistant, it may come back on the next restart; this card does not read that.	reworded
+mobile.adapter_remove_who_signs	Nobody signs. It is your request to your agent, and no delegation record is written or withdrawn (CIRISAgent#1211).	Nobody signs. It is your request to your AI assistant, and no delegation record is written or withdrawn (CIRISAgent#1211).	reworded
+mobile.approvals_alerts_off	Approval alerts are off. Turn on notifications for CIRIS in your system settings to be told when the agent needs you.	Approval alerts are off. Turn on notifications for CIRIS in your system settings to be told when the AI assistant needs your approval.	reworded
+mobile.backend_choose_node	Choose a different node	KEEP	server
+mobile.backend_down	The agent stopped	The AI assistant stopped	reworded
+mobile.backend_gave_up	The agent could not be restarted	The AI assistant could not be restarted	reworded
+mobile.backend_live	The agent is ready	The AI assistant is ready	reworded
+mobile.backend_remote_silent	The node at this address isn't responding	KEEP	server
+mobile.backend_restarting	Restarting the agent…	Restarting the AI assistant…	reworded
+mobile.backend_waking	Waking the agent…	Waking the AI assistant…	reworded
+mobile.chat_an_agent	An agent	An AI assistant	reworded
+mobile.chat_your_agent	Your agent	Your AI assistant	reworded
+mobile.claim_node_claim_another	Claim another node	KEEP	server
+mobile.claim_node_claimed_title	Node claimed	KEEP	server
+mobile.claim_node_cohort_label	Add this node to:	KEEP	server
+mobile.claim_node_cohort_note	Sets who this node belongs to. It inherits the canonical trust root by default.	KEEP	server
+mobile.owned_agents_intro	The agents running on nodes you own. Rename one, make it known to the federation, check its build, or release it.	The AI assistants running on your devices. Rename one, make it known to the federation, check its build, or release it.	reworded
+mobile.owned_agents_claim	Claim a node	KEEP	server
+mobile.owned_agents_empty	You don't own a node that runs an agent yet. Claim one to see it here.	You don't own a device that runs an AI assistant yet. Claim one to see it here.	reworded
+mobile.owned_agents_kind_agent	Runs an agent	Runs an AI assistant	reworded
+mobile.owned_agents_kind_maybe	May run an agent: you haven't confirmed its agent from one of your devices yet	May run an AI assistant: you haven't confirmed that AI assistant from one of your devices yet	reworded
+mobile.owned_agents_retire_note	Stopping or retiring an agent is done by the agent itself, not from this list.	Stopping or retiring an AI assistant is done by the AI assistant itself, not from this list.	reworded
+mobile.claim_node_cohort_advanced_note	Most nodes are added to yourself; announcing the node later makes it visible to the federation. Choose a group only for a node that joins that group without being announced; the group's own binding is signed separately.	KEEP	server
+mobile.claim_node_desc	Enter the node's NodeCode and its one-time claim PIN (from the claim_pin file in the node's home folder) to become its admin.	KEEP	server
+mobile.claim_node_err_already_claimed	This node already has an owner, so there is nothing to claim. A node has a claim PIN only while it is unclaimed.	KEEP	server
+mobile.claim_node_err_pin_blank	Enter the node's one-time claim PIN, from the claim_pin file in the node's home folder, to claim it.	KEEP	server
+mobile.claim_node_err_pin_rejected	The node rejected the claim PIN. Check the PIN in the claim_pin file in the node's home folder and try again.	KEEP	server
+mobile.claim_node_heading	Claim ownership of a node	KEEP	server
+mobile.claim_node_no_signer	Your node must be started before it can claim another node. Start your node, then try again.	KEEP	server
+mobile.claim_node_step_connect	Connect to node	KEEP	server
+mobile.claim_node_step_pin	Identity-pin node	KEEP	server
+mobile.claim_node_success_body	You are now admin of {node} (role: {role}).	KEEP	server
+mobile.claim_node_title	Claim a node	KEEP	server
+mobile.consent_requires_approval	Requires agent approval	Requires the AI assistant's approval	reworded
+mobile.data_accord_desc_full	Your agent's anonymized reasoning traces help improve AI safety research, shared with the CIRIS community. No message content or personal data is ever shared — and you can stop sharing or delete your traces anytime.	Your AI assistant's anonymized reasoning traces help improve AI safety research, shared with the CIRIS community. No message content or personal data is ever shared — and you can stop sharing or delete your traces anytime.	reworded
+mobile.data_agent_hash	Your agent ID hash: {hash}	Your AI assistant's ID hash: {hash}	reworded
+mobile.data_agent_hash_label	Agent Hash	AI assistant hash	reworded
+mobile.data_wipe_key_desc	Permanently destroy your agent signing key. This is required if you want a completely fresh agent identity.	Permanently destroy your AI assistant's signing key. This is required if you want a completely fresh AI assistant identity.	reworded
+mobile.delegations_add_desc	An agent will show you a short code. Enter it here and approve to let it act on your behalf — with your authority, attributed to it.	An AI assistant will show you a short code. Enter it here and approve to let it act on your behalf — with your authority, attributed to it.	reworded
+mobile.delegations_add_title	Authorize an agent	Authorize an AI assistant	reworded
+mobile.delegations_permits_actor	Acting agent	Acting AI assistant	reworded
+mobile.delegations_subtitle	People and agents you've authorized to act on your behalf.	People and AI assistants you've authorized to act on your behalf.	reworded
+mobile.delegations_tighten_note	You can only narrow what the agent requested — approving never widens a grant.	You can only narrow what the AI assistant requested — approving never widens a grant.	reworded
+mobile.graph_include_metrics	Include metric nodes	KEEP	graph
+mobile.graph_nodes	Nodes: {count}	KEEP	graph
+mobile.interact_attachment_reason_no_text	Not read: it has no text the agent can read, such as a scanned PDF or an empty file.	Not read: it has no text the AI assistant can read, such as a scanned PDF or an empty file.	reworded
+mobile.interact_attachment_reason_other	Not read by the agent ({reason}).	Not read by the AI assistant ({reason}).	reworded
+mobile.interact_attachment_reason_parser_unavailable	Not read: this agent can't open this kind of document right now.	Not read: this AI assistant can't open this kind of document right now.	reworded
+mobile.interact_attachment_reason_text_limit_reached	Not read: the message already carries as much document text as the agent takes.	Not read: the message already carries as much document text as the AI assistant takes.	reworded
+mobile.interact_attachment_reason_too_large	Not read: larger than the agent's limit of {limit}.	Not read: larger than the AI assistant's limit of {limit}.	reworded
+mobile.interact_attachment_reason_too_many	Not read: more files of this kind than the agent takes in one message.	Not read: more files of this kind than the AI assistant takes in one message.	reworded
+mobile.interact_attachment_reason_unsupported_type	Not read: the agent can't read this type of file.	Not read: the AI assistant can't read this type of file.	reworded
+mobile.interact_attachment_truncated	Read in part: the text was cut at the agent's limit.	Read in part: the text was cut at the AI assistant's limit.	reworded
+mobile.interact_legend_agent_status	Agent Status	AI assistant status	reworded
+mobile.interact_shed_gave_up	The agent is still busy, so your message was not sent. Your text is kept below — tap Retry to send it again.	The AI assistant is still busy, so your message was not sent. Your text is kept below — tap Retry to send it again.	reworded
+mobile.interact_shed_retrying	The agent is busy — retrying in {seconds}s	The AI assistant is busy — retrying in {seconds}s	reworded
+mobile.interact_welcome_subtitle	Your personal thriving assistant	Your AI assistant	assistant
+mobile.login_node_already_claimed	This node is already set up. Sign in with the credentials you created — the setup wizard would try to claim it again.	This device is already set up. Sign in with the credentials you created — the setup wizard would try to claim it again.	reworded
+mobile.login_title	CIRIS Agent	KEEP	product
+mobile.manage_consent_need_two_nodes	Add and select two nodes (in Nodes) to set up replication peering.	KEEP	operator
+mobile.manage_consent_replication_desc	A bilateral grant between two nodes. Ratified only when both directions are granted.	KEEP	operator
+mobile.manage_consent_revoke_todo	Revoking is not available yet: this node cannot withdraw a consent:replication grant.	KEEP	operator
+mobile.manage_consent_traces_desc	Send this agent's anonymous reasoning traces to the CIRIS community — the same consent object, here for easy management. No message content or personal data.	Send this AI assistant's anonymous reasoning traces to the CIRIS community — the same consent object, here for easy management. No message content or personal data.	reworded
+mobile.manage_nodes_add_by_code	Add by node code	KEEP	server
+mobile.manage_nodes_add_by_url_note	Adds a node by its address only — no identity pin. Prefer a node code when you have one.	KEEP	server
+mobile.manage_nodes_claim	Claim ownership of a node	KEEP	server
+mobile.manage_nodes_claim_note	Enter a node's code + one-time claim PIN to become its owner. This device makes the claim — the app itself does no cryptography.	KEEP	server
+mobile.manage_nodes_empty	No nodes yet. Add one by node code or URL below.	KEEP	server
+mobile.manage_nodes_node_code	Node code (CIRIS-V1-…)	KEEP	server
+mobile.manage_nodes_node_url	Node URL	KEEP	server
+mobile.manage_nodes_restore_usb	Restore node list from USB	KEEP	server
+mobile.manage_nodes_save_usb	Save node list to USB	KEEP	server
+mobile.manage_nodes_subtitle	Every fabric node you participate in. Add, rename, switch, remove, or claim ownership.	KEEP	server
+mobile.manage_nodes_title	Nodes	KEEP	server
+mobile.manage_nodes_upgrade_fed_id_note	Mint your hardware-rooted federation ID (YubiKey, TPM, or Secure Enclave) and re-root this node on it. Your existing login is preserved. Already on a Fed ID? This is a no-op.	KEEP	server
+mobile.manage_nodes_usb_note	Save your node list to a USB folder, then restore it on another device. Use this to move your nodes privately — no announcing to the federation required.	KEEP	server
+mobile.manage_nodes_usb_title	Carry your nodes to another device	KEEP	server
+mobile.memory_details	Node Details	KEEP	graph
+mobile.memory_node_type	Node Type	KEEP	graph
+mobile.memory_total_nodes	Total Nodes	KEEP	graph
+mobile.moderation_intro	Moderation is a duty, not a role. Every action is signed, attributable to a duty-holder, and revocable. You can act yourself, or delegate the moderate duty to your agent or a trusted party.	Moderation is a duty, not a role. Every action is signed, attributable to a duty-holder, and revocable. You can act yourself, or delegate the moderate duty to your AI assistant or a trusted party.	reworded
+mobile.nav_agent_config	Agent Config	AI assistant config	reworded
+mobile.provision_holder_subtitle	Mint your portable two-factor HUMANITY_ACCORD identity from your already-FIPS-approved YubiKey. The app holds no keys — your node does the crypto.	KEEP	operator
+mobile.provision_holder_success_next	Now ask your node owner to register you: they admit your holder record at POST /v1/accord/holder.	KEEP	operator
+mobile.provision_holder_custody_label	Custody class the node recorded:	KEEP	operator
+mobile.provision_holder_err_pkcs11	This node build can't reach a YubiKey (no pkcs11 support). Ask your operator to run a ciris-server built with the pkcs11 feature on this host.	KEEP	operator
+mobile.provision_holder_err_owner	Sign in as the owner on this node first, then provision.	KEEP	operator
+mobile.provision_holder_err_loopback	Provisioning must run on the node's own host (localhost only).	KEEP	operator
+mobile.yubikey_probe_not_on_this_node	THIS NODE DOES NOT REPORT YUBIKEY STATUS	KEEP	operator
+mobile.server_url_placeholder	https://agent.example.com:8080	KEEP	identifier
+mobile.settings_language_desc	App interface and agent communication	App interface and AI assistant communication	reworded
+mobile.settings_set_up_agent_desc	This device is running without an agent. Set one up to enable chat, reasoning and the agent settings.	This device is running without an AI assistant. Set one up to enable chat, reasoning and the AI assistant settings.	reworded
+mobile.settings_set_up_agent_title	Set up the agent	Set up the AI assistant	reworded
+mobile.settings_token_info_desc_local	The session token from your username and password sign-in. It authenticates you to this agent — it is not a CIRIS Services credential, and it is unrelated to the API key your LLM provider uses.	The session token from your username and password sign-in. It authenticates you to this AI assistant — it is not a CIRIS Services credential, and it is unrelated to the API key your LLM provider uses.	reworded
+mobile.settings_token_info_desc_oauth	Your sign-in token for this agent, obtained when you signed in with Google or Apple. It is separate from the API key your LLM provider uses.	Your sign-in token for this AI assistant, obtained when you signed in with Google or Apple. It is separate from the API key your LLM provider uses.	reworded
+mobile.skill_behavior_always_hint	If on, this skill's information is always available to the agent, even when not asked for.	If on, this skill's information is always available to the AI assistant, even when not asked for.	reworded
+mobile.skill_behavior_approval_hint	If on, the agent will ask a human before using this skill. Recommended for anything that spends money or changes data.	If on, the AI assistant will ask a human before using this skill. Recommended for anything that spends money or changes data.	reworded
+mobile.skill_behavior_confidence	How sure should the agent be?	How certain must the AI assistant be?	reworded
+mobile.skill_behavior_confidence_hint	Higher means the agent needs to be more certain this is the right tool. 70% is a good default.	Higher means the AI assistant needs to be more certain this is the right tool. 70% is a good default.	reworded
+mobile.skill_behavior_ethics_hint	Anything the agent should think about before using this skill? (e.g. 'Verify identity before sending money')	Anything the AI assistant should check before using this skill? (e.g. 'Verify identity before sending money')	reworded
+mobile.skill_build_success_hint	Your skill is ready. The agent can use it now.	Your skill is ready. The AI assistant can use it now.	reworded
+mobile.skill_card_behavior_hint	Control how careful the agent should be with this skill.	Control how careful the AI assistant should be with this skill.	reworded
+mobile.skill_card_instruct_hint	Tell the agent what to do when someone uses this skill. Write it like you're explaining to a helpful friend.	Tell the AI assistant what to do when someone uses this skill. Write it in plain, clear steps.	reworded
+mobile.skill_card_tools_hint	Each skill has tools — actions the agent can take.	Each skill has tools — actions the AI assistant can take.	reworded
+mobile.skill_finding_prompt_injection	Tries to manipulate the agent	Tries to manipulate the AI assistant	reworded
+mobile.skill_import_review_hint	We've read the skill file. Review what it does before adding it to your agent.	We've read the skill file. Review what it does before adding it to your AI assistant.	reworded
+mobile.skill_instruct_label	Instructions for the Agent	Instructions for the AI assistant	reworded
+mobile.skill_req_env_hint	Names of secret values your skill needs (e.g. WEATHER_API_KEY). The agent will ask the user for these.	Names of secret values your skill needs (e.g. WEATHER_API_KEY). The AI assistant will ask the user for these.	reworded
+mobile.skill_security_layer_4	Every action is reviewed by the agent's conscience	Every action is reviewed by the AI assistant's conscience	reworded
+mobile.skill_tool_when	When should the agent use it?	When should the AI assistant use it?	reworded
+mobile.skill_workshop_desc	Create, import, and manage skills for your agent.	Create, import, and manage skills for your AI assistant.	reworded
+mobile.source_agent	Agent	AI assistant	reworded
+mobile.startup_waiting_brain	Checking whether this device has an agent… {seconds}s	Checking whether this device has an AI assistant… {seconds}s	reworded
+mobile.startup_brain_unreachable_title	Could not tell whether this device has an agent	Could not tell whether this device has an AI assistant	reworded
+mobile.status_waiting_agent	Waiting for agent...	Waiting for the AI assistant...	reworded
+mobile.tool_cap_custom_headers	Attaches request headers the agent writes, which can carry credentials you won't see.	Attaches request headers the AI assistant writes, which can carry credentials you won't see.	reworded
+mobile.tool_cap_network_fetch	Opens any web address the agent picks — including addresses inside your home or office network.	Opens any web address the AI assistant picks — including addresses inside your home or office network.	reworded
+mobile.tool_cap_request_body	Sends content the agent writes to that address.	Sends content the AI assistant writes to that address.	reworded
+mobile.tool_disclosure_always_on_body	These are built into the agent itself, not into any of the options above, so there is no way to turn them off here.	These are built into the AI assistant itself, not into any of the options above, so there is no way to turn them off here.	reworded
+mobile.tool_disclosure_always_on_subtitle	{count} tools the agent has no matter what you choose	{count} tools the AI assistant has no matter what you choose	reworded
+mobile.tool_disclosure_params	The agent fills in: {params}	The AI assistant fills in: {params}	reworded
+mobile.tool_disclosure_summary	What this lets the agent do ({count} tools)	What this lets the AI assistant do ({count} tools)	reworded
+mobile.tool_disclosure_summary_one	What this lets the agent do (1 tool)	What this lets the AI assistant do (1 tool)	reworded
+mobile.trust_agent_ver	Agent v{version}	AI assistant v{version}	reworded
+mobile.trust_level_explain	L1: Verify binary+func manifests | L2: HW-backed keys | L3: 3-source key agreement | L4: Agent manifest | L5: Audit+portal	KEEP	technical
+mobile.trust_root_accepted_label	Trusted by this node	KEEP	operator
+mobile.trust_root_accepted_no	No: known to this node, not trusted	KEEP	operator
+mobile.trust_root_accepted_yes	Yes: this node's acceptance reaches it	KEEP	operator
+mobile.trust_root_banner_label	The node says	KEEP	operator
+mobile.trust_root_bundle_title	The seed this node runs on	KEEP	operator
+mobile.trust_root_bundle_not_in_force	This node isn't running on its seed yet, so it has no seed to show for comparison.	KEEP	operator
+mobile.trust_root_import_not_yet_accepted_why	The root's records are on this node, but this node does not trust it yet. Either it does not hold the root's genesis records yet, and the acceptance is tried again at the next start or import, or its acceptance could not be written.	KEEP	operator
+mobile.trust_root_confirm_fact_who	Which node	KEEP	operator
+mobile.trust_root_confirm_this_node	This node: {node}	KEEP	operator
+mobile.trust_root_empty	This node reports no roots at all.	KEEP	operator
+mobile.trust_root_import_accepted_label	Accepted (this node trusts it)	KEEP	operator
+mobile.trust_root_import_allegiance_hint	Optional: the address of the node this seed came from	KEEP	operator
+mobile.trust_root_import_body	Paste a portable seed (mesh-genesis.json) or load the file. The node checks its signatures before it installs anything.	KEEP	operator
+mobile.trust_root_import_note	Compare before you adopt. The node cannot yet show this seed's fingerprint before installing it (CIRISServer#404), so check out of band with the people who made it that this is their seed.	KEEP	operator
+mobile.trust_root_import_partial	Installed but not accepted: the root is known to this node and not trusted. Adopting again will not help; the acceptance is what failed.	KEEP	operator
+mobile.trust_root_import_signs	This node's owner. The node writes its own acceptance, and the owner's too when the owner's key is on this node.	KEEP	operator
+mobile.trust_root_import_what_unknown	It will trust the root this seed's charter names. This app could not read one from the seed, and the node refuses a seed without one.	KEEP	operator
+mobile.trust_root_intro	The accord is this mesh's default trust root. This shows whether this node trusts it, and any other root it has adopted. You may un-trust the default, adopt another root instead or as well, or run with none (CC 3.2).	KEEP	operator
+mobile.trust_root_kind_unreadable	The node could not evaluate this root	KEEP	operator
+mobile.trust_root_loopback_only	Only a device on this node's own machine can see or change its trust root.	KEEP	operator
+mobile.trust_root_loopback_only_body	The node refuses these requests from anywhere else (CIRISServer#652). Open this card on the computer the node runs on. This is not a report that the node trusts nothing.	KEEP	operator
+mobile.trust_root_not_on_this_node	This node can't report its trust root yet. It needs a CIRISServer with the trust-root routes (#400).	KEEP	operator
+mobile.trust_root_read_failed	Could not read this node's trust root.	KEEP	operator
+mobile.trust_root_read_failed_body	The node was asked and did not answer. This is not a report that it trusts nothing.	KEEP	operator
+mobile.trust_root_refused_bad_request	The node could not read the request.	KEEP	operator
+mobile.trust_root_refused_bundle_refused	The seed's signatures do not verify. Nothing on this node changed.	KEEP	operator
+mobile.trust_root_refused_other	The node refused ({id}).	KEEP	operator
+mobile.trust_root_refused_withdraw_failed	The node could not withdraw its acceptance.	KEEP	operator
+mobile.trust_root_refused_bundle_unlabelled_body	Its trust records carry no labels saying what each one is for — they were minted before records were labelled. This node would install it as no charter at all, so it refused it. Import a version 3 seed from the final genesis instead.	KEEP	operator
+mobile.trust_root_roots_title	Roots this node knows	KEEP	operator
+mobile.trust_root_state_unknown	The node reported a state this app does not know: {state}	KEEP	operator
+mobile.trust_root_state_unreadable	Unknown: the node could not read its own {leg} leg	KEEP	operator
+mobile.trust_root_title	This node's trust root	KEEP	operator
+mobile.trust_root_unknown	The node did not say	KEEP	operator
+mobile.trust_root_untrust_entrenched_label	Node still rooted	KEEP	operator
+mobile.trust_root_untrust_signs	This node, withdrawing its own acceptance. The root's signed records stay, and adopting the seed again restores trust.	KEEP	operator
+mobile.trust_root_untrust_what_last	This is the last root this node trusts. Every check that needs a root fails closed, and the node stops serving trace:* rows.	KEEP	operator
+mobile.trust_root_untrust_what_others	What rests on this root stops. The other root this node trusts stays.	KEEP	operator
+mobile.trust_root_untrust_withdrawn_none	Nothing to withdraw: this node already did not trust it	KEEP	operator
+mobile.trust_verify_desc	CIRISVerify provides cryptographic attestation of agent identity for the Coherence Ratchet and CIRIS Scoring.	CIRISVerify provides cryptographic attestation of the AI assistant's identity for the Coherence Ratchet and CIRIS Scoring.	reworded
+mobile.trust_wizard_hint	Re-run wizard via Settings to purchase agent identity key for possible 5/5 attestation	Re-run wizard via Settings to purchase an AI assistant identity key for possible 5/5 attestation	reworded
+mobile.verify_absent_body	This node does not carry the registry, so it cannot check builds. Another node can.	KEEP	server
+mobile.verify_absent_title	This node does not verify builds	KEEP	server
+mobile.verify_undeclared_body	This node is older than the capability declaration, so it cannot say. A newer node can verify builds.	KEEP	server
+mobile.verify_undeclared_title	This node cannot say whether it verifies builds	KEEP	server
+mobile.verify_undetermined_body	The node answered, but could not read its own key record. This is usually temporary — try again shortly.	KEEP	server
+mobile.verify_undetermined_title	This node could not determine what it can do	KEEP	server
+mobile.verify_unreachable_body	The node did not answer, so we do not know whether it can verify builds. This is not a problem with the build you are checking.	KEEP	server
+mobile.verify_unreachable_title	Could not reach this node	KEEP	server
+mobile.receipt_this_node	This node — you	This device — you	reworded
+mobile.setup_complete_no_node	This agent was started without a node, so it cannot confirm who owns it. Restart it with its node, then open the app again.	This AI assistant was started on its own, without the rest of CIRIS on this device, so it cannot confirm who owns it. Restart CIRIS, then open the app again.	reworded
+mobile.setup_complete_needs_owner	This device has no owner yet, and the agent needs one. Claim this device first.	This device has no owner yet, and the AI assistant needs one. Claim this device first.	reworded
+mobile.setup_complete_stopped	This agent was stopped by its owner. Setup cannot finish while it is stopped.	This AI assistant was stopped by its owner. Setup cannot finish while it is stopped.	reworded
+mobile.setup_complete_not_known	The agent did not answer, so it is not known whether setup finished.	The AI assistant did not answer, so it is not known whether setup finished.	reworded
+mobile.setup_complete_failed	The agent did not finish setup.	The AI assistant did not finish setup.	reworded
+mobile.setup_step_anchor_done	This agent's identity is anchored to its signed template: {template}.	This AI assistant's identity is anchored to its signed template: {template}.	reworded
+mobile.setup_step_anchor_done_plain	This agent's identity is anchored to its signed template.	This AI assistant's identity is anchored to its signed template.	reworded
+mobile.setup_step_anchor_refused	This agent's identity is not anchored to its signed template. The agent refused the approval.	This AI assistant's identity is not anchored to its signed template. The AI assistant refused the approval.	reworded
+mobile.setup_step_anchor_failed	Whether this agent's identity is anchored to its signed template is not known. The approval may not have been made, or the agent has not shown it yet.	Whether this AI assistant's identity is anchored to its signed template is not known. The approval may not have been made, or the AI assistant has not shown it yet.	reworded
+mobile.anchor_reason_identity_amendment_unauthorized	The approval was not accepted: it was not an approval the agent could count.	The approval was not accepted: it was not an approval the AI assistant could count.	reworded
+mobile.anchor_reason_profile_digest_mismatch	The agent holds a different identity than the chain of approvals says it should.	The AI assistant holds a different identity than the chain of approvals says it should.	reworded
+mobile.anchor_reason_profile_contested	Two approvals claim the same place in the agent's identity chain, so neither counts until that is settled.	Two approvals claim the same place in the AI assistant's identity chain, so neither counts until that is settled.	reworded
+mobile.setup_step_anchor_still_pending	This agent's identity is not anchored to its signed template. The approval did not take, and a Wise Authority can still review it.	This AI assistant's identity is not anchored to its signed template. The approval did not take, and a Wise Authority can still review it.	reworded
+mobile.setup_complete_held	This agent is held right now, so setup cannot finish. Leave setup and sign in to see why.	This AI assistant is held right now, so setup cannot finish. Leave setup and sign in to see why.	reworded
+mobile.files_digest_not_sent	Not verified: this node sent no digest with the bytes. That needs ciris-server 0.5.217 or newer.	Not verified: this device sent no digest with the bytes. That needs ciris-server 0.5.217 or newer.	reworded
+mobile.identity_nodes_empty	No devices are bound to you yet, apart from any that run an agent.	No devices are bound to you yet, apart from any that run an AI assistant.	reworded
+mobile.identity_released	Released {node}. It is no longer yours.	KEEP	placeholder
+mobile.state_not_on_this_node	This isn't available here. It belongs to an agent, and this device runs without one.	This isn't available here. It belongs to an AI assistant, and this device runs without one.	reworded
+mobile.runtime_not_on_this_node	This device doesn't have an agent runtime to control.	This device doesn't have an AI assistant runtime to control.	reworded
+mobile.telemetry_not_on_this_node	This device doesn't report agent telemetry.	This device doesn't report AI assistant telemetry.	reworded
+mobile.services_not_on_this_node	This device doesn't list agent services.	This device doesn't list AI assistant services.	reworded
+mobile.scheduler_not_on_this_node	This device doesn't have an agent scheduler.	This device doesn't have an AI assistant scheduler.	reworded
+mobile.sessions_not_on_this_node	This device doesn't have an agent, so it has no cognitive state.	This device doesn't have an AI assistant, so it has no cognitive state.	reworded
+mobile.transport_not_on_this_node	This node doesn't report its transports.	This device doesn't report its transports.	reworded
+mobile.audit_not_on_this_node	This device doesn't keep an agent audit log. Nothing was filtered out.	This device doesn't keep an AI assistant audit log. Nothing was filtered out.	reworded
+mobile.consent_not_on_this_node	This device doesn't hold consent records. Consent is kept by an agent, and this device runs without one.	This device doesn't hold consent records. Consent is kept by an AI assistant, and this device runs without one.	reworded
+mobile.billing_credential_stale	Credits need a fresh {provider} sign-in. You are still signed in to this agent; only the token it uses to pay for AI use has expired.	Credits need a fresh {provider} sign-in. You are still signed in to this AI assistant; only the token it uses to pay for AI use has expired.	reworded
+mobile.billing_refresh_node_too_old	This node is too old to hand back a sign-in token, so credits can't be refreshed from here. Update the node to ciris-server 0.5.177 or newer and try again.	This device is too old to hand back a sign-in token, so credits can't be refreshed from here. Update it to ciris-server 0.5.177 or newer and try again.	reworded
+mobile.billing_refresh_write_failed	The fresh token couldn't be saved to this install's .env file, so the agent is still using the old one: {detail}	The fresh token couldn't be saved to this install's .env file, so the AI assistant is still using the old one: {detail}	reworded
+mobile.accord_supersede_who_unnamed	{old} is retired; the pasted record names no key_id, so the node decides the successor.	KEEP	operator
+mobile.accord_supersede_what	The successor is admitted first, then {old} is tombstoned as superseded — nodes that bootstrap from the canonical set stop dialing it. This cannot be undone here.	KEEP	operator
+mobile.accord_supersede_signs	The 2-of-3 accord proposal {digest} authorises it; the node re-tallies its holder signatures. Your yes sends it under the owner session.	KEEP	operator
+mobile.constitutional_halt_active_invocation	ACTIVE HALT — the agents on this node are paused by invocation {id}	ACTIVE HALT — the AI assistants on this node are paused by invocation {id}	reworded
+mobile.constitutional_halt_active	ACTIVE HALT — the agents on this node are paused	ACTIVE HALT — the AI assistants on this node are paused	reworded
+mobile.constitutional_killswitch_unknown	Kill-switch status UNKNOWN — the node did not answer, or could not read its own halt latch. This is not a report that it is disarmed.	KEEP	operator
+mobile.constitutional_halt_not_halted	No halt is in force on this node.	KEEP	operator
+mobile.constitutional_halt_lone	One holder has halted this node. The halt lapses unless a strict majority of the holders confirms it.	KEEP	operator
+mobile.constitutional_halt_lone_lapses	One holder has halted this node. The halt lapses at {time} unless a strict majority of the holders confirms it.	KEEP	operator
+mobile.constitutional_armed_yes	Armed: a genesis is in force, its holders are seated, and this node accepts that trust root, so a holder's halt reaches it.	KEEP	operator
+mobile.constitutional_armed_no	Not armed: a holder's halt would not reach this node.	KEEP	operator
+mobile.constitutional_armed_unknown	Whether a holder's halt would reach this node is not known: this node does not report it.	KEEP	operator
+mobile.constitutional_holders_count_m_unknown	{n} accord holder(s). The node did not report how many of them must agree.	KEEP	operator
+mobile.constitutional_holders_refused	This node would not list the accord holders. This is not a report that there are none.	KEEP	operator
+mobile.constitutional_holders_not_on_node	This node does not list its accord holders.	KEEP	operator
+mobile.constitutional_reserved_desc	Only certified accord_holder identities may emit accord:* namespace attestations. All attempts to forge constitutional claims are refused fail-closed by node verification.	KEEP	operator
+mobile.receipt_for_agent	Which of your agents it is for	Which of your AI assistants it is for	reworded
+mobile.manage_consent_revoke_needs_grant	Revoke names one grant, and this node doesn't list its peering grants yet, so it works on a grant set up here in this session.	KEEP	operator
+mobile.community_not_on_this_node	This node doesn't serve communities yet. It needs CIRISServer 0.5.216 or later.	This device doesn't serve communities yet. It needs CIRISServer 0.5.216 or later.	reworded
+mobile.sessions_error_forbidden	Only an administrator can change this agent's cognitive state.	Only an administrator can change this AI assistant's cognitive state.	reworded
+mobile.system_agent_half_absent	This device runs without an agent, so there is no processor, resource use, environmental cost or channel list to show here.	This device runs without an AI assistant, so there is no processor, resource use, environmental cost or channel list to show here.	reworded
+mobile.skill_held_title	Skills this agent carries	Skills this AI assistant carries	reworded
+mobile.skill_held_empty	This agent has no imported skills.	This AI assistant has no imported skills.	reworded
+mobile.skill_scan_missing_body	The agent did not report a scan for this skill, so it cannot be imported. A missing scan is not a clear one.	The AI assistant did not report a scan for this skill, so it cannot be imported. A missing scan is not a clear one.	reworded
+mobile.skill_remove_effect	Its tools leave this agent and its adapter folder is deleted. To have it again, you import it again.	Its tools leave this AI assistant and its adapter folder is deleted. To have it again, you import it again.	reworded
+mobile.skill_remove_actor	You, as this agent's admin. The agent records no signature for a removal.	You, as this AI assistant's admin. The AI assistant records no signature for a removal.	reworded
+mobile.setup_adapters_error	The agent's optional features couldn't be read. That doesn't mean there are none.	The AI assistant's optional features couldn't be read. That doesn't mean there are none.	reworded
+mobile.setup_adapters_empty	This agent has no optional features to offer on this device.	This AI assistant has no optional features to offer on this device.	reworded
+mobile.llm_settings_adapters_error	The agent's adapters couldn't be read ({reason}). That doesn't mean none are loaded.	The AI assistant's adapters couldn't be read ({reason}). That doesn't mean none are loaded.	reworded
+mobile.llm_settings_providers_error	The agent's providers couldn't be read ({reason}). That doesn't mean none are registered.	The AI assistant's providers couldn't be read ({reason}). That doesn't mean none are registered.	reworded
+mobile.settings_location_needs_agent	Where you are is stored by an AI agent, and this device has none, so it can't be set here yet.	Where you are is stored by an AI assistant, and this device has none, so it can't be set here yet.	reworded
+mobile.llm_settings_disable_ciris_reversible	You can turn CIRIS services back on here later; it takes effect after the agent restarts.	You can turn CIRIS services back on here later; it takes effect after the AI assistant restarts.	reworded
+mobile.llm_settings_reenable_after_restart	Turning this back on takes effect after the agent restarts	Turning this back on takes effect after the AI assistant restarts	reworded
+mobile.manage_nodes_owned_not_on_this_node	This node cannot list the nodes you own. It is too old to answer that question.	KEEP	server
+mobile.manage_nodes_unverified	This list could not be checked against the nodes you own. It shows only this device and any node you added in this session. That does not mean you own nothing else.	KEEP	server
+mobile.moderation_named_error	Could not ask this node about that community ({detail}). This is NOT a report that it has a moderator.	KEEP	operator
+mobile.moderation_named_not_on_this_node	This node can't say who moderates a community yet: it has no named-moderator route. This is NOT a report that the community has a moderator.	KEEP	operator
+mobile.moderation_verdict_unknown	The node answered a verdict this app does not know ({verdict}). Treat the community as not cleared to operate.	KEEP	operator
+mobile.moderation_candidate_row	Candidate: {candidate}. The node names who was chosen, but not yet the track record that chose them.	KEEP	operator
+mobile.data_erase_title	Erase an agent's traces on this device	Erase an AI assistant's traces on this device	reworded
+mobile.data_erase_desc	This device keeps the traces that agents send it. You can erase every trace one agent filed here. This is the only erasure this device can do today, so read what it reaches and what it does not.	This device keeps the traces that AI assistants send it. You can erase every trace one AI assistant filed here. This is the only erasure this device can do today, so read what it reaches and what it does not.	reworded
+mobile.data_erase_reaches	Every trace filed under that agent id on this device, and the model calls inside them. Detections made from them keep their numbers and lose the link to the agent.	Every trace filed under that AI assistant's id on this device, and the model calls inside them. Detections made from them keep their numbers and lose the link to the AI assistant.	reworded
+mobile.data_erase_agent_id_label	Agent id	AI assistant id	reworded
+mobile.data_erase_agent_id_placeholder	The agent id the traces were filed under	The AI assistant id the traces were filed under	reworded
+mobile.data_erase_agent_id_prefilled	This agent's id	This AI assistant's id	reworded
+mobile.data_receipts_desc	When this agent deletes someone's data it can sign a receipt. Paste a receipt here to check its signature against this agent's key.	When this AI assistant deletes someone's data it can sign a receipt. Paste a receipt here to check its signature against this AI assistant's key.	reworded
+mobile.data_receipts_none_issued	This agent does not issue receipts yet. Its signer exists and nothing calls it (CIRISAgent#1207), so a completed deletion request has no receipt.	This AI assistant does not issue receipts yet. Its signer exists and nothing calls it (CIRISAgent#1207), so a completed deletion request has no receipt.	reworded
+mobile.data_receipts_not_on_this_agent	This agent can't check receipts. It needs a CIRISAgent that serves /v1/verification.	This AI assistant can't check receipts. It needs a CIRISAgent that serves /v1/verification.	reworded
+mobile.data_receipt_valid	Checks: signed by this agent's key	Checks: signed by this AI assistant's key	reworded
+mobile.data_receipt_key_not_current	Signed by a key this agent no longer uses. It checks only against its current key, so this receipt reads as not checking even if it is genuine.	Signed by a key this AI assistant no longer uses. It checks only against its current key, so this receipt reads as not checking even if it is genuine.	reworded
+mobile.manage_consent_traces_elsewhere	Whether this agent's anonymous reasoning traces are sent to the CIRIS community is decided on the Data card (My things › Everything I shared › Data), where the setting is read back. It used to be written from here as well; one act now has one door.	Whether this AI assistant's anonymous reasoning traces are sent to the CIRIS community is decided on the Data card (My things › Everything I shared › Data), where the setting is read back. It used to be written from here as well; one act now has one door.	reworded
+mobile.consent_stream_fact_who_value	You — your consent record with this agent (currently {from}).	You — your consent record with this AI assistant (currently {from}).	reworded
+mobile.consent_stream_leave_partnered	Your partnership ends and your stream becomes {stream}. This is not an undo: the agent severs your identity at once and lets what it learned from you fade over 90 days; anonymised safety patterns may be kept.	Your partnership ends and your stream becomes {stream}. This is not an undo: the AI assistant severs your identity at once and lets what it learned from you fade over 90 days; anonymised safety patterns may be kept.	reworded
+mobile.consent_stream_fact_signs_value	Nobody. The agent files the change as an unsigned record under your sign-in id, not under your key (CIRISServer#423).	Nobody. The AI assistant files the change as an unsigned record under your sign-in id, not under your key (CIRISServer#423).	reworded
+mobile.storage_disk_not_on_this_node	The disk facts come from the agent, and this device runs without one.	The disk facts come from the AI assistant, and this device runs without one.	reworded
+mobile.data_delete_traces_fact_signs	Nobody. The agent files the request under your session; it does not sign it as you (CIRISAgent#1212).	Nobody. The AI assistant files the request under your session; it does not sign it as you (CIRISAgent#1212).	reworded
+mobile.data_accord_not_on_this_node	Sharing settings live with an agent, and this device runs without one. Nothing has been shared from here.	Sharing settings live with an AI assistant, and this device runs without one. Nothing has been shared from here.	reworded
+mobile.data_lens_deletion_sla_none	None reported. The agent returns no deletion deadline and no completion (CIRISAgent#1212), so this stays at requested.	None reported. The AI assistant returns no deletion deadline and no completion (CIRISAgent#1212), so this stays at requested.	reworded
+mobile.server_local_desc	Manage the node running on this device.	Manage CIRIS running on this device.	reworded
+mobile.server_remote_desc	Connect to a node running somewhere else.	KEEP	server
+mobile.server_url_label	Node address	KEEP	server
+mobile.trust_hosts_disagree	Two trust-root hosts gave different answers, so no trust root was chosen. This node is restricted until they agree.	KEEP	operator
+mobile.wa_update_failed	The agent did not take that change. Try again.	The AI assistant did not take that change. Try again.	reworded
+mobile.remote_node_title	Your node	Your device	reworded
+mobile.remote_node_unreachable	That node can't be reached right now. It may be off or out of range.	That device can't be reached right now. It may be off or out of range.	reworded
+mobile.remote_node_timeout	That node didn't answer in time. Try again in a moment.	That device didn't answer in time. Try again in a moment.	reworded
+mobile.remote_node_send_failed	The request couldn't be sent to that node. Try again.	The request couldn't be sent to that device. Try again.	reworded
+mobile.remote_node_no_transport	This node can't reach your other nodes. Check its network settings.	This device can't reach your other devices. Check its network settings.	reworded
+mobile.remote_node_needs_update	That node needs an update before it can show this.	That device needs an update before it can show this.	reworded
+mobile.remote_node_not_owner	That node didn't accept this request. Only its owner's devices can read it.	That device didn't accept this request. Only its owner's devices can read it.	reworded
+mobile.remote_node_failed	That node's answer couldn't be read.	That device's answer couldn't be read.	reworded
+mobile.call_path_refused_by_peer_policy	Direct connections aren't accepted by the node of {person}.	{person}'s device doesn't accept direct connections.	reworded
+mobile.call_relay_switch_node	Help others in this call connect through the node that runs the call	KEEP	server
+mobile.call_relaying_for_node	People connected through the node that runs the call: {count}	KEEP	server
+mobile.wa_identity_amendment_title	Request to change this agent's identity	Request to change this AI assistant's identity	reworded
+mobile.wa_identity_base_link_title	Anchor this agent's identity to its template	Anchor this AI assistant's identity to its template	reworded
+mobile.wa_identity_base_link_custom_note	This agent runs a custom template. Approve it as the base of this agent's identity.	This AI assistant runs a custom template. Approve it as the base of this AI assistant's identity.	reworded
+mobile.wa_identity_objection	The agent's {conscience} conscience objected ({type}): {reason}	The AI assistant's {conscience} conscience objected ({type}): {reason}	reworded
+mobile.wa_identity_reject_why	To reject, say why, so the agent can propose a new wording	To reject, say why, so the AI assistant can propose a new wording	reworded
+mobile.wa_identity_blocked_base_link_first	Approve this agent's base link first. Until its identity is anchored to its template, an approved change can't apply.	Approve this AI assistant's base link first. Until its identity is anchored to its template, an approved change can't apply.	reworded
+mobile.wa_identity_blocked_outer_whitespace	This text starts or ends with a space or line break, which the agent refuses. It isn't changed here, so it can't be approved. Reject it and ask the agent to propose it again.	This text starts or ends with a space or line break, which the AI assistant refuses. It isn't changed here, so it can't be approved. Reject it and ask the AI assistant to propose it again.	reworded
+mobile.wa_identity_blocked_agent_cannot_bind	This agent can't bind an approval to this exact request, so it can't be approved here.	This AI assistant can't bind an approval to this exact request, so it can't be approved here.	reworded
+mobile.wa_identity_approved	Approved. The agent's consciences review it before it applies.	Approved. The AI assistant's consciences review it before it applies.	reworded
+mobile.wa_identity_rejected	Rejected. The agent can propose a new wording.	Rejected. The AI assistant can propose a new wording.	reworded
+mobile.wa_identity_profile_unanchored	This agent's identity isn't anchored yet. Approve its base link first.	This AI assistant's identity isn't anchored yet. Approve its base link first.	reworded
+mobile.wa_identity_profile_mismatch	This agent's identity doesn't match its approved template. No identity change applies until that is settled.	This AI assistant's identity doesn't match its approved template. No identity change applies until that is settled.	reworded
+mobile.wa_identity_profile_contested	This agent's identity is contested. No identity change applies until that is settled.	This AI assistant's identity is contested. No identity change applies until that is settled.	reworded
+mobile.wa_identity_profile_unknown	This agent reported an identity status this app doesn't know.	This AI assistant reported an identity status this app doesn't know.	reworded
+mobile.install_agent	Agent	KEEP	technical
+mobile.install_node	Node	KEEP	technical
+mobile.interact_paused_note	The agent is paused. Messages you send wait until you resume it. Restarting the agent also resumes it.	The AI assistant is paused. Messages you send wait until you resume it. Restarting the AI assistant also resumes it.	reworded
+mobile.interact_pause_refused	The agent didn't pause: {reason}	The AI assistant didn't pause: {reason}	reworded
+mobile.interact_resume_refused	The agent didn't resume: {reason}	The AI assistant didn't resume: {reason}	reworded
+mobile.interact_runtime_unreadable	This sign-in can't see or change whether the agent is paused.	This sign-in can't see or change whether the AI assistant is paused.	reworded
+mobile.interact_runtime_unconfirmed	Couldn't tell whether the agent got that. What it says now is shown here.	Couldn't tell whether the AI assistant got that. What it says now is shown here.	reworded
+mobile.interact_send_unconfirmed	The agent has not confirmed it received your message. If it did, its reply will appear here.	The AI assistant has not confirmed it received your message. If it did, its reply will appear here.	reworded
+mobile.interact_send_held	The agent is held and is not taking messages right now. Your message was not sent.	The AI assistant is held and is not taking messages right now. Your message was not sent.	reworded
+mobile.interact_send_held_owner	The agent is stopped by its owner. Your message was not sent.	The AI assistant is stopped by its owner. Your message was not sent.	reworded
+mobile.interact_send_unreachable	Could not reach the agent. Your message was not sent.	Could not reach the AI assistant. Your message was not sent.	reworded
+mobile.contacts_nodes	{count} nodes	{count} devices	reworded
+mobile.manage_consent_msg_no_answer	No answer from a node for one of the two directions, so nothing is claimed about it. The node may have written the grant, and this screen cannot read the node's peering grants or learn its id; check the node before setting this up again.	KEEP	operator
+mobile.manage_consent_msg_no_answer_unnamed	No answer from the node for this permission. The node may have recorded it; this screen can't name it, so it can't be withdrawn here. The node serves no list of these grants to this screen, so there is no list here to check.	KEEP	operator
+mobile.accord_halt_no_answer	No answer. It is not known whether the halt was recorded. The node is being asked what it holds now; what it says is shown above. A halt is not offered again until it answers.	KEEP	operator
+mobile.accord_drill_no_answer	No answer. It is not known whether the drill was recorded. The node is being asked what it holds now. A drill or halt is not offered again until it answers.	KEEP	operator
+mobile.accord_holders_not_judged	The node has not judged its accord holders yet. This is not a report that there are none.	KEEP	operator
+mobile.constitutional_holders_not_judged	The node has not judged its accord holders yet. This is not a report that there are none.	KEEP	operator
+mobile.accord_halt_recorded_not_in_force	The node recorded halt {id}. It is not in force. The node's own answer is shown above.	KEEP	operator
+mobile.accord_halt_accepted_reading	The node accepted the halt. Whether it is in force is being read now. A halt or drill is not offered again until that read answers.	KEEP	operator
+mobile.setup_missing_llm_mode	Choose where your assistant runs.	Choose where your AI assistant runs.	assistant
+mobile.setup_missing_hosted_token	Sign in again so CIRIS can run your assistant.	Sign in again so CIRIS can run your AI assistant.	assistant
+mobile.setup_agent_eyebrow	Your agent · optional	Your AI assistant · optional	reworded
+mobile.setup_agent_lead	CIRIS can run an assistant for you. You can add one later instead.	CIRIS can run an AI assistant for you. You can add one later instead.	assistant
+mobile.setup_agent_want	Set up an assistant now	Set up an AI assistant now	assistant
+mobile.setup_agent_adapters_detail	Each one lets the assistant do more. You can change them later in Settings.	Each one lets the AI assistant do more. You can change them later in Settings.	assistant
+mobile.setup_review_assistant	Assistant	AI assistant	assistant
+mobile.setup_apply_agent	Set up your assistant	Set up your AI assistant	assistant
+mobile.setup_apply_agent_plain	Start your agent	Start your AI assistant	reworded
+mobile.setup_apply_anchor	Approve your agent's template	Approve your AI assistant's template	reworded
+mobile.own_id_name_unread	Your name could not be read from this device's node.	Your name could not be read from this device.	reworded
+mobile.setup_you_minor_refused_body	The person responsible for a node or an agent has to be an adult, and you said you are under 18. Nothing was created and nothing was sent.	The person responsible for a device or an AI assistant has to be an adult, and you said you are under 18. Nothing was created and nothing was sent.	reworded
+mobile.claim_node_minor_refused_body	The person responsible for a node or an agent has to be an adult, and this account is recorded as under 18. The claim was not started and nothing was signed.	The person responsible for a node or an AI assistant has to be an adult, and this account is recorded as under 18. The claim was not started and nothing was signed.	reworded
+mobile.setup_apply_skipped_no_agent	Nothing to send: this device runs no agent.	Nothing to send: this device runs no AI assistant.	reworded
+mobile.signin_link_refused	The node did not link your sign-in to you as the owner.	This device did not link your sign-in to you as the owner.	reworded
+mobile.signin_link_hold_unknown	Your sign-in was already used, or the node restarted, so it could not be linked to you. Signing in with it later may not reach you as the owner.	Your sign-in was already used, or CIRIS restarted, so it could not be linked to you. Signing in with it later may not reach you as the owner.	reworded
+mobile.signin_link_owner_pending	This node has no owner yet, so your sign-in could not be linked. It is linked when the node gets its owner.	This device has no owner yet, so your sign-in could not be linked. It is linked when this device gets its owner.	reworded
+mobile.signin_link_loopback_only	Sign-ins can only be linked on the computer or phone the node runs on, not over the network.	Sign-ins can only be linked on the computer or phone that runs CIRIS, not over the network.	reworded
+mobile.signin_link_username_taken	That username is already taken on this node. Choose another.	That username is already taken on this device. Choose another.	reworded
+mobile.signin_held_until_owner	Your sign-in is kept for now. This node has no owner yet: finish setting it up, and the sign-in becomes the owner's.	Your sign-in is kept for now. This device has no owner yet: finish setting it up, and the sign-in becomes the owner's.	reworded
+mobile.signin_link_bad_request	The node couldn't read the request, so nothing was linked.	This device couldn't read the request, so nothing was linked.	reworded
+mobile.signin_link_store_unavailable	The node couldn't use its accounts just now, so the sign-in was not linked. Try again.	This device couldn't use its accounts just now, so the sign-in was not linked. Try again.	reworded
+moderation.ladder.gate_armed	The de-admission gate is armed: this node's own de-admissions are what the substrate compares writers against.	KEEP	operator
+moderation.ladder.gate_dormant	The de-admission gate is DORMANT. This node declared no identity to the substrate, so a de-admission written here would refuse nothing.	KEEP	operator
+moderation.ladder.gate_foreign_identity	The de-admission gate compares writers against a DIFFERENT key than this node signs as, so a de-admission signed here would never be folded as this node's own.	KEEP	operator
+moderation.ladder.gate_unknown	This node reported a de-admission gate state this app does not recognise.	KEEP	operator
+moderation.ladder.limits_unavailable	This app could not load the node's own statement of what this reaches. The limit still applies — the response will state it.	KEEP	operator
+moderation.ladder.quorum_shortfall	{have} distinct authority roots reached this node; {need} are required.	KEEP	operator
+moderation.ladder.tier_and_scope	Tier {tier} · requires the {scope} delegation scope, re-derived from this node's own verified state rather than taken from the request.	KEEP	operator
+moderation.ladder.unparsable_response	The node answered with a body this app could not read.	KEEP	operator
+moderation.ladder.window_application	The time window was applied by this node rather than by the query, so the page bound was applied to a wider set and this selection can come back short.	KEEP	operator
+moderation.ladder.tier_no_scope	Tier {tier} · this node names no delegation scope for this rung.	KEEP	operator
+moderation.ladder.reaches_substrate_no	This changes only what this node records: it is noted, and what the substrate accepts is unchanged.	KEEP	operator
+moderation.ladder.catalogue_not_on_this_node	This node doesn't publish its ladder (no /v1/operations), so these rungs are this app's own copy. The node still decides tier, scope and quorum when you commit.	KEEP	operator
+moderation.ladder.catalogue_unreadable	Could not read this node's ladder ({detail}), so these rungs are this app's own copy. The node still decides tier, scope and quorum when you commit.	KEEP	operator
+moderation.ladder.not_reached_unstated	This node states no separate limit for this rung beyond what it reaches, above.	KEEP	operator
+moderation.ladder.undone_no_inverse	The node names no operation that undoes this rung.	KEEP	operator
+moderation.ladder.delegations_not_returned	This node doesn't return your delegation ids yet (it needs 0.5.218), so paste the id of a delegation that carries this rung's scope.	KEEP	operator
+moderation.ladder.delegations_unreadable	Could not read your delegation ids from this node ({detail}). Paste the id of a delegation that carries this rung's scope.	KEEP	operator
+moderation.ladder.delegations_none	This node holds no delegation of yours. This rung needs one carrying {scope}.	KEEP	operator
+moderation.ladder.delegations_wrong_scope	This node returned {count} delegation(s) of yours, carrying {carried}. None carries {scope}, which this rung needs, so none is offered: the node would refuse it. Paste the id of a delegation that does.	KEEP	operator
+moderation.ladder.delegations_pick	Your delegations on this node that carry {scope}:	KEEP	operator
+nav.group.agent	Agent	AI assistant	reworded
+nav.group.node	Node	Device	reworded
+nav.surface.agents_list	Agents	AI assistants	reworded
+nav.surface.owned_agents	Agents you own	AI assistants you own	reworded
+nav.surface.nodes	Nodes	KEEP	server
+nav.instrument.this_node	This node	This device	reworded
+nav.instrument.this_agent	This agent	This AI assistant	reworded
+nav.empty.chats_agent	There is no agent on this device, so there is nobody here to talk to. Set one up and your conversations with it will be here.	There is no AI assistant on this device, so there is nothing here to chat with. Set one up and your conversations with it will be here.	reworded
+nav.stop.fact_what_ask	Your assistant on this device shuts down now. Opening the app again starts it.	Your AI assistant on this device shuts down now. Opening the app again starts it.	assistant
+nav.stop.sent	Your assistant was asked to shut down. Checking that it has…	Your AI assistant was asked to shut down. Checking that it has…	assistant
+nav.stop.not_confirmed	This app could not confirm that your assistant was asked to shut down. It may still be running.	This app could not confirm that your AI assistant was asked to shut down. It may still be running.	assistant
+nav.stop.nothing_body	No assistant is thinking or acting on this device, so there is nothing to stop. The button is here anyway, in the same place, because it always is.	No AI assistant is running or acting on this device, so there is nothing to stop. The button is here anyway, in the same place, because it always is.	assistant
+nav.stop.fact_keeps_desktop	Your files, your circles and every record stay. This device goes offline with your assistant until you open the app again.	Your files, your circles and every record stay. This device goes offline with your AI assistant until you open the app again.	assistant
+nav.stop.stopped	Your assistant has stopped. Open the app again to start it.	Your AI assistant has stopped. Open the app again to start it.	assistant
+nav.stop.still_running	Your assistant was asked to stop and is still answering. Press again if it keeps running.	Your AI assistant was asked to stop and is still answering. Press again if it keeps running.	assistant
+network.federation_id.hint	The address registry and lens servers use to reach this agent.	The address registry and lens servers use to reach this AI assistant.	reworded
+network.identity_card.copy_node_code	Copy node code	KEEP	identifier
+network.identity_card.node_key_label	This node	This device	reworded
+network.mode_card.client_description	Connect outward to a remote node.	KEEP	server
+network.mode_card.confirm_change_body	Switching agent mode requires an Edge restart. Continue?	Switching the AI assistant's network mode requires an Edge restart. Continue?	reworded
+network.mode_card.proxy_description	Local agent with proxy federation surface.	Local AI assistant with proxy federation surface.	reworded
+network.mode_card.server_description	Full federation node.	KEEP	technical
+network.mode_card.set_in_settings	Your agent's network mode (Client, Proxy or Server) is set in Settings, with the rest of your agent's configuration.	Your AI assistant's network mode (Client, Proxy or Server) is set in Settings, with the rest of your AI assistant's configuration.	reworded
+network.mode_card.subtitle	How this agent participates in the federation. Edge will restart on change.	How this AI assistant participates in the federation. Edge will restart on change.	reworded
+network.mode_card.title	Agent mode	AI assistant network mode	reworded
+network.peer_detail.sas_not_on_this_node	This node can't compare keys yet. It needs ciris-server 0.5.115 or newer.	KEEP	operator
+network.peers.add_peer_paste_label	Paste node code	KEEP	identifier
+network.peers.empty_subtitle	Share your node code to invite, or add a peer's code.	KEEP	identifier
+network.queue.replication.not_reported	This node does not report replication yet, so there is nothing to show here. That is not the same as nothing moving.	KEEP	operator
+network.sub_screens.map_description	Force-directed canvas of the local federation neighborhood — peers as nodes, transports as colored edges.	KEEP	graph
+network.trust_graph.legend.canonical_hint	Thicker ring outline = canonical (ships with the agent).	Thicker ring outline = canonical (ships with the AI assistant).	reworded
+network_ops.reader.decision_unreachable_body	It is not known whether the decision was recorded. Read the fold again once the node answers.	KEEP	operator
+network_ops.reader.fold.diverges	These differ — which is the reader deciding. The decline is recorded and reported; it does not yet stop this node withholding.	KEEP	operator
+network_ops.reader.fold.node	This node's serve paths	KEEP	operator
+network_ops.reader.refused_title	The node refused this read	KEEP	operator
+network_ops.reader.subtitle	Other parties' judgements, and what THIS node's reader policy makes of them	KEEP	operator
+network_ops.reader.unreachable_body	Tier R reads what this node holds, so nothing can be said about the subject until it answers. Unlike tier S, this rung needs the node.	KEEP	operator
+network_ops.reader.unreachable_title	This node could not be reached	KEEP	operator
+network_ops.self.act_unreachable_body	It is not known whether the act was recorded. Re-read the standings once the node answers.	KEEP	operator
+network_ops.self.act_unreachable_title	This node could not be reached	KEEP	operator
+network_ops.self.axes_never_folded	Three separate axes, three separate acts. A node that CHOSE to stop and a node that was MADE to stop are the same observable with opposite meanings, so they are never one switch.	KEEP	operator
+network_ops.self.axis.accepting.question	Did this node CHOOSE to take on nothing new?	KEEP	operator
+network_ops.self.axis.legal_compulsion.question	Is force being applied to this node from outside the mesh? Not a choice, and never recorded as one.	KEEP	operator
+network_ops.self.axis.load_shed.question	Is this node carrying less on purpose?	KEEP	operator
+network_ops.self.dialog.delegation_supplied	Named by this node	KEEP	operator
+network_ops.self.dialog.delegation_none	This node holds no delegation from its owner that it can act under, so it cannot record this act. Re-bind this node to its owner first.	KEEP	operator
+network_ops.self.dialog.delegation_unreadable	This node could not read your delegations just now, so type the id.	KEEP	operator
+network_ops.self.dialog.delegation_not_supplied	This node can't name your delegation (it is older than 0.5.218), so type the owner's own delegates_to id. A third party's serve grant will not do.	KEEP	operator
+network_ops.self.node_key	This node	KEEP	operator
+network_ops.self.records_only	Each act records an attributed declaration and nothing more. No loop on this node reads them, so nothing is throttled, gated or stopped by the act itself.	KEEP	operator
+network_ops.self.refused_title	The node refused this read	KEEP	operator
+network_ops.self.standing.in_force_meaning	This node declared it and has not lifted it.	KEEP	operator
+network_ops.self.standing.unknown_meaning	The node reported a standing this app does not recognise. Treat it as unknown, never as clear.	KEEP	operator
+network_ops.self.standing.unreadable_meaning	The record could not be read, so this node does not know its own standing. This is NOT 'nothing in force'.	KEEP	operator
+network_ops.self.subtitle	Acts on this node and nobody else	KEEP	operator
+network_ops.self.unreachable_body	The three standings are unknown — which is not 'nothing in force'. Tier S acts are local to this node, so they are available again the moment it answers.	KEEP	operator
+network_ops.self.unreachable_title	This node could not be reached	KEEP	operator
+network_ops.self.unreadable_axes_body	The node answered, but it could not read the axes marked below. It does not know its own standing there — do not read that as clear.	KEEP	operator
+network_ops.self.confirm.changes_value	Nothing this node does. It is a record on this node, and it stays in the history after it is lifted.	KEEP	operator
+network_ops.self.confirm.signs_value	You, as this node's owner, under delegation {delegation}	KEEP	operator
+network_ops.mode_not_on_this_node	This node runs without an agent, and the mode is the agent's to report.	This device runs without an AI assistant, and the mode is the AI assistant's to report.	reworded
+operator.carriage.idle	Replication rounds finished, and this node served nothing and withheld nothing: it had nothing its peers still needed.	KEEP	operator
+operator.carriage.moving	This node served rows to its peers and withheld none.	KEEP	operator
+operator.carriage.unreadable	This node's carriage counters could not be read, so nothing here is a statement about what it served. This is not 'nothing was withheld' — it is 'we could not ask'.	KEEP	operator
+operator.carriage.withholding	This node declined to serve rows it held. `withholds_by_reason` names the branch that declined and `recent_withholds` names to whom — an idle node reports neither.	KEEP	operator
+operator.consent_sla.none_overdue	Every consent revocation this node promised to promote is inside its SLA window.	KEEP	operator
+operator.consent_sla.overdue	This node is LATE promoting consent revocations it committed to. The sampled attestation ids beside this are the handles that clear the condition.	KEEP	operator
+operator.drill.green	This node's trust root proved its kill switch within the last 90 days.	KEEP	operator
+operator.drill.never_drilled	This node's trust root has NEVER proved its kill switch. It shares the red band with a long-abandoned root, and the absent last-drill instant beside it is the difference. The root still serves: drill freshness is a trust signal, never a gate.	KEEP	operator
+operator.drill.stale	This node's trust root last proved its kill switch more than 180 days ago. It still serves: drill freshness is a trust signal, never a gate.	KEEP	operator
+operator.drill.yellow	This node's trust root last proved its kill switch between 90 and 180 days ago.	KEEP	operator
+operator.headline.green	Every signal this node can compute reads healthy.	KEEP	operator
+operator.headline.yellow	This node is serving, and something here warrants a look.	KEEP	operator
+operator.ingest.http_path_only	This reading covers the HTTP ingest path only. A batch that arrives over the Reticulum relay is verified by the same persist gate but is not counted here, so a clean ingest reading is not a statement about every way a trace can be offered to this node.	KEEP	operator
+operator.ingest.unreadable	This node's ingest refusal ledger could not be read, so nothing here is a statement about what it refused. This is not 'nothing was refused' — it is 'we could not ask'.	KEEP	operator
+operator.key_statements.stands	No revocation this node holds covers a statement made right now.	KEEP	operator
+operator.key_statements.unreadable	This node's key standing could not be computed. That is not 'stands' — an unasked question has no answer.	KEEP	operator
+operator.quarantine.not_quarantined	No quarantine marker about this node's key has ever taken effect here.	KEEP	operator
+operator.quarantine.released	This node's key was withheld and then released. It serves now, and it did not always — a different fact from never having been withheld.	KEEP	operator
+operator.quarantine.withheld	This node's key is withheld from serving by a quarantine marker.	KEEP	operator
+operator.receive.applying	Rows a peer offered were admitted here and changed this node's state, and none was refused. `applied_by_kind` names the planes that moved; `duplicate_total` beside it counts the offered rows this node already held.	KEEP	operator
+operator.receive.converged	Peers offered rows and this node already held every one of them, so nothing changed state and nothing was refused. This is anti-entropy at rest — traffic is arriving and there is nothing left to learn from it.	KEEP	operator
+operator.receive.decided_denominator	`decided_total` is every row a peer offered that reached an apply decision here: applied plus duplicate plus refused. Bytes this node could not decode reach no decision and are counted nowhere, so they are missing from this total rather than folded into it.	KEEP	operator
+operator.receive.idle	Replication rounds finished and no peer offered this node a single row: nothing was applied, nothing was already held, nothing was refused. Its peers had nothing for it, which is not the same fact as having applied everything they sent.	KEEP	operator
+operator.receive.not_exercised	No replication round has finished on this process, so nothing has been offered to this node's apply path. The zero is untested, not clean.	KEEP	operator
+operator.receive.refusing	This node refused rows its peers offered. `apply_refusals_by_kind` names the plane; `key_apply_refusals_by_reason` names the policy token that refused a key.	KEEP	operator
+operator.receive.unreadable	This node's apply counters could not be read, so nothing here is a statement about what it accepted. This is not 'nothing was refused' — it is 'we could not ask'.	KEEP	operator
+operator.source.edge_metrics.unavailable	This node's carriage counters could not be read, so nothing here describes what it served, withheld, or refused to apply.	KEEP	operator
+operator.source.ingest_refusals.unavailable	This node's ingest refusal ledger could not be read, so nothing here describes what the admission gate refused. A gate with no reader is what let 8,631 correct refusals a day run unnoticed for 71 hours.	KEEP	operator
+operator.source.node_state.unavailable	This node's state signals could not be read from the substrate, so nothing here describes its trust root, key standing, quarantine, consent SLA or peer quota. Absence of bad news from an unread source is not good news.	KEEP	operator
+operator.source.trace_corpus.unavailable	This node's trace corpus could not be read, so nothing here describes what it has admitted. Absence of arrivals from an unread corpus is not absence of arrivals.	KEEP	operator
+operator.trace_plane.dark	NOTHING HAS BEEN ADMITTED FOR LONGER THAN THIS NODE'S RED THRESHOLD. Arrival is the single thing this node exists to do. Read the `ingest` reading beside this: a dark plane with a sustained refusal rate is a producer being correctly rejected, and a dark plane with no refusals at all means nothing is even reaching this node.	KEEP	operator
+operator.trace_plane.live	A trace was admitted recently: the plane this node exists to receive on is being fed.	KEEP	operator
+operator.trace_plane.never_admitted	The corpus was read and holds no trace at all: nothing has ever been admitted on this node. There is no arrival instant to band, so this is an untested zero, not a healthy one — and on a node that has been serving for a while it is the same condition as a dark plane.	KEEP	operator
+operator.trace_plane.producer_asserted_ts	`last_admitted_at` is MAX(trace_events.admitted_at) — when THIS node last accepted a trace, on its own clock (CIRISPersist#606, persist v32.1.0). It is no longer the producer's assertion, so a peer with a skewed clock can no longer move this node's liveness reading. `None` on a corpus whose rows all predate the admission column: that reads as `never_admitted`, which is honest — this node cannot say when it last accepted one — and deliberately NOT a fallback to the producer's timestamp, which would reinstate the very coupling this replaced. A far-future row is still called out as `future_dated`.	KEEP	operator
+operator.trace_plane.quiet	No trace has been admitted for longer than expected, but not yet long enough to call the plane dark. A genuinely idle node reads this way; so does the first half of a producer outage.	KEEP	operator
+operator.trace_plane.unreadable	This node's trace corpus could not be read, so nothing here is a statement about what it has admitted. This is not 'no trace has arrived' — it is 'we could not ask'.	KEEP	operator
+operator.trust_root.no_self_key	The host never declared this node's own key id, so nothing self-scoped could be walked. This is a statement about the reader, not about the node: declare the key at startup and every self-scoped signal below becomes answerable.	KEEP	operator
+operator.trust_root.no_trust_edges	This node declared itself and holds no live trust edge to any root: it roots to nothing. A known bad, not a missing reading.	KEEP	operator
+operator.trust_root.no_valid_root	This node trusts one or more roots and none of them validates. The per-leg verdict beside this names which leg failed.	KEEP	operator
+operator.trust_root.unreadable	The trust-root walk could not be read. An unreadable directory is not an untrusted one — do not read this as a rootless node.	KEEP	operator
+operator.trust_root.valid	This node roots to a trust root that checks out in full: a live trust edge, a self-declaring charter with a recovery commitment, and no halt latched.	KEEP	operator
+operator.volatility.clock_dependent_local	This band is computed on THIS node from a stored instant against the read clock, so it moves on elapsed time alone — no state change, no new row. A node that stops admitting traces walks green to yellow to red on its own, which is the point: it goes red without anyone asking it to.	KEEP	operator
+operator.volatility.process_local	The carriage, receive and ingest counters are process-local and cumulative since this process started. They reset on restart, differ between processes serving one node, and are stored nowhere. They are a gauge of this process, not a ledger of this node.	KEEP	operator
+operator.withhold_class.fault	A read or a wiring step failed and the serve path failed closed. This is NOT a verdict about the peer — it is this node's fault to fix.	KEEP	operator
+operator.withhold_class.integrity	A row this node holds could not be served at all: it would not serialize, its stored hash would not decode, or advertised bytes were unfetchable. A defect in local state, not a policy.	KEEP	operator
+operator.withhold_class.policy	A decision this node made on purpose — consent scope, a serve capability the peer does not hold, or the producer's own restriction. Working as configured: change the configuration, not the code.	KEEP	operator
+operator_ui.malformed_body	This node answered with a body this app could not decode, most likely because the node runs a newer operator surface than this app knows. Not a health reading, and not the absence of one.	KEEP	operator
+operator_ui.no_arrival_instant	There is no arrival instant: the corpus was read and holds no trace at all. Nothing has ever been admitted on this node.	KEEP	operator
+operator_ui.node_signals	Node signals	KEEP	operator
+operator_ui.not_offered_body	This node answered, and it serves no operator surface at all — it is running a build from before this reading existed. That is a version gap, not a refusal and not ill health: the node may be perfectly fine, and this app simply cannot ask it.	KEEP	operator
+operator_ui.reading_absent	This node's answer carried no such reading at all. That is not a healthy zero — it is a reading this app could not find where it expected it.	KEEP	operator
+operator_ui.reading_body	This app has not had an answer from the node yet. Nothing here is a reading — a question still in flight is not a healthy node.	KEEP	operator
+operator_ui.refused_body	This node answered and declined the read. The node is up; this session is not permitted to read its operator surface. That is a statement about this session, not about the node's health — sign in as the owner to read it.	KEEP	operator
+operator_ui.title	Node state	KEEP	operator
+operator_ui.unreachable_body	This node did not answer at all, so there is no reading of it here. This is not the same as an unhealthy node: an unhealthy band is a real answer from a node that responded, and this is no answer. Check that the node is running and reachable at the address this app is using.	KEEP	operator
+operator_ui.unrecognized_reading	This app does not recognize the reading '{token}'. The node is newer than this app: treat it as uncomputed, never as healthy.	KEEP	operator
+settings.agent_mode_section.subtitle	Change how this agent participates in the federation. Mirrors the Network screen.	Change how this AI assistant participates in the federation. Mirrors the Network screen.	reworded
+settings.agent_mode_section.title	Agent mode	AI assistant network mode	reworded
+setup.complete_message	Setup completed successfully. Starting agent processor...	Setup completed successfully. Starting the AI assistant...	reworded
+status.llm_all_providers_failed_observer	All LLM providers have failed, so the agent cannot answer. An administrator needs to add a working provider. The system retries automatically every {seconds}s.	All LLM providers have failed, so the AI assistant cannot answer. An administrator needs to add a working provider. The system retries automatically every {seconds}s.	reworded
+status.llm_providers_unhealthy_detail_observer	No LLM provider is answering, so the agent cannot respond. {detail} An administrator needs to fix it in LLM Settings.	No LLM provider is answering, so the AI assistant cannot respond. {detail} An administrator needs to fix it in LLM Settings.	reworded
+status.llm_providers_unhealthy_observer	No LLM provider is answering, so the agent cannot respond. An administrator needs to check the provider, key and model.	No LLM provider is answering, so the AI assistant cannot respond. An administrator needs to check the provider, key and model.	reworded
+status.no_llm_provider_observer	No LLM provider is configured, so the agent cannot answer. An administrator needs to add one.	No LLM provider is configured, so the AI assistant cannot answer. An administrator needs to add one.	reworded
+surfaces.commons.dismiss_price_unknown	Costs the cohort's own threshold, whatever its roster makes that. This node has not read it.	KEEP	operator
+surfaces.commons.confirm_dismiss_what	The brake from objection {objection} is lifted if the signatures meet the cohort's threshold. The node counts them; if they fall short, nothing is lifted.	KEEP	operator
+surfaces.commons.confirm_signs_node	This node's key, on your behalf as its owner. The signed row goes to every peer.	KEEP	operator
+surfaces.commons.confirm_signs_cosigners	This node's key, on your behalf as its owner, with the {count} co-signatures you added.	KEEP	operator
+surfaces.mesh_config.node	This node	KEEP	operator
+surfaces.mesh_config.not_in_force	NOT in force on this node — the value is accepted and folded, and nothing here acts on it.	KEEP	operator
+surfaces.mesh_config.self_plane_below	Below: this node's own configuration, set by its owner.	KEEP	operator
+surfaces.mesh_config.subtitle	What a subscribed trust root asks of this node. A separate plane from this node's own configuration below — the two never merge.	KEEP	operator
+surfaces.health_reputation.not_per_circle	One score for the agent, the same in every circle. CIRIS cannot yet measure standing within a single circle.	One score for the AI assistant, the same in every circle. CIRIS cannot yet measure standing within a single circle.	reworded
+transport.agent_mode_hint	This node is in agent mode; transport config applies to the underlying node.	KEEP	technical
+transport.radio_desktop_only	Radio support is desktop-only — a sandboxed mobile node cannot open a serial port. Apply still persists this configuration; it activates on a desktop node with the radio backend.	KEEP	operator
+transport.subtitle	Reticulum + radio · this node	KEEP	operator
+transport.unavailable	Transport facts unavailable (node degraded?).	KEEP	operator
+trust_root.not_a_serve_node	this node is not a serve node of the bundle it carries, so it serves no transit row	KEEP	operator
+trust_root.no_transit_row	this node has published no signed route row with a transit KEX pair yet — it needs a sealed-transport release (edge v43+) running its transport	KEEP	operator
+trust_root.store_unavailable	this node could not read its own route rows	KEEP	operator
+trust_root.bundle_unlabelled	this bundle was minted before the trust-root rows carried their job labels (trust:charter:v1); on this node it would install as no charter at all. Import a bundle from the final genesis (FSD/FINAL_GENESIS.md) instead. Nothing on this node changed.	KEEP	operator
+trust_root.bundle_not_in_force	This node isn't running on the bundle it carries yet, so it serves none.	KEEP	operator
+trust_root.genesis_unreadable	This node couldn't read its genesis records.	KEEP	operator
+trust_root.import_refused	This node didn't accept those genesis statements.	KEEP	operator
+trust_root.not_a_seat	This node isn't a counted seat in the current genesis.	KEEP	operator
+trust_root.withdraw_failed	This node couldn't withdraw its acceptance of that trust root.	KEEP	operator
+self.not_your_node	That node is not one you own, so it is not yours to release.	That device is not one you own, so it is not yours to release.	reworded
+self.release_incomplete	The release was signed, but the node still lists that node as yours: an ownership record it cannot see is still live. What it could withdraw stays withdrawn.	The release was signed, but this device still lists that device as yours: an ownership record it cannot see is still live. What it could withdraw stays withdrawn.	reworded
+self.release_self_requires_force	That is the node you are talking to. Releasing it ends your ownership here, including this session.	That is the device this app is connected to. Releasing it ends your ownership here, including this session.	reworded
+self.announce_not_your_node	that node is not one you own, so it is not yours to announce	that device is not one you own, so it is not yours to announce	reworded
+self.announce_refused	the ownership of that node could not be announced from this device	the ownership of that device could not be announced from this device	reworded
+households.not_on_this_node	This node can't form households yet. It needs ciris-server 0.5.216 or newer.	This device can't form households yet. It needs ciris-server 0.5.216 or newer.	reworded
+custody.receipt_signer_not_your_device	Some receipts were signed by devices that are not among your devices (another member of the room, or an agent's own key); they are listed separately.	Some receipts were signed by devices that are not among your devices (another member of the room, or an AI assistant's own key); they are listed separately.	reworded
+partnership_queue.title	Partnering with this agent	Partnering with this AI assistant	reworded
+partnership_queue.revocable_not_undoable	Ending a partnership can be done at any time, but it is not an undo: the agent severs your identity at once and lets what it learned fade over 90 days.	Ending a partnership can be done at any time, but it is not an undo: the AI assistant severs your identity at once and lets what it learned fade over 90 days.	reworded
+partnership_queue.not_on_this_node	This device has no agent, so nobody can ask it to partner.	This device has no AI assistant, so nobody can ask it to partner.	reworded
+partnership_queue.who_decides	Your agent answers each request itself. The accepting half of a partnership is the agent's to give, so this card shows the requests and answers none of them, and nobody here answers for the agent.	Your AI assistant answers each request itself. The accepting half of a partnership is the AI assistant's to give, so this card shows the requests and answers none of them, and nobody here answers for the AI assistant.	reworded
+partnership_queue.signed_by_nobody	Nobody. The agent keeps partnerships as unsigned records filed under a sign-in id, not under anyone's key (CIRISServer#423).	Nobody. The AI assistant keeps partnerships as unsigned records filed under a sign-in id, not under anyone's key (CIRISServer#423).	reworded
+partnership_queue.waiting_title	Waiting on your agent	Waiting on your AI assistant	reworded
+partnership_queue.admin_only	Only this agent's administrators can see who is waiting on it.	Only this AI assistant's administrators can see who is waiting on it.	reworded
+partnership_queue.empty	Nobody is waiting on your agent for an answer.	Nobody is waiting on your AI assistant for an answer.	reworded
+partnership_queue.memory_note	This is what the agent remembers since it last started. A restart empties this list.	This is what the AI assistant has kept since it last started. A restart empties this list.	reworded
+partnership_queue.waiting_on_agent	Waiting on: your agent	Waiting on: your AI assistant	reworded
+partnership_queue.history_empty	No earlier answers for this person since the agent last started.	No earlier answers for this person since the AI assistant last started.	reworded
+final_genesis.amend_already_planned	an amend is already planned on this node; pass "replace": true to discard it	KEEP	operator
+final_genesis.amend_not_planned	no amend is planned on this node — POST /v1/accord/final-genesis/amend/plan	KEEP	operator
+final_genesis.store	this node could not read its directory for the canonicals' transit rows	KEEP	operator
+final_genesis.transit_row_not_a_serve_node	a transit row given is for a node this genesis does not seat	KEEP	operator
+final_genesis.already_planned	a ceremony is already planned on this node; pass "replace": true to discard it	KEEP	operator
+final_genesis.not_planned	no ceremony is planned on this node — POST /v1/accord/final-genesis/plan first	KEEP	operator
+final_genesis.serve_node_no_dial_hint	That canonical node carries no transport hint. Pass its address (host:4242) with its key; a canonical node the genesis seats without one is one no new node can find.	KEEP	operator
+final_genesis.serve_node_no_pqc	That node's record carries no ML-DSA-65 key. A genesis node needs both halves.	KEEP	operator
+final_genesis.serve_node_unknown	That node has no key record here. Pass its full record instead of its id.	KEEP	operator
+final_genesis.store_failed	This node couldn't write the ceremony's state.	KEEP	operator
+final_genesis.store_unavailable	This node couldn't reach its key store.	KEEP	operator
+wa.base_link_digest_mismatch	That template digest doesn't match the one this agent proposed. Refresh and try again.	That template digest doesn't match the one this AI assistant proposed. Refresh and try again.	reworded
+federation.adopt_scrubbed_awaits_persist	Adopting a co-signed key upgrade isn't available on this node yet.	KEEP	operator
+node_key.split_engine_awaits_persist	This node can't sign for itself on a split home yet.	This device can't sign for itself on a split home yet.	reworded
+traces.delegated_session	A delegated sign-in can't read the owner's agent traces.	A delegated sign-in can't read the traces of the owner's AI assistant.	reworded
+traces.owner_session_required	Only this device's owner, signed in, can read its agent's traces.	Only this device's owner, signed in, can read its AI assistant's traces.	reworded
+memory.visualize_not_on_node	The memory graph picture is drawn by the agent, and no agent is running on this device.	The memory graph picture is drawn by the AI assistant, and no AI assistant is running on this device.	reworded
+memory.write_not_on_node	Memories are written by the agent, and no agent is running on this device.	Memories are written by the AI assistant, and no AI assistant is running on this device.	reworded
+emergency.compose.delegated_session	Only the owner can stop or resume their agent; a delegated session can't.	Only the owner can stop or resume their AI assistant; a delegated session can't.	reworded
