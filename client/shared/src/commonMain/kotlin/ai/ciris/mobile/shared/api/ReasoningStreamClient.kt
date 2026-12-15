@@ -116,7 +116,10 @@ class ReasoningStreamClient(
         } finally {
             client.close()
         }
-    }.flowOn(AgentTraffic.Background) // a (re)connect is a poll: paced, and it yields to the user
+    // The only live sign that the AI assistant is working: one connection per chat, whose
+    // reconnects already back off in the caller. Paced like a poll, it waited 25 s at launch
+    // and the chat showed nothing for the first 8 s of a reply (CIRISClient#499).
+    }.flowOn(AgentTraffic.User)
 
     /**
      * Extract a compact one-line summary of an SSE event for the bubble payload.
