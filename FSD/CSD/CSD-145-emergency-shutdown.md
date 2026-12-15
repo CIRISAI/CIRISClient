@@ -85,13 +85,13 @@ Keys under `nav.stop.*`; English only until the pipeline runs.
 |---|---|---|
 | `nav.stop_everything` | Stop everything | exists |
 | `nav.stop.title` | Stop everything? | exists |
-| `nav.stop.fact_what_ask` | Your assistant on this device shuts down now. Opening the app again starts it. | built (CC's reading, §6.2: say plainly that a restart brings it back) |
+| `nav.stop.fact_what_ask` | Your AI assistant on this device shuts down now. Opening the app again starts it. | built (CC's reading, §6.2: say plainly that a restart brings it back) |
 | `nav.stop.fact_keeps` | Your files, your circles and every record stay exactly as they are. | exists |
-| `nav.stop.fact_keeps_desktop` | Your files, your circles and every record stay. This device goes offline with your assistant until you open the app again. | built, desktop only |
-| `nav.stop.stopped` | Your assistant has stopped. Open the app again to start it. | built |
-| `nav.stop.still_running` | Your assistant was asked to stop and is still answering. Press again if it keeps running. | built |
-| `nav.stop.sent` | Your assistant was asked to shut down. Checking that it has… | built: the line while the health read is asked again, with no Close |
-| `nav.stop.not_confirmed` | This app could not confirm that your assistant was asked to shut down. It may still be running. | exists |
+| `nav.stop.fact_keeps_desktop` | Your files, your circles and every record stay. This device goes offline with your AI assistant until you open the app again. | built, desktop only |
+| `nav.stop.stopped` | Your AI assistant has stopped. Open the app again to start it. | built |
+| `nav.stop.still_running` | Your AI assistant was asked to stop and is still answering. Press again if it keeps running. | built |
+| `nav.stop.sent` | Your AI assistant was asked to shut down. Checking that it has… | built: the line while the health read is asked again, with no Close |
+| `nav.stop.not_confirmed` | This app could not confirm that your AI assistant was asked to shut down. It may still be running. | exists |
 | `nav.stop.nothing_body` | No assistant is thinking or acting on this device, so there is nothing to stop. … | exists |
 
 ### 2.3 CSD/5, the sheet

@@ -254,7 +254,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "Signature — 'Checks: signed by this agent's key' | 'Does not check' | 'Cannot be checked here' (the proof names a key other than the agent's current one: the agent verifies against its CURRENT key only and ignores the key id the receipt names, CIRISAgent#1220 — so a genuine receipt from before a rotation must not read as forged; data_receipt_key_not_current says why)"
+    renders: "Signature — 'Checks: signed by this AI assistant's key' | 'Does not check' | 'Cannot be checked here' (the proof names a key other than the agent's current one: the agent verifies against its CURRENT key only and ignores the key id the receipt names, CIRISAgent#1220 — so a genuine receipt from before a rotation must not read as forged; data_receipt_key_not_current says why)"
     tag: data_receipt_verdict
   - ceg: x_private:deletion_proof_records
     use: display-only
@@ -943,7 +943,7 @@ third names who signs — nobody:
 ```yaml
 expect:
   visible: [sheet_delete_traces, delete_traces_fact_1, delete_traces_fact_2, delete_traces_fact_3]
-  text: {delete_traces_fact_3: "Nobody. The agent files the request under your session; it does not sign it as you (CIRISAgent#1212)."}
+  text: {delete_traces_fact_3: "Nobody. The AI assistant files the request under your session; it does not sign it as you (CIRISAgent#1212)."}
 ```
 
 Click `btn_delete_traces_confirm`. What comes back stays on the card, and reads
@@ -952,7 +952,7 @@ REQUESTED — never done:
 ```yaml
 expect:
   visible: [data_lens_deletion_requested, data_lens_deletion_lens, data_lens_deletion_local, data_row_deletion_sla]
-  text: {data_lens_deletion_status: "Requested — not done", data_row_deletion_sla: "None reported. The agent returns no deletion deadline and no completion (CIRISAgent#1212), so this stays at requested."}
+  text: {data_lens_deletion_status: "Requested — not done", data_row_deletion_sla: "None reported. The AI assistant returns no deletion deadline and no completion (CIRISAgent#1212), so this stays at requested."}
 ```
 
 The row says "none reported"; the number in it is CIRISAgent#1212's to supply.

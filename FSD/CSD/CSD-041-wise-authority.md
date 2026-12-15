@@ -154,13 +154,13 @@ it keeps the plain dialog below, unchanged.
 ```
 - **One dialog per kind** (`IdentityChangeDialog.kt`), titled by kind
   (`txt_identity_change_title`):
-  - *amendment*: "Request to change this agent's identity". The text sits in a
+  - *amendment*: "Request to change this AI assistant's identity". The text sits in a
     selectable monospace block (`code_identity_proposed`) that is never trimmed,
     reflowed or rendered as markdown. "Why (M-1, Adaptive Coherence)"
     (`txt_identity_m1`) always shows, and says "No justification was stated" when
     there is none. A conscience objection (`note_identity_objection`) sits above
     it; `wa_edited` adds `note_identity_wa_edited`.
-  - *base_link*: "Anchor this agent's identity to its template". Template name,
+  - *base_link*: "Anchor this AI assistant's identity to its template". Template name,
     version and the full 64-hex manifest digest (`code_identity_manifest_digest`,
     copy: `btn_identity_copy_digest`).
   - *reapproval*: "Re-approve an existing identity amendment". The text and M-1,

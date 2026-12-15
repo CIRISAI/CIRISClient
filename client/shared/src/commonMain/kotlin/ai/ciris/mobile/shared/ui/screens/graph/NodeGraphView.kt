@@ -375,11 +375,12 @@ private fun NodeGraphEdge.dashed(): Boolean = when (category) {
 }
 
 /** One plain-English sentence per category, for the legend + detail panel. */
+@androidx.compose.runtime.Composable
 private fun EdgeCategory.legendLabel(): String = when (this) {
-    EdgeCategory.STEWARDSHIP -> "Stewardship — you are responsible FOR a node/community/child, never an owner OF one."
-    EdgeCategory.PARTNERSHIP -> "Partnership / delegation — you hand a duty TO an agent (or a trusted person)."
-    EdgeCategory.CONSENT -> "Consent — a scoped, revocable data flow from one point to another."
-    EdgeCategory.TRUST -> "Trust — delegated authority over a whole domain (e.g. medical, legal)."
+    EdgeCategory.STEWARDSHIP -> localizedString("mobile.graph_legend_stewardship")
+    EdgeCategory.PARTNERSHIP -> localizedString("mobile.graph_legend_partnership")
+    EdgeCategory.CONSENT -> localizedString("mobile.graph_legend_consent")
+    EdgeCategory.TRUST -> localizedString("mobile.graph_legend_trust")
 }
 
 /**
@@ -619,7 +620,7 @@ fun NodeGraphView(
                     // The CC 0.5.1 distinction, in one line: you DELEGATE to people /
                     // agents, but you STEWARD nodes / communities / children.
                     Text(
-                        text = "Delegate → agent/person · Steward → node/community/child",
+                        text = localizedString("mobile.graph_legend_delegate_steward"),
                         style = MaterialTheme.typography.labelSmall,
                         color = GraphColors.LabelColorMuted,
                         fontWeight = FontWeight.Bold,

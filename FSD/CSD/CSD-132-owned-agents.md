@@ -1,4 +1,4 @@
-# CSD-132 — Agents you own (My things › Devices & keys)
+# CSD-132 — AI assistants you own (My things › Devices & keys)
 
 **CSD**: CSD-132 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the steward's ask for a browsable roster of the agents a person owns; CIRISServer#840 (owned-nodes fields, rename of any owned node)
 **Reads with**: CSD-035 (Nodes — every node, agents or not), CSD-037 (release, held for the roster's quorum), CSD-085 (claim), CSD-087 (verify a build), CSD-131 (owner requests, which confirm a managed agent)
@@ -36,8 +36,8 @@ per agent node, agents first:
 
 | row | when | what it says |
 |---|---|---|
-| **Runs an agent** | the owned-nodes row's `agents` names at least one occurrence | the name (or "Unnamed"), the node key, whether it is known to the federation |
-| **May run an agent** | `agents` is absent (unknown), and the node is not one of your own roster devices | the same, plus that its agent is not confirmed from one of your devices yet (CSD-131) |
+| **Runs an AI assistant** | the owned-nodes row's `agents` names at least one occurrence | the name (or "Unnamed"), the node key, whether it is known to the federation |
+| **May run an AI assistant** | `agents` is absent (unknown), and the node is not one of your own roster devices | the same, plus that its agent is not confirmed from one of your devices yet (CSD-131) |
 
 A roster device with no agent is a device, not an agent, and stays on My
 Identity. Each card offers **Rename** (a dialog), **Make known to the
@@ -57,8 +57,8 @@ fields:
   - ceg: x_private:owned_agent
     use: display-only
     type: string
-    example: "Echo · 3f9a…c21e · Runs an agent · Known to the federation"
-    renders: "one card per owned agent node: label or 'Unnamed', the node key, 'Runs an agent' or 'May run an agent', and the announced state (or that it is not recorded)"
+    example: "Echo · 3f9a…c21e · Runs an AI assistant · Known to the federation"
+    renders: "one card per owned agent node: label or 'Unnamed', the node key, 'Runs an AI assistant' or 'May run an AI assistant', and the announced state (or that it is not recorded)"
     tag: "row_owned_agent_*"
   - ceg: x_private:owned_agent_rename
     use: emit
@@ -82,7 +82,7 @@ fields:
 
 ```yaml csd:states
 populated: {tag: screen_owned_agents, renders: "the intro, Claim a node, and one card per agent node"}
-empty:     {tag: owned_agents_empty, renders: "'You don't own a node that runs an agent yet. Claim one to see it here.'"}
+empty:     {tag: owned_agents_empty, renders: "'You don't own a device that runs an AI assistant yet. Claim one to see it here.'"}
 loading:   {tag: screen_owned_agents, renders: "the intro and Claim; the cards fill in when the owned nodes are read"}
 error:     {tag: owned_agents_announce_error, renders: "an announce refusal by id; release and rename refusals render through their own confirm and dialog"}
 ```
@@ -102,8 +102,8 @@ All at the local node, owner session.
 
 ## 4. Flow (how)
 
-1. My things › Devices & keys › Agents you own: `screen_owned_agents`.
-2. A node with `agents` shows "Runs an agent"; rename it (`btn_owned_agent_rename_{key}` → `input_owned_agent_name` → `btn_owned_agent_rename_save`); the card shows the new name on the re-read.
+1. My things › Devices & keys › AI assistants you own: `screen_owned_agents`.
+2. A node with `agents` shows "Runs an AI assistant"; rename it (`btn_owned_agent_rename_{key}` → `input_owned_agent_name` → `btn_owned_agent_rename_save`); the card shows the new name on the re-read.
 3. On a node not yet announced, `btn_owned_agent_announce_{key}`; the card reads "Known to the federation" on the re-read.
 4. `btn_owned_agent_release_{key}` opens CSD-037's release confirm.
 

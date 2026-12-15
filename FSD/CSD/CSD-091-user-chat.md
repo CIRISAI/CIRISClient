@@ -389,7 +389,7 @@ node keeps the signer's own copy, since attesting again is its way back). On a n
 question: other people's copies of the words are removed, and a copy someone
 already took elsewhere is not recalled. The way back (send again) is offered
 after it. The sentence must match the pin the node runs, so on 62.0.2 and 0.5
-it says the body is kept. The node says which (CIRISServer c04e9b6f, pushed, not
+it says the body is kept. This device says which (CIRISServer c04e9b6f, pushed, not
 run here): `GET /v1/chat/{id}/messages` carries a top-level
 `withdraw_effect: {message, file}`.
 

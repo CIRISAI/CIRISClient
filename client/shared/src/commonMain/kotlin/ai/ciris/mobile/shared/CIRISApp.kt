@@ -2286,6 +2286,19 @@ fun CIRISApp(
 
                                     // Test API call to verify token is actually accepted
                                     try {
+                                        // ASK THE SESSION, NOT THE NODE (iPhone, agent 3.0.10 over 3.0.3,
+                                        // 2026-12-15). A node answers its status without a session, so a
+                                        // refused session passed this check as "verified OK" and was kept:
+                                        // every screen then said "invalid or expired session" and nothing
+                                        // offered a sign-in. `/v1/auth/me` is the session's own answer; only
+                                        // when it cannot tell does the status read below decide, as before.
+                                        if (ai.ciris.mobile.shared.auth.launchSessionRefused(
+                                                renewed = renewed != null,
+                                                live = { apiClient.sessionLiveness(storedToken) },
+                                            )
+                                        ) {
+                                            throw Exception("401 Unauthorized: the node refused the stored session")
+                                        }
                                         val status = apiClient.getSystemStatus()
                                         PlatformLogger.i(TAG, " Token verified OK - backend status: ${status.status}")
                                         startupViewModel.setStatus("Token verified OK")
@@ -2342,7 +2355,7 @@ fun CIRISApp(
                                 startupViewModel.setKeepTimerAlive(true)
                                 startupViewModel.setStatus(
                                     if (shouldWaitForAgent()) LocalizationHelper.getString("mobile.status_waiting_agent")
-                                    else "Connecting to node..."
+                                    else LocalizationHelper.getString("mobile.status_connecting")
                                 )
 
                                 // Poll for WORK state with timeout
@@ -2356,7 +2369,7 @@ fun CIRISApp(
                                     // NODE mode, or a gate that has not answered yet — either
                                     // way there is no cognitive brain / WORK state to wait for.
                                     PlatformLogger.i(TAG, " No agent to wait for (clientMode=${clientMode ?: "unprobed"}) — skipping WORK-state wait")
-                                    startupViewModel.setStatus("Node ready")
+                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_ready"))
                                     agentReady = true
                                 }
 
@@ -2383,7 +2396,7 @@ fun CIRISApp(
 
                                         if (cogState != lastState) {
                                             PlatformLogger.i(TAG, " Agent state: $cogState")
-                                            startupViewModel.setStatus("Agent state: $cogState")
+                                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString())))
                                             lastState = cogState
                                         }
 
@@ -2405,13 +2418,13 @@ fun CIRISApp(
 
                                 if (!agentReady) {
                                     PlatformLogger.w(TAG, " Agent did not reach WORK state within timeout, proceeding anyway")
-                                    startupViewModel.setStatus("Agent ready (timeout)")
+                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_ready_timeout"))
                                 } else {
                                     // `shouldWaitForAgent`, not `isAgentMode`: this line
                                     // reports the OUTCOME of the wait above, and on an
                                     // unprobed gate that wait was skipped after setting
                                     // "Node ready" — the agent default contradicted it.
-                                    startupViewModel.setStatus(if (shouldWaitForAgent()) "Agent ready!" else "Node ready!")
+                                    startupViewModel.setStatus(LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.backend_live" else "mobile.status_ready"))
                                 }
 
                                 // Brief pause to show ready state. Not for a screen recreated
@@ -2527,9 +2540,67 @@ fun CIRISApp(
                 onDispose { ringWatcher.stop() }
             }
 
+            // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
+            // Held by the app, not by the call screen: looking at another room keeps the
+            // call, which is then the call bar on every screen. The background still leaves it.
+            val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
+            val activeCall by activeCalls.active.collectAsState()
+            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
+            val onActiveCallScreen = activeCall != null &&
+                (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
+            LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
+            LaunchedEffect(effectiveNodeUrl) { activeCalls.nodeChanged(effectiveNodeUrl) }
+            run {
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                DisposableEffect(lifecycle, activeCalls) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.backgrounded()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose { lifecycle.removeObserver(observer) }
+                }
+            }
+            // A call in another room asks first; nothing is left until the person answers.
+            var secondCall by remember { mutableStateOf<Screen.Call?>(null) }
+            // The held call's room as it was opened (a pair's contact, a room's count), to go back to it.
+            var activeCallRoute by remember { mutableStateOf<Screen.UserChat?>(null) }
+            fun openCall(target: Screen.Call) {
+                if (activeCalls.needsConfirm(target.room.communityId)) secondCall = target
+                else currentScreen = target
+            }
+            secondCall?.let { target ->
+                ai.ciris.mobile.shared.ui.screens.SecondCallConfirm(
+                    currentRoom = activeCall?.label ?: "",
+                    onLeaveAndJoin = { activeCalls.leave(); secondCall = null; currentScreen = target },
+                    onStay = { secondCall = null },
+                )
+            }
+            // The bar: on every screen but the call's own, while the call goes on.
+            val callBar: @Composable () -> Unit = {
+                val held = activeCall
+                if (held != null && !onActiveCallScreen && activeCallState != null &&
+                    ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState)
+                ) {
+                    ai.ciris.mobile.shared.ui.screens.CallBar(
+                        roomLabel = held.label,
+                        call = held.call,
+                        onReturn = {
+                            currentScreen = Screen.Call(
+                                room = activeCallRoute?.takeIf { it.communityId == held.room }
+                                    ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label),
+                            )
+                        },
+                        onLeave = { activeCalls.leave() },
+                    )
+                }
+            }
 
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
-                androidx.compose.foundation.layout.Box(modifier = contentModifier) {
+                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
+                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
+                androidx.compose.foundation.layout.Column(modifier = contentModifier) {
+                if (barOnTop) callBar()
+                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
             // What is COMPOSED, reported from inside the content (CIRISClient#149).
             ReportComposedScreen(composedScreen(currentScreen, brainPresent))
             when (currentScreen) {
@@ -2709,7 +2780,7 @@ fun CIRISApp(
 
                                                     // Check for degraded mode first - skip WORK state wait if no LLM
                                                     loginStatusMessage =
-                                                        if (shouldWaitForAgent()) "Waiting for agent..." else "Connecting to node..."
+                                                        LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
                                                     var agentReady = false
                                                     var inDegradedMode = false
                                                     var pollAttempts = 0
@@ -2744,7 +2815,7 @@ fun CIRISApp(
                                                                 agentReady = true
                                                                 break
                                                             }
-                                                            loginStatusMessage = "Agent state: $cogState"
+                                                            loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
                                                         } catch (e: Exception) {
                                                             loginStatusMessage = "Connecting to backend..."
                                                         }
@@ -3038,7 +3109,7 @@ fun CIRISApp(
                                 // reader gets the fact instead of the guess.
                                 PlatformLogger.i(TAG, " Local login successful, waiting for ${if (shouldWaitForAgent()) "agent" else "node"} (clientMode=${clientMode ?: "unprobed"})...")
                                 loginStatusMessage =
-                                    if (shouldWaitForAgent()) "Waiting for agent..." else "Connecting to node..."
+                                    LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
                                 var agentReady = false
                                 var inDegradedMode = false
                                 var pollAttempts = 0
@@ -3077,7 +3148,7 @@ fun CIRISApp(
                                             agentReady = true
                                             break
                                         }
-                                        loginStatusMessage = "Agent state: $cogState"
+                                        loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
                                     } catch (e: Exception) {
                                         loginStatusMessage = "Connecting to backend..."
                                     }
@@ -3285,8 +3356,7 @@ fun CIRISApp(
                                 // was not.
                                 platformLog(TAG, "[WARN][onResetSetup] local data erased; the CIRIS node at $attachedLive is still running with its previous state — restart it to finish")
                                 loginErrorMessage =
-                                    "Local data erased. The CIRIS node at $attachedLive is still running " +
-                                        "with its previous state — restart it to finish the reset."
+                                    LocalizationHelper.getString("mobile.reset_still_running", mapOf("address" to attachedLive.toString()))
                             }
 
                             if (!wiped) {
@@ -5047,7 +5117,7 @@ fun CIRISApp(
                     },
                     // Calls (CSD-134): only on a node that declares them.
                     onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                        { room -> currentScreen = Screen.Call(route.copy(communityId = room)) }
+                        { room -> openCall(Screen.Call(route.copy(communityId = room))) }
                     } else null,
                 )
             }
@@ -5058,7 +5128,9 @@ fun CIRISApp(
                 // Test mode captures a tone and a test pattern: the runner has no devices.
                 val roomId = call.room.communityId
                 val callVm = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                    remember(roomId, effectiveNodeUrl) {
+                    // The call already held for this room (the person came back to it), else a new one.
+                    val held = activeCalls.callFor(roomId, effectiveNodeUrl)
+                    held ?: remember(roomId, effectiveNodeUrl) {
                         val real = ai.ciris.mobile.shared.calls.media.platformCallMediaDevices()
                         ai.ciris.mobile.shared.viewmodels.CallViewModel(
                             room = roomId,
@@ -5070,8 +5142,15 @@ fun CIRISApp(
                         )
                     }
                 } else null
-                // Leaving the screen leaves the call: it never runs on unseen.
-                DisposableEffect(callVm) { onDispose { callVm?.close() } }
+                // The app holds the call (CSD-134 §2.3). Leaving this screen keeps a call that is
+                // joining or joined, as the call bar; one never joined, or ended, is let go here.
+                LaunchedEffect(callVm) {
+                    if (callVm != null) {
+                        activeCalls.hold(roomId, effectiveNodeUrl, call.room.contactLabel, callVm)
+                        activeCallRoute = call.room
+                    }
+                }
+                DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
                 val contacts by contactsViewModel.contacts.collectAsState()
                 CallScreen(
                     answer = call.answer,
@@ -5990,13 +6069,15 @@ fun CIRISApp(
                 val ringContacts by contactsViewModel.contacts.collectAsState()
                 ai.ciris.mobile.shared.ui.screens.IncomingCallBanner(
                     watcher = ringWatcher,
-                    inCallRoom = (currentScreen as? Screen.Call)?.room?.communityId,
+                    inCallRoom = activeCall?.room?.takeIf { activeCallState != null && ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState) },
                     nameOf = { person, room -> ai.ciris.mobile.shared.models.federation.ringCallerName(person, room, ringContacts) },
                     onAnswer = { ring ->
                         val pair = ringContacts.firstOrNull { it.chatCommunityId == ring.room }
                         val label = pair?.displayName()
                             ?: ring.byPerson?.let { p -> ringContacts.firstOrNull { it.keyId == p }?.displayName() }
                             ?: ""
+                        // The banner said answering leaves the call this device is in.
+                        if (activeCalls.needsConfirm(ring.room)) activeCalls.leave()
                         currentScreen = Screen.Call(
                             room = Screen.UserChat(
                                 contactKeyId = pair?.keyId,
@@ -6010,7 +6091,9 @@ fun CIRISApp(
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                 )
             }
-                } // close Box(modifier = contentModifier)
+                } // close Box(the screen)
+                if (!barOnTop) callBar()
+                } // close Column(modifier = contentModifier)
             } // close mainScreenContent lambda
 
             // ─── The shell (locked spec, wave 1) ─────────────────────────────
@@ -7653,7 +7736,7 @@ private fun VersionMismatchBanner(
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Node is v$nodeVersion — app built for v$clientVersion. Update recommended.",
+                text = localizedString("mobile.version_mismatch_banner", mapOf("server" to nodeVersion.toString(), "client" to clientVersion.toString())),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )

@@ -749,7 +749,7 @@ class StartupViewModel(
             _consolidatorStatus.value = null
         }
 
-        _statusMessage.value = "Agent Runtime Ready!"
+        _statusMessage.value = LocalizationHelper.getString("mobile.startup_runtime_ready")
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Displaying 'Agent Runtime Ready!' for 1.2s")
         delay(1200) // Brief pause to show ready state BEFORE transitioning
         _phase.value = StartupPhase.READY

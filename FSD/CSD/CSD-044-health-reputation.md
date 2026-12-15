@@ -86,7 +86,7 @@ fields:
   - ceg: x_private:circle_context
     use: display-only
     type: string
-    example: "One score for the agent, the same in every circle. CIRIS cannot yet measure standing within a single circle."
+    example: "One score for the AI assistant, the same in every circle. CIRIS cannot yet measure standing within a single circle."
     renders: "a sentence under the header saying the number is NOT this circle's — the honest interim until a per-cohort standing exists. The card still does not vary by circle"
     tag: txt_capacity_not_per_circle
   - ceg: x_private:consent_scope_analyze

@@ -376,7 +376,7 @@ class ConsentViewModel(
 
                 logInfo(method, "Partnership request submitted")
                 if (!current(epoch)) return@launchInSession
-                _successMessage.value = "Partnership request submitted. The agent will review your request."
+                _successMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.consent_partnership_submitted")
 
                 // Update UI to show pending state
                 _consentData.value = _consentData.value.copy(partnershipPending = true)
@@ -422,7 +422,7 @@ class ConsentViewModel(
                                 _successMessage.value = "Partnership approved! You now have PARTNERED consent."
                             }
                             "rejected" -> {
-                                _error.value = "Partnership request was declined by the agent."
+                                _error.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.consent_partnership_declined")
                             }
                         }
                         loadConsentData()

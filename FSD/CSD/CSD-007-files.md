@@ -142,7 +142,7 @@ and 5.3.2.6 when this card was first written, and the passages of this card and 
 |---|---|
 | a matching digest | opens; `file_digest_verified` says "Verified: SHA-256 2cf24dba5fb0…" |
 | a digest the bytes do not hash to | **`file_unreadable`**: "Unreadable — the bytes this node sent don't match the digest it sent with them. They aren't shown or saved." No preview, no Save a copy. |
-| no digest (a 0.5.215/216 node) | opens; `file_digest_not_sent` says "Not verified: this node sent no digest with the bytes. That needs ciris-server 0.5.217 or newer." |
+| no digest (a 0.5.215/216 node) | opens; `file_digest_not_sent` says "Not verified: this device sent no digest with the bytes. That needs ciris-server 0.5.217 or newer." |
 | a digest in another algorithm | opens; `file_digest_not_sent` says which algorithm, and that this app can't check it |
 
 The digest is over the plaintext this node opened. It is the node's word, not

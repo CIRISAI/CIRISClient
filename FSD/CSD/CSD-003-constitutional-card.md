@@ -249,8 +249,8 @@ absent):
 | `mobile.constitutional_family_not_on_node` | `NOT REPORTED` | the chip, in `not_on_this_node` |
 | `mobile.constitutional_family_unknown` | `UNKNOWN` | the chip, in `error` and `refused` |
 | `mobile.constitutional_holders_error` | `Could not read the accord holders. This is not a report that there are none.` | the holders line, in `error` |
-| `mobile.constitutional_holders_refused` | `This node would not list the accord holders. This is not a report that there are none.` | the holders line, in `refused` |
-| `mobile.constitutional_holders_not_on_node` | `This node does not list its accord holders.` | the holders line, in `not_on_this_node` |
+| `mobile.constitutional_holders_refused` | `This device would not list the accord holders. This is not a report that there are none.` | the holders line, in `refused` |
+| `mobile.constitutional_holders_not_on_node` | `This device does not list its accord holders.` | the holders line, in `not_on_this_node` |
 
 Loading draws the existing `mobile.state_loading`. A key exists in the bundle
 that no screen draws, `mobile.constitutional_killswitch_disarmed` ("Kill-switch
@@ -501,9 +501,9 @@ English sentence in the bundle yet.
 | part | on a 0.6 node |
 |---|---|
 | the standing | from halt-status, as on 0.5.x |
-| armed | "Whether a holder's halt would reach this node is not known: this node does not report it." halt-status carries no armed member: 0.6: pending (CIRISServer, O1, O13) |
+| armed | "Whether a holder's halt would reach this device is not known: this device does not report it." halt-status carries no armed member: 0.6: pending (CIRISServer, O1, O13) |
 | the family chip | `not_on_this_node`: "NOT REPORTED" |
-| the holders line | `not_on_this_node`: "This node does not list its accord holders." No m is drawn |
+| the holders line | `not_on_this_node`: "This device does not list its accord holders." No m is drawn |
 | the two buttons | absent; `note_constitutional_edition` says the v62 genesis is the offline ceremony tool (`mobile.accord_edition2_offline_ceremony`) |
 | an unknown edition | the same, with `mobile.accord_edition_unknown` |
 

@@ -31,6 +31,9 @@ import org.bytedeco.ffmpeg.global.avutil.av_dict_set
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
 import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.javacpp.PointerPointer
+import ai.ciris.mobile.shared.platform.PlatformLogger
+import org.bytedeco.ffmpeg.global.avutil.av_strerror
+import org.bytedeco.javacpp.BytePointer
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -104,10 +107,20 @@ fun desktopShareSource(target: ShareTarget): VideoSource {
 
 /**
  * The camera, opened now so a busy or missing one is null here rather than a
- * source that never delivers: 640x480 at 15 fps, I420.
+ * source that never delivers: 640x480 at 15 fps, I420. When it is null the log
+ * says why: FFmpeg not loaded (and its error), no device listed, or each device
+ * with the error FFmpeg gave for it. A camera that is plainly there and still
+ * "unavailable" was a line with no reason in it (Linux, client 0.6.13).
  */
 fun desktopCamera(): VideoSource? {
-    if (!Ffmpeg.loaded) return null
+    val (source, why) = openDesktopCamera()
+    if (source == null) PlatformLogger.w(CAPTURE_LOG_TAG, "[camera] not opened: $why")
+    return source
+}
+
+/** The opened camera, or null and the reason. */
+internal fun openDesktopCamera(): Pair<VideoSource?, String> {
+    if (!Ffmpeg.loaded) return null to "FFmpeg did not load: ${Ffmpeg.error}"
     val want = listOf(
         mapOf("video_size" to "640x480", "framerate" to "15"),
         mapOf("video_size" to "640x480", "framerate" to "30"), // avfoundation takes only modes the camera lists
@@ -118,15 +131,25 @@ fun desktopCamera(): VideoSource? {
         DesktopOs.LINUX -> "video4linux2" to linuxCameras()
         DesktopOs.WINDOWS -> "dshow" to listDevices("dshow").map { "video=$it" }
         DesktopOs.MAC -> "avfoundation" to listOf("0")
-        DesktopOs.OTHER -> return null
+        DesktopOs.OTHER -> return null to "no camera input is built for ${System.getProperty("os.name")}"
     }
+    if (urls.isEmpty()) {
+        val where = if (DesktopOs.current == DesktopOs.LINUX) " and /dev has no video* device" else ""
+        return null to "$format lists no camera$where"
+    }
+    val tried = mutableListOf<String>()
     for (url in urls) {
         val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_W, CAMERA_H, CAMERA_FPS)
-        if (src.open()) return src
+        if (src.open()) {
+            if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $url after: ${tried.joinToString("; ")}")
+            return src to ""
+        }
+        tried += "$url: ${src.failure}"
     }
-    return null
+    return null to "$format, ${urls.size} device(s), none opened: ${tried.joinToString("; ")}"
 }
 
+private const val CAPTURE_LOG_TAG = "DesktopCapture"
 private const val SHARE_MAX_W = 1280
 private const val SHARE_MAX_H = 1280
 private const val CAMERA_W = 640
@@ -204,6 +227,16 @@ private fun run(vararg cmd: String): String? = try {
     null
 }
 
+/** FFmpeg's text for an error code, with the code. */
+internal fun ffmpegError(code: Int): String {
+    val buf = BytePointer(256L)
+    return try {
+        if (av_strerror(code, buf, 256L) == 0) "${buf.string} ($code)" else "error $code"
+    } finally {
+        buf.deallocate()
+    }
+}
+
 /** What a capture device may hand over. Nothing here carries a patent licence question. */
 internal val CAPTURE_CODECS = setOf(AV_CODEC_ID_RAWVIDEO, AV_CODEC_ID_MJPEG, AV_CODEC_ID_BMP)
 
@@ -233,49 +266,64 @@ internal class FfmpegCaptureSource(
     private var thread: Thread? = null
     @Volatile private var running = false
 
-    /** Opens the device; false if it is missing, busy, or refuses every option set. */
+    /** Why the last [open] failed: one entry per option set tried, with FFmpeg's error. */
+    @Volatile var failure: String? = null
+        private set
+
+    /** Opens the device; false if it is missing, busy, or refuses every option set ([failure] says which). */
     @Synchronized
     fun open(): Boolean {
         if (input != null) return true
-        if (!Ffmpeg.loaded) return false
+        if (!Ffmpeg.loaded) return false.also { failure = "FFmpeg did not load: ${Ffmpeg.error}" }
         avdevice_register_all()
-        val fmt = av_find_input_format(format) ?: return false
+        val fmt = av_find_input_format(format) ?: return false.also { failure = "this FFmpeg has no $format input" }
+        val why = mutableListOf<String>()
         for (a in attempts) {
             val opts = AVDictionary(null)
             a.forEach { (k, v) -> av_dict_set(opts, k, v, 0) }
             val ctx = AVFormatContext(null)
             val r = avformat_open_input(ctx, url, fmt, opts)
             av_dict_free(opts)
-            if (r < 0) continue
-            if (avformat_find_stream_info(ctx, null as PointerPointer<*>?) < 0 || !openDecoder(ctx)) {
+            val label = a.entries.joinToString(",") { "${it.key}=${it.value}" }.ifEmpty { "defaults" }
+            if (r < 0) {
+                why += "$label: ${ffmpegError(r)}"
+                continue
+            }
+            val r2 = avformat_find_stream_info(ctx, null as PointerPointer<*>?)
+            val decoded = if (r2 < 0) "stream info: ${ffmpegError(r2)}" else openDecoder(ctx)
+            if (decoded != null) {
+                why += "$label: $decoded"
                 avformat_close_input(ctx)
                 continue
             }
             input = ctx
+            failure = null
             return true
         }
+        failure = why.joinToString(" | ")
         return false
     }
 
-    private fun openDecoder(ctx: AVFormatContext): Boolean {
+    /** Null when a decoder is open, else why not. */
+    private fun openDecoder(ctx: AVFormatContext): String? {
         for (i in 0 until ctx.nb_streams()) {
             val par = ctx.streams(i).codecpar()
             if (par.codec_type() != AVMEDIA_TYPE_VIDEO) continue
             if (par.codec_id() !in CAPTURE_CODECS) {
-                System.err.println("[call] capture $format: codec ${par.codec_id()} is not one this app decodes")
-                return false
+                return "it sends codec ${par.codec_id()}, which this app does not decode (raw, MJPEG or BMP only)"
             }
-            val codec = avcodec_find_decoder(par.codec_id()) ?: return false
-            val d = avcodec_alloc_context3(codec) ?: return false
-            if (avcodec_parameters_to_context(d, par) < 0 || avcodec_open2(d, codec, null as AVDictionary?) < 0) {
+            val codec = avcodec_find_decoder(par.codec_id()) ?: return "no decoder for codec ${par.codec_id()}"
+            val d = avcodec_alloc_context3(codec) ?: return "no decoder context"
+            val r = avcodec_parameters_to_context(d, par).takeIf { it < 0 } ?: avcodec_open2(d, codec, null as AVDictionary?)
+            if (r < 0) {
                 avcodec_free_context(d)
-                return false
+                return "decoder did not open: ${ffmpegError(r)}"
             }
             decoder = d
             stream = i
-            return true
+            return null
         }
-        return false
+        return "no video stream"
     }
 
     @Synchronized

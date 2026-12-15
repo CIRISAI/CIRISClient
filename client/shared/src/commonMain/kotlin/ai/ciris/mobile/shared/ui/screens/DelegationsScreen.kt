@@ -202,14 +202,13 @@ fun DelegationsScreen(
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Delegate to an agent or person",
+                text = localizedString("mobile.delegations_page_title"),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Authorize an agent or another person's fed-ID to act on your behalf — " +
-                    "offer them a code, approve a code they gave you, or manage what's active.",
+                text = localizedString("mobile.delegations_page_intro"),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -227,23 +226,21 @@ fun DelegationsScreen(
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(
-                        "Two different relationships",
+                        localizedString("mobile.delegations_relationships_title"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(8.dp))
                     RelationshipRow(
                         icon = CIRISIcons.robot,
-                        title = "Delegate → to an agent or person",
-                        body = "You hand a duty / agency TO someone (an agent or a trusted person) " +
-                            "so they can act for you. That's what this page does.",
+                        title = localizedString("mobile.delegations_rel_delegate_title"),
+                        body = localizedString("mobile.delegations_rel_delegate_body"),
                     )
                     Spacer(Modifier.height(8.dp))
                     RelationshipRow(
                         icon = CIRISIcons.nodeBox,
-                        title = "Steward → of a node, community, or child",
-                        body = "You are the accountable, responsible party FOR a node / community / " +
-                            "child — never an owner OF one. Manage those under Nodes, not here.",
+                        title = localizedString("mobile.delegations_rel_steward_title"),
+                        body = localizedString("mobile.delegations_rel_steward_body"),
                     )
                 }
             }
@@ -513,7 +510,7 @@ private fun OfferPane(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Authorize an agent or person to act on your behalf. You'll get a claim URL + PIN to hand to them.",
+            localizedString("mobile.delegations_offer_desc"),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -523,7 +520,7 @@ private fun OfferPane(
             onValueChange = onLabelChange,
             singleLine = true,
             enabled = !busy,
-            label = { Text("Label (e.g. my-laptop-agent)") },
+            label = { Text(localizedString("mobile.delegations_label_hint")) },
             modifier = Modifier.fillMaxWidth().testable("input_delegation_label"),
         )
         Spacer(Modifier.height(8.dp))
@@ -638,7 +635,7 @@ private fun OfferPane(
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                     Text(
-                        "Hand this to the agent or person",
+                        localizedString("mobile.delegations_hand_over"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,

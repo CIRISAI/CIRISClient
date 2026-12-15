@@ -89,7 +89,7 @@ fields:
     use: display-only
     type: string
     example: "att-owner-serve-1"
-    renders: "Owner delegation id — Named by this node: att-owner-serve-1 (mono). Read, never typed, on a 0.5.218 node"
+    renders: "Owner delegation id — Named by this device: att-owner-serve-1 (mono). Read, never typed, on a 0.5.218 node"
     tag: row_self_owner_delegation
   - ceg: x_private:node_key_id
     use: display-only
@@ -137,7 +137,7 @@ code does until that gap closes.
 populated: {tag: card_self_directed, renders: "all three axes, side by side (card_self_axis_{axis}), each with its own standing, since, reason and counts"}
 empty:     {tag: chip_self_standing_load_shed, renders: "not a whole-card state: an axis that has never been declared is a chip saying 'Never declared', and the card always shows all three"}
 loading:   {tag: progress_self_standing, renders: "the card frame with a progress affordance and no chip"}
-error:     {tag: banner_self_unreachable, renders: "'This node could not be reached — the three standings are unknown, which is not nothing in force.' A refused read is banner_self_refused; a 503 with unreadable_axes is banner_self_unreadable_axes and every other axis still renders, with the unreadable one saying 'could not read', never 'never declared'"}
+error:     {tag: banner_self_unreachable, renders: "'This device could not be reached — the three standings are unknown, which is not nothing in force.' A refused read is banner_self_refused; a 503 with unreadable_axes is banner_self_unreadable_axes and every other axis still renders, with the unreadable one saying 'could not read', never 'never declared'"}
 not_on_this_node: {tag: banner_self_refused, renders: "a 0.6 node mounts no /v1/admin/*: an id-less 404 is the route not mounted, and no standing is drawn (CSD/5 state `not_on_this_node`). Today the code draws it as a refusal (gap `not-on-this-node-drawn-as-refusal`)"}
 ```
 
@@ -361,7 +361,7 @@ node serves **none** of this card's routes.
   open_while: 'ConfirmSheet\('
 - id: not-on-this-node-drawn-as-refusal
   card: 'an id-less 404 is the route not mounted (every 0.6 node): the state is not_on_this_node, and no standing is drawn'
-  code: 'getSelfStanding folds every non-2xx without standings into SelfStandingOutcome.Refused, so a 404 draws banner_self_refused ("The node refused this read") with the status'
+  code: 'getSelfStanding folds every non-2xx without standings into SelfStandingOutcome.Refused, so a 404 draws banner_self_refused ("This device refused this read") with the status'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'SelfStandingOutcome\.NotMounted'
   blocked_on: 'a 0.6 node mounts no /v1/admin/*'

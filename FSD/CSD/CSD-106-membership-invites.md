@@ -161,7 +161,7 @@ fields:
 populated: {tag: invitations_list, renders: "the 'Invitations' heading and one row per open invitation of this hub's kind, newest first"}
 empty:     {tag: invitations_empty, renders: "nothing visible: no invitations is the normal case, and the hub's own empty state speaks. A zero-height marker carries the tag"}
 loading:   {tag: invitations_loading, renders: "a progress affordance and no sentence"}
-error:     {tag: invitations_error, renders: "'Couldn't read your invitations.' with the node's refusal by id. A node without the route is its own block, invitations_not_on_this_node: 'This node can't carry invitations yet. It needs ciris-server 0.5.218 or newer.', never 'you have none'"}
+error:     {tag: invitations_error, renders: "'Couldn't read your invitations.' with the node's refusal by id. A node without the route is its own block, invitations_not_on_this_node: 'This device can't carry invitations yet. It needs ciris-server 0.5.218 or newer.', never 'you have none'"}
 ```
 
 

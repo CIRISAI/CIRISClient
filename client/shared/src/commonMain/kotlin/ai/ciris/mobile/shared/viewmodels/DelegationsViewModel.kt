@@ -66,7 +66,7 @@ class DelegationsViewModel(
                         if (id == "auth.delegation_unavailable") "mobile.delegation_unavailable" else "mobile.attestation_unavailable",
                     )
                 status == 401 -> "Sign in as the owner first."
-                status == 403 -> "Only the node's owner can $action — a delegated session cannot."
+                status == 403 -> ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_owner_only")
                 else -> "Couldn't $action: ${e.message}"
             }
         }
@@ -157,7 +157,7 @@ class DelegationsViewModel(
         if (!offered()) return
         val name = label.trim()
         if (name.isEmpty()) {
-            _error.value = "Give the agent a label (e.g. my-laptop-agent)."
+            _error.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_label_required")
             return
         }
         if (mode == "existing" && existingKeyId?.trim().isNullOrEmpty()) {
@@ -166,7 +166,7 @@ class DelegationsViewModel(
         }
         act("create the delegation") {
             _lastCreated.value = api.create(name, mode, existingKeyId?.trim(), constraints)
-            _notice.value = "Delegation created — hand the URL + PIN to the agent."
+            _notice.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_created_notice")
             refresh()
         }
     }
@@ -184,12 +184,12 @@ class DelegationsViewModel(
         if (!offered()) return
         val code = userCode.trim()
         if (code.isEmpty()) {
-            _error.value = "Enter the code the agent gave you (e.g. ABCD-1234)."
+            _error.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_code_required")
             return
         }
         act("approve", unknownCode = true) {
             api.approve(code, constraints)
-            _notice.value = "Approved — the agent is now authorized to act on your behalf."
+            _notice.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_approved_notice")
             refresh()
         }
     }
@@ -250,7 +250,7 @@ class DelegationsViewModel(
                 PlatformLogger.w(TAG, "[$action] ${e.message}")
                 _error.value =
                     if (unknownCode && (e as? NodeRefusal)?.statusCode == 404) {
-                        "That code wasn't recognized — check it with the agent (codes expire)."
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_code_unknown")
                     } else {
                         failure(e, action)
                     }

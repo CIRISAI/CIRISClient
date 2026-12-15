@@ -992,7 +992,9 @@ private fun NodeSwitcherBadge(
     var expanded by remember { mutableStateOf(false) }
 
     val active = profiles.firstOrNull { it.id == activeId }
-    val label = active?.name ?: "Select node"
+    // The chip names the device itself ("This device" for the local one, the
+    // person's own name for another): no "Node:" prefix (owner's ruling, #381).
+    val label = active?.shownName() ?: localizedString("mobile.node_switcher_choose")
 
     Surface(
         color = theme.surface,
@@ -1028,7 +1030,7 @@ private fun NodeSwitcherBadge(
                         )
                     }
                     Text(
-                        text = "Node: $label",
+                        text = label,
                         fontSize = 10.sp,
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Medium,
@@ -1046,7 +1048,8 @@ private fun NodeSwitcherBadge(
                         text = {
                             Column {
                                 Text(
-                                    text = profile.shownName() + if (profile.id == activeId) "  (active)" else "",
+                                    text = profile.shownName() +
+                                        if (profile.id == activeId) "  " + localizedString("mobile.node_switcher_active_suffix") else "",
                                     fontSize = 13.sp,
                                     fontWeight = if (profile.id == activeId) FontWeight.Bold else FontWeight.Normal,
                                 )
@@ -1064,7 +1067,7 @@ private fun NodeSwitcherBadge(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("+ Add node", fontSize = 13.sp, color = theme.textAccent) },
+                    text = { Text(localizedString("mobile.node_switcher_add"), fontSize = 13.sp, color = theme.textAccent) },
                     onClick = {
                         expanded = false
                         onAddNode()
@@ -1073,7 +1076,7 @@ private fun NodeSwitcherBadge(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            "+ Add / claim a node",
+                            localizedString("mobile.node_switcher_add_claim"),
                             fontSize = 13.sp,
                             color = theme.textAccent,
                             fontWeight = FontWeight.Bold,

@@ -121,7 +121,7 @@ fun ToolEditDialog(
                             value = whenToUse,
                             onValueChange = { whenToUse = it },
                             label = { Text("When to Use") },
-                            placeholder = { Text("Describe when the agent should use this tool...") },
+                            placeholder = { Text(ai.ciris.mobile.shared.localization.localizedString("mobile.skill_tool_when_placeholder")) },
                             minLines = 3,
                             maxLines = 6,
                             modifier = Modifier

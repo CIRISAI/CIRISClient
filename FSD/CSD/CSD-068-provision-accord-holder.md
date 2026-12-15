@@ -169,7 +169,7 @@ fields:
     use: display-only
     type: string
     example: "portable_2fa"
-    renders: "Custody class the node recorded: portable_2fa — the minted custody_attestation's tier, shown to the producer (CC 4.2.2.1: a producer claim, and now at least a visible one). On v62 this becomes hardware_class + pq_custody: removable_offline, read from the record's attestation_evidence and verified at seating (§1.1)"
+    renders: "Custody class this device recorded: portable_2fa — the minted custody_attestation's tier, shown to the producer (CC 4.2.2.1: a producer claim, and now at least a visible one). On v62 this becomes hardware_class + pq_custody: removable_offline, read from the record's attestation_evidence and verified at seating (§1.1)"
     tag: txt_provision_holder_custody
   - ceg: x_private:token_present
     use: display-only
