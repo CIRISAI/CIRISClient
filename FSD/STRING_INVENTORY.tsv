@@ -3257,6 +3257,7 @@ mobile.identity_revoked_self	client	client	literal	-	-	-	-
 mobile.identity_roster_empty	client	client	literal	-	-	-	-
 mobile.identity_roster_held_body	client	client	literal	-	-	-	-
 mobile.identity_roster_title	client	client	literal	-	-	-	-
+mobile.identity_roster_unreadable	client	client	literal	-	-	-	-
 mobile.identity_scan_qr	client	client	literal	-	244	differs:9	-
 mobile.identity_self_title	client	client	literal	-	245	same	-
 mobile.identity_self_unresolved	client	client	literal	-	-	-	-
