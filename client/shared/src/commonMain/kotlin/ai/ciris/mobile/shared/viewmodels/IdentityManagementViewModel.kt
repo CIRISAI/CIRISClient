@@ -164,6 +164,14 @@ class IdentityManagementViewModel(
     val occurrences: StateFlow<List<SelfOccurrence>> = _occurrences.asStateFlow()
 
     /**
+     * The roster could not be read: the read failed, or it answered with no rows
+     * at all. An owner's roster always holds at least the device asking, so an
+     * empty answer is a list that could not be read, never "no devices".
+     */
+    private val _rosterUnreadable = MutableStateFlow(false)
+    val rosterUnreadable: StateFlow<Boolean> = _rosterUnreadable.asStateFlow()
+
+    /**
      * The fedcode this NEW device just minted (role 3) — render as text + QR for the
      * primary to enroll. Null until [enrollThisDevice] succeeds.
      */
@@ -262,6 +270,7 @@ class IdentityManagementViewModel(
                 if (keyId == null) {
                     _error.value = "Couldn't resolve this device's identity. Sign in / mint a fed-ID first."
                     _occurrences.value = emptyList()
+                    _rosterUnreadable.value = true
                     return@launch
                 }
                 _identityKeyId.value = keyId
@@ -301,10 +310,13 @@ class IdentityManagementViewModel(
         runCatching { devices.occurrences(keyId) }
             .onSuccess {
                 _occurrences.value = it.occurrences
+                _rosterUnreadable.value = it.occurrences.isEmpty()
+                if (it.occurrences.isEmpty()) PlatformLogger.w(TAG, "[refreshRoster] the roster answered with no rows")
                 it.occurrences.forEach { o -> ai.ciris.mobile.shared.ceg.DeviceNames.learn(o.occurrenceKeyId, o.label) }
             }
             .onFailure { e ->
                 PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
+                _rosterUnreadable.value = true
                 _error.value = "Couldn't load the device roster: ${e.message}"
             }
         refreshSubjectBlind(keyId)

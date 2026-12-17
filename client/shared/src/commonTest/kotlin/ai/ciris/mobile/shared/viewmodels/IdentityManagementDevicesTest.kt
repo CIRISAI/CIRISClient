@@ -180,6 +180,14 @@ class IdentityManagementDevicesTest {
         assertNull(vm.occurrences.value.single().revoked, "absent stays absent: it is not read as a version")
     }
 
+    @Test
+    fun anEmptyRosterIsAListThatCouldNotBeReadNotNoDevices() {
+        // An owner's roster holds at least the device asking; server 0.7.1 answers an
+        // unreadable one with 200 and no rows, and "No keys enrolled yet" was drawn under it.
+        assertTrue(vm(FakeDevices(rows = emptyList())).rosterUnreadable.value)
+        assertFalse(vm(FakeDevices(rows = listOf(row("a")))).rosterUnreadable.value)
+    }
+
     // ── Naming a device ───────────────────────────────────────────────────
 
     @Test

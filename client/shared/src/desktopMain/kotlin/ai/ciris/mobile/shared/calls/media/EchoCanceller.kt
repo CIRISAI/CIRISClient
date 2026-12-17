@@ -1,9 +1,11 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
@@ -536,6 +538,13 @@ class EchoCanceller internal constructor(
     private val yBlock = DoubleArray(n)
     private val outBlock = DoubleArray(n)
 
+    /** Energy in and out over the current report window, and whether the speaker played anything in it. */
+    private var reportMicEnergy = 0.0
+    private var reportOutEnergy = 0.0
+    private var reportFarCount = 0L
+    /** Where each report goes; the log by default, a test passes its own. */
+    internal var report: (String) -> Unit = { PlatformLogger.i("EchoCanceller", it) }
+
     /** The measured delay in milliseconds, once there is one. */
     val measuredDelayMs: Int? get() = synchronized(this) { estimator.delay?.let { it * n * 1000 / CallAudioFormat.SAMPLE_RATE } }
 
@@ -597,9 +606,30 @@ class EchoCanceller internal constructor(
             for (i in 0 until n) {
                 val v = outBlock[i].roundToInt()
                 out[b * n + i] = v.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                reportOutEnergy += out[b * n + i].toDouble().let { it * it }
             }
+            reportMicEnergy += me
         }
+        if (micCount / REPORT_SAMPLES != start / REPORT_SAMPLES) reportWindow()
         return out
+    }
+
+    /**
+     * One log line per [REPORT_SECONDS]: whether the speaker played anything, the
+     * measured delay, the filter's leak (1 untrained, near 0 converged) and how many
+     * dB quieter the sent sound was than the microphone. With the speaker playing,
+     * a reduction near 0 dB means the echo is not being taken out.
+     */
+    private fun reportWindow() {
+        val far = farCount > reportFarCount
+        val reduction = if (reportOutEnergy > 0 && reportMicEnergy > 0) 10 * log10(reportMicEnergy / reportOutEnergy) else null
+        report(
+            "[echo] speaker=${if (far) "playing" else "silent"} delay=${measuredDelayMs?.let { "${it}ms" } ?: "unmeasured"} " +
+                "leak=${"%.2f".format(mdf.leak)} reduction=${reduction?.let { "%.1fdB".format(it) } ?: "n/a"}",
+        )
+        reportMicEnergy = 0.0
+        reportOutEnergy = 0.0
+        reportFarCount = farCount
     }
 
     /**
@@ -647,3 +677,6 @@ class EchoCanceller internal constructor(
         return s
     }
 }
+
+private const val REPORT_SECONDS = 10
+private val REPORT_SAMPLES = (CallAudioFormat.SAMPLE_RATE * REPORT_SECONDS).toLong()
