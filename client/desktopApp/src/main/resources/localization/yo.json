@@ -2567,6 +2567,7 @@
     "identity_revoke_confirm": "Fagilé kọ́kọ́rọ́ yìí?",
     "identity_revoke_confirm_body": "Èyí ń yọ ẹ̀rọ náà kúrò nínú ara rẹ. Kò lè ṣe bí ìwọ mọ́. Fún ẹ̀rọ tí a jí, fọwọ́sí pẹ̀lú ẹ̀rọ tó ṣẹ́kù — má ṣe èyí tí ó sọnù.",
     "identity_roster_empty": "Kò sí kọ́kọ́rọ́ kankan tí a forúkọsílẹ̀ síbẹ̀. Fi ọ̀kan kún nísàlẹ̀.",
+    "identity_roster_unreadable": "A kò lè fi àwọn ẹ̀rọ rẹ hàn ní báyìí. Àwọn kan lè má sí nínú àkọsílẹ̀ yìí.",
     "identity_roster_title": "Àwọn Kọ́kọ́rọ́ Rẹ",
     "identity_scan_qr": "Scan QR",
     "identity_self_title": "fed-ID rẹ",

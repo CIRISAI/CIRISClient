@@ -2564,6 +2564,7 @@
     "identity_revoke_confirm": "Cabut kunci ini?",
     "identity_revoke_confirm_body": "Ini menghapus perangkat tersebut dari diri Anda. Ia tidak lagi dapat bertindak sebagai Anda. Untuk perangkat yang dicuri, tandatangani dengan perangkat yang masih ada — jangan pernah dengan yang hilang.",
     "identity_roster_empty": "Belum ada kunci yang didaftarkan. Tambahkan satu di bawah.",
+    "identity_roster_unreadable": "Perangkat Anda tidak dapat ditampilkan saat ini. Beberapa mungkin tidak muncul dalam daftar ini.",
     "identity_roster_title": "Kunci Anda",
     "identity_scan_qr": "Pindai QR",
     "identity_self_title": "Fed-ID Anda",

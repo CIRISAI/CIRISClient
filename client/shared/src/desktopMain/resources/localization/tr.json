@@ -2713,6 +2713,7 @@
     "identity_revoke_confirm": "Bu anahtar iptal edilsin mi?",
     "identity_revoke_confirm_body": "Bu, cihazı benliğinizden kaldırır. Artık sizin olarak hareket edemez. Çalınan bir cihaz için imzayı elinizde kalan bir cihazla atın — asla kaybolanla değil.",
     "identity_roster_empty": "Henüz kayıtlı anahtar yok. Aşağıdan bir tane ekleyin.",
+    "identity_roster_unreadable": "Cihazlarınız şu anda gösterilemiyor. Bu listede bazıları eksik olabilir.",
     "identity_roster_title": "Anahtarlarınız",
     "identity_scan_qr": "QR tara",
     "identity_self_title": "fed-ID'niz",

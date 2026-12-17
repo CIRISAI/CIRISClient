@@ -2851,6 +2851,7 @@
     "identity_revoke_confirm": "Révoquer cette clé ?",
     "identity_revoke_confirm_body": "Ceci retire l'appareil de votre soi. Il ne pourra plus agir en votre nom. Pour un appareil volé, signez avec un appareil survivant — jamais avec l'appareil perdu.",
     "identity_roster_empty": "Aucune clé enregistrée pour le moment. Ajoutez-en une ci-dessous.",
+    "identity_roster_unreadable": "Vos appareils ne peuvent pas être affichés pour le moment. Certains peuvent manquer dans cette liste.",
     "identity_roster_title": "Vos clés",
     "identity_scan_qr": "Scanner le QR",
     "identity_self_title": "Votre fed-ID",

@@ -2551,6 +2551,7 @@
     "identity_revoke_confirm": "この鍵を失効させますか？",
     "identity_revoke_confirm_body": "このデバイスをあなたの自己（セルフ）から削除します。以後、あなたとして行動できなくなります。盗難されたデバイスの場合は、手元に残っているデバイスで署名してください — 紛失したデバイスでは決して署名しないでください。",
     "identity_roster_empty": "まだ登録された鍵がありません。以下から追加してください。",
+    "identity_roster_unreadable": "現在、あなたのデバイスを表示できません。このリストに一部が表示されていない可能性があります。",
     "identity_roster_title": "あなたの鍵",
     "identity_scan_qr": "QRをスキャン",
     "identity_self_title": "あなたのフェデレーションID",

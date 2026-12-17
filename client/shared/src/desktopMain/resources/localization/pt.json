@@ -2305,6 +2305,7 @@
     "identity_revoke_confirm": "Revogar esta chave?",
     "identity_revoke_confirm_body": "Isto remove o dispositivo do seu eu. Ele não poderá mais agir como você. Em caso de dispositivo roubado, assine com um dispositivo remanescente — nunca com o perdido.",
     "identity_roster_empty": "Ainda não há chaves cadastradas. Adicione uma abaixo.",
+    "identity_roster_unreadable": "Seus dispositivos não podem ser exibidos no momento. Alguns podem estar faltando nesta lista.",
     "identity_roster_title": "Suas chaves",
     "identity_scan_qr": "Escanear QR",
     "identity_self_title": "Seu fed-ID",

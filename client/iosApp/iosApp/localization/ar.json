@@ -2700,6 +2700,7 @@
     "identity_revoke_confirm": "إبطال هذا المفتاح؟",
     "identity_revoke_confirm_body": "هذا يزيل الجهاز من ذاتك. لن يعود بإمكانه التصرف بصفتك. في حال سرقة جهاز، وقّع من جهاز سليم متبقٍ — وليس من الجهاز المفقود أبداً.",
     "identity_roster_empty": "لا توجد مفاتيح مسجَّلة بعد. أضف واحداً أدناه.",
+    "identity_roster_unreadable": "يتعذّر عرض أجهزتك الآن. قد تكون بعض الأجهزة مفقودة من هذه القائمة.",
     "identity_roster_title": "مفاتيحك",
     "identity_scan_qr": "مسح رمز QR",
     "identity_self_title": "معرّف الاتحاد الخاص بك",
