@@ -297,7 +297,6 @@ fun IdentityManagementScreen(
                     localizedString("mobile.identity_roster_unreadable"),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("identity_roster_unreadable"),
                 )
             } else if (occurrences.isEmpty()) {
                 Text(
