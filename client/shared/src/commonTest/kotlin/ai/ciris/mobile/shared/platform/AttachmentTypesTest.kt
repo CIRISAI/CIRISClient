@@ -15,7 +15,7 @@ class AttachmentTypesTest {
 
     private val chat = PickedFile.ALLOWED_MIME_TYPES
 
-    // --- desktop: the JFileChooser filter ---
+    // --- desktop: the file dialog's filter ---
 
     @Test
     fun theChatChooserHasNoAllFilesChoice() {

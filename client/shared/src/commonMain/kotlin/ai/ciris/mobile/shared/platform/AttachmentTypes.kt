@@ -6,8 +6,8 @@ package ai.ciris.mobile.shared.platform
  *
  * The chat paperclip sends only [PickedFile.ALLOWED_MIME_TYPES]; every picker
  * offers only those, and `InteractViewModel.addAttachment` checks again with
- * [isChatAttachable], because a picker can be talked past (a typed file name
- * in a JFileChooser, a content provider that lies about its type).
+ * [isChatAttachable], because a picker can be talked past (a file name typed
+ * into the desktop's dialog, a content provider that lies about its type).
  *
  * HEIC is REFUSED, not converted: the agent takes JPEG/PNG/GIF/WebP, and a
  * HEIC→JPEG step on iOS is iosMain code this repo's Linux CI cannot compile or

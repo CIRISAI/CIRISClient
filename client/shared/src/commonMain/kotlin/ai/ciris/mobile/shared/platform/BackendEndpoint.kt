@@ -100,41 +100,65 @@ fun backendEndpoint(runWithoutAi: Boolean): BackendEndpoint =
  * "the owner said no" from "nobody has said anything", and reading the second
  * as the first is how a recorded hand-off got undone (CIRISClient#48).
  */
-fun runWithoutAiRecorded(envContent: String?): Boolean? {
-    if (envContent.isNullOrBlank()) return null
-    for (raw in envContent.lineSequence()) {
-        val line = raw.trim()
-        if (line.isEmpty() || line.startsWith("#")) continue
-        val key = line.substringBefore('=', "").trim()
-        if (!key.equals("CIRIS_RUN_WITHOUT_AI", ignoreCase = true)) continue
-        val value = line.substringAfter('=', "").trim()
-            .removeSurrounding("\"").removeSurrounding("'").trim()
-        return value.lowercase() in setOf("true", "1", "yes")
-    }
-    return null
-}
+fun runWithoutAiRecorded(envContent: String?): Boolean? =
+    envValue(envContent, "CIRIS_RUN_WITHOUT_AI")?.let { it.lowercase() in RUN_WITHOUT_AI_TRUE }
 
-fun runWithoutAiFromEnv(envContent: String?): Boolean {
-    if (envContent.isNullOrBlank()) return false
-    for (raw in envContent.lineSequence()) {
-        val line = raw.trim()
-        if (line.isEmpty() || line.startsWith("#")) continue
-        val key = line.substringBefore('=', "").trim()
-        if (!key.equals("CIRIS_RUN_WITHOUT_AI", ignoreCase = true)) continue
-        val value = line.substringAfter('=', "").trim()
-            .removeSurrounding("\"").removeSurrounding("'").trim()
-        // EXACTLY the set the agent's reader accepts — no wider, no narrower.
-        //
-        // This is not a detail. Reviewing this file, the agent found their own
-        // reader also accepted `on`, so `CIRIS_RUN_WITHOUT_AI=on` in a
-        // hand-edited .env would have sent the agent to :4243 while we polled
-        // :8080 — a dead app, with nothing in either log saying why. They
-        // narrowed to match (CIRISAgent da584bc1d). A widening on either side
-        // desynchronises the two, so the negative cases are tested here too.
-        return value.lowercase() in setOf("true", "1", "yes")
+fun runWithoutAiFromEnv(envContent: String?): Boolean = runWithoutAiRecorded(envContent) == true
+
+// EXACTLY the set the agent's reader accepts — no wider, no narrower.
+//
+// This is not a detail. Reviewing this file, the agent found their own
+// reader also accepted `on`, so `CIRIS_RUN_WITHOUT_AI=on` in a
+// hand-edited .env would have sent the agent to :4243 while we polled
+// :8080 — a dead app, with nothing in either log saying why. They
+// narrowed to match (CIRISAgent da584bc1d). A widening on either side
+// desynchronises the two, so the negative cases are tested here too.
+private val RUN_WITHOUT_AI_TRUE = setOf("true", "1", "yes")
+
+/**
+ * What `.env` content records for [key]: the value of the first line that names
+ * it, quotes and spacing removed, or null when no line does. A line that names
+ * the key and gives it nothing answers the empty string, which is not null:
+ * "recorded as empty" and "never recorded" are different answers.
+ *
+ * This is the client's reader for the wizard's answer above. It is NOT how the
+ * agent reads the file where a file is unusual (a key named twice, a name in
+ * another case, quotes inside quotes); [envValueAsAgentReads] is.
+ */
+fun envValue(envContent: String?, key: String): String? =
+    envLines(envContent).firstOrNull { it.first.equals(key, ignoreCase = true) }
+        ?.second?.removeSurrounding("\"")?.removeSurrounding("'")?.trim()
+
+/**
+ * What the AGENT's launcher reads for [key] out of the same content, for a value
+ * the two must agree on to the character: the node's key id (`CIRIS_NODE_KEY_ID`,
+ * desktop's `NodeLaunchArgs`), where a different answer is a different node.
+ *
+ * CIRISAgent `ciris_engine/node_only.py` (`read_env_file`, then
+ * `node_only_config`), read at 0e977bc4. Its rule, kept line for line:
+ *  - a line is trimmed; blank lines, lines that start with `#` and lines with no
+ *    `=` are skipped;
+ *  - the name is what is before the first `=`, trimmed, and is matched EXACTLY;
+ *  - the value is what is after it, trimmed, with ONE pair of matching quotes
+ *    taken off when it starts and ends with the same one;
+ *  - the LAST line that names the key wins, and it wins even when it is empty;
+ *  - the value is then trimmed again, and an empty one is no value.
+ *
+ * Null when the content records no value for [key] by that rule.
+ */
+fun envValueAsAgentReads(envContent: String?, key: String): String? =
+    envLines(envContent).lastOrNull { it.first == key }?.second?.let { value ->
+        val quoted = value.length >= 2 && value.first() == value.last() && value.first() in "\"'"
+        (if (quoted) value.substring(1, value.length - 1) else value).trim().takeIf { it.isNotEmpty() }
     }
-    return false
-}
+
+/** The `name=value` lines of `.env` content, each side trimmed: the one place a line of that file is taken apart. */
+private fun envLines(envContent: String?): List<Pair<String, String>> =
+    envContent.orEmpty().lineSequence().map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+        .map { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+        .filter { it.first.isNotEmpty() }
+        .toList()
 
 /**
  * The endpoint this process is using, resolved once the home's `.env` has been read.
