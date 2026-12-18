@@ -75,9 +75,10 @@ internal class NoiseSuppressor(private val n: Int = AEC_BLOCK) {
 
     /**
      * One block: [power] is |FFT|² of the windowed signal, [size] bins. Returns the
-     * gain per bin (amplitude, [FLOOR]..1), valid until the next call.
+     * gain per bin (amplitude, [FLOOR]..1), valid until the next call. A block
+     * that is not [counted] is suppressed like any other and left out of [report].
      */
-    fun gains(power: DoubleArray): DoubleArray {
+    fun gains(power: DoubleArray, counted: Boolean = true): DoubleArray {
         blocks++
         if (blocks <= LEARN_BLOCKS) {
             // The first tenth of a second is taken as the room: nobody is in the call yet.
@@ -124,9 +125,11 @@ internal class NoiseSuppressor(private val n: Int = AEC_BLOCK) {
             sumNoise += weight * noise[k]
             sumLeft += weight * g * g * noise[k]
         }
-        windowNoise += sumNoise
-        windowLeft += sumLeft
-        windowBlocks++
+        if (counted) {
+            windowNoise += sumNoise
+            windowLeft += sumLeft
+            windowBlocks++
+        }
         return gain
     }
 
@@ -136,8 +139,8 @@ internal class NoiseSuppressor(private val n: Int = AEC_BLOCK) {
     /**
      * The noise at the microphone over the window since the last call, in dBFS
      * (root mean square against full scale), and how many dB of it the gain took
-     * off. Null before anything was measured or when the microphone gave pure
-     * silence. Clears the window.
+     * off. Null before anything was measured, when the microphone gave pure
+     * silence, or when the speaker played through the whole window. Clears the window.
      */
     fun report(): Pair<Double, Double>? {
         val b = windowBlocks
