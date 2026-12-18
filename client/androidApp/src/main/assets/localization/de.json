@@ -5059,6 +5059,7 @@
       "reaches_substrate_yes": "Dies ändert, was das Substrat akzeptiert: Die Tür wird geschlossen, nicht nur vermerkt.",
       "reaches_substrate_no": "Dies ändert nur, was dieser Knoten erfasst: Es wird vermerkt, doch was das Substrat akzeptiert, bleibt unverändert.",
       "catalogue_not_on_this_node": "Dieser Knoten veröffentlicht seine Leiter nicht (kein /v1/operations), diese Sprossen sind daher die eigene Kopie dieser App. Der Knoten entscheidet weiterhin über Stufe, Bereich und Quorum, wenn Sie bestätigen.",
+      "not_on_this_node": "Moderationsaktionen sind auf diesem Gerät noch nicht verfügbar.",
       "catalogue_unreadable": "Die Leiter dieses Knotens konnte nicht gelesen werden ({detail}), diese Sprossen sind daher die eigene Kopie dieser App. Der Knoten entscheidet weiterhin über Stufe, Bereich und Quorum, wenn Sie bestätigen.",
       "not_reached_unstated": "Dieser Knoten nennt für diese Sprosse keine gesonderte Grenze, die über das hinausgeht, was er weiter oben erreicht."
     },
@@ -5391,7 +5392,7 @@
       "appearance_save": "Aussehen speichern",
       "appearance_title": "Aussehen",
       "cancel_button": "Abbrechen",
-      "confirm_block_body": "Das Blockieren verweigert allen Verkehr von diesem Peer. Du kannst später entsperren.",
+      "confirm_block_body": "Das Blockieren markiert diese Person auf diesem Gerät. Es stoppt ihre Nachrichten oder Anrufe noch nicht. Sie können die Blockierung später wieder aufheben.",
       "confirm_block_button": "Blockieren",
       "confirm_block_title": "Diesen Peer blockieren?",
       "copy_key_id": "Schlüssel-ID kopieren",

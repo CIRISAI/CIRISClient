@@ -1451,7 +1451,7 @@ fun CIRISApp(
     // The graded enforcement ladder (/v1/admin/*, tiers 0-4) — the owner's
     // recourse against an admitted-but-hostile peer. Preview -> commit-with-hash.
     val adminLadderViewModel: ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel(apiClient)
+        ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel(apiClient, edition = { capsNow.value.edition })
     }
     // Another owned node, read through this one (CSD-133, POST /v1/mesh/relay).
     val remoteNodeViewModel = viewModel {
@@ -5347,6 +5347,7 @@ fun CIRISApp(
                     viewModel = safetyViewModel,
                     // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
                     ladderViewModel = adminLadderViewModel,
+                    nodeEdition = nodeCapabilities.edition,
                     onBack = { currentScreen = Screen.Interact },
                     // The delegate-moderate-duty flow lives on Rules › Delegations
                     // (CSD-001's read view was folded into it, CSD-055).
