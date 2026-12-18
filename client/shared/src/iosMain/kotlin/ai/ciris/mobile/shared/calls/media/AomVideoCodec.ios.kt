@@ -22,13 +22,16 @@ import platform.posix.size_tVar
  */
 private const val THREADS = 2
 
-internal class AomVideoEncoder private constructor(private val e: COpaquePointer) : VideoEncoder {
+internal class AomVideoEncoder private constructor(private val e: COpaquePointer, private val width: Int, private val height: Int) : VideoEncoder {
     override val codecId = CallVideoCodec.AV1_SVC
     override val codecName = "av1"
     private val lock = NSLock()
     private var closed = false
 
     override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
+        // The C side copies width x height from these arrays whatever their length: a
+        // smaller frame was a read past its end.
+        require(frame.width == width && frame.height == height) { "encoder is ${width}x$height, frame ${frame.width}x${frame.height}" }
         lock.lock()
         val tu: ByteArray? = try {
             if (closed) null else memScoped {
@@ -72,7 +75,7 @@ internal class AomVideoEncoder private constructor(private val e: COpaquePointer
 
     companion object {
         fun open(width: Int, height: Int, fps: Int, bitrate: Int): AomVideoEncoder? =
-            ciris_aom_enc_open(width, height, fps, (bitrate / 1000).coerceAtLeast(50), THREADS)?.let { AomVideoEncoder(it) }
+            ciris_aom_enc_open(width, height, fps, (bitrate / 1000).coerceAtLeast(50), THREADS)?.let { AomVideoEncoder(it, width, height) }
     }
 }
 

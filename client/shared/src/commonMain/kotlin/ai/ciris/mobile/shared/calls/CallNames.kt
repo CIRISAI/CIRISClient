@@ -17,6 +17,17 @@ fun callName(key: String?, names: Map<String, String>, contactName: (String) -> 
 }
 
 /**
+ * The name this device KNOWS for a call key, or null: a contact's name, found by the fed-ID
+ * the node sent for the key or by the key itself. Unlike [callName] it never falls back to
+ * the head of a key: a sentence about someone ("… needs to update CIRIS") reads as a person
+ * or says "Someone in this room".
+ */
+fun callNameKnown(key: String?, names: Map<String, String>, contactName: (String) -> String?): String? {
+    if (key.isNullOrBlank()) return null
+    return names[key]?.let(contactName) ?: contactName(key)
+}
+
+/**
  * The PERSON a call key belongs to: itself when it is a person (or room key) in
  * `in_call`, else the person whose nodes include it (media is published by a
  * node). Null when nothing in the call says whose it is: a node's own key is

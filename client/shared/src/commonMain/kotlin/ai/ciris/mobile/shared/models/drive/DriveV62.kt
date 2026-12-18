@@ -67,6 +67,7 @@ data class V62FileRow(
         detail = unopenedReason ?: if (status != "live") status else "",
         nameUnread = unopenedReason != null && name == null,
         bytesInRow = bytesInRow,
+        rowDimension = ROW_DIMENSION,
     )
 
     /** What a receipt draws of this row (CSD-007 `details`), from `GET /v1/files/{row}/meta`. */
@@ -80,6 +81,19 @@ data class V62FileRow(
         unopenedReason = unopenedReason,
         bytesInRow = bytesInRow,
     )
+
+    companion object {
+        /**
+         * What every row of the 0.6 file reads is: `GET /v1/drive`, `GET /v1/chat/{room}/files`
+         * and `GET /v1/files/{row}/meta` serve only rows whose dimension is the server's
+         * `FILE_DIMENSION` (CIRISServer `src/rooms.rs`, `src/communities.rs` `files`,
+         * `read_drive`, `find_file`). The row itself has no `dimension` member.
+         */
+        const val ROW_DIMENSION = "file:v1"
+
+        /** The section that makes a file a `file:{version}` row (`ceg/Dimensions.kt` `fileVersion`). */
+        const val ROW_DIMENSION_CC = "CC 3.1.3.4"
+    }
 }
 
 /**

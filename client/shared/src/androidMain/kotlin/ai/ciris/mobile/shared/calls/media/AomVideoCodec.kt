@@ -28,7 +28,7 @@ internal object AomNative {
 /** Two threads: a call frame is small, and a phone has other work during a call. */
 private const val THREADS = 2
 
-internal class AomVideoEncoder private constructor(private val handle: Long) : VideoEncoder {
+internal class AomVideoEncoder private constructor(private val handle: Long, private val width: Int, private val height: Int) : VideoEncoder {
     override val codecId = CallVideoCodec.AV1_SVC
     override val codecName = "av1"
     private var closed = false
@@ -36,6 +36,9 @@ internal class AomVideoEncoder private constructor(private val handle: Long) : V
     @Synchronized
     override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
         if (closed) return
+        // The C side copies width x height from these arrays whatever their length: a
+        // smaller frame was a read past its end.
+        require(frame.width == width && frame.height == height) { "encoder is ${width}x$height, frame ${frame.width}x${frame.height}" }
         val tu = AomNative.encEncode(handle, frame.y, frame.u, frame.v, frame.timestampUs, forceKeyframe) ?: return
         // The witness is the bytes, as a receiver will read them.
         onChunk(EncodedChunk(Layer.BASE, tu, Keyframes.isKeyframe(codecId, tu)))
@@ -52,7 +55,7 @@ internal class AomVideoEncoder private constructor(private val handle: Long) : V
         fun open(width: Int, height: Int, fps: Int, bitrate: Int): AomVideoEncoder? {
             if (!AomNative.loaded) return null
             val h = AomNative.encOpen(width, height, fps, (bitrate / 1000).coerceAtLeast(50), THREADS)
-            return if (h == 0L) null else AomVideoEncoder(h)
+            return if (h == 0L) null else AomVideoEncoder(h, width, height)
         }
     }
 }

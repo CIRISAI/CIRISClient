@@ -298,6 +298,42 @@ sealed interface CustodyAnswer {
 }
 
 /**
+ * The one line a file's receipt draws for "Where the bytes are" (CSD-007 `holders`),
+ * from the same answer the custody card reads (CSD-107). The card lists the devices;
+ * the receipt says the count the node sent and nothing it did not.
+ */
+sealed interface HoldersLine {
+    /** 0.6: [copies] devices' live reports say they hold it (`copies_here`, exactly as sent). */
+    data class Reported(val copies: Int) : HoldersLine
+
+    /**
+     * 0.6: the node sent an empty `devices` list, so no device has reported about this file. Never
+     * "no copies": a device that has not reported is unknown. And never for a `devices` the node did
+     * not send: that says nothing about reports.
+     */
+    data object NoneReported : HoldersLine
+
+    /** 0.5: the card's own summary, on N of the person's M devices. */
+    data class OnDevices(val summary: CustodySummary) : HoldersLine
+
+    /** The node answered and sent no count. */
+    data object NotSent : HoldersLine
+}
+
+/**
+ * Pure. On 0.6: "no reports" only for a `devices` list sent empty ([FileCustodyV62.devicesSent]);
+ * otherwise `copies_here` as sent; and with no count, [HoldersLine.NotSent], never a count made here.
+ */
+fun holdersLine(answer: CustodyAnswer): HoldersLine = when (answer) {
+    is CustodyAnswer.V62 -> when {
+        answer.custody.devicesSent && answer.custody.devices.isEmpty() -> HoldersLine.NoneReported
+        answer.custody.copiesHere != null -> HoldersLine.Reported(answer.custody.copiesHere)
+        else -> HoldersLine.NotSent
+    }
+    is CustodyAnswer.V5 -> HoldersLine.OnDevices(custodySummary(answer.custody))
+}
+
+/**
  * 0.6 `GET /v1/files/{attestation_id}/custody` (CIRISServer `src/communities.rs`
  * `file_custody_by_row`): `{attestation_id, sha256, size, devices[...], copies_here,
  * receipts_consulted}`. Every member is optional; a renamed or retyped one reads
@@ -311,16 +347,27 @@ data class FileCustodyV62(
     val copiesHere: Int? = null,
     val receiptsConsulted: Boolean? = null,
     val devices: List<ReportingDevice> = emptyList(),
+    /**
+     * Whether the node sent `devices` as a list. An empty list that was sent says no device has
+     * reported; a `devices` left out, or sent as something that is not a list, says nothing about
+     * reports, and [devices] is empty then only because there was nothing to read.
+     */
+    val devicesSent: Boolean = devices.isNotEmpty(),
 ) {
     companion object {
-        fun fromWire(body: JsonObject): FileCustodyV62 = FileCustodyV62(
-            attestationId = body.str("attestation_id"),
-            sha256 = body.str("sha256"),
-            size = body.long("size"),
-            copiesHere = body.int("copies_here"),
-            receiptsConsulted = body.bool("receipts_consulted"),
-            devices = (body["devices"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(ReportingDevice::fromWire) },
-        )
+        fun fromWire(body: JsonObject): FileCustodyV62 {
+            // A list with an entry that is not an object is a retyped member: absent, like any other.
+            val sent = (body["devices"] as? JsonArray)?.takeIf { list -> list.all { it is JsonObject } }
+            return FileCustodyV62(
+                attestationId = body.str("attestation_id"),
+                sha256 = body.str("sha256"),
+                size = body.long("size"),
+                copiesHere = body.int("copies_here"),
+                receiptsConsulted = body.bool("receipts_consulted"),
+                devices = sent.orEmpty().mapNotNull { (it as? JsonObject)?.let(ReportingDevice::fromWire) },
+                devicesSent = sent != null,
+            )
+        }
     }
 }
 

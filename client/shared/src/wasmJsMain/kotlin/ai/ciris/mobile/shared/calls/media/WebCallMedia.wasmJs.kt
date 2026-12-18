@@ -44,7 +44,7 @@ suspend fun webAskMicrophone(): ai.ciris.mobile.shared.platform.MediaOpened =
 fun webSpeakerSink(): AudioSink = WebSpeakerSink()
 
 /** The camera, at up to [maxWidth] x [maxHeight] and [fps]. */
-suspend fun webCameraSource(maxWidth: Int = 640, maxHeight: Int = 480, fps: Int = 15): VideoSource {
+suspend fun webCameraSource(maxWidth: Int = VideoBox.CAMERA.longSide, maxHeight: Int = VideoBox.CAMERA.shortSide, fps: Int = 15): VideoSource {
     val stream = acquire(jsGetCamera(maxWidth, maxHeight, fps))
     return WebVideoSource(VideoKind.CAMERA, stream, fps, maxWidth, maxHeight)
 }
@@ -54,7 +54,7 @@ suspend fun webCameraSource(maxWidth: Int = 640, maxHeight: Int = 480, fps: Int 
  * [VideoKind.WINDOW] for a window or a browser tab (per the track's
  * `displaySurface`; a browser that does not say counts as SCREEN).
  */
-suspend fun webDisplaySource(maxWidth: Int = 1280, maxHeight: Int = 720, fps: Int = 10): VideoSource {
+suspend fun webDisplaySource(maxWidth: Int = VideoBox.SHARE.longSide, maxHeight: Int = VideoBox.SHARE.shortSide, fps: Int = 10): VideoSource {
     val stream = acquire(jsGetDisplay(fps))
     val kind = when (jsDisplaySurface(stream)) {
         "window", "browser" -> VideoKind.WINDOW

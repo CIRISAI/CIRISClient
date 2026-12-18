@@ -97,6 +97,7 @@ internal class WebVideoEncoder(
     private var lastTimestamp = -1.0
     private var keyDue = true
     private var failed = false
+    private var finished = false
     private var closed = false
     private var encoder: JsAny = create()
 
@@ -107,7 +108,7 @@ internal class WebVideoEncoder(
     )
 
     override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
-        if (closed) return
+        if (closed || finished) return
         if (failed) {
             // A WebCodecs codec that errors is closed for good: start a fresh one at a keyframe.
             jsCodecClose(encoder)
@@ -145,6 +146,28 @@ internal class WebVideoEncoder(
         while (pending.isNotEmpty() && pending.first().timestampUs < ts) pending.removeFirst() // dropped by the encoder
         val cb = if (pending.firstOrNull()?.timestampUs == ts) pending.removeFirst().onChunk else lastCallback ?: return
         cb(EncodedChunk(Layer(0, temporal, 0), bytes, key))
+    }
+
+    /**
+     * WebCodecs keeps the frames it accepted in a queue of its own and hands their
+     * chunks back later, so at any moment this encoder holds some (up to [MAX_QUEUE]
+     * waiting, and the one being encoded). `close()` throws them away. `flush()` is
+     * what brings them out: its Promise settles after the last of them has been
+     * through [onOutput], each to the callback its frame was encoded with.
+     *
+     * A Promise cannot settle while this call is still running (a page has one
+     * thread), so [onDrained] is always called later here, and the caller closes
+     * this encoder then ([ResizingVideoEncoder] holds the next size's frame until it
+     * is). An encoder that errored or was closed holds nothing: drained at once.
+     */
+    override fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) {
+        if (closed || failed || finished) {
+            onDrained()
+            return
+        }
+        finished = true
+        if (lastCallback == null) lastCallback = onChunk
+        jsVideoEncoderFlush(encoder) { onDrained() }
     }
 
     override fun close() {
@@ -274,6 +297,15 @@ private fun jsVideoEncoderConfigure(e: JsAny, choice: String, width: Int, height
 
 private fun jsEncodeQueueSize(e: JsAny): Int = js("e.encodeQueueSize")
 
+/** [done] once every queued frame's chunk has been through the output callback, or at once where there is no queue left to empty. */
+private fun jsVideoEncoderFlush(e: JsAny, done: () -> Unit): Unit = js(
+    """{
+    let p;
+    try { p = e.state === 'configured' ? e.flush() : Promise.resolve(); } catch (x) { p = Promise.resolve(); }
+    p.then(() => done(), () => done());
+}"""
+)
+
 private fun jsVideoEncoderEncode(e: JsAny, i420: JsAny, width: Int, height: Int, ts: Double, key: Boolean): Boolean = js(
     """{
     if (e.state !== 'configured') return false;
@@ -317,13 +349,27 @@ private fun jsVideoDecoderDecode(d: JsAny, data: JsAny, ts: Double, key: Boolean
  * once on `globalThis`: any WebCodecs/canvas image to packed I420 (BT.601
  * limited range, the inverse of [VideoFrame.toArgb]), scaled to fit.
  */
-internal fun jsMediaKit(): JsAny = js(
+internal fun jsMediaKit(): JsAny = jsMediaKitWith(::sentSizePacked)
+
+/**
+ * The call's one size rule ([VideoSizing.sentSize]) for the page's script, which
+ * is where a browser scales: [a] and [b] are the box's two sides, and the answer
+ * is width in the high sixteen bits and height in the low. The script had a rule
+ * of its own (floor to even, a box that did not turn with a portrait picture).
+ */
+internal fun sentSizePacked(w: Int, h: Int, a: Int, b: Int): Int {
+    if (w <= 0 || h <= 0) return (2 shl 16) or 2
+    val s = VideoSizing.sentSize(w, h, 0, VideoBox(maxOf(a, b), minOf(a, b)))
+    return (s.width shl 16) or s.height
+}
+
+private fun jsMediaKitWith(size: (Int, Int, Int, Int) -> Int): JsAny = js(
     """{
     if (globalThis.__cirisCallMedia) return globalThis.__cirisCallMedia;
     const k = {};
     k.fit = (w, h, maxW, maxH) => {
-        const s = Math.min(1, maxW / w, maxH / h);
-        return [Math.max(2, Math.floor(w * s) & ~1), Math.max(2, Math.floor(h * s) & ~1)];
+        const p = size(w, h, maxW, maxH);
+        return [p >>> 16, p & 0xffff];
     };
     k.rgbaToI420 = (p, w, h) => {
         const out = new Uint8Array(w * h * 3 / 2);

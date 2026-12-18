@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 6,
- "distinct_states": 2525256,
+ "distinct_states": 2836008,
  "context": [
   "window"
  ],
@@ -190,7 +190,15 @@
       "path_failed",
       "path_restored",
       "relaying_for",
-      "paused"
+      "paused",
+      "reconnecting",
+      "waiting",
+      "new_call_wanted",
+      "own_withheld",
+      "must_update",
+      "in_other_call",
+      "member_waits",
+      "members_wait"
      ]
     }
    },
@@ -203,7 +211,9 @@
     "call.phase != refused or call.no_answer = none",
     "call.phase != in_call or call.no_answer != declined or call.rung = declined",
     "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable",
-    "call.line != paused or call.tiles"
+    "call.line != paused or call.tiles",
+    "call.line != reconnecting or call.tiles",
+    "not (call.line in [waiting, new_call_wanted, own_withheld, must_update, in_other_call, member_waits, members_wait]) or (call.rung = none and call.no_answer = none)"
    ]
   },
   "h264": {
@@ -591,9 +601,93 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call",
+   "present": "in_call and call.line != waiting",
    "tags": {
     "root": "txt_call_connecting"
+   }
+  },
+  {
+   "id": "waiting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = waiting",
+   "tags": {
+    "root": "txt_call_waiting"
+   }
+  },
+  {
+   "id": "new_call_wanted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = new_call_wanted",
+   "tags": {
+    "root": "txt_call_new_call_wanted"
+   }
+  },
+  {
+   "id": "own_withheld",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = own_withheld",
+   "tags": {
+    "root": "txt_call_own_withheld"
+   }
+  },
+  {
+   "id": "must_update",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = must_update",
+   "tags": {
+    "root": "txt_call_must_update.<member>"
+   }
+  },
+  {
+   "id": "in_other_call",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = in_other_call",
+   "tags": {
+    "root": "txt_call_in_other_call.<member>"
+   }
+  },
+  {
+   "id": "member_waits",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = member_waits",
+   "tags": {
+    "root": "txt_call_member_waits.<member>"
+   }
+  },
+  {
+   "id": "members_wait",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = members_wait",
+   "tags": {
+    "root": "txt_call_members_wait"
    }
   },
   {
@@ -666,6 +760,18 @@
    "present": "in_call and call.line = paused",
    "tags": {
     "root": "txt_call_tile_paused.<member>"
+   }
+  },
+  {
+   "id": "tile_reconnecting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = reconnecting",
+   "tags": {
+    "root": "txt_call_tile_reconnecting.<member>"
    }
   },
   {

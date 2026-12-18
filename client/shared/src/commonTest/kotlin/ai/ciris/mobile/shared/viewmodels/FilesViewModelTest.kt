@@ -59,8 +59,10 @@ private class FakeDrive(
     var metaGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun readFileMeta(attestationId: String): FileDetails {
         metaAsks += attestationId
+        // What this ask will be answered with is fixed when it is made, so two asks in flight can differ.
+        val error = metaError
         metaGate?.await()
-        metaError?.let { throw it }
+        error?.let { throw it }
         return FileDetails(attestationId, size = 5, format = "text/plain", sha256 = "2cf2", status = "live", assertedAt = "2026-12-05T10:00:00Z", unopenedReason = null)
     }
 
@@ -137,8 +139,20 @@ private class FakeDrive(
         notesError?.let { throw it }
         return NoteListing("self", notes.toList())
     }
-    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): ai.ciris.mobile.shared.models.drive.CustodyAnswer =
-        throw NodeRefusal(null, null, 404) // a released node: the route is not mounted
+    /** `GET /v1/files/{id}/custody`: every ask as (id, cohort, room), the answer, what it throws, and a gate that holds the read open. */
+    val custodyAsks = mutableListOf<Triple<String, String, String?>>()
+    var custodyAnswer: ai.ciris.mobile.shared.models.drive.CustodyAnswer? = null
+    var custodyError: Exception? = NodeRefusal(null, null, 404) // a released 0.5 node: the route is not mounted
+    var custodyGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): ai.ciris.mobile.shared.models.drive.CustodyAnswer {
+        custodyAsks += Triple(attestationId, cohort, roomId)
+        // What this ask will be answered with is fixed when it is made, so two asks in flight can differ.
+        val answer = custodyAnswer
+        val error = custodyError
+        custodyGate?.await()
+        answer?.let { return it }
+        throw error ?: IllegalStateException("no custody answer")
+    }
     override suspend fun writeNote(body: String) {
         noteWrites += body
         noteWriteError?.let { throw it }
@@ -255,6 +269,177 @@ class FilesViewModelTest {
         assertEquals(listOf("att-1"), drive.metaAsks)
         vm.closeDetails()
         assertEquals(FileDetailsState.Closed, vm.details.value)
+    }
+
+    /** The receipt's "Where the bytes are" used to say "This was not provided." for an answer nobody had asked for. */
+    @Test
+    fun openingAReceiptAsksWhoHoldsTheFileWithTheRowsOwnCohortAndRoom() {
+        val drive = FakeDrive(listing = DriveListing(entries = listOf(entry("att-1", "room-9"))))
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY, room = "room-9").also { made += it }
+        vm.refresh()
+        vm.openDetails("att-1")
+        assertEquals(listOf<Triple<String, String, String?>>(Triple("att-1", "community", "room-9")), drive.custodyAsks)
+        // A self file names no room: the room IS the owner.
+        val self = FakeDrive(listing = DriveListing(entries = listOf(entry("att-2", "me", cohort = "self"))))
+        val mine = FilesViewModel(self, FilesCohort.SELF).also { made += it }
+        mine.refresh()
+        mine.openDetails("att-2")
+        assertEquals(listOf<Triple<String, String, String?>>(Triple("att-2", "self", null)), self.custodyAsks)
+    }
+
+    // csd-case: CSD-007 holders=ok
+    @Test
+    fun theReceiptSaysWhatTheNodeAnsweredAboutWhoHoldsTheFile() {
+        // 0.7.1, `file_custody_by_row`: nothing files a report on a file write yet (CIRISPersist#1286), so
+        // every file answers an empty list. That is "no device has said so", never "no copies".
+        val none = ai.ciris.mobile.shared.models.drive.FileCustodyV62(attestationId = "att-1", copiesHere = 0, devicesSent = true)
+        val drive = FakeDrive().apply { custodyAnswer = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(none) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        assertEquals(FileHoldersState.Closed, vm.holders.value, "nothing is asked until a receipt opens")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = gate
+        vm.openDetails("att-1")
+        assertEquals(FileHoldersState.Loading("att-1"), vm.holders.value, "a read in flight is loading")
+        gate.complete(Unit)
+        val shown = assertIs<FileHoldersState.Shown>(vm.holders.value)
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.NoneReported, ai.ciris.mobile.shared.models.drive.holdersLine(shown.custody))
+        vm.closeDetails()
+        assertEquals(FileHoldersState.Closed, vm.holders.value, "the receipt closed: its holders are let go")
+    }
+
+    // csd-case: CSD-007 holders=ok
+    @Test
+    fun aRefusedHoldersReadIsARefusalByItsIdAndTheDetailsStillShow() {
+        val drive = FakeDrive().apply { custodyError = NodeRefusal("files.custody_awaits_persist", "This node can't show who keeps copies of a file yet.", 501) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.openDetails("att-1")
+        assertEquals("files.custody_awaits_persist", assertIs<FileHoldersState.Refused>(vm.holders.value).refusal.reasonId)
+        assertIs<FileDetailsState.Shown>(vm.details.value, "one read refused does not blank the other")
+        vm.retryHolders()
+        assertEquals(1, drive.custodyAsks.size, "the retry belongs to a read that failed, not to a refusal")
+    }
+
+    // csd-case: CSD-007 holders=failed
+    @Test
+    fun aHoldersReadWithNoAnswerOrNoReasonIdFailedAndItsRetryAsksAgain() {
+        for (err in listOf<Exception>(RuntimeException("connection reset"), NodeRefusal(null, null, 404), NodeRefusal(null, null, 503))) {
+            val drive = FakeDrive().apply { custodyError = err }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            vm.openDetails("att-1")
+            assertEquals(FileHoldersState.Failed("att-1"), vm.holders.value, "$err: never a refusal, never 'nobody holds it'")
+            drive.custodyAnswer = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(ai.ciris.mobile.shared.models.drive.FileCustodyV62())
+            vm.retryHolders()
+            assertIs<FileHoldersState.Shown>(vm.holders.value, "$err: the retry asks again")
+            assertEquals(2, drive.custodyAsks.size)
+        }
+    }
+
+    @Test
+    fun aHoldersAnswerForAReceiptThatHasClosedOrMovedOnIsNotDrawn() {
+        val drive = FakeDrive().apply { custodyAnswer = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(ai.ciris.mobile.shared.models.drive.FileCustodyV62()) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = gate
+        vm.openDetails("att-1")
+        vm.closeDetails()
+        gate.complete(Unit)
+        assertEquals(FileHoldersState.Closed, vm.holders.value, "the receipt closed while the read was out")
+
+        val second = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = second
+        vm.openDetails("att-1")
+        drive.custodyGate = null
+        vm.openDetails("att-2")
+        second.complete(Unit)
+        assertEquals("att-2", assertIs<FileHoldersState.Shown>(vm.holders.value).attestationId, "one file's holders are never drawn under another's receipt")
+    }
+
+    /**
+     * Close a receipt while its holders read is out, open the same file again, and the first read
+     * comes back: it is the earlier opening's answer and is not drawn (review of #515). The id
+     * alone cannot tell the two reads apart.
+     */
+    @Test
+    fun aHoldersAnswerFromAnEarlierOpeningOfTheSameFileIsNotDrawn() {
+        fun answer(copies: Int) = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(
+            ai.ciris.mobile.shared.models.drive.FileCustodyV62.fromWire(
+                kotlinx.serialization.json.Json.parseToJsonElement(
+                    """{"attestation_id":"att-1","copies_here":$copies,"devices":[{"device_key_id":"D1","state":"here","live":true}]}""",
+                ) as kotlinx.serialization.json.JsonObject,
+            ),
+        )
+        val drive = FakeDrive()
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val first = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = first
+        drive.custodyAnswer = answer(1)
+        vm.openDetails("att-1")
+        vm.closeDetails()
+        val second = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = second
+        drive.custodyAnswer = answer(2)
+        vm.openDetails("att-1")
+
+        first.complete(Unit)
+        assertEquals(FileHoldersState.Loading("att-1"), vm.holders.value, "the earlier opening's answer is not this receipt's")
+        second.complete(Unit)
+        assertEquals(answer(2), assertIs<FileHoldersState.Shown>(vm.holders.value).custody, "the reopened receipt draws its own read")
+
+        // The same for an earlier opening that failed: its error is not drawn over the newer read.
+        val third = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = third
+        drive.custodyAnswer = null
+        drive.custodyError = RuntimeException("connection reset")
+        vm.closeDetails()
+        vm.openDetails("att-1")
+        vm.closeDetails()
+        val fourth = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.custodyGate = fourth
+        drive.custodyAnswer = answer(2)
+        vm.openDetails("att-1")
+        third.complete(Unit)
+        assertEquals(FileHoldersState.Loading("att-1"), vm.holders.value, "an earlier opening's failure is not this receipt's")
+        fourth.complete(Unit)
+        assertIs<FileHoldersState.Shown>(vm.holders.value)
+    }
+
+    /** The same for the details read, which told its asks apart by the file's id alone. */
+    @Test
+    fun aDetailsAnswerFromAnEarlierOpeningOfTheSameFileIsNotDrawn() {
+        val drive = FakeDrive()
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val first = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = first
+        drive.metaError = RuntimeException("connection reset")
+        vm.openDetails("att-1")
+        vm.closeDetails()
+        val second = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = second
+        drive.metaError = null
+        vm.openDetails("att-1")
+
+        first.complete(Unit)
+        assertEquals(FileDetailsState.Loading("att-1"), vm.details.value, "the earlier opening's failure is not this receipt's")
+        second.complete(Unit)
+        assertIs<FileDetailsState.Shown>(vm.details.value, "the reopened receipt draws its own read")
+    }
+
+    /** Each retry asks its own read again and leaves the other row as it is. */
+    @Test
+    fun retryingTheDetailsDoesNotAskWhoHoldsTheFileAgain() {
+        val held = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(
+            ai.ciris.mobile.shared.models.drive.FileCustodyV62(copiesHere = 1, devices = listOf(ai.ciris.mobile.shared.models.drive.ReportingDevice(deviceKeyId = "D1", state = "here"))),
+        )
+        val drive = FakeDrive().apply { custodyAnswer = held; metaError = RuntimeException("connection reset") }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.openDetails("att-1")
+        assertEquals(FileDetailsState.Failed("att-1"), vm.details.value)
+        assertEquals(FileHoldersState.Shown("att-1", held), vm.holders.value)
+        drive.metaError = null
+        vm.retryDetails()
+        assertIs<FileDetailsState.Shown>(vm.details.value)
+        assertEquals(1, drive.custodyAsks.size, "the holders row had its answer: retrying the details asks the details only")
+        assertEquals(FileHoldersState.Shown("att-1", held), vm.holders.value)
     }
 
     // csd-case: CSD-007 meta=ok

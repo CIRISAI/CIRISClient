@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -49,10 +50,20 @@ class CallViewModelTest {
     }
 
     private class FakeTransport(val answer: CallJoinAnswer) : CallTransport {
-        val socket = FakeSocket()
-        override suspend fun join(room: String, video: Boolean) = answer
+        /** One per opening of the frames socket; [socket] is the one in use. */
+        val sockets = mutableListOf(FakeSocket())
+        val socket get() = sockets.last()
+        private var opens = 0
+        /** The call the node is in and the answer a join there gets, for a call that gives way (CSD-134 §2.5). */
+        var nowIn: String? = null
+        var next: CallJoinAnswer? = null
+        override suspend fun join(room: String, video: Boolean) = next ?: answer
+        override suspend fun joinedCall(room: String) = nowIn
         override suspend fun leave(room: String) = Unit
-        override suspend fun openFrames(room: String): CallSocket = socket
+        override suspend fun openFrames(room: String): CallSocket {
+            if (opens++ > 0) sockets += FakeSocket()
+            return socket
+        }
     }
 
     /**
@@ -128,6 +139,11 @@ class CallViewModelTest {
         const val THREE_PEOPLE = """{"call_id":"c","stream_id":"s","epoch":1,"frame_budget_bytes":244,"attendees":["alice","bob"],
             "video_allowed":false,"video_max_people":2}"""
         const val READY = """{"type":"ready","frame_budget_bytes":244,"fragmenting":true}"""
+        const val OTHER_CALL = """{"call_id":"c2","stream_id":"s2","epoch":1,"frame_budget_bytes":244,"attendees":["bob"],"already_joined":true}"""
+        const val LEG_UP = """{"type":"leg_up","member":"alice","node":"node-a","path":"direct","opened_ms":40}"""
+        const val LEG_UP_OTHER = """{"type":"leg_up","member":"bob","node":"node-b","path":"forwarded","opened_ms":900}"""
+        const val REPLACED = """{"type":"call_replaced","call_id":"c2","why":"both_called"}"""
+        const val HUNG_UP = """{"type":"call_ended","ended":"hung_up","reason_id":"call.end.hung_up"}"""
         const val TOO_MANY = """{"type":"video_allowed","allowed":false,"people":3,"max_people":2,"reason_id":"call.video_two_people_only"}"""
         const val TWO_AGAIN = """{"type":"video_allowed","allowed":true,"people":2,"max_people":2,"reason_id":"call.video_two_people_only"}"""
     }
@@ -273,6 +289,105 @@ class CallViewModelTest {
         assertEquals(0, r.devices.lit)
         assertEquals(1, r.devices.opened[0].stops)
         assertFalse(r.devices.opened[0].everStarted)
+    }
+
+    /**
+     * CSD-134 §2.5: the call gives way to another call of the room. The person stays in the
+     * call with what they had on: the same opening of the camera, the microphone as they set
+     * it, and a picture the other call's people can start from.
+     */
+    @Test fun aCallThatGivesWayKeepsTheCameraAndTheMuteAndSendsAKeyframeInTheOtherCall() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        r.vm.setMuted(true)
+        r.devices.opened[0].deliver()
+        assertEquals(listOf("key"), r.encoded)
+
+        r.transport.nowIn = "c2"
+        r.transport.next = CallJoinAnswer.parse(kotlinx.serialization.json.Json.parseToJsonElement(OTHER_CALL) as kotlinx.serialization.json.JsonObject)
+        r.say(REPLACED); runCurrent()
+        r.say(HUNG_UP); runCurrent()
+        // Between the two calls: still in the call, the camera still held, nothing encoded for nobody.
+        assertIs<CallState.InCall>(r.vm.state.value)
+        r.encoded.clear()
+        r.devices.opened[0].deliver()
+        assertTrue(r.encoded.isEmpty(), "nothing is encoded while there is no socket to send on")
+        advanceTimeBy(100); runCurrent()
+
+        assertEquals("c2", assertIs<CallState.InCall>(r.vm.state.value).callId)
+        assertEquals(2, r.transport.sockets.size)
+        assertEquals(1, r.devices.opened.size, "the same opening of the camera, not a second one")
+        assertEquals(1, r.devices.lit)
+        assertTrue(r.vm.muted.value, "muted stays muted")
+        assertFalse(r.vm.cameraOff.value)
+        r.devices.opened[0].deliver()
+        assertTrue(r.encoded.isEmpty(), "and nothing until the other call's socket says ready")
+        r.say(READY); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("key", "inter"), r.encoded, "the first frame in the other call is a keyframe")
+        assertEquals(2, r.transport.sockets[1].sent.size, "sent on the other call's socket")
+    }
+
+    /**
+     * CSD-134 §2.6: a link came up, so someone has no picture to start from: the next frame is
+     * a keyframe. Several links in a second are two keyframes, never one each.
+     */
+    @Test fun aLinkComingUpMakesTheNextFrameAKeyframeAndABurstOfLinksIsRateLimited() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("key", "inter"), r.encoded)
+
+        r.encoded.clear()
+        r.say(LEG_UP); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("key", "inter"), r.encoded, "the frame after a leg_up is a keyframe, and only that one")
+
+        // Three more links inside the same second: one keyframe when the second is over, not three.
+        r.encoded.clear()
+        advanceTimeBy(100)
+        r.say(LEG_UP); r.say(LEG_UP_OTHER); r.say(LEG_UP); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("inter", "inter"), r.encoded, "inside the second after a keyframe none is forced")
+        advanceTimeBy(ai.ciris.mobile.shared.calls.KeyframeAsks.EVERY_MS); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("inter", "inter", "key", "inter"), r.encoded, "one keyframe for the three of them")
+        advanceTimeBy(5_000); runCurrent()
+        r.devices.opened[0].deliver()
+        assertEquals("inter", r.encoded.last(), "and none after that")
+
+        // A link that went down asks for nothing.
+        r.encoded.clear()
+        r.say("""{"type":"leg_down","node":"node-a","cause":"link_closed","up_for_ms":10}"""); runCurrent()
+        r.devices.opened[0].deliver()
+        assertEquals(listOf("inter"), r.encoded)
+    }
+
+    /** No camera on: a link coming up is nothing to this device's video, and breaks nothing. */
+    @Test fun aLinkComingUpOnAVoiceCallOpensNoCamera() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = false); runCurrent()
+        r.say(READY); runCurrent()
+        r.say(LEG_UP); runCurrent()
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals(0, r.devices.asked)
+        assertIs<CallState.InCall>(r.vm.state.value)
+    }
+
+    /** The move found no call to follow the node to: the call is over, and the camera is let go. */
+    @Test fun aCallThatGivesWayToNothingEndsAndReleasesTheCamera() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        assertEquals(1, r.devices.lit)
+        r.say(REPLACED); runCurrent()
+        r.say(HUNG_UP); runCurrent()
+        assertEquals(1, r.devices.lit, "held while the move is tried")
+        advanceTimeBy(ai.ciris.mobile.shared.calls.CallSession.MOVE_READS * ai.ciris.mobile.shared.calls.CallSession.MOVE_READ_EVERY_MS + 500); runCurrent()
+        assertIs<CallState.Left>(r.vm.state.value)
+        assertEquals(0, r.devices.lit, "a call that ended releases the camera")
     }
 
     /** The screen going away ends the call and, before the scope ends, the camera. */

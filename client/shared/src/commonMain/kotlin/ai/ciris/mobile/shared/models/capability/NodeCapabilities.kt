@@ -108,6 +108,16 @@ object Capability {
      * so it never promises a ring the node will not send.
      */
     const val CHAT_CALL_RING = "chat:call:ring"
+
+    /**
+     * Each device of a person rings and joins a call by itself, and `leg_down` carries
+     * `member_linked` (the call protocol after CIRISServer 0.7.1, as the Server team stated
+     * it from their code; not yet run against this client). A FEATURE, as [CHAT_CALL]. A
+     * node without it behaves as 0.7.1 does, where a person's second device joining a call
+     * is not something the node promises (CIRISServer#1019). The client reads this and
+     * never a version string.
+     */
+    const val CHAT_CALL_DEVICES = "chat:call:devices"
 }
 
 /**

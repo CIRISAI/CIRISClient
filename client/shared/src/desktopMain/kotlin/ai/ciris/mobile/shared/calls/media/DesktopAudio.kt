@@ -14,9 +14,10 @@ import javax.sound.sampled.TargetDataLine
  * `PULSE_SINK` pick the devices: the five-platform runner points both at a null
  * sink and its monitor, a virtual microphone with no hardware.
  *
- * Java Sound has no echo cancellation, so the call brings its own ([EchoCanceller]):
- * the speaker hands it every frame it plays, and the microphone passes every frame
- * it captures through it. The platform's own does this on Android, iOS and the web.
+ * Java Sound has no echo cancellation and no noise suppression, so the call
+ * brings its own ([EchoCanceller], with [NoiseSuppressor] inside it): the speaker
+ * hands it every frame it plays, and the microphone passes every frame it
+ * captures through it. The platform's own does both on Android, iOS and the web.
  */
 private val FORMAT = AudioFormat(CallAudioFormat.SAMPLE_RATE.toFloat(), 16, 1, true, false)
 private const val FRAME_BYTES = CallAudioFormat.FRAME_SAMPLES * 2

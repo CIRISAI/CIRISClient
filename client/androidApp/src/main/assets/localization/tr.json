@@ -4693,6 +4693,7 @@
     "call_tile_video": "kamera açık",
     "call_tile_audio": "konuşuyor",
     "call_tile_quiet": "sessiz",
+    "call_tile_reconnecting": "Yeniden bağlanıyor…",
     "call_you": "Siz",
     "call_connecting": "Bağlanılıyor… Görüntünüz ve sesiniz, arama diğerlerine ulaştığında başlar.",
     "call_not_reached": "Bu arama kimseye ulaşmadı. Diğer kişinin cihazı çevrimdışı olabilir. Ayrılıp daha sonra tekrar deneyebilirsiniz.",
@@ -4809,6 +4810,7 @@
     "wa_identity_open_base_link": "Temel bağlantı isteğini aç",
     "call_incoming_voice": "{who} arıyor",
     "call_incoming_video": "{who} görüntülü arıyor",
+    "call_incoming_notification_text": "Yanıtlamak veya reddetmek için CIRIS'i açın.",
     "call_incoming_leaves_current": "Yanıtlamak, şu anda içinde bulunduğunuz aramadan ayrılmanıza neden olur.",
     "call_answer": "Yanıtla",
     "call_decline": "Reddet",
@@ -4817,6 +4819,12 @@
     "call_rung_declined": "{who} reddetti.",
     "call_rung_unreachable": "{who}'ya şu anda ulaşılamıyor.",
     "call_rung_refused": "{who} adlı kişinin cihazı bu aramayı alamadı. Cihazında bu oda henüz olmayabilir.",
+    "call_waiting": "Aramaya alınmayı bekliyor…",
+    "call_new_call_wanted": "Bu cihaz bu aramadaki herkesi duyamıyor. Bunu düzeltmek için yeni bir arama başlatın.",
+    "call_own_withheld": "Bağlantınız yavaş, bu yüzden gönderdiklerinizin bir kısmı duraklatıldı.",
+    "call_member_must_update": "{name}, bu aramaya katılmak için CIRIS'i güncellemeli.",
+    "call_member_waits": "{name} bu aramaya alınmayı bekliyor.",
+    "call_members_wait": "Bazı kişiler bu aramaya alınmayı bekliyor.",
     "call_no_answer_declined": "Kimse aramayı yanıtlayamadı.",
     "call_no_answer_timeout": "Kimse yanıtlamadı.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -4826,12 +4834,16 @@
     "call_second_leave_and_join": "Leave and join",
     "call_second_stay": "Stay in the call",
     "call_notice": "{who} bir arama başlattı",
+    "call_live_voice": "Bu odada bir arama devam ediyor.",
+    "call_live_video": "Bu odada bir görüntülü arama devam ediyor.",
+    "call_live_yours": "Bu aramayı siz başlattınız.",
     "call_notice_join": "Katıl",
     "call_notice_dismiss": "Şimdi değil",
     "call_alert_ring": "Onları çaldır",
     "call_alert_notify": "Haberdar et",
     "call_alert_open": "Sadece başlat",
     "call_alert_ring_says": "Odadaki herkes, biri yanıtlayana kadar en fazla 45 saniye boyunca çaldırılır.",
+    "call_alert_ring_limit": "Bir cihaz yalnızca üzerinde CIRIS açıkken çalar.",
     "call_alert_notify_says": "Odadaki herkese bir aramanın başladığı bildirilir. Hiçbir şey çalmaz.",
     "call_alert_open_says": "Kimseye haber verilmez. Bu odada aramayı açan herkes ona katılır.",
     "call_rung_notified": "{who} adlı kişiye haber verildi.",
@@ -6170,7 +6182,9 @@
     "import_refused": "Bu düğüm, bu genesis beyanlarını kabul etmedi.",
     "malformed_body": "İstek, her biri base64 biçiminde olan genesis beyanlarını listelemelidir.",
     "not_a_seat": "Bu düğüm, güncel genesis'te sayılan bir koltuk değil.",
-    "withdraw_failed": "Bu düğüm, o güven köküne verdiği kabulü geri çekemedi."
+    "withdraw_failed": "Bu düğüm, o güven köküne verdiği kabulü geri çekemedi.",
+    "head_unknown": "Bu cihazın geçmişinde bu parmak izine sahip bir güven paketi yok.",
+    "later_bundle_unconfirmed": "Bu cihazda zaten bir güven paketi var. Daha yeni bir tanesini almak için onu onaylayın."
   },
   "users_active": "Aktif kullanıcılar",
   "users_api_role": "API Rolü",
@@ -6242,6 +6256,7 @@
     "epoch_closed": "Bu işlem yapılırken odanın anahtarı değişti. Tekrar deneyin.",
     "not_the_author": "Bir mesajı yalnızca onu yazan kişi değiştirebilir, geri çekebilir veya yalanlayabilir.",
     "contact_is_a_node": "Bu kişi bir cihaz, bir insan değil, bu yüzden sohbet edecek kimse yok. Kişiden iletişim kodunu isteyin: Kişiler → Kodumu paylaş.",
+    "device_list_unreadable": "Bu cihaz şu anda cihaz listenizi okuyamıyor. Birazdan tekrar deneyin.",
     "state": {
       "ready": "Uçtan uca şifrelendi.",
       "awaiting_peer": "Sohbete katılmaları bekleniyor. Cihazları bir sonraki eşitlemesinde davetinizi görecekler ve onlar katıldığında mesajlarınız gönderilecek.",
@@ -6587,7 +6602,12 @@
     "consensus_protocol_unsupported": "Bu düğüm, her odayı yalnızca çoğunluk kuralı altında kurar.",
     "seating": "Bu odaya hâlâ ekleniyorsunuz. Birazdan tekrar deneyin.",
     "left": "Bu odadan ayrıldınız.",
-    "removed": "Bu odadan çıkarıldınız."
+    "removed": "Bu odadan çıkarıldınız.",
+    "public_rooms_off": "Herkese açık odalar henüz kullanılamıyor. Bunun yerine özel bir oda kullanabilirsiniz.",
+    "self_room_private": "Notlarınız ve dosyalarınız size ait kalır: buraya kimse davet edilemez.",
+    "name_reserved": "Bu ad kendi notlarınız için ayrılmıştır. Başka bir ad seçin.",
+    "member_keys_unreadable": "Bu cihaz şu anda bu odadaki diğer üyelerin anahtarlarını okuyamıyor, bu nedenle hiçbir şey değiştirilmedi. Birazdan tekrar deneyin.",
+    "founder_needs_first_key": "Herkese açık bir oda, ilk cihazınızdan başlatılır. Orada başlatın ya da birinden başlatıp sizi davet etmesini isteyin."
   },
   "partnership_queue": {
     "admin_only": "Bu ajanı kimlerin beklediğini yalnızca yöneticileri görebilir.",
@@ -6645,7 +6665,8 @@
     "invitee_malformed": "O kişinin kimliği okunamadı.",
     "no_mesh": "Mesh ağı bu cihazda çalışmıyor, bu nedenle hiçbir şey gönderilemez.",
     "proposal_expired": "Bu davetin süresi doldu.",
-    "join_by_vouch_only": "Bu odaya kendi başınıza katılamazsınız. Önce bir üyenin sizin için kefil olması gerekir."
+    "join_by_vouch_only": "Bu odaya kendi başınıza katılamazsınız. Önce bir üyenin sizin için kefil olması gerekir.",
+    "answered_on_another_device": "Bu daveti cihazlarınızdan bir başkası yanıtlıyor."
   },
   "custody": {
     "inline_no_receipt": "Bu dosya tek parça halinde saklanabilecek kadar küçük ve tek parça halinde saklanan bir dosyanın henüz teslim alındısı yok. Diğer cihazlarınız onu tutuyor olabilir, ancak bu cihaza bu bildirilemez.",
@@ -6819,7 +6840,12 @@
     "end": {
       "hung_up": "Aramadan ayrıldınız.",
       "revoked": "Artık bu odanın üyesi değilsiniz, bu yüzden arama sona erdi.",
-      "expired": "Bu aramanın odasının süresi doldu, bu yüzden arama sona erdi."
+      "expired": "Bu aramanın odasının süresi doldu, bu yüzden arama sona erdi.",
+      "not_let_in": "Bu cihaz aramaya alınamadı. Yeniden aramayı deneyin.",
+      "removed": "Bu cihaz artık bu odada değil, bu yüzden arama sona erdi.",
+      "start_a_new_call": "Bu cihaz aramayı kaybetti. Tekrar konuşmak için yeni bir arama başlatın.",
+      "not_started": "Arama başlatılamadı. Tekrar deneyin.",
+      "backgrounded": "Arama sona erdi çünkü CIRIS arka plandaydı."
     },
     "media_path_failed": {
       "both_nats_random": "Her iki ağ da bağlantı noktalarını rastgele atıyor, bu yüzden doğrudan bağlantı kurulamıyor.",
@@ -6884,7 +6910,8 @@
     "custody_of_a_stream": "Büyük bir dosya parçalar halinde tutulur, bu yüzden onu kimin tuttuğuna dair tek bir liste yoktur.",
     "custody_read_failed": "Bu cihaz bu dosyanın kopyalarını kimin tuttuğunu okuyamadı.",
     "not_yours": "Bir dosyayı yalnızca onu paylaşan kişi geri çekebilir.",
-    "revision_awaits_persist": "Bir dosyayı yeniden adlandırmak, taşımak ya da değiştirmek henüz kullanılamıyor."
+    "revision_awaits_persist": "Bir dosyayı yeniden adlandırmak, taşımak ya da değiştirmek henüz kullanılamıyor.",
+    "disk_full": "Bu cihazın depolama alanı neredeyse doldu, bu nedenle bu dosyayı saklayamıyor. Biraz yer açıp tekrar deneyin."
   },
   "call_room_has_no_key": "Herkese açık odalardaki aramalar moderasyonu bekler.",
   "files_chunked_not_served": "1 MB üzerindeki dosyalar henüz gönderilemiyor.",
@@ -6950,7 +6977,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Yapay zeka asistanını yalnızca sahibi durdurabilir veya devam ettirebilir; devredilmiş bir oturum bunu yapamaz.",
-      "sign_failed": "Anahtarınız imzalanmadı, bu yüzden hiçbir şey gönderilmedi."
+      "sign_failed": "Anahtarınız imzalanmadı, bu yüzden hiçbir şey gönderilmedi.",
+      "reason_required": "Yapay zeka asistanınızı neden durdurduğunuzu belirtin.",
+      "bad_expires_at": "Şu andan daha ileri bir bitiş zamanı seçin."
     }
   },
   "names": {
@@ -6958,5 +6987,14 @@
     "not_a_name": "Bir ad, en fazla 64 karakterlik düz metinden oluşur.",
     "not_a_person": "Bu bir kişinin kimliği değil.",
     "store_unavailable": "Bu ad şu anda kaydedilemedi. Tekrar deneyin."
+  },
+  "ceremony": {
+    "mesh_not_running": "Bu cihaz henüz ağa bağlı değil. Birazdan tekrar deneyin."
+  },
+  "device": {
+    "removal_unavailable": "Bu cihaz şu anda bir cihazı kaldırma üzerinde çalışamıyor. Birazdan tekrar deneyin.",
+    "removal_delegated": "Cihazlarınızdan birini yalnızca siz kaldırabilirsiniz.",
+    "removal_request_unknown": "Bu cihaz bu kaldırma isteğini bulamıyor. İstek zaten sona ermiş olabilir.",
+    "removal_objection_refused": "Bu cihazın hâlâ size ait olduğuna dair yanıtınız kaydedilemedi. Birazdan tekrar deneyin."
   }
 }

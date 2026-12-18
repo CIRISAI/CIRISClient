@@ -1,0 +1,43 @@
+csd: CSD-102
+flow: csd_102_two_person_chat
+title: A chat between two people is not listed under Your communities
+description: >-
+  CSD-102 section 3.1 and CSD-110 section 2.0, driven. Found with app 0.6.14 on
+  a 0.7.1 node: a chat between two people was listed under "Communities and
+  affiliations", in "Your communities". The two-node fixture
+  (testing/gate/two_node.py) makes that chat: the peer founds it and the leg's
+  owner accepts, so the leg's node lists a room of two that it may not mark as
+  a pair (`is_pair_room` is the founder's own record; the fixture notes which
+  it got). The hub leaves a row out when the node calls the room a pair OR
+  counts exactly two people in it, never by its name. On a client before that
+  rule and a node that does not mark the room, the first step fails with the
+  row on the list.
+  NOT driven here: a room of three (the fixture has two people), and the Chats
+  list, which csd-110-two-person-chat.yaml drives.
+# Floor: section_communities, communities_loading and btn_community_create_open
+# are literals in CommunityTags (ui/screens/CommunitiesScreens.kt), and the row
+# is CommunityTags.row ("community_row_" + the room's id). The rule is in no
+# release: 0.6.14 lists the room.
+client: ">0.6.14"
+# ${ROOM_ID} is the two-person chat the fixture founded and the leg accepted.
+fixture: two_node
+
+steps:
+  - step_id: the_chat_is_not_one_of_your_communities
+    title: The Rules hub has read the rooms and does not list the chat
+    description: >-
+      Entry: circle_global_communities -> tab_rules (derived by nav_map). The
+      section and its Found-one control are drawn once the hub composed, and the
+      loading block is gone once the rooms read answered, so the absent row is
+      a list that was read and left the chat out, not a list still loading.
+      Whether the list is otherwise empty is not asserted: a flow before this
+      one may have written a note, and the room a 0.6 node founds for notes to
+      self is listed here (CIRISServer#1027).
+    requires:
+      screen: LayerGlobalCommunities
+    do:
+      - wait: btn_community_create_open
+        wait_ms: 5000
+    expect:
+      visible: [section_communities, btn_community_create_open]
+      absent: [communities_loading, communities_error, communities_not_on_this_node, "community_row_${ROOM_ID}"]

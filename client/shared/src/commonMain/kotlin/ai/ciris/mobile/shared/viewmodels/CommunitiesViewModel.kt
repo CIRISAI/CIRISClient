@@ -708,21 +708,50 @@ class CommunitiesViewModel(
             else CommunityDetailRead.Failed(classify(e))
 
         /**
-         * The rooms a card of this tier shows. The community itself (Rules)
-         * and its roster (People) are N-member rooms only: a pair room's roster
-         * IS its identity (`community.pair_room_fixed`), so it has no governance
-         * to show. Chats shows every room of the tier, pairs included — a pair
-         * room is `tier: community` on the wire, so it is listed with Communities.
+         * The rooms a card of this tier shows, by what the node said of each room and never by its name.
+         *
+         * - The community itself ([includePairs] false: "Your communities" on Rules, and the moderation
+         *   picker) is every room of the tier that is not a chat between two people
+         *   ([CommunityRoom.isTwoPersonChat]: the node calls it a pair, or counts exactly two people in
+         *   it). A room of three or more is listed. So is a room of one: a community just founded has
+         *   only its founder until somebody accepts.
+         * - Chats ([includePairs] true) shows every room of the tier: the communities first, then the
+         *   chats between two people.
+         * - The roster (People) is [rosterRoomsFor].
          */
         fun roomsFor(
             rooms: List<CommunityRoom>,
             tier: String,
             includePairs: Boolean,
         ): List<CommunityRoom> =
-            // A room is listed by its tier and whether it is a pair, nothing else: a room a node marks
+            // A room is listed by its tier and whether it is a chat of two, nothing else: a room a node marks
             // geographic is still a community room, so it is under Communities (CSD-102 section 1).
-            rooms.filter { room -> room.tier == tier && (includePairs || !room.isPair) }
-                .sortedWith(compareBy<CommunityRoom> { it.isPair }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
+            rooms.filter { room -> room.tier == tier && (includePairs || !room.isTwoPersonChat) }
+                .sortedWith(compareBy<CommunityRoom> { it.isTwoPersonChat }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
+
+        /**
+         * The rooms whose roster People draws: every room of the tier but one the node calls a pair,
+         * whose roster IS its identity (`community.pair_room_fixed`), so there is nobody to invite or
+         * remove. A room of two that the node does not call a pair stays here although it is not listed
+         * with the communities: this is where its third person is invited and seated, and a room that
+         * left this list at two people could never become three.
+         */
+        fun rosterRoomsFor(rooms: List<CommunityRoom>, tier: String): List<CommunityRoom> =
+            roomsFor(rooms, tier, includePairs = true).filter { !it.isPair }
+
+        /**
+         * How many people a Chats row says are in the room. One count is read for every line of it,
+         * [CommunityRoom.peopleCount] (`member_count`, or the `members` the node listed when it sent
+         * no count), the same one the row was sorted by: a row with three members listed and no count
+         * says three people, not that who is in it isn't known. "Two people" only when the node counts
+         * two: an opener's one-member pair (0.5) and a widened pair are drawn as what they are.
+         */
+        fun chatPeople(room: CommunityRoom): ChatPeople = when {
+            room.isTwoPersonChat && room.peopleCount == CommunityRoom.TWO_PEOPLE -> ChatPeople.Two
+            room.peopleCount <= 0 -> ChatPeople.NotKnown
+            room.peopleCount == 1 -> ChatPeople.One
+            else -> ChatPeople.Counted(room.peopleCount)
+        }
 
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
@@ -852,3 +881,18 @@ data class CommunityActRefusal(
     /** False when the node gave no answer (timeout, 5xx, unreadable reply): not known, never a refusal. */
     val answered: Boolean = true,
 )
+
+/** What a Chats row says about who is in its room ([CommunitiesViewModel.chatPeople]). */
+sealed interface ChatPeople {
+    /** The node counts two people. */
+    data object Two : ChatPeople
+
+    /** The node counts one: the person whose device this is. */
+    data object One : ChatPeople
+
+    /** The node counts [count] people, three or more. */
+    data class Counted(val count: Int) : ChatPeople
+
+    /** The node sent no count and listed no members. */
+    data object NotKnown : ChatPeople
+}

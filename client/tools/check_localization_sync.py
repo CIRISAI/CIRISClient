@@ -832,11 +832,18 @@ def _server_message_texts_all(root: Path) -> Dict[str, List[str]]:
 # Empty at the 0.6 pin: every id that stood here (chat.community_shape_conflict, the dismissal split, mesh_config.refusal.*,
 # operator.store.*_not_measured, trust_root.*) is no longer emitted by the 0.6 server. The list can only shrink; a NEW uncovered id fails.
 KNOWN_UNLOCALIZED: Tuple[str, ...] = (
-    # 0.6 (CIRISServer preview/0.6.0): developer- and test-facing texts no screen draws for a person.
-    "accord.test_holder_not_in_06",
-    "emergency.compose.bad_expires_at",
-    "emergency.compose.reason_required",
-    "federation.test_genesis_bundle_not_in_06",
+    # 0.7.2 (CIRISServer next/0.7.2): ids no screen of this app draws for a person.
+    # The build registry's routes are an operator's and a build pipeline's, not the app's:
+    "builds.chunked_not_served", "builds.disk_full", "builds.draft_refused", "builds.kind_unknown",
+    "builds.malformed_body", "builds.manifest_hash_mismatch", "builds.no_row", "builds.no_such_route",
+    "builds.not_a_build_row", "builds.not_a_statement", "builds.pipeline_not_granted",
+    "builds.rate_limited", "builds.statement_refused", "builds.store_unavailable",
+    "builds.tree_blob_not_held", "builds.tree_blob_refused",
+    # The genesis ceremony's pipeline answers a ceremony tool, and provisioning a holder from a node is retired:
+    "ceremony.bad_request", "ceremony.refused", "accord.provision_holder_retired",
+    # Internal to a device's room-binding key, and to leaving a PUBLIC room, which the app does not offer
+    # (private rooms only until block and moderation work, CIRISClient#512):
+    "rooms.device_not_live", "chat.no_device_list",
 )
 
 

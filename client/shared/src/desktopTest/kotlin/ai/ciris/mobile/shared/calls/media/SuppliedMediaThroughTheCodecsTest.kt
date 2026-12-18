@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
  * file's colour and the file's pitch, not the pattern's or the tone's.
  *
  * This is the pipeline short of the node. A two-client call on real nodes is
- * `testing/gate/call_video.py`'s.
+ * `testing/gate/call_matrix.py`'s.
  */
 class SuppliedMediaThroughTheCodecsTest {
     private lateinit var dir: File
@@ -55,11 +55,11 @@ class SuppliedMediaThroughTheCodecsTest {
      * decoded picture is red or blue (never the pattern), the first half all red,
      * and blue after the cut.
      *
-     * NOT asserted, because it is the codec's and not this source's: after a hard
-     * cut on flat content with no keyframe, SVT-AV1 here decodes to old and new
-     * pictures in alternation (RRBB...) for the rest of the two seconds. The same
-     * frames made in memory do the same, without this code. A keyframe at the
-     * cut ends it. A share of slides is cuts like these.
+     * NOT asserted here, because this test drives the encoder itself and it is the
+     * codec's: after a hard cut on flat content with no keyframe, SVT-AV1 decodes
+     * to old and new pictures in alternation (RRBB...) for the rest of the two
+     * seconds. In a call the cut is a keyframe ([SceneCut]), and that IS asserted,
+     * in `VideoSizesThroughTheCallTest.afterAHardCutEveryPictureIsTheNewOne`.
      */
     @Test fun theDecodedPictureIsTheClipsColour(): Unit = runBlocking {
         val red = yuv(220, 30, 30)

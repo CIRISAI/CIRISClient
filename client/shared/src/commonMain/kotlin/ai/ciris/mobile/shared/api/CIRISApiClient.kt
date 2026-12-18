@@ -1465,6 +1465,8 @@ class CIRISApiClient internal constructor(
 
     /** The ring stream is reopened after this long with nothing on it. */
     private val RING_STREAM_QUIET_MS = 120_000L
+    /** How many pages of the room list are read for live calls: a bound, so a list that never ends is not read forever. */
+    private val LIVE_CALL_PAGES = 20
 
     /** A streamed upload fails only when nothing moves for this long. */
     private val UPLOAD_STALL_MS = 120_000L
@@ -2455,6 +2457,29 @@ class CIRISApiClient internal constructor(
             }
         }
 
+        // Each room's `call` on the room list (CIRISServer 0.7.1). A node that lists none answers
+        // an empty list here, which is the truth as far as it says.
+        override suspend fun liveCalls(): List<ai.ciris.mobile.shared.calls.LiveCall>? {
+            val rooms = mutableListOf<ai.ciris.mobile.shared.models.federation.CommunityRoom>()
+            var after: String? = null
+            for (page in 0 until LIVE_CALL_PAGES) {
+                val list = listCommunities(nodeUrl, after)
+                rooms += list.communities
+                after = list.resume ?: break
+            }
+            return rooms.mapNotNull { room ->
+                val call = room.call?.takeIf { it.live } ?: return@mapNotNull null
+                ai.ciris.mobile.shared.calls.LiveCall(
+                    room = room.communityId,
+                    video = call.video,
+                    people = call.people,
+                    openedBy = call.openedBy,
+                    mine = call.openedBy != null && call.openedBy == room.myKeyId,
+                    joinedHere = call.joinedHere == true,
+                )
+            }
+        }
+
         override suspend fun ringingNow(): List<ai.ciris.mobile.shared.calls.IncomingRing> {
             val client = federationHttpClient()
             try {
@@ -2566,6 +2591,25 @@ class CIRISApiClient internal constructor(
             }
         }
 
+        // The call this node is in, in this room: `joined.call_id`, null when it is in none. Read while a
+        // call gives way to another (CSD-134 §2.5), so an answer that is not read is "not known yet".
+        override suspend fun joinedCall(room: String): String? {
+            val client = federationHttpClient()
+            try {
+                val response = client.get("$nodeUrl${callPath(room)}") { authHeader()?.let { header("Authorization", it) } }
+                if (!response.status.isSuccess()) return null
+                val o = jsonConfig.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+                return ((o["joined"] as? JsonObject)?.get("call_id") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logInfo("callJoined", "not read: ${e.message?.take(120)}")
+                return null
+            } finally {
+                client.close()
+            }
+        }
+
         // Never throws: a measurement that does not reach the node costs nothing but its log line.
         override suspend fun postStats(
             room: String,
@@ -2645,10 +2689,13 @@ class CIRISApiClient internal constructor(
         override suspend fun startShare(room: String): ai.ciris.mobile.shared.calls.CallShareAnswer {
             val client = federationHttpClient()
             try {
+                // NO BODY: the node's handler takes none (CIRISServer v0.7.1 `share(State, HeaderMap, Path)`).
+                // This sent `{}`, in a write of its own after the head; a node that answers before
+                // those two bytes are in answers `Connection: close` and resets the connection on
+                // them, and the app then read a reset in place of the 200: 15 of 20 starts lost in
+                // one call, none of 20 without the body (CallRequestBodiesTest, the matrix's share_starts).
                 val response = client.post("$nodeUrl${callPath(room)}/share") {
                     authHeader()?.let { header("Authorization", it) }
-                    contentType(ContentType.Application.Json)
-                    setBody("{}")
                 }
                 val raw = response.bodyAsText()
                 if (!response.status.isSuccess()) {

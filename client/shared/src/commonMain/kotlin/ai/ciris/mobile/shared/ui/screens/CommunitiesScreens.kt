@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
+import ai.ciris.mobile.shared.viewmodels.ChatPeople
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.InviteContactsRead
 import ai.ciris.mobile.shared.viewmodels.CommunityActRefusal
@@ -496,8 +497,9 @@ fun CommunityGovernanceSection(
  * **The community picker Moderation takes** (`ModerationScreen(communityPicker =
  * …)`, CSD-065): one chip per room the person is in, at every tier they
  * stand in, handing back the room's id — which is the `community_key_id` the
- * named-moderator lookup and the quarantine rung are scoped by. Pair rooms are
- * left out: a two-person chat has no moderation duty to look up.
+ * named-moderator lookup and the quarantine rung are scoped by. A chat between
+ * two people is left out, whether the node calls it a pair or counts two people
+ * in it ([CommunitiesViewModel.roomsFor]): it has no moderation duty to look up.
  *
  * [preselect] is the room whose card opened Moderation; it is handed back once,
  * so the person arrives with that room already filled in.
@@ -1023,7 +1025,7 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
 
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false) },
+            rooms = { CommunitiesViewModel.rosterRoomsFor(it, viewModel.tier) },
             loadingTag = CommunityTags.ROSTER_LOADING,
             emptyTag = CommunityTags.ROSTER_EMPTY,
             errorTag = CommunityTags.ROSTER_ERROR,
@@ -1260,13 +1262,16 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
 // ═════════════════════════════════════════════════════════════════════════════
 
 /**
- * Every room at this tier, pair rooms included: a pair room is `tier:
- * community` on the wire, so it folds to Neighbours with the substrate's
- * backing and not by a client guess. A pair room opens the chat through its
- * contact (CSD-091); a room of more than two opens BY ID — `GET/POST
- * /v1/chat/{id}/messages` serve N-member rooms (CIRISServer#594), and
- * `POST /v1/chat` is never asked for one. A pair room whose contact this node
- * no longer lists cannot be opened through a contact and says so.
+ * Every room at this tier, in two groups that are named apart: the tier's
+ * communities, then the chats between two people
+ * ([CommunityRoom.isTwoPersonChat]: the node calls the room a pair, or counts
+ * exactly two people in it). A chat with one person is not a community, so it
+ * is never drawn under that heading (CSD-110 section 2.0); the page itself is
+ * "Chats". A pair room opens the chat through its contact (CSD-091); any other
+ * room opens BY ID — `GET/POST /v1/chat/{id}/messages` serve N-member rooms
+ * (CIRISServer#594), and `POST /v1/chat` is never asked for one. A pair room
+ * whose contact this node no longer lists cannot be opened through a contact
+ * and says so.
  */
 @Composable
 fun CommunityChatsScreen(
@@ -1296,16 +1301,13 @@ fun CommunityChatsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            // The page is the Chats tab. "Your communities" heads only the rooms that are communities, below.
             Text(
-                s("community_section_title$tierKey"),
+                localizedString("nav.tab.chats"),
                 style = type.title, color = t.ink, modifier = Modifier.weight(1f),
             )
             CirisTextButton(localizedString("common_refresh"), tag = CommunityTags.CHATS_REFRESH, onClick = { viewModel.refresh() })
         }
-        Text(
-            s("community_section_body$tierKey"),
-            style = type.body, color = t.dim,
-        )
         invitations?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
         RefusalLine(refusal)
         AppliedLine(applied)
@@ -1351,7 +1353,16 @@ fun CommunityChatsScreen(
                     Pair(shown, contact?.keyId ?: room.chatWith ?: room.communityId)
                 },
             )
+            // The list is in two groups, communities first (roomsFor's order). Each group is headed by what
+            // it holds, so a chat between two people is never drawn under "Your communities".
+            val firstChat = rooms.indexOfFirst { it.isTwoPersonChat }
             for ((index, room) in rooms.withIndex()) {
+                if (index == 0 && !room.isTwoPersonChat) {
+                    Text(s("community_section_title$tierKey"), style = type.label, color = t.mute)
+                }
+                if (index == firstChat) {
+                    Text(localizedString("nav.tab.people"), style = type.label, color = t.mute)
+                }
                 val contact = CommunitiesViewModel.chatContact(room, contacts)
                 val rowTitle = titles[index]
                 val flags = when {
@@ -1360,15 +1371,13 @@ fun CommunityChatsScreen(
                     else -> emptyList()
                 }
                 ItemRow(
-                    glyph = if (room.isPair) GlyphName.SEND else GlyphName.NEW_GROUP,
+                    glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
                     title = rowTitle,
-                    // "Two people" only when the node counts two: an opener's one-member pair (0.5) and a
-                    // widened pair are drawn as what they are, and an uncounted one says so.
-                    meta = when {
-                        room.isPair && room.memberCount == 2 -> s("community_chat_pair")
-                        room.memberCount <= 0 -> s("community_chat_roster_unknown")
-                        room.memberCount == 1 -> s("community_chat_room_one")
-                        else -> s("community_chat_room", "count", room.memberCount.toString())
+                    meta = when (val people = CommunitiesViewModel.chatPeople(room)) {
+                        ChatPeople.Two -> s("community_chat_pair")
+                        ChatPeople.NotKnown -> s("community_chat_roster_unknown")
+                        ChatPeople.One -> s("community_chat_room_one")
+                        is ChatPeople.Counted -> s("community_chat_room", "count", people.count.toString())
                     },
                     metaMono = false,
                     flags = flags,

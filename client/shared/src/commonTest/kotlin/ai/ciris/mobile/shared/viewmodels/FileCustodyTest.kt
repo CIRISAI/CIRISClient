@@ -312,6 +312,58 @@ class FileCustodyViewModelTest {
         assertEquals(null, FileCustodyV62.fromWire(kotlinx.serialization.json.JsonObject(emptyMap())).copiesHere, "absent is null, never 0")
     }
 
+    /**
+     * "No device has said it holds this file yet." is said only for a `devices` list the node SENT
+     * empty. A body that leaves `devices` out, or sends it as something that is not a list, said
+     * nothing about reports: the count is drawn if it came, and "not provided" if it did not
+     * (review of #515).
+     */
+    @Test
+    fun aDevicesMemberThatWasNotSentIsNeverReadAsNoReports() {
+        fun line(body: String) = ai.ciris.mobile.shared.models.drive.holdersLine(
+            CustodyAnswer.V62(FileCustodyV62.fromWire(Json.parseToJsonElement(body).jsonObject)),
+        )
+        val none = ai.ciris.mobile.shared.models.drive.HoldersLine.NoneReported
+        val notSent = ai.ciris.mobile.shared.models.drive.HoldersLine.NotSent
+        fun reported(n: Int) = ai.ciris.mobile.shared.models.drive.HoldersLine.Reported(n)
+        // 0.7.1's answer for a file nothing has reported: the list is there and empty.
+        assertEquals(none, line("""{"attestation_id":"a","devices":[],"copies_here":0}"""))
+        assertEquals(none, line("""{"attestation_id":"a","devices":[]}"""))
+        // `devices` left out: a positive count is the node's count, never "no device has said so".
+        assertEquals(reported(2), line("""{"attestation_id":"a","copies_here":2}"""))
+        assertEquals(reported(0), line("""{"attestation_id":"a","copies_here":0}"""))
+        // Neither member: nothing was said.
+        assertEquals(notSent, line("""{"attestation_id":"a"}"""))
+        // `devices` retyped reads as absent, as every member of this body does.
+        assertEquals(reported(3), line("""{"attestation_id":"a","devices":"three","copies_here":3}"""))
+        assertEquals(notSent, line("""{"attestation_id":"a","devices":null}"""))
+        // A list whose entries are not report rows is a retyped member too, not "no reports".
+        assertEquals(reported(1), line("""{"attestation_id":"a","devices":["D1"],"copies_here":1}"""))
+        assertEquals(notSent, line("""{"attestation_id":"a","devices":["D1"]}"""))
+    }
+
+    /** The receipt's "Where the bytes are" (CSD-007 `holders`): the count the node sent, and nothing it did not. */
+    @Test
+    fun theReceiptsHoldersLineIsTheNodesCountAndNeverOneMadeHere() {
+        fun v62(c: FileCustodyV62) = ai.ciris.mobile.shared.models.drive.holdersLine(CustodyAnswer.V62(c))
+        val here = ReportingDevice(deviceKeyId = "D1", state = "here")
+        // Nothing has reported (every file on 0.7.1, CIRISPersist#1286): said as that, whatever `copies_here` says.
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.NoneReported, v62(FileCustodyV62(copiesHere = 0, devicesSent = true)))
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.NoneReported, v62(FileCustodyV62(devicesSent = true)))
+        // A list that was not sent is not an empty list (aDevicesMemberThatWasNotSentIsNeverReadAsNoReports).
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.NotSent, v62(FileCustodyV62()))
+        // `copies_here` exactly as sent, never recounted from the rows.
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.Reported(1), v62(FileCustodyV62(copiesHere = 1, devices = listOf(here, here))))
+        // Reports and no count: the count was not sent, and the rows are not counted in its place.
+        assertEquals(ai.ciris.mobile.shared.models.drive.HoldersLine.NotSent, v62(FileCustodyV62(devices = listOf(here))))
+        // 0.5: the custody card's own summary.
+        val v5 = FileCustody.fromWire(Json.parseToJsonElement("""{"devices_total": 2, "devices": [{"node_key_id": "a", "holds": "here"}, {"node_key_id": "b", "holds": "none"}]}""").jsonObject)
+        assertEquals(
+            ai.ciris.mobile.shared.models.drive.HoldersLine.OnDevices(CustodySummary.Exactly(1, 2)),
+            ai.ciris.mobile.shared.models.drive.holdersLine(CustodyAnswer.V5(v5)),
+        )
+    }
+
     @Test
     fun a404WithNoReasonIdIsAReadThatFailed() {
         // csd-case: CSD-107 custody=failed

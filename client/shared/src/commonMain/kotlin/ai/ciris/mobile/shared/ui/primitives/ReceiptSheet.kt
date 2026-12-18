@@ -55,6 +55,12 @@ fun ReceiptSheet(
      * about its acts (why a note's Edit is off, CSD-008). The five facts stay as they are.
      */
     extra: (@Composable () -> Unit)? = null,
+    /**
+     * "Where the bytes are", drawn by the screen in place of [Receipt.holders]: for a claim whose
+     * holders are a read of their own (a file's custody, CSD-007), so the row can say loading, a
+     * refusal or a failed read instead of "not provided" for an answer nobody asked for.
+     */
+    holders: (@Composable () -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -112,7 +118,7 @@ fun ReceiptSheet(
                 receipt.forAgent?.let { FactRow(ForAgentMember, it, "receipt_for_agent", keyish = true, divider = false) }
 
                 Spacer(Modifier.height(10.dp))
-                FieldRow(
+                if (holders != null) holders() else FieldRow(
                     label = localizedString("mobile.receipt_holders"),
                     value = receipt.holders?.let { localizedString("mobile.receipt_holders_count", "count", it.toString()) }
                         ?: localizedString("ceg.envelope.not_sent"),

@@ -4436,6 +4436,7 @@
     "call_tile_video": "câmera ligada",
     "call_tile_audio": "falando",
     "call_tile_quiet": "em silêncio",
+    "call_tile_reconnecting": "Reconectando…",
     "call_you": "Você",
     "call_connecting": "Conectando… Sua imagem e som começam assim que a chamada chegar aos outros.",
     "call_not_reached": "Esta chamada não chegou a ninguém. O dispositivo da outra pessoa pode estar offline. Você pode sair e tentar novamente mais tarde.",
@@ -4552,6 +4553,7 @@
     "wa_identity_open_base_link": "Abrir a solicitação de vínculo-base",
     "call_incoming_voice": "{who} está chamando",
     "call_incoming_video": "{who} está chamando com vídeo",
+    "call_incoming_notification_text": "Abra o CIRIS para atender ou recusar.",
     "call_incoming_leaves_current": "Atender sairá da chamada em que você está.",
     "call_answer": "Atender",
     "call_decline": "Recusar",
@@ -4560,6 +4562,12 @@
     "call_rung_declined": "{who} recusou.",
     "call_rung_unreachable": "{who} não pode ser alcançado no momento.",
     "call_rung_refused": "O dispositivo de {who} não conseguiu atender a esta chamada. Ele pode ainda não ter esta sala.",
+    "call_waiting": "Esperando para ser admitido na chamada…",
+    "call_new_call_wanted": "Este dispositivo não consegue ouvir todos nesta chamada. Inicie uma nova chamada para corrigir isso.",
+    "call_own_withheld": "Sua conexão está lenta, então parte do que você envia fica pausado.",
+    "call_member_must_update": "{name} precisa atualizar o CIRIS para entrar nesta chamada.",
+    "call_member_waits": "{name} está esperando para ser admitido nesta chamada.",
+    "call_members_wait": "Algumas pessoas estão esperando para ser admitidas nesta chamada.",
     "call_no_answer_declined": "Ninguém pôde atender a chamada.",
     "call_no_answer_timeout": "Ninguém atendeu.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -4569,12 +4577,16 @@
     "call_second_leave_and_join": "Leave and join",
     "call_second_stay": "Stay in the call",
     "call_notice": "{who} iniciou uma chamada",
+    "call_live_voice": "Uma chamada está em andamento nesta sala.",
+    "call_live_video": "Uma chamada de vídeo está em andamento nesta sala.",
+    "call_live_yours": "Você iniciou esta chamada.",
     "call_notice_join": "Entrar",
     "call_notice_dismiss": "Agora não",
     "call_alert_ring": "Chamar",
     "call_alert_notify": "Avisar",
     "call_alert_open": "Apenas iniciar",
     "call_alert_ring_says": "Todos os outros na sala são chamados até que alguém atenda, por até 45 segundos.",
+    "call_alert_ring_limit": "Um dispositivo só toca enquanto o CIRIS está aberto nele.",
     "call_alert_notify_says": "Todos os outros na sala são avisados de que uma chamada começou. Nada toca.",
     "call_alert_open_says": "Ninguém é avisado. Qualquer pessoa que abrir a chamada nesta sala entra nela.",
     "call_rung_notified": "{who} foi avisado.",
@@ -6170,7 +6182,9 @@
     "import_refused": "Este nó não aceitou essas declarações de gênese.",
     "malformed_body": "A solicitação deve listar as declarações de gênese, cada uma em base64.",
     "not_a_seat": "Este nó não é um assento contado na gênese atual.",
-    "withdraw_failed": "Este nó não conseguiu retirar sua aceitação dessa raiz de confiança."
+    "withdraw_failed": "Este nó não conseguiu retirar sua aceitação dessa raiz de confiança.",
+    "head_unknown": "Este dispositivo não tem nenhum bundle de confiança com essa impressão digital em seu histórico.",
+    "later_bundle_unconfirmed": "Este dispositivo já possui um bundle de confiança. Para adotar um mais recente, confirme-o."
   },
   "users_active": "Ativo",
   "users_api_role": "Função na API",
@@ -6242,6 +6256,7 @@
     "epoch_closed": "A chave da sala mudou enquanto isso estava sendo feito. Tente novamente.",
     "not_the_author": "Somente a pessoa que escreveu uma mensagem pode substituí-la, retirá-la ou retratá-la.",
     "contact_is_a_node": "Esse contato é um dispositivo, não uma pessoa, portanto não há ninguém com quem conversar. Peça à pessoa o código de contato dela: Pessoas → Compartilhar meu código.",
+    "device_list_unreadable": "Este dispositivo não consegue ler a lista dos seus dispositivos no momento. Tente novamente em instantes.",
     "state": {
       "ready": "Criptografado de ponta a ponta.",
       "awaiting_peer": "Aguardando a outra pessoa entrar nesta conversa. Ela verá seu convite na próxima sincronização do dispositivo dela, e suas mensagens serão enviadas assim que isso acontecer.",
@@ -6587,7 +6602,12 @@
     "consensus_protocol_unsupported": "Este nó funda toda sala apenas sob regra de maioria.",
     "seating": "Você ainda está sendo adicionado a esta sala. Tente novamente em instantes.",
     "left": "Você saiu desta sala.",
-    "removed": "Você foi removido desta sala."
+    "removed": "Você foi removido desta sala.",
+    "public_rooms_off": "As salas públicas ainda não estão disponíveis. Você pode usar uma sala privada em vez disso.",
+    "self_room_private": "Suas anotações e arquivos permanecem seus: ninguém pode ser convidado para eles.",
+    "name_reserved": "Esse nome está reservado para suas próprias anotações. Escolha outro nome.",
+    "member_keys_unreadable": "Este dispositivo não consegue ler as chaves dos outros membros desta sala no momento, portanto nada foi alterado. Tente novamente em instantes.",
+    "founder_needs_first_key": "Uma sala pública é iniciada a partir do seu primeiro dispositivo. Inicie-a lá, ou peça para alguém iniciá-la e convidar você."
   },
   "partnership_queue": {
     "title": "Parceria com este assistente de IA",
@@ -6645,7 +6665,8 @@
     "invitee_malformed": "A identidade dessa pessoa não pôde ser lida.",
     "no_mesh": "A mesh não está em execução neste dispositivo, portanto nada pode ser enviado.",
     "proposal_expired": "Esse convite expirou.",
-    "join_by_vouch_only": "Você não pode entrar nesta sala sozinho(a). Um membro precisa responder por você primeiro."
+    "join_by_vouch_only": "Você não pode entrar nesta sala sozinho(a). Um membro precisa responder por você primeiro.",
+    "answered_on_another_device": "Outro dos seus dispositivos está respondendo a este convite."
   },
   "custody": {
     "inline_no_receipt": "Este arquivo é pequeno o suficiente para ser armazenado em uma única peça, e um arquivo armazenado em uma única peça ainda não tem recibo de entrega. Seus outros dispositivos podem tê-lo, mas este dispositivo não pode ser informado disso.",
@@ -6819,7 +6840,12 @@
     "end": {
       "hung_up": "Você saiu da chamada.",
       "revoked": "Você não é mais membro desta sala, então a chamada terminou.",
-      "expired": "A sala desta chamada expirou, então a chamada terminou."
+      "expired": "A sala desta chamada expirou, então a chamada terminou.",
+      "not_let_in": "Este dispositivo não pôde ser admitido na chamada. Tente ligar novamente.",
+      "removed": "Este dispositivo não está mais nesta sala, então a chamada terminou.",
+      "start_a_new_call": "Este dispositivo perdeu a chamada. Inicie uma nova chamada para falar novamente.",
+      "not_started": "A chamada não pôde ser iniciada. Tente novamente.",
+      "backgrounded": "A chamada terminou porque o CIRIS estava em segundo plano."
     },
     "media_path_failed": {
       "both_nats_random": "Ambas as redes atribuem portas aleatoriamente, então não é possível estabelecer uma conexão direta.",
@@ -6884,7 +6910,8 @@
     "custody_of_a_stream": "Um arquivo grande é mantido em partes, portanto não há uma única lista de quem o mantém.",
     "custody_read_failed": "Este dispositivo não conseguiu ler quem mantém cópias deste arquivo.",
     "not_yours": "Somente a pessoa que compartilhou um arquivo pode retirá-lo.",
-    "revision_awaits_persist": "Renomear, mover ou substituir um arquivo ainda não está disponível."
+    "revision_awaits_persist": "Renomear, mover ou substituir um arquivo ainda não está disponível.",
+    "disk_full": "Este dispositivo está quase sem espaço de armazenamento, portanto não pode manter este arquivo. Libere algum espaço e tente novamente."
   },
   "call_room_has_no_key": "As chamadas em salas públicas aguardam moderação.",
   "files_chunked_not_served": "Arquivos com mais de 1 MB ainda não podem ser enviados.",
@@ -6950,7 +6977,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Somente o proprietário pode parar ou retomar seu assistente de IA; uma sessão delegada não pode.",
-      "sign_failed": "Sua chave não assinou, portanto nada foi enviado."
+      "sign_failed": "Sua chave não assinou, portanto nada foi enviado.",
+      "reason_required": "Diga por que você está parando seu assistente de IA.",
+      "bad_expires_at": "Escolha um horário de término posterior ao momento atual."
     }
   },
   "names": {
@@ -6958,5 +6987,14 @@
     "not_a_name": "Um nome tem até 64 caracteres de texto simples.",
     "not_a_person": "Isso não é o ID de uma pessoa.",
     "store_unavailable": "Esse nome não pôde ser salvo agora. Tente novamente."
+  },
+  "ceremony": {
+    "mesh_not_running": "Este dispositivo ainda não está conectado à rede. Tente novamente em instantes."
+  },
+  "device": {
+    "removal_unavailable": "Este dispositivo não pode trabalhar na remoção de um dispositivo agora. Tente novamente em instantes.",
+    "removal_delegated": "Somente você pode remover um dos seus dispositivos.",
+    "removal_request_unknown": "Este dispositivo não consegue encontrar essa solicitação de remoção. Ela pode já ter terminado.",
+    "removal_objection_refused": "Sua resposta de que este dispositivo ainda é seu não pôde ser salva. Tente novamente em instantes."
   }
 }

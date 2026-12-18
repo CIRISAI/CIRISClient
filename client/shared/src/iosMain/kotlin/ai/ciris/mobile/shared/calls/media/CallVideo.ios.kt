@@ -11,13 +11,20 @@ import platform.CoreMedia.*
 import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSLock
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
+import platform.Foundation.NSOperationQueue
+import platform.UIKit.UIDevice
+import platform.UIKit.UIDeviceOrientation
+import platform.UIKit.UIDeviceOrientationDidChangeNotification
 import platform.ReplayKit.*
 import platform.darwin.*
 
 /**
  * The front camera as a call [VideoSource]: AVCaptureSession at 640×480, NV12,
- * portrait, throttled to [fps], each frame converted to I420. Requires
+ * upright for the way the device is held (and held again when it is turned
+ * mid-call: [captureOrientationFor]), throttled to [fps], each frame converted
+ * to I420. Requires
  * NSCameraUsageDescription and granted camera access (CallMediaPlatform asks).
  * Frames arrive on a private capture queue.
  */
@@ -26,10 +33,30 @@ fun iosFrontCameraSource(fps: Int = 15): VideoSource = IosCameraSource(fps)
 /**
  * This app's screen as a call [VideoSource] ([VideoKind.SCREEN]), through
  * ReplayKit's in-app capture (`RPScreenRecorder.startCapture`): only this app's
- * own windows, never other apps, and iOS shows its own consent prompt. Scaled so
- * neither side exceeds [maxDimension], throttled to [fps].
+ * own windows, never other apps, and iOS shows its own consent prompt. Made
+ * smaller by a whole-number step so neither side exceeds [maxDimension] (the
+ * share's box; it was 960, smaller than every other platform's share), throttled
+ * to [fps]. The step is whole so that a phone does not resample three megapixels
+ * five times a second; the picture is then inside the call's box and up to one
+ * step smaller than the largest that would fit (1170x2532 is sent 584x1266).
  */
-fun iosScreenShareSource(fps: Int = 5, maxDimension: Int = 960): VideoSource = IosScreenShareSource(fps, maxDimension)
+fun iosScreenShareSource(fps: Int = 5, maxDimension: Int = VideoBox.SHARE.longSide): VideoSource = IosScreenShareSource(fps, maxDimension)
+
+/**
+ * The capture orientation that makes the camera's picture upright for a device
+ * held [device] way up, or null when that says nothing (flat on a table, not
+ * known yet): the picture then stays as it was.
+ *
+ * The two landscapes cross over: the device's are named for where its top went,
+ * the capture's for where the picture's top is. (AVFoundation's own table.)
+ */
+internal fun captureOrientationFor(device: UIDeviceOrientation): AVCaptureVideoOrientation? = when (device) {
+    UIDeviceOrientation.UIDeviceOrientationPortrait -> AVCaptureVideoOrientationPortrait
+    UIDeviceOrientation.UIDeviceOrientationPortraitUpsideDown -> AVCaptureVideoOrientationPortraitUpsideDown
+    UIDeviceOrientation.UIDeviceOrientationLandscapeLeft -> AVCaptureVideoOrientationLandscapeRight
+    UIDeviceOrientation.UIDeviceOrientationLandscapeRight -> AVCaptureVideoOrientationLandscapeLeft
+    else -> null
+}
 
 /** Drops frames that come sooner than 1/fps after the last one kept. */
 private class FrameThrottle(fps: Int) {
@@ -49,6 +76,7 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
     private val lock = NSLock()
     private var session: AVCaptureSession? = null
     private var delegate: CameraDelegate? = null
+    private var turned: Any? = null
     private val queue = dispatch_queue_create("ai.ciris.call.camera", null)
 
     override fun start(onFrame: (VideoFrame) -> Unit) {
@@ -75,14 +103,31 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
             output.setSampleBufferDelegate(d, queue)
             if (!s.canAddOutput(output)) { s.commitConfiguration(); return }
             s.addOutput(output)
-            output.connectionWithMediaType(AVMediaTypeVideo)?.let { c ->
-                // Upright for a phone held in portrait; the far end shows it as sent.
-                @Suppress("DEPRECATION")
-                c.videoOrientation = AVCaptureVideoOrientationPortrait
-            }
+            val connection = output.connectionWithMediaType(AVMediaTypeVideo)
+            // Upright for a phone held in portrait until it says otherwise; the far end shows it as sent.
+            @Suppress("DEPRECATION")
+            connection?.videoOrientation = AVCaptureVideoOrientationPortrait
             s.commitConfiguration()
             session = s
             delegate = d
+            // The device is turned mid-call: the capture turns with it, so the picture
+            // sent stays upright (it used to stay portrait, sideways in landscape). The
+            // frames then change shape, which the call answers with a keyframe.
+            if (connection != null) {
+                fun follow() {
+                    @Suppress("DEPRECATION")
+                    captureOrientationFor(UIDevice.currentDevice.orientation)?.let { o ->
+                        if (connection.isVideoOrientationSupported() && connection.videoOrientation != o) connection.videoOrientation = o
+                    }
+                }
+                dispatch_async(dispatch_get_main_queue()) {
+                    UIDevice.currentDevice.beginGeneratingDeviceOrientationNotifications()
+                    follow()
+                }
+                turned = NSNotificationCenter.defaultCenter.addObserverForName(
+                    UIDeviceOrientationDidChangeNotification, null, NSOperationQueue.mainQueue,
+                ) { _ -> follow() }
+            }
             // startRunning blocks while the camera spins up; keep it off the caller's thread.
             dispatch_async(queue) { s.startRunning() }
         } finally {
@@ -97,6 +142,11 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
             session = null
             delegate?.stopped = true
             delegate = null
+            turned?.let {
+                NSNotificationCenter.defaultCenter.removeObserver(it)
+                dispatch_async(dispatch_get_main_queue()) { UIDevice.currentDevice.endGeneratingDeviceOrientationNotifications() }
+            }
+            turned = null
             dispatch_async(queue) { s.stopRunning() }
         } finally {
             lock.unlock()
