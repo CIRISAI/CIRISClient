@@ -4985,7 +4985,7 @@
       "confirm_title": "तुम्ही कशावर स्वाक्षरी करणार आहात",
       "delegation_id_label": "प्रतिनिधीकरण id (delegates_to) — आवश्यक",
       "descend_ack_label": "पुष्टीसाठी {word} टाइप करा",
-      "descend_ack_word": "DESCEND",
+      "descend_ack_word": "अवनयन",
       "descent_performed": "पेलोडचे अवरोहण करण्यात आले.",
       "descent_refused": "पेलोडचे अवरोहण चालले नाही: {token}",
       "dimension_prefix_label": "आयाम-उपसर्ग",

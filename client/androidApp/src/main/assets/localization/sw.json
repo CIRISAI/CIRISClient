@@ -3859,7 +3859,7 @@
     "trust_failed_functions": "Kazi zilizoshindwa:",
     "trust_file_integrity": "Maelezo ya Uadilifu wa Faili",
     "trust_fingerprint": "Alama ya kidole: {fp}...",
-    "trust_hash": "Hash: {hash}...",
+    "trust_hash": "Hashi: {hash}...",
     "trust_how_works": "Inafanyaje kazi:",
     "trust_key_inactive": "Ufunguo wa Utambulisho Hauendi",
     "trust_key_status": "Hali ya ufunguo: {status}",

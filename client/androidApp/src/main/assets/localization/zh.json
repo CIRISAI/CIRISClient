@@ -4952,7 +4952,7 @@
     "trust_status_agent": "AI 助手已验证 — 等待身份确认",
     "trust_status_pending": "待处理 — 证明尚未开始",
     "trust_status_issues": "检测到问题 — 验证未完成",
-    "trust_tier_l4_title": "AI assistant code integrity",
+    "trust_tier_l4_title": "AI 助手代码完整性",
     "skill_tool_when_placeholder": "描述 AI 助手应当何时使用此工具……",
     "budget_over_grant_unconfirmed": "该金额高于 AI 助手的请求——请确认金额以完成批准",
     "identity_fedid_unknown_here": "此设备尚不知道该 fed-ID — 请先从新设备注册它（它必须签发并发布其密钥）。",
