@@ -20,7 +20,8 @@ def kotlin_cells():
 def test_the_runner_and_the_test_name_the_same_cells_in_the_same_order():
     found = kotlin_cells()
     assert len(found) >= 10, f"the cell names were not found in {KOTLIN.name}: {found}"
-    assert [call_matrix.SETUP] + found == [n for n, _ in call_matrix.CELLS]
+    # The first and the last row are the test's own (the call, and "of the calls made again, how many connected").
+    assert [call_matrix.SETUP] + found + [call_matrix.AGAIN] == [n for n, _ in call_matrix.CELLS]
 
 
 def test_an_unknown_cell_is_refused_and_not_skipped():
@@ -29,7 +30,12 @@ def test_an_unknown_cell_is_refused_and_not_skipped():
     assert "no_such_cell" in str(e.value)
     # The call itself is always the first row: without it no cell means anything.
     assert call_matrix.pick("echo, audio_only") == ["call_setup", "audio_only", "echo"]
-    assert call_matrix.pick(None) == [n for n, _ in call_matrix.CELLS]
+    assert call_matrix.pick(None) == [n for n, _ in call_matrix.CELLS if n != call_matrix.AGAIN]
+    # `call_again` is a row of a call-per-cell run and of no other, and is never asked for by name.
+    assert call_matrix.pick(None, per_cell=True) == [n for n, _ in call_matrix.CELLS]
+    assert call_matrix.pick("echo", per_cell=True) == ["call_setup", "echo", "call_again"]
+    with pytest.raises(SystemExit):
+        call_matrix.pick("call_again", per_cell=True)
 
 
 def test_a_cell_asked_for_with_no_result_is_a_failure():
@@ -59,3 +65,62 @@ def test_a_node_gets_two_free_ports_in_a_row():
     with socket.socket() as a, socket.socket() as b:
         a.bind(("127.0.0.1", port))
         b.bind(("127.0.0.1", port + 1))
+
+
+BASE = ["--node-binary", "ciris-server", "--work", "w"]
+
+
+def test_one_call_is_the_default_and_a_call_per_cell_is_a_flag():
+    args = call_matrix.parse(BASE)
+    assert args.call_per_cell is False and args.wait_between_calls == 0.0
+    args = call_matrix.parse(BASE + ["--call-per-cell"])
+    assert args.call_per_cell is True and args.wait_between_calls == 0.0
+    args = call_matrix.parse(BASE + ["--call-per-cell", "--wait-between-calls", "20"])
+    assert args.call_per_cell is True and args.wait_between_calls == 20.0
+    assert call_matrix.parse(BASE + ["--wait-between-calls", "2.5", "--call-per-cell"]).wait_between_calls == 2.5
+
+
+@pytest.mark.parametrize("argv", [
+    ["--wait-between-calls", "20"],                       # one call has no "between"
+    ["--call-per-cell", "--wait-between-calls", "-1"],    # not a time
+    ["--call-per-cell", "--wait-between-calls", "soon"],  # not a number
+    ["--call-per-cell", "--wait-between-calls"],          # no value
+])
+def test_a_wait_that_means_nothing_is_refused_not_ignored(argv, capsys):
+    with pytest.raises(SystemExit) as e:
+        call_matrix.parse(BASE + argv)
+    assert e.value.code == 2
+    assert "--wait-between-calls" in capsys.readouterr().err
+
+
+def test_the_test_is_told_which_way_to_run_and_never_handed_the_rows_it_makes_itself():
+    rows = call_matrix.pick("audio_only,echo", per_cell=True)
+    spec = call_matrix.matrix_spec({"url": "a"}, {"url": "b"}, "room", rows, Path("r.json"), per_cell=True, wait_between=20)
+    assert spec["cells"] == ["audio_only", "echo"]
+    assert spec["call_per_cell"] is True and spec["wait_between_calls_s"] == 20.0
+    spec = call_matrix.matrix_spec({"url": "a"}, {"url": "b"}, "room", call_matrix.pick(None), Path("r.json"))
+    assert spec["call_per_cell"] is False and spec["wait_between_calls_s"] == 0.0
+    assert "call_setup" not in spec["cells"] and "call_again" not in spec["cells"] and len(spec["cells"]) >= 10
+
+
+def test_the_board_says_which_way_it_ran_and_call_again_is_not_run_in_one_call():
+    setup = {"name": "call_setup", "status": "ran", "seconds": 0.5, "measured": {}}
+    ran = {"name": "audio_only", "status": "ran", "seconds": 4.2, "measured": {}}
+    text, bad = call_matrix.board([setup, ran], call_matrix.pick("audio_only"), "0.7.1")
+    assert bad == 0 and "every cell in one call" in text
+    assert "not run  call_again: every cell was run in one call" in text
+    again = {"name": "call_again", "status": "failed", "seconds": 90.0,
+             "failure": "1 of 1 calls made 0 s after the call before did not connect", "measured": {}}
+    rows = call_matrix.pick("audio_only", per_cell=True)
+    text, bad = call_matrix.board([setup, ran, again], rows, "0.7.1", per_cell=True, wait_between=20)
+    assert bad == 1 and "a call per cell, each made 20 s after the leaves of the call before" in text
+    assert "FAILED   call_again" in text and "did not connect" in text
+    # Asked for (a call-per-cell run always asks) and no result is a failure, as for any row.
+    text, bad = call_matrix.board([setup, ran], rows, "0.7.1", per_cell=True)
+    assert bad == 1 and "FAILED   call_again: asked for, and the run gave no result" in text
+
+
+def test_the_gradle_run_takes_the_lock_this_machine_has(tmp_path):
+    assert call_matrix.gradle_command(None)[0] == "./gradlew"
+    locked = call_matrix.gradle_command(tmp_path / "lock")
+    assert Path(locked[0]).name in ("lockf", "flock") and locked[1] == str(tmp_path / "lock") and locked[2] == "./gradlew"
