@@ -369,7 +369,10 @@ internal class FfmpegVideoEncoder(
     internal var received = 0L
         private set
 
-    override fun finish(onChunk: (EncodedChunk) -> Unit) = flush(onChunk)
+    override fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) {
+        flush(onChunk)
+        onDrained()
+    }
 
     /** End of stream: every held frame's chunk, then the encoder takes no more. */
     @Synchronized

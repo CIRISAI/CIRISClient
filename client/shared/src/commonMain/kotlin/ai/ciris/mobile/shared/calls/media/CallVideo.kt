@@ -153,10 +153,17 @@ interface VideoEncoder {
     fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit)
 
     /**
-     * End of this encoder's stream: every frame it still holds comes out through
-     * [onChunk], and it takes no more. For an encoder that holds none, nothing.
+     * End of this encoder's stream: it takes no more, every frame it still holds comes
+     * out (through the callback its own [encode] was given, or [onChunk]), and then
+     * [onDrained] is called, once. An encoder that holds none has only that to do.
+     *
+     * [onDrained] may be called before this returns (desktop's SVT-AV1 hands its held
+     * frame over at once) or later: the web's encoder answers through a Promise, and
+     * nothing can be waited for on a page's one thread. A late [onDrained] comes on
+     * the thread that calls [encode]. [close] is the caller's, after [onDrained]:
+     * closed before it, the held frames are lost.
      */
-    fun finish(onChunk: (EncodedChunk) -> Unit) {}
+    fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) = onDrained()
 
     fun close()
 }
@@ -173,8 +180,19 @@ interface VideoDecoder {
  * runner's test pattern is 320x180. An encoder opened at one size refuses or
  * corrupts frames of another (desktop refused every frame, and the whole stream
  * stopped: five-platform run 45810495792, every desktop leg). So on a frame of a
- * new size this closes the encoder, opens one at that size through [open], and
- * makes that frame a keyframe, which the receivers need to start again.
+ * new size this finishes the encoder, closes it, opens one at that size through
+ * [open], and makes that frame a keyframe, which the receivers need to start again.
+ *
+ * The frames the old encoder still holds are the last of the old size, and they go
+ * out BEFORE the new size's keyframe: a chunk of the old size after it is one the
+ * receiver's decoder, started again at the keyframe, cannot use. Where the old
+ * encoder says it is drained at once, all of that happens inside the one call. Where
+ * it says so later (the web), the frame of the new size waits for it: nothing is
+ * opened or encoded until the old one is drained, and of the frames that arrive
+ * meanwhile only the newest is kept (a window dragged to a new size passes through
+ * many sizes, and none of those in between gets an encoder). An encoder that has not
+ * said so after [DRAIN_LIMIT_US] of the source's own clock is closed as it is, so a
+ * drain that never ends costs the old size's last frames and not the stream.
  */
 class ResizingVideoEncoder(
     width: Int,
@@ -182,9 +200,17 @@ class ResizingVideoEncoder(
     first: VideoEncoder,
     private val open: (width: Int, height: Int) -> VideoEncoder?,
 ) : VideoEncoder {
+    private class Waiting(val frame: VideoFrame, val onChunk: (EncodedChunk) -> Unit)
+
     private var inner: VideoEncoder? = first
     private var w = width
     private var h = height
+
+    /** The encoder whose last frames are still coming out; it is [inner] until they have. */
+    private var draining: VideoEncoder? = null
+    private var drainingSinceUs = 0L
+    /** The newest frame that arrived while [draining]: the next encoder's first. */
+    private var waiting: Waiting? = null
 
     override val codecId: Int get() = inner?.codecId ?: lastCodec
     override val codecName: String get() = inner?.codecName ?: lastName
@@ -192,25 +218,73 @@ class ResizingVideoEncoder(
     private var lastName = first.codecName
 
     override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
-        var force = forceKeyframe
-        if (frame.width != w || frame.height != h) {
-            // The frames the old encoder still holds are the last of the old size: they go
-            // out before the new size's keyframe, not into the bin (two or three frames on
-            // desktop, most of a second of a share).
-            inner?.finish(onChunk)
-            inner?.close()
-            inner = open(frame.width, frame.height)?.also { lastCodec = it.codecId; lastName = it.codecName }
-            w = frame.width
-            h = frame.height
-            force = true
+        val old = draining
+        if (old != null) {
+            waiting = Waiting(frame, onChunk)
+            // A source that started again counts from zero: that is not a wait that can be measured.
+            if (frame.timestampUs - drainingSinceUs in 0 until DRAIN_LIMIT_US) return
+            ai.ciris.mobile.shared.platform.PlatformLogger.w(
+                "CallVideo", "[video] the ${w}x$h encoder did not finish within ${DRAIN_LIMIT_US / 1000} ms: its last frames are not sent",
+            )
+            drained(old)
+            return
         }
+        if (frame.width == w && frame.height == h) {
+            // No encoder at this size: the frame is not sent, and the next size change tries again.
+            inner?.encode(frame, forceKeyframe, onChunk)
+            return
+        }
+        val last = inner
+        waiting = Waiting(frame, onChunk)
+        if (last == null) {
+            startWaiting()
+            return
+        }
+        draining = last
+        drainingSinceUs = frame.timestampUs
+        try {
+            last.finish(onChunk) { drained(last) }
+        } catch (e: Exception) {
+            // Drained, and it is the next encoder that would not take its frame: the caller's, as any frame's.
+            if (draining !== last) throw e
+            // What it held is lost; the new size still starts, at its keyframe.
+            ai.ciris.mobile.shared.platform.PlatformLogger.w(
+                "CallVideo", "[video] the ${w}x$h encoder did not finish (${e::class.simpleName}): its last frames are not sent",
+            )
+            drained(last)
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    /** [old] has handed over everything it held (or is given up on): it is closed, and the waiting frame starts the next. */
+    private fun drained(old: VideoEncoder) {
+        if (draining !== old) return // said twice, or after it was given up on
+        draining = null
+        old.close()
+        inner = null
+        startWaiting()
+    }
+
+    private fun startWaiting() {
+        val next = waiting ?: return
+        waiting = null
+        w = next.frame.width
+        h = next.frame.height
+        inner = open(w, h)?.also { lastCodec = it.codecId; lastName = it.codecName }
         // No encoder at this size: the frame is not sent, and the next size change tries again.
-        inner?.encode(frame, force, onChunk)
+        inner?.encode(next.frame, true, next.onChunk)
     }
 
     override fun close() {
+        draining = null
+        waiting = null
         inner?.close()
         inner = null
+    }
+
+    companion object {
+        /** How long, by the frames' own timestamps, a new size waits for the old encoder's last frames. */
+        const val DRAIN_LIMIT_US = 500_000L
     }
 }
 
