@@ -1569,9 +1569,15 @@ keyboard (`python3 -m testing.gate.call_scenarios --node-binary <ciris-server> -
 
 `FrameTap` (`call_wire.py`) is for the frames a real node will not send on demand: it sits
 between an app and its node, passes everything, and writes a frame a scenario arms onto
-the app's call socket at a frame boundary. The engine's case proxy tunnels a WebSocket
+the app's call socket between the node's own messages: never inside a frame, never
+between the fragments of one message, never after the node's Close. It reads the whole
+request before it decides a connection is the call socket, puts a frame on its record
+before the frame is on the wire, and sets no timeout on either socket (CIRISHarness#67
+lists what review found in its copy; all four are held here by tests). TLS is not
+handled. The engine's case proxy tunnels a WebSocket
 and cannot arm one. `testing/test_call_wire.py` holds the tap against a fake node. **No
-scenario has driven an app through the tap yet**: the app's side of each scenario is held
+scenario has driven an app through the tap yet, and it has never run against a real
+node**: the app's side of each scenario is held
 by unit tests with a scripted socket (`CallReconnectingTest`, `CallReplacedTest`).
 
 **Not tested here.** Call quality on a real network, and battery. Hiding is Edge's to prove.

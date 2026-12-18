@@ -30,6 +30,7 @@ import base64
 import hashlib
 import json
 import os
+import select
 import socket
 import struct
 import threading
@@ -323,6 +324,10 @@ class RingStream:
 # ── the tap: an app's call socket, with frames a scenario adds ───────────────
 
 
+#: A request head longer than this is not read to its end: the connection is piped as it is.
+MAX_HEAD = 64 * 1024
+
+
 @dataclass
 class TapState:
     """What a scenario armed, and what the tap did. One call socket at a time is what a device has."""
@@ -338,10 +343,25 @@ class TapState:
         with self.lock:
             self.queue.append(json.dumps(frame).encode())
 
-    def take(self) -> List[bytes]:
+    def begin(self) -> Optional[Tuple[bytes, Dict[str, Any]]]:
+        """The next armed frame, put on the record as it is taken: whoever reads the frame off the
+        socket finds it in `injected`. `undo` takes it back when it could not be written."""
         with self.lock:
-            out, self.queue = self.queue, []
-            return out
+            if not self.queue:
+                return None
+            body = self.queue.pop(0)
+            entry = json.loads(body)
+            self.injected.append(entry)
+            return body, entry
+
+    def undo(self, body: bytes, entry: Dict[str, Any]) -> None:
+        """Not written after all: off the record (that entry, not one equal to it) and armed again, first."""
+        with self.lock:
+            for i in range(len(self.injected) - 1, -1, -1):
+                if self.injected[i] is entry:
+                    del self.injected[i]
+                    break
+            self.queue.insert(0, body)
 
 
 def is_call_socket(path: str) -> bool:
@@ -350,9 +370,31 @@ def is_call_socket(path: str) -> bool:
     return len(parts) == 5 and parts[:2] == ["v1", "chat"] and parts[3:] == ["call", "frames"]
 
 
+def is_call_upgrade(head: bytes) -> bool:
+    """Whether a WHOLE request head (through its blank line) asks to upgrade to the call socket."""
+    lines = head.split(b"\r\n\r\n", 1)[0].split(b"\r\n")
+    request = lines[0].decode(errors="replace").split(" ")
+    if len(request) < 2 or not is_call_socket(request[1]):
+        return False
+    for line in lines[1:]:
+        name, _, value = line.partition(b":")
+        if name.strip().lower() == b"upgrade" and b"websocket" in value.lower():
+            return True
+    return False
+
+
 class FrameTap:
     """Listens on `listen`; every connection is piped to `upstream`. On the call socket, frames armed
-    with `arm()` are written to the app between the node's own frames, never inside one."""
+    with `arm()` are written to the app between the node's own MESSAGES: never inside a frame, never
+    between the fragments of a message, and never after the node's Close.
+
+    Each socket's waiting belongs to one thread. Neither socket carries a timeout once the request
+    is read: the tap waits for the node with `select`, so the thread that carries the app's bytes to
+    the node writes to a socket nobody put a deadline on.
+
+    Not handled: TLS (the tap speaks plain HTTP to a loopback node). With `permessage-deflate`
+    negotiated an added frame goes uncompressed with RSV1 clear, which is a message the extension
+    allows (RFC 7692, 6); the handshake is passed as sent and not edited."""
 
     def __init__(self, upstream: str, listen: int = 0, bind: str = "127.0.0.1") -> None:
         u = urlsplit(upstream)
@@ -384,18 +426,21 @@ class FrameTap:
         except OSError:
             client.close()
             return
+        # The whole request head before deciding what the connection is: a request line that
+        # arrives alone says nothing yet about an upgrade.
         head = b""
         client.settimeout(15)
         try:
-            while b"\r\n" not in head:
+            while b"\r\n\r\n" not in head and len(head) <= MAX_HEAD:
                 chunk = client.recv(65536)
                 if not chunk:
                     break
                 head += chunk
         except OSError:
             pass
-        line = head.split(b"\r\n", 1)[0].decode(errors="replace").split(" ")
-        tapped = len(line) > 1 and is_call_socket(line[1]) and b"websocket" in head.lower()
+        tapped = b"\r\n\r\n" in head and is_call_upgrade(head)
+        client.settimeout(None)
+        node.settimeout(None)
         try:
             node.sendall(head)
         except OSError:
@@ -411,16 +456,34 @@ class FrameTap:
         else:
             _pipe(node, client)
 
+    def _read(self, node: socket.socket) -> Optional[bytes]:
+        """What the node sent, `b""` when it closed, None when it said nothing for a moment."""
+        ready, _, _ = select.select([node], [], [], 0.2)
+        return node.recv(65536) if ready else None
+
+    def _inject(self, client: socket.socket) -> None:
+        """Every armed frame, each recorded before its bytes are made and written."""
+        while True:
+            taken = self.state.begin()
+            if taken is None:
+                return
+            body, entry = taken
+            try:
+                client.sendall(encode_frame(OP_TEXT, body))
+            except OSError:
+                self.state.undo(body, entry)
+                raise
+
     def _down_tapped(self, node: socket.socket, client: socket.socket) -> None:
-        """Node to app. The HTTP answer passes as it is; after it, whole frames only, so an armed
-        frame is written at a frame boundary."""
-        node.settimeout(0.2)
+        """Node to app. The HTTP answer passes as it is; after it, whole frames only, each forwarded
+        as the bytes that were read."""
         head = b""
         try:
             while b"\r\n\r\n" not in head:
-                try:
-                    chunk = node.recv(65536)
-                except socket.timeout:
+                chunk = self._read(node)
+                if chunk is None:
+                    if self._stop:
+                        return
                     continue
                 if not chunk:
                     return
@@ -433,22 +496,26 @@ class FrameTap:
                 return
             reader = FrameReader()
             pending = reader.feed(rest)
+            in_message = False  # a data message has begun and its final fragment has not come
+            closed = False      # the node's Close has been forwarded
             while not self._stop:
                 for f in pending:
                     client.sendall(f.raw)
-                for body in self.state.take():
-                    client.sendall(encode_frame(OP_TEXT, body))
-                    with self.state.lock:
-                        self.state.injected.append(json.loads(body))
-                try:
-                    data = node.recv(65536)
-                except socket.timeout:
+                    if f.opcode == OP_CLOSE:
+                        closed = True
+                    elif f.opcode < 0x8:
+                        # Text, binary or a continuation: the message is whole at the frame with FIN.
+                        in_message = not f.fin
+                if not in_message and not closed:
+                    self._inject(client)
+                data = self._read(node)
+                if data is None:
                     pending = []
                     continue
                 if not data:
                     return
                 pending = reader.feed(data)
-        except OSError:
+        except (OSError, ValueError):
             return
         finally:
             for s in (node, client):
@@ -466,7 +533,7 @@ class FrameTap:
 
 
 def _pipe(a: socket.socket, b: socket.socket) -> None:
-    a.settimeout(None)
+    """`a` to `b` until `a` ends. It reads `a` and waits on nothing else, and sets no timeout."""
     try:
         while True:
             data = a.recv(65536)
