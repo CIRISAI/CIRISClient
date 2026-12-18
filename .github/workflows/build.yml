@@ -537,6 +537,12 @@ jobs:
         working-directory: client
         run: ./gradlew --no-daemon :shared:compileKotlinDesktop
 
+      - name: "scratch (#535): the Gradle caches before the Android compile"
+        # Scratch branch only, never merged. With the two steps after the
+        # Android compile, it measures what the Android dependencies cost a pull
+        # request while the Gradle cache main writes does not hold them.
+        run: du -sm ~/.gradle/caches/* 2>/dev/null | sort -k2 || true
+
       - name: Compile :shared (Android target)
         # CIRISClient#535. From 2026-12-16 to 2026-12-18 main did not compile for
         # Android: the shell's screen switch, one method, passed the JVM's limit
@@ -561,6 +567,18 @@ jobs:
         # and it is gone before the tests below begin, as before.
         working-directory: client
         run: ./gradlew --no-daemon :shared:compileDebugKotlinAndroid
+
+      - name: "scratch (#535): the Gradle caches after the Android compile"
+        run: du -sm ~/.gradle/caches/* 2>/dev/null | sort -k2 || true
+
+      - name: "scratch (#535): the Android compile again, its dependencies now on the runner"
+        # Scratch branch only, never merged. The same compile, forced to run
+        # (--rerun, and no build cache to answer it) after the Android step has
+        # downloaded and transformed the Android dependencies. The Android
+        # step's time less this one's is what a pull request pays while main's
+        # Gradle cache lacks them.
+        working-directory: client
+        run: ./gradlew --no-daemon --no-build-cache :shared:compileDebugKotlinAndroid --rerun
 
       - name: No method of :shared near the JVM's limit (desktop and Android)
         # Every method of every class the two compiles above wrote, read from
