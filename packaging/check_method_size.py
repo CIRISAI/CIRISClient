@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """No method of :shared may come near the JVM's limit on a method's code (CIRISClient#535).
 
-    cd client && ./gradlew :shared:compileKotlinDesktop :shared:compileDebugKotlinAndroid && cd ..
-    python3 packaging/check_method_size.py                     # both outputs, under client/shared/build
+    ./gradlew -p client :shared:compileKotlinDesktop :shared:compileDebugKotlinAndroid \
+        && python3 packaging/check_method_size.py              # both outputs, under client/shared/build
     python3 packaging/check_method_size.py --target desktop    # one of them
     python3 packaging/check_method_size.py --classes DIR       # any directory of compiled classes
     python3 packaging/check_method_size.py --top 20            # list the twenty largest methods
@@ -36,8 +36,9 @@ is a rule for while the code is written, where splitting a method is cheap: buil
 change to the client, in its pull request or in its push to main.
 
 A parser that finds nothing where something plainly exists fails loudly (AGENTS.md, Gate Rules): a missing directory,
-a directory without a class file, a class file that does not parse to its last byte, and an output in which no method
-has code are each an error, never a pass.
+a directory without a class file, a class file that does not parse to its last byte, an output in which no method has
+code, and an output holding much less than the other (what a failed compile leaves, SHARED_FLOOR) are each an error,
+never a pass.
 """
 
 from __future__ import annotations
@@ -90,6 +91,15 @@ TARGETS = {
     "desktop": ("classes/kotlin/desktop/main", ":shared:compileKotlinDesktop"),
     "android": ("tmp/kotlin-classes/debug", ":shared:compileDebugKotlinAndroid"),
 }
+
+# A COMPILE THAT FAILED LEAVES A PARTIAL DIRECTORY BEHIND. Seen while planting the defect this check exists for: after
+# :shared:compileDebugKotlinAndroid died on MethodTooLargeException, tmp/kotlin-classes/debug held 527 classes, the
+# switch's among the missing, and a reading of it would have found nothing large. The two outputs compile the same
+# common code, so each holds nearly all of the other's classes (on aaf544e6: 9,006 class names in both, 177 in
+# desktop's alone, 242 in Android's: 98% and 97%). An output holding under this share of another's is refused, not
+# measured. It catches a compile cut short by much, not one that died near its end: at a keyboard, run this after the
+# compile with `&&`, as the CI steps run in order and stop at the first failure.
+SHARED_FLOOR = 0.90
 
 # Constant pool entries: tag -> bytes after the tag (JVMS §4.4). Utf8 (1) carries its own length. Long (5) and
 # Double (6) take two slots of the pool.
@@ -184,6 +194,7 @@ class Reading(NamedTuple):
     directory: Path
     classes: int
     methods: list      # [Method], every method that has code
+    names: frozenset   # every class file, relative to the directory
 
 
 def read(target: str, directory: Path) -> Reading:
@@ -201,7 +212,19 @@ def read(target: str, directory: Path) -> Reading:
     if not methods:
         raise ClassFileError(f"{target}: {len(files)} class file(s) under {directory} and not one method with code: "
                              "the classes plainly have methods, so the parser is broken")
-    return Reading(target, directory, len(files), methods)
+    return Reading(target, directory, len(files), methods, frozenset(f.relative_to(directory).as_posix() for f in files))
+
+
+def whole(readings: list) -> None:
+    """Refuse an output that holds much less than another output of the same code (SHARED_FLOOR)."""
+    for a in readings:
+        for b in readings:
+            common = len(a.names & b.names)
+            if a is not b and common < SHARED_FLOOR * len(b.names):
+                raise ClassFileError(
+                    f"{a.target}: holds {common:,} of the {len(b.names):,} classes {b.target} compiled from the same "
+                    f"code. A compile that failed or was stopped leaves a partial directory: compile {a.target} again "
+                    "(it must succeed) and read it after")
 
 
 def judge(readings: list, budget: int, top: int, out=sys.stdout) -> int:
@@ -283,25 +306,32 @@ def self_test() -> int:
     budget = 1_000
     failures = []
 
-    def run(files: dict) -> tuple:
-        """(exit code, text) of the check over a directory holding `files` (relative path -> bytes, or None for
-        a directory that is not there)."""
+    def run(outputs: dict) -> tuple:
+        """(exit code, text) of the check over one directory per output: {target: {relative path: bytes}}, or
+        {target: None} for a directory that is not there. A bare {relative path: bytes} is one output, `plant`."""
+        if not outputs or not all(v is None or isinstance(v, dict) for v in outputs.values()):
+            outputs = {"plant": outputs}
         with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp) / "classes"
-            if files is not None:
-                d.mkdir()
-                for rel, data in files.items():
-                    (d / rel).parent.mkdir(parents=True, exist_ok=True)
-                    (d / rel).write_bytes(data)
+            dirs = []
+            for target, files in outputs.items():
+                d = Path(tmp) / target
+                if files is not None:
+                    d.mkdir()
+                    for rel, data in files.items():
+                        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+                        (d / rel).write_bytes(data)
+                dirs.append((target, d))
             sink = _Sink()
             try:
-                code = judge([read("plant", d)], budget, 3, out=sink)
+                readings = [read(target, d) for target, d in dirs]
+                whole(readings)
+                code = judge(readings, budget, 3, out=sink)
             except ClassFileError as e:
                 return 2, str(e)
             return code, sink.text
 
     def expect(label: str, files, code: int, needle: str) -> None:
-        got, text = run(files)
+        got, text = run({"plant": None} if files is None else files)
         if got != code or needle not in text:
             failures.append(f"{label}: exit {got} (wanted {code}), {needle!r} {'in' if needle in text else 'NOT in'} "
                             f"the output:\n{text}")
@@ -322,6 +352,11 @@ def self_test() -> int:
     expect("a file that is not a class file fails loudly", {"a/Junk.class": b"\x00" * 64}, 2, "not a class file")
     expect("a class that does not end where its last attribute does fails loudly",
            {"a/Long.class": _class_file("a/Long", [("m", 5)], trailing=b"\x00")}, 2, "out of step")
+    common = {f"c/C{i}.class": _class_file(f"c/C{i}", [("m", 10)]) for i in range(20)}
+    expect("two outputs of the same code pass together", {"desktop": common, "android": {**common, **{"a/Screen.class": at}}},
+           0, "every method is within the budget")
+    expect("an output a failed compile cut short fails loudly, not measured",
+           {"desktop": common, "android": dict(list(common.items())[:2])}, 2, "holds 2 of the 20 classes desktop")
     # A parser that forgets that a Long takes two slots reads every later name one entry off: "Code" is never
     # found and the plant above would be "not one method with code". The first expectation is what holds that.
     if failures:
@@ -329,7 +364,8 @@ def self_test() -> int:
             print(f"[FAIL] self-test: {f}")
         return 1
     print("[OK] self-test: over the budget, no directory, no class, no method, a truncated class, a file that is not "
-          "a class and a misread size each go red; a method at the budget passes and is read back by name and size")
+          "a class, a misread size and an output cut short each go red; a method at the budget passes and is read "
+          "back by name and size")
     return 0
 
 
@@ -359,6 +395,7 @@ def main(argv: list | None = None) -> int:
         wanted = [(t, BUILD / TARGETS[t][0]) for t in (args.target or sorted(TARGETS, reverse=True))]
     try:
         readings = [read(target, directory) for target, directory in wanted]
+        whole(readings)
     except ClassFileError as e:
         print(f"::error::method size: {e}")
         print("[FAIL] the method-size check read nothing it could trust")

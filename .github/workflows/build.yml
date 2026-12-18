@@ -570,7 +570,7 @@ jobs:
         # output is the larger of the two (the Compose compiler's source
         # information), so it is the one that decides. The self-test plants
         # each defect first: over the budget, no directory, no class, no method,
-        # a truncated class.
+        # a truncated class, an output a failed compile cut short.
         run: |
           python3 packaging/check_method_size.py --self-test
           python3 packaging/check_method_size.py --top 10
