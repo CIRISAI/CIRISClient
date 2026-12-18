@@ -71,8 +71,11 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
   Here they are counted with the person's.
 - Arm B's navigation is Me, Your devices, then the keys row (`destination_me`, `nav_me_devices`,
   `nav_epistemic_identity_management`). Your devices holds three cards under CSD-149's rule (the keys screen, the
-  device list of CSD-133 and the agents of CSD-132), so it opens on a list of them. CSD-149 §6.3, 12 asks whether Your
-  devices should open on the device list with "Add a device" on it, which would be one press fewer.
+  device list of CSD-133 and the agents of CSD-132), so it opens on a list of them. CSD-149 §6.3, 12 is decided (the
+  client lead, 2026-12-18): Your devices opens on the device list with "Add a device" on it (CSD-094's card drawn on
+  CSD-133's page), which takes the keys row off, so arm B's approving device is 5 steps, 2 of them navigation. The
+  planned numbers above are still the shell part's (`nav_map`), which reads CSD-149 §2.7 and has no form for one card
+  drawn on another's page; teaching it that is a harness follow-up (CSD-149 §2.11).
 - The phone's 9 steps count the wizard's step-opening reads as the app's, as the recording's page does.
 
 ## Task 3: find a chat with a person and send a message

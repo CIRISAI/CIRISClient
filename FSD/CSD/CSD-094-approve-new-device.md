@@ -2,6 +2,7 @@
 
 **CSD**: CSD-094 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer 0.6 `FSD/SERVER_0_6_REV19_ADD_DEVICE.md` and `REV20` §8 (edge 47's held join); CIRISServer#177 for the idea (a peer-to-peer join, not a QR scan that drives `claim-remote` at the new device)
 **Pairs with**: CSD-093 (Add this device to an existing CIRIS ID, on the new device) · CSD-133 (My devices, where the new device is listed) · CSD-037 (My keys, the page this card sits on)
+**Under the destinations shell**: this card is drawn on the page Your devices opens on, CSD-133's, above the list, and "Add a device" there is this card's `device_open` (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; CSD-149 §2.11). Today it sits on My keys and My devices links to it (CSD-133 gap `add-device-leaves-for-my-keys`).
 **Flow**: `testing/flows/drafts/csd-094-approve-new-device.yaml` (floor `unreleased`; it is the 0.5 flow and is replaced with the code, §4)
 **Card**: `ui/screens/AddDeviceScreens.kt` (`ApproveDeviceCard`, `AddDeviceTags`), placed on `ui/screens/IdentityManagementScreen.kt` above the roster's older "add a key" card; `viewmodels/ApproveDeviceViewModel.kt`; wire `api/AddDeviceApi.kt` (`DeviceRequestsApi`) + `CIRISApiClient`; shapes `models/federation/AddDevice.kt`
 

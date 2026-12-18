@@ -1,6 +1,7 @@
 # CSD-037 — My keys (My things › Devices & keys)
 
 **CSD**: CSD-037 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**Under the destinations shell**: this roster is the ID entry's (Me › ID). Approve a new device (CSD-094) and the held changes (CSD-095) are drawn on the page Your devices opens on, CSD-133's (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; §2.11 there).
 **Flow**: unwritten — the tags below are the contract the flow will drive
 
 ```yaml csd:stage
