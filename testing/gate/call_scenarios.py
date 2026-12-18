@@ -22,6 +22,12 @@ client reads there (CSD-134 §2.3, §2.4, "Ringing"):
                           node says `attendee_left {left: lost}` in between in some runs and not in others,
                           so the line also says what was done: which node was stopped, how long after its
                           leg came up, for how long, and which call of the room in this run it was
+    both_press_call       both press call in the same instant, so the room has two calls: one gives way.
+                          Its socket says `call_replaced {call_id: the other's}`, THEN `call_ended`, and
+                          closes; its node is in no call for a moment and then in the other one by
+                          itself; pressing call again answers `already_joined` with that call and a new
+                          ticket, the socket opened with it says `ready`, and a share started again
+                          there is heard by the other side (CSD-134 §2.5)
 
 and it names what it cannot do, with the reason, instead of leaving it out:
 
@@ -49,6 +55,7 @@ import os
 import signal
 import sys
 import time
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -66,6 +73,9 @@ STOP_SECONDS = 30.0
 #: How long the node stays stopped after the other said `leg_down`: over edge's five seconds to `lost`
 #: (`ATTENDEE_LOST_AFTER_MS`, edge 47.4), so a run with no `lost` is one where the node did not say it.
 LOST_WAIT = 8.0
+#: How long the client looks for the call its node joined instead (`CallSession.MOVE_READS` x
+#: `MOVE_READ_EVERY_MS`): a node slower than this would be shown as a call that ended.
+CLIENT_MOVE_BOUND = 10.0
 #: How long a node that is not in a call lists it as live (CIRISServer 0.7.1 `LIVE_WINDOW_MS`).
 LIVE_WINDOW_S = 60.0
 
@@ -115,6 +125,20 @@ class Side:
 
     def leave(self, room: str) -> None:
         self.http("DELETE", f"/v1/chat/{room}/call")
+
+    def joined_call(self, room: str) -> Optional[str]:
+        """The id of the call this node is in, in this room (`GET …/call`, `joined.call_id`), or None."""
+        status, body = self.http("GET", f"/v1/chat/{room}/call")
+        joined = body.get("joined") if isinstance(body, dict) else None
+        return joined.get("call_id") if status == 200 and isinstance(joined, dict) else None
+
+    def share(self, room: str) -> Tuple[int, Any, Optional[cw.CallSocket]]:
+        """Start a share and open its socket: the status, the answer, and the socket when one opened."""
+        status, answer = self.http("POST", f"/v1/chat/{room}/call/share", {})
+        if status != 200 or not isinstance(answer, dict) or not answer.get("frames_ticket"):
+            return status, answer, None
+        url = self.url.replace("http", "ws", 1) + f"/v1/chat/{room}/call/share/frames?ticket=" + answer["frames_ticket"]
+        return status, answer, cw.CallSocket(url, self.token)
 
     def room_call(self, room: str) -> Optional[Dict[str, Any]]:
         """This room's `call` member on `GET /v1/communities`: what the room list knows of a live call."""
@@ -349,7 +373,7 @@ class Scenarios:
         before = len(sock_a.seen())
         os.kill(self.b.pid, signal.SIGSTOP)
         stopped = time.monotonic()
-        stopped_after_up = time.time() - first_up["_at"]
+        stopped_after_up = sock_a.now() - first_up["_at"]
         try:
             down = sock_a.wait(lambda e: e.get("type") == "leg_down" and e.get("node") == self.b.node and e in sock_a.seen()[before:],
                                STOP_SECONDS + 15.0)
@@ -386,8 +410,109 @@ class Scenarios:
                 f"{down_after:.0f}s into the stop, the stop lasted {stopped_for:.0f}s, and this was call {nth} of the room in this run")
 
 
-ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "ring_timed_out",
-         "live_only_a_minute"]
+    # ── two calls in one room ────────────────────────────────────────────────
+
+    def both_press_call(self) -> str:
+        """Both press call at once. The room then has two calls and one gives way to the other: what the
+        node of the call that gave way says, in which order, and that the call it joins instead can be
+        heard on a socket opened again at the same address. This is the order `CallSession` is written
+        against (`CallReplacedTest`)."""
+        got: Dict[str, Any] = {}
+
+        def press(side: Side) -> None:
+            try:
+                got[side.name] = self._join(side)
+            except (Failed, cw.WireError, OSError) as e:
+                got[side.name] = e
+
+        threads = [threading.Thread(target=press, args=(side,), daemon=True) for side in (self.a, self.b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(60.0)
+        for side in (self.a, self.b):
+            if not isinstance(got.get(side.name), tuple):
+                raise Failed(f"{side.name}: pressing call did not join: {got.get(side.name)!r}"[:300])
+        (ans_a, sock_a), (ans_b, sock_b) = got[self.a.name], got[self.b.name]
+        if ans_a.get("call_id") == ans_b.get("call_id"):
+            raise NotRun("both presses landed in ONE call (one node listed the other's call before it opened its own), "
+                         "so nothing gave way in this run; run it again")
+        # A share on each side, since which call gives way is the nodes' to decide. Whether a share can be
+        # started at all here is reported, not required: the order below does not depend on it.
+        shares: Dict[str, Tuple[int, Any, Optional[cw.CallSocket]]] = {side.name: side.share(self.room) for side in (self.a, self.b)}
+        for _, _, sock in shares.values():
+            if sock is not None:
+                self._open.append(sock)
+
+        def replaced(sock: cw.CallSocket) -> Optional[Dict[str, Any]]:
+            return next((e for e in sock.seen() if e.get("type") == "call_replaced"), None)
+
+        _until("one of the two calls to give way (`call_replaced` on its socket)",
+               lambda: replaced(sock_a) or replaced(sock_b), 30.0, every=0.1)
+        time.sleep(0.5)
+        if replaced(sock_a) and replaced(sock_b):
+            raise Failed("BOTH calls were told to give way: the room would be left with none")
+        gave, stayed = ((self.a, sock_a, ans_a), (self.b, sock_b, ans_b)) if replaced(sock_a) else ((self.b, sock_b, ans_b), (self.a, sock_a, ans_a))
+        (lose, lose_sock, lose_ans), (keep, keep_sock, keep_ans) = gave, stayed
+        said = replaced(lose_sock) or {}
+        if said.get("call_id") != keep_ans.get("call_id"):
+            raise Failed("`call_replaced.call_id` is not the id of the call that stays (the other side's)")
+        ended = _need(lose_sock, "call_ended after call_replaced", lambda e: e.get("type") == "call_ended", 15.0)
+        seen = lose_sock.seen()
+        if seen.index(said) > seen.index(ended):
+            raise Failed("`call_ended` came BEFORE `call_replaced`: a client would have shown the call as over")
+        if ended.get("ended") not in ("hung_up", "replaced"):
+            raise Failed(f"the call that gave way ended `{ended.get('ended')}`, neither `hung_up` (0.7.1) nor `replaced`")
+        _until("the old socket to close", lambda: lose_sock.closed, 15.0, every=0.1)
+        gone = time.monotonic()
+        none_seen = lose.joined_call(self.room) is None
+        _until("the node that gave way to be in the call that stays, by itself",
+               lambda: lose.joined_call(self.room) == keep_ans.get("call_id"), CLIENT_MOVE_BOUND, every=0.1)
+        took = time.monotonic() - gone
+        # What the client does next: the same join again, and the frames socket at the same address.
+        status, again = lose.http("POST", f"/v1/chat/{self.room}/call", {"video": False})
+        if status != 200 or not isinstance(again, dict):
+            raise Failed(f"pressing call again on the node that moved answered {status} {_short(again)}")
+        if again.get("already_joined") is not True or again.get("call_id") != keep_ans.get("call_id"):
+            raise Failed(f"the second join did not answer `already_joined` with the call that stays: {_short(again)}")
+        if not again.get("frames_ticket"):
+            raise Failed("the second join carries no frames ticket, so no socket can be opened on the call")
+        path = again.get("frames_socket") or f"/v1/chat/{self.room}/call/frames"
+        sock2 = cw.CallSocket(lose.url.replace("http", "ws", 1) + path + "?ticket=" + again["frames_ticket"], lose.token)
+        self._open.append(sock2)
+        _need(sock2, "ready on the socket opened again", lambda e: e.get("type") == "ready", 20.0)
+        up = _need(keep_sock, "leg_up on the side that stayed, for the node that moved",
+                   lambda e: e.get("type") == "leg_up" and e.get("node") == lose.node, 30.0)
+        if keep_sock.closed or any(e.get("type") in ("call_ended", "call_replaced") for e in keep_sock.seen()):
+            raise Failed("the call that stays was ended or replaced too")
+        # The share of the call that gave way: what became of its socket, and whether it starts again.
+        st0, _, share0 = shares[lose.name]
+        if share0 is None:
+            share_said = f"no share could be started before the calls met ({st0}), so its move was not seen"
+        else:
+            old_open = share0.closed is None
+            st1, ans1, share1 = lose.share(self.room)
+            if share1 is None:
+                raise Failed(f"a share could not be started again in the call that stays: {st1} {_short(ans1)}")
+            self._open.append(share1)
+            _need(share1, "ready on the new share socket", lambda e: e.get("type") == "ready", 15.0)
+            heard = keep_sock.wait(lambda e: e.get("type") == "stream_added" and e.get("kind") == "share"
+                                   and e.get("stream_id") == ans1.get("stream_id"), 15.0)
+            if heard is None:
+                raise Failed("the side that stayed heard no `stream_added {kind: share}` for the share started again")
+            share_said = (f"the old share socket was left {'open' if old_open else 'closed (' + str(share0.closed) + ')'} by the node; "
+                          f"a share started again answered 200 with a new stream and the other side heard it")
+        first = [e.get("type") for e in sock2.seen()[:8]]
+        return (f"two calls; {lose.name}'s gave way: call_replaced {{call_id: the other's, why: {said.get('why')}}} "
+                f"{said['_at']:.1f}s after its join, then call_ended {{ended: {ended.get('ended')}, reason_id: {ended.get('reason_id')}}}, "
+                f"then the close ({lose_sock.closed}); the node was in no call just after: {none_seen}, and in the other "
+                f"{took:.1f}s after the close; the join again answered already_joined with that call and a new stream "
+                f"({again.get('stream_id') != lose_ans.get('stream_id')}); the socket opened again said {first}; "
+                f"the side that stayed got leg_up path={up.get('path')}; {share_said}")
+
+
+ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "both_press_call",
+         "ring_timed_out", "live_only_a_minute"]
 
 
 @dataclass

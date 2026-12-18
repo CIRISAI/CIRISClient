@@ -1152,12 +1152,73 @@ A node that lists `chat:call:devices` also sends events this client has no scree
 skipped as unknown and the call goes on (`CallReconnectingTest`). What they should show and
 say is not designed: the owner decides, and nothing here guesses it.
 
+### 2.5 A call that gives way to another: the person stays in the call
+
+Two calls can open in one room: two people press call in the same seconds, or one presses
+before their node has heard of the call already going. The nodes settle it themselves: one
+call gives way and its node joins the other. **For the person nothing ended.** They stay on
+the call screen, in the call, with the microphone, the camera and a share as they left
+them. There is no new line and no new word: while the node moves, the screen reads as a
+call that is connecting (the existing `txt_call_connecting`), and then as the call.
+
+| The node says, on the call's socket | What this device does |
+|---|---|
+| `call_replaced {call_id, why}` | Nothing the person sees. `call_id` is the call that STAYS; `why` is `both_called`, `rung` or `live_call`, and a word this client does not know changes nothing. The call is marked as moving |
+| then `call_ended {ended: hung_up}` (0.7.1) or `{ended: replaced, reason_id: call.end.replaced}` (**0.7.1: not sent; pending (CIRISServer 0.7.2)**), and the socket closes | **Not the end of the call.** The old socket is closed and nothing is sent. The node is asked which call it is in (`GET …/call`, `joined.call_id`) every 300 ms until it names another call than the one that gave way; then the join is asked again (`POST …/call`, answered `already_joined: true` with that call, a new stream id and a new ticket) and the frames socket is opened again at the same address (`/v1/chat/{room}/call/frames`). The call on screen is then that call: its id, its people, its `ready` |
+| `call_ended {ended: replaced}` with no `call_replaced` before it | The same move |
+| the socket closes after `call_replaced` with no `call_ended` | The same move |
+| after `call_replaced`, `call_ended` with any other word (`revoked`, `expired`, …) | The call ends as that word says: the move is dropped |
+| `call_replaced`, and the call then goes on for 10 s without ending | The call is the one it was; nothing changed |
+| `call_ended {ended: hung_up}` with no `call_replaced` before it | The call ended, as before |
+
+**Bounded, never a hang.** The node is asked for at most 10 s (34 reads). If it names no
+other call in that time, if the join is refused, or if the frames socket does not open
+(the node's call is then left), the call ends in the ordinary ended state with Rejoin
+(`state_call_left`, reason `lost`): the person did not leave, the call was lost on the way.
+Leaving while the move is under way leaves whichever call the node is in by then. The join
+is never asked while the node is in no call: that would open a third call.
+
+**What is kept.** Mute, camera on or off, and the camera itself: it is the same opening
+of the device's camera, not released and reopened, and its first frame in the other call
+is a keyframe. Audio and camera are sent on the call's socket and follow it. A share is
+its own stream on its own socket, in the call that gave way: once the move is done it is
+started again in the other call as a new stream (`POST …/call/share`, then its socket),
+from the same screen or window, with no picker and no question. If that start is refused
+the share ends as a refused share does. The relay choice goes with the node, which joins
+the other call on the terms of its first join (v0.7.1 `call_ring.rs` `give_way`,
+`rejoin_terms`).
+
+**Observed on two 0.7.1 nodes, 2026-12-18** (`call_scenarios.py`, `both_press_call`; each
+owner pressed call from its own thread in the same instant): two call ids; about 2.5 s
+later ONE socket said `call_replaced {call_id: the other's, why: both_called}` (`live_call`
+in another run) and then `call_ended {ended: hung_up, reason_id: call.end.hung_up}`, and
+closed with reason `hung_up`. That node's `GET …/call` said `joined: null` for up to 0.3 s
+and then the other call's id. The join again answered 200 `already_joined: true`, that
+call, a new own stream and a ticket; the socket opened with it said `leg_up`,
+`stream_added`, `ready` and `in_call`, and first a `declined {reason: busy}` and `ringing`
+with the other person `busy`, left from the ring this node's own call had sent: the busy
+line is drawn only until `in_call` lists them connected, under a second there. The side
+whose call stayed heard `attendee_joined`, `in_call` and `leg_up`, and no end. The share
+socket of the call that gave way was left OPEN by the node, on a call it had left; a share
+started again answered 200 with a new stream, and the other side heard `stream_added
+{kind: share}` for it. Held by `CallReplacedTest` and `CallViewModelTest` on a scripted
+socket; **no app has been driven through it**.
+
+**A limit.** A share is started again only after this device's own call has moved. If a
+later node closes the share's socket before it says anything on the call's socket, the
+share waits 1.5 s to learn whether the call is moving; a node slower than that to say so
+would stop the share, and the person would start it again by hand.
+
+`start_a_new_call` is another event and is not this: it has no wording and is skipped as
+unknown (§2.4).
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
 | join, publish, frames, layer policy, leave | `Edge::join_call` and its PyO3 twins | CIRISEdge | **live** at the v44 candidate; live and unkept only. 2-person calls verified (300/300 frames each way, p50 8–13 ms, direct legs) |
 | is a call live, before joining | `GET /v1/chat/{room}/call` → `{live, attendees[], my_state, frame_budget_bytes, service_tier, save_state, room_may_keep: {allowed, says}, visible_to_watcher: {visible, says}}` | CIRISServer | **agreed for 0.5.246** (CIRISServer#859). `live` = a `chat:call:v1` row seen within 60 s, re-issued while attending. Both facts are present before join; each `says` is a `call.*` id with English, localized like the refusals. 0.6.0 carries no stream list here (CIRISServer): streams come from `stream_added` |
+| which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1; `replaced` (`call.end.replaced`) is **pending (CIRISServer 0.7.2)**. Read by §2.5 |
 | join | `POST /v1/chat/{room}/call {video, relay?, default_layer?}` → `{call_id, stream_id, epoch, frame_budget_bytes, service_tier, attendees[], legs[]}`; refusals `call.not_a_member`, `call.anonymous_mode`, `call.privacy_rung`, `call.room_locked`, `call.keep_refused` (the call goes on unkept), `call.plumbing` | CIRISServer | **agreed for 0.5.246**; the person's signer goes to `join_call_as` |
 | leave | `DELETE /v1/chat/{room}/call` | CIRISServer | **agreed for 0.5.246** |
 | an encoded frame in and out | `WS /v1/chat/{room}/call/frames` v1. One binary message is one frame, integers big-endian. Out: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| payload`. In: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| pub_len u16 \| publisher (UTF-8 key_id) \| stream_id [32] \| epoch u64 \| chunk_seq u64 \| payload`. A payload over `frame_budget_bytes` is refused by event, never cut. Text events, one JSON object each, members as key ids only (never display names): `attendee_joined {member, stream_id}`, `attendee_left {member, stream_id}`, `epoch_rolled {epoch}`, `tier_changed {tier}`, `video_paused {member, reason}`, `keep_refused {reason_id}`, `publish_refused {reason, budget?}` | CIRISServer | **agreed for 0.5.246**. Golden vectors at CIRISServer `tests/vectors/call_frames_v1.json`, pinned on both sides; a `ver` other than 1 is refused by name |
@@ -1300,26 +1361,16 @@ keyboard (`python3 -m testing.gate.call_scenarios --node-binary <ciris-server> -
 | `ring_timed_out` | nobody answers; `call_ring_ended {why: timeout}`; the caller's `call_ended {ended: no_answer}` |
 | `join_in_progress` | a call opened with `alert: open`: the other node's `GET /v1/communities` lists `call.live`, its stream says `call_live`, pressing call joins the SAME call id, `joined_here` turns true, and `call_over` follows both leaving (§2.3) |
 | `live_only_a_minute` | **0.7.1's limit, held so it is noticed when it goes**: 70 s into a call, the other node's list says `call: null` while the call goes on, and pressing call still joins the same call id. Not run on a node that lists `chat:call:devices` |
-| `link_drops` | the second node's process is stopped and continued: `leg_down {cause: link_closed}` then `leg_up` for the same node (§2.4) |
+| `link_drops` | the second node's process is stopped and continued: `leg_down {cause: link_closed}` then `leg_up` for the same node (§2.4). Whether `attendee_left {left: lost}` came in between is printed, not required, with which node was stopped, when, for how long and in which call of the room |
+| `both_press_call` | both press call at once: two call ids; ONE socket says `call_replaced {call_id: the other's}`, then `call_ended {ended: hung_up or replaced}`, then closes; that node's `GET …/call` names the other call within the client's 10 s; the join again answers `already_joined` with it and a ticket; the socket opened again says `ready`; the side that stayed gets `leg_up` and no end; a share started again is heard there (§2.5). Not run when both presses land in one call |
 | `link_replaced`, `second_call`, `second_device` | **not run**, each with its reason printed: nothing makes a real node replace a link on demand; the fixture seeds one room; a second device of one person needs a node that lists `chat:call:devices` (CIRISServer#1019) |
-
-**Seen while writing these, and not handled by this client (open: this card's owner, with
-CIRISServer).** A node that is told to call before it lists the room's live call opens a
-second call in the room. On two 0.7.1 nodes that call then gave way about 2.5 s later:
-its socket said `call_replaced {call_id, why: live_call}` and `call_ended {ended:
-hung_up}`, and the other side saw the node leave and join again (`attendee_left {left:
-left}`, `attendee_joined`, `stream_added`) with no `leg_up`. The node is then in the other
-call with no socket. This client does not read `call_replaced`: it shows the call as ended.
-What the screen should do (open a socket on the call named, or say the call ended) is not
-decided, and no scenario holds it: `link_drops` and `join_in_progress` join only once the
-node lists the call, as a person pressing Join on the bar does.
 
 `FrameTap` (`call_wire.py`) is for the frames a real node will not send on demand: it sits
 between an app and its node, passes everything, and writes a frame a scenario arms onto
 the app's call socket at a frame boundary. The engine's case proxy tunnels a WebSocket
 and cannot arm one. `testing/test_call_wire.py` holds the tap against a fake node. **No
 scenario has driven an app through the tap yet**: the app's side of each scenario is held
-by unit tests with a scripted socket (`CallReconnectingTest`).
+by unit tests with a scripted socket (`CallReconnectingTest`, `CallReplacedTest`).
 
 **Not tested here.** Call quality on a real network, and battery. Hiding is Edge's to prove.
 

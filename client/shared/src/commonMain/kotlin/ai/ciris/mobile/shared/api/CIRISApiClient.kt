@@ -2591,6 +2591,25 @@ class CIRISApiClient internal constructor(
             }
         }
 
+        // The call this node is in, in this room: `joined.call_id`, null when it is in none. Read while a
+        // call gives way to another (CSD-134 §2.5), so an answer that is not read is "not known yet".
+        override suspend fun joinedCall(room: String): String? {
+            val client = federationHttpClient()
+            try {
+                val response = client.get("$nodeUrl${callPath(room)}") { authHeader()?.let { header("Authorization", it) } }
+                if (!response.status.isSuccess()) return null
+                val o = jsonConfig.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+                return ((o["joined"] as? JsonObject)?.get("call_id") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logInfo("callJoined", "not read: ${e.message?.take(120)}")
+                return null
+            } finally {
+                client.close()
+            }
+        }
+
         // Never throws: a measurement that does not reach the node costs nothing but its log line.
         override suspend fun postStats(
             room: String,

@@ -202,6 +202,10 @@ class CallSocket:
                 break
             self._take(self._reader.feed(data))
 
+    def now(self) -> float:
+        """Seconds since this socket was opened: the clock every event's `_at` is on."""
+        return time.monotonic() - self._t0
+
     def seen(self, type_: Optional[str] = None) -> List[Dict[str, Any]]:
         with self._lock:
             return [e for e in self.events if type_ is None or e.get("type") == type_]

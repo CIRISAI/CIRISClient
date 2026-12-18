@@ -205,6 +205,8 @@ class CallViewModel(
     private var share: ai.ciris.mobile.shared.calls.CallShare? = null
     private var shareVideo: ai.ciris.mobile.shared.calls.media.CallVideo? = null
     private var shareCodec: Int? = null
+    /** The id of the call that is giving way, while this device follows its node to the other one. */
+    private var movingFrom: String? = null
 
     /** The latest picture per stream (hex id), with whose it is: one tile each, camera or share. */
     data class Picture(val publisher: String, val image: androidx.compose.ui.graphics.ImageBitmap)
@@ -268,6 +270,25 @@ class CallViewModel(
             when (stream) {
                 mine -> camera?.requestKeyframe()
                 sharing -> shareVideo?.requestKeyframe()
+            }
+        }.launchIn(scope)
+        // The call gave way to another call of the room and this device followed it there (CSD-134
+        // §2.5): what the person had on goes on. Audio and camera send on the session's socket and
+        // need nothing but a keyframe for the people there; a share is its own stream and is
+        // started again in the call the node joined.
+        state.map { (it as? CallState.InCall)?.let { c -> c.callId to c.moving } }.distinctUntilChanged().onEach { now ->
+            val (callId, moving) = now ?: run { movingFrom = null; return@onEach }
+            val from = movingFrom
+            if (moving) {
+                if (from == null) movingFrom = callId
+            } else if (from != null) {
+                movingFrom = null
+                val moved = callId != from
+                share?.afterMove(moved)
+                if (moved) {
+                    camera?.requestKeyframe()
+                    shareVideo?.requestKeyframe()
+                }
             }
         }.launchIn(scope)
         // Audio follows the node's ready; a member's departure releases their slot.
@@ -456,6 +477,12 @@ class CallViewModel(
             room, transportRef, scope,
             // The call is read again (what reach reads) after a share write with no answer.
             reread = { _reach.value = transportRef.reach(room) },
+            // The share's socket can close before this device has read `call_replaced` on the
+            // call's own socket: it waits a moment for the call to say which it is, moving or over.
+            moving = {
+                (state.value as? CallState.InCall)?.moving == true ||
+                    (withTimeoutOrNull(SHARE_HOLD_MS) { state.first { it !is CallState.InCall || it.moving } } as? CallState.InCall)?.moving == true
+            },
         )
         share = sh
         sh.stopUnconfirmed.onEach { _shareStopUnconfirmed.value = it }.launchIn(scope)
@@ -591,3 +618,6 @@ private const val CALL_LOG_TAG = "CallViewModel"
 private const val RELAY_READ_MS = 3_000L
 private const val RELAY_RETRY_MS = 2_000L
 private const val RELAY_RETRY_MAX_MS = 30_000L
+
+/** How long a share whose socket the node closed waits to learn whether the call is moving or over. */
+private const val SHARE_HOLD_MS = 1_500L
