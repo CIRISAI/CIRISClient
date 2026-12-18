@@ -111,7 +111,7 @@ class ModerationCatalogueTest {
     fun the_ladder_renders_the_served_scope_and_a_served_op_it_never_saw() = withNode(
         serving(mapOf("/v1/operations" to (200 to catalogue), "/v1/admin/self" to (200 to selfStanding("[]")))),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("catalogue read") { vm.state.value.catalogueSource == CatalogueSource.Node }
         val s = vm.state.value
@@ -125,7 +125,7 @@ class ModerationCatalogueTest {
     fun a_node_without_the_catalogue_keeps_the_compiled_ladder_and_says_so() = withNode(
         serving(mapOf("/v1/operations" to (404 to "{}"), "/v1/admin/self" to (200 to selfStanding("[]")))),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("catalogue fallback") { vm.state.value.catalogueSource !is CatalogueSource.NotLoaded }
         assertIs<CatalogueSource.NotOnThisNode>(vm.state.value.catalogueSource)
@@ -136,7 +136,7 @@ class ModerationCatalogueTest {
     fun a_failed_catalogue_read_is_not_an_absent_route() = withNode(
         serving(mapOf("/v1/admin/self" to (200 to selfStanding("[]")))),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("catalogue failure") { vm.state.value.catalogueSource !is CatalogueSource.NotLoaded }
         assertIs<CatalogueSource.Unreadable>(vm.state.value.catalogueSource)
@@ -153,7 +153,7 @@ class ModerationCatalogueTest {
             ),
         ),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("delegations read") { vm.state.value.nodeDelegations is NodeDelegations.Read }
         // Annotate needs `review`: exactly one row carries it, so it is prefilled.
@@ -175,7 +175,7 @@ class ModerationCatalogueTest {
             ),
         ),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.setDelegationId("mine")
         vm.load()
         awaitThat("delegations read") { vm.state.value.nodeDelegations is NodeDelegations.Read }
@@ -186,7 +186,7 @@ class ModerationCatalogueTest {
     fun a_node_before_0_5_218_returns_no_delegations_and_that_is_its_own_state() = withNode(
         serving(mapOf("/v1/operations" to (404 to "{}"), "/v1/admin/self" to (200 to selfStanding(null)))),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("delegations state") { vm.state.value.nodeDelegations !is NodeDelegations.NotLoaded }
         assertIs<NodeDelegations.NotReturned>(vm.state.value.nodeDelegations)
@@ -197,7 +197,7 @@ class ModerationCatalogueTest {
     fun a_refused_standing_read_is_unreadable_not_empty() = withNode(
         serving(mapOf("/v1/operations" to (404 to "{}"), "/v1/admin/self" to (403 to """{"refused":true,"refusal":"session_absent"}"""))),
     ) { client ->
-        val vm = AdminLadderViewModel(client).also { made += it }
+        val vm = AdminLadderViewModel(client, edition = { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }).also { made += it }
         vm.load()
         awaitThat("delegations state") { vm.state.value.nodeDelegations !is NodeDelegations.NotLoaded }
         assertIs<NodeDelegations.Unreadable>(vm.state.value.nodeDelegations)
