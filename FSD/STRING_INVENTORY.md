@@ -9,12 +9,12 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 
-**6474 keys in 29 languages.**
+**6485 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5338 |
-| server | 384 |
+| client | 5344 |
+| server | 389 |
 | agent | 28 |
 | unclaimed | 724 |
 

@@ -1479,6 +1479,12 @@
     "call_rung_declined": "{who} ውድቅ አደረገ።",
     "call_rung_unreachable": "{who} አሁን ላይ ሊደረስበት አይችልም።",
     "call_rung_refused": "የ{who} መሣሪያ ይህን ጥሪ መቀበል አልቻለም። ይህን ክፍል ገና ላይኖረው ይችላል።",
+    "call_waiting": "ወደ ጥሪው እንዲገባ በመጠበቅ ላይ…",
+    "call_new_call_wanted": "ይህ መሣሪያ በዚህ ጥሪ ውስጥ ያሉትን ሁሉንም መስማት አይችልም። ይህንን ለማስተካከል አዲስ ጥሪ ይጀምሩ።",
+    "call_own_withheld": "ግንኙነትዎ ዘገምተኛ ስለሆነ፣ ከሚልኩት ውስጥ የተወሰነው ቆሟል።",
+    "call_member_must_update": "{name} ይህን ጥሪ ለመቀላቀል CIRIS ማዘመን ይፈልጋል።",
+    "call_member_waits": "{name} ወደዚህ ጥሪ እንዲገባ እየጠበቀ ነው።",
+    "call_members_wait": "አንዳንድ ሰዎች ወደዚህ ጥሪ እንዲገቡ እየጠበቁ ነው።",
     "call_no_answer_declined": "ማንም ጥሪውን መቀበል አልቻለም።",
     "call_no_answer_timeout": "ማንም መልስ አልሰጠም።",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6834,7 +6840,12 @@
     "end": {
       "hung_up": "ከጥሪው ወጥተዋል።",
       "revoked": "እርስዎ የዚህ ክፍል አባል ስላልሆኑ፣ ጥሪው አብቅቷል።",
-      "expired": "የዚህ ጥሪ ክፍል ጊዜው አልፎበታል፣ ስለዚህ ጥሪው አብቅቷል።"
+      "expired": "የዚህ ጥሪ ክፍል ጊዜው አልፎበታል፣ ስለዚህ ጥሪው አብቅቷል።",
+      "not_let_in": "ይህ መሣሪያ ወደ ጥሪው እንዲገባ አልተፈቀደለትም። እንደገና ለመደወል ይሞክሩ።",
+      "removed": "ይህ መሣሪያ ከእንግዲህ በዚህ ክፍል ውስጥ ስላልሆነ፣ ጥሪው አብቅቷል።",
+      "start_a_new_call": "ይህ መሣሪያ ጥሪውን አጥቷል። እንደገና ለመነጋገር አዲስ ጥሪ ይጀምሩ።",
+      "not_started": "ጥሪው መጀመር አልቻለም። እንደገና ይሞክሩ።",
+      "backgrounded": "CIRIS በስተጀርባ ስለነበር ጥሪው አብቅቷል።"
     },
     "media_path_failed": {
       "both_nats_random": "ሁለቱም መረቦች ወደቦችን በዘፈቀደ ይመድባሉ፣ ስለዚህ ቀጥተኛ ግንኙነት ሊደረግ አይችልም።",

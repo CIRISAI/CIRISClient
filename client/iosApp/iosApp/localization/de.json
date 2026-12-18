@@ -1123,6 +1123,12 @@
     "call_rung_declined": "{who} hat abgelehnt.",
     "call_rung_unreachable": "{who} ist gerade nicht erreichbar.",
     "call_rung_refused": "Das Gerät von {who} konnte diesen Anruf nicht annehmen. Es hat diesen Raum möglicherweise noch nicht.",
+    "call_waiting": "Warte darauf, in den Anruf aufgenommen zu werden…",
+    "call_new_call_wanted": "Dieses Gerät kann nicht alle in diesem Anruf hören. Starten Sie einen neuen Anruf, um das zu beheben.",
+    "call_own_withheld": "Ihre Verbindung ist langsam, daher wird ein Teil dessen, was Sie senden, pausiert.",
+    "call_member_must_update": "{name} muss CIRIS aktualisieren, um diesem Anruf beizutreten.",
+    "call_member_waits": "{name} wartet darauf, in diesen Anruf aufgenommen zu werden.",
+    "call_members_wait": "Einige Personen warten darauf, in diesen Anruf aufgenommen zu werden.",
     "call_no_answer_declined": "Niemand konnte den Anruf entgegennehmen.",
     "call_no_answer_timeout": "Niemand hat abgenommen.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6834,7 +6840,12 @@
     "end": {
       "hung_up": "Sie haben den Anruf verlassen.",
       "revoked": "Sie sind kein Mitglied dieses Raums mehr, daher wurde der Anruf beendet.",
-      "expired": "Der Raum dieses Anrufs ist abgelaufen, daher wurde der Anruf beendet."
+      "expired": "Der Raum dieses Anrufs ist abgelaufen, daher wurde der Anruf beendet.",
+      "not_let_in": "Dieses Gerät konnte nicht in den Anruf aufgenommen werden. Versuchen Sie es erneut.",
+      "removed": "Dieses Gerät ist nicht mehr in diesem Raum, daher wurde der Anruf beendet.",
+      "start_a_new_call": "Dieses Gerät hat die Verbindung zum Anruf verloren. Starten Sie einen neuen Anruf, um wieder zu sprechen.",
+      "not_started": "Der Anruf konnte nicht gestartet werden. Versuchen Sie es erneut.",
+      "backgrounded": "Der Anruf wurde beendet, weil CIRIS im Hintergrund war."
     },
     "media_path_failed": {
       "both_nats_random": "Beide Netzwerke vergeben Ports zufällig, daher kann keine direkte Verbindung hergestellt werden.",

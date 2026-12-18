@@ -85,7 +85,7 @@ actual object ScheduledTaskNotifications {
     }
 
     /** The app icon from the jar, decoded now; a plain square when the jar has none. */
-    private fun trayImage(): Image =
+    internal fun trayImage(): Image =
         javaClass.getResourceAsStream(TRAY_ICON)?.use { runCatching { ImageIO.read(it) }.getOrNull() }
             ?: BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).also { img ->
                 val g = img.createGraphics()
@@ -233,21 +233,50 @@ actual object ScheduledTaskNotifications {
 
     actual fun showImmediateNotification(title: String, message: String, taskId: String?) {
         if (!isInitialized) initialize()
+        sayOnTray(
+            onEventThread = { EventQueue.invokeLater(it) },
+            icon = { trayIcon?.let { i -> { t: String, m: String -> i.displayMessage(t, m, TrayIcon.MessageType.INFO) } } },
+            title = title,
+            message = message,
+            // No tray on this desktop, or one that would not take the notice: the console has it.
+            missing = { PlatformLogger.i("ScheduledTaskNotifications", "[$title] $message") },
+        )
+    }
 
+    /**
+     * The order a notice keeps, with the AWT calls passed in so a test drives it without a tray.
+     * The notice is said on the event thread, and [icon] is read only there: the event thread
+     * runs what it is handed in order and [initialize] hands it the tray first, so a notice asked
+     * for before the tray is there is said once it is. It used to be read on the caller's thread
+     * straight after the tray was handed over, found nothing, and the first notice of a run went
+     * to the console and nowhere else (CIRISClient#516, the first ring on macOS). Nothing waits:
+     * the caller may be the event thread itself. [missing] runs once where there is no icon
+     * after all, and nothing thrown reaches the caller.
+     */
+    internal fun sayOnTray(
+        onEventThread: (Runnable) -> Unit,
+        icon: () -> ((String, String) -> Unit)?,
+        title: String,
+        message: String,
+        missing: () -> Unit,
+    ) {
+        val gaveUp = { runCatching { missing() }; Unit }
         try {
-            val icon = trayIcon
-            if (icon != null) {
-                EventQueue.invokeLater {
-                    runCatching { icon.displayMessage(title, message, TrayIcon.MessageType.INFO) }
-                }
-            } else {
-                // Fallback: print to console
-                PlatformLogger.i("ScheduledTaskNotifications", "[$title] $message")
-            }
-        } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to show notification: ${e.message}")
-            // Fallback
-            PlatformLogger.i("ScheduledTaskNotifications", "[$title] $message")
+            onEventThread(
+                Runnable {
+                    val say = try { icon() } catch (e: Throwable) { null }
+                    if (say == null) return@Runnable gaveUp()
+                    try {
+                        say(title, message)
+                    } catch (e: Throwable) {
+                        PlatformLogger.e("ScheduledTaskNotifications", "Failed to show notification: ${e::class.simpleName}")
+                        gaveUp()
+                    }
+                },
+            )
+        } catch (e: Throwable) {
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to reach the event thread: ${e::class.simpleName}")
+            gaveUp()
         }
     }
 }

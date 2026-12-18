@@ -4538,6 +4538,12 @@
     "call_rung_declined": "{who} declined.",
     "call_rung_unreachable": "{who} can't be reached right now.",
     "call_rung_refused": "{who}'s device couldn't take this call. It may not have this room yet.",
+    "call_waiting": "Waiting to be let into the call…",
+    "call_new_call_wanted": "This device can't hear everyone in this call. Start a new call to fix it.",
+    "call_own_withheld": "Your connection is slow, so some of what you send is paused.",
+    "call_member_must_update": "{name} needs to update CIRIS to join this call.",
+    "call_member_waits": "{name} is waiting to be let into this call.",
+    "call_members_wait": "Some people are waiting to be let into this call.",
     "call_no_answer_declined": "Nobody could take the call.",
     "call_no_answer_timeout": "Nobody answered.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6834,7 +6840,12 @@
     "end": {
       "hung_up": "You left the call.",
       "revoked": "You're no longer a member of this room, so the call ended.",
-      "expired": "This call's room expired, so the call ended."
+      "expired": "This call's room expired, so the call ended.",
+      "not_let_in": "This device couldn't be let into the call. Try calling again.",
+      "removed": "This device is no longer in this room, so the call ended.",
+      "start_a_new_call": "This device lost the call. Start a new call to talk again.",
+      "not_started": "The call couldn't start. Try again.",
+      "backgrounded": "The call ended because CIRIS was in the background."
     },
     "media_path_failed": {
       "both_nats_random": "Both networks assign ports at random, so a direct connection can't be made.",

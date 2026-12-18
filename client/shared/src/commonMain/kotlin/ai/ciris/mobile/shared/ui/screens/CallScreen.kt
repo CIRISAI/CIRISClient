@@ -451,9 +451,16 @@ private fun LiveCall(
         )
         is ai.ciris.mobile.shared.calls.CallState.Left -> {
             if (s.reason != ai.ciris.mobile.shared.calls.LeaveReason.NO_ANSWER) s.noAnswer?.let { NoAnswerLine(it) }
+            // The node's own reason for the end, where it has a sentence (CSD-134 §2.7); else the
+            // end as `ended` words it. The tag's value is the reason's last word either way.
+            val endId = s.endId
             Text(
-                if (s.reason == ai.ciris.mobile.shared.calls.LeaveReason.FULL) fullText(s.maxPeople) else localizedString(youLeftKey(s.reason)),
-                modifier = Modifier.testable("state_call_left", s.reason.wire),
+                when {
+                    s.reason == ai.ciris.mobile.shared.calls.LeaveReason.FULL -> fullText(s.maxPeople)
+                    endId != null -> localizedString(endId)
+                    else -> localizedString(youLeftKey(s.reason))
+                },
+                modifier = Modifier.testable("state_call_left", endId?.substringAfterLast('.') ?: s.reason.wire),
             )
             // This device is out of the call (its socket is closed); only the node's record may lag.
             val unconfirmed by call.leaveUnconfirmed.collectAsState()
@@ -491,6 +498,23 @@ private fun LiveCall(
                     modifier = Modifier.testableClickable("btn_call_rejoin_stranded") { call.leave(); call.rejoin() },
                 ) { Text(localizedString("mobile.call_rejoin")) }
             }
+            // What a node with per-device calls says while the call goes on (CSD-134 §2.7). Each is a
+            // line and nothing else: none ends the call, and none has a button.
+            if (s.newCallWanted) {
+                Text(
+                    localizedString("mobile.call_new_call_wanted"),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testable("txt_call_new_call_wanted"),
+                )
+            }
+            if (s.ownMediaWithheld) {
+                Text(
+                    localizedString("mobile.call_own_withheld"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_call_own_withheld"),
+                )
+            }
+            MemberNotices(s, nameByKey)
             val audioUnavailable by call.audioUnavailable.collectAsState()
             // In test mode a supplied file that was refused is the reason, carried in the tag.
             val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
@@ -537,7 +561,15 @@ private fun LiveCall(
             val waitingOnPeople = ringing ||
                 s.rung.values.any { it == ai.ciris.mobile.shared.calls.RungState.NOTIFIED } ||
                 s.alert == ai.ciris.mobile.shared.calls.CallAlert.OPEN
-            if (!s.ready && !(waitingOnPeople && s.attendees.isEmpty())) {
+            if (s.waiting) {
+                // In the call and not let into it yet: the node says when it is (`call_started`).
+                // This is the reason nothing is connected, so it is said in place of "Connecting".
+                Text(
+                    localizedString("mobile.call_waiting"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_call_waiting"),
+                )
+            } else if (!s.ready && !(waitingOnPeople && s.attendees.isEmpty())) {
                 val notReached = slow && s.pathFailures.isEmpty()
                 Text(
                     localizedString(if (notReached) "mobile.call_not_reached" else "mobile.call_connecting"),
@@ -949,6 +981,50 @@ private fun MediaPathPanel(
                 )
             }
         }
+    }
+}
+
+/**
+ * People of the room who are not in the call, and why, as a node with per-device calls says
+ * it (CIRISServer 0.7.2; CSD-134 §2.7): they must update, they are in another call, they are
+ * waiting to be let in. One line each, until they join. A person is named as a contact is
+ * named, or as "Someone in this room": never by a key.
+ */
+@Composable
+private fun MemberNotices(s: ai.ciris.mobile.shared.calls.CallState.InCall, contactName: (String) -> String?) {
+    @Composable
+    fun who(key: String): String = ai.ciris.mobile.shared.calls.callNameKnown(key, s.names) { k ->
+        contactName(k) ?: ai.ciris.mobile.shared.ceg.PersonNames.known(k)
+    } ?: localizedString("mobile.call_someone")
+    s.mustUpdate.sorted().forEach { m ->
+        Text(
+            localizedString("mobile.call_member_must_update", "name", who(m)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_call_must_update.$m"),
+        )
+    }
+    // The ring's own line already says "is in another call" for someone it found busy.
+    val saidBusy = s.rung.filterValues { it == ai.ciris.mobile.shared.calls.RungState.BUSY }.keys
+    s.inOtherCall.filterNot { it in saidBusy }.sorted().forEach { m ->
+        Text(
+            localizedString("mobile.call_rung_busy", "who", who(m)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_call_in_other_call.$m"),
+        )
+    }
+    s.waits.sorted().forEach { m ->
+        Text(
+            localizedString("mobile.call_member_waits", "name", who(m)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_call_member_waits.$m"),
+        )
+    }
+    if (s.othersWait) {
+        Text(
+            localizedString("mobile.call_members_wait"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_call_members_wait"),
+        )
     }
 }
 

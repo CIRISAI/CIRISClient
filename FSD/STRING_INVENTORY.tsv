@@ -376,9 +376,14 @@ call.anonymous_mode	server	client,server	literal	-	-	-	-
 call.bad_layer_policy	server	server	-	-	-	-	-
 call.cross_origin	server	server	-	-	-	-	-
 call.decline_reason_unknown	server	server	-	-	-	-	-
+call.end.backgrounded	server	client,server	literal	-	-	-	-
 call.end.expired	client	client	literal	-	-	-	-
 call.end.hung_up	server	server	-	-	31	differs:14	-
+call.end.not_let_in	server	client,server	literal	-	-	-	-
+call.end.not_started	server	client,server	literal	-	-	-	-
+call.end.removed	server	client,server	literal	-	-	-	-
 call.end.revoked	unclaimed	-	-	-	-	-	-
+call.end.start_a_new_call	server	client,server	literal	-	-	-	-
 call.ended	server	server	-	-	-	-	-
 call.frame_over_budget	unclaimed	-	-	-	-	-	-
 call.full	server	client,server	literal	-	-	-	-
@@ -1826,7 +1831,10 @@ mobile.call_live_yours	client	client	literal	-	-	-	-
 mobile.call_member_backgrounded	client	client	literal	-	-	-	-
 mobile.call_member_left	client	client	literal	-	-	-	-
 mobile.call_member_lost	client	client	literal	-	-	-	-
+mobile.call_member_must_update	client	client	literal	-	-	-	-
 mobile.call_member_removed	client	client	literal	-	-	-	-
+mobile.call_member_waits	client	client	literal	-	-	-	-
+mobile.call_members_wait	client	client	literal	-	-	-	-
 mobile.call_microphone_denied	client	client	literal	-	-	-	-
 mobile.call_mute	client	client	literal	-	-	-	-
 mobile.call_nat_full_cone	client	client	literal	-	-	-	-
@@ -1835,6 +1843,7 @@ mobile.call_nat_port_restricted	client	client	literal	-	-	-	-
 mobile.call_nat_restricted	client	client	literal	-	-	-	-
 mobile.call_nat_symmetric	client	client	literal	-	-	-	-
 mobile.call_nat_unknown	client	client	literal	-	13	differs:17	-
+mobile.call_new_call_wanted	client	client	literal	-	-	-	-
 mobile.call_no_answer_declined	client	client	literal	-	-	-	-
 mobile.call_no_answer_timeout	client	client	literal	-	32	same	-
 mobile.call_no_answer_unreachable	client	client	literal	-	-	-	-
@@ -1844,6 +1853,7 @@ mobile.call_not_saved	client	client	literal	-	-	-	-
 mobile.call_notice	client	client	literal	-	-	-	-
 mobile.call_notice_dismiss	client	client	literal	-	14	differs:14	-
 mobile.call_notice_join	client	client	literal	-	-	-	-
+mobile.call_own_withheld	client	client	literal	-	-	-	-
 mobile.call_path_action_local	client	client	literal	-	-	-	-
 mobile.call_path_action_peer	client	client	literal	-	-	-	-
 mobile.call_path_anonymous_no_direct	client	client	literal	-	-	-	-
@@ -1928,6 +1938,7 @@ mobile.call_unmute	client	client	literal	-	-	-	-
 mobile.call_video	client	client	literal	-	-	-	-
 mobile.call_video_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_voice	client	client	literal	-	-	-	-
+mobile.call_waiting	client	client	literal	-	-	-	-
 mobile.call_you	client	client	literal	-	-	-	-
 mobile.call_you_backgrounded	client	client	literal	-	-	-	-
 mobile.call_you_left	client	client	literal	-	31	differs:14	-

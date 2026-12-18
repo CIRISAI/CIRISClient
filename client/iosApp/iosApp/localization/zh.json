@@ -4415,6 +4415,12 @@
     "call_rung_declined": "{who} 已拒接。",
     "call_rung_unreachable": "目前无法联系到 {who}。",
     "call_rung_refused": "{who} 的设备无法接听此通话。该设备上可能尚未有此房间。",
+    "call_waiting": "正在等待被允许加入通话……",
+    "call_new_call_wanted": "本设备无法听到此通话中的所有人。请发起新的通话以解决此问题。",
+    "call_own_withheld": "您的网络连接较慢，因此您发送的部分内容已暂停。",
+    "call_member_must_update": "{name} 需要更新 CIRIS 才能加入此通话。",
+    "call_member_waits": "{name} 正在等待被允许加入此通话。",
+    "call_members_wait": "有人正在等待被允许加入此通话。",
     "call_no_answer_declined": "没有人能够接听此通话。",
     "call_no_answer_timeout": "无人接听。",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6834,7 +6840,12 @@
     "end": {
       "hung_up": "您已离开通话。",
       "revoked": "您已不再是此房间的成员，通话因此结束。",
-      "expired": "此通话的房间已过期，通话因此结束。"
+      "expired": "此通话的房间已过期，通话因此结束。",
+      "not_let_in": "本设备无法被允许加入通话。请重新拨打。",
+      "removed": "本设备已不再在此房间中，通话因此结束。",
+      "start_a_new_call": "本设备已断开通话。请发起新的通话以继续交流。",
+      "not_started": "通话无法开始。请重试。",
+      "backgrounded": "通话已结束，因为 CIRIS 当时在后台运行。"
     },
     "media_path_failed": {
       "both_nats_random": "双方网络都随机分配端口，因此无法建立直接连接。",

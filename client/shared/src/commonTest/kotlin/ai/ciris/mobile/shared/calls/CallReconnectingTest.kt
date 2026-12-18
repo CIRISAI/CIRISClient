@@ -106,31 +106,110 @@ class CallReconnectingTest {
     @Test fun whenTheyLeaveTheLineGoesWithThem() = runTest {
         val (s, t) = joined()
         say(t, """{"type":"leg_down","member":"rk-ada","node":"node-a","cause":"link_closed","up_for_ms":10}""")
-        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"left"}""")
         assertEquals(emptySet(), s.reconnecting())
-        assertEquals(LeaveReason.LOST, s.call().departed["rk-ada"])
+        assertEquals(LeaveReason.LEFT, s.call().departed["rk-ada"])
+        assertEquals(emptyList(), CallSession.tilesFor(s.call()))
     }
 
-    /** The frames two 0.7.1 nodes sent when one was frozen for 50 s and woken (2026-12-17), in their order. */
-    @Test fun aLongDropIsLostAndTheLinkComingBackBringsThemBack() = runTest {
+    // ── `lost` is not gone (CIRISServer's word, 2026-12-18: the node keeps them on the call) ──
+
+    /** The frames a 0.7.1 node sent when the other was frozen and woken (2026-12-17), in their order. */
+    @Test fun someoneTheNodeCallsLostKeepsTheirTileAndReadsReconnecting() = runTest {
         val (s, t) = joined()
         val person = """"member":"rk-ada","node":"node-a","person":"fed-ada""""
         say(t, """{"type":"leg_down",$person,"cause":"link_closed","up_for_ms":17971}""")
         say(t, """{"type":"in_call","me":{"node":"node-me","room_key":"rk-me"},"people":[{"room_key":"rk-ada","person":"fed-ada","nodes":["node-a"],"connected":false}]}""")
         assertEquals(setOf("rk-ada"), s.reconnecting())
-        // 5 s later the node gives up on them.
+        // 5 s later the node says it stopped hearing from them. They are still in the call.
         say(t, """{"type":"attendee_left",$person,"left":"lost"}""")
-        say(t, """{"type":"stranded"}""")
+        assertEquals(setOf("rk-ada"), s.reconnecting())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+        assertTrue(s.call().departed.isEmpty(), "nobody is said to have left")
+        assertTrue(s.call().endedStreams.isEmpty(), "their stream is not over: it may carry on")
+        // The link returns. 0.7.1 sends no `attendee_joined`: the leg is all it says.
+        say(t, """{"type":"leg_up",$person,"path":"neighbour","opened_ms":6636}""")
+        assertEquals(emptySet(), s.reconnecting())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+    }
+
+    @Test fun lostWithNoLegDownBeforeItStillReadsReconnecting() = runTest {
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        assertEquals(setOf("rk-ada"), s.reconnecting())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+        say(t, """{"type":"leg_up","member":"rk-ada","node":"node-a","path":"direct","opened_ms":4}""")
+        assertEquals(emptySet(), s.reconnecting())
+    }
+
+    @Test fun lostThatNamesNoNodeIsHeldUnderThePersonAndClearedByTheirLegUp() = runTest {
+        // Nothing lists a node of hers: the join answer has her with none, and the event names none.
+        val (s, t) = joined(answer(*emptyArray<String>()))
+        say(t, """{"type":"attendee_left","member":"rk-ada","left":"lost"}""")
+        assertEquals(setOf("rk-ada"), s.reconnecting())
+        say(t, """{"type":"leg_up","member":"rk-ada","node":"node-new","path":"direct","opened_ms":4}""")
+        assertEquals(emptySet(), s.reconnecting())
+    }
+
+    @Test fun theLineStaysForAsLongAsTheNodeSaysNothingElse() = runTest {
+        // No timer here: minutes later, with nothing new from the node, it reads the same.
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        testScheduler.advanceTimeBy(10 * 60_000L); runCurrent()
+        assertEquals(setOf("rk-ada"), s.reconnecting())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+        // A list that still names them, not connected, changes nothing either.
+        say(t, """{"type":"in_call","me":{"node":"node-me","room_key":"rk-me"},"people":[{"room_key":"rk-ada","nodes":["node-a"],"connected":false}]}""")
+        assertEquals(setOf("rk-ada"), s.reconnecting())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+    }
+
+    @Test fun aJoinTheNodeMarksAsBackClearsIt() = runTest {
+        // After 0.7.1: `attendee_joined {member, node, back: true}` when the leg returns.
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        say(t, """{"type":"attendee_joined","member":"rk-ada","node":"node-a","back":true}""")
+        assertEquals(emptySet(), s.reconnecting())
+        assertTrue(s.call().departed.isEmpty())
+        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
+    }
+
+    @Test fun aDeviceTheNodeMarksAsBackClearsItAndTheSameEventWithoutBackIsStillSkipped() = runTest {
+        // `attendee_device_joined {back: true}`: the person was in the call on another device all along.
+        val (s, t) = joined()
+        say(t, """{"type":"leg_down","member":"rk-ada","node":"node-a","cause":"link_closed","up_for_ms":10}""")
+        val before = s.call()
+        say(t, """{"type":"attendee_device_joined","member":"rk-ada","node":"node-a"}""")
+        assertEquals(before, s.call(), "no screen for a device joining: skipped as before")
+        say(t, """{"type":"attendee_device_joined","member":"rk-ada","node":"node-a","back":false}""")
+        assertEquals(before, s.call())
+        say(t, """{"type":"attendee_device_joined","member":"rk-ada","node":"node-a","back":true}""")
+        assertEquals(emptySet(), s.reconnecting())
+    }
+
+    @Test fun someoneLostWhoThenLeavesIsGone() = runTest {
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"left"}""")
+        assertEquals(emptySet(), s.reconnecting())
+        assertEquals(LeaveReason.LEFT, s.call().departed["rk-ada"])
+        assertEquals(emptyList(), CallSession.tilesFor(s.call()))
+    }
+
+    @Test fun aWordThisClientDoesNotKnowStillTakesTheTileAway() = runTest {
+        // Only the node's own `lost` keeps a tile. An unknown word reads as lost, and that person is gone, as before.
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"evaporated"}""")
         assertEquals(emptySet(), s.reconnecting())
         assertEquals(LeaveReason.LOST, s.call().departed["rk-ada"])
         assertEquals(emptyList(), CallSession.tilesFor(s.call()))
-        // The link returns. The node sends no `attendee_joined`: the leg and the list are all it says.
-        say(t, """{"type":"leg_up",$person,"path":"neighbour","opened_ms":6636}""")
-        assertEquals(LeaveReason.LOST, s.call().departed["rk-ada"], "not back until the node lists them as connected")
-        say(t, """{"type":"in_call","me":{"node":"node-me","room_key":"rk-me"},"people":[{"room_key":"rk-ada","person":"fed-ada","nodes":["node-a"],"connected":true}]}""")
-        assertTrue(s.call().departed.isEmpty())
-        assertEquals(listOf("rk-ada"), CallSession.tilesFor(s.call()).map { it.person })
-        assertEquals(emptySet(), s.reconnecting())
+    }
+
+    @Test fun theCallEndingEndsTheLine() = runTest {
+        val (s, t) = joined()
+        say(t, """{"type":"attendee_left","member":"rk-ada","node":"node-a","left":"lost"}""")
+        say(t, """{"type":"call_ended","ended":"hung_up","reason_id":"call.end.hung_up"}""")
+        assertIs<CallState.Left>(s.state.value)
     }
 
     @Test fun someoneWhoChoseToLeaveIsNotBroughtBackByALink() = runTest {
@@ -190,14 +269,12 @@ class CallReconnectingTest {
         assertIs<CallState.InCall>(s.state.value)
     }
 
-    @Test fun theEventsOfANodeWithPerDeviceCallsAreSkippedAndTheCallGoesOn() = runTest {
-        // `chat:call:devices` (after CIRISServer 0.7.1): no screen for these yet, so none may break a call.
+    @Test fun eventsThisClientHasNoWordForAreSkippedAndTheCallGoesOn() = runTest {
+        // What a node with per-device calls says is read now (`CallPerDeviceTest`, CSD-134 §2.7). A
+        // later node will say things this client has never heard of: none may break a call.
         val (s, t) = joined()
         val before = s.call()
-        for (type in listOf(
-            "attendee_device_joined", "attendee_device_left", "member_waits", "member_must_update",
-            "member_in_other_call", "start_a_new_call", "call_waiting", "call_started",
-        )) {
+        for (type in listOf("attendee_device_moved", "member_of_next_year", "call_paused", "first_picture")) {
             say(t, """{"type":"$type","member":"rk-ada","node":"node-a","device":"d2"}""")
         }
         assertEquals(before, s.call())

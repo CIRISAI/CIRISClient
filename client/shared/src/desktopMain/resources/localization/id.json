@@ -4844,6 +4844,12 @@
     "call_rung_declined": "{who} menolak.",
     "call_rung_unreachable": "{who} tidak dapat dihubungi saat ini.",
     "call_rung_refused": "Perangkat {who} tidak dapat menerima panggilan ini. Perangkat itu mungkin belum memiliki ruang ini.",
+    "call_waiting": "Menunggu untuk diizinkan masuk ke panggilan…",
+    "call_new_call_wanted": "Perangkat ini tidak dapat mendengar semua orang dalam panggilan ini. Mulai panggilan baru untuk memperbaikinya.",
+    "call_own_withheld": "Koneksi Anda lambat, sehingga sebagian dari yang Anda kirim ditahan sementara.",
+    "call_member_must_update": "{name} perlu memperbarui CIRIS untuk bergabung dengan panggilan ini.",
+    "call_member_waits": "{name} sedang menunggu untuk diizinkan masuk ke panggilan ini.",
+    "call_members_wait": "Beberapa orang sedang menunggu untuk diizinkan masuk ke panggilan ini.",
     "contacts_code_newer": "Kode ini berasal dari versi CIRIS yang lebih baru. Perbarui CIRIS untuk menambahkan kontak ini.",
     "signin_lock_desc_desktop": "Saat ini nonaktif, aplikasi terbuka tanpa bertanya: siapa pun yang dapat memakai akun Anda di komputer ini dapat membukanya. Saat ini aktif, Anda masuk setiap kali membukanya.",
     "signin_lock_fixed_shared_computer": "Akun lain di komputer ini dapat membaca proses masuk yang tersimpan, jadi Anda masuk setiap kali membuka aplikasi.",
@@ -6834,7 +6840,12 @@
     "end": {
       "hung_up": "Anda meninggalkan panggilan.",
       "revoked": "Anda tidak lagi menjadi anggota ruang ini, sehingga panggilan diakhiri.",
-      "expired": "Ruang panggilan ini sudah kedaluwarsa, sehingga panggilan diakhiri."
+      "expired": "Ruang panggilan ini sudah kedaluwarsa, sehingga panggilan diakhiri.",
+      "not_let_in": "Perangkat ini tidak dapat diizinkan masuk ke panggilan. Coba panggil lagi.",
+      "removed": "Perangkat ini tidak lagi berada di ruang ini, sehingga panggilan diakhiri.",
+      "start_a_new_call": "Perangkat ini kehilangan panggilan. Mulai panggilan baru untuk berbicara lagi.",
+      "not_started": "Panggilan tidak dapat dimulai. Coba lagi.",
+      "backgrounded": "Panggilan diakhiri karena CIRIS berada di latar belakang."
     },
     "media_path_failed": {
       "both_nats_random": "Kedua jaringan menetapkan port secara acak, sehingga koneksi langsung tidak dapat dibuat.",

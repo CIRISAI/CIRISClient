@@ -18,17 +18,42 @@ client reads there (CSD-134 §2.3, §2.4, "Ringing"):
     live_only_a_minute    0.7.1's limit, held so its end is noticed: 70 s into a call the other node's
                           list no longer says it is live, and pressing call still joins it
     link_drops            one node's process is stopped and continued: the other says `leg_down
-                          {cause: link_closed}` and, on the way back, `leg_up` for the same node
+                          {cause: link_closed}` and, on the way back, `leg_up` for the same node. A 0.7.1
+                          node says `attendee_left {left: lost}` in between in some runs and not in others,
+                          so the line also says what was done: which node was stopped, how long after its
+                          leg came up, for how long, and which call of the room in this run it was
+    both_press_call       both press call in the same instant, so the room has two calls: one gives way.
+                          Its socket says `call_replaced {call_id: the other's}`, THEN `call_ended`, and
+                          closes; its node is in no call for a moment and then in the other one by
+                          itself; pressing call again answers `already_joined` with that call and a new
+                          ticket, the socket opened with it says `ready`, and a share started again
+                          there is heard by the other side (CSD-134 §2.5)
+
+Three more are about what a node with per-device calls says (it lists `chat:call:devices`; CIRISServer 0.7.2,
+CSD-134 §2.7). On a node that does not list it they are `not run`:
+
+    let_in                a join waits to be let into the call: the opener's socket says `call_waiting`
+                          then `call_started`; the one who joins says `call_waiting
+                          {cause: call_waiting_to_be_let_in}` and then `call_started` and a leg, or, when
+                          nobody lets it in, `call_ended {ended: not_let_in, reason_id: call.end.not_let_in}`
+                          (FAILED, with what both sockets said)
+    person_in_other_call  both press call at once: a socket says `member_in_other_call` naming the other
+                          person's node while the room has two calls
+    stale_build           the second node runs an OLDER build (`--peer-binary`): it joins the first node's
+                          call, and the first node's socket says `member_must_update` for it
 
 and it names what it cannot do, with the reason, instead of leaving it out:
 
     link_replaced         a node says `leg_down {cause: replaced}` when edge swaps a link; nothing here
                           makes it. The app's handling is `CallReconnectingTest` and `FrameTap`.
     second_call           needs a second keyed room between the two people; the fixture seeds one.
-    second_device         needs a second node of the SAME person; a node that lists `chat:call:devices`
-                          is the one that promises that join (CIRISServer#1019), and 0.7.1 does not.
+    second_device         needs a second node of the SAME person (`attendee_device_joined`,
+                          `attendee_device_left`, `leg_down {member_linked}`). This fixture claims each node
+                          for an owner of its own and has no step that adds a node to a person: that is the
+                          add-a-device ceremony (CSD-147), which no script here drives.
 
     python3 -m testing.gate.call_scenarios --node-binary <ciris-server> --work <dir> [--only name,...]
+    python3 -m testing.gate.call_scenarios --node-binary <new> --peer-binary <older> --work <dir> --only stale_build
 
 Each node gets a key alias no install uses (`two_node.unique_key_id`), its own home under `--work` and
 its own ports; this module never takes an alias from its caller. A run prints one line per scenario
@@ -46,6 +71,7 @@ import os
 import signal
 import sys
 import time
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -60,6 +86,12 @@ RING_TIMEOUT_WAIT = 75.0
 #: How long a stopped node stays stopped. The other node said `link_closed` 15 s after the stop (0.7.1,
 #: edge 47.4.4, 2026-12-17) and `attendee_left {left: lost}` 5 s after that.
 STOP_SECONDS = 30.0
+#: How long the node stays stopped after the other said `leg_down`: over edge's five seconds to `lost`
+#: (`ATTENDEE_LOST_AFTER_MS`, edge 47.4), so a run with no `lost` is one where the node did not say it.
+LOST_WAIT = 8.0
+#: How long the client looks for the call its node joined instead (`CallSession.MOVE_READS` x
+#: `MOVE_READ_EVERY_MS`): a node slower than this would be shown as a call that ended.
+CLIENT_MOVE_BOUND = 10.0
 #: How long a node that is not in a call lists it as live (CIRISServer 0.7.1 `LIVE_WINDOW_MS`).
 LIVE_WINDOW_S = 60.0
 
@@ -67,9 +99,14 @@ NOT_RUN: Dict[str, str] = {
     "link_replaced": "nothing on two idle nodes makes edge replace a link; the app's handling is held by "
                      "CallReconnectingTest and by a `leg_down {cause: replaced}` a FrameTap adds",
     "second_call": "needs a second keyed room between the two people; this fixture seeds one room",
-    "second_device": "needs a second node of the same person, and a node that lists `chat:call:devices` "
-                     "(CIRISServer#1019); 0.7.1 lists `chat:call` and `chat:call:ring` only",
+    "second_device": "needs a second node of the same person (`attendee_device_joined|left`, `leg_down "
+                     "{member_linked}`); this fixture claims each node for an owner of its own and has no step "
+                     "that adds a node to a person (the add-a-device ceremony, CSD-147)",
 }
+
+#: Edge ends a join nobody let into the call's group after 20 s (`LET_IN_WITHIN`, edge 47.4.4); the wait has room over it.
+LET_IN_WAIT = 32.0
+NO_DEVICES = "the node does not list `chat:call:devices`: a 0.7.1 node has no call group to be let into and says none of this"
 
 
 class NotRun(Exception):
@@ -109,6 +146,20 @@ class Side:
 
     def leave(self, room: str) -> None:
         self.http("DELETE", f"/v1/chat/{room}/call")
+
+    def joined_call(self, room: str) -> Optional[str]:
+        """The id of the call this node is in, in this room (`GET …/call`, `joined.call_id`), or None."""
+        status, body = self.http("GET", f"/v1/chat/{room}/call")
+        joined = body.get("joined") if isinstance(body, dict) else None
+        return joined.get("call_id") if status == 200 and isinstance(joined, dict) else None
+
+    def share(self, room: str) -> Tuple[int, Any, Optional[cw.CallSocket]]:
+        """Start a share and open its socket: the status, the answer, and the socket when one opened."""
+        status, answer = self.http("POST", f"/v1/chat/{room}/call/share", {})
+        if status != 200 or not isinstance(answer, dict) or not answer.get("frames_ticket"):
+            return status, answer, None
+        url = self.url.replace("http", "ws", 1) + f"/v1/chat/{room}/call/share/frames?ticket=" + answer["frames_ticket"]
+        return status, answer, cw.CallSocket(url, self.token)
 
     def room_call(self, room: str) -> Optional[Dict[str, Any]]:
         """This room's `call` member on `GET /v1/communities`: what the room list knows of a live call."""
@@ -163,6 +214,17 @@ def _need(sock: cw.CallSocket, what: str, pred: Callable[[Dict[str, Any]], bool]
     return got
 
 
+def _listed(side: "Side", room: str, other: "Side") -> Optional[bool]:
+    """Whether `side`'s node still lists `other`'s node among the attendees of the call it is in
+    (`GET /v1/chat/{room}/call`, `joined.attendees`); None when the node is in no call or says nothing."""
+    status, body = side.http("GET", f"/v1/chat/{room}/call")
+    joined = body.get("joined") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(joined, dict) or "attendees" not in joined:
+        return None
+    said = json.dumps(joined.get("attendees"))
+    return bool(other.node and other.node in said) or bool(other.room_key and other.room_key in said)
+
+
 def _ring_end(stream: cw.RingStream, room: str, why: str, timeout: float, after: int = 0) -> Dict[str, Any]:
     got = stream.wait("call_ring_ended", lambda d: isinstance(d, dict) and d.get("room") == room, timeout, after)
     if got is None:
@@ -179,17 +241,25 @@ class Scenarios:
     `a` always opens and always leaves last: a call its opener left empty is over for that node, so the
     next scenario's call is a new one (a call left while others were in it is rejoined for ten minutes)."""
 
-    def __init__(self, a: Side, b: Side, room: str, devices: bool = False) -> None:
+    def __init__(self, a: Side, b: Side, room: str, devices: bool = False, versions: Tuple[str, str] = ("", "")) -> None:
         self.a, self.b, self.room = a, b, room
         #: The node lists the feature `chat:call:devices` (each device of a person joins by itself).
         self.devices = devices
+        #: The two nodes' versions (`GET /health`); they differ only in a `--peer-binary` run.
+        self.versions = versions
         self.sa = cw.RingStream(a.url, a.token)
         self.sb = cw.RingStream(b.url, b.token)
         self._open: List[cw.CallSocket] = []
+        #: The call ids this run has seen in the room, in order. What a node says of a dropped link was
+        #: not the same in the room's first call as in a later one (0.7.1; see `link_drops`).
+        self.calls: List[str] = []
 
     def _join(self, side: Side, **kw: Any) -> Tuple[Dict[str, Any], cw.CallSocket]:
         answer, sock = side.join(self.room, **kw)
         self._open.append(sock)
+        call = str(answer.get("call_id") or "")
+        if call and call not in self.calls:
+            self.calls.append(call)
         return answer, sock
 
     def settle(self) -> None:
@@ -315,23 +385,28 @@ class Scenarios:
     def link_drops(self) -> str:
         if not self.b.pid or not hasattr(signal, "SIGSTOP"):
             raise Failed("this scenario stops the second node's process; no pid, or no SIGSTOP on this platform")
-        _, sock_a = self._join(self.a, alert="open")
+        answer, sock_a = self._join(self.a, alert="open")
         # The second node joins once it lists the call, as a person pressing Join on the bar does. Pressing call
-        # before that opens a second call in the room, which then gives way (`call_replaced` and `call_ended` on
-        # its socket, observed on 0.7.1): another scenario than a link that drops.
+        # before that opens a second call in the room, which then gives way (`both_press_call`): another
+        # scenario than a link that drops.
         _until("the second node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
         self._join(self.b)
-        _need(sock_a, "leg_up before the drop", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
+        first_up = _need(sock_a, "leg_up before the drop", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
+        nth = self.calls.index(str(answer.get("call_id"))) + 1 if answer.get("call_id") in self.calls else len(self.calls)
         before = len(sock_a.seen())
         os.kill(self.b.pid, signal.SIGSTOP)
+        stopped = time.monotonic()
+        stopped_after_up = sock_a.now() - first_up["_at"]
         try:
             down = sock_a.wait(lambda e: e.get("type") == "leg_down" and e.get("node") == self.b.node and e in sock_a.seen()[before:],
                                STOP_SECONDS + 15.0)
+            down_after = time.monotonic() - stopped
             waited = time.monotonic()
-            while time.monotonic() - waited < 8.0:  # long enough for the node's `lost`, if it says it
-                time.sleep(1.0)
+            while time.monotonic() - waited < LOST_WAIT:  # edge says `lost` 5 s after the link went, when it says it
+                time.sleep(0.5)
         finally:
             os.kill(self.b.pid, signal.SIGCONT)
+        stopped_for = time.monotonic() - stopped
         if down is None:
             raise Failed(f"no leg_down for the stopped node in {STOP_SECONDS + 15:.0f}s; the socket said "
                          f"{[brief(e) for e in sock_a.seen()[before:]]}")
@@ -342,15 +417,250 @@ class Scenarios:
         if up is None:
             raise Failed(f"no leg_up for the node after it continued; the socket said {[brief(e) for e in sock_a.seen()[at:]]}")
         after = [e for e in sock_a.seen()[at:]]
-        lost = any(e.get("type") == "attendee_left" and e.get("left") == "lost" for e in after)
+        lost = next((e for e in after if e.get("type") == "attendee_left" and e.get("left") == "lost"), None)
+        if lost is not None and after.index(lost) > after.index(up):
+            lost = None  # after the link was back: not this drop's
+        stranded = any(e.get("type") == "stranded" for e in after[:after.index(up)])
         rejoined = any(e.get("type") == "attendee_joined" for e in after[after.index(up):])
+        listed = _listed(self.a, self.room, self.b)
+        said = (f"attendee_left lost {lost['_at'] - down['_at']:.0f}s after leg_down (stranded with it: {stranded})" if lost is not None
+                else f"no attendee_left lost in the {LOST_WAIT:.0f}s the node stayed stopped after leg_down")
         return (f"leg_down cause=link_closed (up_for_ms {down.get('up_for_ms')}, member named: {down.get('member') == self.b.room_key}, "
-                f"member_linked: {down.get('member_linked')!r}); attendee_left lost in between: {lost}; "
-                f"leg_up path={up.get('path')} {up['_at'] - down['_at']:.0f}s later; attendee_joined after it: {rejoined}")
+                f"member_linked: {down.get('member_linked')!r}); {said}; "
+                f"leg_up path={up.get('path')} {up['_at'] - down['_at']:.0f}s after leg_down; attendee_joined after it: {rejoined}; "
+                f"the stopped node still on the first node's attendee list afterwards: {listed}. "
+                f"What was done: the JOINER's node was stopped {stopped_after_up:.0f}s after its leg came up, leg_down came "
+                f"{down_after:.0f}s into the stop, the stop lasted {stopped_for:.0f}s, and this was call {nth} of the room in this run")
 
 
-ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "ring_timed_out",
-         "live_only_a_minute"]
+    # ── two calls in one room ────────────────────────────────────────────────
+
+    def both_press_call(self) -> str:
+        """Both press call at once. The room then has two calls and one gives way to the other: what the
+        node of the call that gave way says, in which order, and that the call it joins instead can be
+        heard on a socket opened again at the same address. This is the order `CallSession` is written
+        against (`CallReplacedTest`)."""
+        got: Dict[str, Any] = {}
+
+        def press(side: Side) -> None:
+            try:
+                got[side.name] = self._join(side)
+            except (Failed, cw.WireError, OSError) as e:
+                got[side.name] = e
+
+        threads = [threading.Thread(target=press, args=(side,), daemon=True) for side in (self.a, self.b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(60.0)
+        for side in (self.a, self.b):
+            if not isinstance(got.get(side.name), tuple):
+                raise Failed(f"{side.name}: pressing call did not join: {got.get(side.name)!r}"[:300])
+        (ans_a, sock_a), (ans_b, sock_b) = got[self.a.name], got[self.b.name]
+        if ans_a.get("call_id") == ans_b.get("call_id"):
+            raise NotRun("both presses landed in ONE call (one node listed the other's call before it opened its own), "
+                         "so nothing gave way in this run; run it again")
+        # A share on each side, since which call gives way is the nodes' to decide. Whether a share can be
+        # started at all here is reported, not required: the order below does not depend on it.
+        shares: Dict[str, Tuple[int, Any, Optional[cw.CallSocket]]] = {side.name: side.share(self.room) for side in (self.a, self.b)}
+        for _, _, sock in shares.values():
+            if sock is not None:
+                self._open.append(sock)
+
+        def replaced(sock: cw.CallSocket) -> Optional[Dict[str, Any]]:
+            return next((e for e in sock.seen() if e.get("type") == "call_replaced"), None)
+
+        _until("one of the two calls to give way (`call_replaced` on its socket)",
+               lambda: replaced(sock_a) or replaced(sock_b), 30.0, every=0.1)
+        time.sleep(0.5)
+        if replaced(sock_a) and replaced(sock_b):
+            # Seen once on 0.7.1 (2026-12-18). Where the two nodes are a while later is what a person is left with.
+            whys = (replaced(sock_a) or {}).get("why"), (replaced(sock_b) or {}).get("why")
+            time.sleep(CLIENT_MOVE_BOUND + 2.0)
+            now_a, now_b = self.a.joined_call(self.room), self.b.joined_call(self.room)
+            where = ("in ONE call again" if now_a and now_a == now_b else
+                     "in NO call, either of them" if not now_a and not now_b else
+                     f"apart (a in {'a call' if now_a else 'none'}, b in {'a call' if now_b else 'none'}; "
+                     f"each in the call the other opened: {now_a == ans_b.get('call_id') and now_b == ans_a.get('call_id')})")
+            raise Failed(f"BOTH calls were told to give way (why: {whys[0]}, {whys[1]}); {CLIENT_MOVE_BOUND + 2:.0f}s later the two nodes are {where}")
+        gave, stayed = ((self.a, sock_a, ans_a), (self.b, sock_b, ans_b)) if replaced(sock_a) else ((self.b, sock_b, ans_b), (self.a, sock_a, ans_a))
+        (lose, lose_sock, lose_ans), (keep, keep_sock, keep_ans) = gave, stayed
+        said = replaced(lose_sock) or {}
+        if said.get("call_id") != keep_ans.get("call_id"):
+            raise Failed("`call_replaced.call_id` is not the id of the call that stays (the other side's)")
+        ended = _need(lose_sock, "call_ended after call_replaced", lambda e: e.get("type") == "call_ended", 15.0)
+        seen = lose_sock.seen()
+        if seen.index(said) > seen.index(ended):
+            raise Failed("`call_ended` came BEFORE `call_replaced`: a client would have shown the call as over")
+        if ended.get("ended") not in ("hung_up", "replaced"):
+            raise Failed(f"the call that gave way ended `{ended.get('ended')}`, neither `hung_up` (0.7.1) nor `replaced`")
+        _until("the old socket to close", lambda: lose_sock.closed, 15.0, every=0.1)
+        gone = time.monotonic()
+        none_seen = lose.joined_call(self.room) is None
+        _until("the node that gave way to be in the call that stays, by itself",
+               lambda: lose.joined_call(self.room) == keep_ans.get("call_id"), CLIENT_MOVE_BOUND, every=0.1)
+        took = time.monotonic() - gone
+        # What the client does next: the same join again, and the frames socket at the same address.
+        status, again = lose.http("POST", f"/v1/chat/{self.room}/call", {"video": False})
+        if status != 200 or not isinstance(again, dict):
+            raise Failed(f"pressing call again on the node that moved answered {status} {_short(again)}")
+        if again.get("already_joined") is not True or again.get("call_id") != keep_ans.get("call_id"):
+            raise Failed(f"the second join did not answer `already_joined` with the call that stays: {_short(again)}")
+        if not again.get("frames_ticket"):
+            raise Failed("the second join carries no frames ticket, so no socket can be opened on the call")
+        path = again.get("frames_socket") or f"/v1/chat/{self.room}/call/frames"
+        sock2 = cw.CallSocket(lose.url.replace("http", "ws", 1) + path + "?ticket=" + again["frames_ticket"], lose.token)
+        self._open.append(sock2)
+        _need(sock2, "ready on the socket opened again", lambda e: e.get("type") == "ready", 20.0)
+        up = _need(keep_sock, "leg_up on the side that stayed, for the node that moved",
+                   lambda e: e.get("type") == "leg_up" and e.get("node") == lose.node, 30.0)
+        if keep_sock.closed or any(e.get("type") in ("call_ended", "call_replaced") for e in keep_sock.seen()):
+            raise Failed("the call that stays was ended or replaced too")
+        # The share of the call that gave way: what became of its socket, and whether it starts again.
+        st0, _, share0 = shares[lose.name]
+        if share0 is None:
+            share_said = f"no share could be started before the calls met ({st0}), so its move was not seen"
+        else:
+            old_open = share0.closed is None
+            st1, ans1, share1 = lose.share(self.room)
+            if share1 is None:
+                raise Failed(f"a share could not be started again in the call that stays: {st1} {_short(ans1)}")
+            self._open.append(share1)
+            _need(share1, "ready on the new share socket", lambda e: e.get("type") == "ready", 15.0)
+            heard = keep_sock.wait(lambda e: e.get("type") == "stream_added" and e.get("kind") == "share"
+                                   and e.get("stream_id") == ans1.get("stream_id"), 15.0)
+            if heard is None:
+                raise Failed("the side that stayed heard no `stream_added {kind: share}` for the share started again")
+            share_said = (f"the old share socket was left {'open' if old_open else 'closed (' + str(share0.closed) + ')'} by the node; "
+                          f"a share started again answered 200 with a new stream and the other side heard it")
+        first = [e.get("type") for e in sock2.seen()[:8]]
+        return (f"two calls; {lose.name}'s gave way: call_replaced {{call_id: the other's, why: {said.get('why')}}} "
+                f"{said['_at']:.1f}s after its join, then call_ended {{ended: {ended.get('ended')}, reason_id: {ended.get('reason_id')}}}, "
+                f"then the close ({lose_sock.closed}); the node was in no call just after: {none_seen}, and in the other "
+                f"{took:.1f}s after the close; the join again answered already_joined with that call and a new stream "
+                f"({again.get('stream_id') != lose_ans.get('stream_id')}); the socket opened again said {first}; "
+                f"the side that stayed got leg_up path={up.get('path')}; {share_said}")
+
+    # ── a node with per-device calls (`chat:call:devices`; CSD-134 §2.7) ─────────────────────────
+
+    def let_in(self) -> str:
+        """A join on a node with per-device calls waits to be let into the call's group. What each socket
+        says, in order, is what the client's "Waiting to be let into the call…" and its end are written
+        against (`CallPerDeviceTest`)."""
+        if not self.devices:
+            raise NotRun(NO_DEVICES)
+        _, sock_a = self._join(self.a, alert="open")
+        _until("the second node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
+        _, sock_b = self._join(self.b)
+
+        def first(sock: cw.CallSocket, type_: str) -> Optional[Dict[str, Any]]:
+            return next((e for e in sock.seen() if e.get("type") == type_), None)
+
+        end = sock_b.wait(lambda e: e.get("type") in ("call_started", "call_ended"), LET_IN_WAIT)
+        wa, sa, wb = first(sock_a, "call_waiting"), first(sock_a, "call_started"), first(sock_b, "call_waiting")
+        opener = (f"the opener said call_waiting {{cause: {wa.get('cause')}}} and call_started {sa['_at'] - wa['_at']:.1f}s later"
+                  if wa and sa else f"the opener said call_waiting: {wa is not None}, call_started: {sa is not None}")
+        waited = f"call_waiting {{cause: {wb.get('cause')}}}" if wb else "no call_waiting"
+        stranded = first(sock_b, "stranded")
+        strand = f"; `stranded` {stranded['_at']:.0f}s in" if stranded else ""
+        if end is None:
+            raise Failed(f"{opener}; the one who joined said {waited}{strand} and neither call_started nor call_ended in "
+                         f"{LET_IN_WAIT:.0f}s; it said {[brief(e) for e in sock_b.seen()]}")
+        if end.get("type") == "call_ended":
+            ends = [e for e in sock_b.seen() if e.get("type") == "call_ended"]
+            raise Failed(f"the one who joined was NOT LET IN: {waited}{strand}, then call_ended {{ended: {end.get('ended')}, "
+                         f"reason_id: {end.get('reason_id')}}} {end['_at']:.0f}s after its join ({len(ends)} call_ended frame(s)); "
+                         f"no leg_up on either socket: {not first(sock_a, 'leg_up') and not first(sock_b, 'leg_up')}; {opener}; "
+                         f"the opener then said {[e.get('type') for e in sock_a.seen() if e['_at'] > (sa or wa or {'_at': 0})['_at']][:8]}")
+        up = _need(sock_a, "leg_up for the node that was let in", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
+        sound = sock_b.wait(lambda e: e.get("type") == "first_sound", 3.0)
+        return (f"{opener}; the one who joined said {waited}, then call_started {end['_at']:.1f}s after its join; "
+                f"leg_up path={up.get('path')} on the opener's socket; first_sound said (no media is sent here): {sound is not None}")
+
+    def person_in_other_call(self) -> str:
+        """Both press call at once, so each person is in another call of the room for a moment. A node with
+        per-device calls says so on the call's socket (`member_in_other_call`), which the client draws as
+        "<name> is in another call."."""
+        if not self.devices:
+            raise NotRun(NO_DEVICES)
+        got: Dict[str, Any] = {}
+
+        def press(side: Side) -> None:
+            try:
+                got[side.name] = self._join(side)
+            except (Failed, cw.WireError, OSError) as e:
+                got[side.name] = e
+
+        threads = [threading.Thread(target=press, args=(side,), daemon=True) for side in (self.a, self.b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(60.0)
+        for side in (self.a, self.b):
+            if not isinstance(got.get(side.name), tuple):
+                raise Failed(f"{side.name}: pressing call did not join: {got.get(side.name)!r}"[:300])
+        (ans_a, sock_a), (ans_b, sock_b) = got[self.a.name], got[self.b.name]
+        if ans_a.get("call_id") == ans_b.get("call_id"):
+            raise NotRun("both presses landed in ONE call, so nobody was in another one in this run; run it again")
+
+        def said(sock: cw.CallSocket) -> Optional[Dict[str, Any]]:
+            return next((e for e in sock.seen() if e.get("type") == "member_in_other_call"), None)
+
+        try:
+            _until("`member_in_other_call` on one of the two sockets", lambda: said(sock_a) or said(sock_b), 20.0, every=0.1)
+        except Failed:
+            raise Failed("two calls in the room and neither socket said `member_in_other_call`; they said "
+                         f"{[e.get('type') for e in sock_a.seen()]} and {[e.get('type') for e in sock_b.seen()]}") from None
+        out = []
+        for me, other, sock in ((self.a, self.b, sock_a), (self.b, self.a, sock_b)):
+            e = said(sock)
+            if e is None:
+                out.append(f"{me.name}'s socket did not say it")
+                continue
+            if e.get("node") != other.node:
+                raise Failed(f"{me.name}'s `member_in_other_call` names a node that is not the other person's")
+            out.append(f"{me.name}'s socket said it {e['_at']:.1f}s after its join (node: the other's; member is their room key: "
+                       f"{e.get('member') == other.room_key}; member null: {e.get('member') is None})")
+        time.sleep(4.0)
+        after = {side.name: [e.get("type") for e in sock.seen() if e.get("type") in ("call_replaced", "call_ended", "attendee_joined", "leg_up")]
+                 for side, sock in ((self.a, sock_a), (self.b, sock_b))}
+        return f"two calls in the room; {'; '.join(out)}; in the 4s after, the sockets said {after}"
+
+    def stale_build(self) -> str:
+        """The second node runs an older build than the first. It joins the first node's call; the first node
+        cannot let it into the call's group and says who has to update (`member_must_update`)."""
+        if not self.devices:
+            raise NotRun(NO_DEVICES)
+        if self.versions[0] == self.versions[1]:
+            raise NotRun(f"both nodes run one build ({self.versions[0] or '?'}): run it with --peer-binary <an older ciris-server> "
+                         "--only stale_build")
+        _, sock_a = self._join(self.a, alert="open")
+        listed = True
+        try:
+            _until("the older node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
+        except Failed:
+            listed = False
+        joined = "it joined"
+        sock_b: Optional[cw.CallSocket] = None
+        try:
+            _, sock_b = self._join(self.b)
+        except Failed as e:
+            joined = f"its join was refused ({str(e)[:120]})"
+        said = sock_a.wait(lambda e: e.get("type") == "member_must_update", LET_IN_WAIT)
+        theirs = [e.get("type") for e in sock_b.seen()] if sock_b is not None else []
+        if said is None:
+            raise Failed(f"the newer node ({self.versions[0]}) said no `member_must_update` in {LET_IN_WAIT:.0f}s for a node on "
+                         f"{self.versions[1]} (the older node listed the call: {listed}; {joined}); its socket said "
+                         f"{[e.get('type') for e in sock_a.seen()]}; the older node's said {theirs}")
+        if said.get("node") != self.b.node:
+            raise Failed("`member_must_update` names a node that is not the older one")
+        return (f"a {self.versions[1]} node in a {self.versions[0]} node's call ({joined}): the newer node said member_must_update "
+                f"{said['_at']:.1f}s after it opened (node: the older one's; member is their room key: {said.get('member') == self.b.room_key}; "
+                f"member null: {said.get('member') is None}); the older node's socket said {theirs[:10]}")
+
+
+ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "both_press_call",
+         "let_in", "person_in_other_call", "stale_build", "ring_timed_out", "live_only_a_minute"]
 
 
 @dataclass
@@ -387,10 +697,12 @@ class Pair:
     """Two nodes of one binary on this machine, each claimed from its console, with a keyed room between
     their owners. `down()` stops both and deletes their homes, whatever happened."""
 
-    def __init__(self, binary: Path, work: Path) -> None:
+    def __init__(self, binary: Path, work: Path, peer_binary: Optional[Path] = None) -> None:
         self.work = Path(work)
         self.nodes: List[tn.PeerNode] = []
         self.binary = tn.resolve_binary(Path(binary))
+        #: The second node's build, when it is not the first's (`stale_build`).
+        self.peer_binary = tn.resolve_binary(Path(peer_binary)) if peer_binary else self.binary
 
     def up(self) -> Tuple[Side, Side, str]:
         first = tn.PeerNode(tn.PeerSpec(binary=self.binary, home=self.work / "a" / "home",
@@ -399,7 +711,7 @@ class Pair:
         first.start()
         pa = first.claim()
         pa.name = "local"
-        second = tn.PeerNode(tn.PeerSpec(binary=self.binary, home=self.work / "b" / "home",
+        second = tn.PeerNode(tn.PeerSpec(binary=self.peer_binary, home=self.work / "b" / "home",
                                          key_id=tn.unique_key_id("ciris-call-b"), port=PORT_B,
                                          bootstrap_peers=[tn.transport_of(pa.url)]), self.work / "b")
         self.nodes.append(second)
@@ -425,6 +737,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--node-binary", required=True, type=Path)
     ap.add_argument("--work", required=True, type=Path)
     ap.add_argument("--only", default="", help="comma-separated scenario names; default: all, then the ones not run")
+    ap.add_argument("--peer-binary", type=Path, default=None,
+                    help="another ciris-server build for the second node (`stale_build`); default: the same one")
     args = ap.parse_args(argv)
     names = [n for n in args.only.split(",") if n] or ORDER + sorted(NOT_RUN)
     unknown = [n for n in names if n not in ORDER and n not in NOT_RUN]
@@ -432,17 +746,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"no such scenario: {unknown}; there are {ORDER + sorted(NOT_RUN)}", file=sys.stderr)
         return 2
     args.work.mkdir(parents=True, exist_ok=True)
-    pair = Pair(args.node_binary, args.work)
+    pair = Pair(args.node_binary, args.work, args.peer_binary)
     results: List[Result] = []
     version = ""
     try:
         a, b, room = pair.up()
         status, health = tn.http("GET", a.url + "/health")
         version = str((health or {}).get("version") or "") if isinstance(health, dict) else ""
+        _, peer_health = tn.http("GET", b.url + "/health")
+        peer_version = str((peer_health or {}).get("version") or "") if isinstance(peer_health, dict) else ""
         status, conf = a.http("GET", "/v1/federation/conformance")
         features = sorted(f for f in (conf.get("features") or []) if "call" in str(f)) if isinstance(conf, dict) else []
-        print(f"two nodes up (server {version or '?'}; call features {features}); room {room[-8:]}")
-        sc = Scenarios(a, b, room, devices="chat:call:devices" in features)
+        other = "" if peer_version == version else f", the second node {peer_version or '?'}"
+        print(f"two nodes up (server {version or '?'}{other}; call features {features}); room {room[-8:]}")
+        sc = Scenarios(a, b, room, devices="chat:call:devices" in features, versions=(version, peer_version))
         try:
             results = run(sc, names)
         finally:

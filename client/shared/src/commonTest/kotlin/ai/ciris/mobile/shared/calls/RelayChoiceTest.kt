@@ -51,7 +51,11 @@ class RelayChoiceTest {
             return answer
         }
         override suspend fun leave(room: String) {}
-        override suspend fun openFrames(room: String): CallSocket = FakeSocket()
+        val sockets = mutableListOf<FakeSocket>()
+        /** The call the node is in, for a call that gives way to another (CSD-134 §2.5). */
+        var nowIn: String? = null
+        override suspend fun joinedCall(room: String) = nowIn
+        override suspend fun openFrames(room: String): CallSocket = FakeSocket().also { sockets += it }
         override suspend fun setRelay(room: String, relay: Boolean): RelayAnswer {
             told += "set:$relay"
             if (refuse) throw CallRefusal(CallTransport.RELAY_UNAVAILABLE)
@@ -129,6 +133,48 @@ class RelayChoiceTest {
             assertNull(RelayChoice.wanted(n, none, metered = false))
             assertEquals(false, RelayChoice.wanted(n, none.copy(on = false), metered = false))
         }
+    }
+
+    /** The node moves this device to the room's other call; the app follows it there (CSD-134 §2.5). */
+    private fun TestScope.givesWay(r: Rig) {
+        r.transport.nowIn = "c2"
+        r.transport.sockets[0].inbox.trySend(CallSocketMessage.Text("""{"type":"call_replaced","call_id":"c2","why":"both_called"}"""))
+        r.transport.sockets[0].inbox.trySend(CallSocketMessage.Text("""{"type":"call_ended","ended":"hung_up","reason_id":"call.end.hung_up"}"""))
+        runCurrent(); advanceTimeBy(400); runCurrent()
+        assertEquals(2, r.transport.sockets.size, "the other call's socket is open")
+    }
+
+    @Test fun aCallThatGivesWayJoinsTheOtherCallWithTheSameChoice() = runTest {
+        // A desktop whose owner said no: a join that says nothing would leave it to the node, which relays.
+        val off = Rig(this, desktop, FakeStore(value = false))
+        off.vm.join(video = false); runCurrent()
+        givesWay(off)
+        assertEquals(listOf("join:false", "join:false"), off.told, "said again in the join, and not asked a second way")
+        // A phone on Wi-Fi with no choice made relays, in the other call as in the first.
+        val wifi = Rig(this, phone)
+        wifi.vm.join(video = false); runCurrent()
+        givesWay(wifi)
+        assertEquals(listOf("join:true", "join:true"), wifi.told)
+    }
+
+    @Test fun aChoiceMadeDuringTheCallIsTheOneTheOtherCallIsJoinedWith() = runTest {
+        val r = Rig(this, desktop, FakeStore(value = false))
+        r.vm.join(video = false); runCurrent()
+        r.vm.setRelay(true); runCurrent()
+        assertEquals(listOf("join:false", "set:true"), r.told)
+        givesWay(r)
+        assertEquals(listOf("join:false", "set:true", "join:true"), r.told)
+        // And what the node was last told is known for the other call: a change is asked once, nothing is repeated.
+        r.vm.setRelay(false); runCurrent()
+        assertEquals("set:false", r.told.last())
+        assertEquals(4, r.told.size)
+    }
+
+    @Test fun aNodeNobodyChoseForIsLeftToDecideInTheOtherCallToo() = runTest {
+        val r = Rig(this, home)
+        r.vm.join(video = false); runCurrent()
+        givesWay(r)
+        assertEquals(listOf("join:-", "join:-"), r.told)
     }
 
     @Test fun aPhoneOnWifiSaysOnAndMobileDataMidCallSaysOff() = runTest {

@@ -65,6 +65,9 @@ class _FakeNode:
         self.conn = None
         self.got = b""
         self.requests = []
+        #: Cleared, the node stops taking what it is sent: a node busy for a moment.
+        self.reading = threading.Event()
+        self.reading.set()
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self) -> None:
@@ -74,8 +77,17 @@ class _FakeNode:
             except OSError:
                 return
             head = b""
-            while b"\r\n\r\n" not in head:
-                head += c.recv(4096)
+            try:
+                while b"\r\n\r\n" not in head:
+                    chunk = c.recv(65536)
+                    if not chunk:
+                        break
+                    head += chunk
+            except OSError:
+                pass
+            if b"\r\n\r\n" not in head:
+                c.close()
+                continue
             self.requests.append(head.split(b"\r\n", 1)[0].decode())
             if b"Upgrade: websocket" not in head:
                 c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{"status":"ok"}')
@@ -91,7 +103,8 @@ class _FakeNode:
     def _read(self, c: socket.socket) -> None:
         try:
             while True:
-                data = c.recv(4096)
+                self.reading.wait()
+                data = c.recv(65536)
                 if not data:
                     return
                 self.got += data
@@ -100,6 +113,9 @@ class _FakeNode:
 
     def say(self, o: dict) -> None:
         self.conn.sendall(cw.encode_frame(cw.OP_TEXT, json.dumps(o).encode()))
+
+    def raw(self, data: bytes) -> None:
+        self.conn.sendall(data)
 
     def close(self) -> None:
         self.srv.close()
@@ -148,6 +164,203 @@ def test_what_the_app_sends_reaches_the_node_untouched(tapped):
         time.sleep(0.02)
     assert sent in node.got
     app.close()
+
+
+def _wait(cond, seconds: float = 5.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if cond():
+            return True
+        time.sleep(0.02)
+    return cond()
+
+
+class _RawApp:
+    """An app as bytes: the handshake written in the pieces a test chooses, and every frame it is sent."""
+
+    def __init__(self, tap, pieces) -> None:
+        self.sock = socket.create_connection(("127.0.0.1", tap.port), timeout=5)
+        for piece in pieces:
+            self.sock.sendall(piece)
+            time.sleep(0.15)
+        got = b""
+        while b"\r\n\r\n" not in got:
+            got += self.sock.recv(4096)
+        head, _, rest = got.partition(b"\r\n\r\n")
+        assert b" 101 " in head.split(b"\r\n", 1)[0] + b" "
+        self.frames = []
+        self._reader = cw.FrameReader()
+        self.frames += self._reader.feed(rest)
+        self.sock.settimeout(0.2)
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                data = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            if not data:
+                return
+            self.frames += self._reader.feed(data)
+
+    def shapes(self):
+        return [(f.fin, f.opcode, f.payload) for f in list(self.frames)]
+
+
+_REQUEST = (b"GET /v1/chat/group-r/call/frames?ticket=single-use HTTP/1.1\r\n", b"Host: 127.0.0.1\r\nUpgrade: websocket\r\n",
+            b"Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+
+
+def test_a_handshake_that_arrives_in_pieces_is_still_the_call_socket(tapped):
+    """PR #516 review: the request line arrived alone, the connection was taken for a plain request, and
+    an armed frame was never added."""
+    node, tap = tapped
+    app = _RawApp(tap, _REQUEST)
+    assert _wait(lambda: node.conn is not None)
+    assert node.requests[-1].startswith("GET /v1/chat/group-r/call/frames?ticket=single-use "), "the request passes as sent"
+    assert tap.state.sockets == 1, "a request split across reads is the call socket all the same"
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "replaced"})
+    assert _wait(lambda: len(app.frames) == 1)
+    assert json.loads(app.frames[0].payload)["cause"] == "replaced"
+
+
+def test_a_request_with_no_end_is_never_tapped_and_never_kept_whole():
+    """The head is read to its blank line and no further than the cap: a client that never ends it is
+    piped as it is, and its bytes are not held without limit."""
+    node = _FakeNode()
+    tap = cw.FrameTap(f"http://127.0.0.1:{node.port}")
+    try:
+        s = socket.create_connection(("127.0.0.1", tap.port), timeout=5)
+        s.sendall(b"GET /v1/chat/group-r/call/frames HTTP/1.1\r\nUpgrade: websocket\r\nX: " + b"a" * (cw.MAX_HEAD + 10))
+        time.sleep(0.4)
+        assert tap.state.sockets == 0
+        s.close()
+    finally:
+        tap.stop(), node.close()
+
+
+def test_an_armed_frame_is_on_the_record_before_it_is_on_the_wire(tapped, monkeypatch):
+    """A reader that has the frame looks at `injected` and must find it (CIRISHarness#67, 1)."""
+    node, tap = tapped
+    app = cw.CallSocket(tap.url.replace("http", "ws", 1) + "/v1/chat/group-r/call/frames", "session")
+    assert _wait(lambda: node.conn is not None)
+    at_write = []
+    real = cw.encode_frame
+
+    def spy(opcode, payload, mask=None):
+        if mask is None and b"leg_down" in payload:
+            at_write.append([e["type"] for e in tap.state.injected])
+        return real(opcode, payload, mask)
+
+    monkeypatch.setattr(cw, "encode_frame", spy)
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "link_closed"})
+    assert app.wait(lambda e: e.get("type") == "leg_down", 5)
+    assert at_write == [["leg_down"]], "recorded when the bytes were made, not after they were sent"
+    app.close()
+
+
+def test_a_frame_that_could_not_be_written_is_off_the_record_and_waits_for_the_next_call_socket(tapped):
+    node, tap = tapped
+
+    class Gone:
+        def sendall(self, data):
+            raise BrokenPipeError()
+
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "link_closed"})
+    with pytest.raises(OSError):
+        tap._inject(Gone())
+    assert tap.state.injected == [], "nothing is claimed that did not go"
+    app = cw.CallSocket(tap.url.replace("http", "ws", 1) + "/v1/chat/group-r/call/frames", "session")
+    assert app.wait(lambda e: e.get("type") == "leg_down", 5), "it is still armed, for the next call socket"
+    assert [e["type"] for e in tap.state.injected] == ["leg_down"]
+    app.close()
+
+
+def test_an_armed_frame_goes_on_an_idle_socket_after_traffic_both_ways(tapped):
+    """CIRISHarness#67, 3: armed after the app and the node have both spoken, with the node silent since."""
+    node, tap = tapped
+    app = cw.CallSocket(tap.url.replace("http", "ws", 1) + "/v1/chat/group-r/call/frames", "session")
+    assert _wait(lambda: node.conn is not None)
+    sent = cw.encode_frame(cw.OP_BINARY, b"media", mask=b"abcd")
+    app._sock.sendall(sent)
+    assert _wait(lambda: sent in node.got)
+    node.say({"type": "ready"})
+    assert app.wait(lambda e: e.get("type") == "ready", 5)
+    app._sock.sendall(sent)
+    time.sleep(0.5)
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "replaced"})
+    assert app.wait(lambda e: e.get("type") == "leg_down", 2), "the node said nothing more, and the frame still went"
+    app.close()
+
+
+def test_a_node_slow_to_read_does_not_cost_the_app_its_socket(tapped):
+    """One thread owns each socket's waiting. The node-side socket had a 0.2 s timeout for the tap's
+    own reads, and the thread carrying the app's media to the node wrote under it: a node that did not
+    read for longer than that ended the call socket."""
+    node, tap = tapped
+    app = cw.CallSocket(tap.url.replace("http", "ws", 1) + "/v1/chat/group-r/call/frames", "session")
+    assert _wait(lambda: node.conn is not None)
+    node.reading.clear()
+    frame = cw.encode_frame(cw.OP_BINARY, b"m" * 60000, mask=b"abcd")
+    total = 200 * len(frame)
+
+    def media():
+        try:
+            for _ in range(200):
+                app._sock.sendall(frame)
+        except OSError:
+            pass
+
+    app._sock.settimeout(20)
+    sender = threading.Thread(target=media, daemon=True)
+    sender.start()
+    time.sleep(1.5)
+    node.reading.set()
+    sender.join(20)
+    assert _wait(lambda: len(node.got) >= total, 20), f"the node got {len(node.got)} of {total} bytes"
+    app._sock.settimeout(1.0)
+    node.say({"type": "ready"})
+    assert app.wait(lambda e: e.get("type") == "ready", 5), "and the socket is still the call's"
+    app.close()
+
+
+def test_an_armed_frame_waits_for_the_end_of_a_message_sent_in_fragments(tapped):
+    """A data message may not come inside another one (RFC 6455, 5.4): a client may close on it. A ping
+    between the fragments is the node's own and passes."""
+    node, tap = tapped
+    app = _RawApp(tap, [b"".join(_REQUEST)])
+    assert _wait(lambda: node.conn is not None)
+    node.raw(bytes([0x01, 3]) + b"abc")
+    assert _wait(lambda: len(app.frames) == 1)
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "replaced"})
+    time.sleep(0.6)
+    assert app.shapes() == [(False, cw.OP_TEXT, b"abc")], "nothing is added inside the message"
+    assert tap.state.injected == []
+    node.raw(cw.encode_frame(cw.OP_PING, b"p"))
+    assert _wait(lambda: len(app.frames) == 2)
+    time.sleep(0.4)
+    assert len(app.frames) == 2, "a control frame does not end the message"
+    node.raw(bytes([0x80, 3]) + b"def")
+    assert _wait(lambda: len(app.frames) == 4)
+    shapes = app.shapes()
+    assert shapes[:3] == [(False, cw.OP_TEXT, b"abc"), (True, cw.OP_PING, b"p"), (True, 0x0, b"def")]
+    assert json.loads(shapes[3][2])["type"] == "leg_down", "added once the message was whole"
+    assert [f.raw for f in app.frames[:3]] == [bytes([0x01, 3]) + b"abc", cw.encode_frame(cw.OP_PING, b"p"), bytes([0x80, 3]) + b"def"]
+
+
+def test_nothing_is_added_after_the_node_closed_the_socket(tapped):
+    node, tap = tapped
+    app = _RawApp(tap, [b"".join(_REQUEST)])
+    assert _wait(lambda: node.conn is not None)
+    node.raw(cw.encode_frame(cw.OP_CLOSE, b"\x03\xe8bye"))
+    assert _wait(lambda: len(app.frames) == 1)
+    tap.arm({"type": "leg_down", "node": "node-b", "cause": "replaced"})
+    time.sleep(0.6)
+    assert [f.opcode for f in app.frames] == [cw.OP_CLOSE]
+    assert tap.state.injected == [], "a frame after the Close is one no node could have sent"
 
 
 def test_a_plain_request_passes_through_and_is_not_counted_as_a_call_socket(tapped):
