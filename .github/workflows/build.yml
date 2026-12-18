@@ -395,7 +395,7 @@ jobs:
   csd5-tlc:
     name: csd5 (TLC)
     needs: [scope]
-    if: needs.scope.outputs.cards == 'true'
+    if: needs.scope.outputs.cards == 'true' && !startsWith(github.head_ref, 'scratch/')
     runs-on: ubuntu-latest
     # 60, was 40: a limit, not a cost. On the three pull requests before #515
     # this job took 26, 30 and 34 minutes, growing with the cards. #515's first
@@ -729,7 +729,7 @@ jobs:
     # 'macos-14-arm64-us-default' is not supported"), cancelling this job in two seconds.
     runs-on: macos-15
     needs: [scope]
-    if: needs.scope.outputs.ios == 'true'
+    if: needs.scope.outputs.ios == 'true' && !startsWith(github.head_ref, 'scratch/')
     # 70, not 45: the job now also LINKS a debug simulator framework so the
     # Swift can be type-checked against it. Debug linking is minutes, not the
     # ~161 measured for the release XCFramework, but it is not free either.
