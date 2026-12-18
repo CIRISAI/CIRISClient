@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Perangkat ini belum terhubung ke jaringan. Coba lagi sesaat lagi."
+  },
+  "device": {
+    "removal_unavailable": "Perangkat ini tidak dapat mengerjakan penghapusan perangkat saat ini. Coba lagi sesaat lagi.",
+    "removal_delegated": "Hanya Anda yang dapat menghapus salah satu perangkat Anda.",
+    "removal_request_unknown": "Perangkat ini tidak dapat menemukan permintaan penghapusan tersebut. Permintaan tersebut mungkin sudah berakhir.",
+    "removal_objection_refused": "Jawaban Anda bahwa perangkat ini masih milik Anda tidak dapat disimpan. Coba lagi sesaat lagi."
   }
 }

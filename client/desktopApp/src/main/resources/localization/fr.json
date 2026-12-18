@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Cet appareil n'est pas encore connecté au réseau. Réessayez dans un instant."
+  },
+  "device": {
+    "removal_unavailable": "Cet appareil ne peut pas traiter la suppression d'un appareil pour le moment. Réessayez dans un instant.",
+    "removal_delegated": "Vous seul pouvez supprimer l'un de vos appareils.",
+    "removal_request_unknown": "Cet appareil ne trouve pas cette demande de suppression. Elle est peut-être déjà terminée.",
+    "removal_objection_refused": "Votre réponse indiquant que cet appareil est toujours le vôtre n'a pas pu être enregistrée. Réessayez dans un instant."
   }
 }

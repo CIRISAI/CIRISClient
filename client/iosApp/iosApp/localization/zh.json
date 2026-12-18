@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "本设备尚未连接到网络。请稍后重试。"
+  },
+  "device": {
+    "removal_unavailable": "本设备目前无法进行移除设备的工作。请稍后重试。",
+    "removal_delegated": "只有您本人才能移除您的设备之一。",
+    "removal_request_unknown": "本设备无法找到该移除请求，它可能已经结束。",
+    "removal_objection_refused": "您关于本设备仍属于您的回答无法保存。请稍后重试。"
   }
 }

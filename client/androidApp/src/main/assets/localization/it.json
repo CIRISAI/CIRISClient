@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Questo dispositivo non è ancora connesso alla rete. Riprova tra poco."
+  },
+  "device": {
+    "removal_unavailable": "Questo dispositivo non può lavorare alla rimozione di un dispositivo in questo momento. Riprova tra poco.",
+    "removal_delegated": "Solo tu puoi rimuovere uno dei tuoi dispositivi.",
+    "removal_request_unknown": "Questo dispositivo non riesce a trovare quella richiesta di rimozione. Potrebbe essere già terminata.",
+    "removal_objection_refused": "Non è stato possibile salvare la tua risposta secondo cui questo dispositivo è ancora tuo. Riprova tra poco."
   }
 }

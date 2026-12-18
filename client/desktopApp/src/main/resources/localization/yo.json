@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Ẹ̀rọ yìí kò tíì sopọ̀ mọ́ nẹ́tíwọ̀ọ̀kì náà. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́."
+  },
+  "device": {
+    "removal_unavailable": "Ẹ̀rọ yìí kò lè ṣiṣẹ́ lórí yíyọ ẹ̀rọ kan kúrò ní báyìí. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́.",
+    "removal_delegated": "Ìwọ nìkan ni o lè yọ ọ̀kan nínú àwọn ẹ̀rọ rẹ kúrò.",
+    "removal_request_unknown": "Ẹ̀rọ yìí kò lè rí ìbéèrè yíyọkúrò yẹn. Ó lè ti parí tẹ́lẹ̀.",
+    "removal_objection_refused": "A kò lè fi ìdáhùn rẹ pé ẹ̀rọ yìí ṣì jẹ́ tìrẹ pamọ́. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́."
   }
 }

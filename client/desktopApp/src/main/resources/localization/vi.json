@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Thiết bị này chưa kết nối với mạng. Hãy thử lại trong giây lát."
+  },
+  "device": {
+    "removal_unavailable": "Thiết bị này hiện không thể làm việc để gỡ bỏ một thiết bị. Hãy thử lại trong giây lát.",
+    "removal_delegated": "Chỉ bạn mới có thể gỡ bỏ một trong các thiết bị của bạn.",
+    "removal_request_unknown": "Thiết bị này không thể tìm thấy yêu cầu gỡ bỏ đó. Yêu cầu có thể đã kết thúc.",
+    "removal_objection_refused": "Câu trả lời của bạn rằng thiết bị này vẫn thuộc về bạn không thể được lưu. Hãy thử lại trong giây lát."
   }
 }

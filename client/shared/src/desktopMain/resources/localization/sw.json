@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Kifaa hiki bado hakijaunganishwa na mtandao. Jaribu tena baada ya muda mfupi."
+  },
+  "device": {
+    "removal_unavailable": "Kifaa hiki hakiwezi kufanya kazi ya kuondoa kifaa kwa sasa. Jaribu tena baada ya muda mfupi.",
+    "removal_delegated": "Wewe pekee ndiye unayeweza kuondoa kimoja cha vifaa vyako.",
+    "removal_request_unknown": "Kifaa hiki hakiwezi kupata ombi hilo la kuondoa kifaa. Huenda tayari limeisha.",
+    "removal_objection_refused": "Jibu lako kwamba kifaa hiki bado ni chako halikuweza kuhifadhiwa. Jaribu tena baada ya muda mfupi."
   }
 }

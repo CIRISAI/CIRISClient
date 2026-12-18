@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Wannan na'urar ba ta haɗu da hanyar sadarwa tukuna ba. Ku sake gwadawa bayan ɗan lokaci."
+  },
+  "device": {
+    "removal_unavailable": "Wannan na'urar ba za ta iya yin aiki kan cire na'ura a yanzu ba. Ku sake gwadawa bayan ɗan lokaci.",
+    "removal_delegated": "Ku kaɗai za ku iya cire ɗaya daga cikin na'urorinku.",
+    "removal_request_unknown": "Wannan na'urar ba za ta iya samun wannan buƙatar cirewa ba. Wataƙila ta riga ta ƙare.",
+    "removal_objection_refused": "Ba a iya ajiye amsarku cewa wannan na'ura naku ce tukuna ba. Ku sake gwadawa bayan ɗan lokaci."
   }
 }

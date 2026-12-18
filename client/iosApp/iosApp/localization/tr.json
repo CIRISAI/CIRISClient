@@ -6990,5 +6990,11 @@
   },
   "ceremony": {
     "mesh_not_running": "Bu cihaz henüz ağa bağlı değil. Birazdan tekrar deneyin."
+  },
+  "device": {
+    "removal_unavailable": "Bu cihaz şu anda bir cihazı kaldırma üzerinde çalışamıyor. Birazdan tekrar deneyin.",
+    "removal_delegated": "Cihazlarınızdan birini yalnızca siz kaldırabilirsiniz.",
+    "removal_request_unknown": "Bu cihaz bu kaldırma isteğini bulamıyor. İstek zaten sona ermiş olabilir.",
+    "removal_objection_refused": "Bu cihazın hâlâ size ait olduğuna dair yanıtınız kaydedilemedi. Birazdan tekrar deneyin."
   }
 }
