@@ -36,6 +36,10 @@ import kotlin.math.sqrt
  *    lag at which the speaker's energy envelope best predicts the microphone's
  *    (WebRTC's delay estimator does the same with binary spectra).
  *
+ * Java Sound has no noise suppression either, so [NoiseSuppressor] rides in the
+ * residual suppressor's transform: one gain per bin for the echo, one for the
+ * noise, the smaller of the two applied.
+ *
  * The audio is mono 48 kHz in 10 ms blocks of 480 samples, and the output is
  * 10 ms later than the input (the suppressor's overlap-add).
  */
@@ -306,7 +310,11 @@ internal class Mdf(
  * the echo estimate and the filter's leak. Square-root Hann windows at 50%
  * overlap, so with every gain at 1 the output is the input, [n] samples later.
  */
-internal class ResidualEchoSuppressor(private val n: Int = AEC_BLOCK) {
+internal class ResidualEchoSuppressor(
+    private val n: Int = AEC_BLOCK,
+    /** Steady noise is turned down in the same pass, when there is one. */
+    private val noise: NoiseSuppressor? = null,
+) {
     private val size = 2 * n
     private val fft = Fft(size)
     private val window = DoubleArray(size) { sin(PI * (it + 0.5) / size) }
@@ -335,9 +343,21 @@ internal class ResidualEchoSuppressor(private val n: Int = AEC_BLOCK) {
     private val outRe = DoubleArray(size)
     private val outIm = DoubleArray(size)
     private val timeIm = DoubleArray(size)
+    private val ePower = DoubleArray(size)
+
+    /**
+     * Power at the microphone and after the echo gain alone, summed since
+     * [takeEnergy]: what the echo stages took off, whatever the noise gain did.
+     */
+    private var micEnergy = 0.0
+    private var afterEchoEnergy = 0.0
+
+    /** Microphone power and power after echo suppression since the last call; clears both. */
+    fun takeEnergy(): Pair<Double, Double> = (micEnergy to afterEchoEnergy).also { micEnergy = 0.0; afterEchoEnergy = 0.0 }
 
     fun reset() {
         ePrev.fill(0.0); yPrev.fill(0.0); dPrev.fill(0.0); tail.fill(0.0); gain.fill(1.0); leftover.fill(1.0); smoothE.fill(0.0); smoothY.fill(0.0)
+        noise?.reset()
     }
 
     /**
@@ -361,12 +381,17 @@ internal class ResidualEchoSuppressor(private val n: Int = AEC_BLOCK) {
         y.copyInto(yPrev)
         d.copyInto(dPrev)
 
+        // The noise is measured on the filter's output before any echo gain: measured
+        // after it, the estimate would fall whenever the far end talks.
+        for (k in 0 until size) ePower[k] = eRe[k] * eRe[k] + eIm[k] * eIm[k]
+        val noiseGain = noise?.gains(ePower)
+
         // What is left of the echo is the larger of the filter's leak and this bin's
         // measured leftover, times the estimate's power. Take twice that out (the
         // over-subtraction every suppressor uses), never more than the floor, and let
         // the gain recover over a few blocks instead of at once.
         for (k in 0 until size) {
-            val pe = eRe[k] * eRe[k] + eIm[k] * eIm[k]
+            val pe = ePower[k]
             val py = yRe[k] * yRe[k] + yIm[k] * yIm[k]
             // A single block's ratio is too noisy to take a minimum of: its dips are
             // far below its mean. Smooth both powers first.
@@ -394,8 +419,12 @@ internal class ResidualEchoSuppressor(private val n: Int = AEC_BLOCK) {
             if (g < FLOOR_POWER) g = FLOOR_POWER
             g = sqrt(g)
             gain[k] = if (g < gain[k]) g else RELEASE * gain[k] + (1 - RELEASE) * g
-            outRe[k] = eRe[k] * gain[k]
-            outIm[k] = eIm[k] * gain[k]
+            micEnergy += pd
+            afterEchoEnergy += pe * gain[k] * gain[k]
+            // Echo and noise are both "not the person talking": the smaller gain covers both.
+            val total = if (noiseGain != null && noiseGain[k] < gain[k]) noiseGain[k] else gain[k]
+            outRe[k] = eRe[k] * total
+            outIm[k] = eIm[k] * total
         }
         fft.inverse(outRe, outIm, bufRe, timeIm)
         for (i in 0 until n) {
@@ -514,14 +543,17 @@ class EchoCanceller internal constructor(
     defaultDelayMs: Int = 100,
     /** How far before the measured delay the filter starts, so a delay that grows a little stays inside it. */
     private val marginMs: Int = 50,
+    /** False only for a test that measures the echo stages alone, or what the microphone is like without it. */
+    noiseSuppression: Boolean = true,
 ) {
-    constructor() : this(250, 100, 50)
+    constructor() : this(250, 100, 50, true)
 
     private val n = AEC_BLOCK
     private fun ms(v: Int) = v * CallAudioFormat.SAMPLE_RATE / 1000
     private val margin = ms(marginMs)
     private val mdf = Mdf(n, partitions = ms(tailMs) / n)
-    private val res = ResidualEchoSuppressor(n)
+    private val noise = if (noiseSuppression) NoiseSuppressor(n) else null
+    private val res = ResidualEchoSuppressor(n, noise)
     private val estimator = EchoDelayEstimator()
     private val ringSize = CallAudioFormat.SAMPLE_RATE * 4
     private val ring = FloatArray(ringSize)
@@ -538,9 +570,7 @@ class EchoCanceller internal constructor(
     private val yBlock = DoubleArray(n)
     private val outBlock = DoubleArray(n)
 
-    /** Energy in and out over the current report window, and whether the speaker played anything in it. */
-    private var reportMicEnergy = 0.0
-    private var reportOutEnergy = 0.0
+    /** Whether the speaker played anything in the current report window. */
     private var reportFarCount = 0L
     /** Where each report goes; the log by default, a test passes its own. */
     internal var report: (String) -> Unit = { PlatformLogger.i("EchoCanceller", it) }
@@ -554,6 +584,9 @@ class EchoCanceller internal constructor(
 
     /** The filter's leak estimate (1 untrained, near 0 converged), for tests. */
     internal val leak: Double get() = synchronized(this) { mdf.leak }
+
+    /** The noise gain of bin [k] (50 Hz a bin) at the last block, 1 with no suppressor, for tests. */
+    internal fun noiseGainAt(k: Int): Double = synchronized(this) { noise?.gainAt(k) ?: 1.0 }
 
     /** Call with every frame handed to the speaker, in order, as it is handed over. */
     @Synchronized
@@ -606,29 +639,40 @@ class EchoCanceller internal constructor(
             for (i in 0 until n) {
                 val v = outBlock[i].roundToInt()
                 out[b * n + i] = v.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                reportOutEnergy += out[b * n + i].toDouble().let { it * it }
             }
-            reportMicEnergy += me
         }
         if (micCount / REPORT_SAMPLES != start / REPORT_SAMPLES) reportWindow()
         return out
     }
 
     /**
-     * One log line per [REPORT_SECONDS]: whether the speaker played anything, the
-     * measured delay, the filter's leak (1 untrained, near 0 converged) and how many
-     * dB quieter the sent sound was than the microphone. With the speaker playing,
-     * a reduction near 0 dB means the echo is not being taken out.
+     * Two log lines per [REPORT_SECONDS], numbers only, nothing of what was said.
+     *
+     * `[echo]`: whether the speaker played anything, the measured delay, the
+     * filter's leak (1 untrained, near 0 converged) and how many dB the echo stages
+     * took off the microphone (the filter and the residual suppressor; the noise
+     * gain is not counted here). With the speaker playing and nobody talking at
+     * this end, a reduction near 0 dB means the echo is not being taken out.
+     *
+     * `[noise]`: the steady noise at the microphone in dBFS, and how many dB of it
+     * the noise gain took off. A reduction near 0 dB with a floor above about
+     * -60 dBFS means the noise is being sent.
      */
     private fun reportWindow() {
         val far = farCount > reportFarCount
-        val reduction = if (reportOutEnergy > 0 && reportMicEnergy > 0) 10 * log10(reportMicEnergy / reportOutEnergy) else null
+        val (micEnergy, afterEcho) = res.takeEnergy()
+        val reduction = if (afterEcho > 0 && micEnergy > 0) 10 * log10(micEnergy / afterEcho) else null
         report(
             "[echo] speaker=${if (far) "playing" else "silent"} delay=${measuredDelayMs?.let { "${it}ms" } ?: "unmeasured"} " +
                 "leak=${"%.2f".format(mdf.leak)} reduction=${reduction?.let { "%.1fdB".format(it) } ?: "n/a"}",
         )
-        reportMicEnergy = 0.0
-        reportOutEnergy = 0.0
+        if (noise != null) {
+            val measured = noise.report()
+            report(
+                "[noise] floor=${measured?.let { "%.1fdBFS".format(it.first) } ?: "n/a"} " +
+                    "reduction=${measured?.let { "%.1fdB".format(it.second) } ?: "n/a"}",
+            )
+        }
         reportFarCount = farCount
     }
 
