@@ -6176,7 +6176,9 @@
     "import_refused": "此节点未接受那些创世声明。",
     "malformed_body": "请求必须列出创世声明，且每条均需为 base64 编码。",
     "not_a_seat": "此节点不是当前创世中被计入的席位。",
-    "withdraw_failed": "此节点无法撤回其对该信任根的接受。"
+    "withdraw_failed": "此节点无法撤回其对该信任根的接受。",
+    "head_unknown": "本设备的历史记录中没有具有该指纹的信任包。",
+    "later_bundle_unconfirmed": "本设备已持有一个信任包。若要采用更新的信任包，请先确认。"
   },
   "users_active": "活跃",
   "users_api_role": "API角色",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "在进行此操作期间，房间的密钥已更改。请重试。",
     "not_the_author": "只有消息的撰写者才能替换、撤回或撤销该消息。",
     "contact_is_a_node": "该联系人是一台设备，不是真人，因此没有可以聊天的对象。请向对方索取其联系人代码：联系人 → 分享我的代码。",
+    "device_list_unreadable": "本设备目前无法读取您的设备列表。请稍后重试。",
     "state": {
       "ready": "端到端加密。",
       "awaiting_peer": "正在等待对方加入此聊天。对方设备下次同步时将会看到您的邀请，届时您的消息才会发送。",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "本节点仅以多数规则创建每一个房间。",
     "seating": "您仍在被加入此聊天室，请稍后重试。",
     "left": "您已退出此聊天室。",
-    "removed": "您已被移出此聊天室。"
+    "removed": "您已被移出此聊天室。",
+    "public_rooms_off": "公开聊天室目前不可用。您可以改用私密聊天室。",
+    "self_room_private": "您的笔记和文件始终归您所有：任何人都无法被邀请进入其中。",
+    "name_reserved": "该名称已保留用于您自己的笔记。请选择其他名称。",
+    "member_keys_unreadable": "本设备目前无法读取此聊天室中其他成员的密钥，因此未做任何更改。请稍后重试。",
+    "founder_needs_first_key": "公开聊天室需从您的第一台设备创建。请在该设备上创建，或请他人创建后邀请您加入。"
   },
   "partnership_queue": {
     "title": "与此智能体建立合作关系",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "无法读取对方的身份信息。",
     "no_mesh": "此设备上的网格未运行，因此无法发送任何内容。",
     "proposal_expired": "该邀请已过期。",
-    "join_by_vouch_only": "您无法自行加入此聊天室。必须先有成员为您担保。"
+    "join_by_vouch_only": "您无法自行加入此聊天室。必须先有成员为您担保。",
+    "answered_on_another_device": "您的另一台设备正在回应此邀请。"
   },
   "custody": {
     "inline_no_receipt": "此文件足够小，可以整块存储，而以整块方式存储的文件目前还没有收据。您的其他设备可能持有它，但此设备无法得知这一点。",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "大型文件分块保存，因此不存在统一的保管者列表。",
     "custody_read_failed": "此设备无法读取谁持有此文件的副本。",
     "not_yours": "只有分享文件的人才能撤回该文件。",
-    "revision_awaits_persist": "重命名、移动或替换文件的功能尚不可用。"
+    "revision_awaits_persist": "重命名、移动或替换文件的功能尚不可用。",
+    "disk_full": "本设备存储空间即将耗尽，因此无法保留此文件。请释放一些空间后重试。"
   },
   "call_room_has_no_key": "公共房间中的通话需等待审核。",
   "files_chunked_not_served": "尚不支持发送超过 1 MB 的文件。",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "只有所有者本人才能停止或恢复其 AI 助手；委派会话无法执行此操作。",
-      "sign_failed": "您的密钥未签署，因此未发送任何内容。"
+      "sign_failed": "您的密钥未签署，因此未发送任何内容。",
+      "reason_required": "请说明您停止 AI 助手的原因。",
+      "bad_expires_at": "请选择晚于当前时间的结束时间。"
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "姓名最多为 64 个字符的纯文本。",
     "not_a_person": "这不是个人的 ID。",
     "store_unavailable": "该名称目前无法保存。请重试。"
+  },
+  "ceremony": {
+    "mesh_not_running": "本设备尚未连接到网络。请稍后重试。"
   }
 }

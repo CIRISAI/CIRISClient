@@ -6176,7 +6176,9 @@
     "import_refused": "Questo nodo non ha accettato quelle dichiarazioni di genesi.",
     "malformed_body": "La richiesta deve elencare le dichiarazioni di genesi, ciascuna in base64.",
     "not_a_seat": "Questo nodo non è un seggio conteggiato nella genesi attuale.",
-    "withdraw_failed": "Questo nodo non è riuscito a ritirare la propria accettazione di quella radice di fiducia."
+    "withdraw_failed": "Questo nodo non è riuscito a ritirare la propria accettazione di quella radice di fiducia.",
+    "head_unknown": "Questo dispositivo non ha alcun bundle di fiducia con quell'impronta nella sua cronologia.",
+    "later_bundle_unconfirmed": "Questo dispositivo possiede già un bundle di fiducia. Per adottarne uno più recente, confermalo."
   },
   "users_active": "Attivi",
   "users_api_role": "Ruolo API",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "La chiave della stanza è cambiata mentre questo veniva creato. Riprova.",
     "not_the_author": "Solo la persona che ha scritto un messaggio può sostituirlo, ritirarlo o ritrattarlo.",
     "contact_is_a_node": "Quel contatto è un dispositivo, non una persona, quindi non c'è nessuno con cui chattare. Chiedi alla persona il suo codice di contatto: Persone → Condividi il mio codice.",
+    "device_list_unreadable": "Questo dispositivo non riesce a leggere il tuo elenco dispositivi in questo momento. Riprova tra poco.",
     "state": {
       "ready": "Crittografia end-to-end.",
       "awaiting_peer": "In attesa che si unisca a questa chat. Vedrà il tuo invito quando il suo dispositivo si sincronizzerà la prossima volta, e i tuoi messaggi verranno inviati non appena lo farà.",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "Questo nodo fonda ogni stanza solo secondo una regola di maggioranza.",
     "seating": "Sei ancora in fase di aggiunta a questa stanza. Riprova tra un momento.",
     "left": "Hai lasciato questa stanza.",
-    "removed": "Sei stato rimosso da questa stanza."
+    "removed": "Sei stato rimosso da questa stanza.",
+    "public_rooms_off": "Le stanze pubbliche non sono ancora disponibili. Puoi usare una stanza privata.",
+    "self_room_private": "Le tue note e i tuoi file restano tuoi: nessuno può essere invitato a parteciparvi.",
+    "name_reserved": "Quel nome è riservato alle tue note. Scegli un altro nome.",
+    "member_keys_unreadable": "Questo dispositivo non riesce a leggere le chiavi degli altri membri di questa stanza in questo momento, quindi nulla è stato modificato. Riprova tra poco.",
+    "founder_needs_first_key": "Una stanza pubblica si avvia dal tuo primo dispositivo. Avviala lì, oppure chiedi a qualcuno di avviarla e di invitarti."
   },
   "partnership_queue": {
     "title": "Partnership con questo assistente IA",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "Non è stato possibile leggere l'identità di quella persona.",
     "no_mesh": "La mesh non è in esecuzione su questo dispositivo, quindi non è possibile inviare nulla.",
     "proposal_expired": "Quell'invito è scaduto.",
-    "join_by_vouch_only": "Non puoi entrare in questa stanza da solo. Un membro deve prima garantire per te."
+    "join_by_vouch_only": "Non puoi entrare in questa stanza da solo. Un membro deve prima garantire per te.",
+    "answered_on_another_device": "Un altro dei tuoi dispositivi sta rispondendo a questo invito."
   },
   "custody": {
     "inline_no_receipt": "Questo file è abbastanza piccolo da essere memorizzato in un unico pezzo, e un file memorizzato in un unico pezzo non ha ancora una ricevuta di consegna. I tuoi altri dispositivi potrebbero già possederlo, ma questo dispositivo non può saperlo.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "Un file di grandi dimensioni viene conservato in parti, quindi non esiste un unico elenco di chi lo conserva.",
     "custody_read_failed": "Questo dispositivo non è riuscito a leggere chi detiene copie di questo file.",
     "not_yours": "Solo la persona che ha condiviso un file può ritirarlo.",
-    "revision_awaits_persist": "Rinominare, spostare o sostituire un file non è ancora disponibile."
+    "revision_awaits_persist": "Rinominare, spostare o sostituire un file non è ancora disponibile.",
+    "disk_full": "Questo dispositivo ha quasi esaurito lo spazio di archiviazione, quindi non può conservare questo file. Libera un po' di spazio e riprova."
   },
   "call_room_has_no_key": "Le chiamate nelle stanze pubbliche attendono la moderazione.",
   "files_chunked_not_served": "I file superiori a 1 MB non possono ancora essere inviati.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Solo il proprietario può interrompere o riprendere il proprio assistente IA; una sessione delegata non può.",
-      "sign_failed": "La tua chiave non ha firmato, quindi non è stato inviato nulla."
+      "sign_failed": "La tua chiave non ha firmato, quindi non è stato inviato nulla.",
+      "reason_required": "Indica perché stai interrompendo il tuo assistente IA.",
+      "bad_expires_at": "Scegli un orario di fine successivo a ora."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "Un nome è composto da massimo 64 caratteri di testo semplice.",
     "not_a_person": "Quello non è l'ID di una persona.",
     "store_unavailable": "Non è stato possibile salvare questo nome adesso. Riprova."
+  },
+  "ceremony": {
+    "mesh_not_running": "Questo dispositivo non è ancora connesso alla rete. Riprova tra poco."
   }
 }

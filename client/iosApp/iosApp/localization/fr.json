@@ -6176,7 +6176,9 @@
     "import_refused": "Ce nœud n'a pas accepté ces déclarations de genèse.",
     "malformed_body": "La demande doit lister les déclarations de genèse, chacune en base64.",
     "not_a_seat": "Ce nœud n'est pas un siège comptabilisé dans la genèse actuelle.",
-    "withdraw_failed": "Ce nœud n'a pas pu retirer son acceptation de cette racine de confiance."
+    "withdraw_failed": "Ce nœud n'a pas pu retirer son acceptation de cette racine de confiance.",
+    "head_unknown": "Cet appareil n'a aucun paquet de confiance avec cette empreinte dans son historique.",
+    "later_bundle_unconfirmed": "Cet appareil possède déjà un paquet de confiance. Pour en adopter un plus récent, confirmez-le."
   },
   "users_active": "Actif",
   "users_api_role": "Rôle API",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "La clé du salon a changé pendant que cette opération était en cours. Réessayez.",
     "not_the_author": "Seule la personne qui a écrit un message peut le remplacer, le retirer ou le rétracter.",
     "contact_is_a_node": "Ce contact est un appareil, pas une personne, il n'y a donc personne avec qui discuter. Demandez à la personne son code de contact : Personnes → Partager mon code.",
+    "device_list_unreadable": "Cet appareil ne peut pas lire votre liste d'appareils pour le moment. Réessayez dans un instant.",
     "state": {
       "ready": "Chiffré de bout en bout.",
       "awaiting_peer": "En attente qu'ils rejoignent cette discussion. Ils verront votre invitation lors de la prochaine synchronisation de leur appareil, et vos messages seront envoyés une fois qu'ils l'auront fait.",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "Cet appareil ne fonde les pièces que selon une règle de majorité.",
     "seating": "Vous êtes toujours en cours d'ajout à cette pièce. Réessayez dans un instant.",
     "left": "Vous avez quitté ce salon.",
-    "removed": "Vous avez été retiré de ce salon."
+    "removed": "Vous avez été retiré de ce salon.",
+    "public_rooms_off": "Les salons publics ne sont pas encore disponibles. Vous pouvez utiliser un salon privé à la place.",
+    "self_room_private": "Vos notes et fichiers restent les vôtres : personne ne peut y être invité.",
+    "name_reserved": "Ce nom est réservé à vos propres notes. Choisissez un autre nom.",
+    "member_keys_unreadable": "Cet appareil ne peut pas lire les clés des autres membres de ce salon pour le moment, rien n'a donc été modifié. Réessayez dans un instant.",
+    "founder_needs_first_key": "Un salon public est créé à partir de votre premier appareil. Créez-le depuis cet appareil, ou demandez à quelqu'un de le créer et de vous inviter."
   },
   "partnership_queue": {
     "title": "Partenariat avec cet assistant IA",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "L'identité de cette personne n'a pas pu être lue.",
     "no_mesh": "Le maillage n'est pas en cours d'exécution sur cet appareil, rien ne peut donc être envoyé.",
     "proposal_expired": "Cette invitation a expiré.",
-    "join_by_vouch_only": "Vous ne pouvez pas rejoindre ce salon par vous-même. Un membre doit d'abord se porter garant de vous."
+    "join_by_vouch_only": "Vous ne pouvez pas rejoindre ce salon par vous-même. Un membre doit d'abord se porter garant de vous.",
+    "answered_on_another_device": "Un autre de vos appareils répond à cette invitation."
   },
   "custody": {
     "inline_no_receipt": "Ce fichier est assez petit pour être stocké en un seul morceau, et un fichier stocké en un seul morceau n'a pas encore d'accusé de réception. Vos autres appareils peuvent le détenir, mais cet appareil ne peut pas en être informé.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "Un fichier volumineux est conservé en plusieurs parties, il n'existe donc pas de liste unique de qui le conserve.",
     "custody_read_failed": "Cet appareil n'a pas pu lire qui conserve des copies de ce fichier.",
     "not_yours": "Seule la personne qui a partagé un fichier peut le retirer.",
-    "revision_awaits_persist": "Renommer, déplacer ou remplacer un fichier n'est pas encore disponible."
+    "revision_awaits_persist": "Renommer, déplacer ou remplacer un fichier n'est pas encore disponible.",
+    "disk_full": "Cet appareil manque presque d'espace de stockage, il ne peut donc pas conserver ce fichier. Libérez de l'espace et réessayez."
   },
   "call_room_has_no_key": "Les appels dans les salons publics attendent la modération.",
   "files_chunked_not_served": "Les fichiers de plus de 1 Mo ne peuvent pas encore être envoyés.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Seul le propriétaire peut arrêter ou reprendre son assistant IA ; une session déléguée ne le peut pas.",
-      "sign_failed": "Votre clé n'a pas signé, rien n'a donc été envoyé."
+      "sign_failed": "Votre clé n'a pas signé, rien n'a donc été envoyé.",
+      "reason_required": "Indiquez pourquoi vous arrêtez votre assistant IA.",
+      "bad_expires_at": "Choisissez une heure de fin postérieure à maintenant."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "Un nom comporte jusqu'à 64 caractères de texte brut.",
     "not_a_person": "Ce n'est pas l'identifiant d'une personne.",
     "store_unavailable": "Ce nom n'a pas pu être enregistré pour le moment. Réessayez."
+  },
+  "ceremony": {
+    "mesh_not_running": "Cet appareil n'est pas encore connecté au réseau. Réessayez dans un instant."
   }
 }

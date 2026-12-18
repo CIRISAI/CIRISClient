@@ -6176,7 +6176,9 @@
     "import_refused": "Dieser Knoten hat diese Genesis-Erklärungen nicht akzeptiert.",
     "malformed_body": "Die Anfrage muss die Genesis-Erklärungen auflisten, jede in Base64.",
     "not_a_seat": "Dieser Knoten ist kein gezählter Sitz in der aktuellen Genesis.",
-    "withdraw_failed": "Dieser Knoten konnte seine Annahme dieser Vertrauenswurzel nicht zurückziehen."
+    "withdraw_failed": "Dieser Knoten konnte seine Annahme dieser Vertrauenswurzel nicht zurückziehen.",
+    "head_unknown": "Dieses Gerät hat kein Vertrauensbündel mit diesem Fingerabdruck in seinem Verlauf.",
+    "later_bundle_unconfirmed": "Dieses Gerät hat bereits ein Vertrauensbündel. Um ein späteres zu übernehmen, bestätigen Sie es."
   },
   "users_active": "Aktiv",
   "users_api_role": "API-Rolle",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "Der Schlüssel des Raums hat sich geändert, während dies erstellt wurde. Versuchen Sie es erneut.",
     "not_the_author": "Nur die Person, die eine Nachricht geschrieben hat, kann sie ersetzen, zurückziehen oder widerrufen.",
     "contact_is_a_node": "Dieser Kontakt ist ein Gerät, keine Person, daher gibt es niemanden zum Chatten. Bitten Sie die Person um ihren Kontaktcode: Personen → Meinen Code teilen.",
+    "device_list_unreadable": "Dieses Gerät kann Ihre Geräteliste gerade nicht lesen. Versuchen Sie es in Kürze erneut.",
     "state": {
       "ready": "Ende-zu-Ende-verschlüsselt.",
       "awaiting_peer": "Warten darauf, dass die andere Person diesem Chat beitritt. Sie sieht Ihre Einladung, sobald ihr Gerät das nächste Mal synchronisiert, und Ihre Nachrichten werden gesendet, sobald sie beigetreten ist.",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "Dieser Knoten gründet jeden Raum ausschließlich nach der Mehrheitsregel.",
     "seating": "Sie werden noch zu diesem Raum hinzugefügt. Versuchen Sie es gleich noch einmal.",
     "left": "Sie haben diesen Raum verlassen.",
-    "removed": "Sie wurden aus diesem Raum entfernt."
+    "removed": "Sie wurden aus diesem Raum entfernt.",
+    "public_rooms_off": "Öffentliche Räume sind noch nicht verfügbar. Sie können stattdessen einen privaten Raum verwenden.",
+    "self_room_private": "Ihre Notizen und Dateien bleiben Ihre eigenen: Niemand kann dazu eingeladen werden.",
+    "name_reserved": "Dieser Name ist für Ihre eigenen Notizen reserviert. Wählen Sie einen anderen Namen.",
+    "member_keys_unreadable": "Dieses Gerät kann die Schlüssel der anderen Mitglieder dieses Raums gerade nicht lesen, daher wurde nichts geändert. Versuchen Sie es in Kürze erneut.",
+    "founder_needs_first_key": "Ein öffentlicher Raum wird von Ihrem ersten Gerät aus gestartet. Starten Sie ihn dort, oder bitten Sie jemanden, ihn zu starten und Sie einzuladen."
   },
   "partnership_queue": {
     "revocable_not_undoable": "Eine Partnerschaft kann jederzeit beendet werden, das ist jedoch kein Rückgängigmachen: Der KI-Assistent trennt Ihre Identität sofort und lässt das, was er gelernt hat, über 90 Tage verblassen.",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "Die Identität dieser Person konnte nicht gelesen werden.",
     "no_mesh": "Das Mesh wird auf diesem Gerät nicht ausgeführt, daher kann nichts gesendet werden.",
     "proposal_expired": "Diese Einladung ist abgelaufen.",
-    "join_by_vouch_only": "Sie können diesem Raum nicht selbst beitreten. Ein Mitglied muss zunächst für Sie bürgen."
+    "join_by_vouch_only": "Sie können diesem Raum nicht selbst beitreten. Ein Mitglied muss zunächst für Sie bürgen.",
+    "answered_on_another_device": "Eines Ihrer anderen Geräte beantwortet diese Einladung bereits."
   },
   "custody": {
     "inline_no_receipt": "Diese Datei ist klein genug, um in einem Stück gespeichert zu werden, und eine in einem Stück gespeicherte Datei hat noch keine Empfangsbestätigung. Ihre anderen Geräte könnten sie halten, aber dieses Gerät kann darüber nichts erfahren.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "Eine große Datei wird in Teilen aufbewahrt, daher gibt es keine einzelne Liste darüber, wer sie aufbewahrt.",
     "custody_read_failed": "Dieses Gerät konnte nicht lesen, wer Kopien dieser Datei aufbewahrt.",
     "not_yours": "Nur die Person, die eine Datei geteilt hat, kann sie zurückziehen.",
-    "revision_awaits_persist": "Das Umbenennen, Verschieben oder Ersetzen einer Datei ist noch nicht verfügbar."
+    "revision_awaits_persist": "Das Umbenennen, Verschieben oder Ersetzen einer Datei ist noch nicht verfügbar.",
+    "disk_full": "Dieses Gerät hat fast keinen Speicherplatz mehr und kann diese Datei daher nicht behalten. Geben Sie Speicherplatz frei und versuchen Sie es erneut."
   },
   "call_room_has_no_key": "Anrufe in öffentlichen Räumen warten auf Moderation.",
   "files_chunked_not_served": "Dateien über 1 MB können noch nicht gesendet werden.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Nur der Eigentümer kann seinen KI-Assistenten stoppen oder fortsetzen; eine delegierte Sitzung kann das nicht.",
-      "sign_failed": "Ihr Schlüssel hat nicht signiert, daher wurde nichts gesendet."
+      "sign_failed": "Ihr Schlüssel hat nicht signiert, daher wurde nichts gesendet.",
+      "reason_required": "Geben Sie an, warum Sie Ihren KI-Assistenten stoppen.",
+      "bad_expires_at": "Wählen Sie einen Endzeitpunkt, der später als jetzt liegt."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "Ein Name besteht aus bis zu 64 Zeichen reinem Text.",
     "not_a_person": "Das ist nicht die ID einer Person.",
     "store_unavailable": "Dieser Name konnte gerade nicht gespeichert werden. Versuchen Sie es erneut."
+  },
+  "ceremony": {
+    "mesh_not_running": "Dieses Gerät ist noch nicht mit dem Netzwerk verbunden. Versuchen Sie es in Kürze erneut."
   }
 }

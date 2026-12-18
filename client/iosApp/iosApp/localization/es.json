@@ -6176,7 +6176,9 @@
     "import_refused": "Este nodo no aceptó esas declaraciones de génesis.",
     "malformed_body": "La solicitud debe listar las declaraciones de génesis, cada una en base64.",
     "not_a_seat": "Este nodo no es un asiento contado en la génesis actual.",
-    "withdraw_failed": "Este nodo no pudo retirar su aceptación de esa raíz de confianza."
+    "withdraw_failed": "Este nodo no pudo retirar su aceptación de esa raíz de confianza.",
+    "head_unknown": "Este dispositivo no tiene ningún paquete de confianza con esa huella digital en su historial.",
+    "later_bundle_unconfirmed": "Este dispositivo ya tiene un paquete de confianza. Para adoptar uno más reciente, confírmalo."
   },
   "users_active": "Activo",
   "users_api_role": "Rol de API",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "La clave de la sala cambió mientras se hacía esto. Inténtalo de nuevo.",
     "not_the_author": "Solo la persona que escribió un mensaje puede reemplazarlo, retirarlo o retractarse de él.",
     "contact_is_a_node": "Ese contacto es un dispositivo, no una persona, así que no hay nadie con quien chatear. Pídele a la persona su código de contacto: Personas → Compartir mi código.",
+    "device_list_unreadable": "Este dispositivo no puede leer tu lista de dispositivos en este momento. Inténtalo de nuevo en un momento.",
     "state": {
       "ready": "Cifrado de extremo a extremo.",
       "awaiting_peer": "Esperando a que se unan a este chat. Verán tu invitación la próxima vez que su dispositivo se sincronice, y tus mensajes se enviarán en cuanto lo hagan.",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "Este nodo funda cada sala únicamente bajo una regla de mayoría.",
     "seating": "Todavía te están agregando a esta sala. Inténtalo de nuevo en un momento.",
     "left": "Saliste de esta sala.",
-    "removed": "Fuiste eliminado de esta sala."
+    "removed": "Fuiste eliminado de esta sala.",
+    "public_rooms_off": "Las salas públicas aún no están disponibles. Puedes usar una sala privada en su lugar.",
+    "self_room_private": "Tus notas y archivos siguen siendo tuyos: nadie puede ser invitado a ellos.",
+    "name_reserved": "Ese nombre está reservado para tus propias notas. Elige otro nombre.",
+    "member_keys_unreadable": "Este dispositivo no puede leer las claves de los demás miembros de esta sala en este momento, así que no se cambió nada. Inténtalo de nuevo en un momento.",
+    "founder_needs_first_key": "Una sala pública se inicia desde tu primer dispositivo. Inícala ahí, o pide a alguien que la inicie y te invite."
   },
   "partnership_queue": {
     "title": "Asociarse con este asistente de IA",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "No se pudo leer la identidad de esa persona.",
     "no_mesh": "La malla no se está ejecutando en este dispositivo, así que no se puede enviar nada.",
     "proposal_expired": "Esa invitación ya caducó.",
-    "join_by_vouch_only": "No puedes unirte a esta sala por tu cuenta. Un miembro tiene que responder por ti primero."
+    "join_by_vouch_only": "No puedes unirte a esta sala por tu cuenta. Un miembro tiene que responder por ti primero.",
+    "answered_on_another_device": "Otro de tus dispositivos está respondiendo a esta invitación."
   },
   "custody": {
     "inline_no_receipt": "Este archivo es lo bastante pequeño para almacenarse en una sola pieza, y un archivo almacenado en una sola pieza todavía no tiene recibo de entrega. Tus otros dispositivos pueden tenerlo, pero este dispositivo no puede saberlo.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "Un archivo grande se guarda en partes, así que no hay una sola lista de quién lo guarda.",
     "custody_read_failed": "Este dispositivo no pudo leer quién guarda copias de este archivo.",
     "not_yours": "Solo la persona que compartió un archivo puede retirarlo.",
-    "revision_awaits_persist": "Renombrar, mover o reemplazar un archivo no está disponible todavía."
+    "revision_awaits_persist": "Renombrar, mover o reemplazar un archivo no está disponible todavía.",
+    "disk_full": "Este dispositivo casi se quedó sin espacio de almacenamiento, así que no puede conservar este archivo. Libera espacio e inténtalo de nuevo."
   },
   "call_room_has_no_key": "Las llamadas en salas públicas esperan moderación.",
   "files_chunked_not_served": "Los archivos de más de 1 MB todavía no se pueden enviar.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Solo el propietario puede detener o reanudar a su asistente de IA; una sesión delegada no puede.",
-      "sign_failed": "Tu clave no firmó, así que no se envió nada."
+      "sign_failed": "Tu clave no firmó, así que no se envió nada.",
+      "reason_required": "Indica por qué estás deteniendo tu asistente de IA.",
+      "bad_expires_at": "Elige una hora de finalización posterior a la actual."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "Un nombre tiene hasta 64 caracteres de texto sin formato.",
     "not_a_person": "Esa no es la ID de una persona.",
     "store_unavailable": "Ese nombre no se pudo guardar en este momento. Inténtalo de nuevo."
+  },
+  "ceremony": {
+    "mesh_not_running": "Este dispositivo aún no está conectado a la red. Inténtalo de nuevo en un momento."
   }
 }

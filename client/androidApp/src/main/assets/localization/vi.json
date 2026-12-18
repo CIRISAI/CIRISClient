@@ -6176,7 +6176,9 @@
     "import_refused": "Nút này không chấp nhận các tuyên bố khởi nguyên đó.",
     "malformed_body": "Yêu cầu phải liệt kê các tuyên bố khởi nguyên, mỗi tuyên bố ở dạng base64.",
     "not_a_seat": "Nút này không phải là một ghế được tính trong khởi nguyên hiện tại.",
-    "withdraw_failed": "Nút này không thể rút lại sự chấp nhận của nó đối với gốc tin cậy đó."
+    "withdraw_failed": "Nút này không thể rút lại sự chấp nhận của nó đối với gốc tin cậy đó.",
+    "head_unknown": "Thiết bị này không có gói tin cậy nào với dấu vân tay đó trong lịch sử của nó.",
+    "later_bundle_unconfirmed": "Thiết bị này đã có một gói tin cậy. Để lấy một gói mới hơn, hãy xác nhận nó."
   },
   "users_active": "Hoạt Động",
   "users_api_role": "Role API",
@@ -6248,6 +6250,7 @@
     "epoch_closed": "Khóa của phòng đã thay đổi trong khi việc này đang được thực hiện. Hãy thử lại.",
     "not_the_author": "Chỉ người đã viết tin nhắn mới có thể thay thế, rút lại hoặc rút lời tin nhắn đó.",
     "contact_is_a_node": "Liên hệ đó là một thiết bị, không phải một người, nên không có ai để trò chuyện. Hãy xin người đó mã liên hệ của họ: Mọi người → Chia sẻ mã của tôi.",
+    "device_list_unreadable": "Thiết bị này hiện không thể đọc danh sách thiết bị của bạn. Hãy thử lại trong giây lát.",
     "state": {
       "ready": "Được mã hóa đầu cuối.",
       "awaiting_peer": "Đang chờ họ tham gia cuộc trò chuyện này. Họ sẽ thấy lời mời của bạn khi thiết bị của họ đồng bộ lần tiếp theo, và tin nhắn của bạn sẽ được gửi ngay khi điều đó xảy ra.",
@@ -6593,7 +6596,12 @@
     "consensus_protocol_unsupported": "Nút này chỉ thiết lập mọi phòng theo quy tắc đa số.",
     "seating": "Bạn vẫn đang được thêm vào phòng này. Hãy thử lại trong giây lát.",
     "left": "Bạn đã rời khỏi phòng này.",
-    "removed": "Bạn đã bị xóa khỏi phòng này."
+    "removed": "Bạn đã bị xóa khỏi phòng này.",
+    "public_rooms_off": "Phòng công khai chưa khả dụng. Bạn có thể dùng phòng riêng tư thay thế.",
+    "self_room_private": "Ghi chú và tệp của bạn luôn thuộc về bạn: không ai có thể được mời vào đó.",
+    "name_reserved": "Tên đó được dành riêng cho ghi chú của riêng bạn. Hãy chọn tên khác.",
+    "member_keys_unreadable": "Thiết bị này hiện không thể đọc khóa của các thành viên khác trong phòng này, nên không có gì bị thay đổi. Hãy thử lại trong giây lát.",
+    "founder_needs_first_key": "Một phòng công khai được bắt đầu từ thiết bị đầu tiên của bạn. Hãy bắt đầu nó ở đó, hoặc nhờ ai đó bắt đầu và mời bạn."
   },
   "partnership_queue": {
     "title": "Hợp tác với tác nhân này",
@@ -6651,7 +6659,8 @@
     "invitee_malformed": "Không thể đọc được danh tính của người đó.",
     "no_mesh": "Mạng lưới mesh không đang chạy trên thiết bị này, nên không có gì có thể được gửi.",
     "proposal_expired": "Lời mời đó đã hết hạn.",
-    "join_by_vouch_only": "Bạn không thể tự mình tham gia phòng này. Một thành viên phải bảo lãnh cho bạn trước."
+    "join_by_vouch_only": "Bạn không thể tự mình tham gia phòng này. Một thành viên phải bảo lãnh cho bạn trước.",
+    "answered_on_another_device": "Một thiết bị khác của bạn đang trả lời lời mời này."
   },
   "custody": {
     "inline_no_receipt": "Tệp này nhỏ đủ để được lưu trữ thành một khối duy nhất, và một tệp được lưu thành một khối như vậy chưa có biên nhận giao. Các thiết bị khác của bạn có thể đang giữ nó, nhưng thiết bị này không thể được cho biết điều đó.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "Một tệp lớn được giữ theo từng phần, nên không có một danh sách duy nhất về ai đang giữ nó.",
     "custody_read_failed": "Thiết bị này không thể đọc được ai đang giữ các bản sao của tập tin này.",
     "not_yours": "Chỉ người đã chia sẻ một tệp mới có thể rút lại nó.",
-    "revision_awaits_persist": "Việc đổi tên, di chuyển hoặc thay thế một tệp chưa khả dụng."
+    "revision_awaits_persist": "Việc đổi tên, di chuyển hoặc thay thế một tệp chưa khả dụng.",
+    "disk_full": "Thiết bị này sắp hết dung lượng lưu trữ, nên không thể giữ lại tệp này. Hãy giải phóng một ít dung lượng và thử lại."
   },
   "call_room_has_no_key": "Cuộc gọi trong phòng công khai chờ kiểm duyệt.",
   "files_chunked_not_served": "Các tập tin trên 1 MB chưa thể được gửi.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Chỉ chủ sở hữu mới có thể dừng hoặc tiếp tục trợ lý AI của họ; một phiên được ủy quyền thì không thể.",
-      "sign_failed": "Khóa của bạn đã không ký được, nên không có gì được gửi đi."
+      "sign_failed": "Khóa của bạn đã không ký được, nên không có gì được gửi đi.",
+      "reason_required": "Hãy cho biết lý do bạn dừng trợ lý AI của mình.",
+      "bad_expires_at": "Hãy chọn thời gian kết thúc muộn hơn hiện tại."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "Một tên tối đa 64 ký tự văn bản thuần.",
     "not_a_person": "Đó không phải là ID của một người.",
     "store_unavailable": "Tên đó hiện không thể được lưu. Hãy thử lại."
+  },
+  "ceremony": {
+    "mesh_not_running": "Thiết bị này chưa kết nối với mạng. Hãy thử lại trong giây lát."
   }
 }
