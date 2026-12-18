@@ -5,9 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
-import javax.swing.filechooser.FileNameExtensionFilter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -25,7 +23,7 @@ actual fun FilePickerDialog(
         if (!show) return@LaunchedEffect
 
         // NODE VENDOR DRIFT #18 (restored after the 2.9.28 re-vendor dropped it):
-        // the CHOOSER runs on the EDT (Swing's contract — see chooseFileOnEdt);
+        // the CHOOSER runs on the EDT (the toolkit's contract — see chooseFileOnEdt);
         // the file READ stays on IO, because a multi-MB attachment must not be
         // read on the event thread. Splitting them is the point: upstream's
         // version ran BOTH on Dispatchers.IO, which is how the sibling directory
@@ -48,9 +46,14 @@ actual fun FilePickerDialog(
  * Show the file chooser ON THE EDT and return the selected [File], or `null` on
  * cancel or failure.
  *
- * Swing may only be touched from the Event Dispatch Thread. A picker failure is a
+ * A dialog is opened from the Event Dispatch Thread. A picker failure is a
  * cancelled pick, never a crash — attaching a file is a convenience and must not
  * be able to take the app down.
+ *
+ * The dialog is the operating system's own ([SystemFileDialog]), not Swing's
+ * `JFileChooser`. Test automation never reaches it: `/inject-file` hands the
+ * chat its file through `TestAutomation` and arms Files' add before the picker
+ * is asked to show, on every platform.
  */
 private fun chooseFileOnEdt(mimeTypes: List<String>): File? {
     val picked = arrayOfNulls<File>(1)
@@ -76,31 +79,18 @@ private fun chooseFileOnEdt(mimeTypes: List<String>): File? {
 // Returns the chosen FILE: reading it is the caller's job, off the EDT (#18).
 private fun showNativeFileChooser(mimeTypes: List<String>): File? {
     // CIRISClient#217: "All Files" only when the caller asked for any file
-    // (Files › Add passes */*). Otherwise the filter is the whole gate, so a
-    // caller whose types have no known extension gets no chooser rather than
-    // an unfiltered one.
+    // (Files › Add passes */*). Otherwise the filter is all the dialog offers,
+    // so a caller whose types have no known extension gets no chooser rather
+    // than an unfiltered one. (Windows takes the filter as a pattern a person
+    // can type over; what a caller will not take, it refuses when the file
+    // arrives, as it always had to for a typed name.)
     val extensions = AttachmentTypes.extensionsFor(mimeTypes)
     val acceptAll = AttachmentTypes.pickerAcceptsAll(mimeTypes)
     if (!acceptAll && extensions.isEmpty()) {
         PlatformLogger.w("FilePicker", "no extension known for $mimeTypes — refusing to open an unfiltered chooser")
         return null
     }
-    val chooser = JFileChooser().apply {
-        dialogTitle = "Select file to attach"
-        isMultiSelectionEnabled = false
-
-        if (extensions.isNotEmpty()) {
-            fileFilter = FileNameExtensionFilter(
-                "Supported files (${extensions.joinToString(", ") { "*.$it" }})",
-                *extensions.toTypedArray()
-            )
-        }
-        isAcceptAllFileFilterUsed = acceptAll
-    }
-
-    val result = chooser.showOpenDialog(null)
-    if (result != JFileChooser.APPROVE_OPTION) return null
-    return chooser.selectedFile
+    return SystemFileDialog.chooseFile("Select file to attach", extensions, acceptAll)
 }
 
 /** A [PickedFile], a [PickTooLarge] (not read), or null when the file could not be read. */

@@ -372,10 +372,12 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
      *
      * The node is started as:
      *
+     *     ciris-server --home <appDataDir>/ciris --key-id <recorded>      (the home's `.env` has CIRIS_NODE_KEY_ID)
      *     ciris-server --home <appDataDir>/ciris                          (ciris-server 0.5.246 or later)
      *     ciris-server --home <appDataDir>/ciris --key-id ciris-client    (older, or version unknown)
      *
-     * which of the two is decided by [NodeLaunchArgs] from `ciris-server --version`.
+     * which of the three is decided by [NodeLaunchArgs]: the home's recorded key first, then
+     * `ciris-server --version`.
      *
      * The node listens on its base port (default :4242) and serves its read API
      * at base+1 (:4243), which is the URL this runtime reports/probes. If the
@@ -440,8 +442,15 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         }
 
         val probe = NodeLaunchArgs.probe(cirisServer)
-        val args = NodeLaunchArgs.forNode(home, probe)
-        println("[PythonRuntime.desktop] ciris-server --version: ${probe ?: "no answer"} -> ${args.drop(2).ifEmpty { listOf("(the home's own key)") }}")
+        val written = NodeLaunchArgs.recordedValue(home)
+        val recorded = written?.takeIf(NodeLaunchArgs::isKeyAlias)
+        if (written != null && recorded == null) println("[PythonRuntime.desktop] ${NodeLaunchArgs.notPassedNote(written)}")
+        val args = NodeLaunchArgs.forNode(home, probe, recorded)
+        println(
+            "[PythonRuntime.desktop] ciris-server --version: ${probe ?: "no answer"}, " +
+                "${NodeLaunchArgs.KEY_ID_VAR} in the home's .env: ${recorded ?: "not recorded"} -> " +
+                "${args.drop(2).ifEmpty { listOf("(the home's own key)") }}",
+        )
         _serverProcess = ProcessBuilder(listOf(cirisServer) + args)
             .redirectErrorStream(true)  // Merge stderr into stdout
             .also { pb ->
@@ -703,9 +712,27 @@ actual fun createPythonRuntime(): PythonRuntime = PythonRuntime()
  * set up file logging first, under `--home` or `/var/lib/ciris`; with no `--home`
  * that is at most a logs directory a desktop user usually cannot write, and
  * never the person's home. That is the other reason the probe passes no home.
+ *
+ * A KEY THE HOME RECORDED COMES BEFORE ALL OF THAT. When the owner chose to run
+ * without AI, the agent's setup writes the node's keystore alias into the home's
+ * `.env` as `CIRIS_NODE_KEY_ID` (CIRISAgent `ciris_engine/node_only.py`), and the
+ * agent's own launcher starts the node with `--key-id <that>`. This launcher did
+ * not read it. ciris-server 0.6.0 to 0.7.1 started with `--home` alone on such a
+ * home pairs the node's key with the AI assistant's second key half, comes up
+ * under a new node id that has no owner, and refuses every send with 403
+ * `auth.owner_gate.node_unowned` while the person is still signed in (reported
+ * by CIRISServer after a Linux and Windows call on app 0.6.14; measured there on
+ * 0.7.1, where `--key-id ciris-agent-bootstrap` on the same home works). So a
+ * recorded key is passed whatever the version says, including to a server that
+ * no longer needs it: 0.7.2 is to fix this without the flag, and the flag is
+ * then meant to change nothing (CIRISServer's statement; no 0.7.2 has been run
+ * against this). A home that records none is started exactly as before.
  */
 internal object NodeLaunchArgs {
     const val LEGACY_KEY_ID = "ciris-client"
+
+    /** The `.env` name the agent's setup records the node's keystore alias under. */
+    const val KEY_ID_VAR = "CIRIS_NODE_KEY_ID"
     private val HOME_PICKS_ITS_KEY = listOf(0, 5, 246)
     private val VERSION_LINE = Regex("""^ciris-server (\d+)\.(\d+)\.(\d+)\s*$""")
 
@@ -718,8 +745,66 @@ internal object NodeLaunchArgs {
         stdout.lineSequence().firstNotNullOfOrNull { VERSION_LINE.find(it.trim()) }
             ?.groupValues?.drop(1)?.map { it.toInt() }
 
-    /** [version] is what [probe] returned: null when the node did not say. */
-    fun forNode(home: String, version: List<Int>?): List<String> {
+    /**
+     * What [home]'s `.env` says after [KEY_ID_VAR], or null when it says nothing:
+     * no file, a file that cannot be read, no such line, or a last such line with
+     * nothing in it. Read as the agent's launcher reads it ([envValueAsAgentReads]),
+     * because the two must start the same home on the same key.
+     *
+     * TWO THINGS THE AGENT'S LAUNCHER ALSO LOOKS AT ARE NOT READ HERE, because this
+     * process cannot know them. It takes `CIRIS_NODE_KEY_ID` from ITS environment
+     * before the file, and reads `$CIRIS_CONFIG_DIR/.env` in place of the home's
+     * when ITS environment sets that. Those are another process's variables, and it
+     * is not running when this app starts the node by itself; this app's own
+     * environment has them only when a person exported them where both start.
+     * The agent's file says as much of the client (`_warn_client_will_disagree`:
+     * "it cannot see this process's environment"). A home that depends on either
+     * can still come up on another key here.
+     */
+    fun recordedValue(home: String): String? =
+        runCatching { java.io.File(home, ".env").takeIf { it.isFile }?.readText() }.getOrNull()
+            .let { envValueAsAgentReads(it, KEY_ID_VAR) }
+
+    /**
+     * Whether [value] can be a keystore alias: letters, digits, `-`, `_` and `.`,
+     * starting with a letter or a digit, at most [MAX_ALIAS] characters.
+     *
+     * NOBODY ELSE CHECKS IT. The agent writes its alias as it has it, which is
+     * `CIRIS_AGENT_ID` or `ciris-agent-bootstrap` (CIRISAgent
+     * `logic/utils/path_resolution.py` `get_federation_alias`, at 0e977bc4), and
+     * the server takes whatever follows `--key-id` as the name, including a token
+     * that starts with `-` (CIRISServer `src/lib.rs` `parse_serve_flags`, v0.7.1).
+     * The one alias rule the server writes down is for the name it records itself:
+     * lower-case letters, digits and `-`, at most 64 (`src/node_key.rs`
+     * `recorded_node_alias`, v0.7.1). This is that rule and its length, widened by
+     * upper case, `_` and `.` because an agent id is a person's choice and refusing
+     * a working alias brings back the fault this exists to stop. The alias is a
+     * file name's stem in the home's `identity` folder, so no separator, no space
+     * and no leading `.`; and it is an argument, so never a leading `-`.
+     */
+    fun isKeyAlias(value: String): Boolean =
+        value.length in 1..MAX_ALIAS &&
+            (value.first() in 'a'..'z' || value.first() in 'A'..'Z' || value.first() in '0'..'9') &&
+            value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' || it == '.' }
+
+    const val MAX_ALIAS = 64
+
+    /** The one line the log gets when `.env` holds something that is not an alias. It does not repeat the value. */
+    fun notPassedNote(written: String): String =
+        "$KEY_ID_VAR in the home's .env is not a key alias (${written.length} characters; letters, digits, '-', '_' and '.', " +
+            "starting with a letter or digit, at most $MAX_ALIAS). It is not passed: the node is started as if none were recorded."
+
+    /** The key alias [home] recorded, or null when it recorded none or what it recorded is not one. */
+    fun recordedKeyId(home: String): String? = recordedValue(home)?.takeIf(::isKeyAlias)
+
+    /**
+     * [version] is what [probe] returned: null when the node did not say.
+     * [recordedKeyId] is the key the home recorded, read from its `.env` unless given.
+     * It is passed only when it [isKeyAlias], whoever gave it.
+     */
+    fun forNode(home: String, version: List<Int>?, recordedKeyId: String? = recordedKeyId(home)): List<String> {
+        val key = recordedKeyId?.takeIf(::isKeyAlias)
+        if (key != null) return listOf("--home", home, "--key-id", key)
         val picksItsKey = version != null && compare(version, HOME_PICKS_ITS_KEY) >= 0
         return if (picksItsKey) listOf("--home", home) else listOf("--home", home, "--key-id", LEGACY_KEY_ID)
     }

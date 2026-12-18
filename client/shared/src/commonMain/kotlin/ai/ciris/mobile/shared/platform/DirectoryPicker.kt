@@ -65,7 +65,9 @@ enum class DirectoryPickerPurpose {
  * crash: choosing a folder is a convenience, and the holder can always type the
  * path instead.
  *
- * - Desktop: `JFileChooser` in DIRECTORIES_ONLY mode, on the EDT (the ceremony path).
+ * - Desktop: on the EDT (the ceremony path). macOS opens the system's own folder
+ *   panel; Windows and Linux open `JFileChooser` in DIRECTORIES_ONLY mode, because
+ *   the JDK's system dialog cannot choose a folder there.
  * - Android/iOS/wasm: no-op for now (the text field stays the source of truth) —
  *   TODO wire the SAF tree picker / iOS document picker for removable media.
  */
