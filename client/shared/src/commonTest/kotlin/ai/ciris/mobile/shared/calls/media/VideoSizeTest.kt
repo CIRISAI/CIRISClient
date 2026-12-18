@@ -318,7 +318,6 @@ class VideoSizeTest {
     private fun grey(w: Int, h: Int, rotation: Int = 0) =
         VideoFrame(w, h, ByteArray(w * h) { 100 }, ByteArray(w * h / 4) { 128.toByte() }, ByteArray(w * h / 4) { 128.toByte() }, clock.also { clock += 10_000 }, rotation)
 
-    /** csd-case: none (media lane; the card's cases are the screen's). */
     @Test fun theCallSendsEveryCameraSizeByTheRuleUprightWithAKeyframeAtEachChange() {
         val log = mutableListOf<String>(); val seen = mutableListOf<String>()
         val (cam, video) = sender(VideoKind.CAMERA, log, seen)
@@ -340,7 +339,7 @@ class VideoSizeTest {
         )
         assertEquals(log.map { it.substringBeforeLast(' ') }, seen, "the person's own picture is the one that is sent")
         val s = video.sendStats
-        assertEquals(listOf(8L, 8L, 4L, 4L, 0L), listOf(s.capturedFrames, s.encodedFrames, s.keyframes, s.sizeChanges, s.cuts))
+        assertEquals(listOf(8L, 8L, 4L, 3L, 0L), listOf(s.capturedFrames, s.encodedFrames, s.keyframes, s.sizeChanges, s.cuts))
         assertEquals("320x180 from 320x180", "${s.sentWidth}x${s.sentHeight} from ${s.capturedWidth}x${s.capturedHeight}")
     }
 

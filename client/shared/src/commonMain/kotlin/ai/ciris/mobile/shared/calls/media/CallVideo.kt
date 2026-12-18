@@ -361,7 +361,8 @@ class CallVideo(
                 // old and new in turns, or the old only, until the next keyframe (CIRISClient#399).
                 val resized = frame.width != sentWidth || frame.height != sentHeight
                 val cut = keyframeOnCut && cuts.isCut(frame)
-                if (resized && sentWidth != 0) {
+                val changed = resized && sentWidth != 0
+                if (changed) {
                     ai.ciris.mobile.shared.platform.PlatformLogger.i(
                         "CallVideo", "[video] ${source.kind.name.lowercase()} now sent at ${frame.width}x${frame.height} (was ${sentWidth}x$sentHeight)",
                     )
@@ -371,7 +372,7 @@ class CallVideo(
                 val force = keyframeDue || resized || cut || frame.timestampUs - lastKeyframeUs >= KEYFRAME_INTERVAL_US
                 keyframeDue = false
                 if (force) lastKeyframeUs = frame.timestampUs
-                sendStats.encoding(force, resized, cut)
+                sendStats.encoding(force, changed, cut)
                 // One frame that will not encode costs that frame, never the stream: thrown
                 // here it ended the source's loop, so no frame was sent again.
                 try {

@@ -16,10 +16,9 @@ import kotlin.test.assertTrue
  * [CallVideo]: what the receiver decoded is the rule's size, upright, every
  * picture in order with none repeated, from the first frame.
  *
- * The picture carries its own proof: four corners of four brightnesses (so a
- * picture that arrives turned or flipped is seen) and a band across the middle
- * with one bright slot of thirty, the frame's number (so a picture that froze,
- * or went back, is seen).
+ * The picture carries its own proof ([MarkedPicture]): corners that show a
+ * picture that arrives turned or flipped, and the frame's number, which shows
+ * one that froze or went back.
  *
  * This is the path short of the node, which carries encoded frames and does not
  * look inside them. Two desktops on two nodes are `testing/gate/call_matrix.py`'s.
@@ -27,22 +26,7 @@ import kotlin.test.assertTrue
 class VideoSizesThroughTheCallTest {
     private val stream = ByteArray(32) { 7 }
 
-    /** The upright picture number [i] at [w]x[h]. */
-    private fun marked(w: Int, h: Int, i: Int): VideoFrame {
-        val y = ByteArray(w * h)
-        for (r in 0 until h) for (c in 0 until w) y[r * w + c] = (96 + 48 * c / w).toByte()
-        fun block(c0: Int, r0: Int, cw: Int, rh: Int, v: Int) {
-            for (r in r0 until r0 + rh) for (c in c0 until c0 + cw) y[r * w + c] = v.toByte()
-        }
-        val bw = w / 6; val bh = h / 6
-        block(0, 0, bw, bh, TL); block(w - bw, 0, bw, bh, TR)
-        block(0, h - bh, bw, bh, BL); block(w - bw, h - bh, bw, bh, BR)
-        // The frame's number: a dark band across the middle with one bright slot of thirty.
-        block(0, h * 3 / 8, w, h / 4, DARK)
-        val n = i % COUNT_WRAP
-        block(n * w / COUNT_WRAP, h * 3 / 8, (n + 1) * w / COUNT_WRAP - n * w / COUNT_WRAP, h / 4, BRIGHT)
-        return VideoFrame(w, h, y, ByteArray(w * h / 4) { 128.toByte() }, ByteArray(w * h / 4) { 128.toByte() }, i * 66_666L)
-    }
+    private fun marked(w: Int, h: Int, i: Int) = MarkedPicture.frame(w, h, i)
 
     /** What a source whose pictures need turning [rotation] hands over: the upright picture turned back, and saying so. */
     private fun captured(w: Int, h: Int, rotation: Int, i: Int): VideoFrame {
@@ -52,27 +36,9 @@ class VideoSizesThroughTheCallTest {
         return VideoFrame(f.width, f.height, f.y, f.u, f.v, f.timestampUs, rotation)
     }
 
-    private fun mean(f: VideoFrame, c0: Int, r0: Int, cw: Int, rh: Int): Int {
-        var s = 0L
-        for (r in r0 until r0 + rh) for (c in c0 until c0 + cw) s += f.y[r * f.width + c].toInt() and 0xFF
-        return (s / (cw * rh)).toInt()
-    }
-
-    /** The four corners as decoded, inset so the block's edge is not in it. */
-    private fun corners(f: VideoFrame): List<Int> {
-        val bw = f.width / 12; val bh = f.height / 12
-        return listOf(
-            mean(f, bw / 2, bh / 2, bw, bh), mean(f, f.width - bw * 3 / 2, bh / 2, bw, bh),
-            mean(f, bw / 2, f.height - bh * 3 / 2, bw, bh), mean(f, f.width - bw * 3 / 2, f.height - bh * 3 / 2, bw, bh),
-        )
-    }
-
-    /** Which slot of the band is the bright one. */
-    private fun number(f: VideoFrame): Int = (0 until COUNT_WRAP).maxByOrNull { n ->
-        val c0 = n * f.width / COUNT_WRAP
-        val cw = ((n + 1) * f.width / COUNT_WRAP - c0).coerceAtLeast(1)
-        mean(f, c0, f.height * 7 / 16, cw, f.height / 8)
-    }!!
+    private fun mean(f: VideoFrame, c0: Int, r0: Int, cw: Int, rh: Int) = MarkedPicture.mean(f, c0, r0, cw, rh)
+    private fun corners(f: VideoFrame) = MarkedPicture.corners(f)
+    private fun number(f: VideoFrame) = MarkedPicture.number(f)
 
     private class Handed(override val kind: VideoKind) : VideoSource {
         var deliver: (VideoFrame) -> Unit = {}
@@ -196,7 +162,7 @@ class VideoSizesThroughTheCallTest {
             runs.last().second += number(f)
         }
         println("[sizes] mid-call: sent ${steps.size * per} frames in ${steps.size} sizes; decoded " + runs.joinToString { "${it.first} x${it.second.size}" } +
-            "; refused ${call.refused()}; size changes ${call.sender.sendStats.sizeChanges}")
+            "; refused ${call.refused()}; size changes counted ${call.sender.sendStats.sizeChanges}")
         assertEquals(want, runs.map { it.first }, "each size once, in the order sent: no picture of an old size after a new one")
         assertEquals(0L, call.refused(), "no chunk refused")
         val lost = mutableListOf<Int>()
@@ -214,7 +180,7 @@ class VideoSizesThroughTheCallTest {
             val k = corners(f)
             assertTrue(abs(k[0] - TL) < 25 && abs(k[1] - TR) < 25 && abs(k[2] - BL) < 25 && abs(k[3] - BR) < 25, "upright at ${f.width}x${f.height}: $k")
         }
-        assertEquals((steps.size - 1).toLong(), call.sender.sendStats.sizeChanges - 1, "the sender counted each change")
+        assertEquals((steps.size - 1).toLong(), call.sender.sendStats.sizeChanges, "the sender counted each change")
         call.close()
     }
 
@@ -329,7 +295,7 @@ class VideoSizesThroughTheCallTest {
     }
 
     private companion object {
-        const val TL = 235; const val TR = 20; const val BL = 70; const val BR = 180
-        const val DARK = 30; const val BRIGHT = 220; const val COUNT_WRAP = 30
+        const val TL = MarkedPicture.TL; const val TR = MarkedPicture.TR; const val BL = MarkedPicture.BL; const val BR = MarkedPicture.BR
+        const val COUNT_WRAP = MarkedPicture.COUNT_WRAP
     }
 }

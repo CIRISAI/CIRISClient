@@ -298,7 +298,7 @@ class VideoSendStats {
     @kotlin.concurrent.Volatile var capturedRotation = 0; private set
     @kotlin.concurrent.Volatile var sentWidth = 0; private set
     @kotlin.concurrent.Volatile var sentHeight = 0; private set
-    /** Frames given to the encoder, and how many of them were keyframes, for which reason. */
+    /** Frames given to the encoder, how many were keyframes, and how often the size changed or the picture cut. */
     @kotlin.concurrent.Volatile var encodedFrames = 0L; private set
     @kotlin.concurrent.Volatile var keyframes = 0L; private set
     @kotlin.concurrent.Volatile var sizeChanges = 0L; private set
