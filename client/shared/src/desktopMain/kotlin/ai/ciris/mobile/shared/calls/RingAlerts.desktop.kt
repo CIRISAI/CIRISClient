@@ -143,10 +143,17 @@ private object AwtRingTray : RingTray {
  * can stay after the ring ended, until the person clears it. Declared in CSD-134
  * `csd:code_gaps`, `ring-notice-stays-macos`; withdrawing it needs the system's own
  * notification interface, which this app does not reach yet.
+ *
+ * A ring is often the first notice of a run, before the standing icon is there. [say] sets the
+ * icon up and says the notice behind it on the event thread
+ * ([ScheduledTaskNotifications.sayOnTray]), so the first ring is not the one that is lost.
  */
-private object MacStandingNotifier : RingNotifier {
-    override fun show(room: String, title: String, text: String) =
+internal class MacStandingNotifier(
+    private val say: (title: String, text: String) -> Unit = { title, text ->
         ScheduledTaskNotifications.showImmediateNotification(title, text, null)
+    },
+) : RingNotifier {
+    override fun show(room: String, title: String, text: String) = say(title, text)
     override fun clear(room: String) = Unit
 }
 
@@ -156,7 +163,7 @@ internal actual fun platformRingNotifier(): RingNotifier = desktopRingNotifier(S
 
 /** Which notice this desktop gets, by the system's name; [tray] is the real one outside a test. */
 internal fun desktopRingNotifier(osName: String, tray: RingTray = AwtRingTray): RingNotifier =
-    if (osName.lowercase().contains("mac")) MacStandingNotifier else TrayRingNotifier(tray)
+    if (osName.lowercase().contains("mac")) MacStandingNotifier() else TrayRingNotifier(tray)
 
 /** In front means one of this app's windows is the active one. */
 internal actual fun platformAppInFront(): Boolean =
