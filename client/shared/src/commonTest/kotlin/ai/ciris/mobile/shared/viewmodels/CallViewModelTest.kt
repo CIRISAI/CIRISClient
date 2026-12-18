@@ -140,6 +140,8 @@ class CallViewModelTest {
             "video_allowed":false,"video_max_people":2}"""
         const val READY = """{"type":"ready","frame_budget_bytes":244,"fragmenting":true}"""
         const val OTHER_CALL = """{"call_id":"c2","stream_id":"s2","epoch":1,"frame_budget_bytes":244,"attendees":["bob"],"already_joined":true}"""
+        const val LEG_UP = """{"type":"leg_up","member":"alice","node":"node-a","path":"direct","opened_ms":40}"""
+        const val LEG_UP_OTHER = """{"type":"leg_up","member":"bob","node":"node-b","path":"forwarded","opened_ms":900}"""
         const val REPLACED = """{"type":"call_replaced","call_id":"c2","why":"both_called"}"""
         const val HUNG_UP = """{"type":"call_ended","ended":"hung_up","reason_id":"call.end.hung_up"}"""
         const val TOO_MANY = """{"type":"video_allowed","allowed":false,"people":3,"max_people":2,"reason_id":"call.video_two_people_only"}"""
@@ -325,6 +327,53 @@ class CallViewModelTest {
         r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
         assertEquals(listOf("key", "inter"), r.encoded, "the first frame in the other call is a keyframe")
         assertEquals(2, r.transport.sockets[1].sent.size, "sent on the other call's socket")
+    }
+
+    /**
+     * CSD-134 §2.6: a link came up, so someone has no picture to start from: the next frame is
+     * a keyframe. Several links in a second are two keyframes, never one each.
+     */
+    @Test fun aLinkComingUpMakesTheNextFrameAKeyframeAndABurstOfLinksIsRateLimited() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("key", "inter"), r.encoded)
+
+        r.encoded.clear()
+        r.say(LEG_UP); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("key", "inter"), r.encoded, "the frame after a leg_up is a keyframe, and only that one")
+
+        // Three more links inside the same second: one keyframe when the second is over, not three.
+        r.encoded.clear()
+        advanceTimeBy(100)
+        r.say(LEG_UP); r.say(LEG_UP_OTHER); r.say(LEG_UP); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("inter", "inter"), r.encoded, "inside the second after a keyframe none is forced")
+        advanceTimeBy(ai.ciris.mobile.shared.calls.KeyframeAsks.EVERY_MS); runCurrent()
+        r.devices.opened[0].deliver(); r.devices.opened[0].deliver()
+        assertEquals(listOf("inter", "inter", "key", "inter"), r.encoded, "one keyframe for the three of them")
+        advanceTimeBy(5_000); runCurrent()
+        r.devices.opened[0].deliver()
+        assertEquals("inter", r.encoded.last(), "and none after that")
+
+        // A link that went down asks for nothing.
+        r.encoded.clear()
+        r.say("""{"type":"leg_down","node":"node-a","cause":"link_closed","up_for_ms":10}"""); runCurrent()
+        r.devices.opened[0].deliver()
+        assertEquals(listOf("inter"), r.encoded)
+    }
+
+    /** No camera on: a link coming up is nothing to this device's video, and breaks nothing. */
+    @Test fun aLinkComingUpOnAVoiceCallOpensNoCamera() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = false); runCurrent()
+        r.say(READY); runCurrent()
+        r.say(LEG_UP); runCurrent()
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals(0, r.devices.asked)
+        assertIs<CallState.InCall>(r.vm.state.value)
     }
 
     /** The move found no call to follow the node to: the call is over, and the camera is let go. */

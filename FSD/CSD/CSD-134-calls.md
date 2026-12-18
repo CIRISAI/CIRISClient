@@ -1212,6 +1212,38 @@ would stop the share, and the person would start it again by hand.
 `start_a_new_call` is another event and is not this: it has no wording and is skipped as
 unknown (§2.4).
 
+### 2.6 A keyframe when a link comes up
+
+A person whose link to this device has just come up (they joined, or their link dropped and
+came back) can draw nothing of this device's video until a keyframe arrives: every frame
+between keyframes builds on the one before. Waiting for the next periodic keyframe is
+seconds of a blank or frozen tile after "Reconnecting…" has gone.
+
+So this device sends a keyframe on each of its OWN live video streams, the camera and a
+share, when the node says a link came up:
+
+| The node says | What this device does |
+|---|---|
+| `leg_up {node}` | The next frame of the camera, and of a share, is a keyframe |
+| `leg_path_changed {node}` for a node this device did not count as linked | The same: it can be all that arrives of an up (§2.4) |
+| `leg_path_changed` for a node that was linked all along, `leg_down`, any other leg frame | Nothing |
+| `keyframe_wanted {stream_id}` (edge 45.3; **with `why: leg_up`: 0.7.1 does not send it, pending (CIRISServer 0.7.2)**) | As before: the next frame of that stream is a keyframe. A node that says both gets one keyframe, since one asked for twice before the next frame is one |
+| the call moved to another call of the room (§2.5) | The same as a link coming up: the people there have no picture yet |
+
+**At most one a second, per stream.** A keyframe is many times the size of an ordinary
+frame, and links come up in bursts exactly when the network is at its worst. The first
+link's keyframe goes at once. Any number of links that come up in the second after it get
+ONE more keyframe between them when that second is over, because the first one left before
+their links were up; then nothing until another link comes up. So three `leg_up` in a
+second cost two keyframes, not three, and a link that flaps for seconds costs one a second. A
+voice call, a camera that is off and a call over its size for video send none: there is no
+stream to send one on. Nothing is drawn for any of this.
+
+Held by `KeyframeAsksTest` (the limit, and which leg frames count) and `CallViewModelTest`
+(the encoder is asked for a keyframe on the frame after a `leg_up`). **Not run on a real
+node**: the scenarios send no media, so that the picture returns sooner was not measured.
+The sender's own keyframe entry (`CallVideo.requestKeyframe`) is used as it is.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |

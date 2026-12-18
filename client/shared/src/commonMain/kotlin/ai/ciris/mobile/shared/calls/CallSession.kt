@@ -250,10 +250,26 @@ class CallSession(
     /** Stream ids (hex) the node asked for a keyframe on: this device's camera, if it is that stream. */
     val keyframeWanted: kotlinx.coroutines.flow.SharedFlow<String> = _keyframeWanted
 
+    private val _linkUp = kotlinx.coroutines.flow.MutableSharedFlow<String>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
+
+    /**
+     * Each node a link to which just came up: `leg_up`, or a `leg_path_changed` for a node this
+     * device did not count as linked (it can be all that arrives of an up). Whoever is behind
+     * that link has no picture of this device to start from until a keyframe is sent (CSD-134 §2.6).
+     */
+    val linkUp: kotlinx.coroutines.flow.SharedFlow<String> = _linkUp
+
     private fun onEvent(event: CallEvent) {
         if (event is CallEvent.KeyframeWanted) {
             _keyframeWanted.tryEmit(event.streamId)
             return
+        }
+        (_state.value as? CallState.InCall)?.let { call ->
+            if (event is CallEvent.LegUp) _linkUp.tryEmit(event.node)
+            if (event is CallEvent.LegPathChanged && event.node !in call.linked) _linkUp.tryEmit(event.node)
         }
         if (event is CallEvent.CallReplaced) {
             PlatformLogger.i(TAG, "[replaced] this call gives way to call_id=${event.callId} why=${event.why ?: "-"}")
