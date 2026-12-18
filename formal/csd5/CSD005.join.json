@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 6,
- "distinct_states": 385356,
+ "distinct_states": 1601868,
  "context": [
   "window"
  ],
@@ -123,6 +123,30 @@
    },
    "where": [],
    "via": "local"
+  },
+  "groups": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "groups.kind = listed or not groups.any"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/communities"
+   }
   }
  },
  "previews": {},
@@ -134,7 +158,8 @@
   "add_card": "add_open or (listed and not shown) or add_result != none",
   "can_scan": "scanner = ok and scanner.camera",
   "cannot_scan": "scanner = ok and not scanner.camera",
-  "invited": "has_rows and invites = ok and invites.waiting"
+  "invited": "has_rows and invites = ok and invites.waiting",
+  "has_groups": "groups = ok and groups.kind = listed and groups.any"
  },
  "writes": {
   "add": {
@@ -307,6 +332,57 @@
   }
  },
  "drawn": [
+  {
+   "id": "groups",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "groups"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_contacts_groups",
+    "idle": "state_contacts_groups__idle",
+    "loading": "state_contacts_groups__loading",
+    "error": "state_contacts_groups__error",
+    "refused": "state_contacts_groups__refused",
+    "empty": "state_contacts_groups__empty",
+    "populated": "state_contacts_groups__populated"
+   },
+   "states": {
+    "idle": "groups = idle",
+    "loading": "groups = pending",
+    "error": "groups = failed",
+    "refused": "groups = ok and groups.kind = refused",
+    "empty": "groups = ok and groups.kind = listed and not groups.any",
+    "populated": "has_groups"
+   }
+  },
+  {
+   "id": "group",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "groups"
+   },
+   "per": "group",
+   "present": "has_groups",
+   "tags": {
+    "root": "row_contacts_group.<group>"
+   }
+  },
+  {
+   "id": "group_scope",
+   "primitive": "ScopePill",
+   "bound_to": {
+    "read": "groups"
+   },
+   "per": "group",
+   "present": "has_groups",
+   "tags": {
+    "root": "scope_contacts_group_scope.<group>",
+    "group": "scope_contacts_group_scope__group.<group>"
+   }
+  },
   {
    "id": "list",
    "primitive": "StateBlock",

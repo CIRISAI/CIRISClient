@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 385356 distinct states with this model; TLC
+   The Python explorer reaches 1601868 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,6 +15,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_refused = "-", !.c_contacts_rows = "-", !.c_contacts_keys_missing = "-", !.c_contacts_held = "-", !.c_contacts_flagged = "-", !.c_contacts_trust_sent = "-"]
+Ask_groups(s) == [s EXCEPT !.r_groups = "pending", !.c_groups_kind = "-", !.c_groups_any = "-"]
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_waiting = "-"]
 Ask_scanner(s) == [s EXCEPT !.r_scanner = "pending", !.c_scanner_camera = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
@@ -40,6 +41,7 @@ Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
 Match_contacts(s) == TRUE
 Match_invites(s) == TRUE
 Match_scanner(s) == TRUE
+Match_groups(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -69,6 +71,9 @@ Init == st \in {
          c_invites_waiting |-> "-",
          r_scanner |-> "idle",
          c_scanner_camera |-> "-",
+         r_groups |-> "idle",
+         c_groups_kind |-> "-",
+         c_groups_any |-> "-",
          sheet |-> "none"] :
         window0 \in {"compact", "wide"}}
 
@@ -92,6 +97,13 @@ Answer_scanner ==
     /\ st.r_scanner = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_scanner = "failed"])
        \/ \E a \in Answers_scanner : st' = Norm([st EXCEPT !.r_scanner = "ok", !.c_scanner_camera = a.camera])
+
+Answers_groups == {a \in [kind : {"listed", "refused"}, any : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.any = "true")))}
+
+Answer_groups ==
+    /\ st.r_groups = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_groups = "failed"])
+       \/ \E a \in Answers_groups : st' = Norm([st EXCEPT !.r_groups = "ok", !.c_groups_kind = a.kind, !.c_groups_any = a.any])
 
 Confirm_accept ==
     /\ st.sheet = "accept"
@@ -125,13 +137,25 @@ Press_load ==
     /\ st.sheet = "none"
     /\ (st.r_contacts = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_scanner(Ask_invites(Ask_contacts(st)))}}
+    /\ st' \in {Norm(t) : t \in {Ask_groups(Ask_scanner(Ask_invites(Ask_contacts(st))))}}
 
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.r_contacts # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_scanner(Ask_invites(Ask_contacts(st)))}}
+    /\ st' \in {Norm(t) : t \in {Ask_groups(Ask_scanner(Ask_invites(Ask_contacts(st))))}}
+
+Press_groups_retry ==
+    /\ st.sheet = "none"
+    /\ ((st.r_groups = "failed") \/ ((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_groups(st)}}
+
+Press_open_group ==
+    /\ st.sheet = "none"
+    /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_list_poll ==
     /\ st.sheet = "none"
@@ -233,6 +257,7 @@ Next ==
     \/ Answer_contacts
     \/ Answer_invites
     \/ Answer_scanner
+    \/ Answer_groups
     \/ Confirm_accept
     \/ Cancel_accept
     \/ Edit_add_key
@@ -240,6 +265,8 @@ Next ==
     \/ Press_code_open
     \/ Press_load
     \/ Press_refresh
+    \/ Press_groups_retry
+    \/ Press_open_group
     \/ Press_list_poll
     \/ Press_list_retry
     \/ Press_add_open
@@ -262,6 +289,33 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_contacts # "idle" => Match_contacts(st))
     /\ (st.r_invites # "idle" => Match_invites(st))
     /\ (st.r_scanner # "idle" => Match_scanner(st))
+    /\ (st.r_groups # "idle" => Match_groups(st))
+Inv_L2_groups_exactly_one_state ==
+    TRUE =>
+    /\ ((st.r_groups = "idle") \/ (st.r_groups = "pending") \/ (st.r_groups = "failed") \/ ((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")) \/ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))) \/ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+    /\ ~((st.r_groups = "idle") /\ (st.r_groups = "pending"))
+    /\ ~((st.r_groups = "idle") /\ (st.r_groups = "failed"))
+    /\ ~((st.r_groups = "idle") /\ ((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")))
+    /\ ~((st.r_groups = "idle") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))))
+    /\ ~((st.r_groups = "idle") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+    /\ ~((st.r_groups = "pending") /\ (st.r_groups = "failed"))
+    /\ ~((st.r_groups = "pending") /\ ((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")))
+    /\ ~((st.r_groups = "pending") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))))
+    /\ ~((st.r_groups = "pending") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+    /\ ~((st.r_groups = "failed") /\ ((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")))
+    /\ ~((st.r_groups = "failed") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))))
+    /\ ~((st.r_groups = "failed") /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+    /\ ~(((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")) /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))))
+    /\ ~(((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")) /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+    /\ ~((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))) /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")))
+Inv_L3_groups_honest_zero ==
+    TRUE =>
+    /\ ((st.r_groups = "idle") => st.r_groups = "idle")
+    /\ ((st.r_groups = "pending") => st.r_groups = "pending")
+    /\ ((st.r_groups = "failed") => st.r_groups = "failed")
+    /\ (((st.r_groups = "ok") /\ (st.c_groups_kind = "refused")) => st.r_groups = "ok")
+    /\ ((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (~(st.c_groups_any = "true"))) => st.r_groups = "ok")
+    /\ ((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")) => st.r_groups = "ok")
 Inv_L2_list_exactly_one_state ==
     TRUE =>
     /\ ((st.r_contacts = "idle") \/ (st.r_contacts = "pending") \/ (st.r_contacts = "failed") \/ ((st.r_contacts = "ok") /\ (st.c_contacts_refused = "true")) \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))
@@ -289,7 +343,9 @@ Inv_L3_list_honest_zero ==
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))) => st.r_contacts = "ok")
 Inv_L3_drawn_only_when_answered ==
-    (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))) => st.r_contacts = "ok")
+    ((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")) => st.r_groups = "ok")
+    /\ ((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")) => st.r_groups = "ok")
+    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_trust_sent = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")

@@ -3,7 +3,7 @@
  "order": "locals, then reads (ok, failed), then carried enums, then writes (done, refused, failed)",
  "counts": {
   "CSD-003": 14,
-  "CSD-005": 31,
+  "CSD-005": 35,
   "CSD-007": 20,
   "CSD-008": 41,
   "CSD-010": 13,
@@ -312,6 +312,48 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
+  },
+  {
+   "id": "CSD-005 groups=ok",
+   "card": "CSD-005",
+   "member": "groups",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_contacts_groups_retry"
+   ]
+  },
+  {
+   "id": "CSD-005 groups=failed",
+   "card": "CSD-005",
+   "member": "groups",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_contacts_groups_retry"
+   ]
+  },
+  {
+   "id": "CSD-005 groups.kind=listed",
+   "card": "CSD-005",
+   "member": "groups.kind",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-005 groups.kind=refused",
+   "card": "CSD-005",
+   "member": "groups.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_contacts_groups_retry"
+   ]
   },
   {
    "id": "CSD-005 add=done:user",
