@@ -112,7 +112,7 @@ def test_each_journey_s_seed_is_one_the_host_makes(j):
 @pytest.mark.parametrize("spec, name, want", [
     ("ux_before_chat", "chat_with_person", {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered",
                                             "sent": "end"}),
-    ("ux_before_group", "group_member_invited", {"members": "CSD-103 rooms answered",
+    ("ux_before_group", "group_member_invited", {"members": "CSD-103 group answered",
                                                  "picker": "CSD-103 contacts answered",
                                                  "confirm": "CSD-103 press add_submit_invite", "invited": "end"}),
 ])

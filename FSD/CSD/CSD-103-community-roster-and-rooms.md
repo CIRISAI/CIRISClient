@@ -1,10 +1,10 @@
-# CSD-103 — Communities and affiliations: who is in it (People) and the rooms (Chats)
+# CSD-103 — A group's page: who is in it, and its invitations (every kind of group)
 
 **CSD**: CSD-103 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, B6 Local community / B7 Communities and affiliations
 **Companion**: CSD-102 (the community itself, on the circle's Rules hub) — the same `CommunitiesViewModel` per tier.
 **Reads with**: CSD-106 (the invitations drawn under each room's members), CSD-110 (the rooms you talk in, the Chats list this card used to describe), CSD-091 (the chat a pair room opens), CSD-005 (the contacts that name members)
 **Flow**: `testing/flows/drafts/csd-103-community-roster.yaml` (floor `unreleased`)
-**Under the destinations shell**: the one page every kind of group uses for its members and its invitations: a community's, an affiliation's and a household's (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). CSD-100, CSD-101 and CSD-102 cite it. It is reached from a group's row on People (CSD-149 §2.11).
+**Under the destinations shell**: the one page every kind of group uses for its members and its invitations: a community's, an affiliation's and a household's (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). It takes one group and draws that group (the client lead, 2026-12-18, CSD-149 §6.3, 11). CSD-100, CSD-101 and CSD-102 cite it. It is reached from a group's row on People (CSD-005 §2) and from a chat's details (CSD-091).
 
 ```yaml csd:stage
 stage: building
@@ -14,14 +14,14 @@ owner: CIRISClient
 
 ## 1. Mission (why)
 
-**In Communities and affiliations, a person can see who is in
-each group they belong to — by the node's fold, as it is now — add a contact to
-one, remove someone, and see which members joined late and cannot read yet.**
+**On one group's page, a person can see who is in that group — by the
+node's fold, as it is now — invite or add someone, remove someone, and see
+which members joined late and cannot read yet.**
 Serves **Contextual Integrity**:
 CC 4.4.3.2.4 resolves a community's CURRENT member set, and CC 2.1 says a roster
 is "producer- + self-queryable, NEVER globally enumerable" — so this card
 shows only rooms the caller is active in, which is all `GET /v1/communities`
-serves.
+serves, and of those only the one the page was opened for.
 
 This is the card CSD-043 §1 says the Locked Spec placed in Communities ›
 People — *"the people in the affiliations I belong to"* — and says Users is not.
@@ -35,15 +35,42 @@ roster `{key_id, role, joined_at}` and two plane counts. The card says so
 (`txt_community_group_book_unavailable`) rather than dressing a roster as a
 history.
 
-**The one page of every group (decided 2026-12-14).** Under the destinations
-shell (CSD-149) a person opens a group from its row on People and lands here,
-and adding, inviting and removing a member happen here and nowhere else; a
-chat's details link here. Two things are not so yet, and neither is in this
-card's model: a household's members are CSD-101's own screen (gap
-`households-on-this-page`), and this page lists every group the person is in,
-each in its own section, where the shell says one page per group (CSD-149
-§6.3, 11, open: drawing one group means the page takes the group as its
-input, which changes the model).
+**The one page of every group (decided 2026-12-14), for one group (decided
+2026-12-18).** Under the destinations shell (CSD-149) a person opens a group and
+lands here, on that group alone: the page takes the group as its input, reads it
+with `GET /v1/communities/{community_id}`, and draws its members, its
+invitations, and Invite (or Add on an older node) and Remove. Adding, inviting
+and removing a member happen here and nowhere else (CSD-149 §2.2). The same page
+carries the group itself, each part from its own card (CSD-149 §2.7): a
+community's rule, its held removal and Leave (CSD-102), a household's (CSD-100),
+its moderation (CSD-065) and its watchlist opt-in (CSD-066). This card models
+the members and the invitations.
+
+**How a person reaches a group's page.** Two doors, one page:
+
+* **From People.** A group's row in People's Groups section (CSD-005 §2) opens
+  this page for that group (`row_contacts_group.<group>`, CSD-149 §2.11).
+* **From a chat.** A chat's details (CSD-091) offer this page for its room,
+  "People in this group" (proposed text, not in the bundle), for every room the
+  node does not call a pair. A pair's roster is fixed (`community.pair_room_fixed`):
+  its details name the two people and offer no page.
+
+**A group of two.** A room of two that the node does not call a pair is drawn
+on Chats as a chat (CSD-110 §2.0; CIRISClient#523), because the row does not
+say what a room is (CIRISServer#1027). Its page is still this one, reached both
+ways above: from the group's row on People, where every room that is not a pair
+is a group, and from the chat's details. There its rule and Leave are CSD-102's
+(the part #523 asks for), and its members, Invite and Remove are this card's,
+so a third person can be invited and seated.
+
+**A household.** A household's page is this page (gap
+`households-on-this-page`). A 0.6 node founds no household (the server passes
+no family kind to the rooms it founds, CSD-005 §2.1), so on 0.6 the page reads
+the community routes; a household's own routes are CSD-101's (§3 there),
+**0.6: pending (CIRISServer)**.
+
+Today the screen is the tier's roster: it lists every room of the circle it is
+opened in, each in its own section (gap `one-group-per-page`).
 
 **The Chats list moved to CSD-110.** This card's first edition also described
 `community-chats` and `affiliations-chats`. Those are `CommunityChatsScreen`,
@@ -193,8 +220,10 @@ number.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-The three blocks below are the roster as the code draws it on a node of either
-edition. `packaging/check_csd5.py` walks every state they allow and checks the
+The three blocks below are one group's page on a node of either edition, as the
+card says it is drawn (the page takes the group; decided 2026-12-18). The code
+still draws the tier's roster, every room in its own section (gap
+`one-group-per-page`). `packaging/check_csd5.py` walks every state they allow and checks the
 thirteen laws in each; the same model is `formal/csd5/CSD103.tla`. Where the
 code does not meet a law, the blocks draw what the card says is right and the
 difference is a `csd:code_gaps` entry below.
@@ -205,16 +234,21 @@ difference is a `csd:code_gaps` entry below.
   room keys for people; its invitations list is always empty; its seat queue is
   a bare 404 (§2.2). The edition is a context for the code that is not in this
   file (§3.2 says where the client picks by `edition`).
-* **One room, one member, one contact.** `per:` instances are checked for one
-  element, so each of `rooms.late`, `rooms.full`, `rooms.own` and
-  `contacts.other` stands for "this element has it".
-* **The circle is not a context here.** The Neighbours, Affiliations and Local
-  rosters are one screen over three view models and draw the same states; a
+* **One group, one member, one contact.** The group is the page's input, not
+  a list it picks from: the read is `GET /v1/communities/{community_id}`, and
+  its `kind` says whether the node served the group (`shown`), refused it by a
+  reason id, or answered 404 `community.not_found` (`gone`: the person left or
+  was removed, or the group is gone; 0.6 says the same for both, §3.2 A2).
+  `per:` instances are checked for one element, so each of `group.late`,
+  `group.full`, `group.own` and `contacts.other` stands for "this element has
+  it".
+* **The circle is not a context here.** A group's circle is a label on its
+  row (CSD-149 §2.11), and every kind of group draws the same states here; a
   context of five circles would multiply the model by five and add no state.
   The writes are placed at `community` and entered there. The confirm cell of
   `membership:{stage}` is `always` at the stages these writes use, so the scope
   decides no confirm here (the count at `affiliations` is the node's); the Affiliations roster's rows land at `affiliations`.
-* **What `rooms.full` folds.** The code draws "A room holds two people for now"
+* **What `group.full` folds.** The code draws "A room holds two people for now"
   from the room's own `max_people`, or the limit this node's refusal taught it
   (`community.two_people_only`), plus the room's open invitations
   (`roomIsFull`). The carry is the result; the three inputs are not separate.
@@ -242,8 +276,8 @@ difference is a `csd:code_gaps` entry below.
   (`community_roster_pending_note` has no tag), the member count line, a title
   per section, the names (a contact's alias or the short key), the invitation
   rows, the owner key read for Withdraw (`GET /v1/setup/owned-nodes`, CSD-106),
-  `GET /v1/communities/{id}` (the re-read after an applied change when the room
-  is the one selected on Rules, CSD-102), and the roster notice's other two
+  the group's rule, held removal and Leave (CSD-102's, drawn on the same page),
+  and the roster notice's other two
   wordings (a withdrawal and a seat, CSD-106's), which the code draws in the
   same line as "Invitation sent." under `txt_community_roster_invited`. A confirmed
   invitation that meets a bare 404 sets the door to the direct add and re-reads
@@ -272,44 +306,49 @@ The sheets of the room's other writes are drawn here and are not claimed here:
 
 ```yaml csd:inputs
 local:
-  # The add control of the room's section is open.
+  # The add control of the group's page is open.
   adding:   {type: bool}
   add_key:  {type: text, lives_while: adding}
   # A contact chip pressed: the code writes that contact's key into the same field (`addKey = c.keyId`).
   picked:   {type: enum, values: [none, contact], lives_while: adding}
   # CommunitiesViewModel.refusal: the node's refusal of the last act (a reason id), or no answer at all.
-  refusal:  {type: enum, values: [none, refused, failed]}
+  refusal:  {type: enum, values: [none, refused, failed], keyed_on: reason_id}
   # CommunitiesViewModel.applied ("Done: {op}.") and inviteNotice ("Invitation sent."), each said once and cleared when Add is opened again.
   done:     {type: enum, values: [none, applied, invited]}
 reads:
-  # GET /v1/communities at the node URL (`listCommunities`), then the tier filter and the pair filter of
-  # `rosterRoomsFor`: only this circle's rooms, a pair's row (`kind: pair` or `is_pair_room`) left out.
-  # A room of two that the node does not call a pair STAYS here (section 2.0), though CSD-102 does not list it.
-  rooms:
-    via: {verb: GET, path: /v1/communities}
+  # GET /v1/communities/{community_id} at the node URL (0.5 `read_community` :1497; 0.6 §3.2 A2): the one group the page
+  # was opened for, which is the page's input (a Screen's argument, fixed for the page). The page is opened only for a
+  # room the node does not call a pair (§1, "How a person reaches a group's page"). `shown`: the node served the room.
+  # `gone`: 404 `community.not_found`, for a room that is not there and for one the person is not in, alike (A2): the
+  # person left or was removed, or the room is gone. `refused`: any other refusal by its reason id. Every node this
+  # card meets serves the route, so an answer with no reason id (a bare 404, a 5xx) is `failed`.
+  group:
+    via: {verb: GET, path: "/v1/communities/{community_id}"}
     of: []
     carries:
-      kind: {type: enum, values: [listed, refused, not_mounted]}
-      any:  {type: bool}
-      late: {type: bool}
-      full: {type: bool}
-      # A member row is the viewer's own. 0.6 sends `my_key_id` on the room, so the row can be told; 0.5 sends no key of one's own on a
-      # list row (the owner key comes from GET /v1/setup/owned-nodes, which the list's reader reads for Withdraw only).
-      own:  {type: bool}
+      kind: {type: enum, values: [shown, refused, gone], keyed_on: reason_id}
+      # A member who joined after the room was founded (0.5 `joined_at`; 0.6 sends null, so never).
+      late: {type: bool, facet: data}
+      # The room holds two people for now (`roomIsFull`; never on 0.6, whose `max_people` is null).
+      full: {type: bool, facet: data}
+      # A member row is the viewer's own. 0.6 sends `my_key_id` on the room, so the row can be told; 0.5 sends no key of one's
+      # own on a room row (the owner key comes from GET /v1/setup/owned-nodes, which the reader reads for Withdraw only).
+      own:  {type: bool, facet: data}
     where:
-      - "rooms.kind = listed or (not rooms.any and not rooms.late and not rooms.full and not rooms.own)"
-      - "rooms.any or (not rooms.late and not rooms.full and not rooms.own)"
+      - "group.kind = shown or (not group.late and not group.full and not group.own)"
   contacts:
     via: {verb: GET, path: /v1/contacts}
     of: []
     carries:
       other: {type: bool}
+  # The group's invitations (and the door: a bare 404 is a node older than 0.5.218).
   invites:
     via: {verb: GET, path: "/v1/communities/{community_id}/invites"}
     of: []
     carries:
       # A bare 404 (no reason id): a node older than 0.5.218 (`isInviteRouteMissing`). Any other answer is a node that carries invitations.
       not_mounted: {type: bool}
+  # The group's seat queue (`GET /v1/self/decisions?circle={community_id}`; not in 0.6.0, a bare 404 that draws nothing).
   seats:
     via: {verb: GET, path: /v1/self/decisions}
     of: []
@@ -317,32 +356,35 @@ reads:
       # A refusal that is not a bare 404 (a bare 404 is `NotOnThisNode`, which draws nothing new).
       refused: {type: bool}
 writes:
-  remove: {via: {verb: DELETE, path: "/v1/communities/{community_id}/members/{key_id}"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: removal, confirm: true, observed_by: rooms.any}
+  remove: {via: {verb: DELETE, path: "/v1/communities/{community_id}/members/{key_id}"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: removal, confirm: true, observed_by: group.own}
   invite: {via: {verb: POST, path: "/v1/communities/{community_id}/invites"}, sends: [add_key, picked], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: proposal, confirm: true, observed_by: invites.not_mounted}
-  add:    {via: {verb: POST, path: "/v1/communities/{community_id}/members"}, sends: [add_key, picked], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: widening, confirm: true, observed_by: rooms.any}
+  add:    {via: {verb: POST, path: "/v1/communities/{community_id}/members"}, sends: [add_key, picked], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: widening, confirm: true, observed_by: group.own}
 defs:
-  listed:  "rooms = ok and rooms.kind = listed and rooms.any"
+  shown:   "group = ok and group.kind = shown"
   legacy:  "invites = ok and invites.not_mounted"
-  open_ok: "listed and not rooms.full"
-  seat_unread: "listed and (seats = failed or (seats = ok and seats.refused))"
+  open_ok: "shown and not group.full"
+  seat_unread: "shown and (seats = failed or (seats = ok and seats.refused))"
 ```
 
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
 instances:
-  - id: rooms
+  # The group, as the node served it. `gone` is the page's own sentence: the person is not in this group (any more), or
+  # it is not there ("You're not in this group." proposed text, not in the bundle). Today's screen draws the tier's list,
+  # whose empty sentence (`community_roster_empty`) is the nearest; it becomes `gone` (the tie below).
+  - id: group
     primitive: StateBlock
-    of: rooms
+    of: group
     states:
-      idle:             "rooms = idle"
-      loading:          "rooms = pending"
-      error:            "rooms = failed"
-      refused:          "rooms = ok and rooms.kind = refused"
-      not_on_this_node: "rooms = ok and rooms.kind = not_mounted"
-      empty:            "rooms = ok and rooms.kind = listed and not rooms.any"
-      populated:        listed
-    was: {loading: community_roster_loading, error: community_roster_error, refused: community_roster_error, not_on_this_node: community_roster_not_on_this_node, empty: community_roster_empty, populated: community_roster_list}
+      idle:      "group = idle"
+      loading:   "group = pending"
+      error:     "group = failed"
+      refused:   "group = ok and group.kind = refused"
+      gone:      "group = ok and group.kind = gone"
+      populated: shown
+    was: {loading: community_roster_loading, error: [community_roster_error, community_roster_not_on_this_node], refused: community_roster_error, gone: community_roster_empty, populated: community_roster_list}
+    was_why: "a read that got no answer and an id-less 404 are one failed read here, since every node this card meets serves the route; the code draws the 404 apart (gap `bare-404-drawn-as-not-on-this-node`)"
   - {id: screen, primitive: CardShell, was: screen_community_roster}
   - {id: limit_widened, primitive: FieldRow, was: txt_community_limit_widened_reads}
   - {id: group_book, primitive: FieldRow, was: txt_community_group_book_unavailable}
@@ -350,10 +392,11 @@ instances:
   - {id: write_unknown, primitive: FieldRow, present: "refusal = failed"}
   - {id: applied, primitive: FieldRow, present: "done = applied", was: txt_community_applied}
   - {id: invited, primitive: FieldRow, present: "done = invited"}
-  - {id: section, primitive: CardShell, of: rooms, per: room, present: listed, was: "community_roster_section_$id"}
-  - {id: member, primitive: ItemRow, of: rooms, per: member, present: listed, was: "row_community_member_${id}_$key"}
-  - {id: member_late, primitive: FieldRow, of: rooms, per: member, present: "listed and rooms.late", was: "txt_community_roster_member_late.${id}_$key"}
-  - {id: room_full, primitive: FieldRow, of: rooms, per: room, present: "listed and rooms.full", was: txt_community_room_full_}
+  # The group's one card, keyed by the group's id as today's section is.
+  - {id: section, primitive: CardShell, of: group, per: group, present: shown, was: "community_roster_section_$id"}
+  - {id: member, primitive: ItemRow, of: group, per: member, present: shown, was: "row_community_member_${id}_$key"}
+  - {id: member_late, primitive: FieldRow, of: group, per: member, present: "shown and group.late", was: "txt_community_roster_member_late.${id}_$key"}
+  - {id: room_full, primitive: FieldRow, of: group, present: "shown and group.full", was: txt_community_room_full_}
   # The picker is the first thing drawn (contacts by name with the short key under it), the typed key a fallback beneath it.
   # A contacts read that is idle or in flight says so; one that failed says so and offers Try again; one that answered with nobody to offer says that.
   - {id: add_contacts_loading, primitive: FieldRow, present: "open_ok and adding and (contacts = idle or contacts = pending)", was: txt_community_add_contacts_loading}
@@ -361,16 +404,16 @@ instances:
   - {id: add_contact, primitive: Choice, var: picked, present: "open_ok and adding and contacts = ok and contacts.other", was: "row_community_add_contact_$key"}
   - {id: add_no_candidates, primitive: FieldRow, present: "open_ok and adding and contacts = ok and not contacts.other", was: txt_community_add_no_candidates}
   - {id: add_key, primitive: Field, var: add_key, present: "open_ok and adding", was: input_community_add_member}
-  - {id: seat_read_failed, primitive: FieldRow, per: room, present: seat_unread, was: txt_invitation_seat_read_failed}
+  - {id: seat_read_failed, primitive: FieldRow, present: seat_unread, was: txt_invitation_seat_read_failed}
   - id: remove
     primitive: ConfirmSheet
-    while: "listed or not listed"
+    while: "shown or not shown"
     shows: []
     confirm:
       - issue: remove
-        on_ok:      [{set: {done: applied, adding: false}}, {ask: rooms}]
+        on_ok:      [{set: {done: applied, adding: false}}, {ask: group}]
         on_refused: [{set: {refusal: refused}}]
-        on_fail:    [{set: {refusal: failed}}, {ask: rooms}]
+        on_fail:    [{set: {refusal: failed}}, {ask: group}]
     was: {root: sheet_community_remove, fact_1: community_remove_fact_1, fact_2: community_remove_fact_2, fact_3: community_remove_fact_3, note: community_remove_note, confirm: btn_community_remove_confirm, cancel: btn_community_remove_cancel}
   - id: invite
     primitive: ConfirmSheet
@@ -380,7 +423,7 @@ instances:
       - issue: invite
         on_ok:      [{set: {done: invited, adding: false}}, {ask: invites}]
         on_refused: [{set: {refusal: refused, adding: false}}]
-        on_fail:    [{set: {refusal: failed, adding: false}}, {ask: rooms}, {ask: invites}]
+        on_fail:    [{set: {refusal: failed, adding: false}}, {ask: group}, {ask: invites}]
     was: {root: sheet_community_invite, fact_1: community_invite_fact_1, fact_2: community_invite_fact_2, fact_3: community_invite_fact_3, note: community_invite_note, confirm: btn_community_invite_confirm, cancel: btn_community_invite_cancel}
   - id: add
     primitive: ConfirmSheet
@@ -388,29 +431,30 @@ instances:
     shows: [add_key, picked]
     confirm:
       - issue: add
-        on_ok:      [{set: {done: applied, adding: false}}, {ask: rooms}]
+        on_ok:      [{set: {done: applied, adding: false}}, {ask: group}]
         on_refused: [{set: {refusal: refused, adding: false}}]
-        on_fail:    [{set: {refusal: failed, adding: false}}, {ask: rooms}]
+        on_fail:    [{set: {refusal: failed, adding: false}}, {ask: group}]
 ```
 
 ```yaml csd:acts
 acts:
-  # The screen asks on its own when composed (`LaunchedEffect`), and each room's section asks for its invitations and its seat queue
-  # when it is composed; the model writes each as a press.
-  - {id: load_rooms, effect: [{ask: rooms}, {ask: contacts}]}
-  - {id: load_room, per: room, present: listed, effect: [{ask: invites}, {ask: seats}]}
-  - {id: refresh, effect: [{ask: rooms}, {ask: contacts}], was: btn_community_roster_refresh}
-  - {id: remove_open, per: member, present: "listed and not rooms.own", effect: [{open: remove}], was: "btn_community_member_remove_${id}_$key"}
-  - {id: add_open, per: room, present: "open_ok and not adding", effect: [{set: {adding: true, refusal: none, done: none}}], was: "btn_community_add_member_open_$id"}
+  # The page asks on its own when composed (`LaunchedEffect`): the group and the contacts, then, once the group is shown,
+  # its invitations and its seat queue. The model writes each as a press; neither is a control.
+  - {id: load, effect: [{ask: group}, {ask: contacts}]}
+  - {id: load_door, present: shown, effect: [{ask: invites}, {ask: seats}]}
+  - {id: refresh, effect: [{ask: group}, {ask: contacts}], was: btn_community_roster_refresh}
+  - {id: remove_open, per: member, present: "shown and not group.own", effect: [{open: remove}], was: "btn_community_member_remove_${id}_$key"}
+  - {id: add_open, per: group, present: "open_ok and not adding", effect: [{set: {adding: true, refusal: none, done: none}}], was: "btn_community_add_member_open_$id"}
   - {id: add_cancel, present: "open_ok and adding", effect: [{set: {adding: false}}], was: btn_community_add_member_cancel}
   - {id: add_contacts_retry, present: "open_ok and adding and contacts = failed", effect: [{ask: contacts}], was: btn_community_add_contacts_retry}
   - {id: add_submit_invite, present: "open_ok and adding and not legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: invite}], was: btn_community_add_member_submit}
   - {id: add_submit_add, present: "open_ok and adding and legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: add}]}
-  - {id: seat_reload, per: room, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
+  - {id: seat_reload, per: group, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
 ```
 
 The checked blocks are as large as the screen's independent reads make them
-(33,529 states, `formal/csd5/CSD103.tla` must reach the same count). Five reads
+(31,777 states, `formal/csd5/CSD103.tla` must reach the same count; 33,529 when
+the page was the tier's roster). Five reads
 and four locals multiply; none can be merged without saying two different
 things were one.
 
@@ -482,6 +526,24 @@ observed on a running node.** The exact shapes are §3.2.
 ```
 
 ```yaml csd:code_gaps
+- id: one-group-per-page
+  card: 'the page takes one group and draws that group from GET /v1/communities/{community_id}: its members, its invitations, Invite or Add, Remove; a group the person is no longer in is `gone` (section 1, decided 2026-12-18, CSD-149 section 6.3, 11)'
+  code: 'CommunityRosterScreen takes no group: it reads GET /v1/communities and draws every room of its tier in its own section, each with its own add control'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'rooms = \{ CommunitiesViewModel\.rosterRoomsFor\(it, viewModel\.tier\) \}'
+  blocked_on: 'CIRISClient#383'
+- id: chat-details-open-no-group-page
+  card: 'a chat''s details offer its group''s page for every room the node does not call a pair, so a group of two reaches its members, rule and Leave from the chat (section 1; CIRISClient#523)'
+  code: 'the chat screen opens no group page: its details are a message''s attestation details, and nothing in the chat leads to the roster'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_until: 'CommunityRoster|community_roster|onOpenGroup'
+  blocked_on: 'CIRISClient#523'
+- id: bare-404-drawn-as-not-on-this-node
+  card: 'every node this card meets serves GET /v1/communities/{community_id}, so an answer with no reason id is a failed read, drawn as the error with Try again (section 2.1, the group StateBlock)'
+  code: 'the roster draws a bare 404 of the list read as its own "not on this node" block, community_roster_not_on_this_node'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'notOnThisNodeTag = CommunityTags\.ROSTER_NOT_ON_THIS_NODE'
+  blocked_on: 'CIRISClient#383'
 - id: households-on-this-page
   card: 'a household''s members and invitations are on this page, as every group''s are (section 1, decided 2026-12-14)'
   code: 'a household''s members are their own card and screen (HouseholdMembers, CSD-101), in the People tab of Family'
@@ -712,7 +774,8 @@ with no Remove.
 5. A change the node did not answer is never drawn as a refusal, and a removal
    the node held for signatures is never drawn as a failure (unit tests in `commonTest`, named when they land).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **33,529 states** and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **31,777 states** (33,529
+before the page took one group, 2026-12-18) and finds
 no law broken (the two L5 debts are the Add button's, §2.1). TLC on
 `formal/csd5/CSD103.tla` must reach the same count and no violated invariant
 (CI runs it). The model has no write in flight, so no Stop. **Read from source,
@@ -744,3 +807,11 @@ every claim of §2.2. **Observed:** nothing on this card.
 5. Does Refresh drop the rooms until the node answers (CSD5.md §6), or keep
    them? Decides: Eric. If keep, gap `roster-reread-keeps-rooms` becomes a model
    change, not code. The refresh is shared with CSD-110 and CSD-102.
+6. **One page for one group: decided** (the client lead, 2026-12-18, CSD-149
+   §6.3, 11, as recommended). The page takes the group as its input and draws
+   that group from `GET /v1/communities/{community_id}`: its members, its
+   invitations, Invite or Add, Remove. CSD-100, CSD-101 and CSD-102 cite it
+   and own no member list. It is reached from a group's row on People (CSD-005)
+   and from a chat's details (CSD-091), which is how a group of two reaches it
+   (CIRISClient#523). The code lags: gaps `one-group-per-page` and
+   `chat-details-open-no-group-page`.

@@ -2,7 +2,7 @@
 
 **CSD**: CSD-101 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the plan's B5 Family; CIRISServer 0.5.216 (`/v1/families/{id}/members`)
 **Pairs with**: CSD-100 (the household itself, in the Family hub on Family › Rules) · CSD-005 (People: where a person becomes a contact first)
-**Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383). This card cites it and owns no member list of its own there; it is reached from the group's row on People (CSD-149 §2.11).
+**Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383), which takes one group and draws that group (the client lead, 2026-12-18, CSD-149 §6.3, 11). This card cites it and owns no member list of its own there; the page is reached from the group's row on People (CSD-005 §2, CSD-149 §2.11) and from a chat's details (CSD-103 §1).
 **Flow**: `testing/flows/csd-101-household-members.yaml` (floor `>=0.5.225`)
 
 ```yaml csd:stage

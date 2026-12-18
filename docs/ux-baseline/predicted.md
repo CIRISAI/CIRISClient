@@ -114,9 +114,10 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
 - Arm B: People, then the group's row (`destination_people`, `row_contacts_group.<group>`). The group's page is
   CSD-103's, and the four steps on it are the same in both arms: Invite someone, the contact's row, Invite, and Send
   invitation on the sheet.
-- The group's row on People is proposed and is not in CSD-005's model yet (CSD-149 §6.3, 10). CSD-103's page lists
-  every group the person is in, each in its own section, and the plan presses Invite someone in the group's section;
-  a page of one group (CSD-149 §6.3, 11) would not change the count.
+- The group's row on People is in CSD-005's model (its Groups section, CSD-149 §6.3, 10, decided 2026-12-18); its
+  tag stays proposed until the shell is built. CSD-103's page is one group's (§6.3, 11, decided the same day), and
+  the plan presses Invite someone on it; today's app lists every group in sections (CSD-103 gap
+  `one-group-per-page`), and the count is the same either way.
 
 ## What the predictions say, and what they do not
 

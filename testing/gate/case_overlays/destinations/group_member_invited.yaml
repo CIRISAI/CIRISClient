@@ -30,10 +30,10 @@ seed:
 
 cards:
   CSD-103:
-    # "The screen asks on its own when composed (`LaunchedEffect`), and each room's section asks for its invitations
-    # and its seat queue when it is composed; the model writes each as a press" (the card). Neither is a control. The
-    # card offers them in every state, so they are the app's own acts that never stand in the person's way.
-    poll: [load_rooms, load_room]
+    # "The page asks on its own when composed (`LaunchedEffect`): the group and the contacts, then, once the group is
+    # shown, its invitations and its seat queue. The model writes each as a press; neither is a control" (the card).
+    # They are the app's own acts that never stand in the person's way.
+    poll: [load, load_door]
     # The invitation is sent with the typed key blank: the person picked the contact instead. The card's write carries
     # both (`sends: [add_key, picked]`), and the Invite button takes either (`add_key != blank or picked = contact`).
     blank_ok: {invite: [add_key]}
@@ -48,9 +48,9 @@ cards:
 # (GET /v1/communities, GET /v1/contacts, GET /v1/communities/{id}/invites, GET /v1/self/decisions).
 node:
   CSD-103:
-    # One governed room, the seeded one (the two-person chat is a pair's row and is left off this roster); its one
-    # member is the person, as founder; `joined_at` and `max_people` are null on 0.6.
-    rooms: {kind: listed, any: true, late: false, full: false, own: true}
+    # The seeded room, the group the page is opened for (GET /v1/communities/{community_id}); its one member is the
+    # person, as founder; `joined_at` and `max_people` are null on 0.6.
+    group: {kind: shown, late: false, full: false, own: true}
     # The seeded contact is not in the room.
     contacts: {other: true}
     # The route answers (with an empty list), so the door is "Invite someone".

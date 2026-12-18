@@ -620,9 +620,10 @@ The same on `compact` and `wide` (§2.1, 3).
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
 decided): the tag is the one its `ItemRow` derives, and it stays proposed until
-the shell is built (CSD-005 gap `people-group-rows`). Today one page lists every group the person is in,
-each in its own section (CSD-103); under this shell the group's row opens that
-page, and the section of that group is where its members are.
+the shell is built (CSD-005 gap `people-group-rows`). A group's row opens that group's page (CSD-103,
+which takes the group as its input; §6.3, 11, decided). Today one page lists
+every group the person is in, each in its own section (CSD-103 gap
+`one-group-per-page`).
 
 ## 3. Contracts (who)
 
@@ -849,12 +850,13 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
     part). §2.11's row tag is the one that `ItemRow` derives; it stays proposed
     until the shell is built.
-11. **One page per group, or one page of every group.** CSD-103's screen
-    lists every group the person is in, each in a section; this card says
-    "each with one page". Opening a group's row on today's screen lands on all
-    of them. *Recommended:* CSD-103 takes the group as its input and draws one
-    group (`GET /v1/communities/{community_id}`), which changes its model; not
-    made here. **Decides: the client lead.**
+11. **One page per group: decided** (the client lead, 2026-12-18, as
+    recommended). CSD-103 takes the group as its input and draws that one group
+    (`GET /v1/communities/{community_id}`): its members, its invitations, add,
+    invite and remove (CSD-103 §1 and its model). It is reached from the
+    group's row on People and from a chat's details, which is how a group of
+    two reaches it (CIRISClient#523). Today's screen still lists every group in
+    sections (CSD-103 gap `one-group-per-page`).
 12. **Your devices as one page.** Under the rule of §2.11 Your devices holds
     three cards (CSD-037/094/095's screen, CSD-133, CSD-132), so approving a
     new device is a press on Me, on Your devices, then on the card's row: as
