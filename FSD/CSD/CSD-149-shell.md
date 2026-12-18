@@ -345,7 +345,7 @@ lists them.
 
 | Surface | Card | Today (group) | Moves to | Why, where it is not obvious |
 |---|---|---|---|---|
-| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, Your devices and ID | approving a new device is under Your devices (§2.5): CSD-094's card and CSD-095's held changes are drawn on the page Your devices opens on, CSD-133's (§2.11, §6.3, 12); the key roster (CSD-037) is the ID entry's |
+| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page Your devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under Your devices (§2.5; §6.3, 12) |
 | MyDevices | CSD-133 | Devices & keys | **Me**, Your devices | Your devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
 | OwnedAgents | CSD-132 | Devices & keys | **Me**, Your devices | an agent you own runs on a node you own; each row is marked as an AI |
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
@@ -634,14 +634,31 @@ above the list; CSD-095's held changes to your devices are drawn under them
 (§2.5's "Me, under Your devices"). The AI assistants you own (CSD-132) are a
 row on that page. The key roster (CSD-037) is the ID entry's. Approving a new
 device is then Me, Your devices, Add a device, the request's Approve, and
-Approve on the sheet: one press fewer than a list of three cards. Two things lag:
-the app (Add a device leaves for My keys, CSD-133 gap
-`add-device-leaves-for-my-keys`), and the host's shell part
-(`testing/gate/nav_map.py`), which reads §2.7 and still plans Task 2 through
-the keys row, `nav_epistemic_identity_management`, because it has no form for
-one card drawn on another card's page. Teaching it that is a harness follow-up
-(the client lead); until then `docs/ux-baseline/predicted.md` keeps the planned
-count and names the press the decision takes off.
+Approve on the sheet: five steps, two of them navigation, one press fewer than
+a list of three cards. The app lags (Add a device leaves for My keys, CSD-133
+gap `add-device-leaves-for-my-keys`).
+
+The two tables below say it in the form the host's shell part reads
+(`testing/gate/nav_map.py`, with §2.7 and the table of tags above). A card in
+the first is reached where it is drawn, not on its own screen: a plan that
+names the card (`nav_map --screen CSD-094`) lands on the page it is drawn on.
+An entry in the second does not list the cards it holds: it opens on one
+card's page, and each other card it holds is a row on that page, reached by
+its own row's tag (today's `nav_epistemic_<surface id>`). Neither table holds
+a tag, so the table of tags above reads neither row.
+
+**One card drawn on another card's page.**
+
+| Card | Its own screen | Drawn on the page of |
+|---|---|---|
+| CSD-094 | IdentityManagement | MyDevices |
+| CSD-095 | IdentityManagement | MyDevices |
+
+**An entry that opens on one card's page.**
+
+| Entry | Opens on | The other cards it holds |
+|---|---|---|
+| Me: Your devices | MyDevices | a row each on that page (OwnedAgents) |
 
 ## 3. Contracts (who)
 
@@ -878,9 +895,9 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
 12. **Your devices as one page: decided** (the client lead, 2026-12-18, as
     recommended). Your devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new
-    device (§2.11, "Your devices opens on the device list"). The code lags
-    (CSD-133 gap `add-device-leaves-for-my-keys`), and so does the plan the
-    harness makes of this shell (§2.11).
+    device (§2.11, "Your devices opens on the device list"; planned at five
+    steps, two of them navigation). The code lags (CSD-133 gap
+    `add-device-leaves-for-my-keys`).
 
 ### 6.4 What moves with the shell, and is not changed by this card
 

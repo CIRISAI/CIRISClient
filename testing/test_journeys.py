@@ -177,13 +177,24 @@ def test_arm_b_reaches_the_group_through_people_on_proposed_tags(j, has_agent, w
     assert tags == nav and all(proposed)
 
 
-def test_the_approving_device_reaches_the_keys_in_three_presses_in_both_arms():
+#: Task 2's own steps on the approving device, after the navigation: Add a device (CSD-094 `device_open`), the
+#: request's Approve (`device_approve_open`), and Approve on the sheet (docs/ux-baseline/predicted.md, Task 2).
+TASK_2_OWN_STEPS = 3
+
+
+def test_the_approving_device_reaches_the_approve_card_in_three_presses_today_and_two_under_arm_b():
+    # CSD-149 §6.3, 12 (decided 2026-12-18): Your devices opens on CSD-133's page, and CSD-094's card is drawn on it
+    # (§2.11, "One card drawn on another card's page"). Read the old way, through the keys row, arm B is 3 presses.
     a, b = host_adapters._Shell(nav_map.GRID), B
     for has_agent in (False, True):
-        assert a.hops(a.opening(has_agent), "IdentityManagement", has_agent, "wide") == [
+        assert a.hops(a.opening(has_agent), "CSD-094", has_agent, "wide") == [
             "btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]
-        assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == [
-            "destination_me", "nav_me_devices", "nav_epistemic_identity_management"]
+        nav = b.hops(b.opening(has_agent), "CSD-094", has_agent, "wide")
+        assert nav == ["destination_me", "nav_me_devices"]
+        assert len(nav) + TASK_2_OWN_STEPS == 5                                 # Task 2, arm B: five steps
+        assert len(a.hops(a.opening(has_agent), "CSD-094", has_agent, "wide")) + TASK_2_OWN_STEPS == 6
+        # the key roster is the ID entry's; the card itself is reached by its own screen on today's shell
+        assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == ["destination_me", "nav_me_id"]
 
 
 def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
