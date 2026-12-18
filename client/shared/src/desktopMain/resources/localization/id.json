@@ -5392,7 +5392,7 @@
       "appearance_save": "Simpan tampilan",
       "appearance_title": "Tampilan",
       "cancel_button": "Batal",
-      "confirm_block_body": "Memblokir akan menolak semua lalu lintas dari peer ini. Anda dapat membuka blokir nanti.",
+      "confirm_block_body": "Memblokir akan menandai orang ini di perangkat ini. Tindakan ini belum menghentikan pesan atau panggilan mereka. Anda dapat membuka blokir nanti.",
       "confirm_block_button": "Blokir",
       "confirm_block_title": "Blokir peer ini?",
       "copy_key_id": "Salin id kunci",

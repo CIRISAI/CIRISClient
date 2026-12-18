@@ -5392,7 +5392,7 @@
       "appearance_save": "외관 저장",
       "appearance_title": "외관",
       "cancel_button": "취소",
-      "confirm_block_body": "차단하면 이 피어의 모든 트래픽이 거부됩니다. 나중에 차단을 해제할 수 있습니다.",
+      "confirm_block_body": "차단하면 이 기기에서 이 사람이 차단된 것으로 표시됩니다. 아직은 이 사람의 메시지나 통화를 막지 않습니다. 나중에 차단을 해제할 수 있습니다.",
       "confirm_block_button": "차단",
       "confirm_block_title": "이 피어를 차단할까요?",
       "copy_key_id": "키 ID 복사",

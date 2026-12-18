@@ -5392,7 +5392,7 @@
       "appearance_save": "Görünümü kaydet",
       "appearance_title": "Görünüm",
       "cancel_button": "İptal",
-      "confirm_block_body": "Engelleme, bu eşten tüm trafiği reddedecek. Daha sonra engellemeyi kaldırabilirsiniz.",
+      "confirm_block_body": "Engelleme, bu kişiyi bu cihazda işaretler. Henüz mesajlarını veya aramalarını durdurmaz. Daha sonra engellemeyi kaldırabilirsiniz.",
       "confirm_block_button": "Engelle",
       "confirm_block_title": "Bu eşi engellensin mi?",
       "copy_key_id": "Anahtar kimliğini kopyala",

@@ -5392,7 +5392,7 @@
       "appearance_save": "Aussehen speichern",
       "appearance_title": "Aussehen",
       "cancel_button": "Abbrechen",
-      "confirm_block_body": "Das Blockieren verweigert allen Verkehr von diesem Peer. Du kannst später entsperren.",
+      "confirm_block_body": "Das Blockieren markiert diese Person auf diesem Gerät. Es stoppt ihre Nachrichten oder Anrufe noch nicht. Sie können die Blockierung später wieder aufheben.",
       "confirm_block_button": "Blockieren",
       "confirm_block_title": "Diesen Peer blockieren?",
       "copy_key_id": "Schlüssel-ID kopieren",

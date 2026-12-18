@@ -5392,7 +5392,7 @@
       "appearance_save": "外観を保存",
       "appearance_title": "外観",
       "cancel_button": "キャンセル",
-      "confirm_block_body": "ブロックすると、このピアからのすべてのトラフィックが拒否されます。後でブロックを解除できます。",
+      "confirm_block_body": "ブロックすると、このデバイス上でこの相手にマークが付きます。相手のメッセージや通話はまだ停止されません。後でブロックを解除できます。",
       "confirm_block_button": "ブロック",
       "confirm_block_title": "このピアをブロックしますか?",
       "copy_key_id": "キー ID をコピー",

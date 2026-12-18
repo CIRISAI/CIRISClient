@@ -5392,7 +5392,7 @@
       "appearance_save": "Enregistrer l'apparence",
       "appearance_title": "Apparence",
       "cancel_button": "Annuler",
-      "confirm_block_body": "Le blocage refusera tout le trafic de ce pair. Vous pouvez débloquer plus tard.",
+      "confirm_block_body": "Bloquer marque cette personne sur cet appareil. Cela n'arrête pas encore ses messages ni ses appels. Vous pouvez la débloquer plus tard.",
       "confirm_block_button": "Bloquer",
       "confirm_block_title": "Bloquer ce pair ?",
       "copy_key_id": "Copier l'ID de clé",

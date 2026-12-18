@@ -5392,7 +5392,7 @@
       "appearance_save": "保存外观",
       "appearance_title": "外观",
       "cancel_button": "取消",
-      "confirm_block_body": "屏蔽将拒绝来自此对等节点的所有流量。您可以稍后解除屏蔽。",
+      "confirm_block_body": "屏蔽会在此设备上标记此人。目前尚不会阻止其消息或通话。您可以稍后解除屏蔽。",
       "confirm_block_button": "屏蔽",
       "confirm_block_title": "屏蔽此对等节点?",
       "copy_key_id": "复制密钥 ID",
