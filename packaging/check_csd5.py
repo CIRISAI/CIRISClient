@@ -6,6 +6,7 @@
     python3 packaging/check_csd5.py --tags CSD-070     # old tag -> derived tag, for that card
     python3 packaging/check_csd5.py --unclaimed CSD-070  # the tags in its Kotlin files no card accounts for, file:line
     python3 packaging/check_csd5.py --parts CSD-065    # the independent parts of a card, and the `csd:parts` block to declare
+    python3 packaging/check_csd5.py --where CSD-005    # where a card's states go: what each group of inputs multiplies them by
     python3 packaging/check_csd5.py --write-tla        # regenerate formal/csd5/<card>.tla and .cfg
     python3 packaging/check_csd5.py --write-baseline   # re-record packaging/csd5/baseline.json (refuses if a card is in error)
     python3 packaging/check_csd5.py --self-test        # plant one defect per law; prove each goes red
@@ -2292,6 +2293,133 @@ def show_parts(card_id: str) -> int:
     print("\n```yaml csd:parts")
     print(yaml.safe_dump(decl, sort_keys=False, default_flow_style=None, width=120).rstrip())
     print("```")
+    return 0
+
+
+def where_groups(m: "Model") -> list[tuple[str, list[str]]]:
+    """The card's inputs as groups of slots, every slot in exactly one: each context key, each local, each read with
+    its carries (and the values it was taken over), each preview (likewise), each write in flight, and the open sheet."""
+    out = [(f"context `{c}`", [c]) for c in m.context] + [(f"local `{n}`", [n]) for n in m.locals]
+    for r, b in m.reads.items():
+        out.append((f"read `{r}`", [r] + [f"{r}.{c}" for c in (b.get("carries") or {})]
+                    + [f"{r}@{v}" for v in m.answers.get(r, [])]))
+    out += [(f"preview `{p}`", [p] + [f"{p}@{v}" for v in m.answers.get(p, [])]) for p in m.previews]
+    out += [(f"write in flight `{w}`", [w]) for w in m.flights] + [("the open sheet", ["sheet"])]
+    if sorted(s for _, g in out for s in g) != sorted(m.slots):
+        raise CardError(f"{m.card}: the groups of `--where` do not cover each slot once; a new kind of input needs one")
+    return out
+
+
+def where_table(m: "Model", ex: "Explorer") -> tuple[int, int, list[dict]]:
+    """Where an explored card's states go: (states, stored, one row per group of `where_groups`, then one per read's
+    display-only facets). A row says how many distinct values the group takes (`own`), how many states are left when
+    it is projected out (`left`; `left_stored` of those the explorer would store) and the ratio (`times`). Computed
+    from the stored states, each weighted by the facet values it stands for (`Explorer.variants`), so it is exact.
+    It empties `ex.parent`: each stored state is kept as bytes, in group order, so a group is one slice."""
+    groups = where_groups(m)
+    order = [ex.ix[x] for _, g in groups for x in g]
+    spans, at = [], 0
+    for label, g in groups:
+        spans.append((label, at, at + len(g), [ex.ix[x] for x in g]))
+        at += len(g)
+    values = sorted({v for vals in m.domain.values() for v in vals} | {"-", "same", "diff", "blank"})
+    if len(values) > 255:
+        raise CardError(f"{m.card}: more than 255 distinct values; `--where` packs one value in a byte")
+    code = {v: i for i, v in enumerate(values)}
+    fr = ex.facet_reads
+    shared: dict[tuple, tuple] = {}
+    enc, fac = [], []
+    answered = [set() for _ in fr]              # per facet read: the values of its other carries it is answered with
+    unanswered = [False for _ in fr]
+    for s in ex.parent:
+        enc.append(bytes([code[s[i]] for i in order]))
+        f = []
+        for j, (_, ri, kidx, _, t) in enumerate(fr):
+            if s[ri] == "ok":
+                k = tuple(s[i] for i in kidx)
+                answered[j].add(k)
+                f.append(len(t[k]))
+            else:
+                unanswered[j] = True
+                f.append(1)
+        f = tuple(f)
+        fac.append(shared.setdefault(f, f))
+    ex.parent.clear()
+
+    def prod(xs):
+        p = 1
+        for x in xs:
+            p *= x
+        return p
+    weight = {f: prod(f) for f in shared}
+    states, stored = sum(weight[f] for f in fac), len(enc)
+    rows = []
+    for label, a, b, gi in spans:
+        inside = {j for j, (_, ri, _, _, _) in enumerate(fr) if ri in gi}
+        without = {f: prod(x for j, x in enumerate(f) if j not in inside) for f in shared}
+        within = {f: prod(f[j] for j in inside) for f in shared}
+        seen: set = set()
+        left = 0
+        for e, f in zip(enc, fac):
+            k = e[:a] + e[b:]
+            if k not in seen:
+                seen.add(k)
+                left += without[f]
+        left_stored = len(seen)
+        seen = set()
+        own = 0
+        for e, f in zip(enc, fac):
+            q = e[a:b]
+            if q not in seen:
+                seen.add(q)
+                own += within[f]
+        rows.append({"group": label, "slots": [m.slots[i] for i in gi], "own": own, "left": left,
+                     "left_stored": left_stored, "times": states / left})
+    for j, (r, ri, kidx, fidx, t) in enumerate(fr):
+        names = [m.slots[i].split(".", 1)[1] for i in fidx]
+        apart = sum(weight[f] // f[j] for f in fac)
+        own = len({v for k in answered[j] for v in t[k]}) + (1 if unanswered[j] else 0)
+        rows.append({"group": f"display-only facets of `{r}`: {', '.join(names)}", "slots": [m.slots[i] for i in fidx],
+                     "own": own, "left": apart, "left_stored": stored, "times": states / apart, "apart": True})
+    return states, stored, rows
+
+
+def show_where(card_id: str) -> int:
+    """Explore one card once and print, per group of inputs, how much it multiplies the states, its own values and the
+    states left without it: where the count goes (CIRISClient#545)."""
+    reg = load_registry()
+    path = Path(card_id) if card_id.endswith(".md") else next((p for p in csd5_cards() if p.name.startswith(card_id)), None)
+    if path is None or not path.exists():
+        print(f"no CSD/5 card matches {card_id}")
+        return 1
+    m, why = load_model(path, reg)
+    if m is None:
+        print(f"FAIL {why}")
+        return 1
+    ex = Explorer(m)
+    try:
+        ex.explore()
+    except CardError as e:
+        print(f"FAIL {e}")
+        return 1
+    facets = m.display_facets()
+    states, stored, rows = where_table(m, ex)
+    print(f"{m.card} {m.surface}: {states:,} states ({stored:,} stored), explored once"
+          + (" (whole: `--where` ignores `csd:parts`)" if m.parts_decl is not None else "")
+          + ". Each group of inputs projected out:\n")
+    head = f"{'multiplies':>10}  {'own values':>10}  {'states left':>12}  {'stored left':>12}  group"
+    print(head)
+    for r in sorted((r for r in rows if not r.get("apart")), key=lambda r: (-r["times"], r["group"])):
+        carried = [x.split(".", 1)[1] + ("*" if x in facets else "") for x in r["slots"] if "." in x]
+        print(f"{r['times']:>10.2f}  {r['own']:>10,}  {r['left']:>12,}  {r['left_stored']:>12,}  {r['group']}"
+              + (f" ({', '.join(carried)})" if carried else ""))
+    apart = [r for r in rows if r.get("apart")]
+    if apart:
+        print("\n* display-only: explored apart from the flow and not stored (FSD/CSD5.md §7.4). Projected out alone:")
+        for r in apart:
+            print(f"{r['times']:>10.2f}  {r['own']:>10,}  {r['left']:>12,}  {r['left_stored']:>12,}  {r['group']}")
+    print("\n`multiplies` is the states over the states left once the group is projected out; `own values` the "
+          "distinct values the group takes; a group nothing else depends on multiplies by its own values.")
     return 0
 
 
@@ -6895,6 +7023,21 @@ def self_test(tlc: str | None = None) -> int:
     print(f"[{'accepted' if gate_ok else 'REFUSED'}] Facets: an act guard that reads `list.flag` makes it flow again, "
           f"with the same states ({gn_on}, {gx_on.stored} stored)")
     facet_refused += 0 if gate_ok else 1
+    # `--where` on the same card, explored with the reduction: each row is a projection of every state the full model
+    # reaches.
+    wm, wx, wn, _ = faceted(facet_card())
+    w_states, w_stored, w_rows = where_table(wm, wx)
+    every = list(fx_off.parent)
+    w_ok = (w_states, w_stored) == (wn, fx_on.stored) and len(w_rows) == len(where_groups(wm)) + 1
+    for row in w_rows:
+        gi = sorted(fx_off.ix[x] for x in row["slots"])
+        keep = [i for i in range(len(every[0])) if i not in gi]
+        w_ok = w_ok and (row["left"], row["own"]) == (len({tuple(s[i] for i in keep) for s in every}),
+                                                       len({tuple(s[i] for i in gi) for s in every}))
+    accepted += 1
+    print(f"[{'accepted' if w_ok else 'REFUSED'}] --where: each group's values and the states left without it are a "
+          f"projection of every state the full model reaches ({len(w_rows)} groups)")
+    facet_refused += 0 if w_ok else 1
     extra.append(("Facets", "a carried value an act reads, forced into the display-only set",
                   faceted(facet_card(), force=("list.rows",))[3][:1]))
     extra.append(("Facets", "the same carried value, with the text scan blinded, is still caught by the parsed model",
@@ -7375,6 +7518,7 @@ def main() -> int:
     ap.add_argument("--tags", metavar="CSD-NNN", help="print old tag -> derived tag for one card")
     ap.add_argument("--unclaimed", metavar="CSD-NNN", help="print, per Kotlin file the card names, each tag no card accounts for, with file:line")
     ap.add_argument("--parts", metavar="CSD-NNN", help="derive the independent parts of one card and print the `csd:parts` block")
+    ap.add_argument("--where", metavar="CSD-NNN", help="explore one card once and print how much each group of inputs multiplies its states")
     ap.add_argument("--write-tla", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--debts", action="store_true", help="with --write-baseline: also re-record `undrawn_reasons` (L5)")
@@ -7403,6 +7547,8 @@ def main() -> int:
         return show_unclaimed(args.unclaimed)
     if args.parts:
         return show_parts(args.parts)
+    if args.where:
+        return show_where(args.where)
     return gate(args)
 
 
