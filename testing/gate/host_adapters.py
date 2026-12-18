@@ -153,10 +153,13 @@ class _Shell:
         return nav_map.opening(has_agent)
 
     def hops(self, place: dict, screen: str, has_agent: bool, window: str):
+        """`screen` is a screen, or a card (`CSD-094`): the screen its acts are on, which under the destinations shell
+        is the page CSD-149 §2.11 draws it on (nav_map.card_screen)."""
         from testing.gate import nav_map  # noqa: PLC0415
         if self.variant() == nav_map.DESTINATIONS:
             got = nav_map.hops_destinations(place, screen, has_agent=has_agent)
             return None if got is None else got[0]
+        screen = nav_map.target_screen(screen, nav_map.GRID)
         return nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
 
     @staticmethod

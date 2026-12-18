@@ -1,7 +1,8 @@
 # CSD-133 — My devices (My things › Devices & keys)
 
 **CSD**: CSD-133 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the steward's ruling of 2026-11-04: self keys, devices and agents are three rosters, so three cards, because removing an occurrence is destructive and belongs on its own card
-**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device)
+**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device), CSD-149 (the destinations shell: Your devices opens on this page)
+**Under the destinations shell**: Your devices (Me) opens on this card's page, with "Add a device" on it (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12). "Add a device" there is CSD-094's act, and CSD-094's card (the window, its code and the requests with their Approve) and CSD-095's held changes are drawn on this page above the list (CSD-149 §2.11).
 **Flow**: none yet — release is driven under CSD-037's tags
 **Built**: `ui/screens/MyDevicesScreen.kt`, `NavSurface.MyDevices`, `ownedDevices()` (`models/federation/NodeCode.kt`); tested by `OwnedAgentsTest`. Read against the 0.6 candidate, CIRISServer `e06b8e71`; 0.5 is retired and this card has no 0.5 path
 
@@ -29,11 +30,17 @@ screen: MyDevices
 **Its own row under My things › Devices & keys,** between My keys and Agents
 you own. Every owned node is on exactly one of My devices and AI assistants you own, by
 `ownedAgents()`. "Your nodes" is gone as a term: a node you own is a device.
-**Add a device** goes to My keys (`Screen.IdentityManagement`), where the owner's
-side of adding one lives: CSD-094 opens the window and approves or denies the
-request, and CSD-093 is the new device's side. This card shows neither; it is the
-list the flow starts from and the place the new device is meant to appear (§2.2,
-open question 1). **Claim a device** is CSD-085.
+**Add a device** is the owner's side of adding one, CSD-094's: it opens the
+window, and the request a new device then makes is approved or denied; CSD-093
+is the new device's side. Under the destinations shell (decided 2026-12-18,
+CSD-149 §6.3, 12) CSD-094's card is drawn on this page, above the list, so "Add
+a device" opens the window here and the request is answered here, and the new
+device appears in the list below it (§2.2, open question 1). That is one press
+fewer than opening My keys first. Today "Add a device" leaves for My keys
+(`Screen.IdentityManagement`), where CSD-094's card is placed (gap
+`add-device-leaves-for-my-keys`). This card's model keeps `add` as that press: the
+window, the requests and their writes are CSD-094's model, not this one's.
+**Claim a device** is CSD-085.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -134,7 +141,9 @@ acts:
   - {id: entry, effect: [{ask: owned}, {ask: roster}]}
   # Under a read that failed (no answer, or a status with no reason id): ask again. `load()` reads the roster too.
   - {id: list_retry, present: "owned = failed", effect: [{ask: owned}, {ask: roster}]}
-  # Add a device: opens My keys, where CSD-094 starts the owner's side. Nothing is sent from here.
+  # Add a device: hands to CSD-094's card, which opens the window (CSD-094 `device_open`). Under the destinations
+  # shell that card is on this page (decided 2026-12-18); today the press opens My keys, where it is placed (gap
+  # `add-device-leaves-for-my-keys`). This card sends nothing.
   - {id: add, effect: [{leave: true}]}
   # Claim a device: opens CSD-085's screen.
   - {id: claim, effect: [{leave: true}]}
@@ -257,6 +266,15 @@ which the outcome block draws only while the release is pending.
 The model has no `release_hidden`: every node serves the release. The model also
 leaves out that the offer to force is drawn by the code only after `self.release_self_requires_force`, that the code reads the list again after `self.release_incomplete` and `self.evict_incomplete` (the model's refusal does not).
 
+```yaml csd:code_gaps
+- id: add-device-leaves-for-my-keys
+  card: 'under the destinations shell Your devices opens on this page, and "Add a device" on it is CSD-094''s act: CSD-094''s card (the window, its code, the requests and their Approve) is drawn here above the list, CSD-095''s held changes under it (section 2, decided 2026-12-18, CSD-149 section 6.3, 12)'
+  code: 'Add a device navigates to Screen.IdentityManagement (My keys), where ApproveDeviceCard and SelfRosterCard are placed; this screen draws no part of CSD-094''s card nor CSD-095''s held changes'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
+  open_while: 'testableClickable\("btn_my_devices_add"\) \{ onAddDevice\(\) \}'
+  blocked_on: 'CIRISClient#385'
+```
+
 ## 3. Contracts (who)
 
 Local node, the address the client always uses for these: `GET /v1/setup/owned-nodes`
@@ -278,7 +296,8 @@ calls none of them.
 
 ## 4. Flow (how)
 
-1. My things › Devices & keys › My devices: `card_my_devices_page`.
+1. My things › Devices & keys › My devices: `card_my_devices_page`. Under the destinations shell: Me › Your
+   devices, which opens on this page (CSD-149 §2.11).
 2. After CSD-094's confirm, the new device is listed (see §2.2 for what blocks that today).
 3. `btn_identity_release_{key}` opens CSD-037's release confirm.
 4. A held release reads as held, never as done.

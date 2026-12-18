@@ -345,8 +345,8 @@ lists them.
 
 | Surface | Card | Today (group) | Moves to | Why, where it is not obvious |
 |---|---|---|---|---|
-| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, Your devices and ID | approving a new device is under Your devices (§2.5); the same screen is the ID entry's |
-| MyDevices | CSD-133 | Devices & keys | **Me**, Your devices | |
+| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page Your devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under Your devices (§2.5; §6.3, 12) |
+| MyDevices | CSD-133 | Devices & keys | **Me**, Your devices | Your devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
 | OwnedAgents | CSD-132 | Devices & keys | **Me**, Your devices | an agent you own runs on a node you own; each row is marked as an AI |
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
 | ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
@@ -620,9 +620,45 @@ The same on `compact` and `wide` (§2.1, 3).
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
 decided): the tag is the one its `ItemRow` derives, and it stays proposed until
-the shell is built (CSD-005 gap `people-group-rows`). Today one page lists every group the person is in,
-each in its own section (CSD-103); under this shell the group's row opens that
-page, and the section of that group is where its members are.
+the shell is built (CSD-005 gap `people-group-rows`). A group's row opens that group's page (CSD-103,
+which takes the group as its input; §6.3, 11, decided). Today one page lists
+every group the person is in, each in its own section (CSD-103 gap
+`one-group-per-page`).
+
+**Your devices opens on the device list** (the client lead, 2026-12-18, §6.3,
+12). Your devices is the one entry that holds several cards and does not list
+them: it opens on CSD-133's page, the person's devices. "Add a device" is on
+that page and is CSD-094's act, so it opens the window there and then, and the
+requests a new device makes, with their Approve, are drawn on the same page,
+above the list; CSD-095's held changes to your devices are drawn under them
+(§2.5's "Me, under Your devices"). The AI assistants you own (CSD-132) are a
+row on that page. The key roster (CSD-037) is the ID entry's. Approving a new
+device is then Me, Your devices, Add a device, the request's Approve, and
+Approve on the sheet: five steps, two of them navigation, one press fewer than
+a list of three cards. The app lags (Add a device leaves for My keys, CSD-133
+gap `add-device-leaves-for-my-keys`).
+
+The two tables below say it in the form the host's shell part reads
+(`testing/gate/nav_map.py`, with §2.7 and the table of tags above). A card in
+the first is reached where it is drawn, not on its own screen: a plan that
+names the card (`nav_map --screen CSD-094`) lands on the page it is drawn on.
+An entry in the second does not list the cards it holds: it opens on one
+card's page, and each other card it holds is a row on that page, reached by
+its own row's tag (today's `nav_epistemic_<surface id>`). Neither table holds
+a tag, so the table of tags above reads neither row.
+
+**One card drawn on another card's page.**
+
+| Card | Its own screen | Drawn on the page of |
+|---|---|---|
+| CSD-094 | IdentityManagement | MyDevices |
+| CSD-095 | IdentityManagement | MyDevices |
+
+**An entry that opens on one card's page.**
+
+| Entry | Opens on | The other cards it holds |
+|---|---|---|
+| Me: Your devices | MyDevices | a row each on that page (OwnedAgents) |
 
 ## 3. Contracts (who)
 
@@ -849,18 +885,19 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
     part). §2.11's row tag is the one that `ItemRow` derives; it stays proposed
     until the shell is built.
-11. **One page per group, or one page of every group.** CSD-103's screen
-    lists every group the person is in, each in a section; this card says
-    "each with one page". Opening a group's row on today's screen lands on all
-    of them. *Recommended:* CSD-103 takes the group as its input and draws one
-    group (`GET /v1/communities/{community_id}`), which changes its model; not
-    made here. **Decides: the client lead.**
-12. **Your devices as one page.** Under the rule of §2.11 Your devices holds
-    three cards (CSD-037/094/095's screen, CSD-133, CSD-132), so approving a
-    new device is a press on Me, on Your devices, then on the card's row: as
-    many presses as today's My things. *Recommended:* Your devices opens on
-    CSD-133's list with "Add a device" on it, as the brief's Task 2 says, which
-    takes one press off. **Decides: the client lead.**
+11. **One page per group: decided** (the client lead, 2026-12-18, as
+    recommended). CSD-103 takes the group as its input and draws that one group
+    (`GET /v1/communities/{community_id}`): its members, its invitations, add,
+    invite and remove (CSD-103 §1 and its model). It is reached from the
+    group's row on People and from a chat's details, which is how a group of
+    two reaches it (CIRISClient#523). Today's screen still lists every group in
+    sections (CSD-103 gap `one-group-per-page`).
+12. **Your devices as one page: decided** (the client lead, 2026-12-18, as
+    recommended). Your devices opens on CSD-133's list with "Add a device" on
+    it, as the brief's Task 2 says, which takes one press off approving a new
+    device (§2.11, "Your devices opens on the device list"; planned at five
+    steps, two of them navigation). The code lags (CSD-133 gap
+    `add-device-leaves-for-my-keys`).
 
 ### 6.4 What moves with the shell, and is not changed by this card
 

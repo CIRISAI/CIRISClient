@@ -26,8 +26,10 @@ pace: {step_s: 1.0, end_s: 3.0}
 devices:
   app: {destination: group_member_invited}
 stills:
-  # CSD-103's `rooms` answered: Community members, after the presses that reach it, with the group's section.
-  - {name: members, device: app, after: CSD-103.rooms, caption: "the group's members, from where the app opens"}
+  # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section (the
+  # card's read is the one group, GET /v1/communities/{community_id}; today's app reads the tier's list and draws the
+  # same tags, gap `one-group-per-page`).
+  - {name: members, device: app, after: CSD-103.group, caption: "the group's members, from where the app opens"}
   # CSD-103's `contacts` answered: "Invite someone" pressed, the contacts to pick from.
   - {name: picker, device: app, after: CSD-103.contacts, caption: "Invite someone: the contacts to pick from"}
   # `add_submit_invite` pressed: the sheet that says what inviting does, before it is confirmed.

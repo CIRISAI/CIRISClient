@@ -49,8 +49,7 @@
   ],
   "CSD-103": [
     "bool:contacts.other",
-    "bool:invites.not_mounted",
-    "bool:rooms.any"
+    "bool:invites.not_mounted"
   ],
   "CSD-110": [
     "bool:rooms.any"
