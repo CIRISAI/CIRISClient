@@ -40,6 +40,20 @@ class UxVariantsTest {
     }
 
     @Test
+    fun test_mode_holds_the_animation_still_unless_motion_is_asked_for() {
+        UxVariants.load(emptyMap(), testMode = false)
+        assertEquals(false, UxVariants.holdsStill())
+        UxVariants.load(mapOf("CIRIS_VARIANT_DEMO" to "on"), testMode = true)
+        assertEquals(true, UxVariants.holdsStill())
+        UxVariants.load(mapOf("CIRIS_VARIANT_MOTION" to "on"), testMode = true)
+        assertEquals(false, UxVariants.holdsStill())
+        // MOTION is not a known variant: /state reports it only when given
+        assertEquals(mapOf("CIRIS_VARIANT_DEMO" to "control", "CIRIS_VARIANT_MOTION" to "on"), UxVariants.reported())
+        UxVariants.load(mapOf("CIRIS_VARIANT_MOTION" to "on"), testMode = false)
+        assertEquals(false, UxVariants.holdsStill())
+    }
+
+    @Test
     fun a_pair_the_harness_would_not_emit_is_ignored() {
         UxVariants.load(
             mapOf("CIRIS_VARIANT_demo" to "on", "CIRIS_VARIANT_X" to "a b", "CIRIS_VARIANT_OK" to "yes"),
