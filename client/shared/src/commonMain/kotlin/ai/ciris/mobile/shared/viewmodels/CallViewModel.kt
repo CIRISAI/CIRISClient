@@ -399,10 +399,22 @@ class CallViewModel(
         _videoUnavailable.value = false
         videoCodec = encoder.codecId
         videoCodecName = encoder.codecName
+        PlatformLogger.i(CALL_LOG_TAG, "[camera] opened; encoder ${encoder.codecName} opened at 640x480")
+        var firstSent = false
         camera = ai.ciris.mobile.shared.calls.media.CallVideo(
             session = session, source = source, encoder = encoder, scope = scope,
             render = { _, _, _ -> }, receive = false,
-            publish = { f -> session.publish(f).also { sent -> if (sent) stats.sent(f.payload.size) } },
+            publish = { f ->
+                session.publish(f).also { sent ->
+                    if (sent) {
+                        stats.sent(f.payload.size)
+                        if (!firstSent) {
+                            firstSent = true
+                            PlatformLogger.i(CALL_LOG_TAG, "[camera] first video frame sent (${f.payload.size} bytes)")
+                        }
+                    }
+                }
+            },
             preview = { frame ->
                 stats.captured(frame.width, frame.height)
                 frame.toImageBitmapSafe()?.let { _selfPicture.value = it }

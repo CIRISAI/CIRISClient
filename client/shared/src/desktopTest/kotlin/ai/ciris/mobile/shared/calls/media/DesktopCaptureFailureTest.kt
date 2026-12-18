@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.calls.media
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -10,6 +11,23 @@ import kotlin.test.assertTrue
  * and still "unavailable" was a log line with no reason in it (Linux, client 0.6.13).
  */
 class DesktopCaptureFailureTest {
+    /** The bytes after FFmpeg's NUL are whatever was in memory; none of them reach the log. */
+    @Test fun onlyTheTextBeforeTheNulIsRead() {
+        val stray = byteArrayOf(0x41, 0x7f, 0x13, 0xc3.toByte(), 0x28, 0x53, 0x45, 0x43, 0x52, 0x45, 0x54)
+        val bytes = "No such file or directory".encodeToByteArray() + byteArrayOf(0) + stray
+        assertEquals("No such file or directory", cString(bytes))
+        assertEquals("", cString(byteArrayOf(0) + stray))
+        assertEquals("abc", cString("a\u0001b\nc".encodeToByteArray()))
+    }
+
+    @Test fun ffmpegsErrorTextEndsAtItsNul() {
+        if (!Ffmpeg.loaded) return println("[capture] skipped: ${Ffmpeg.error}")
+        val text = ffmpegError(-2)
+        assertTrue(text.endsWith(" (-2)"), "the code follows the text: $text")
+        assertTrue(text.none { it.isISOControl() || it == '\uFFFD' }, "nothing unprintable: $text")
+        assertTrue(text.length < 80, "only FFmpeg's message, not the buffer: $text")
+    }
+
     @Test fun aDeviceThatDoesNotOpenSaysWhyForEachOptionSet() {
         if (!Ffmpeg.loaded) return println("[capture] skipped: ${Ffmpeg.error}")
         val missing = "/no/such/camera/device0"

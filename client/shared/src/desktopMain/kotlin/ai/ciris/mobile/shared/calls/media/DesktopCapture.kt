@@ -227,14 +227,31 @@ private fun run(vararg cmd: String): String? = try {
     null
 }
 
-/** FFmpeg's text for an error code, with the code. */
+/**
+ * FFmpeg's text for an error code, with the code.
+ *
+ * Only the bytes before FFmpeg's terminating NUL are read. `BytePointer.string`
+ * on a sized pointer reads the whole buffer, so the uninitialised bytes after
+ * the message went into the log, and logs are shared.
+ */
 internal fun ffmpegError(code: Int): String {
-    val buf = BytePointer(256L)
+    val buf = BytePointer(ERR_BUF)
     return try {
-        if (av_strerror(code, buf, 256L) == 0) "${buf.string} ($code)" else "error $code"
+        if (av_strerror(code, buf, ERR_BUF) != 0) return "error $code"
+        val bytes = ByteArray(ERR_BUF.toInt())
+        buf.get(bytes)
+        "${cString(bytes)} ($code)"
     } finally {
         buf.deallocate()
     }
+}
+
+private const val ERR_BUF = 256L
+
+/** The text before the first NUL, as UTF-8, with anything that is not printable dropped. */
+internal fun cString(bytes: ByteArray): String {
+    val end = bytes.indexOf(0.toByte()).let { if (it < 0) bytes.size else it }
+    return bytes.decodeToString(0, end).filter { !it.isISOControl() && it != '\uFFFD' }
 }
 
 /** What a capture device may hand over. Nothing here carries a patent licence question. */

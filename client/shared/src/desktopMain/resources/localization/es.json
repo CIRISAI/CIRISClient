@@ -2395,6 +2395,7 @@
     "identity_revoke_confirm": "¿Revocar esta clave?",
     "identity_revoke_confirm_body": "Esto elimina el dispositivo de tu yo. Ya no podrá actuar como tú. Para un dispositivo robado, firma con un dispositivo superviviente — nunca con el perdido.",
     "identity_roster_empty": "Aún no hay claves inscritas. Añade una abajo.",
+    "identity_roster_unreadable": "Tus dispositivos no se pueden mostrar en este momento. Es posible que falten algunos en esta lista.",
     "identity_roster_title": "Tus claves",
     "identity_scan_qr": "Escanear QR",
     "identity_self_title": "Tu fed-ID",

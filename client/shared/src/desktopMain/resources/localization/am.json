@@ -2829,6 +2829,7 @@
     "identity_revoke_confirm": "ይህን ቁልፍ ይሰርዙ?",
     "identity_revoke_confirm_body": "ይህ መሣሪያውን ከራስህ ያስወግዳል። ከእንግዲህ እንደ አንተ መስራት አይችልም። ለተሰረቀ መሣሪያ በተረፈ መሣሪያ ፈርም — ፈጽሞ በጠፋው አይደለም።",
     "identity_roster_empty": "እስካሁን ምንም ቁልፎች አልተመዘገቡም። ከታች አንዱን ይጨምሩ።",
+    "identity_roster_unreadable": "መሣሪያዎችዎ አሁን ሊታዩ አይችሉም። አንዳንዶቹ ከዚህ ዝርዝር ጠፍተው ሊሆን ይችላል።",
     "identity_roster_title": "የእርስዎ ቁልፎች",
     "identity_scan_qr": "QR ቃኝ",
     "identity_self_title": "የአንተ fed-ID",

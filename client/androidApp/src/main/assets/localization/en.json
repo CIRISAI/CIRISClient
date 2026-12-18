@@ -2352,6 +2352,7 @@
     "identity_revoke_confirm": "Revoke this key?",
     "identity_revoke_confirm_body": "This removes the device from your self. It can no longer act as you. For a stolen device, sign with a surviving device — never the lost one.",
     "identity_roster_empty": "No keys enrolled yet. Add one below.",
+    "identity_roster_unreadable": "Your devices can't be shown right now. Some may be missing from this list.",
     "identity_roster_title": "Your keys",
     "identity_scan_qr": "Scan QR",
     "identity_self_title": "Your fed-ID",

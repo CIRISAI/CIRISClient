@@ -3012,6 +3012,7 @@
     "identity_revoke_confirm": "이 키를 폐기할까요?",
     "identity_revoke_confirm_body": "이 기기를 내 자아에서 제거합니다. 더 이상 나로서 행동할 수 없습니다. 도난당한 기기의 경우 남아 있는 기기로 서명하세요 — 분실한 기기로는 절대 하지 마세요.",
     "identity_roster_empty": "아직 등록된 키가 없습니다. 아래에서 추가하세요.",
+    "identity_roster_unreadable": "지금은 사용자의 기기를 표시할 수 없습니다. 일부가 이 목록에서 누락될 수 있습니다.",
     "identity_roster_title": "본인의 키",
     "identity_scan_qr": "QR 스캔",
     "identity_self_title": "내 페더레이션 ID",

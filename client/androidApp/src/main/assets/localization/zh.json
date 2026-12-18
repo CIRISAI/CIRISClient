@@ -2298,6 +2298,7 @@
     "identity_revoke_confirm": "要撤销此密钥吗？",
     "identity_revoke_confirm_body": "此操作会将该设备从您的自我身份中移除，它将无法再以您的身份行事。若设备被盗，请用仍在手中的设备签名 — 绝不要用丢失的那台。",
     "identity_roster_empty": "尚未注册任何密钥。请在下方添加一个。",
+    "identity_roster_unreadable": "您的设备目前无法显示。此列表中可能缺少部分设备。",
     "identity_roster_title": "您的密钥",
     "identity_scan_qr": "扫描二维码",
     "identity_self_title": "您的联邦 ID",

@@ -2937,6 +2937,7 @@
     "identity_revoke_confirm": "Soke wannan maɓalli?",
     "identity_revoke_confirm_body": "Wannan yana cire na'urar daga kanku. Ba za ta ƙara iya aiki a matsayinku ba. Ga na'urar da aka sace, ku sa hannu da na'urar da ta rage — kada ku taɓa amfani da wadda ta ɓace.",
     "identity_roster_empty": "Babu maɓallan da aka yi rajista tukuna. Ƙara ɗaya a ƙasa.",
+    "identity_roster_unreadable": "Ba a iya nuna na'urorinku a yanzu ba. Wasu na iya ɓacewa daga wannan jerin.",
     "identity_roster_title": "Maɓallanku",
     "identity_scan_qr": "Duba QR",
     "identity_self_title": "fed-ID ɗinku",

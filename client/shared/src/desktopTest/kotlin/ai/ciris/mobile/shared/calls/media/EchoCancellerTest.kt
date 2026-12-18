@@ -254,3 +254,18 @@ class EchoCancellerTest {
         assertEquals(0.0, outE, "a microphone that hears nothing sends nothing, however loud the far end")
     }
 }
+
+/** Whether echo cancelling works is in the log: one line per ten seconds of capture. */
+class EchoCancellerReportTest {
+    @Test fun tenSecondsOfCaptureWriteOneReport() {
+        val lines = mutableListOf<String>()
+        val aec = EchoCanceller().also { it.report = { l -> lines += l } }
+        val frame = ShortArray(480) { (kotlin.math.sin(it / 7.0) * 3000).toInt().toShort() }
+        repeat(999) { aec.farEnd(frame); aec.capture(frame) }
+        kotlin.test.assertEquals(0, lines.size, "no report before ten seconds: $lines")
+        aec.farEnd(frame); aec.capture(frame)
+        kotlin.test.assertEquals(1, lines.size, "one report at ten seconds: $lines")
+        kotlin.test.assertTrue(lines[0].startsWith("[echo] speaker=playing "), lines[0])
+        kotlin.test.assertTrue("reduction=" in lines[0] && "leak=" in lines[0], lines[0])
+    }
+}

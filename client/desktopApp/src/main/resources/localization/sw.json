@@ -2695,6 +2695,7 @@
     "identity_revoke_confirm": "Ubatilishe ufunguo huu?",
     "identity_revoke_confirm_body": "Hii huondoa kifaa kutoka kwa nafsi yako. Hakiwezi tena kutenda kama wewe. Kwa kifaa kilichoibwa, tia saini kwa kifaa kilichosalia — kamwe si kile kilichopotea.",
     "identity_roster_empty": "Hakuna funguo zilizosajiliwa bado. Ongeza moja hapa chini.",
+    "identity_roster_unreadable": "Vifaa vyako haviwezi kuonyeshwa kwa sasa. Baadhi huenda yasionekane kwenye orodha hii.",
     "identity_roster_title": "Funguo zako",
     "identity_scan_qr": "Changanua QR",
     "identity_self_title": "Fed-ID yako",

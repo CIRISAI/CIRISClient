@@ -135,6 +135,7 @@ fun IdentityManagementScreen(
 ) {
     val identityKeyId by viewModel.identityKeyId.collectAsState()
     val occurrences by viewModel.occurrences.collectAsState()
+    val rosterUnreadable by viewModel.rosterUnreadable.collectAsState()
     val enrolledIdentity by viewModel.enrolledIdentity.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val busy by viewModel.busy.collectAsState()
@@ -290,6 +291,13 @@ fun IdentityManagementScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(localizedString("mobile.common_loading"), fontSize = 12.sp)
                 }
+            } else if (rosterUnreadable && occurrences.isEmpty()) {
+                // A failed or empty read: never "no keys enrolled" under it.
+                Text(
+                    localizedString("mobile.identity_roster_unreadable"),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else if (occurrences.isEmpty()) {
                 Text(
                     localizedString("mobile.identity_roster_empty"),

@@ -2688,6 +2688,7 @@
     "identity_revoke_confirm": "Revocare questa chiave?",
     "identity_revoke_confirm_body": "Questo rimuove il dispositivo dal tuo sé. Non potrà più agire come te. Per un dispositivo rubato, firma con un dispositivo superstite — mai con quello perso.",
     "identity_roster_empty": "Ancora nessuna chiave registrata. Aggiungine una qui sotto.",
+    "identity_roster_unreadable": "Al momento non è possibile mostrare i tuoi dispositivi. Alcuni potrebbero mancare da questo elenco.",
     "identity_roster_title": "Le tue chiavi",
     "identity_scan_qr": "Scansiona QR",
     "identity_self_title": "Il tuo fed-ID",

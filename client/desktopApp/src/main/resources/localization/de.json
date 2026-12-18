@@ -2581,6 +2581,7 @@
     "identity_revoke_confirm": "Diesen Schlüssel widerrufen?",
     "identity_revoke_confirm_body": "Dies entfernt das Gerät aus Ihrem Selbst. Es kann nicht mehr als Sie handeln. Bei einem gestohlenen Gerät signieren Sie mit einem verbliebenen Gerät — niemals mit dem verlorenen.",
     "identity_roster_empty": "Noch keine Schlüssel hinzugefügt. Fügen Sie unten einen hinzu.",
+    "identity_roster_unreadable": "Ihre Geräte können gerade nicht angezeigt werden. Einige fehlen möglicherweise in dieser Liste.",
     "identity_roster_title": "Ihre Schlüssel",
     "identity_scan_qr": "QR scannen",
     "identity_self_title": "Ihre Fed-ID",
