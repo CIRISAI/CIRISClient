@@ -97,7 +97,9 @@ def test_the_picked_contact_is_pressed_by_the_row_the_screen_draws(j):
 
 
 def test_what_is_not_asked_of_the_app_names_a_declared_gap(j):
-    assert _plan(j, "chat_with_person").not_asked() == {"CSD-091": {"length_counter": "counter-past-half-ceiling"}}
+    # CSD-005's Groups section (#537) is the card's and not yet the code's (`people-group-rows`, until #383).
+    assert _plan(j, "chat_with_person").not_asked() == {"CSD-005": {"groups": "people-group-rows"},
+                                                        "CSD-091": {"length_counter": "counter-past-half-ceiling"}}
     assert _plan(j, "group_member_invited").not_asked() == {"CSD-103": {
         "add_contact": "add-control-closes-at-the-sheet", "add_key": "add-control-closes-at-the-sheet"}}
 
