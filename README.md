@@ -267,7 +267,8 @@ them from those releases.
 
 ```bash
 # the client (JDK 17 + Android SDK)
-./gradlew -p client :shared:compileKotlinDesktop
+./gradlew -p client :shared:compileKotlinDesktop :shared:compileDebugKotlinAndroid
+python3 packaging/check_method_size.py      # every method of both outputs, under the budget
 ./gradlew -p client :shared:desktopTest
 ./gradlew -p client :desktopApp:packageUberJarForCurrentOS
 
@@ -318,6 +319,7 @@ Two things to know:
 | `client/tools/check_localization_sync.py --strict` | do the four bundles agree, and does every key referenced in commonMain resolve in `en.json`? | seconds |
 | `packaging/check_vendoring.py` | does `client/` match the state digest in `VENDORING.md` §1, with no never-vendor class (§2) present? | seconds |
 | `packaging/check_wheel_size.py` | does each wheel fit under 104,857,600 bytes? | seconds |
+| `packaging/check_method_size.py` (after the desktop and Android compiles) | is every method of `:shared`, read from both outputs' class files, under the budget, well below the JVM's 65,535 bytes of code? A parser that finds no class or no method fails; `--self-test` plants each defect | seconds |
 | `python -m readiness` | the build-readiness gates below | seconds |
 | `client/tools/check_test_vm_stop.py` | does every test that builds a view model and resets `Dispatchers.Main` call `stopViewModels(...)` (cancel AND join) first, or carry `// lint: test-scheduler-main` because its Main is a `StandardTestDispatcher`? A hard zero; `--self-test` plants the defect | seconds |
 | `client/tools/check_colour_literals.py` | has any file outside `ui/theme/CirisTokens.kt` gained a colour literal? A baseline that can only fall | seconds |

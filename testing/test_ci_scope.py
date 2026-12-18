@@ -3,10 +3,12 @@
 Three things are held here, and each has been seen red on a planted break (the pull request lists them):
 
   * the table: what a docs change, a card, common Kotlin, a test, a workflow file and an unknown path each start;
-  * the readers: the walk's imports and data, the e2e runner's imports and the files Gradle reads from outside
-    client/ are re-derived from the readers themselves, so an input one of them gains is caught here;
+  * the readers: the walk's imports and data, the e2e runner's imports, the files Gradle reads from outside
+    client/ and the scripts each heavy job runs are re-derived from the readers themselves, so an input one of them
+    gains is caught here;
   * the workflow: every heavy job of build.yml is in the table under its own name and is gated on its own output,
-    and the CSD/5 walk is in one job of build.yml and still in packaging/gates.sh.
+    the CSD/5 walk is in one job of build.yml and still in packaging/gates.sh, and the gradle job compiles :shared
+    for desktop and Android and holds both outputs to the method-size budget (CIRISClient#535).
 
 Skipping is what has to be earned, so most assertions are of the form "this still starts".
 """
@@ -77,6 +79,11 @@ def test_a_change_under_testing_starts_no_heavy_job_unless_it_is_the_e2e_runner(
     assert started("testing/requirements.txt") == DESKTOP
 
 
+def test_the_method_size_check_starts_the_job_that_runs_it_and_no_other():
+    # Under the rule for packaging/check_*.py it would start nothing: changed, and never run before it merged.
+    assert started("packaging/check_method_size.py") == {"gradle", "wheels"}
+
+
 def test_this_workflow_and_this_script_start_everything():
     assert started(".github/workflows/build.yml") == ALL
     assert started("packaging/ci_scope.py") == ALL
@@ -134,6 +141,7 @@ def test_no_changed_path_starts_everything():
     ("testing/gate/first_run.py", False),
     ("testing/run_e2e.py", False),
     ("packaging/check_csd5.py", False),
+    ("packaging/check_method_size.py", False),
     ("packaging/gates.sh", False),
     (".github/workflows/publish.yml", False),
     (".github/actions/apt/action.yml", False),
@@ -278,10 +286,46 @@ def test_what_gradle_reads_from_outside_the_client_starts_it():
     assert {"VERSION", "packaging/aom/build_libaom.sh", "THIRD_PARTY_NOTICES.txt"} <= set(found), found
 
 
+def test_everything_the_android_compile_reads_starts_the_gradle_job():
+    """The gradle job compiles :shared for Android (CIRISClient#535): common and Android sources, and the generated API
+    it depends on. A change to any of them must start that job, or an Android-only break merges unseen again."""
+    files = [p for p in tracked() if p.startswith(("client/shared/src/commonMain/", "client/shared/src/androidMain/",
+                                                   "client/generated-api/"))]
+    assert len(files) > 600, len(files)
+    missing = [p for p in files if "gradle" not in started(p)]
+    assert not missing, f"the gradle job compiles these for Android and a change to them would not start it: {missing[:10]}"
+
+
+#: A script in a step's `run:`, after the `../` or `$GITHUB_WORKSPACE/` a step's working directory puts before it.
+_SCRIPT = re.compile(r"(?<![\w/.$])(?:\.\./|\$GITHUB_WORKSPACE/)?((?:packaging|client/tools|testing)/[\w./-]+\.(?:py|sh))")
+_MODULE = re.compile(r"\bpython3? -m ((?:packaging|testing)(?:\.\w+)+)")
+
+
+def test_every_script_a_heavy_job_runs_starts_that_job():
+    """A script a job runs is an input of that job. Under a rule that does not start the job, a change to it merges
+    with the job never having run it: packaging/check_*.py start nothing, because the checks job runs most of them."""
+    found: dict = {}
+    for key, name in scope.JOB_NAMES.items():
+        for step in _job(name)["steps"]:
+            run = str(step.get("run", ""))
+            for rel in _SCRIPT.findall(run) + [m.replace(".", "/") + ".py" for m in _MODULE.findall(run)]:
+                found.setdefault(rel, set()).add(key)
+    assert {"packaging/check_method_size.py", "packaging/virtual_audio.sh", "packaging/check_csd5.py",
+            "packaging/stage_artifacts.py", "testing/run_e2e.py"} <= set(found), sorted(found)
+    for rel, keys in sorted(found.items()):
+        assert (ROOT / rel).is_file(), f"build.yml runs {rel}, which is not in the tree"
+        for key in sorted(keys):
+            assert key in started(rel), f"`{scope.JOB_NAMES[key]}` runs {rel}, and a change to it would not start it"
+
+
 # ── the workflow ────────────────────────────────────────────────────────────────────────────────────────────────
 
 def workflow() -> dict:
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _job(name: str) -> dict:
+    return next(j for j in workflow()["jobs"].values() if j["name"] == name)
 
 
 def test_every_heavy_job_is_in_the_table_under_its_name_and_gated_on_its_output():
@@ -299,6 +343,39 @@ def test_every_heavy_job_is_in_the_table_under_its_name_and_gated_on_its_output(
     assert set(by_name) == set(scope.JOB_NAMES.values()) | {"scope", scope.ALWAYS}
     assert "gradle" in by_name["e2e (desktop)"][1]["needs"]
     assert str(by_name["wheels"][1]["if"]).startswith("always()")
+
+
+def test_the_gradle_job_compiles_shared_for_android_and_holds_both_outputs_to_the_budget():
+    """CIRISClient#535: from 2026-12-16 to 2026-12-18 main did not compile for Android and no pull request run said
+    so, because this job compiled desktop alone. The Android compile is a step of the gradle job, so it starts for
+    exactly the paths `gradle` starts for, and the budget reads what both compiles wrote."""
+    job = _job(scope.JOB_NAMES["gradle"])
+    steps = job["steps"]
+    runs = [str(s.get("run", "")) for s in steps]
+
+    def first(needle: str) -> int:
+        hits = [i for i, r in enumerate(runs) if needle in r]
+        assert hits, f"no step of the gradle job runs {needle!r}"
+        return hits[0]
+
+    android = first("./gradlew --no-daemon :shared:compileDebugKotlinAndroid")
+    budget = first("packaging/check_method_size.py")
+    assert first(":shared:compileKotlinDesktop") < android < budget < first(":shared:desktopTest"), \
+        "the order is: compile desktop, compile Android, the budget over both, then the tests"
+    for i in (android, budget):
+        # No condition and no excuse: a step that may fail or may not run is not the check #535 asked for.
+        assert "if" not in steps[i] and not steps[i].get("continue-on-error"), steps[i]["name"]
+    lines = [line.strip() for line in runs[budget].splitlines() if line.strip()]
+    assert lines[0] == "python3 packaging/check_method_size.py --self-test", lines
+    assert len(lines) == 2 and lines[1].startswith("python3 packaging/check_method_size.py"), lines
+    for flag in ("--target", "--classes", "--budget", "--self-test"):
+        assert flag not in lines[1], f"the check passes {flag}; it must read both outputs at the committed budget"
+    # What the budget reads is what the steps before it compiled.
+    checker = _load("check_method_size", "packaging/check_method_size.py")
+    assert set(checker.TARGETS) == {"desktop", "android"}, checker.TARGETS
+    for target, (_, task) in checker.TARGETS.items():
+        assert first(task) < budget, f"the budget reads the {target} classes, and no step before it runs {task}"
+    assert checker.BUDGET < 0.9 * checker.JVM_LIMIT, "the budget exists to fail well before the compiler does"
 
 
 def test_the_cheap_checks_run_on_every_event():
