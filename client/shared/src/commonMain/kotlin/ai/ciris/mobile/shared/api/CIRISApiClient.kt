@@ -2670,10 +2670,13 @@ class CIRISApiClient internal constructor(
         override suspend fun startShare(room: String): ai.ciris.mobile.shared.calls.CallShareAnswer {
             val client = federationHttpClient()
             try {
+                // NO BODY: the node's handler takes none (CIRISServer v0.7.1 `share(State, HeaderMap, Path)`).
+                // This sent `{}`, in a write of its own after the head; a node that answers before
+                // those two bytes are in answers `Connection: close` and resets the connection on
+                // them, and the app then read a reset in place of the 200: 15 of 20 starts lost in
+                // one call, none of 20 without the body (CallRequestBodiesTest, the matrix's share_starts).
                 val response = client.post("$nodeUrl${callPath(room)}/share") {
                     authHeader()?.let { header("Authorization", it) }
-                    contentType(ContentType.Application.Json)
-                    setBody("{}")
                 }
                 val raw = response.bodyAsText()
                 if (!response.status.isSuccess()) {

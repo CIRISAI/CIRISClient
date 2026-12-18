@@ -50,12 +50,14 @@ import kotlin.test.assertTrue
  * for the camera or the screen. What is not: the screen ([CallViewModel] and
  * the call screens are another check's) and the sound card.
  *
- * The two join ONE call, and every cell is run in it: a cell is about what a
- * call carries, and setting calls up and taking them down is the session's
- * check, not this one's. (The first full run joined and left per cell, and on
- * ciris-server 0.7.1 the second call in a room mostly never linked the two
- * nodes within a minute; that is recorded in the pull request, and is not what
- * this measures.)
+ * By default the two join ONE call and every cell is run in it: a cell is about
+ * what a call carries. With `call_per_cell` in the run's file (the runner's
+ * `--call-per-cell`) each cell is run in a call of its own, made
+ * `wait_between_calls_s` seconds after the leaves of the call before were answered;
+ * each row then says when its call was started and whether the two saw each
+ * other, and the `call_again` row says how many of those calls connected. (On
+ * ciris-server 0.7.1, edge 47.4.4, a call made at once after another mostly did
+ * not: CIRISEdge#1148.)
  *
  * A cell waits for what it needs to have happened (a quiet line, so many frames
  * heard, so many pictures decoded) and fails by naming what did not. It never
@@ -314,6 +316,28 @@ class CallMatrixTest {
             ).also { it.start() }
         }
 
+        /**
+         * The share is started and stopped [times] times, nothing sent on it: what is
+         * counted is the node's answer to each start. Returns what each lost start got.
+         */
+        fun shareStarts(times: Int): List<String> {
+            val lost = mutableListOf<String>()
+            repeat(times) { i ->
+                client.shareStartFailure = null
+                val stops = client.shareStops.get()
+                shareOf.start()
+                await("$name's share start ${i + 1} of $times to be answered", 30.0, { "state ${shareOf.state.value}" }) {
+                    val s = shareOf.state.value
+                    if (s is CallShare.State.Refused) throw Failed("$name's share start ${i + 1} was refused: ${s.reasonId}")
+                    s is CallShare.State.Sharing || s is CallShare.State.NotKnown
+                }
+                // A start that took is stopped by this; one that did not, CallShare has already asked the node to stop.
+                if (shareOf.state.value is CallShare.State.Sharing) shareOf.stop() else lost += client.shareStartFailure ?: "no reason kept"
+                await("$name's share stop ${i + 1} of $times to be answered", 20.0) { client.shareStops.get() > stops }
+            }
+            return lost
+        }
+
         /** This cell's sound and pictures stop; the call stays up for the next cell. */
         fun stopMedia() {
             runCatching { shareVideo?.stop() }
@@ -469,6 +493,16 @@ class CallMatrixTest {
                 note("A's share started on try", a.shareStartsLost.size + 1)
                 check(a.shareStartsLost.isEmpty()) { "the share was measured, but A had to start it ${a.shareStartsLost.size + 1} times: the node's answer to a start was lost (${a.shareStartsLost.joinToString("; ")})" }
             },
+            Cell(
+                "share_starts", "A starts and stops a share twenty times: every start is answered",
+                Setup(voiceHz = 660), Setup(voiceHz = 880),
+            ) {
+                val lost = a.shareStarts(SHARE_STARTS_COUNTED)
+                val kinds = lost.groupingBy { it }.eachCount().map { "${it.value} x ${it.key}" }.joinToString("; ")
+                note("share starts answered", "${SHARE_STARTS_COUNTED - lost.size} of $SHARE_STARTS_COUNTED")
+                if (lost.isNotEmpty()) note("what the lost starts got", kinds)
+                check(lost.isEmpty()) { "${lost.size} of $SHARE_STARTS_COUNTED share starts got no usable answer from the node ($kinds)" }
+            },
             Cell("camera_missing", "A has no camera; B has one", Setup(voiceHz = 660), Setup(voiceHz = 880, camera = Clip(640, 480))) {
                 await("A to decode 30 pictures from B", 40.0) { (a.received.camera()?.count ?: 0) >= 30 }
                 audioBothWays()
@@ -582,8 +616,9 @@ class CallMatrixTest {
         check(gaps <= n.size / 20) { "$who saw $gaps gaps in ${n.size} pictures: ${n.takeLast(40)}" }
     }
 
-    private fun run(cell: Cell, a: Side, b: Side): JsonObject {
+    private fun run(cell: Cell, a: Side, b: Side, ofTheCall: Map<String, String> = emptyMap()): JsonObject {
         val judge = Judge(a, b)
+        judge.measured += ofTheCall
         val t0 = System.nanoTime()
         var failure: String? = null
         try {
@@ -622,6 +657,29 @@ class CallMatrixTest {
         }
     }
 
+    /**
+     * Both join, and each sees the other within [seesWithin] seconds. Returns what
+     * did not happen, in its own words, or null; [facts] takes what it took.
+     */
+    private fun setUp(a: Client, b: Client, seesWithin: Double, facts: MutableMap<String, String>): String? {
+        val t0 = System.nanoTime()
+        return try {
+            a.session.join(true)
+            await("A to be in the call", 60.0, { "state ${a.session.state.value::class.simpleName}" }) { refusedOr(a) }
+            facts["A's join was answered after"] = "${(System.nanoTime() - t0) / 1_000_000} ms"
+            b.session.join(true)
+            await("B to be in the call", 60.0, { "state ${b.session.state.value::class.simpleName}" }) { refusedOr(b) }
+            facts["both joined after"] = "${(System.nanoTime() - t0) / 1_000_000} ms"
+            await("each to see the other in the call", seesWithin, { "A sees ${a.inCall()?.attendees?.size}, B sees ${b.inCall()?.attendees?.size}" }) {
+                a.inCall()?.attendees?.isNotEmpty() == true && b.inCall()?.attendees?.isNotEmpty() == true
+            }
+            facts["each saw the other after"] = "${(System.nanoTime() - t0) / 1_000_000} ms"
+            null
+        } catch (e: Failed) {
+            e.message
+        }
+    }
+
     private fun refusedOr(s: Client): Boolean {
         val st = s.session.state.value
         if (st is CallState.Refused) throw Failed("${s.name}'s join was refused: ${st.reasonId}")
@@ -642,47 +700,101 @@ class CallMatrixTest {
         check(unknown.isEmpty()) { "no such cell: $unknown (cells: ${all.map { it.name }})" }
         val results = mutableListOf<JsonObject>()
         fun client(name: String, key: String) = spec.getValue(key).jsonObject.let { Client(name, text(it, "url"), text(it, "token"), room) }
-        val a = client("A", "a")
-        val b = client("B", "b")
-        // One call for the run. Getting into it is the first row of the matrix.
-        val t0 = System.nanoTime()
-        var setup: String? = null
-        val facts = LinkedHashMap<String, String>()
-        try {
-            a.session.join(true)
-            await("A to be in the call", 60.0, { "state ${a.session.state.value::class.simpleName}" }) { refusedOr(a) }
-            b.session.join(true)
-            await("B to be in the call", 60.0, { "state ${b.session.state.value::class.simpleName}" }) { refusedOr(b) }
-            facts["both joined after"] = "${(System.nanoTime() - t0) / 1_000_000} ms"
-            await("each to see the other in the call", 60.0, { "A sees ${a.inCall()?.attendees?.size}, B sees ${b.inCall()?.attendees?.size}" }) {
-                a.inCall()?.attendees?.isNotEmpty() == true && b.inCall()?.attendees?.isNotEmpty() == true
-            }
-            facts["each saw the other after"] = "${(System.nanoTime() - t0) / 1_000_000} ms"
-        } catch (e: Failed) {
-            setup = e.message
-        }
-        println("[matrix] call_setup: ${setup?.let { "FAILED: $it" } ?: "ran"}")
-        results += buildJsonObject {
-            put("name", "call_setup")
-            put("status", if (setup == null) "ran" else "failed")
-            setup?.let { put("failure", it) }
+        val perCell = spec["call_per_cell"]?.jsonPrimitive?.content == "true"
+        val waitBetween = spec["wait_between_calls_s"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0
+        fun row(name: String, t0: Long, facts: Map<String, String>, failure: String?) = buildJsonObject {
+            put("name", name)
+            put("status", if (failure == null) "ran" else "failed")
+            failure?.let { put("failure", it) }
             put("seconds", (System.nanoTime() - t0) / 1e9)
             put("measured", JsonObject(facts.mapValues { JsonPrimitive(it.value) }))
         }
-        for (cell in all) {
-            if (asked.isNotEmpty() && cell.name !in asked) continue
-            if (setup != null) {
-                // No call, no cell: said for each one, so the board has no hole a reader takes for a pass.
-                results += buildJsonObject {
-                    put("name", cell.name); put("status", "failed"); put("seconds", 0.0)
-                    put("failure", "not started: the call was not set up ($setup)")
-                }
-                continue
-            }
-            results += run(cell, Side(a, cell.a), Side(b, cell.b))
+        fun notStarted(cell: Cell, why: String, facts: Map<String, String> = emptyMap()) = buildJsonObject {
+            // No call, no cell: said for each one, so the board has no hole a reader takes for a pass.
+            put("name", cell.name); put("status", "failed"); put("seconds", 0.0)
+            put("failure", "not started: $why")
+            put("measured", JsonObject(facts.mapValues { JsonPrimitive(it.value) }))
         }
-        val unanswered = listOfNotNull(a.leave(), b.leave())
-        if (unanswered.isNotEmpty()) println("[matrix] ${unanswered.joinToString("; ")}")
+        val wanted = all.filter { asked.isEmpty() || it.name in asked }
+        if (!perCell) {
+            // One call for the run. Getting into it is the first row of the matrix.
+            val a = client("A", "a")
+            val b = client("B", "b")
+            val t0 = System.nanoTime()
+            val facts = LinkedHashMap<String, String>()
+            val setup = setUp(a, b, 60.0, facts)
+            println("[matrix] call_setup: ${setup?.let { "FAILED: $it" } ?: "ran"}")
+            results += row("call_setup", t0, facts, setup)
+            for (cell in wanted) {
+                results += if (setup != null) notStarted(cell, "the call was not set up ($setup)") else run(cell, Side(a, cell.a), Side(b, cell.b))
+            }
+            val unanswered = listOfNotNull(a.leave(), b.leave())
+            if (unanswered.isNotEmpty()) println("[matrix] ${unanswered.joinToString("; ")}")
+        } else {
+            // A call per cell: the first call is `call_setup`, and every cell after it is a call made
+            // again in the same room, [waitBetween] seconds after the leaves of the one before.
+            class Again(val cell: String, val startedAfterMs: Long, val sawAfterMs: Long?)
+            val again = mutableListOf<Again>()
+            var leavesAnswered = 0L
+            val tAll = System.nanoTime()
+            kotlin.run {
+                val a = client("A", "a")
+                val b = client("B", "b")
+                val t0 = System.nanoTime()
+                val facts = LinkedHashMap<String, String>()
+                var setup = setUp(a, b, 60.0, facts)
+                val unanswered = listOfNotNull(a.leave(), b.leave())
+                if (setup == null && unanswered.isNotEmpty()) setup = unanswered.joinToString("; ")
+                leavesAnswered = System.nanoTime()
+                println("[matrix] call_setup: ${setup?.let { "FAILED: $it" } ?: "ran"}")
+                results += row("call_setup", t0, facts, setup)
+            }
+            for (cell in wanted) {
+                // The wait IS what this run varies (0 is "at once"), so it is a stated time and not a condition.
+                while ((System.nanoTime() - leavesAnswered) / 1e9 < waitBetween) Thread.sleep(20)
+                val a = client("A", "a")
+                val b = client("B", "b")
+                val startedAfterMs = (System.nanoTime() - leavesAnswered) / 1_000_000
+                val t0 = System.nanoTime()
+                val facts = LinkedHashMap<String, String>()
+                facts["this call was started"] = "$startedAfterMs ms after the leaves of the call before were answered"
+                val setup = setUp(a, b, SEES_AGAIN_S, facts)
+                val saw = if (setup == null) (System.nanoTime() - t0) / 1_000_000 else null
+                facts["the two saw each other"] = saw?.let { "yes, $it ms after the first join" }
+                    ?: "no: A sees ${a.inCall()?.attendees?.size}, B sees ${b.inCall()?.attendees?.size}"
+                again += Again(cell.name, startedAfterMs, saw)
+                var result = if (setup != null) notStarted(cell, "this call was not set up ($setup)", facts) else run(cell, Side(a, cell.a), Side(b, cell.b), facts)
+                val unanswered = listOfNotNull(a.leave(), b.leave())
+                leavesAnswered = System.nanoTime()
+                if (unanswered.isNotEmpty() && result.getValue("status").jsonPrimitive.content == "ran") {
+                    result = JsonObject(result + mapOf("status" to JsonPrimitive("failed"), "failure" to JsonPrimitive(unanswered.joinToString("; "))))
+                }
+                results += result
+            }
+            // The plain statement: of the calls made again, how many connected the two.
+            val connected = again.filter { it.sawAfterMs != null }
+            val facts = LinkedHashMap<String, String>()
+            facts["asked to wait between calls"] = "${"%.0f".format(waitBetween)} s"
+            facts["calls made after another call"] = "${again.size}"
+            facts["of them, the two saw each other in"] = "${connected.size} of ${again.size}"
+            if (again.isNotEmpty()) {
+                facts["started after the leaves of the call before"] = "${again.minOf { it.startedAfterMs }} to ${again.maxOf { it.startedAfterMs }} ms"
+            }
+            if (connected.isNotEmpty()) {
+                facts["time to see each other, where they did"] = "${connected.minOf { it.sawAfterMs!! }} to ${connected.maxOf { it.sawAfterMs!! }} ms after the first join"
+            }
+            val lost = again.filter { it.sawAfterMs == null }
+            if (lost.isNotEmpty()) facts["the calls that did not connect"] = lost.joinToString(", ") { "${it.cell} (${it.startedAfterMs} ms after)" }
+            val failure = when {
+                again.isEmpty() -> "no call was made again: no cell was asked for"
+                lost.isNotEmpty() -> "${lost.size} of ${again.size} calls made ${"%.0f".format(waitBetween)} s after the call before did not connect: " +
+                    "the two sides did not see each other within ${"%.0f".format(SEES_AGAIN_S)} s of joining"
+                else -> null
+            }
+            println("[matrix] call_again: ${failure?.let { "FAILED: $it" } ?: "ran"}")
+            for ((k, v) in facts) println("[matrix]   $k: $v")
+            results += row("call_again", tAll, facts, failure)
+        }
         File(text(spec, "results")).writeText(buildJsonObject { put("cells", JsonArray(results)) }.toString())
         val failed = results.filter { it.getValue("status").jsonPrimitive.content != "ran" }
         assertTrue(failed.isEmpty(), "cells that failed: " + failed.joinToString("; ") { "${it.getValue("name").jsonPrimitive.content}: ${it["failure"]?.jsonPrimitive?.content}" })
@@ -695,8 +807,12 @@ class CallMatrixTest {
         const val ECHO_DB = 15.0
         /** A line with no frame for this long has delivered everything the last cell sent. */
         const val QUIET_NANOS = 400_000_000L
+        /** How long a call made again is given for its two sides to see each other. */
+        const val SEES_AGAIN_S = 30.0
         /** How often a person would press share again before giving up. */
         const val SHARE_STARTS = 3
+        /** Enough starts that a start lost one time in ten shows. */
+        const val SHARE_STARTS_COUNTED = 20
 
         fun dbfs(energy: Double, samples: Long): Double = 20 * log10(sqrt(energy / samples).coerceAtLeast(1e-3) / 32768.0)
     }
