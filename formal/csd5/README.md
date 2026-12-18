@@ -16,7 +16,7 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 | `CSD005.tla` | CSD-005 People | 2,818,380 | not run yet (CI's `csd5 (TLC)`) | 4 |
 | `CSD007.tla` | CSD-007 Files | 19,049 | not run yet (CI's `csd5 (TLC)`) | 10 |
 | `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
-| `CSD110.tla` | CSD-110 Chats (every conversation the person is in) | 57,020 | not run yet (CI's `csd5 (TLC)`) | 14 |
+| `CSD110.tla` | CSD-110 Chats (every conversation the person is in) | 80,060 | not run yet (CI's `csd5 (TLC)`) | 14 |
 | `CSD149.tla` | CSD-149 The shell (the frame: five destinations, the stop) | 34 | not run yet (CI's `csd5 (TLC)`) | 3 |
 | `CSD134.tla` | CSD-134 Calls | 1,300,476 | not run yet (CI's `csd5 (TLC)`) | 10 |
 
