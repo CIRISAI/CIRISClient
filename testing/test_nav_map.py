@@ -187,9 +187,11 @@ def test_the_destinations_follow_the_cards_rule():
     assert hops["Files"]["chain"] == ["destination_files"]
     assert hops["CommunityChats"]["chain"] == hops["AffiliationsChats"]["chain"] == ["destination_chats"]
     assert hops["Help"]["chain"] == ["destination_more", "nav_more_help"]              # a row of one card opens it
-    assert hops["IdentityManagement"]["chain"] == [
-        "destination_me", "nav_me_devices", "nav_epistemic_identity_management"]      # a row of several lists them
-    assert hops["IdentityManagement"]["proposed"] == [True, True, False]
+    assert hops["IdentityManagement"]["chain"] == ["destination_me", "nav_me_id"]   # an entry of one card opens it
+    # Your devices holds several cards and opens on one card's page (§2.11): that card is the entry, the others a row
+    assert hops["MyDevices"]["chain"] == ["destination_me", "nav_me_devices"]
+    assert hops["OwnedAgents"]["chain"] == ["destination_me", "nav_me_devices", "nav_epistemic_owned_agents"]
+    assert hops["OwnedAgents"]["proposed"] == [True, True, False]
     assert hops["CommunityRoster"]["chain"] == ["destination_people", "row_contacts_group.<group>"]
     assert hops["UserChat"]["chain"][0] == "destination_chats"
 
@@ -218,3 +220,36 @@ def test_a_placement_the_frame_cannot_reach_fails_loudly(monkeypatch):
     monkeypatch.setattr(nav_map, "shell_card", lambda text=None: parsed)
     with pytest.raises(ValueError, match="Help is placed under more, 'help'"):
         nav_map.build_destinations(has_agent=True)
+
+
+def test_a_card_drawn_on_another_card_s_page_is_reached_there():
+    # CSD-149 §2.11: CSD-094's card is drawn on the page Your devices opens on (CSD-133's), not on its own screen
+    d = nav_map.shell_card()
+    assert d["drawn_on"] == {"CSD-094": "MyDevices", "CSD-095": "MyDevices"}
+    assert d["opens_on"] == {("me", "your devices"): "MyDevices"}
+    place = nav_map.opening_destinations()
+    for has_agent in (False, True):
+        assert nav_map.card_screen("CSD-094", nav_map.DESTINATIONS, has_agent) == "MyDevices"
+        assert nav_map.card_screen("CSD-094", nav_map.GRID, has_agent) == "IdentityManagement"
+        assert nav_map.hops_destinations(place, "CSD-094", has_agent=has_agent) == (
+            ["destination_me", "nav_me_devices"], [True, True])
+        assert nav_map.card_screen("CSD-037", nav_map.DESTINATIONS, has_agent) == "IdentityManagement"
+
+
+def test_the_card_on_page_tables_fail_loudly_when_broken():
+    text = nav_map.SHELL_CARD.read_text(encoding="utf-8")
+    # the lead line gone: the map will not fall back to listing the entry's cards
+    gone = text.replace("**One card drawn on another card's page.**", "**Cards elsewhere.**")
+    assert gone != text
+    with pytest.raises(ValueError, match="One card drawn on another card's page"):
+        nav_map.shell_card(gone)
+    # a page that is no surface of §2.7
+    wrong = text.replace("| CSD-094 | IdentityManagement | MyDevices |", "| CSD-094 | IdentityManagement | Nowhere |")
+    assert wrong != text
+    with pytest.raises(ValueError, match="Nowhere"):
+        nav_map.shell_card(wrong)
+    # an entry that is none of §2.11's
+    stray = text.replace("| Me: Your devices | MyDevices |", "| Me: Your gadgets | MyDevices |")
+    assert stray != text
+    with pytest.raises(ValueError, match="Your gadgets"):
+        nav_map.shell_card(stray)

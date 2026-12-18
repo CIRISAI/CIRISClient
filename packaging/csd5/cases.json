@@ -4564,18 +4564,18 @@
    "view_tags": []
   },
   {
-   "id": "CSD-103 rooms=ok",
+   "id": "CSD-103 group=ok",
    "card": "CSD-103",
-   "member": "rooms",
+   "member": "group",
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": []
   },
   {
-   "id": "CSD-103 rooms=failed",
+   "id": "CSD-103 group=failed",
    "card": "CSD-103",
-   "member": "rooms",
+   "member": "group",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
@@ -4643,29 +4643,29 @@
    "view_tags": []
   },
   {
-   "id": "CSD-103 rooms.kind=listed",
+   "id": "CSD-103 group.kind=shown",
    "card": "CSD-103",
-   "member": "rooms.kind",
+   "member": "group.kind",
    "kind": "read",
-   "outcome": "listed",
+   "outcome": "shown",
    "confirm_before": false,
    "view_tags": []
   },
   {
-   "id": "CSD-103 rooms.kind=refused",
+   "id": "CSD-103 group.kind=refused",
    "card": "CSD-103",
-   "member": "rooms.kind",
+   "member": "group.kind",
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
    "view_tags": []
   },
   {
-   "id": "CSD-103 rooms.kind=not_mounted",
+   "id": "CSD-103 group.kind=gone",
    "card": "CSD-103",
-   "member": "rooms.kind",
+   "member": "group.kind",
    "kind": "read",
-   "outcome": "not_mounted",
+   "outcome": "gone",
    "confirm_before": false,
    "view_tags": []
   },

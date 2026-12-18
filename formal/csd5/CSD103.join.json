@@ -7,7 +7,7 @@
  "card": "CSD-103",
  "surface": "community_roster",
  "registry_draft": 6,
- "distinct_states": 33529,
+ "distinct_states": 31777,
  "context": [],
  "locals": {
   "adding": {
@@ -46,37 +46,37 @@
   }
  },
  "reads": {
-  "rooms": {
+  "group": {
    "of": [],
    "carries": {
     "kind": {
      "type": "enum",
      "values": [
-      "listed",
+      "shown",
       "refused",
-      "not_mounted"
-     ]
-    },
-    "any": {
-     "type": "bool"
+      "gone"
+     ],
+     "keyed_on": "reason_id"
     },
     "late": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     },
     "full": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     },
     "own": {
-     "type": "bool"
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "rooms.kind = listed or (not rooms.any and not rooms.late and not rooms.full and not rooms.own)",
-    "rooms.any or (not rooms.late and not rooms.full and not rooms.own)"
+    "group.kind = shown or (not group.late and not group.full and not group.own)"
    ],
    "via": {
     "verb": "GET",
-    "path": "/v1/communities"
+    "path": "/v1/communities/{}"
    }
   },
   "contacts": {
@@ -121,10 +121,10 @@
  },
  "previews": {},
  "defs": {
-  "listed": "rooms = ok and rooms.kind = listed and rooms.any",
+  "shown": "group = ok and group.kind = shown",
   "legacy": "invites = ok and invites.not_mounted",
-  "open_ok": "listed and not rooms.full",
-  "seat_unread": "listed and (seats = failed or (seats = ok and seats.refused))"
+  "open_ok": "shown and not group.full",
+  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused))"
  },
  "writes": {
   "remove": {
@@ -152,11 +152,11 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "listed or not listed",
+     "while": "shown or not shown",
      "opened_by": [
       {
        "id": "remove_open",
-       "present": "listed and not rooms.own",
+       "present": "shown and not group.own",
        "enabled": null,
        "per": "member",
        "tags": {
@@ -168,7 +168,7 @@
    ],
    "entered_at": "community",
    "stage": "removal",
-   "observed_by": "rooms.any",
+   "observed_by": "group.own",
    "via": {
     "verb": "DELETE",
     "path": "/v1/communities/{}/members/{}"
@@ -274,7 +274,7 @@
    ],
    "entered_at": "community",
    "stage": "widening",
-   "observed_by": "rooms.any",
+   "observed_by": "group.own",
    "via": {
     "verb": "POST",
     "path": "/v1/communities/{}/members"
@@ -283,31 +283,29 @@
  },
  "drawn": [
   {
-   "id": "rooms",
+   "id": "group",
    "primitive": "StateBlock",
    "bound_to": {
-    "read": "rooms"
+    "read": "group"
    },
    "per": null,
    "present": null,
    "tags": {
-    "root": "state_community_roster_rooms",
-    "idle": "state_community_roster_rooms__idle",
-    "loading": "state_community_roster_rooms__loading",
-    "error": "state_community_roster_rooms__error",
-    "refused": "state_community_roster_rooms__refused",
-    "not_on_this_node": "state_community_roster_rooms__not_on_this_node",
-    "empty": "state_community_roster_rooms__empty",
-    "populated": "state_community_roster_rooms__populated"
+    "root": "state_community_roster_group",
+    "idle": "state_community_roster_group__idle",
+    "loading": "state_community_roster_group__loading",
+    "error": "state_community_roster_group__error",
+    "refused": "state_community_roster_group__refused",
+    "gone": "state_community_roster_group__gone",
+    "populated": "state_community_roster_group__populated"
    },
    "states": {
-    "idle": "rooms = idle",
-    "loading": "rooms = pending",
-    "error": "rooms = failed",
-    "refused": "rooms = ok and rooms.kind = refused",
-    "not_on_this_node": "rooms = ok and rooms.kind = not_mounted",
-    "empty": "rooms = ok and rooms.kind = listed and not rooms.any",
-    "populated": "listed"
+    "idle": "group = idle",
+    "loading": "group = pending",
+    "error": "group = failed",
+    "refused": "group = ok and group.kind = refused",
+    "gone": "group = ok and group.kind = gone",
+    "populated": "shown"
    }
   },
   {
@@ -384,22 +382,22 @@
    "id": "section",
    "primitive": "CardShell",
    "bound_to": {
-    "read": "rooms"
+    "read": "group"
    },
-   "per": "room",
-   "present": "listed",
+   "per": "group",
+   "present": "shown",
    "tags": {
-    "root": "card_community_roster_section.<room>"
+    "root": "card_community_roster_section.<group>"
    }
   },
   {
    "id": "member",
    "primitive": "ItemRow",
    "bound_to": {
-    "read": "rooms"
+    "read": "group"
    },
    "per": "member",
-   "present": "listed",
+   "present": "shown",
    "tags": {
     "root": "row_community_roster_member.<member>"
    }
@@ -408,10 +406,10 @@
    "id": "member_late",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "rooms"
+    "read": "group"
    },
    "per": "member",
-   "present": "listed and rooms.late",
+   "present": "shown and group.late",
    "tags": {
     "root": "txt_community_roster_member_late.<member>"
    }
@@ -420,12 +418,12 @@
    "id": "room_full",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "rooms"
+    "read": "group"
    },
-   "per": "room",
-   "present": "listed and rooms.full",
+   "per": null,
+   "present": "shown and group.full",
    "tags": {
-    "root": "txt_community_roster_room_full.<room>"
+    "root": "txt_community_roster_room_full"
    }
   },
   {
@@ -486,10 +484,10 @@
    "id": "seat_read_failed",
    "primitive": "FieldRow",
    "bound_to": null,
-   "per": "room",
+   "per": null,
    "present": "seat_unread",
    "tags": {
-    "root": "txt_community_roster_seat_read_failed.<room>"
+    "root": "txt_community_roster_seat_read_failed"
    }
   }
  ]

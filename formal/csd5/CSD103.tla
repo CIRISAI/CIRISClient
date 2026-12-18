@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 33529 distinct states with this model; TLC
+   The Python explorer reaches 31777 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,8 +15,8 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_other = "-"]
+Ask_group(s) == [s EXCEPT !.r_group = "pending", !.c_group_kind = "-", !.c_group_late = "-", !.c_group_full = "-", !.c_group_own = "-"]
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_not_mounted = "-"]
-Ask_rooms(s) == [s EXCEPT !.r_rooms = "pending", !.c_rooms_kind = "-", !.c_rooms_any = "-", !.c_rooms_late = "-", !.c_rooms_full = "-", !.c_rooms_own = "-"]
 Ask_seats(s) == [s EXCEPT !.r_seats = "pending", !.c_seats_refused = "-"]
 Open_add(s) == [s EXCEPT !.sheet = "add"]
 Open_invite(s) == [s EXCEPT !.sheet = "invite"]
@@ -31,7 +31,7 @@ Set_refusal_none(s) == [s EXCEPT !.l_refusal = "none"]
 Set_refusal_refused(s) == [s EXCEPT !.l_refusal = "refused"]
 Drop_add_key(s) == [s EXCEPT !.l_add_key = "blank"]
 Drop_picked(s) == [s EXCEPT !.l_picked = "none"]
-Match_rooms(s) == TRUE
+Match_group(s) == TRUE
 Match_contacts(s) == TRUE
 Match_invites(s) == TRUE
 Match_seats(s) == TRUE
@@ -41,7 +41,7 @@ Match_seats(s) == TRUE
 Norm(s) ==
     LET n1 == IF (s.l_adding = "true") THEN s ELSE Drop_add_key(s)
         n2 == IF (n1.l_adding = "true") THEN n1 ELSE Drop_picked(n1)
-        n3 == IF ((((n2.r_rooms = "ok") /\ (n2.c_rooms_kind = "listed")) /\ (n2.c_rooms_any = "true")) \/ (~(((n2.r_rooms = "ok") /\ (n2.c_rooms_kind = "listed")) /\ (n2.c_rooms_any = "true")))) \/ n2.sheet # "remove" THEN n2 ELSE Close(n2)
+        n3 == IF (((n2.r_group = "ok") /\ (n2.c_group_kind = "shown")) \/ (~((n2.r_group = "ok") /\ (n2.c_group_kind = "shown")))) \/ n2.sheet # "remove" THEN n2 ELSE Close(n2)
         n4 == IF (n3.l_adding = "true") \/ n3.sheet # "invite" THEN n3 ELSE Close(n3)
         n5 == IF (n4.l_adding = "true") \/ n4.sheet # "add" THEN n4 ELSE Close(n4)
     IN  n5
@@ -52,12 +52,11 @@ Init == st =
          l_picked |-> "none",
          l_refusal |-> "none",
          l_done |-> "none",
-         r_rooms |-> "idle",
-         c_rooms_kind |-> "-",
-         c_rooms_any |-> "-",
-         c_rooms_late |-> "-",
-         c_rooms_full |-> "-",
-         c_rooms_own |-> "-",
+         r_group |-> "idle",
+         c_group_kind |-> "-",
+         c_group_late |-> "-",
+         c_group_full |-> "-",
+         c_group_own |-> "-",
          r_contacts |-> "idle",
          c_contacts_other |-> "-",
          r_invites |-> "idle",
@@ -66,12 +65,12 @@ Init == st =
          c_seats_refused |-> "-",
          sheet |-> "none"]
 
-Answers_rooms == {a \in [kind : {"listed", "refused", "not_mounted"}, any : {"false", "true"}, late : {"false", "true"}, full : {"false", "true"}, own : {"false", "true"}] : ((a.kind = "listed") \/ ((((~(a.any = "true")) /\ (~(a.late = "true"))) /\ (~(a.full = "true"))) /\ (~(a.own = "true")))) /\ ((a.any = "true") \/ (((~(a.late = "true")) /\ (~(a.full = "true"))) /\ (~(a.own = "true"))))}
+Answers_group == {a \in [kind : {"shown", "refused", "gone"}, late : {"false", "true"}, full : {"false", "true"}, own : {"false", "true"}] : ((a.kind = "shown") \/ (((~(a.late = "true")) /\ (~(a.full = "true"))) /\ (~(a.own = "true"))))}
 
-Answer_rooms ==
-    /\ st.r_rooms = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_rooms = "failed"])
-       \/ \E a \in Answers_rooms : st' = Norm([st EXCEPT !.r_rooms = "ok", !.c_rooms_kind = a.kind, !.c_rooms_any = a.any, !.c_rooms_late = a.late, !.c_rooms_full = a.full, !.c_rooms_own = a.own])
+Answer_group ==
+    /\ st.r_group = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_group = "failed"])
+       \/ \E a \in Answers_group : st' = Norm([st EXCEPT !.r_group = "ok", !.c_group_kind = a.kind, !.c_group_late = a.late, !.c_group_full = a.full, !.c_group_own = a.own])
 
 Answers_contacts == {a \in [other : {"false", "true"}] : TRUE}
 
@@ -96,7 +95,7 @@ Answer_seats ==
 
 Confirm_remove ==
     /\ st.sheet = "remove"
-    /\ st' \in {Norm(t) : t \in ({Ask_rooms(Set_refusal_failed(Close(st)))} \cup {Ask_rooms(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_refusal_refused(Close(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_refusal_failed(Close(st)))} \cup {Ask_group(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_refusal_refused(Close(st))})}
 
 Cancel_remove ==
     /\ st.sheet = "remove"
@@ -104,7 +103,7 @@ Cancel_remove ==
 
 Confirm_invite ==
     /\ st.sheet = "invite"
-    /\ st' \in {Norm(t) : t \in ({Ask_invites(Ask_rooms(Set_adding_false(Set_refusal_failed(Close(st)))))} \cup {Ask_invites(Set_adding_false(Set_done_invited(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_invites(Ask_group(Set_adding_false(Set_refusal_failed(Close(st)))))} \cup {Ask_invites(Set_adding_false(Set_done_invited(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
 
 Cancel_invite ==
     /\ st.sheet = "invite"
@@ -112,7 +111,7 @@ Cancel_invite ==
 
 Confirm_add ==
     /\ st.sheet = "add"
-    /\ st' \in {Norm(t) : t \in ({Ask_rooms(Set_adding_false(Set_refusal_failed(Close(st))))} \cup {Ask_rooms(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_adding_false(Set_refusal_failed(Close(st))))} \cup {Ask_group(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
 
 Cancel_add ==
     /\ st.sheet = "add"
@@ -120,28 +119,28 @@ Cancel_add ==
 
 Pick_add_contact ==
     /\ st.sheet = "none"
-    /\ (((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true")) /\ (st.r_contacts = "ok")) /\ (st.c_contacts_other = "true"))
+    /\ ((((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true")) /\ (st.r_contacts = "ok")) /\ (st.c_contacts_other = "true"))
     /\ TRUE
     /\ \E v \in {"none", "contact"} \ {st.l_picked} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_picked = v]}}
 
 Edit_add_key ==
     /\ st.sheet = "none"
-    /\ (((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true"))
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true"))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_add_key /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_add_key = c]}}
 
-Press_load_rooms ==
+Press_load ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_contacts(Ask_rooms(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_contacts(Ask_group(st))}}
 
-Press_load_room ==
+Press_load_door ==
     /\ st.sheet = "none"
-    /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true"))
+    /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_seats(Ask_invites(st))}}
 
@@ -149,52 +148,52 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_contacts(Ask_rooms(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_contacts(Ask_group(st))}}
 
 Press_remove_open ==
     /\ st.sheet = "none"
-    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_own = "true")))
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_own = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_remove(st)}}
 
 Press_add_open ==
     /\ st.sheet = "none"
-    /\ (((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (~(st.l_adding = "true")))
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (~(st.l_adding = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_done_none(Set_refusal_none(Set_adding_true(st)))}}
 
 Press_add_cancel ==
     /\ st.sheet = "none"
-    /\ (((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true"))
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_adding_false(st)}}
 
 Press_add_contacts_retry ==
     /\ st.sheet = "none"
-    /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true")) /\ (st.r_contacts = "failed"))
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true")) /\ (st.r_contacts = "failed"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_contacts(st)}}
 
 Press_add_submit_invite ==
     /\ st.sheet = "none"
-    /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true")) /\ (~((st.r_invites = "ok") /\ (st.c_invites_not_mounted = "true"))))
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true")) /\ (~((st.r_invites = "ok") /\ (st.c_invites_not_mounted = "true"))))
     /\ ((st.l_add_key # "blank") \/ (st.l_picked = "contact"))
     /\ st' \in {Norm(t) : t \in {Open_invite(st)}}
 
 Press_add_submit_add ==
     /\ st.sheet = "none"
-    /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~(st.c_rooms_full = "true"))) /\ (st.l_adding = "true")) /\ ((st.r_invites = "ok") /\ (st.c_invites_not_mounted = "true")))
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (st.l_adding = "true")) /\ ((st.r_invites = "ok") /\ (st.c_invites_not_mounted = "true")))
     /\ ((st.l_add_key # "blank") \/ (st.l_picked = "contact"))
     /\ st' \in {Norm(t) : t \in {Open_add(st)}}
 
 Press_seat_reload ==
     /\ st.sheet = "none"
-    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))))
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
 
 Next ==
-    \/ Answer_rooms
+    \/ Answer_group
     \/ Answer_contacts
     \/ Answer_invites
     \/ Answer_seats
@@ -206,8 +205,8 @@ Next ==
     \/ Cancel_add
     \/ Pick_add_contact
     \/ Edit_add_key
-    \/ Press_load_rooms
-    \/ Press_load_room
+    \/ Press_load
+    \/ Press_load_door
     \/ Press_refresh
     \/ Press_remove_open
     \/ Press_add_open
@@ -219,46 +218,39 @@ Next ==
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
-    (st.r_rooms # "idle" => Match_rooms(st))
+    (st.r_group # "idle" => Match_group(st))
     /\ (st.r_contacts # "idle" => Match_contacts(st))
     /\ (st.r_invites # "idle" => Match_invites(st))
     /\ (st.r_seats # "idle" => Match_seats(st))
-Inv_L2_rooms_exactly_one_state ==
+Inv_L2_group_exactly_one_state ==
     TRUE =>
-    /\ ((st.r_rooms = "idle") \/ (st.r_rooms = "pending") \/ (st.r_rooms = "failed") \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~((st.r_rooms = "idle") /\ (st.r_rooms = "pending"))
-    /\ ~((st.r_rooms = "idle") /\ (st.r_rooms = "failed"))
-    /\ ~((st.r_rooms = "idle") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")))
-    /\ ~((st.r_rooms = "idle") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")))
-    /\ ~((st.r_rooms = "idle") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))))
-    /\ ~((st.r_rooms = "idle") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~((st.r_rooms = "pending") /\ (st.r_rooms = "failed"))
-    /\ ~((st.r_rooms = "pending") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")))
-    /\ ~((st.r_rooms = "pending") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")))
-    /\ ~((st.r_rooms = "pending") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))))
-    /\ ~((st.r_rooms = "pending") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~((st.r_rooms = "failed") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")))
-    /\ ~((st.r_rooms = "failed") /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")))
-    /\ ~((st.r_rooms = "failed") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))))
-    /\ ~((st.r_rooms = "failed") /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~(((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")))
-    /\ ~(((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))))
-    /\ ~(((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~(((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))))
-    /\ ~(((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-    /\ ~((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))
-Inv_L3_rooms_honest_zero ==
+    /\ ((st.r_group = "idle") \/ (st.r_group = "pending") \/ (st.r_group = "failed") \/ ((st.r_group = "ok") /\ (st.c_group_kind = "refused")) \/ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")) \/ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+    /\ ~((st.r_group = "idle") /\ (st.r_group = "pending"))
+    /\ ~((st.r_group = "idle") /\ (st.r_group = "failed"))
+    /\ ~((st.r_group = "idle") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "refused")))
+    /\ ~((st.r_group = "idle") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")))
+    /\ ~((st.r_group = "idle") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+    /\ ~((st.r_group = "pending") /\ (st.r_group = "failed"))
+    /\ ~((st.r_group = "pending") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "refused")))
+    /\ ~((st.r_group = "pending") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")))
+    /\ ~((st.r_group = "pending") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+    /\ ~((st.r_group = "failed") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "refused")))
+    /\ ~((st.r_group = "failed") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")))
+    /\ ~((st.r_group = "failed") /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+    /\ ~(((st.r_group = "ok") /\ (st.c_group_kind = "refused")) /\ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")))
+    /\ ~(((st.r_group = "ok") /\ (st.c_group_kind = "refused")) /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+    /\ ~(((st.r_group = "ok") /\ (st.c_group_kind = "gone")) /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
+Inv_L3_group_honest_zero ==
     TRUE =>
-    /\ ((st.r_rooms = "idle") => st.r_rooms = "idle")
-    /\ ((st.r_rooms = "pending") => st.r_rooms = "pending")
-    /\ ((st.r_rooms = "failed") => st.r_rooms = "failed")
-    /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) => st.r_rooms = "ok")
-    /\ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) => st.r_rooms = "ok")
-    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) => st.r_rooms = "ok")
-    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
+    /\ ((st.r_group = "idle") => st.r_group = "idle")
+    /\ ((st.r_group = "pending") => st.r_group = "pending")
+    /\ ((st.r_group = "failed") => st.r_group = "failed")
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "refused")) => st.r_group = "ok")
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "gone")) => st.r_group = "ok")
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
-    /\ ((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) => st.r_rooms = "ok")
-    /\ (((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (st.c_rooms_late = "true")) => st.r_rooms = "ok")
-    /\ (((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (st.c_rooms_full = "true")) => st.r_rooms = "ok")
+    (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_full = "true")) => st.r_group = "ok")
 ================================================================

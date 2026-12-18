@@ -18,7 +18,7 @@ ciris-harness plan chat_with_person --mode node|agent [--window compact]
 ciris-harness plan group_member_invited --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited --mode node|agent [--window compact]
-python3 -m testing.gate.nav_map --screen IdentityManagement [--node] [--variant destinations]
+python3 -m testing.gate.nav_map --screen CSD-094 [--node] [--variant destinations]
 ```
 
 The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_variant` form, exported on a B leg)
@@ -27,7 +27,8 @@ it and answers from CSD-149 through `nav_map`. A journey has one `path:`, so arm
 Chats list and not through People, is its own journey, `chat_with_person_destinations`, with the same seed, end and
 holds. On a leg, arm B stops before its first step: the opening it names is not where today's app stands, and the
 engine refuses a journey that does not start where the app opens. Task 2's navigation is the shell part's presses to
-`IdentityManagement`; it is a first run and a dial, not a journey. `testing/test_journeys.py` holds every number below
+CSD-094's card (`--screen CSD-094`: its own screen, `IdentityManagement`, today; the page CSD-149 §2.11 draws it on
+under arm B); it is a first run and a dial, not a journey. `testing/test_journeys.py` holds every number below
 that is planned.
 
 ## How the numbers are counted
@@ -57,22 +58,24 @@ The brief's one-screen setup is a change to CSD-083, not to the shell, and is no
 ## Task 2: add a second device
 
 The new device's part is setup, before the shell, and does not change. The device that approves goes to the page
-where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
+where requests are approved: `IdentityManagement` today (cards CSD-094 and CSD-095), and under arm B the page Your
+devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
 
 | Device | Mode | Arm A | A: screens | A: steps | A: navigation | B: screens (planned) | B: steps | B: navigation |
 |---|---|---|---|---|---|---|---|---|
-| approving (desktop) | device only | measured (Linux, run 49226253460) | 4 | 6 | 3 | 4 | 6 | 3 |
-| approving (desktop) | with an agent | planned | 4 | 6 | 3 | 4 | 6 | 3 |
+| approving (desktop) | device only | measured (Linux, run 49226253460) | 4 | 6 | 3 | 3 | 5 | 2 |
+| approving (desktop) | with an agent | planned | 4 | 6 | 3 | 3 | 5 | 2 |
 | new (phone) | device only | measured (Android, run 49226253460) | 4 | 9 | 0 | 4 | 9 | 0 |
 
 - Arm A's navigation is My things, Devices & keys, then the keys row (`btn_my_things`, `nav_instrument_devices_keys`,
   `nav_epistemic_identity_management`). In the recording the engine pressed these three; the recording's page counts
   them apart from the person's three steps (start accepting requests, the request's approve, Approve on the sheet).
   Here they are counted with the person's.
-- Arm B's navigation is Me, Your devices, then the keys row (`destination_me`, `nav_me_devices`,
-  `nav_epistemic_identity_management`). Your devices holds three cards under CSD-149's rule (the keys screen, the
-  device list of CSD-133 and the agents of CSD-132), so it opens on a list of them. CSD-149 §6.3, 12 asks whether Your
-  devices should open on the device list with "Add a device" on it, which would be one press fewer.
+- Arm B's navigation is Me, then Your devices (`destination_me`, `nav_me_devices`). CSD-149 §6.3, 12 is decided (the
+  client lead, 2026-12-18): Your devices opens on CSD-133's device list, and CSD-094's card, with "Add a device", is
+  drawn on that page (CSD-149 §2.11, "One card drawn on another card's page"). Before the decision Your devices listed
+  its three cards and the keys row was a third press (`nav_epistemic_identity_management`): 6 steps, as in arm A.
+  `testing/test_journeys.py` holds the 5 and fails on the old reading.
 - The phone's 9 steps count the wizard's step-opening reads as the app's, as the recording's page does.
 
 ## Task 3: find a chat with a person and send a message
@@ -114,18 +117,20 @@ where requests are approved (`IdentityManagement`, cards CSD-094 and CSD-095).
 - Arm B: People, then the group's row (`destination_people`, `row_contacts_group.<group>`). The group's page is
   CSD-103's, and the four steps on it are the same in both arms: Invite someone, the contact's row, Invite, and Send
   invitation on the sheet.
-- The group's row on People is proposed and is not in CSD-005's model yet (CSD-149 §6.3, 10). CSD-103's page lists
-  every group the person is in, each in its own section, and the plan presses Invite someone in the group's section;
-  a page of one group (CSD-149 §6.3, 11) would not change the count.
+- The group's row on People is in CSD-005's model (its Groups section, CSD-149 §6.3, 10, decided 2026-12-18); its
+  tag stays proposed until the shell is built. CSD-103's page is one group's (§6.3, 11, decided the same day), and
+  the plan presses Invite someone on it; today's app lists every group in sections (CSD-103 gap
+  `one-group-per-page`), and the count is the same either way.
 
 ## What the predictions say, and what they do not
 
-- On a device without an agent, the shell changes no count in any of the four tasks.
+- On a device without an agent, the shell changes no count in tasks 1, 3 and 4; in task 2 it takes one press off
+  approving the new device (below).
 - With an agent, the shell removes the navigation of task 3: 1 press, on a desktop and on a phone. That press was
   measured on iOS, where the plan had said 2. In task 4 it removes one press on a desktop and two on a phone, where
   the back arrow out of the agent's chat is also gone. The app opens on Chats, and People is one press from
-  anywhere. Task 2 has the same number of presses in
-  both arms.
+  anywhere. Task 2 takes one press fewer under arm B (5 steps, not 6), because Your devices opens on the page the
+  approve card is drawn on.
 - These are counts of steps the cards give, on the shortest path from where the app opens. They say nothing about
   whether a person finds that path without help, which is the acceptance in CIRISClient#385 and needs people.
 - They are not runs. When the shell is built behind `CIRIS_VARIANT_SHELL=destinations`, the same run specs are arm

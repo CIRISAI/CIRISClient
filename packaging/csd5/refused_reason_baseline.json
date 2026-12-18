@@ -52,10 +52,6 @@
   "carries.kind",
   "local.result"
  ],
- "CSD-103": [
-  "carries.kind",
-  "local.refusal"
- ],
  "CSD-104": [
   "carries.kind",
   "local.outcome_error"
