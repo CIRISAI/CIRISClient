@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
+import ai.ciris.mobile.shared.viewmodels.ChatPeople
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.InviteContactsRead
 import ai.ciris.mobile.shared.viewmodels.CommunityActRefusal
@@ -1372,13 +1373,11 @@ fun CommunityChatsScreen(
                 ItemRow(
                     glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
                     title = rowTitle,
-                    // "Two people" only when the node counts two: an opener's one-member pair (0.5) and a
-                    // widened pair are drawn as what they are, and an uncounted one says so.
-                    meta = when {
-                        room.isTwoPersonChat && room.peopleCount == 2 -> s("community_chat_pair")
-                        room.memberCount <= 0 -> s("community_chat_roster_unknown")
-                        room.memberCount == 1 -> s("community_chat_room_one")
-                        else -> s("community_chat_room", "count", room.memberCount.toString())
+                    meta = when (val people = CommunitiesViewModel.chatPeople(room)) {
+                        ChatPeople.Two -> s("community_chat_pair")
+                        ChatPeople.NotKnown -> s("community_chat_roster_unknown")
+                        ChatPeople.One -> s("community_chat_room_one")
+                        is ChatPeople.Counted -> s("community_chat_room", "count", people.count.toString())
                     },
                     metaMono = false,
                     flags = flags,

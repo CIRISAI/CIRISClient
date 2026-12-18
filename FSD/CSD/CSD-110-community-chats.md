@@ -84,6 +84,9 @@ room. A room of one is listed with the communities too: a community just founded
 has only its founder, and the row that a 0.6 node founds for notes to self has
 no member that tells it apart (§2.2). The rule is `CommunityRoom.isTwoPersonChat`
 and it is the same one CSD-102 and its moderation picker leave a row out by.
+The line under a row reads that same count (`CommunitiesViewModel.chatPeople`):
+a row with three members listed and no `member_count` says three people, and
+only a row with neither says that who is in it isn't known.
 
 **The circle filter.** Above the list: All first, then one per circle in
 `CohortScope`'s order, by the circle's name (`nav.circle.*`; CSD-149 §2.3). It
