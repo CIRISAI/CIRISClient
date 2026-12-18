@@ -37,6 +37,10 @@ from several reads never draws one that failed as nothing (L3).
 * After sign-in the app opens here, and the list holds the rooms the person is
   in (two-person chats included), their notes to self, and, where an agent is
   attached, the agent's conversation, marked as an AI.
+* A chat between two people is one row titled by the other person, whether or
+  not the node calls the room a pair. It is never listed as a community.
+* Notes to self is one row whenever the notes read answered, also before the
+  first note, and the room the node keeps for it is never a second row.
 * Every row carries its circle. A filter narrows the list and asks the node
   nothing.
 * "No conversations yet." is drawn only when every read behind the list
@@ -67,8 +71,9 @@ app opens on (CSD-149 §2.11), so no press reaches it.
 | Row | From | Opens | Its circle |
 |---|---|---|---|
 | a room of more than two | `GET /v1/communities` | CSD-091, by the room's id | the room's `cohort_scope` (on 0.6, `community`), with its name as the group |
-| a two-person chat | `GET /v1/communities` (`is_pair_room`, or a count of two) | a pair: CSD-091, through its contact. A room of two the node does not call a pair: CSD-091, by the room's id | the same; a pair is titled by the contact |
-| notes to self | `GET /v1/notes` | CSD-008 | `self` |
+| a two-person chat | `GET /v1/communities` (`is_pair_room`, or a count of two: `CommunityRoom.isTwoPersonChat`) | a pair: CSD-091, through its contact. A room of two the node does not call a pair: CSD-091, by the room's id | the same; it is titled by the other person |
+| a room of one | `GET /v1/communities` | CSD-091, by the room's id | the same |
+| notes to self | `GET /v1/notes`; the room it names in `self_rooms` is this row, not a room row | CSD-008 | `self` |
 | the agent's conversation | `GET /v1/agent/history`, only where an agent is attached | CSD-010 | `self`, marked as an AI |
 
 **Newest first.** Each row draws the time of its last message, and the list is
@@ -87,6 +92,42 @@ and it is the same one CSD-102 and its moderation picker leave a row out by.
 The line under a row reads that same count (`CommunitiesViewModel.chatPeople`):
 a row with three members listed and no `member_count` says three people, and
 only a row with neither says that who is in it isn't known.
+
+**On this list a chat between two people is a row like any other** (the rule
+since client 0.6.15, #515). It sits in the one order, newest first, with no
+heading of its own: today's two headings, "Your communities" and "People", go
+with the grouping (gap `chats-newest-first`). It is titled by the other person:
+the contact the pair's `chat_with` names, or the contact whose
+`chat_community_id` is the room's id (`CommunitiesViewModel.chatContact`), by
+the contact's name and never a key (`chatRowTitle`). Its line says "Two people"
+only where the node counts two (an opener's room before the other accepts says
+one). A pair opens through its contact; any other room of two opens by its id,
+under the title its row shows. Its pill is the room's circle, as for every room.
+
+**A community of exactly two is drawn as a chat** (CIRISClient#523), because the
+row does not say what the room is (CIRISServer#1027). Its group page, with its
+rule, its members and Leave, is CSD-103's, the one page of every group
+(CSD-149 §6.3, 5). A person reaches it from the chat's details (CSD-091) and
+from the group's row on People (CSD-005), not from this list: a row here opens
+the conversation.
+
+**Notes to self is one row, and its room is not a second one.** The row is drawn
+whenever `GET /v1/notes` answered, with no notes too: it is how a person writes
+the first one (CSD-008), and with none its line says so ("Nothing written yet.",
+proposed text, not in the bundle). A 0.6 node keeps the notes in a room of one
+that `GET /v1/communities` also lists, which the rooms read alone cannot tell
+from a community somebody founded alone (CIRISServer#1027). The notes answer
+names that room in `self_rooms` (CSD-008 §3), so a room whose id is there is
+the notes row and is not drawn as a room. Where the notes read did not answer,
+the room cannot be told and is drawn as a room of one, beside the line that
+says the notes could not be read (gap `chats-self-room-listed`).
+
+**The AI assistant's conversation.** Only where an agent is attached (the
+probed `ClientMode`, the registry's `mode`), one row, titled with the person's
+word for it, "AI assistant" (the owner's ruling, CIRISClient#381; never
+"agent"; the bundle has the words, `mobile.source_agent`), and carrying the AI mark (CC 3.4.14, R1 and R2) so it never reads as
+a person. Its circle is `self`. A history read that failed is its own line;
+the rows of the other reads stay.
 
 **The circle filter.** Above the list: All first, then one per circle in
 `CohortScope`'s order, by the circle's name (`nav.circle.*`; CSD-149 §2.3). It
@@ -133,8 +174,8 @@ fields:
     use: display-only
     type: "enum[pair,room]"
     example: "pair"
-    renders: "'Two people' under a chat between two people (a pair room: 0.5 `kind: pair`, 0.6 `is_pair_room`; or a room the node counts two people in, §2.0), '{n} people' under a room of more than two"
-    tag: "community_chat_row_*"
+    renders: "'Two people' under a chat between two people (a pair room: 0.5 `kind: pair`, 0.6 `is_pair_room`; or a room the node counts two people in, `CommunityRoom.isTwoPersonChat`, §2.0), '{n} people' under a room of more than two. The row's meta line; it has no tag of its own today"
+    tag: "proposed:txt_community_chats_two_people.*"
   - ceg: x_private:community_name
     use: display-only
     type: string
@@ -181,8 +222,14 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "the AI mark on the agent's conversation (CC 3.4.14, R1 and R2; CSD-149 §2.6, 3)"
+    renders: "the AI mark on the AI assistant's conversation, whose row is titled 'AI assistant' (CC 3.4.14, R1 and R2; CSD-149 §2.6, 3)"
     tag: "proposed:chip_community_chats_agent_ai"
+  - ceg: x_private:notes_row
+    use: display-only
+    type: string
+    example: "Notes to self"
+    renders: "one row whenever the notes read answered, opening CSD-008; with no notes its line says 'Nothing written yet.' (proposed text). The room the notes answer names in `self_rooms` is this row and is never also drawn as a room (§2.0)"
+    tag: "proposed:row_community_chats_note"
   - ceg: x_private:waiting_count
     use: display-only
     type: int
@@ -245,11 +292,24 @@ scope (`community`), at stage `proposal`, and confirmed: CC's cell for
 besides. It sends nothing chosen on the list (`sends: []`): the person is the
 row the sheet names, and the sheet says who will see the chat (`fact_1`).
 
+**A chat between two people, notes to self and the AI assistant, in the
+model.** The rooms answer carries `two` (`CommunityRoom.isTwoPersonChat`: a
+pair, or a count of two) and `self` (the room is the one the notes answer names
+in `self_rooms`). A room's line is `two_people` or `room_people` by `two`. A
+room's contact is a two-person chat's (`chatContact`), so `contact` needs `two`,
+and New chat finds an existing conversation in a room of two with that contact,
+a pair or not. A room that is `self` is not drawn as a room while the notes read
+is answered (`room_row`): the notes row stands for it, and it is drawn whenever
+`notes = ok`, its block saying `empty` before the first note. The AI assistant's
+row, pill and mark are drawn only in `mode = agent`, and only from an answered
+history read.
+
 **What the model leaves out.** Which circle a row is in, and so which rows a
 circle filter hides (a `per:` instance is checked for one element, CSD5 §6
 item 3); the order of rows; the time on a row; which person was picked (the
 picked person and the room the rooms read says exists are one element, the
-card's claim). The five other kinds of Waiting for you (gap
+card's claim). Whether a room of two is a community of two (the node does not
+say, CIRISServer#1027): both are `two`. The five other kinds of Waiting for you (gap
 `chats-other-waiting`). Answering a waiting thing here: a waiting row opens
 its card, where the answer is that card's write (CSD-106, CSD-109, CSD-094).
 Founding a group (`founding`) is CSD-102's write, drawn here as one
@@ -269,6 +329,7 @@ from `CommunityTags` constants and builders, and each old tag is claimed under
 | `btn_community_chats_found_open` | `btn_community_create_open` (`CommunityTags.CREATE_OPEN`) |
 | `card_community_chats_founding` | `card_community_create` (`CommunityTags.CREATE_CARD`) |
 | `btn_community_chats_open_room.<room>`, `btn_community_chats_open_pair.<room>` | the row itself is the press |
+| `txt_community_chats_two_people.<room>`, `txt_community_chats_room_people.<room>` | the row's meta line (`chatPeople`), drawn with no tag of its own |
 | every other instance | not drawn today (§6) |
 
 `flag_community_chat_room_unopenable_<slug>` (`chatUnopenable`) is built and
@@ -300,16 +361,26 @@ reads:
       any:     {type: bool}
       # the room is a pair room (0.5 `kind: pair`; 0.6 `is_pair_room: true`)
       pair:    {type: bool}
-      # the pair room is with one of the person's contacts (0.6 `chat_with`; 0.5 the derived chat_community_id).
-      # Best effort: a failed contacts read is no contact (CSD-110 §3).
+      # the room is a chat between two people (`CommunityRoom.isTwoPersonChat`, client 0.6.15, #515): the node calls it
+      # a pair, or counts exactly two people in it (`member_count`, or `members` when longer). Never the room's name.
+      two:     {type: bool, facet: data}
+      # the room is this person's notes-to-self room: its id is one the notes answer names in `self_rooms` (CSD-008 §3).
+      # The client can tell it only while the notes read is answered (`room_row`); a room of one otherwise.
+      self:    {type: bool, facet: data}
+      # the chat of two is with one of the person's contacts (`chatContact`: a pair's 0.6 `chat_with`, or the contact
+      # whose `chat_community_id` is the room's id). Best effort: a failed contacts read is no contact (CSD-110 §3).
       contact: {type: bool}
     where:
       # Only a list names rooms.
-      - "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact)"
-      # A room's kind and contact are a room's: no room, neither.
-      - "rooms.any or (not rooms.pair and not rooms.contact)"
-      # Only a pair room is with a contact (pairContact).
-      - "rooms.pair or not rooms.contact"
+      - "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)"
+      # A room's kind and contact are a room's: no room, none of them.
+      - "rooms.any or (not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)"
+      # A pair is a chat of two (isTwoPersonChat reads isPair first).
+      - "not rooms.pair or rooms.two"
+      # Only a chat of two is a contact's chat (chatContact).
+      - "rooms.two or not rooms.contact"
+      # The notes room has a roster of one: it is neither a pair nor a room of two.
+      - "not rooms.self or not rooms.two"
   # GET /v1/notes (CSD-008): the person's notes to self, one row in this list. `{self_rooms, notes: [...], total}`.
   notes:
     via: {verb: GET, path: /v1/notes}
@@ -349,6 +420,8 @@ writes:
   start: {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: self, stage: proposal, confirm: true, observed_by: rooms.pair}
 defs:
   listed:    "rooms = ok and rooms.kind = listed and rooms.any"
+  # A room drawn as a room: not the notes room once the notes answer has named it (§2.0).
+  room_row:  "listed and not (rooms.self and notes = ok)"
   has_notes: "notes = ok and notes.any"
   has_agent: "mode = agent and agent = ok"
   # Every conversation read answered with nothing: only then is the list's sentence drawn (L3). An attached agent's
@@ -357,7 +430,7 @@ defs:
   waits:     "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)"
   # Whether a conversation with the picked person exists is known only from an answered list (L3, L8).
   known:     "rooms = ok and rooms.kind = listed"
-  has_chat:  "known and rooms.pair and rooms.contact"
+  has_chat:  "known and rooms.two and rooms.contact"
   people:    "picking and contacts = ok and contacts.rows"
 ```
 
@@ -381,10 +454,13 @@ instances:
       empty:            "rooms = ok and rooms.kind = listed and not rooms.any"
       populated:        listed
     was: {loading: community_chats_loading, error: community_chats_error, refused: community_chats_error, not_on_this_node: community_chats_not_on_this_node, empty: community_chats_empty, populated: community_chats_list}
-  - {id: room, primitive: ItemRow, of: rooms, per: room, present: listed, was: "community_chat_row_$id"}
-  - {id: room_scope, primitive: ScopePill, of: rooms, per: room, present: listed, slots: [group]}
-  - {id: room_time, primitive: FieldRow, of: rooms, per: room, present: listed}
-  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "listed and rooms.pair and not rooms.contact", was: "txt_community_chats_not_a_contact.$id"}
+  - {id: room, primitive: ItemRow, of: rooms, per: room, present: room_row, was: "community_chat_row_$id"}
+  - {id: room_scope, primitive: ScopePill, of: rooms, per: room, present: room_row, slots: [group]}
+  - {id: room_time, primitive: FieldRow, of: rooms, per: room, present: room_row}
+  # The row's line: "Two people" under a chat of two (titled by the other person), the count under any other room.
+  - {id: two_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.two"}
+  - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two"}
+  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact", was: "txt_community_chats_not_a_contact.$id"}
   - id: notes
     primitive: StateBlock
     of: notes
@@ -394,8 +470,10 @@ instances:
       error:     "notes = failed"
       empty:     "notes = ok and not notes.any"
       populated: has_notes
-  - {id: note, primitive: ItemRow, of: notes, per: note, present: has_notes}
-  - {id: note_scope, primitive: ScopePill, of: notes, per: note, present: has_notes}
+  # Notes to self is one row whenever the read answered, before the first note too: it is where that note is written.
+  # Keyed by the notes room (`self_rooms`), the one element.
+  - {id: note, primitive: ItemRow, of: notes, per: note, present: "notes = ok"}
+  - {id: note_scope, primitive: ScopePill, of: notes, per: note, present: "notes = ok"}
   - id: agent
     primitive: StateBlock
     of: agent
@@ -476,10 +554,11 @@ acts:
   - {id: found_open, present: "not founding and not picking", effect: [{set: {founding: true}}], was: btn_community_create_open}
   - {id: found_cancel, present: founding, effect: [{set: {founding: false}}]}
   # Opening a row is navigation and signs nothing.
-  - {id: open_room, per: room, present: "listed and not rooms.pair", effect: [{leave: true}]}
-  - {id: open_pair, per: room, present: "listed and rooms.pair", enabled: "rooms.contact",
+  # Any room the node does not call a pair, a room of two included, opens by its id (CSD-091).
+  - {id: open_room, per: room, present: "room_row and not rooms.pair", effect: [{leave: true}]}
+  - {id: open_pair, per: room, present: "room_row and rooms.pair", enabled: "rooms.contact",
      reason: mobile.community_chat_not_a_contact, effect: [{leave: true}]}
-  - {id: open_note, per: note, present: has_notes, effect: [{leave: true}]}
+  - {id: open_note, per: note, present: "notes = ok", effect: [{leave: true}]}
   - {id: open_agent, present: has_agent, effect: [{leave: true}]}
   # A waiting row opens the card where it is answered (its permanent home, CSD-149 §2.5).
   - {id: open_invite, per: invite, present: "inbox = ok and inbox.waiting", effect: [{leave: true}]}
@@ -669,7 +748,8 @@ nothing; the empty sentence only when every read answered; the count only when
 every read it sums answered; picking a person with a conversation opens it, and
 one without meets the sheet before `POST /v1/chat` is sent.
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **57,020 states** and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **80,060 states** (57,020 before the
+chat of two, the notes room and the notes row were modelled, 2026-12-18) and finds
 no law broken; TLC on `formal/csd5/CSD110.tla` must reach the same count. The
 six reads multiply; none can be merged without saying two reads were one. Read from
 source, not observed on a node: every `where:` clause and the routes of §3
@@ -720,8 +800,14 @@ rooms list of one tier, so most of the card is ahead of it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
   blocked_on: 'CIRISClient#382'
+- id: chats-self-room-listed
+  card: 'the room the notes answer names in self_rooms is the notes-to-self row, drawn once; it is never also drawn as a room (section 2.0)'
+  code: 'the rooms list reads no notes answer, so on a 0.6 node the notes room is listed as a community of one (roomsFor, CIRISServer#1027)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_until: 'selfRooms'
+  blocked_on: 'CIRISClient#382'
 - id: chats-notes-and-agent-are-rows
-  card: 'notes to self and the agent''s conversation are rows of this list (section 2.0)'
+  card: 'notes to self (one row whenever the notes read answered, with no notes too) and the AI assistant''s conversation are rows of this list (section 2.0)'
   code: 'Notes and Interact are screens of their own, placed in the Chats tab of Just me'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.Notes, Tab\.CHATS'
@@ -739,8 +825,8 @@ rooms list of one tier, so most of the card is ahead of it.
   open_until: 'opt_community_chats_filter'
   blocked_on: 'CIRISClient#385'
 - id: chats-newest-first
-  card: 'newest first, each row drawing the time of its last message (section 2.0); 0.6 serves no such time yet (section 2.2)'
-  code: 'the communities first, then the chats between two people, each by name'
+  card: 'newest first, each row drawing the time of its last message, a chat between two people in the same order as every other row (section 2.0); 0.6 serves no such time yet (section 2.2)'
+  code: 'the communities first under "Your communities", then the chats between two people under "People", each by name'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_while: 'compareBy<CommunityRoom> \{ it\.isTwoPersonChat \}'
   blocked_on: 'CIRISClient#382'
