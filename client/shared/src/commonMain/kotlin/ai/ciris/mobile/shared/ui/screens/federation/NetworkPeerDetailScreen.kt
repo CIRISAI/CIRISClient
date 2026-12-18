@@ -108,6 +108,10 @@ fun NetworkPeerDetailScreen(
         AlertDialog(
             onDismissRequest = { viewModel.cancelPendingTrust() },
             title = { Text(localizedString("network.peer_detail.confirm_block_title")) },
+            // TODO(CIRISClient#512, CIRISServer#1023): `blocked` is only a label on the node today, and nothing is
+            // refused because of it. The body says exactly that. When a node refuses a blocked
+            // person's messages, calls and requests, the body says what it stops, gated on the
+            // member the node reports for it, never on the version string.
             text = { Text(localizedString("network.peer_detail.confirm_block_body")) },
             confirmButton = {
                 TextButton(

@@ -7,10 +7,10 @@
  "card": "CSD-065",
  "surface": "moderation",
  "registry_draft": 6,
- "sum_of_part_states": 12852,
+ "sum_of_part_states": 12996,
  "distinct_states": null,
  "parts": {
-  "ladder": 12600,
+  "ladder": 12744,
   "report": 252
  },
  "crossings": [],
@@ -56,6 +56,14 @@
     "descend",
     "deadmit",
     "refuse_writes"
+   ],
+   "lives_while": null
+  },
+  "edition": {
+   "type": "enum",
+   "values": [
+    "one",
+    "other"
    ],
    "lives_while": null
   },
@@ -164,7 +172,8 @@
   }
  },
  "defs": {
-  "held": "dry_run = taken"
+  "held": "dry_run = taken",
+  "served": "edition = one"
  },
  "writes": {
   "file_report": {
@@ -263,11 +272,11 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "held and rung = quarantine",
+     "while": "served and held and rung = quarantine",
      "opened_by": [
       {
        "id": "review_quarantine",
-       "present": "held and rung = quarantine",
+       "present": "served and held and rung = quarantine",
        "enabled": "delegation_id != blank",
        "per": null,
        "tags": {
@@ -314,11 +323,11 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "held and rung = descend",
+     "while": "served and held and rung = descend",
      "opened_by": [
       {
        "id": "review_descend",
-       "present": "held and rung = descend",
+       "present": "served and held and rung = descend",
        "enabled": "delegation_id != blank",
        "per": null,
        "tags": {
@@ -365,11 +374,11 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "held and rung = deadmit",
+     "while": "served and held and rung = deadmit",
      "opened_by": [
       {
        "id": "review_deadmit",
-       "present": "held and rung = deadmit",
+       "present": "served and held and rung = deadmit",
        "enabled": "delegation_id != blank",
        "per": null,
        "tags": {
@@ -416,11 +425,11 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "held and rung = refuse_writes",
+     "while": "served and held and rung = refuse_writes",
      "opened_by": [
       {
        "id": "review_refuse_writes",
-       "present": "held and rung = refuse_writes",
+       "present": "served and held and rung = refuse_writes",
        "enabled": "delegation_id != blank",
        "per": null,
        "tags": {
@@ -637,9 +646,19 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "card_moderation_ladder"
+   }
+  },
+  {
+   "id": "ladder_not_here",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not served",
+   "tags": {
+    "root": "txt_moderation_ladder_not_here"
    }
   },
   {
@@ -649,7 +668,7 @@
     "read": "catalogue"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "state_moderation_catalogue_line",
     "idle": "state_moderation_catalogue_line__idle",
@@ -671,7 +690,7 @@
     "read": "held_rows"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "state_moderation_held_rows_line",
     "idle": "state_moderation_held_rows_line__idle",
@@ -693,7 +712,7 @@
     "read": "delegations"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "state_moderation_delegations_line",
     "idle": "state_moderation_delegations_line__idle",
@@ -719,7 +738,7 @@
     "local": "delegation_pick"
    },
    "per": null,
-   "present": "delegations = ok and delegations.kind = returned",
+   "present": "served and delegations = ok and delegations.kind = returned",
    "tags": {
     "root": "opt_moderation_delegation_chip.picked"
    }
@@ -731,7 +750,7 @@
     "local": "rung"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "opt_moderation_rung.refuse_writes"
    }
@@ -741,7 +760,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "txt_moderation_scope_line"
    }
@@ -751,7 +770,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "txt_moderation_reaches_substrate"
    }
@@ -761,7 +780,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "rung = descend",
+   "present": "served and rung = descend",
    "tags": {
     "root": "txt_moderation_irreversible_note"
    }
@@ -773,7 +792,7 @@
     "local": "selection"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_attesting_key"
    }
@@ -785,7 +804,7 @@
     "local": "selection"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_attesting_keys"
    }
@@ -797,7 +816,7 @@
     "local": "selection"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_attestation_type"
    }
@@ -809,7 +828,7 @@
     "local": "selection"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_dimension_prefix"
    }
@@ -821,7 +840,7 @@
     "local": "selection"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_selection_after"
    }
@@ -833,7 +852,7 @@
     "local": "delegation_id"
    },
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_delegation_id"
    }
@@ -843,7 +862,7 @@
    "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_reason"
    }
@@ -853,7 +872,7 @@
    "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_ladder_community"
    }
@@ -863,7 +882,7 @@
    "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_quorum_ids"
    }
@@ -873,7 +892,7 @@
    "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_revoked_after"
    }
@@ -883,7 +902,7 @@
    "primitive": "Field",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "input_moderation_descend_ack"
    }
@@ -893,7 +912,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "dry_run = none and preview_result = none",
+   "present": "served and dry_run = none and preview_result = none",
    "tags": {
     "root": "txt_moderation_preview_none"
    }
@@ -903,7 +922,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "preview_result = unreadable",
+   "present": "served and preview_result = unreadable",
    "tags": {
     "root": "txt_moderation_preview_unreadable"
    }
@@ -913,7 +932,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "preview_result = refused",
+   "present": "served and preview_result = refused",
    "tags": {
     "root": "txt_moderation_preview_refusal"
    }
@@ -923,7 +942,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "held",
+   "present": "served and held",
    "tags": {
     "root": "card_moderation_preview_block"
    }
@@ -935,7 +954,7 @@
     "preview": "dry_run"
    },
    "per": null,
-   "present": "held",
+   "present": "served and held",
    "tags": {
     "root": "txt_moderation_preview_counts"
    }
@@ -947,7 +966,7 @@
     "preview": "dry_run"
    },
    "per": null,
-   "present": "held",
+   "present": "served and held",
    "tags": {
     "root": "txt_moderation_preview_hash"
    }
@@ -959,7 +978,7 @@
     "preview": "dry_run"
    },
    "per": null,
-   "present": "held",
+   "present": "served and held",
    "tags": {
     "root": "txt_moderation_preview_empty"
    }
@@ -969,7 +988,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "dry_run = none",
+   "present": "served and dry_run = none",
    "tags": {
     "root": "txt_moderation_no_preview_no_commit"
    }
@@ -979,7 +998,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "commit_result = refused",
+   "present": "served and commit_result = refused",
    "tags": {
     "root": "txt_moderation_commit_refusal"
    }
@@ -989,7 +1008,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "commit_result = failed",
+   "present": "served and commit_result = failed",
    "tags": {
     "root": "txt_moderation_commit_error"
    }
@@ -999,7 +1018,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "commit_result = committed",
+   "present": "served and commit_result = committed",
    "tags": {
     "root": "txt_moderation_result_line"
    }
@@ -1009,7 +1028,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "sheet != none",
+   "present": "served and sheet != none",
    "tags": {
     "root": "txt_moderation_reaches"
    }
@@ -1019,7 +1038,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "sheet != none",
+   "present": "served and sheet != none",
    "tags": {
     "root": "txt_moderation_not_reached"
    }
@@ -1029,7 +1048,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "sheet != none",
+   "present": "served and sheet != none",
    "tags": {
     "root": "txt_moderation_undone"
    }
@@ -1039,7 +1058,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "sheet = descend_sheet",
+   "present": "served and sheet = descend_sheet",
    "tags": {
     "root": "txt_moderation_irreversible"
    }
@@ -1049,7 +1068,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "sheet != none and catalogue = ok and not catalogue.known",
+   "present": "served and sheet != none and catalogue = ok and not catalogue.known",
    "tags": {
     "root": "txt_moderation_limits_unavailable"
    }
@@ -1059,7 +1078,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "served",
    "tags": {
     "root": "txt_moderation_scope_keys_count"
    }

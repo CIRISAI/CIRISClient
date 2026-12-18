@@ -106,6 +106,13 @@ fun ModerationScreen(
     viewModel: SafetyViewModel,
     /** Drives the owner-gated `/v1/admin` ladder (preview → commit-with-hash). */
     ladderViewModel: AdminLadderViewModel,
+    /**
+     * The node's edition, as the app probed it. The ladder is offered where
+     * [ai.ciris.mobile.shared.viewmodels.LadderEditionGate] says the node serves it;
+     * elsewhere one line says so and no rung is drawn. No default: a caller that
+     * does not know must say so.
+     */
+    nodeEdition: ai.ciris.mobile.shared.models.capability.NodeEdition,
     onBack: () -> Unit,
     /** Navigate to the delegation flow (Family → Delegation), if present. */
     onOpenDelegation: (() -> Unit)? = null,
@@ -120,11 +127,11 @@ fun ModerationScreen(
     val state by viewModel.state.collectAsState()
     val ladder by ladderViewModel.state.collectAsState()
 
-    LaunchedEffect(Unit) {
-        viewModel.probeIdentityAndStatus()
-        // The ladder as the node states it, and the owner's own delegation ids.
-        ladderViewModel.load()
-    }
+    val ladderOffered = ai.ciris.mobile.shared.viewmodels.LadderEditionGate.offered(nodeEdition)
+    LaunchedEffect(Unit) { viewModel.probeIdentityAndStatus() }
+    // The ladder as the node states it, and the owner's own delegation ids. Keyed on
+    // the edition, so a probe that answers after the screen opened still loads it.
+    LaunchedEffect(ladderOffered) { if (ladderOffered) ladderViewModel.load() }
 
     Scaffold(
         topBar = {
@@ -322,7 +329,7 @@ fun ModerationScreen(
             }
 
             // ── The graded enforcement ladder (/v1/admin/*) ──
-            EnforcementLadderCard(ladder, ladderViewModel)
+            if (ladderOffered) EnforcementLadderCard(ladder, ladderViewModel) else LadderNotOnThisNodeCard()
 
             // ── Delegable duty explainer ──
             Surface(
@@ -359,7 +366,7 @@ fun ModerationScreen(
 
         // The ratification surface. Rendered LAST and over everything, because
         // it is the only place a signature is authorised.
-        if (ladder.confirmOpen) {
+        if (ladderOffered && ladder.confirmOpen) {
             LadderConfirmSheet(ladder, ladderViewModel)
         }
     }
@@ -392,6 +399,29 @@ private fun ladderBundleText(id: String): String? {
 private fun serverMessage(msg: AdminMessage?): String? {
     if (msg == null) return null
     return ladderBundleText(msg.id) ?: msg.text
+}
+
+/**
+ * The ladder on a node that does not serve it: the section, one sentence, and no
+ * rung. A rung drawn here would be a button that can only fail (CIRISServer#914).
+ */
+@Composable
+private fun LadderNotOnThisNodeCard() {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            SectionHeader(CIRISIcons.shield, localizedString("moderation.ladder.section"))
+            Text(
+                localizedString("moderation.ladder.not_on_this_node"),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable("txt_ladder_not_on_this_node"),
+            )
+        }
+    }
 }
 
 /**

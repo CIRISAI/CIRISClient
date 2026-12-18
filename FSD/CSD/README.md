@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **35 cards, 222 gaps** today.
+ahead of, or behind, its code: **35 cards, 220 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -82,7 +82,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | — | — | — | — | — | none yet |
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, filed under a circle's rules) | `building` | — | — | — | — | — | none yet |
-| [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | yes | 12,852 (2 parts) | 31 | 0 | **12** | none yet |
+| [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | yes | 12,996 (2 parts) | 31 | 0 | **10** | none yet |
 | [CSD-066](CSD-066-child-safety.md) | Child Safety (the protective posture, and the opt-in that must never be silent) | `building` | yes | 197,984 | 12 | 0 | **3** | `testing/flows/drafts/csd-066-child-safety.yaml` |
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | yes | 227,950 | 26 | 0 | **19** | none yet |
 | [CSD-068](CSD-068-provision-accord-holder.md) | Provision Accord Holder (the custody floor, in three steps) | `testable` | — | — | — | — | **2** | `testing/flows/csd-068-provision-accord-holder.yaml` |

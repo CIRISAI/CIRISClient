@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 12600 distinct states with this model; TLC
+   The Python explorer reaches 12744 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -26,6 +26,7 @@ Set_commit_result_committed(s) == [s EXCEPT !.l_commit_result = "committed"]
 Set_commit_result_failed(s) == [s EXCEPT !.l_commit_result = "failed"]
 Set_commit_result_none(s) == [s EXCEPT !.l_commit_result = "none"]
 Set_commit_result_refused(s) == [s EXCEPT !.l_commit_result = "refused"]
+Set_edition_other(s) == [s EXCEPT !.l_edition = "other"]
 Set_preview_result_none(s) == [s EXCEPT !.l_preview_result = "none"]
 Set_preview_result_refused(s) == [s EXCEPT !.l_preview_result = "refused"]
 Set_preview_result_unreadable(s) == [s EXCEPT !.l_preview_result = "unreadable"]
@@ -45,16 +46,17 @@ Norm(s) ==
     LET n1 == IF ((s.r_delegations = "ok") /\ (s.c_delegations_kind = "returned")) THEN s ELSE Drop_delegation_pick(s)
         n2 == IF (n1.p_dry_run = "none") THEN n1 ELSE Drop_preview_result(n1)
         n3 == IF (n2.p_dry_run = "taken") THEN n2 ELSE Drop_commit_result(n2)
-        n4 == IF ((n3.p_dry_run = "taken") /\ (n3.l_rung = "quarantine")) \/ n3.sheet # "quarantine_sheet" THEN n3 ELSE Close(n3)
-        n5 == IF ((n4.p_dry_run = "taken") /\ (n4.l_rung = "descend")) \/ n4.sheet # "descend_sheet" THEN n4 ELSE Close(n4)
-        n6 == IF ((n5.p_dry_run = "taken") /\ (n5.l_rung = "deadmit")) \/ n5.sheet # "deadmit_sheet" THEN n5 ELSE Close(n5)
-        n7 == IF ((n6.p_dry_run = "taken") /\ (n6.l_rung = "refuse_writes")) \/ n6.sheet # "refuse_writes_sheet" THEN n6 ELSE Close(n6)
+        n4 == IF (((n3.l_edition = "one") /\ (n3.p_dry_run = "taken")) /\ (n3.l_rung = "quarantine")) \/ n3.sheet # "quarantine_sheet" THEN n3 ELSE Close(n3)
+        n5 == IF (((n4.l_edition = "one") /\ (n4.p_dry_run = "taken")) /\ (n4.l_rung = "descend")) \/ n4.sheet # "descend_sheet" THEN n4 ELSE Close(n4)
+        n6 == IF (((n5.l_edition = "one") /\ (n5.p_dry_run = "taken")) /\ (n5.l_rung = "deadmit")) \/ n5.sheet # "deadmit_sheet" THEN n5 ELSE Close(n5)
+        n7 == IF (((n6.l_edition = "one") /\ (n6.p_dry_run = "taken")) /\ (n6.l_rung = "refuse_writes")) \/ n6.sheet # "refuse_writes_sheet" THEN n6 ELSE Close(n6)
     IN  n7
 
 Init == st =
         [l_selection |-> "blank",
          l_delegation_id |-> "blank",
          l_rung |-> "quarantine",
+         l_edition |-> "one",
          l_delegation_pick |-> "none",
          l_preview_result |-> "none",
          l_commit_result |-> "none",
@@ -123,21 +125,21 @@ Cancel_refuse_writes_sheet ==
 
 Pick_delegation_chip ==
     /\ st.sheet = "none"
-    /\ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "returned"))
+    /\ (((st.l_edition = "one") /\ (st.r_delegations = "ok")) /\ (st.c_delegations_kind = "returned"))
     /\ TRUE
     /\ \E v \in {"none", "picked"} \ {st.l_delegation_pick} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_delegation_pick = v]}}
 
 Pick_rung ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E v \in {"quarantine", "descend", "deadmit", "refuse_writes"} \ {st.l_rung} :
          st' \in {Norm(t) : t \in {Set_commit_result_none([st EXCEPT !.l_rung = v])}}
 
 Edit_attesting_key ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_held_rows_selection, c) : \E r1 \in Rel(st.q_dry_run_selection, c) :
          /\ ~(c = st.l_selection /\ (c = "blank" \/ (r0 = st.q_held_rows_selection /\ r1 = st.q_dry_run_selection /\ "same" \in {r0, r1})))
@@ -145,7 +147,7 @@ Edit_attesting_key ==
 
 Edit_attesting_keys ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_held_rows_selection, c) : \E r1 \in Rel(st.q_dry_run_selection, c) :
          /\ ~(c = st.l_selection /\ (c = "blank" \/ (r0 = st.q_held_rows_selection /\ r1 = st.q_dry_run_selection /\ "same" \in {r0, r1})))
@@ -153,7 +155,7 @@ Edit_attesting_keys ==
 
 Edit_attestation_type ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_held_rows_selection, c) : \E r1 \in Rel(st.q_dry_run_selection, c) :
          /\ ~(c = st.l_selection /\ (c = "blank" \/ (r0 = st.q_held_rows_selection /\ r1 = st.q_dry_run_selection /\ "same" \in {r0, r1})))
@@ -161,7 +163,7 @@ Edit_attestation_type ==
 
 Edit_dimension_prefix ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_held_rows_selection, c) : \E r1 \in Rel(st.q_dry_run_selection, c) :
          /\ ~(c = st.l_selection /\ (c = "blank" \/ (r0 = st.q_held_rows_selection /\ r1 = st.q_dry_run_selection /\ "same" \in {r0, r1})))
@@ -169,7 +171,7 @@ Edit_dimension_prefix ==
 
 Edit_selection_after ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_held_rows_selection, c) : \E r1 \in Rel(st.q_dry_run_selection, c) :
          /\ ~(c = st.l_selection /\ (c = "blank" \/ (r0 = st.q_held_rows_selection /\ r1 = st.q_dry_run_selection /\ "same" \in {r0, r1})))
@@ -177,7 +179,7 @@ Edit_selection_after ==
 
 Edit_delegation_id ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_delegation_id /\ (c = "blank"))
@@ -185,37 +187,43 @@ Edit_delegation_id ==
 
 Press_load_ladder ==
     /\ st.sheet = "none"
-    /\ ((st.r_catalogue = "idle") /\ (st.r_delegations = "idle"))
+    /\ (((st.l_edition = "one") /\ (st.r_catalogue = "idle")) /\ (st.r_delegations = "idle"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_delegations(Ask_catalogue(st))}}
 
+Press_edition_probed_other ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_edition = "one") /\ (st.r_catalogue = "idle")) /\ (st.r_delegations = "idle")) /\ (st.p_dry_run = "none"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_edition_other(st)}}
+
 Press_preview ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_edition = "one")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_preview_result_unreadable(Drop_dry_run(Set_preview_result_none(st)))} \cup {Set_preview_result_none(Call_dry_run(Set_preview_result_none(st)))} \cup {Set_preview_result_refused(Drop_dry_run(Set_preview_result_none(st)))})}
 
 Press_review_quarantine ==
     /\ st.sheet = "none"
-    /\ ((st.p_dry_run = "taken") /\ (st.l_rung = "quarantine"))
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) /\ (st.l_rung = "quarantine"))
     /\ (st.l_delegation_id # "blank")
     /\ st' \in {Norm(t) : t \in {Open_quarantine_sheet(st)}}
 
 Press_review_descend ==
     /\ st.sheet = "none"
-    /\ ((st.p_dry_run = "taken") /\ (st.l_rung = "descend"))
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) /\ (st.l_rung = "descend"))
     /\ (st.l_delegation_id # "blank")
     /\ st' \in {Norm(t) : t \in {Open_descend_sheet(st)}}
 
 Press_review_deadmit ==
     /\ st.sheet = "none"
-    /\ ((st.p_dry_run = "taken") /\ (st.l_rung = "deadmit"))
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) /\ (st.l_rung = "deadmit"))
     /\ (st.l_delegation_id # "blank")
     /\ st' \in {Norm(t) : t \in {Open_deadmit_sheet(st)}}
 
 Press_review_refuse_writes ==
     /\ st.sheet = "none"
-    /\ ((st.p_dry_run = "taken") /\ (st.l_rung = "refuse_writes"))
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) /\ (st.l_rung = "refuse_writes"))
     /\ (st.l_delegation_id # "blank")
     /\ st' \in {Norm(t) : t \in {Open_refuse_writes_sheet(st)}}
 
@@ -240,6 +248,7 @@ Next ==
     \/ Edit_selection_after
     \/ Edit_delegation_id
     \/ Press_load_ladder
+    \/ Press_edition_probed_other
     \/ Press_preview
     \/ Press_review_quarantine
     \/ Press_review_descend
@@ -256,28 +265,28 @@ Inv_L7_quarantine_preview_is_execution ==
     st.sheet = "quarantine_sheet" => (st.p_dry_run = "taken" /\ Match_dry_run(st))
 Inv_L12_quarantine_from_quarantine_sheet_shown_is_sent ==
     st.sheet = "quarantine_sheet" =>
-    /\ (TRUE \/ TRUE \/ TRUE \/ TRUE \/ TRUE)
-    /\ (TRUE)
+    /\ ((st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one"))
+    /\ ((st.l_edition = "one"))
 Inv_L7_descend_preview_is_execution ==
     st.sheet = "descend_sheet" => (st.p_dry_run = "taken" /\ Match_dry_run(st))
 Inv_L12_descend_from_descend_sheet_shown_is_sent ==
     st.sheet = "descend_sheet" =>
-    /\ (TRUE \/ TRUE \/ TRUE \/ TRUE \/ TRUE)
-    /\ (TRUE)
+    /\ ((st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one"))
+    /\ ((st.l_edition = "one"))
 Inv_L7_deadmit_preview_is_execution ==
     st.sheet = "deadmit_sheet" => (st.p_dry_run = "taken" /\ Match_dry_run(st))
 Inv_L12_deadmit_from_deadmit_sheet_shown_is_sent ==
     st.sheet = "deadmit_sheet" =>
-    /\ (TRUE \/ TRUE \/ TRUE \/ TRUE \/ TRUE)
-    /\ (TRUE)
+    /\ ((st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one"))
+    /\ ((st.l_edition = "one"))
 Inv_L7_refuse_writes_preview_is_execution ==
     st.sheet = "refuse_writes_sheet" => (st.p_dry_run = "taken" /\ Match_dry_run(st))
 Inv_L12_refuse_writes_from_refuse_writes_sheet_shown_is_sent ==
     st.sheet = "refuse_writes_sheet" =>
-    /\ (TRUE \/ TRUE \/ TRUE \/ TRUE \/ TRUE)
-    /\ (TRUE)
+    /\ ((st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one") \/ (st.l_edition = "one"))
+    /\ ((st.l_edition = "one"))
 Inv_L2_catalogue_line_exactly_one_state ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_catalogue = "idle") \/ (st.r_catalogue = "pending") \/ (st.r_catalogue = "failed") \/ (st.r_catalogue = "ok"))
     /\ ~((st.r_catalogue = "idle") /\ (st.r_catalogue = "pending"))
     /\ ~((st.r_catalogue = "idle") /\ (st.r_catalogue = "failed"))
@@ -286,13 +295,13 @@ Inv_L2_catalogue_line_exactly_one_state ==
     /\ ~((st.r_catalogue = "pending") /\ (st.r_catalogue = "ok"))
     /\ ~((st.r_catalogue = "failed") /\ (st.r_catalogue = "ok"))
 Inv_L3_catalogue_line_honest_zero ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_catalogue = "idle") => st.r_catalogue = "idle")
     /\ ((st.r_catalogue = "pending") => st.r_catalogue = "pending")
     /\ ((st.r_catalogue = "failed") => st.r_catalogue = "failed")
     /\ ((st.r_catalogue = "ok") => st.r_catalogue = "ok")
 Inv_L2_held_rows_line_exactly_one_state ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_held_rows = "idle") \/ (st.r_held_rows = "pending") \/ (st.r_held_rows = "failed") \/ (st.r_held_rows = "ok"))
     /\ ~((st.r_held_rows = "idle") /\ (st.r_held_rows = "pending"))
     /\ ~((st.r_held_rows = "idle") /\ (st.r_held_rows = "failed"))
@@ -301,13 +310,13 @@ Inv_L2_held_rows_line_exactly_one_state ==
     /\ ~((st.r_held_rows = "pending") /\ (st.r_held_rows = "ok"))
     /\ ~((st.r_held_rows = "failed") /\ (st.r_held_rows = "ok"))
 Inv_L3_held_rows_line_honest_zero ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_held_rows = "idle") => st.r_held_rows = "idle")
     /\ ((st.r_held_rows = "pending") => st.r_held_rows = "pending")
     /\ ((st.r_held_rows = "failed") => st.r_held_rows = "failed")
     /\ ((st.r_held_rows = "ok") => st.r_held_rows = "ok")
 Inv_L2_delegations_line_exactly_one_state ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_delegations = "idle") \/ (st.r_delegations = "pending") \/ (st.r_delegations = "failed") \/ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "not_returned")) \/ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "none_usable")) \/ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "returned")))
     /\ ~((st.r_delegations = "idle") /\ (st.r_delegations = "pending"))
     /\ ~((st.r_delegations = "idle") /\ (st.r_delegations = "failed"))
@@ -325,7 +334,7 @@ Inv_L2_delegations_line_exactly_one_state ==
     /\ ~(((st.r_delegations = "ok") /\ (st.c_delegations_kind = "not_returned")) /\ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "returned")))
     /\ ~(((st.r_delegations = "ok") /\ (st.c_delegations_kind = "none_usable")) /\ ((st.r_delegations = "ok") /\ (st.c_delegations_kind = "returned")))
 Inv_L3_delegations_line_honest_zero ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_delegations = "idle") => st.r_delegations = "idle")
     /\ ((st.r_delegations = "pending") => st.r_delegations = "pending")
     /\ ((st.r_delegations = "failed") => st.r_delegations = "failed")
@@ -333,7 +342,7 @@ Inv_L3_delegations_line_honest_zero ==
     /\ (((st.r_delegations = "ok") /\ (st.c_delegations_kind = "none_usable")) => st.r_delegations = "ok")
     /\ (((st.r_delegations = "ok") /\ (st.c_delegations_kind = "returned")) => st.r_delegations = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((st.p_dry_run = "taken") => st.p_dry_run = "taken")
-    /\ ((st.p_dry_run = "taken") => st.p_dry_run = "taken")
-    /\ ((st.p_dry_run = "taken") => st.p_dry_run = "taken")
+    (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) => st.p_dry_run = "taken")
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) => st.p_dry_run = "taken")
+    /\ (((st.l_edition = "one") /\ (st.p_dry_run = "taken")) => st.p_dry_run = "taken")
 =======================================================================
