@@ -89,8 +89,8 @@ TRANSITIONS = ROOT / "packaging/model/transitions.json"
 REGISTRY_PIN = ROOT / "packaging/csd5/PIN.tsv"
 REGISTRY_REPO = "CIRISAI/CIRISConstitution"
 REGISTRY_PATH = "manifests/ui_primitives.json"
-#: The most states the explorer STORES for one card or part; a display-only facet is not stored (FSD/CSD5.md §7.4), so
-#: the whole count, the one TLC stores and agrees with, can be larger.
+#: The most states one card or part may have, twice over: the states the explorer STORES (a display-only facet is not
+#: stored, FSD/CSD5.md §7.4) and the whole count, which TLC stores and must agree with. The second is TLC's bound.
 MAX_STATES = 3_000_000
 
 
@@ -2220,7 +2220,7 @@ def derive_parts(m: "Model") -> tuple[dict, list[str], list[str]]:
 
 
 def _count(m: "Model", pid: str, mem: set, crossings: set, cap: int = 400_000):
-    """States of one part explored alone, or None when it stores more than `cap` (FSD/CSD5.md §7.4) or does not explore."""
+    """States of one part explored alone, or None when it is over `cap` or does not explore."""
     kept = globals()["MAX_STATES"]
     globals()["MAX_STATES"] = cap
     try:
@@ -2925,8 +2925,9 @@ class Explorer:
         starts with it; the self-test uses that, the gate never does.
 
         A display-only facet (`Model.display_facets`) is not stored: each stored state stands for itself with every
-        value its facets may take (`variants`), each of those is checked against the laws and counted, and the bound
-        (`MAX_STATES`) is on what is stored (`self.stored`). No transition, effect, normalisation, act, `terminal` or
+        value its facets may take (`variants`), each of those is checked against the laws and counted. `MAX_STATES`
+        bounds both what is stored (`self.stored`, the explorer's memory) and the whole count (TLC's, which stores
+        every state). No transition, effect, normalisation, act, `terminal` or
         leaving Action reads a facet, so every one of those states has the same successors (facets carried along),
         the same normalisation and the same dead-end verdict as the stored one."""
         m = self.m
@@ -2939,6 +2940,7 @@ class Explorer:
         leavers = [i for i in m.instances if i.get("_present") is not None
                    and any(_has_leave(effs) for _, effs in m._effects(i))]
         self.dead_count, self.dead_example = 0, None
+        full = sum(map(self.weight, self.parent)) if self.facet_reads else len(self.parent)
         while queue:
             s = queue.popleft()
             many = self.variants(s) if self.facet_reads else [s]
@@ -2952,6 +2954,9 @@ class Explorer:
                 if t not in self.parent:
                     self.parent[t] = (s, label)
                     queue.append(t)
+                    full += self.weight(t) if self.facet_reads else 1
+                    if full > MAX_STATES:         # TLC's bound: TLC stores every state, facets included
+                        raise CardError(f"{m.card}: more than {MAX_STATES} states; the model is too large to check")
                     if len(self.parent) > MAX_STATES:
                         raise CardError(f"{m.card}: more than {MAX_STATES} states stored; the model is too large to check")
             if not moved and not any(m.fn(i["_present"])(s) for i in leavers) and not (m.terminal is not None and m.fn(m.terminal)(s)):
@@ -2959,7 +2964,7 @@ class Explorer:
                 if self.dead_example is None:
                     self.dead_example = s
         self.stored = len(self.parent)
-        return sum(map(self.weight, self.parent)) if self.facet_reads else len(self.parent)
+        return full
 
     def unreachable(self) -> list[str]:
         """L9: everything declared is seen somewhere."""
@@ -7023,6 +7028,19 @@ def self_test(tlc: str | None = None) -> int:
     print(f"[{'accepted' if gate_ok else 'REFUSED'}] Facets: an act guard that reads `list.flag` makes it flow again, "
           f"with the same states ({gn_on}, {gx_on.stored} stored)")
     facet_refused += 0 if gate_ok else 1
+    # Planted: a bound between the stored count and the whole count. The whole count is TLC's, and TLC stores every
+    # state, so the card must still be refused there.
+    mod_ = sys.modules[__name__]
+    kept_max = mod_.MAX_STATES
+    mod_.MAX_STATES = (fx_on.stored + fn_on) // 2
+    try:
+        faceted(facet_card())
+        over = []
+    except CardError as e:
+        over = [f"Bound {e}"] if "states stored" not in str(e) else []
+    finally:
+        mod_.MAX_STATES = kept_max
+    extra.append(("Bound", "a card whose whole count is over the bound while what it stores is under it", over))
     # `--where` on the same card, explored with the reduction: each row is a projection of every state the full model
     # reaches.
     wm, wx, wn, _ = faceted(facet_card())
