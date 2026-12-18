@@ -739,6 +739,20 @@ class CommunitiesViewModel(
         fun rosterRoomsFor(rooms: List<CommunityRoom>, tier: String): List<CommunityRoom> =
             roomsFor(rooms, tier, includePairs = true).filter { !it.isPair }
 
+        /**
+         * How many people a Chats row says are in the room. One count is read for every line of it,
+         * [CommunityRoom.peopleCount] (`member_count`, or the `members` the node listed when it sent
+         * no count), the same one the row was sorted by: a row with three members listed and no count
+         * says three people, not that who is in it isn't known. "Two people" only when the node counts
+         * two: an opener's one-member pair (0.5) and a widened pair are drawn as what they are.
+         */
+        fun chatPeople(room: CommunityRoom): ChatPeople = when {
+            room.isTwoPersonChat && room.peopleCount == CommunityRoom.TWO_PEOPLE -> ChatPeople.Two
+            room.peopleCount <= 0 -> ChatPeople.NotKnown
+            room.peopleCount == 1 -> ChatPeople.One
+            else -> ChatPeople.Counted(room.peopleCount)
+        }
+
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
             if (!room.isPair) null
@@ -867,3 +881,18 @@ data class CommunityActRefusal(
     /** False when the node gave no answer (timeout, 5xx, unreadable reply): not known, never a refusal. */
     val answered: Boolean = true,
 )
+
+/** What a Chats row says about who is in its room ([CommunitiesViewModel.chatPeople]). */
+sealed interface ChatPeople {
+    /** The node counts two people. */
+    data object Two : ChatPeople
+
+    /** The node counts one: the person whose device this is. */
+    data object One : ChatPeople
+
+    /** The node counts [count] people, three or more. */
+    data class Counted(val count: Int) : ChatPeople
+
+    /** The node sent no count and listed no members. */
+    data object NotKnown : ChatPeople
+}

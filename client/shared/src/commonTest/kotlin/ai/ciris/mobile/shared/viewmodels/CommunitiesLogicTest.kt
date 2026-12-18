@@ -170,6 +170,35 @@ class CommunitiesLogicTest {
         assertTrue(CommunityRoom(communityId = "g", members = listOf(CommunityRoomMember("k1"), CommunityRoomMember("k2"))).isTwoPersonChat)
     }
 
+    /**
+     * Review of #515: the row was sorted by the count or the listed members, and its line read the count
+     * alone, so a room with three members listed and no count said "Who is in it isn't known".
+     */
+    @Test
+    fun aChatRowsLineReadsTheSameCountTheRowWasSortedBy() {
+        fun listed(id: String, n: Int) =
+            CommunityRoom(communityId = id, members = (1..n).map { CommunityRoomMember("k$it") })
+        assertEquals(ChatPeople.Counted(3), CommunitiesViewModel.chatPeople(listed("three", 3)), "three listed, no count")
+        assertEquals(ChatPeople.One, CommunitiesViewModel.chatPeople(listed("one", 1)), "one listed, no count")
+        assertEquals(ChatPeople.Two, CommunitiesViewModel.chatPeople(listed("two", 2)), "two listed, no count")
+        // A count larger than the members listed stands (a row may list fewer than it counts).
+        assertEquals(ChatPeople.Counted(5), CommunitiesViewModel.chatPeople(listed("five", 3).copy(memberCount = 5)))
+    }
+
+    @Test
+    fun aChatRowsLineIsWhatTheNodeCountedAndSaysSoWhenItCountedNothing() {
+        assertEquals(ChatPeople.Two, CommunitiesViewModel.chatPeople(served071("a", "x", people = 2)))
+        assertEquals(ChatPeople.Counted(3), CommunitiesViewModel.chatPeople(served071("b", "x", people = 3)))
+        assertEquals(ChatPeople.One, CommunitiesViewModel.chatPeople(served071("c", "x", people = 1)))
+        // The opener's pair before the other person accepts: a pair, and one person counted.
+        assertEquals(ChatPeople.One, CommunitiesViewModel.chatPeople(served071("d", "x", people = 1, pair = true)))
+        // A pair somebody widened is what it is now.
+        assertEquals(ChatPeople.Counted(3), CommunitiesViewModel.chatPeople(served071("e", "x", people = 3, pair = true)))
+        // No count and no members on the row: nothing is concluded, and a pair is not assumed to be two.
+        assertEquals(ChatPeople.NotKnown, CommunitiesViewModel.chatPeople(CommunityRoom(communityId = "f")))
+        assertEquals(ChatPeople.NotKnown, CommunitiesViewModel.chatPeople(CommunityRoom(communityId = "g", kind = CommunityRoom.KIND_PAIR)))
+    }
+
     @Test
     fun rulesAndPeopleShowOnlyThisTiersRoomsOfMoreThanTwo() {
         assertEquals(
