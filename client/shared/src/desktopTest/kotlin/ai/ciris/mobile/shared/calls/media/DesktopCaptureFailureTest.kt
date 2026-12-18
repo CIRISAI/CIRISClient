@@ -33,7 +33,7 @@ class DesktopCaptureFailureTest {
         val missing = "/no/such/camera/device0"
         val src = FfmpegCaptureSource(
             VideoKind.CAMERA, "image2", missing,
-            listOf(mapOf("framerate" to "15"), emptyMap()), 640, 480, 15,
+            listOf(mapOf("framerate" to "15"), emptyMap()), 15,
         )
         assertFalse(src.open())
         val why = assertNotNull(src.failure, "a failed open records why")
@@ -43,7 +43,7 @@ class DesktopCaptureFailureTest {
 
     @Test fun anInputThisFfmpegDoesNotHaveIsNamed() {
         if (!Ffmpeg.loaded) return println("[capture] skipped: ${Ffmpeg.error}")
-        val src = FfmpegCaptureSource(VideoKind.CAMERA, "no_such_input", "x", listOf(emptyMap()), 640, 480, 15)
+        val src = FfmpegCaptureSource(VideoKind.CAMERA, "no_such_input", "x", listOf(emptyMap()), 15)
         assertFalse(src.open())
         assertTrue("no_such_input" in src.failure.orEmpty(), "the missing input is named: ${src.failure}")
     }

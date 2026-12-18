@@ -126,28 +126,7 @@ internal object I420 {
     }
 
     /** Rotates an I420 frame clockwise by 0, 90, 180 or 270 degrees. */
-    fun rotate(f: VideoFrame, degrees: Int): VideoFrame {
-        val d = ((degrees % 360) + 360) % 360
-        if (d == 0) return f
-        val (nw, nh) = if (d == 180) f.width to f.height else f.height to f.width
-        return VideoFrame(
-            nw, nh,
-            rotatePlane(f.y, f.width, f.height, d),
-            rotatePlane(f.u, f.width / 2, f.height / 2, d),
-            rotatePlane(f.v, f.width / 2, f.height / 2, d),
-            f.timestampUs,
-        )
-    }
-
-    private fun rotatePlane(src: ByteArray, w: Int, h: Int, d: Int): ByteArray {
-        val out = ByteArray(w * h)
-        when (d) {
-            90 -> for (r in 0 until h) for (c in 0 until w) out[c * h + (h - 1 - r)] = src[r * w + c]
-            180 -> for (i in src.indices) out[src.size - 1 - i] = src[i]
-            270 -> for (r in 0 until h) for (c in 0 until w) out[(w - 1 - c) * h + r] = src[r * w + c]
-        }
-        return out
-    }
+    fun rotate(f: VideoFrame, degrees: Int): VideoFrame = f.turned(degrees)
 
     /**
      * RGBA_8888 (an ImageReader on a VirtualDisplay) to I420, BT.601 limited range,

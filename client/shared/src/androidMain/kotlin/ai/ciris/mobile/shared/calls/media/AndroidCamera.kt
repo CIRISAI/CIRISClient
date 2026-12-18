@@ -25,10 +25,11 @@ import android.view.WindowManager
  * screen. Front camera where there is one, 640x480 (or the nearest size the
  * camera offers), throttled to 15 fps, delivered as I420.
  *
- * Frames are turned upright for the way the device is held when capture starts
- * (sensor orientation plus display rotation), so remote tiles are upright for a
- * phone held still; they are NOT mirrored, since a remote viewer should see the
- * person as others do. Only the local self-view mirrors, and that is the screen's.
+ * Every frame says how far it must be turned to stand upright for the way the
+ * device is held NOW (sensor orientation plus display rotation, read per frame),
+ * and the call turns it before encoding ([sentWithin]). It used to be read once
+ * when capture started, so a phone turned over mid-call sent a sideways picture.
+ * Frames are NOT mirrored: a remote viewer sees the person as others do.
  *
  * Needs CAMERA, asked by the call screen first; without it [androidCameraSource]
  * returns null and the call is audio only.
@@ -61,7 +62,8 @@ class AndroidCameraSource internal constructor(
         val handler = Handler(t.looper)
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val chars = manager.getCameraCharacteristics(cameraId)
-        val rotation = uprightRotation(chars)
+        val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
         val r = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3)
         reader = r
         val minGapUs = 1_000_000L / fps - 5_000L
@@ -72,7 +74,9 @@ class AndroidCameraSource internal constructor(
                 if (!running || now - lastEmitUs < minGapUs) return@use
                 lastEmitUs = now
                 val frame = I420.read(it, now) ?: return@use
-                onFrame(I420.rotate(frame, rotation))
+                // How the device is held is asked for every frame: it changes mid-call.
+                val turn = VideoSizing.cameraTurn(sensor, displayDegrees(), front)
+                onFrame(VideoFrame(frame.width, frame.height, frame.y, frame.u, frame.v, frame.timestampUs, turn))
             }
         }, handler)
 
@@ -113,13 +117,11 @@ class AndroidCameraSource internal constructor(
             ?.filter { it.upper >= fps }
             ?.minWithOrNull(compareBy<Range<Int>>({ it.upper }, { -it.lower }))
 
-    private fun uprightRotation(chars: CameraCharacteristics): Int {
-        val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+    /** How far the display is turned from the device's natural way up, in degrees. */
+    private fun displayDegrees(): Int {
         @Suppress("DEPRECATION")
         val display = (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay?.rotation ?: Surface.ROTATION_0
-        val degrees = when (display) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
-        val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
-        return if (front) (sensor + degrees) % 360 else (sensor - degrees + 360) % 360
+        return when (display) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
     }
 
     override fun stop() {

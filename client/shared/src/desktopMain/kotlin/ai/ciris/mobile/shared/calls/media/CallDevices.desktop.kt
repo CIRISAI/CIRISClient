@@ -5,8 +5,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
- * Desktop: javax.sound for audio, with the call's own echo canceller between the
- * speaker and the microphone; the camera through FFmpeg's avdevice ([desktopCamera]).
+ * Desktop: javax.sound for audio, with the call's own echo canceller and noise
+ * suppressor between the speaker and the microphone; the camera through FFmpeg's
+ * avdevice ([desktopCamera]).
  */
 actual fun platformCallMediaDevices(): CallMediaDevices = object : CallMediaDevices {
     // One canceller per start of audio: the call asks for the microphone, then the

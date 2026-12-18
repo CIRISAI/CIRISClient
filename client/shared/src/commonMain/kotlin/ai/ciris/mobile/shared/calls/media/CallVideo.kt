@@ -44,6 +44,13 @@ class VideoFrame(
     val u: ByteArray,
     val v: ByteArray,
     val timestampUs: Long,
+    /**
+     * How far clockwise this picture must still be turned to stand upright: 0,
+     * 90, 180 or 270. A source that knows how the device is held and has not
+     * turned the pixels itself says so here; the call turns them before it
+     * encodes ([sentWithin]), so nothing sideways is ever sent. Decoders give 0.
+     */
+    val rotation: Int = 0,
 ) {
     init {
         require(width > 0 && height > 0 && width % 2 == 0 && height % 2 == 0) { "I420 needs even dimensions" }
@@ -144,6 +151,13 @@ interface VideoEncoder {
     val codecName: String
     /** Each chunk for this frame arrives on [onChunk], in order, possibly later. */
     fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit)
+
+    /**
+     * End of this encoder's stream: every frame it still holds comes out through
+     * [onChunk], and it takes no more. For an encoder that holds none, nothing.
+     */
+    fun finish(onChunk: (EncodedChunk) -> Unit) {}
+
     fun close()
 }
 
@@ -180,6 +194,10 @@ class ResizingVideoEncoder(
     override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
         var force = forceKeyframe
         if (frame.width != w || frame.height != h) {
+            // The frames the old encoder still holds are the last of the old size: they go
+            // out before the new size's keyframe, not into the bin (two or three frames on
+            // desktop, most of a second of a share).
+            inner?.finish(onChunk)
             inner?.close()
             inner = open(frame.width, frame.height)?.also { lastCodec = it.codecId; lastName = it.codecName }
             w = frame.width
@@ -279,6 +297,11 @@ class CallVideo(
     private val preview: ((VideoFrame) -> Unit)? = null,
     /** Whether a frame may go out now; captured frames that may not are only previewed. */
     private val canSend: () -> Boolean = { true },
+    /**
+     * A hard cut in the picture is a keyframe ([SceneCut], CIRISClient#399). Off only
+     * for the test that shows what the picture did without it.
+     */
+    private val keyframeOnCut: Boolean = true,
 ) {
     private var listener: Job? = null
     private val streams = mutableMapOf<String, Inbound>()
@@ -296,6 +319,13 @@ class CallVideo(
     /** Said once in the log, not once a frame. */
     private var encodeFailed = false
     private var lastKeyframeUs = Long.MIN_VALUE
+    /** The size of the last frame handed to the encoder; a frame of another size is a keyframe. */
+    private var sentWidth = 0
+    private var sentHeight = 0
+    private val cuts = source?.let { SceneCut.of(it.kind) } ?: SceneCut()
+
+    /** What this sender has done so far, for a runner to read ([VideoSendStats]). */
+    val sendStats = VideoSendStats()
 
     /**
      * The person turned the camera off: from this moment no frame is encoded. The
@@ -309,8 +339,13 @@ class CallVideo(
 
     fun start() {
         if (encoder != null && source != null) {
-            source.start { frame ->
+            // What a camera or a screen hands over is its own business; what is sent is one
+            // rule's (VideoSize.kt): upright, inside the stream's box, even.
+            val box = VideoBox.of(source.kind)
+            source.start { captured ->
                 if (cameraOff) return@start
+                val frame = captured.sentWithin(box)
+                sendStats.captured(captured, frame)
                 preview?.invoke(frame)
                 // Not sendable yet (the node has not said ready, or the call is over its size
                 // for video): nothing is encoded, and the first frame that is sent is a keyframe.
@@ -320,9 +355,24 @@ class CallVideo(
                 }
                 // Edge has no keyframe request yet, so a late joiner waits for the next
                 // one: a keyframe at least every KEYFRAME_INTERVAL_US (CIRISEdge, 2026-11-10).
-                val force = keyframeDue || frame.timestampUs - lastKeyframeUs >= KEYFRAME_INTERVAL_US
+                // A new size is a keyframe: the receiver's decoder starts again there and has
+                // nothing to build on. So is a cut (a slide changed, a window came to the
+                // front): encoded as a change to the old picture, the decoded picture showed
+                // old and new in turns, or the old only, until the next keyframe (CIRISClient#399).
+                val resized = frame.width != sentWidth || frame.height != sentHeight
+                val cut = keyframeOnCut && cuts.isCut(frame)
+                val changed = resized && sentWidth != 0
+                if (changed) {
+                    ai.ciris.mobile.shared.platform.PlatformLogger.i(
+                        "CallVideo", "[video] ${source.kind.name.lowercase()} now sent at ${frame.width}x${frame.height} (was ${sentWidth}x$sentHeight)",
+                    )
+                }
+                sentWidth = frame.width
+                sentHeight = frame.height
+                val force = keyframeDue || resized || cut || frame.timestampUs - lastKeyframeUs >= KEYFRAME_INTERVAL_US
                 keyframeDue = false
                 if (force) lastKeyframeUs = frame.timestampUs
+                sendStats.encoding(force, changed, cut)
                 // One frame that will not encode costs that frame, never the stream: thrown
                 // here it ended the source's loop, so no frame was sent again.
                 try {
