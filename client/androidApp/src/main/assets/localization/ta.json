@@ -1128,6 +1128,7 @@
     "call_rung_declined": "{who} நிராகரித்தார்.",
     "call_rung_unreachable": "{who}-ஐ இப்போது அடைய முடியவில்லை.",
     "call_rung_refused": "{who}-இன் சாதனம் இந்த அழைப்பை எடுக்க முடியவில்லை. அதில் இந்த அறை இன்னும் இல்லாமல் இருக்கலாம்.",
+    "call_waiting": "அழைப்பில் அனுமதிக்கப்படக் காத்திருக்கிறது…",
     "call_no_answer_declined": "யாரும் அழைப்பை எடுக்க முடியவில்லை.",
     "call_no_answer_timeout": "யாரும் பதிலளிக்கவில்லை.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
