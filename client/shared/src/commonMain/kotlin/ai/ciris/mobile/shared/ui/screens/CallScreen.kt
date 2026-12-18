@@ -581,6 +581,8 @@ private fun LiveCall(
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 while (true) { kotlinx.coroutines.delay(500); tick++ }
             }
+            // People whose link dropped and has not come back (`leg_down`, cause `link_closed`).
+            val reconnecting = ai.ciris.mobile.shared.calls.CallSession.reconnectingPeople(s)
             Column(modifier = Modifier.testable("card_call_tiles", tiles.size.toString())) {
                 tiles.forEach { a ->
                     val heard = call.heard(a.member).also { tick }
@@ -607,6 +609,17 @@ private fun LiveCall(
                             localizedString(reason),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.testable("txt_call_tile_paused_" + a.member, reason),
+                        )
+                    }
+                    // The link to this person dropped; the device is trying again. They are still
+                    // in the call: the line goes when the link is back, or when they leave.
+                    if ((a.person ?: a.member) in reconnecting || a.member in reconnecting) {
+                        val member = a.member
+                        Text(
+                            localizedString("mobile.call_tile_reconnecting"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("txt_call_tile_reconnecting.$member", "link_closed"),
                         )
                     }
                 }

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2525256 distinct states with this model; TLC
+   The Python explorer reaches 2668680 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -122,7 +122,7 @@ Answer_access ==
     /\ \/ st' = Norm(Norm([st EXCEPT !.r_access = "failed"]))
        \/ \E a \in Answers_access : st' = Norm(Norm([st EXCEPT !.r_access = "ok", !.c_access_step = a.step, !.c_access_device = a.device]))
 
-Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, line : {"none", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true"))}
+Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, line : {"none", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused", "reconnecting"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true")) /\ ((a.line # "reconnecting") \/ (a.tiles = "true"))}
 
 Answer_call ==
     /\ st.r_call = "pending"
@@ -402,6 +402,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_tiles = "true")) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "paused")) => st.r_call = "ok")
+    /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "reconnecting")) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_rung # "none")) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "departed")) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "path_failed")) => st.r_call = "ok")

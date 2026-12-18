@@ -117,6 +117,7 @@ populated: {tag: call_screen, renders: "the tiles, participants, controls and th
 | The app goes to the background | The host app calls the node's `ciris_server.enter_background(deadline)` from its lifecycle callback (Android `onStop`; iOS `sceneDidEnterBackground` inside `beginBackgroundTask`), and the call leave runs in that path; the others see `attendee_left` with `left: backgrounded` (agreed by CIRISServer and CIRISEdge, 2026-11-10). Before joining, the screen says a call ends when the app leaves the screen; coming back offers Rejoin, which is a new stream. Nothing keeps a call running in the background in v1. **Not built: neither host app calls `enter_background` today** |
 | Why someone left | `attendee_left.left` is `left` (chose to), `backgrounded`, `removed` (taken out of the room: the epoch rolls, their tiles stop) or `lost` (links died with no leave seen, about 160–240 ms on real links). Each is said in words on their tile. Their media tile goes when they do: on 0.6 `attendee_left.member` is the person's key while their media came from their node, so the tiles of that person's nodes go with it, and no "connecting" tile stands in for them while `in_call` catches up; an `attendee_joined` from them clears the departure. **Who is who, and who is named (0.6, CIRISServer 2026-12-05):** every call event's `member` is the person's room key, the same string as `in_call.people[].room_key`; node keys ride only in `node`/`nodes`. Tiles, departures and who was rung are keyed by that room key. `person` is their fed-ID, sent only when the node has opened that room key's binding (or the room is public), and is used for the name alone, matched against contacts; absent, the tile reads "someone in this room" and nothing is guessed. A node that sends no `room_key` is keyed as before, by `person`, else `member`. This device's own leave carries the same value as the socket's close reason, so "you were removed" is never shown as "you left" |
 | App killed before its callback | Nobody says anything; the others see `lost` once the links close. `backgrounded` is the polite path, `lost` the floor |
+| The link to someone drops | Their tile says "Reconnecting…" (`txt_call_tile_reconnecting.<member>`) while the node is trying again, and stops saying it when the link is back. They are not removed and nobody is told they left (§2.4) |
 | Remote client (the node is elsewhere) | Not backgrounded by its app: its node sees the socket close and reports `left` for a clean close, otherwise `lost` |
 | Remote client (the node is elsewhere) | Works over the same route, on that connection's bandwidth; labelled if it is the limit |
 | No camera or denied | Audio-only, stated; the call is not refused |
@@ -519,8 +520,11 @@ reads:
       # relay_status or video_paused (FSD/SERVER_0_6_REV7_CALLS.md §3), and its join answer
       # says `relaying_for: 0` (src/call_routes.rs:916-940). They stay in the model because
       # the client still serves 0.5.x nodes.
+      # reconnecting = `leg_down {node, cause: link_closed}` for a node of someone in the call, until
+      # `leg_up` (or `leg_path_changed`) names that node again or the person leaves (CIRISServer
+      # v0.7.1 `src/call_routes.rs:1247-1270`; the cause tokens are edge's, CIRISClient#500).
       line:      {type: enum, values: [none, stranded, video_limited, picture, departed, h264_needed,
-                                       path_failed, path_restored, relaying_for, paused]}
+                                       path_failed, path_restored, relaying_for, paused, reconnecting]}
     where:
       - "call.phase = refused or call.refusal = none"
       - "call.phase != refused or call.refusal != none"
@@ -533,6 +537,8 @@ reads:
       # `no_answer {why: unreachable}` only when the ring reached nobody (CIRISServer#1010).
       - "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable"
       - "call.line != paused or call.tiles"
+      # A link is to someone in the call: no tile, nobody to reconnect to.
+      - "call.line != reconnecting or call.tiles"
   # Cisco's OpenH264 download on a desktop (calls/media H264Download): not the node.
   h264:
     of: []
@@ -621,6 +627,8 @@ instances:
   - {id: tiles, primitive: CardShell, of: call, present: in_call}
   - {id: tile, primitive: ItemRow, of: call, per: member, present: "in_call and call.tiles", was: row_call_tile_}
   - {id: tile_paused, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = paused", was: txt_call_tile_paused_}
+  # "Reconnecting…" under the tile of a person the link to whom dropped (§2.4). They stay in the call.
+  - {id: tile_reconnecting, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = reconnecting", was: txt_call_tile_reconnecting.$member}
   - {id: rung, primitive: ItemRow, of: call, per: person, present: "in_call and call.rung != none", was: row_call_rung_$person}
   - {id: departed, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = departed", was: row_call_departed_$member}
   - {id: path, primitive: ItemRow, of: call, per: member, slots: [act], present: "in_call and call.line = path_failed", was: {root: row_call_path.$m, act: row_call_path__act.$m}}
@@ -977,6 +985,53 @@ that goes on after the answer is not a write. So:
 answer, and a write's answer carrying members that the screen branches on (which
 refusal a join got is drawn from the read `call` today).
 
+### 2.4 A link that drops and comes back: "Reconnecting"
+
+**Asked for by Eric after a Linux and Windows call on client 0.6.14 and server 0.7.1
+(2026-12-16; CIRISClient#500).** Until this, a dropped link showed nothing: the tile went
+quiet and the picture went after 3 s, with no word on whether the person had left.
+
+The node reports each link ("leg") on the call socket. A leg is per NODE, not per person:
+a person in the call from two devices has two.
+
+| The node says | What the screen shows |
+|---|---|
+| `leg_down {node, cause: link_closed}` | "Reconnecting…" under that person's tile (`txt_call_tile_reconnecting.<member>`). The person stays in the call: their tile, their name and the call's count do not change |
+| `leg_up {node}` for the same node | The line goes |
+| `leg_path_changed {node}` for the same node | The line goes: a link whose path changed is up. The node queues one node's leg events under one key and a later unread event replaces an earlier one (v0.7.1 `EventBox`, key `leg:<node>`), so this can be all that arrives of an up |
+| `attendee_left` for that person | The line goes with the tile; the departed line says why they left (`lost` when the link never came back) |
+| after `attendee_left {left: lost}`: `leg_up` for one of their nodes and `in_call` listing them `connected` | They are a tile again and the "lost" line goes. The node sends no `attendee_joined` for a link that returns, so the leg and the list are what bring them back. Only for `lost`: someone who chose to leave is back when `attendee_joined` says so |
+| `leg_down` with `cause: replaced` | Nothing: another link took this one's place |
+| `leg_down` with `cause: roster_dropped` or `call_ended` | Nothing new: `attendee_left` or `call_ended` follows and says it |
+| `leg_down {cause: link_closed, member_linked: true}` | Nothing: another device of the same person is still linked. **0.7.1: not sent; pending (CIRISServer)**. A node that lists `chat:call:devices` in `features` on `GET /v1/federation/conformance` sends it (the Server team's statement from their code, 2026-12-17; not run against this client). The client reads the member when the frame carries it and asks no version. Without it, the client reads the same from what it was told: the join answer's `legs` and each `leg_up`, so a person with a second node still linked is not shown as reconnecting |
+| `leg_down {cause: link_closed, member_linked: false}` | "Reconnecting…": the node says none of that person's devices is linked, whatever this device was told earlier |
+| a `cause` this client does not know, or a leg frame without `node` | Nothing: the call is left as it is, and the frame is named in the call log |
+
+Whose tile it is: the person whose `in_call.people[].nodes` holds the node, else the
+`member` the frame names (the room key on 0.7.1; a 0.6.15 or 0.7.0 node names none), else
+the node itself. Read from CIRISServer v0.7.1 `src/call_routes.rs:1247-1270` and from the
+shapes the server stated on CIRISClient#500; `CallReconnectingTest` holds each row above.
+
+**Observed on two 0.7.1 nodes (edge 47.4.4) on one machine, 2026-12-17**, each with a
+scripted owner on its call socket and no app (`testing/gate/call_scenarios.py`,
+`link_drops`): one node's process was stopped for 50 s and continued. The other node said
+`leg_down {cause: link_closed, up_for_ms: 17971}` 15 s after the stop, `in_call` with that
+person `connected: false`, and 5 s later `attendee_left {left: lost}` and `stranded`. When
+the process continued it said `leg_up {path: neighbour}` and `in_call` with them
+`connected: true`, and no `attendee_joined`. The stopped node, on waking, said `leg_down
+{cause: link_closed}` and `leg_up` one second apart. So on 0.7.1 "Reconnecting…" shows
+for about 5 s of a long drop before the "lost" line takes its place, and for the whole of
+a short one. A person who leaves on purpose got `stream_ended` and `attendee_left {left:
+left}` and no `leg_down` within 4 s. `replaced`, `roster_dropped` and `call_ended` as a
+leg's cause were not produced by either node in these runs: the app's handling of them is
+held by the unit test and by frames a tap adds to the app's socket (§5).
+
+A node that lists `chat:call:devices` also sends events this client has no screen for:
+`attendee_device_joined`, `attendee_device_left`, `member_waits`, `member_must_update`,
+`member_in_other_call` and `start_a_new_call` (the Server team's list, 2026-12-17). Each is
+skipped as unknown and the call goes on (`CallReconnectingTest`). What they should show and
+say is not designed: the owner decides, and nothing here guesses it.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -1001,6 +1056,7 @@ refusal a join got is drawn from the read `call` today).
 | video only for two people | `video_allowed`, `video_max_people` on the join answer and the `video_allowed` event; `publish_refused {reason: call.video_two_people_only}` | CIRISServer | **live** on release/0.5.246 (`fe0a93ec`); lifted at Edge 45.1 |
 | why a member can't be reached directly | frames socket text events: `media_path_failed {member, person, cause, reason_id: call.media_path_failed.<cause>, retryable, retry_after_s, relay, relay_reason_id: call.relay_standing.<relay>, diag: {detail, tried: [{kind, outcome, attempts, elapsed_ms, knocks_sent, sockets}], local_nat: NatReport, peer_nat: {report: NatReport, source: self_reported} \| null}}` (45.1.11's top-level diagnostics are still read); `media_path_restored {member, person, via: <path_kind>, direct, through: <node key id> \| null, through_person}`. `cause` ∈ both_nats_random, punch_no_answer, punch_one_way, nat_undetermined, no_facilitator, refused_by_peer_policy, peer_unsupported, budget_refused, not_trusted, no_member_could_relay, anonymous_no_direct, other. `relay` ∈ none_available, refused_by_policy, peer_relay_in_use (reserved). NatReport: RFC 4787 axes plus `legacy_class` ∈ open, full_cone, restricted, port_restricted, symmetric, unknown | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **frozen for 45.x by edge** (`docs/calls_relay_tokens.md`, release/45.2.0 @60218cf), **not released**; the wire shapes are the server session's (2026-11-23), its vectors in `tests/vectors/call_frames_v1.json` not yet landed |
 | relaying for others | `POST …/call {video?, relay?}` (omitted: the node decides) → the join answer's `relay {relaying, relaying_for, relaying_for_nodes, serve_seat}`; `POST /v1/chat/{room}/call/relay {relay}` → 200 `{room, relaying, relaying_for, relaying_for_nodes, serve_seat}`, 409 `call.not_joined`; event `relay_status {relaying, relaying_for, relaying_for_nodes}` on change, at most every ~250 ms | CIRISEdge 45.2.0 (`Call::set_relay`) · CIRISServer 0.5.254 | **not released**; built to the server's shapes (§2.1) |
+| the link to each node in the call | frames socket text events `leg_up {member?, node, path: direct\|forwarded\|neighbour\|unknown, opened_ms}`, `leg_down {member?, node, cause: link_closed\|replaced\|roster_dropped\|call_ended, up_for_ms, member_linked?}`, `leg_path_changed {member?, node, from, to}`; the join answer's `legs` (the nodes already linked) | CIRISEdge 47.4 · CIRISServer 0.6.15, 0.7.0 (no `member`), 0.7.1 (`member`) | **live**, read from source at v0.7.1; `member_linked`: 0.7.1 pending (CIRISServer), sent by a node that lists the feature `chat:call:devices`. §2.4 |
 | why the call ended | event `call_ended {ended: hung_up \| revoked \| expired \| shaped_only_no_media \| onion_anonymous_no_media, reason_id: call.end.<token> \| call.shaped_only \| call.anonymous_mode}`, then the socket closes with the bare token; join refusal 403 `call.shaped_only` / `call.anonymous_mode` with edge's `token` | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **not released**; built to the server's shapes |
 
 **Routes the embedded chat pane calls.** `card_call_chat` (§2.3) is the room's own chat
@@ -1102,6 +1158,35 @@ scenario (late join, add mid-call, leave and rejoin), with a test source in plac
 since a CI runner has none. Assert frames arrive decoded, not just connected, and that each tile
 is the publisher it claims. Assert video drops before audio when the tier sheds. Assert the save state is
 in the tree on every call, and that a refused keep leaves `Not saved` with the words on screen.
+
+**The call check does not run today.** `testing/gate/call_video.py` was retired when the
+runner's engine was extracted (`testing/gate/EXTRACTION.md`), so the paragraph above is
+what the check did, not what a build runs: no CI job drives a call.
+
+**Call scenarios on two real nodes, no app** (`testing/gate/call_scenarios.py`, with the
+socket and stream readers in `testing/gate/call_wire.py`). Two nodes of the run's server on
+one machine, each claimed from its console, a keyed room between their owners, and a
+scripted owner on each who joins, declines and leaves over the app's routes. It checks
+that the node says what this card's client is written against, and it runs from a
+keyboard (`python3 -m testing.gate.call_scenarios --node-binary <ciris-server> --work
+<dir>`), not in CI:
+
+| Scenario | What it waits for |
+|---|---|
+| `ring_answered` | `call_ringing` on the callee's stream with the caller's call id; the answer joins that id; `call_ring_ended {why: answered}`; `leg_up` on both sockets |
+| `ring_declined` | the decline answers 200; `call_ring_ended {why: declined}`; the caller's socket hears it |
+| `ring_caller_gives_up` | the caller leaves first; `call_ring_ended {why: cancelled}` |
+| `ring_timed_out` | nobody answers; `call_ring_ended {why: timeout}`; the caller's `call_ended {ended: no_answer}` |
+| `join_in_progress` | a call opened with `alert: open`: the other node's `GET /v1/communities` lists `call.live`, its stream says `call_live`, pressing call joins the SAME call id, `joined_here` turns true, and `call_over` follows both leaving (§2.3) |
+| `link_drops` | the second node's process is stopped and continued: `leg_down {cause: link_closed}` then `leg_up` for the same node (§2.4) |
+| `link_replaced`, `second_call`, `second_device` | **not run**, each with its reason printed: nothing makes a real node replace a link on demand; the fixture seeds one room; a second device of one person needs a node that lists `chat:call:devices` (CIRISServer#1019) |
+
+`FrameTap` (`call_wire.py`) is for the frames a real node will not send on demand: it sits
+between an app and its node, passes everything, and writes a frame a scenario arms onto
+the app's call socket at a frame boundary. The engine's case proxy tunnels a WebSocket
+and cannot arm one. `testing/test_call_wire.py` holds the tap against a fake node. **No
+scenario has driven an app through the tap yet**: the app's side of each scenario is held
+by unit tests with a scripted socket (`CallReconnectingTest`).
 
 **Not tested here.** Call quality on a real network, and battery. Hiding is Edge's to prove.
 

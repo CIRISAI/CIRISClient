@@ -121,6 +121,7 @@ class CallSession(
                 people = answer.inCall?.people,
                 roomKeyed = answer.inCall?.roomKeyed ?: false,
                 names = answer.inCall?.names.orEmpty(),
+                linked = answer.legs,
             )
             myNode = answer.inCall?.meNode
             PlatformLogger.i(
@@ -281,15 +282,61 @@ class CallSession(
                 // 0.6 names the PERSON in attendee_left (member = person key, sign-off
                 // 2026-12-05) while their media came from their node, so the person's
                 // nodes go too; else a tile of frozen frames outlives their leaving.
-                is CallEvent.AttendeeLeft ->
+                is CallEvent.AttendeeLeft -> {
+                    val theirs = (call.people.orEmpty()
+                        .filter { it.person == call.voiceOf(event.member, event.person) }
+                        .flatMap { it.nodes }
+                        .filter { it != myNode }).toSet()
+                    val voice = call.voiceOf(event.member, event.person)
                     call.copy(
                         endedStreams = call.endedStreams + listOfNotNull(event.streamId?.lowercase()),
-                        attendees = call.attendees - event.member - (call.people.orEmpty()
-                            .filter { it.person == call.voiceOf(event.member, event.person) }
-                            .flatMap { it.nodes }
-                            .filter { it != myNode }).toSet(),
+                        attendees = call.attendees - event.member - theirs,
                         departed = call.departed + (event.member to event.left),
+                        // Gone, not reconnecting: the departed line says why they left.
+                        reconnecting = call.reconnecting.filterNot { (node, member) ->
+                            node == event.member || node == event.node || node in theirs || (member != null && member == voice)
+                        },
+                        linked = call.linked - event.member - theirs - listOfNotNull(event.node).toSet(),
                     )
+                }
+                // The link to one node of someone in the call opened: whatever was said of it before is over.
+                is CallEvent.LegUp -> {
+                    PlatformLogger.i(TAG, "[leg] up node=${event.node} member=${event.member ?: "-"} path=${event.path ?: "-"}")
+                    backFromLost(call.copy(reconnecting = call.reconnecting - event.node, linked = call.linked + event.node))
+                }
+                // A leg whose path changed is a leg that is up. The node queues a node's leg events
+                // under one key, where a later unread one replaces an earlier (CIRISServer 0.7.1
+                // `EventBox`, key `leg:<node>`), so this can be all that arrives of an up.
+                is CallEvent.LegPathChanged -> {
+                    PlatformLogger.i(TAG, "[leg] path changed node=${event.node} from=${event.from ?: "-"} to=${event.to ?: "-"}")
+                    backFromLost(call.copy(reconnecting = call.reconnecting - event.node, linked = call.linked + event.node))
+                }
+                is CallEvent.LegDown -> {
+                    PlatformLogger.i(
+                        TAG,
+                        "[leg] down node=${event.node} member=${event.member ?: "-"} cause=${event.cause ?: "-"} " +
+                            "member_linked=${event.memberLinked ?: "-"} up_for_ms=${event.upForMs ?: "-"}",
+                    )
+                    when (event.cause) {
+                        // The one cause that is an outage this call may recover from. `member_linked` is
+                        // the node's own word on the person's other devices (a node that lists
+                        // `chat:call:devices`; 0.7.1 sends none): true, another is still linked and nothing
+                        // is shown; false, none is, whatever this device was told earlier. Absent, this
+                        // device goes by the links it was told of ([reconnectingPeople]).
+                        LEG_LINK_CLOSED -> call.copy(
+                            linked = if (event.memberLinked == false) call.linked - nodesOf(call, event.node) else call.linked - event.node,
+                            reconnecting = if (event.memberLinked == true) call.reconnecting - event.node
+                            else call.reconnecting + (event.node to event.member),
+                        )
+                        // Not an outage: another leg took this one's place, and that leg says so itself.
+                        LEG_REPLACED -> call
+                        // The node took them off the call, or the call is over: `attendee_left` or
+                        // `call_ended` says it. Nothing here is coming back.
+                        LEG_ROSTER_DROPPED, LEG_CALL_ENDED -> call.copy(linked = call.linked - event.node, reconnecting = call.reconnecting - event.node)
+                        // A cause this client does not know says nothing it can show: the call is left as it is.
+                        else -> call
+                    }
+                }
                 is CallEvent.EpochRolled -> call.copy(epoch = event.epoch)
                 is CallEvent.TierChanged -> call.copy(serviceTier = event.tier)
                 is CallEvent.VideoPaused -> call.attendees[event.member]?.let {
@@ -368,10 +415,12 @@ class CallSession(
                 is CallEvent.InCallChanged -> {
                     event.inCall.meNode?.let { myNode = it }
                     PlatformLogger.i(TAG, "[in_call] " + event.inCall.people.joinToString(",") { "${it.person}:${it.nodes}:${it.connected}" })
-                    call.copy(
-                        people = event.inCall.people,
-                        roomKeyed = call.roomKeyed || event.inCall.roomKeyed,
-                        names = call.names + event.inCall.names,
+                    backFromLost(
+                        call.copy(
+                            people = event.inCall.people,
+                            roomKeyed = call.roomKeyed || event.inCall.roomKeyed,
+                            names = call.names + event.inCall.names,
+                        ),
                     )
                 }
                 is CallEvent.StreamReplaced -> {
@@ -400,6 +449,53 @@ class CallSession(
         const val RELAY_AUDIO_ONLY = "call.relay_canonical_audio_only"
         /** The call has as many people as the node carries (CIRISServer 0.5.254); `max_people` rides with it. */
         const val CALL_FULL = "call.full"
+
+        /**
+         * `leg_down.cause` (CIRISServer 0.6.15 / 0.7.0, edge 47.4.4; CIRISClient#500). Only
+         * [LEG_LINK_CLOSED] is a link that dropped and may come back: the person's tile then
+         * reads "Reconnecting" until a `leg_up` names the same node.
+         */
+        const val LEG_LINK_CLOSED = "link_closed"
+        const val LEG_REPLACED = "replaced"
+        const val LEG_ROSTER_DROPPED = "roster_dropped"
+        const val LEG_CALL_ENDED = "call_ended"
+
+        /**
+         * The people whose link dropped and has not come back, by the key their tile is told
+         * apart by ([Attendee.person], else the node). A person with two devices in the call is
+         * not reconnecting while a link to another of their nodes is up, as far as the node said.
+         */
+        /**
+         * Someone the node said was `lost` is back when the node lists them as connected and
+         * the link to one of their nodes is up: they are a tile again and the "lost" line
+         * goes. A 0.7.1 node says `attendee_left {left: lost}` 5 s after `leg_down
+         * {cause: link_closed}` and, when the link returns, `leg_up` and `in_call` with no
+         * `attendee_joined` (observed on two 0.7.1 nodes, 2026-12-17). Only `lost`: someone
+         * who chose to leave is back when `attendee_joined` says so.
+         */
+        internal fun backFromLost(call: CallState.InCall): CallState.InCall {
+            if (call.departed.none { it.value == LeaveReason.LOST }) return call
+            val back = call.people.orEmpty()
+                .filter { p -> p.connected && call.departed[p.person] == LeaveReason.LOST && p.nodes.any { it in call.linked } }
+                .map { it.person }
+            return if (back.isEmpty()) call else call.copy(departed = call.departed - back.toSet())
+        }
+
+        /** Every node of the person `node` belongs to, as the join answer listed them; at least `node`. */
+        internal fun nodesOf(call: CallState.InCall, node: String): Set<String> =
+            call.people.orEmpty().firstOrNull { node in it.nodes }?.nodes.orEmpty().toSet() + node
+
+        fun reconnectingPeople(call: CallState.InCall): Set<String> {
+            if (call.reconnecting.isEmpty()) return emptySet()
+            fun personOf(node: String, member: String?): String =
+                call.people.orEmpty().firstOrNull { node in it.nodes }?.person
+                    ?: call.attendees[node]?.person
+                    ?: member
+                    ?: node
+            val down = call.reconnecting.map { (node, member) -> personOf(node, member) }.toSet()
+            val up = call.linked.map { personOf(it, null) }.toSet()
+            return down - up
+        }
 
         /**
          * An event's `stream_id` as the frames' raw 32 bytes, when it is 64 hex
@@ -561,6 +657,15 @@ sealed interface CallState {
         val roomKeyed: Boolean = false,
         /** Room key -> fed-ID, for NAMES only (never to tell people apart). */
         val names: Map<String, String> = emptyMap(),
+        /**
+         * Nodes whose link to this device closed and has not come back (`leg_down {cause:
+         * link_closed}`), each with the `member` the event named, if any. Cleared by a `leg_up`
+         * for the same node, and when that person leaves. Who reads "Reconnecting" is
+         * [CallSession.reconnectingPeople].
+         */
+        val reconnecting: Map<String, String?> = emptyMap(),
+        /** Nodes a link is up to, as far as the node has said: the join answer's `legs`, then `leg_up` and `leg_down`. */
+        val linked: Set<String> = emptySet(),
     ) : CallState {
         /** The key a person is told apart by in this call, from an event's `member` and `person`. */
         fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member
@@ -752,7 +857,27 @@ sealed interface CallEvent {
     /** The node is ready for this device's frames, at this budget; sent again when the budget changes. */
     data class Ready(val frameBudgetBytes: Int, val fragmenting: Boolean = false) : CallEvent
     data class AttendeeJoined(val member: String, val streamId: String?, val person: String? = null) : CallEvent
-    data class AttendeeLeft(val member: String, val streamId: String?, val left: LeaveReason, val person: String? = null) : CallEvent
+    data class AttendeeLeft(
+        val member: String, val streamId: String?, val left: LeaveReason, val person: String? = null,
+        /** The node that left, where the event names it beside the person (0.6: `member` is the room key). */
+        val node: String? = null,
+    ) : CallEvent
+    /**
+     * The link to one NODE of someone in the call opened (CIRISServer 0.6.15 / 0.7.0). A leg is
+     * per node, not per person: two devices are two legs. [member] is that node's person in
+     * this room when the node names it (0.7.1).
+     */
+    data class LegUp(val node: String, val member: String?, val path: String?) : CallEvent
+    /**
+     * That link went. [cause] is the node's token, kept as sent; [memberLinked] is true while
+     * another device of the same person is still linked, on a node that says so (after 0.7.1).
+     */
+    data class LegDown(
+        val node: String, val member: String?, val cause: String?,
+        val memberLinked: Boolean? = null, val upForMs: Long? = null,
+    ) : CallEvent
+    /** The link to [node] goes another way now ([from] to [to]: direct, forwarded, neighbour): it is up. */
+    data class LegPathChanged(val node: String, val from: String?, val to: String?) : CallEvent
     data class EpochRolled(val epoch: Long) : CallEvent
     /** The node says [member]'s video reaches this device again. */
     data class VideoRestored(val member: String) : CallEvent
@@ -865,7 +990,12 @@ sealed interface CallEvent {
                     (o["fragmenting"] as? JsonPrimitive)?.contentOrNull == "true",
                 ) else null
                 "attendee_joined" -> str("member")?.let { AttendeeJoined(it, str("stream_id"), str("person")) }
-                "attendee_left" -> str("member")?.let { AttendeeLeft(it, str("stream_id"), LeaveReason.of(str("left")), str("person")) }
+                "attendee_left" -> str("member")?.let { AttendeeLeft(it, str("stream_id"), LeaveReason.of(str("left")), str("person"), o.s("node")) }
+                // Legs (CIRISClient#500). `node` is required: a leg is a node's. Everything else is
+                // optional, so a node that adds or drops a member never costs the event.
+                "leg_up" -> o.s("node")?.let { LegUp(it, o.s("member"), o.s("path")) }
+                "leg_down" -> o.s("node")?.let { LegDown(it, o.s("member"), o.s("cause"), o.b("member_linked"), o.l("up_for_ms")) }
+                "leg_path_changed" -> o.s("node")?.let { LegPathChanged(it, o.s("from"), o.s("to")) }
                 "epoch_rolled" -> (o["epoch"] as? JsonPrimitive)?.longOrNull?.let { EpochRolled(it) }
                 "tier_changed" -> str("tier")?.let { TierChanged(it) }
                 "keep_refused" -> str("reason_id")?.let { KeepRefused(it) }
@@ -943,6 +1073,8 @@ data class CallJoinAnswer(
     val alert: CallAlert? = null,
     /** Who else is in the call, by person with their nodes, and which node is this device (CIRISServer 0.5.255). */
     val inCall: InCallPeople? = null,
+    /** The nodes a link is already up to when the join answers (`legs`); empty where the node sends none. */
+    val legs: Set<String> = emptySet(),
 ) {
     companion object {
         /**
@@ -976,6 +1108,9 @@ data class CallJoinAnswer(
                 alert = CallAlert.of(str("alert")),
                 inCall = ((o["in_call"] ?: (o["joined"] as? JsonObject)?.get("in_call")) as? JsonObject)
                     ?.let { InCallPeople.parse(it) },
+                // Node key ids; an entry of any other shape is not a leg this client can name.
+                legs = (o["legs"] as? JsonArray).orEmpty()
+                    .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }.toSet(),
             )
         }
     }
