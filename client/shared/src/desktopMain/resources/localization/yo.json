@@ -3067,6 +3067,12 @@
     "call_rung_declined": "{who} kọ̀.",
     "call_rung_unreachable": "A kò lè dé ọ̀dọ̀ {who} lọ́wọ́lọ́wọ́.",
     "call_rung_refused": "Ẹ̀rọ {who} kò lè gba ìpè yìí. Ó lè jẹ́ pé kò tíì ní yàrá yìí.",
+    "call_waiting": "Ń dúró de kí wọ́n jẹ́ kí n wọlé sí ìpè náà…",
+    "call_new_call_wanted": "Ẹ̀rọ yìí kò lè gbọ́ gbogbo ènìyàn tó wà nínú ìpè yìí. Bẹ̀rẹ̀ ìpè tuntun láti ṣàtúnṣe rẹ̀.",
+    "call_own_withheld": "Ìsopọ̀ rẹ lọ́ra, nítorí náà apá kan nínú ohun tí o fi ránṣẹ́ ti dúró.",
+    "call_member_must_update": "{name} nílò láti ṣe ìmúdójúìwọ̀n CIRIS kí ó tó lè darapọ̀ mọ́ ìpè yìí.",
+    "call_member_waits": "{name} ń dúró de kí wọ́n jẹ́ kí ó wọlé sí ìpè yìí.",
+    "call_members_wait": "Àwọn ènìyàn kan ń dúró de kí wọ́n jẹ́ kí wọ́n wọlé sí ìpè yìí.",
     "call_no_answer_declined": "Kò sí ẹni tí ó lè gba ìpè náà.",
     "call_no_answer_timeout": "Kò sí ẹni tí ó dáhùn.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "O fi ìpè náà sílẹ̀.",
       "revoked": "O kò jẹ́ ọmọ ẹgbẹ́ yàrá yìí mọ́, nítorí náà ìpè náà parí.",
-      "expired": "Yàrá ìpè yìí ti parí àkókò rẹ̀, nítorí náà ìpè náà parí."
+      "expired": "Yàrá ìpè yìí ti parí àkókò rẹ̀, nítorí náà ìpè náà parí.",
+      "not_let_in": "A kò lè jẹ́ kí ẹ̀rọ yìí wọlé sí ìpè náà. Gbìyànjú pípe padà.",
+      "removed": "Ẹ̀rọ yìí kò sí nínú yàrá yìí mọ́, nítorí náà ìpè náà parí.",
+      "start_a_new_call": "Ẹ̀rọ yìí pàdánù ìpè náà. Bẹ̀rẹ̀ ìpè tuntun láti sọ̀rọ̀ padà.",
+      "not_started": "Ìpè náà kò lè bẹ̀rẹ̀. Gbìyànjú padà.",
+      "backgrounded": "CIRIS wà ní abẹ́lẹ̀, nítorí náà ìpè náà parí."
     },
     "media_path_failed": {
       "both_nats_random": "Nẹ́tíwọ̀ọ̀kì méjèèjì ń yan port láìròtẹ́lẹ̀, nítorí náà a kò lè ṣe ìsopọ̀ tààrà.",

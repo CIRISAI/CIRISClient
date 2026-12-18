@@ -4811,6 +4811,12 @@
     "call_rung_declined": "{who} ha rifiutato.",
     "call_rung_unreachable": "Al momento non è possibile raggiungere {who}.",
     "call_rung_refused": "Il dispositivo di {who} non è riuscito a prendere questa chiamata. Potrebbe non avere ancora questa stanza.",
+    "call_waiting": "In attesa di essere ammesso alla chiamata…",
+    "call_new_call_wanted": "Questo dispositivo non riesce a sentire tutti in questa chiamata. Avvia una nuova chiamata per risolvere.",
+    "call_own_withheld": "La tua connessione è lenta, quindi parte di ciò che invii viene messo in pausa.",
+    "call_member_must_update": "{name} deve aggiornare CIRIS per partecipare a questa chiamata.",
+    "call_member_waits": "{name} è in attesa di essere ammesso a questa chiamata.",
+    "call_members_wait": "Alcune persone sono in attesa di essere ammesse a questa chiamata.",
     "call_no_answer_declined": "Nessuno ha potuto rispondere alla chiamata.",
     "call_no_answer_timeout": "Nessuno ha risposto.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Hai lasciato la chiamata.",
       "revoked": "Non sei più un membro di questa stanza, quindi la chiamata è terminata.",
-      "expired": "La stanza di questa chiamata è scaduta, quindi la chiamata è terminata."
+      "expired": "La stanza di questa chiamata è scaduta, quindi la chiamata è terminata.",
+      "not_let_in": "Questo dispositivo non è riuscito a entrare nella chiamata. Prova a chiamare di nuovo.",
+      "removed": "Questo dispositivo non è più in questa stanza, quindi la chiamata è terminata.",
+      "start_a_new_call": "Questo dispositivo ha perso la chiamata. Avvia una nuova chiamata per parlare di nuovo.",
+      "not_started": "Non è stato possibile avviare la chiamata. Riprova.",
+      "backgrounded": "La chiamata è terminata perché CIRIS era in background."
     },
     "media_path_failed": {
       "both_nats_random": "Entrambe le reti assegnano le porte in modo casuale, quindi non è possibile stabilire una connessione diretta.",

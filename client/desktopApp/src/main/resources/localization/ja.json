@@ -4796,6 +4796,12 @@
     "call_rung_declined": "{who}が拒否しました。",
     "call_rung_unreachable": "{who}には現在接続できません。",
     "call_rung_refused": "{who}のデバイスはこの通話に応答できませんでした。このルームをまだ持っていない可能性があります。",
+    "call_waiting": "通話への参加を待っています…",
+    "call_new_call_wanted": "このデバイスはこの通話の全員の音声を聞くことができません。解決するには、新しい通話を開始してください。",
+    "call_own_withheld": "接続が遅いため、送信内容の一部が一時停止されています。",
+    "call_member_must_update": "{name}さんがこの通話に参加するには、CIRISを更新する必要があります。",
+    "call_member_waits": "{name}さんがこの通話への参加を待っています。",
+    "call_members_wait": "この通話への参加を待っている人がいます。",
     "call_no_answer_declined": "誰も通話に応答できませんでした。",
     "call_no_answer_timeout": "誰も応答しませんでした。",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "通話から退出しました。",
       "revoked": "このルームのメンバーではなくなったため、通話は終了しました。",
-      "expired": "この通話のルームの有効期限が切れたため、通話は終了しました。"
+      "expired": "この通話のルームの有効期限が切れたため、通話は終了しました。",
+      "not_let_in": "このデバイスは通話への参加を許可されませんでした。もう一度通話をお試しください。",
+      "removed": "このデバイスはこのルームのメンバーではなくなったため、通話は終了しました。",
+      "start_a_new_call": "このデバイスの通話が切断されました。もう一度話すには、新しい通話を開始してください。",
+      "not_started": "通話を開始できませんでした。もう一度お試しください。",
+      "backgrounded": "CIRISがバックグラウンドにあったため、通話は終了しました。"
     },
     "media_path_failed": {
       "both_nats_random": "両方のネットワークがポートをランダムに割り当てるため、直接接続を確立できません。",

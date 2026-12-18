@@ -1940,6 +1940,12 @@
     "call_rung_declined": "{who} a refusé.",
     "call_rung_unreachable": "{who} est actuellement injoignable.",
     "call_rung_refused": "L'appareil de {who} n'a pas pu prendre cet appel. Il n'a peut-être pas encore cette salle.",
+    "call_waiting": "En attente d'admission dans l'appel…",
+    "call_new_call_wanted": "Cet appareil n'entend pas tout le monde dans cet appel. Démarrez un nouvel appel pour corriger cela.",
+    "call_own_withheld": "Votre connexion est lente, une partie de ce que vous envoyez est donc en pause.",
+    "call_member_must_update": "{name} doit mettre à jour CIRIS pour rejoindre cet appel.",
+    "call_member_waits": "{name} attend d'être admis dans cet appel.",
+    "call_members_wait": "Des personnes attendent d'être admises dans cet appel.",
     "call_no_answer_declined": "Personne n'a pu prendre l'appel.",
     "call_no_answer_timeout": "Personne n'a répondu.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Vous avez quitté l'appel.",
       "revoked": "Vous n'êtes plus membre de ce salon, l'appel a donc pris fin.",
-      "expired": "Le salon de cet appel a expiré, l'appel a donc pris fin."
+      "expired": "Le salon de cet appel a expiré, l'appel a donc pris fin.",
+      "not_let_in": "Cet appareil n'a pas pu être admis dans l'appel. Réessayez d'appeler.",
+      "removed": "Cet appareil n'est plus dans ce salon, l'appel a donc pris fin.",
+      "start_a_new_call": "Cet appareil a perdu l'appel. Démarrez un nouvel appel pour reparler.",
+      "not_started": "L'appel n'a pas pu démarrer. Réessayez.",
+      "backgrounded": "L'appel a pris fin car CIRIS était en arrière-plan."
     },
     "media_path_failed": {
       "both_nats_random": "Les deux réseaux attribuent les ports de manière aléatoire, une connexion directe est donc impossible.",

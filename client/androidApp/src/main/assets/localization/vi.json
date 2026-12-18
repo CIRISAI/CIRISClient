@@ -4493,6 +4493,12 @@
     "call_rung_declined": "{who} đã từ chối.",
     "call_rung_unreachable": "Hiện không thể liên lạc với {who}.",
     "call_rung_refused": "Thiết bị của {who} không thể nhận cuộc gọi này. Có thể thiết bị đó chưa có phòng này.",
+    "call_waiting": "Đang chờ được cho vào cuộc gọi…",
+    "call_new_call_wanted": "Thiết bị này không thể nghe thấy mọi người trong cuộc gọi này. Hãy bắt đầu một cuộc gọi mới để khắc phục.",
+    "call_own_withheld": "Kết nối của bạn chậm, nên một phần những gì bạn gửi bị tạm dừng.",
+    "call_member_must_update": "{name} cần cập nhật CIRIS để tham gia cuộc gọi này.",
+    "call_member_waits": "{name} đang chờ được cho vào cuộc gọi này.",
+    "call_members_wait": "Một số người đang chờ được cho vào cuộc gọi này.",
     "call_no_answer_declined": "Không ai có thể nhận cuộc gọi.",
     "call_no_answer_timeout": "Không ai trả lời.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Bạn đã rời khỏi cuộc gọi.",
       "revoked": "Bạn không còn là thành viên của phòng này, nên cuộc gọi đã kết thúc.",
-      "expired": "Phòng của cuộc gọi này đã hết hạn, nên cuộc gọi đã kết thúc."
+      "expired": "Phòng của cuộc gọi này đã hết hạn, nên cuộc gọi đã kết thúc.",
+      "not_let_in": "Thiết bị này không thể được cho vào cuộc gọi. Hãy thử gọi lại.",
+      "removed": "Thiết bị này không còn ở trong phòng này, nên cuộc gọi đã kết thúc.",
+      "start_a_new_call": "Thiết bị này đã mất kết nối cuộc gọi. Hãy bắt đầu một cuộc gọi mới để nói chuyện lại.",
+      "not_started": "Cuộc gọi không thể bắt đầu. Hãy thử lại.",
+      "backgrounded": "Cuộc gọi đã kết thúc vì CIRIS đang chạy ở chế độ nền."
     },
     "media_path_failed": {
       "both_nats_random": "Cả hai mạng đều gán cổng một cách ngẫu nhiên, nên không thể thiết lập kết nối trực tiếp.",

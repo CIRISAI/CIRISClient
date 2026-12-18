@@ -2271,6 +2271,12 @@
     "call_rung_declined": "{who} ya ƙi.",
     "call_rung_unreachable": "Ba a iya isa ga {who} a yanzu ba.",
     "call_rung_refused": "Na'urar {who} ba ta iya amsa wannan kiran ba. Wataƙila ba ta da wannan ɗaki tukuna.",
+    "call_waiting": "Ana jiran a bar ku ku shiga kiran…",
+    "call_new_call_wanted": "Wannan na'urar ba za ta iya jin kowa a wannan kiran ba. Fara sabon kiran don gyara shi.",
+    "call_own_withheld": "Haɗin ku yana jinkiri, don haka an dakatar da wasu daga abin da kuke aikawa.",
+    "call_member_must_update": "{name} yana buƙatar sabunta CIRIS don shiga wannan kiran.",
+    "call_member_waits": "{name} yana jiran a bar shi ya shiga wannan kiran.",
+    "call_members_wait": "Wasu mutane suna jiran a bar su su shiga wannan kiran.",
     "call_no_answer_declined": "Babu wanda ya iya amsa kiran.",
     "call_no_answer_timeout": "Babu wanda ya amsa.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Kun bar kiran.",
       "revoked": "Ba ku ƙara zama memba na wannan ɗaki ba, don haka kiran ya ƙare.",
-      "expired": "Ɗakin wannan kiran ya kai ƙarshe, don haka kiran ya ƙare."
+      "expired": "Ɗakin wannan kiran ya kai ƙarshe, don haka kiran ya ƙare.",
+      "not_let_in": "Ba a bar wannan na'urar ta shiga kiran ba. Ku sake kiran.",
+      "removed": "Wannan na'urar ba ta ƙara kasancewa a cikin wannan ɗaki ba, don haka kiran ya ƙare.",
+      "start_a_new_call": "Wannan na'urar ta rasa kiran. Fara sabon kiran don ku sake magana.",
+      "not_started": "Kiran bai iya farawa ba. Ku sake gwadawa.",
+      "backgrounded": "Kiran ya ƙare domin CIRIS yana aiki a bango."
     },
     "media_path_failed": {
       "both_nats_random": "Dukkan hanyoyin sadarwar biyu suna ba da tashoshi bisa dama, don haka ba a iya yin haɗi kai-tsaye ba.",

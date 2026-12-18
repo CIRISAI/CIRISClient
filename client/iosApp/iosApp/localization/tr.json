@@ -4819,6 +4819,12 @@
     "call_rung_declined": "{who} reddetti.",
     "call_rung_unreachable": "{who}'ya şu anda ulaşılamıyor.",
     "call_rung_refused": "{who} adlı kişinin cihazı bu aramayı alamadı. Cihazında bu oda henüz olmayabilir.",
+    "call_waiting": "Aramaya alınmayı bekliyor…",
+    "call_new_call_wanted": "Bu cihaz bu aramadaki herkesi duyamıyor. Bunu düzeltmek için yeni bir arama başlatın.",
+    "call_own_withheld": "Bağlantınız yavaş, bu yüzden gönderdiklerinizin bir kısmı duraklatıldı.",
+    "call_member_must_update": "{name}, bu aramaya katılmak için CIRIS'i güncellemeli.",
+    "call_member_waits": "{name} bu aramaya alınmayı bekliyor.",
+    "call_members_wait": "Bazı kişiler bu aramaya alınmayı bekliyor.",
     "call_no_answer_declined": "Kimse aramayı yanıtlayamadı.",
     "call_no_answer_timeout": "Kimse yanıtlamadı.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Aramadan ayrıldınız.",
       "revoked": "Artık bu odanın üyesi değilsiniz, bu yüzden arama sona erdi.",
-      "expired": "Bu aramanın odasının süresi doldu, bu yüzden arama sona erdi."
+      "expired": "Bu aramanın odasının süresi doldu, bu yüzden arama sona erdi.",
+      "not_let_in": "Bu cihaz aramaya alınamadı. Yeniden aramayı deneyin.",
+      "removed": "Bu cihaz artık bu odada değil, bu yüzden arama sona erdi.",
+      "start_a_new_call": "Bu cihaz aramayı kaybetti. Tekrar konuşmak için yeni bir arama başlatın.",
+      "not_started": "Arama başlatılamadı. Tekrar deneyin.",
+      "backgrounded": "Arama sona erdi çünkü CIRIS arka plandaydı."
     },
     "media_path_failed": {
       "both_nats_random": "Her iki ağ da bağlantı noktalarını rastgele atıyor, bu yüzden doğrudan bağlantı kurulamıyor.",

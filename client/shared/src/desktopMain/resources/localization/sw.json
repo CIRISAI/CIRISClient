@@ -1407,6 +1407,12 @@
     "call_rung_declined": "{who} amekataa.",
     "call_rung_unreachable": "{who} hawezi kufikiwa kwa sasa.",
     "call_rung_refused": "Kifaa cha {who} hakikuweza kupokea simu hii. Huenda hakina chumba hiki bado.",
+    "call_waiting": "Inasubiri kuruhusiwa kuingia kwenye simu…",
+    "call_new_call_wanted": "Kifaa hiki hakiwezi kusikia kila mtu kwenye simu hii. Anzisha simu mpya ili kurekebisha hili.",
+    "call_own_withheld": "Muunganisho wako ni wa polepole, hivyo baadhi ya kile unachotuma kimesimamishwa.",
+    "call_member_must_update": "{name} anahitaji kusasisha CIRIS ili kujiunga na simu hii.",
+    "call_member_waits": "{name} anasubiri kuruhusiwa kuingia kwenye simu hii.",
+    "call_members_wait": "Baadhi ya watu wanasubiri kuruhusiwa kuingia kwenye simu hii.",
     "call_no_answer_declined": "Hakuna aliyeweza kupokea simu.",
     "call_no_answer_timeout": "Hakuna aliyejibu.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Umeondoka kwenye simu.",
       "revoked": "Wewe si mwanachama wa chumba hiki tena, hivyo simu imeisha.",
-      "expired": "Chumba cha simu hii kimeisha muda wake, hivyo simu imeisha."
+      "expired": "Chumba cha simu hii kimeisha muda wake, hivyo simu imeisha.",
+      "not_let_in": "Kifaa hiki hakikuweza kuruhusiwa kuingia kwenye simu. Jaribu kupiga simu tena.",
+      "removed": "Kifaa hiki hakiko tena kwenye chumba hiki, hivyo simu imeisha.",
+      "start_a_new_call": "Kifaa hiki kimepoteza simu. Anzisha simu mpya ili kuongea tena.",
+      "not_started": "Simu haikuweza kuanza. Jaribu tena.",
+      "backgrounded": "Simu imeisha kwa sababu CIRIS ilikuwa ikiendeshwa chinichini."
     },
     "media_path_failed": {
       "both_nats_random": "Mitandao yote miwili hugawa milango kwa nasibu, hivyo muunganisho wa moja kwa moja hauwezi kufanyika.",

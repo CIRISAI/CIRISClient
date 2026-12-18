@@ -4603,6 +4603,12 @@
     "call_rung_declined": "{who} rechazó la llamada.",
     "call_rung_unreachable": "No se puede contactar a {who} en este momento.",
     "call_rung_refused": "El dispositivo de {who} no pudo recibir esta llamada. Puede que todavía no tenga esta sala.",
+    "call_waiting": "Esperando a que te dejen entrar en la llamada…",
+    "call_new_call_wanted": "Este dispositivo no puede escuchar a todos en esta llamada. Inicia una nueva llamada para solucionarlo.",
+    "call_own_withheld": "Tu conexión es lenta, así que parte de lo que envías está en pausa.",
+    "call_member_must_update": "{name} necesita actualizar CIRIS para unirse a esta llamada.",
+    "call_member_waits": "{name} está esperando que le dejen entrar en esta llamada.",
+    "call_members_wait": "Algunas personas están esperando que las dejen entrar en esta llamada.",
     "call_no_answer_declined": "Nadie pudo contestar la llamada.",
     "call_no_answer_timeout": "Nadie contestó.",
     "call_no_answer_unreachable": "Couldn't reach anyone.",
@@ -6825,7 +6831,12 @@
     "end": {
       "hung_up": "Saliste de la llamada.",
       "revoked": "Ya no eres miembro de esta sala, así que la llamada terminó.",
-      "expired": "La sala de esta llamada expiró, así que la llamada terminó."
+      "expired": "La sala de esta llamada expiró, así que la llamada terminó.",
+      "not_let_in": "Este dispositivo no pudo entrar en la llamada. Intenta llamar de nuevo.",
+      "removed": "Este dispositivo ya no está en esta sala, así que la llamada terminó.",
+      "start_a_new_call": "Este dispositivo perdió la llamada. Inicia una nueva llamada para volver a hablar.",
+      "not_started": "La llamada no pudo iniciarse. Inténtalo de nuevo.",
+      "backgrounded": "La llamada terminó porque CIRIS estaba en segundo plano."
     },
     "media_path_failed": {
       "both_nats_random": "Ambas redes asignan puertos al azar, así que no se puede establecer una conexión directa.",
