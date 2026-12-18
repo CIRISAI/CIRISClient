@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "Isto altera o que o substrato aceita: a porta é fechada, não apenas anotada.",
       "reaches_substrate_no": "Isto altera apenas o que este nó registra: é anotado, e o que o substrato aceita permanece inalterado.",
       "catalogue_not_on_this_node": "Este nó não publica sua escada (sem /v1/operations), portanto estes degraus são a cópia própria deste aplicativo. O nó ainda decide camada, escopo e quórum quando você confirma.",
+      "not_on_this_node": "As ações de moderação ainda não estão disponíveis neste dispositivo.",
       "catalogue_unreadable": "Não foi possível ler a escada deste nó ({detail}), portanto estes degraus são a cópia própria deste aplicativo. O nó ainda decide camada, escopo e quórum quando você confirma.",
       "not_reached_unstated": "Este nó não declara um limite separado para este degrau além do que ele alcança, acima.",
       "undone_by_op": "Desfeito por {op}. Ambas as linhas permanecem como histórico legível.",

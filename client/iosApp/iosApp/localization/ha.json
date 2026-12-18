@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "Wannan yana canza abin da substrate yake karɓa: an rufe ƙofar, ba kawai an lura da shi ba.",
       "reaches_substrate_no": "Wannan yana canza abin da wannan kumburi ke rubutawa ne kawai: an lura da shi, amma abin da substrate yake karɓa bai canza ba.",
       "catalogue_not_on_this_node": "Wannan kumburi ba ya wallafa tsanin ayyukansa (babu /v1/operations), don haka waɗannan matakai kwafin manhaja ne kaɗai. Kumburin ne har yanzu zai yanke mataki, iyaka da adadin da ake buƙata a lokacin da za ku tabbatar.",
+      "not_on_this_node": "Ayyukan daidaitawa ba su samuwa a wannan na'urar tukuna.",
       "catalogue_unreadable": "Ba a iya karanta tsanin wannan kumburi ba ({detail}), don haka waɗannan matakai kwafin manhaja ne kaɗai. Kumburin ne har yanzu zai yanke mataki, iyaka da adadin da ake buƙata a lokacin da za ku tabbatar.",
       "not_reached_unstated": "Wannan kumburi bai bayyana wata iyaka dabam don wannan mataki fiye da abin da ya kai, kamar yadda aka ambata a sama ba.",
       "undone_by_op": "An warware shi ta {op}. Duka layuka biyu suna wanzuwa a matsayin tarihin da za a karanta.",

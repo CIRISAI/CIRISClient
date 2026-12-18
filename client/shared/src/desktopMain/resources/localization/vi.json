@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "Điều này thay đổi những gì nền tảng chấp nhận: cánh cửa đã đóng lại, không chỉ đơn thuần được ghi nhận.",
       "reaches_substrate_no": "Điều này chỉ thay đổi những gì nút này ghi lại: nó được ghi nhận, còn những gì nền tảng chấp nhận thì không thay đổi.",
       "catalogue_not_on_this_node": "Nút này không công bố nấc thang của nó (không có /v1/operations), nên các nấc này là bản sao riêng của ứng dụng. Nút vẫn quyết định tier, phạm vi và quorum khi bạn xác nhận.",
+      "not_on_this_node": "Hành động kiểm duyệt chưa khả dụng trên thiết bị này.",
       "catalogue_unreadable": "Không thể đọc nấc thang của nút này ({detail}), nên các nấc này là bản sao riêng của ứng dụng. Nút vẫn quyết định tier, phạm vi và quorum khi bạn xác nhận.",
       "not_reached_unstated": "Nút này không nêu giới hạn riêng nào cho nấc này ngoài những gì nó đạt tới, như đã nêu ở trên.",
       "undone_by_op": "Đã bị hoàn tác bởi {op}. Cả hai hàng vẫn còn tồn tại như lịch sử có thể đọc được.",

@@ -5049,6 +5049,7 @@
       "withdrew_row": "Iliondoa {id}",
       "reaches_substrate_no": "Hii inabadilisha tu kile ambacho nodi hii inarekodi: imebainishwa, na kile ambacho msingi unakubali hakibadiliki.",
       "catalogue_not_on_this_node": "Nodi hii haichapishi ngazi yake (hakuna /v1/operations), hivyo hatua hizi ni nakala ya programu hii yenyewe. Nodi bado inaamua tabaka, wigo na idadi ya wajumbe wanaohitajika utakapowasilisha.",
+      "not_on_this_node": "Vitendo vya udhibiti havipatikani kwenye kifaa hiki bado.",
       "catalogue_unreadable": "Haikuweza kusoma ngazi ya nodi hii ({detail}), hivyo hatua hizi ni nakala ya programu hii yenyewe. Nodi bado inaamua tabaka, wigo na idadi ya wajumbe wanaohitajika utakapowasilisha.",
       "not_reached_unstated": "Nodi hii haitaji kikomo kingine kwa hatua hii zaidi ya kile inachofikia, hapo juu.",
       "undone_by_op": "Imebatilishwa na {op}. Safu zote mbili zinasalia kama historia inayosomeka.",

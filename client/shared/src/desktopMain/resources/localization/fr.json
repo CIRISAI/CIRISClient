@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "Ceci change ce que le substrat accepte : la porte est fermée, pas simplement notée.",
       "reaches_substrate_no": "Ceci ne change que ce que ce nœud consigne : c'est noté, mais ce que le substrat accepte reste inchangé.",
       "catalogue_not_on_this_node": "Ce nœud ne publie pas son échelle (pas de /v1/operations) ; ces échelons sont donc la copie propre à cette application. Le nœud continue de décider du palier, de la portée et du quorum au moment de la validation.",
+      "not_on_this_node": "Les actions de modération ne sont pas encore disponibles sur cet appareil.",
       "catalogue_unreadable": "Impossible de lire l'échelle de ce nœud ({detail}) ; ces échelons sont donc la copie propre à cette application. Le nœud continue de décider du palier, de la portée et du quorum au moment de la validation.",
       "not_reached_unstated": "Ce nœud n'énonce aucune limite distincte pour cet échelon au-delà de ce qu'il atteint, ci-dessus.",
       "undone_by_op": "Annulé par {op}. Les deux lignes subsistent comme historique lisible.",

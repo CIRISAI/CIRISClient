@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "此操作会改变基底所接受的内容：门被关闭了，而不仅仅是被记录。",
       "reaches_substrate_no": "此操作仅改变本节点所记录的内容：它会被记录下来，而基底所接受的内容不受影响。",
       "catalogue_not_on_this_node": "本节点未发布其阶梯（没有 /v1/operations），因此这些梯级是本应用自带的副本。提交时，仍由节点决定层级、范围与法定人数。",
+      "not_on_this_node": "此设备尚不支持管理操作功能。",
       "catalogue_unreadable": "无法读取本节点的阶梯（{detail}），因此这些梯级是本应用自带的副本。提交时，仍由节点决定层级、范围与法定人数。",
       "not_reached_unstated": "对于此梯级，本节点除上方所述的触及范围外，未声明其他单独限制。",
       "undone_by_op": "已被 {op} 撤销。两行记录都作为可读历史保留。",

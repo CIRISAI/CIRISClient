@@ -5051,6 +5051,7 @@
       "reaches_substrate_yes": "Esto cambia lo que el sustrato acepta: la puerta se cierra, no solo se anota.",
       "reaches_substrate_no": "Esto solo cambia lo que este nodo registra: queda anotado, y lo que el sustrato acepta no cambia.",
       "catalogue_not_on_this_node": "Este nodo no publica su escalera (no tiene /v1/operations), así que estos peldaños son la copia propia de la app. El nodo sigue decidiendo el nivel, el ámbito y el quórum al confirmar.",
+      "not_on_this_node": "Las acciones de moderación todavía no están disponibles en este dispositivo.",
       "catalogue_unreadable": "No se pudo leer la escalera de este nodo ({detail}), así que estos peldaños son la copia propia de la app. El nodo sigue decidiendo el nivel, el ámbito y el quórum al confirmar.",
       "not_reached_unstated": "Este nodo no indica un límite aparte para este peldaño más allá de lo que alcanza, arriba.",
       "undone_by_op": "Anulado por {op}. Ambas filas se conservan como historial legible.",
