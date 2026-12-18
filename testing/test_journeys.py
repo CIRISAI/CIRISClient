@@ -111,17 +111,26 @@ def test_each_journey_s_seed_is_one_the_host_makes(j):
         assert jr.load(j, name).owned_by_for("agent") == "new_id_with_agent"
 
 
-@pytest.mark.parametrize("spec, name, want", [
-    ("ux_before_chat", "chat_with_person", {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered",
-                                            "sent": "end"}),
-    ("ux_before_group", "group_member_invited", {"members": "CSD-103 group answered",
-                                                 "picker": "CSD-103 contacts answered",
-                                                 "confirm": "CSD-103 press add_submit_invite", "invited": "end"}),
+CHAT_STILLS = {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered", "sent": "end"}
+GROUP_STILLS = {"members": "CSD-103 group answered", "picker": "CSD-103 contacts answered",
+                "confirm": "CSD-103 press add_submit_invite", "invited": "end"}
+
+
+# The `_agent` specs are the with-AI runs of the same tasks (CIRISClient#542): the plan starts on the assistant's chat
+# and takes the shell's presses first, and each still still lands on the same act, on both windows.
+@pytest.mark.parametrize("spec, name, has_agent, window, want", [
+    ("ux_before_chat", "chat_with_person", False, "wide", CHAT_STILLS),
+    ("ux_before_group", "group_member_invited", False, "wide", GROUP_STILLS),
+    ("ux_before_chat_agent", "chat_with_person", True, "wide", CHAT_STILLS),
+    ("ux_before_chat_agent", "chat_with_person", True, "compact", CHAT_STILLS),
+    ("ux_before_group_agent", "group_member_invited", True, "wide", GROUP_STILLS),
+    ("ux_before_group_agent", "group_member_invited", True, "compact", GROUP_STILLS),
 ])
-def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their_caption_names(j, spec, name, want):
+def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their_caption_names(
+        j, spec, name, has_agent, window, want):
     doc = run_spec.load(RUNS / f"{spec}.yaml")
     assert doc["devices"] == {"app": {"destination": name}} and "suites" not in doc
-    p = _plan(j, name)
+    p = _plan(j, name, has_agent, window)
     got = {}
     for s in doc["stills"]:
         after = s.get("after", "end")

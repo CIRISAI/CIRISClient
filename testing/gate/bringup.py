@@ -85,6 +85,15 @@ CLIENT_TEST_PORT = 9091
 #: itself — every desktop leg reports clientMode=NODE at :4243.
 NODE_API_PORT = 4243
 
+#: Where an agent serves its API (`ciris-agent --adapter api --port 8080`), the brain beside the node it folds in.
+#:
+#: ONLY A WITH-AI LEG HAS ONE. There the runner's ciris-agent replaces the bare node (platform_host.py): one process,
+#: its brain on :8080 and its own ciris-server on :4242/:4243, so the node port above is still the node's. An
+#: Android leg then reverses this port as well (`reverse_agent`), so the emulator's `localhost:8080` is the runner's
+#: agent, as its `localhost:4243` is the agent's node. Everything said above about 8080 on a node leg still holds:
+#: no node leg reverses it.
+AGENT_API_PORT = 8080
+
 #: Android's test-mode switch. A file, not an env var: `am start` cannot set the
 #: environment of the process it launches, so the sentinel is the only handle a
 #: harness has. Read once at startup — see invariant 1.
@@ -237,7 +246,8 @@ ANDROID_ACTIVITY = "ai.ciris.mobile.MainActivity"
 
 def android_plan(apk: Path, package: str, serial: str | None = None,
                  host_port: int = 19091, activity: str = ANDROID_ACTIVITY,
-                 claim_pin: str | None = None, variants: dict | None = None) -> Plan:
+                 claim_pin: str | None = None, variants: dict | None = None,
+                 reverse_agent: bool = False) -> Plan:
     """Emulator on this runner, node on the host, client reaching back to it.
 
     The node runs on the HOST and the app reaches it through `adb reverse`, so
@@ -257,11 +267,18 @@ def android_plan(apk: Path, package: str, serial: str | None = None,
     the final step, but a PIN that arrives late is a race nobody needs). The
     harness is the operator at the node's console here, as two_node.py is for
     the peer; the PIN still never crosses HTTP.
+
+    WITH AN AGENT (`reverse_agent`, a with-AI leg): the runner's ciris-agent is the node, and its brain's :8080 is
+    reversed too, before launch for the same reason as the node's (invariant 2). The app then finds a backend
+    already answering on its loopback and is its client, as on a node leg; it does not start the APK's own
+    runtime (AndroidBackendController.attachIfAnswering).
     """
     adb = _adb(serial)
     # The UX variants ride on every start as string extras (MainActivity reads them in test mode). Checked again
     # here: they are spliced into the device's shell line below.
     extras = _variant_extras(ux_variants(variants or {}))
+    agent: list[Step] = [Step("reverse-agent", adb + ["reverse", f"tcp:{AGENT_API_PORT}", f"tcp:{AGENT_API_PORT}"])
+                         ] if reverse_agent else []
     handover: list[Step] = []
     if claim_pin is not None:
         if not _PIN_SHAPE.fullmatch(claim_pin):
@@ -290,6 +307,7 @@ def android_plan(apk: Path, package: str, serial: str | None = None,
             *handover,
             # INVARIANT 2: the node is reachable before the app probes it.
             Step("reverse-node", adb + ["reverse", f"tcp:{NODE_API_PORT}", f"tcp:{NODE_API_PORT}"]),
+            *agent,
             Step("forward-automation", adb + ["forward", f"tcp:{host_port}", f"tcp:{CLIENT_TEST_PORT}"]),
             Step("launch", adb + ["shell", "am", "start", "-W", "-n", f"{package}/{activity}", *extras]),
             # A LAUNCH THAT RETURNED 0 IS NOT A PROCESS.
@@ -347,6 +365,9 @@ def android_teardown(package: str, serial: str | None = None,
                  adb + ["shell", f"run-as {package} rm -f {_android_pin_path(package)}"], optional=True),
             Step("remove-forward", adb + ["forward", "--remove", f"tcp:{host_port}"], optional=True),
             Step("remove-reverse", adb + ["reverse", "--remove", f"tcp:{NODE_API_PORT}"], optional=True),
+            # A with-AI leg's agent port. Asked on every leg: teardown runs on a fresh instance that does not know
+            # what the leg was, and on a node leg there is nothing to remove (optional, as above).
+            Step("remove-agent-reverse", adb + ["reverse", "--remove", f"tcp:{AGENT_API_PORT}"], optional=True),
         ],
     )
 

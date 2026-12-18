@@ -1,0 +1,37 @@
+# Acceptance task 3 (CIRISClient#385) with an AI assistant set up: the same journey as ux_before_chat.yaml
+# (`chat_with_person`), on an app whose owner set up the assistant in the first run. It is the "with an agent" row of
+# docs/ux-baseline/predicted.md, on Linux (the wide window) and Android (the compact one), on the agent's mock model
+# (CIRISClient#542). What a leg does, and why the stills name acts and answers, are said in ux_before_chat.yaml.
+#
+#     gh workflow run harness-five-platform.yml -f spec=ux_before_chat_agent -f model=mock:llm \
+#        -f platforms="linux android" -f capture=clips -f server_version=v0.7.1 -f duration_minutes=30
+#
+# THE RUN'S `model` IS THE SWITCH, `mock:llm` (a run input, not a member of this file): every leg is a with-AI leg,
+# its first run goes to the journey's `owned_by.agent`, `new_id_with_agent`, and the engine asks the host's `ai` part
+# for the agent. On the mock model no key is asked for: the agent answers with its mock LLM whatever provider and key
+# the wizard writes.
+#
+# THE AGENT IS THIS FILE'S `components.agent`, ONE FOR EVERY LEG (`pin`: CIRISAgent's latest release, resolved once by
+# the run; the record names it). On Linux and Android the host installs it into a venv on the runner and starts it in
+# place of the bare node (testing/gate/platform_host.py, `_start_agent`): its brain on :8080, its own pinned
+# ciris-server on :4242/:4243, `--mock-llm`, first run. The desktop app shares its home; the emulator reaches it through
+# `adb reverse` of :4243 and :8080. The run's server is then the two-node peer's binary only. On iOS (the local
+# simulator, docs/local-ios.md) the app embeds its own agent, and this component is recorded, not run.
+#
+# WHERE THE APP OPENS WITH AN AGENT: the assistant's chat in "Just me", so the journey's first press is the People tab
+# (the host's `shell` part, nav_map). Planned: 4 steps of the person's, 1 of them navigation, on both windows.
+harness_run: 1
+run: ux_before_chat_agent
+says: "task 3 as the app is today, with the AI assistant set up: from where the app opens, find the chat with a person and send a message"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+# One second held after each step the person takes, and three on the screen the person lands on, when the run films.
+pace: {step_s: 1.0, end_s: 3.0}
+devices:
+  app: {destination: chat_with_person}
+stills:
+  # CSD-005's `contacts` answered: People, after the People tab, with the person's row and its "Open chat".
+  - {name: people, device: app, after: CSD-005.contacts, caption: "People, from the AI assistant's chat, with the person's row"}
+  # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
+  - {name: chat_open, device: app, after: CSD-091.room, caption: "the chat with that person, open"}
+  - {name: sent, device: app, caption: "the message sent, in the chat"}

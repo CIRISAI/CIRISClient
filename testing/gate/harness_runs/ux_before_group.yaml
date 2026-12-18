@@ -15,7 +15,8 @@
 #
 #     python3 -m testing.gate.local_ios ux_before_group --capture clips --model mock:llm
 #
-# A desktop node run is unchanged (bare `mock`: no agent, `new_id`). Android has no `ai` part yet.
+# A desktop node run is unchanged (bare `mock`: no agent, `new_id`). In CI, a with-AI run is ux_before_group_agent.yaml
+# with `-f model=mock:llm` (ux_before_chat.yaml says why).
 #
 harness_run: 1
 run: ux_before_group

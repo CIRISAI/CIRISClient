@@ -80,3 +80,22 @@ def test_an_absent_node_url_is_not_read_as_the_agent_port():
     # Absent means "the client did not say", which is not evidence of :8080.
     # Reading an empty string as a failure is the distinct-zeroes mistake.
     assert state_problems("NODE", "") == []
+
+
+# ---- a with-AI leg: the run's agent is the backend (CIRISClient#542) ---------
+
+
+@pytest.mark.parametrize("mode", ["AGENT", "agent", "NODE", "unset"])
+def test_with_an_agent_both_verdicts_are_earned(mode):
+    """A brain IS folded on a with-AI leg's node, so AGENT is no longer a lie;
+    NODE is not one either, because a brain that says it is not set up yet is a
+    node to the client until the wizard sets it up (CIRISAgent#1075), which is
+    where the entry walk finds it."""
+    assert state_problems(mode, NODE_URL, with_ai=True) == []
+
+
+def test_with_an_agent_the_node_url_is_still_the_node_s():
+    """The agent folds its own node in on :4243, so `nodeUrl` naming :8080 is
+    the same wrong address on a with-AI leg as on a node leg."""
+    problems = state_problems("AGENT", AGENT_URL, with_ai=True)
+    assert len(problems) == 1 and "8080" in problems[0]

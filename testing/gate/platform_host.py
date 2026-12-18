@@ -10,25 +10,32 @@ the node binary comes from, which screens count as arrived, and what a red leg s
               iOS: the simulator the setup hook booted (CIRIS_IOS_UDID), `bootstatus -b`.
     install   the candidate artifact, verified to be this tree's; the run's ciris-server binary downloaded into the
               leg's work directory (also the two-node peer's binary on iOS). Android: test mode armed, the run kind
-              declared, the APK installed (bringup.android_plan up to `install`). iOS: uninstall, install.
+              declared, the APK installed (bringup.android_plan up to `install`). iOS: uninstall, install. A with-AI
+              leg off iOS also installs the run's ONE ciris-agent (`agent_component`) into a venv of its own.
     node      the run's node, started as the retired .github/actions/ciris-node started it (--home in the leg's work directory,
               --bootstrap none, CIRIS_DEVICE_CLASS=laptop, the identity TTL the engine derived), its ports free first,
               /health on :4243, and node_guard's mesh check. A leg that is one place of a run across runners (a scene
               or a dial whose other devices are on other runners) starts it as a shipped install does instead, with
               no `--bootstrap`: see `node_args`. iOS: the app embeds its own node (the agent's pin), so none is
-              started here; the TTL crosses into the app at launch instead.
-    launch    desktop: the jar with CIRIS_TEST_MODE (under xvfb-run on Linux). Android: the claim PIN handed over,
-              the node reversed, the automation port forwarded, `am start` until there is a pid. iOS: terminate,
-              camera and microphone granted, `simctl launch` with SIMCTL_CHILD_* test mode, run kind and TTL.
+              started here; the TTL crosses into the app at launch instead. A with-AI leg off iOS starts the run's
+              agent INSTEAD, as the retired .github/actions/ciris-agent did: it folds its own ciris-server in on
+              :4242/:4243, so a bare node beside it would hold its ports (see `_start_agent`).
+    launch    desktop: the jar with CIRIS_TEST_MODE (under xvfb-run on Linux), and on a with-AI leg the agent's
+              CIRIS_HOME. Android: the claim PIN handed over, the node reversed (and on a with-AI leg the agent's
+              :8080), the automation port forwarded, `am start` until there is a pid. iOS: terminate, camera and
+              microphone granted, `simctl launch` with SIMCTL_CHILD_* test mode, run kind and TTL.
     health    the automation server answers (TestAutomationServer.wait_for_server).
-    entry     run_platform.walk: the UI composed, an entry screen reached, /state sane for a bare node, nothing
-              undrivable, no ghosts, a screenshot. Any of them red fails the step, with each one's line.
-    ai        a with-AI leg only (`model: <provider>:<id>` or `mock:<name>`), after entry. iOS: the app embeds the
-              agent; launch added CIRIS_MOCK_LLM=true on the mock model, and this waits for the agent's API on
-              :8080 and hands it over as `leg.agent_url`. Other legs have no `ai` part (unimplemented by name).
-    teardown  bringup's teardown plans, the background app stopped, the node stopped, the two-node peer down, and
-              the logs a red leg is read from copied into the evidence (node.log, the app's log, logcat, iOS os_log,
-              kotlin_crash.log and the simulator's crash reports). Safe to call twice and on a leg that never started.
+    entry     run_platform.walk: the UI composed, an entry screen reached, /state sane for a bare node (or for the
+              run's agent on a with-AI leg), nothing undrivable, no ghosts, a screenshot. Any of them red fails the
+              step, with each one's line.
+    ai        a with-AI leg only (`model: <provider>:<id>` or `mock:<name>`), after entry: the agent's API answers on
+              :8080, handed over as `leg.agent_url`. iOS: the app embeds the agent, and launch added
+              CIRIS_MOCK_LLM=true on the mock model. Every other leg: the run's agent that `node` started on the
+              runner, with `--mock-llm` on the mock model (Android's app reaches it through `adb reverse`).
+    teardown  bringup's teardown plans, the background app stopped, the node (or the agent) stopped, the two-node
+              peer down, and the logs a red leg is read from copied into the evidence (node.log or agent.log and the
+              agent's own logs, the app's log, logcat, iOS os_log, kotlin_crash.log and the simulator's crash
+              reports). Safe to call twice and on a leg that never started.
 
 What the suites see (`leg.vars`): `node_binary` (the two-node fixture's peer binary), `client_platform`, and
 `capture_dir` (where a capturing leg's stills are, so the flows' screenshots are filed beside them).
@@ -63,8 +70,10 @@ NODE_TRIPLE = {"linux": "x86_64-unknown-linux-gnu", "android": "x86_64-unknown-l
 CLIENT_PLATFORM = {"linux": "desktop", "windows": "desktop", "macos": "desktop", "android": "android", "ios": "ios"}
 
 
-#: Where the iOS app's embedded agent serves its API (Main.ios.kt `apiBaseUrl`), on the shared loopback.
-IOS_AGENT_PORT = 8080
+#: Where an agent serves its API on the loopback: the iOS app's embedded one (Main.ios.kt `apiBaseUrl`), or the
+#: run's ciris-agent on the runner on every other with-AI leg (`--port 8080`).
+AGENT_PORT = bringup.AGENT_API_PORT
+IOS_AGENT_PORT = AGENT_PORT
 
 
 def mock_llm_env(leg) -> dict:
@@ -72,6 +81,33 @@ def mock_llm_env(leg) -> dict:
     engine's `leg.model["provider"] == "mock"`): CIRIS_MOCK_LLM=true, which the agent's runtime reads at bootstrap
     and then answers with its mock LLM whatever provider and key the wizard wrote. {} on any other leg."""
     return {"CIRIS_MOCK_LLM": "true"} if (getattr(leg, "model", None) or {}).get("provider") == "mock" else {}
+
+
+def with_ai(leg) -> bool:
+    """Is this a with-AI leg? The engine sets `leg.model` before bring-up on a run whose `model` is a provider's or
+    `mock:<name>` (ciris_harness.platform_leg.decide_model), and leaves it empty on a node run (bare `mock`)."""
+    return bool(getattr(leg, "model", None))
+
+
+def agent_component(env: Optional[dict] = None) -> dict:
+    """The run's ONE ciris-agent, as the resolve job decided it for every leg ($HARNESS_COMPONENTS `agent`, from the
+    run spec's `components.agent`: `pin` is CIRISAgent's latest release, or a version): {version, pypi, server}.
+
+    A with-AI leg off iOS installs exactly this, and nothing decides it here. A run whose spec names no agent has
+    none to install, and that fails by name rather than install a guess (the `_agent` run specs name one)."""
+    raw = (os.environ if env is None else env).get("HARNESS_COMPONENTS", "")
+    try:
+        agent = json.loads(raw or "{}").get("agent") or {}
+    except (ValueError, AttributeError):
+        agent = {}
+    detail = agent.get("detail") if isinstance(agent.get("detail"), dict) else {}
+    pypi = str(detail.get("pypi") or "").strip()
+    if agent.get("status") != "resolved" or not pypi:
+        why = f"{agent.get('status') or 'absent'}" + (f": {agent['note']}" if agent.get("note") else "")
+        raise LegFailed(f"no agent to run: $HARNESS_COMPONENTS names no resolved `agent` ({why}). A with-AI leg off "
+                        "iOS runs the run's ciris-agent on the runner, so its run spec says which: "
+                        "`components: {agent: pin}` (CIRISAgent's latest release) or a version")
+    return {"version": str(agent.get("version") or ""), "pypi": pypi, "server": str(detail.get("server") or "")}
 
 
 def capture_dir(env: Optional[dict] = None) -> str:
@@ -138,7 +174,10 @@ class ClientPlatform:
         self.run_plan, self.sh = run_plan, sh
         self.artifact: Optional[Path] = None
         self.node_binary: Optional[Path] = None
+        #: The leg's node process: the bare ciris-server, or on a with-AI leg off iOS the agent that folds it in.
         self.node_proc: Optional[subprocess.Popen] = None
+        #: A with-AI leg off iOS: the interpreter of the venv the run's ciris-agent was installed into.
+        self.agent_python: Optional[Path] = None
 
     # ── helpers ─────────────────────────────────────────────────────────────
 
@@ -154,9 +193,19 @@ class ClientPlatform:
     def _udid(self) -> str:
         return os.environ.get(IOS_UDID_ENV) or "booted"
 
-    def _android_plan(self, claim_pin: Optional[str] = None) -> bringup.Plan:
+    def _android_plan(self, claim_pin: Optional[str] = None, reverse_agent: bool = False) -> bringup.Plan:
         return bringup.android_plan(self.artifact or Path("app.apk"), ANDROID_PACKAGE, claim_pin=claim_pin,
-                                    variants=bringup.ux_variants())
+                                    variants=bringup.ux_variants(), reverse_agent=reverse_agent)
+
+    def _runs_agent(self, leg) -> bool:
+        """Does this leg run the run's ciris-agent on the runner? A with-AI leg anywhere but iOS, whose app embeds
+        its own."""
+        return with_ai(leg) and self.platform != "ios"
+
+    @staticmethod
+    def _agent_home(leg) -> Path:
+        """The agent's CIRIS_HOME, fresh per leg. The desktop app is given the same one (`launch`)."""
+        return Path(leg.work) / "agent-home"
 
     def _ios_plan(self) -> bringup.Plan:
         return bringup.ios_simulator_plan(self.artifact or Path("iosApp.app"), IOS_BUNDLE, udid=self._udid(),
@@ -238,7 +287,52 @@ class ClientPlatform:
             raise LegFailed(f"{wheels[0].name} installed no ciris-server console script at {exe}")
         return exe
 
+    def _venv_python(self, venv: Path) -> Path:
+        return venv / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")
+
+    def _installed_versions(self, python: Path, timeout_s: float) -> Optional[tuple]:
+        """(ciris-agent, ciris-server) as the venv has them installed, or None when it has no agent."""
+        if not python.is_file():
+            return None
+        r = self.sh([str(python), "-c", "import importlib.metadata as m; "
+                                        "print(m.version('ciris-agent'), m.version('ciris-server'))"],
+                    capture_output=True, text=True, timeout=min(120.0, timeout_s))
+        got = (r.stdout or "").split()
+        return (got[0], got[1]) if r.returncode == 0 and len(got) == 2 else None
+
+    def _install_agent(self, leg, timeout_s: float) -> str:
+        """The run's ONE ciris-agent (`agent_component`), `pip install ciris-agent==<pypi>` into a venv under the
+        leg's work directory, as the retired .github/actions/ciris-agent installed it. It pins its own ciris-server
+        exactly, which is the node this leg's app talks to; the run's server stays the two-node peer's binary.
+        A venv that already holds the version is kept."""
+        want = agent_component()
+        venv = Path(leg.work) / "agent" / "venv"
+        python = self._venv_python(venv)
+        have = self._installed_versions(python, timeout_s)
+        if not have or have[0] != want["pypi"]:
+            venv.parent.mkdir(parents=True, exist_ok=True)
+            for cmd in ([sys.executable, "-m", "venv", str(venv)],
+                        [str(python), "-m", "pip", "install", "--quiet", f"ciris-agent=={want['pypi']}"]):
+                r = self.sh(cmd, capture_output=True, text=True, timeout=timeout_s)
+                if r.returncode != 0:
+                    raise LegFailed(f"installing ciris-agent=={want['pypi']}: {' '.join(cmd[:4])}: exit "
+                                    f"{r.returncode}: {(r.stderr or r.stdout or '')[-600:]}")
+            have = self._installed_versions(python, timeout_s)
+            if not have or have[0] != want["pypi"]:
+                raise LegFailed(f"pip installed ciris-agent=={want['pypi']} and the venv reports {have}: "
+                                f"{python} cannot import it")
+        self.agent_python = python
+        leg.info["agent"] = {"version": want["version"], "pypi": have[0], "ciris_server": have[1],
+                             "pinned_server": want["server"], "python": str(python)}
+        if want["server"] and have[1] != want["server"]:
+            leg.info["agent"]["warning"] = (f"PyPI says ciris-agent {have[0]} pins ciris-server {want['server']}; "
+                                            f"the venv holds {have[1]}")
+        run_server = _server_tag().lstrip("v")
+        also = "" if run_server == have[1] else f" (the run's server {_server_tag()} is the two-node peer's only)"
+        return f"ciris-agent {have[0]} with its ciris-server {have[1]} in {venv}{also}"
+
     def install(self, leg, timeout_s: float) -> str:
+        started = time.monotonic()
         self.artifact = self._artifact()
         self.node_binary = self._download_node(leg, timeout_s)
         leg.vars.update({"node_binary": str(self.node_binary), "client_platform": self.client_platform,
@@ -246,6 +340,8 @@ class ClientPlatform:
         leg.info.update({"artifact": str(self.artifact), "server": _server_tag(),
                          "node_binary": str(self.node_binary)})
         done = f"{self.artifact.name}; ciris-server {_server_tag()} staged"
+        if self._runs_agent(leg):
+            done += "; " + self._install_agent(leg, max(30.0, timeout_s - (time.monotonic() - started)))
         if self.platform == "android":
             plan = self._android_plan()
             upto = plan.index_of("install") + 1
@@ -265,6 +361,8 @@ class ClientPlatform:
             leg.info["embedded_node_version"] = embedded
             return (f"the app embeds its own node ({embedded or 'the agent pin'}), started at launch with the "
                     "identity TTL; the run's server is the two-node peer's binary only")
+        if self._runs_agent(leg):
+            return self._start_agent(leg, timeout_s)
         from testing.gate import node_guard  # noqa: PLC0415
         busy = node_guard.wait_ports_free("127.0.0.1", [EDGE_PORT, NODE_PORT], timeout=min(60.0, timeout_s / 3))
         if busy:
@@ -301,19 +399,106 @@ class ClientPlatform:
             time.sleep(2)
         raise LegFailed(f"the node never served at {url} within {timeout_s:.0f}s")
 
+    def _start_agent(self, leg, timeout_s: float) -> str:
+        """THE AGENT IS THIS LEG'S NODE (a with-AI leg off iOS). Started as the retired .github/actions/ciris-agent
+        started it: headless (`python -m ciris_engine.cli --adapter api --port 8080`), a first run in a fresh
+        CIRIS_HOME, CIRIS_DEVICE_CLASS=laptop (`--adapter` is server mode, which declares a server unless a class is
+        set, and a server-class node is given no keys for a person's self content), the run kind `qa`
+        (CIRISClient#182), the identity TTL the engine derived, and on the mock model `--mock-llm` with
+        CIRIS_MOCK_LLM=true, so it answers with its mock LLM whatever provider and key the wizard writes.
+
+        It folds its pinned ciris-server in (:4242, :4243), so no bare node is started beside it: one would hold
+        those ports first and the agent would die on "Edge transport ports are held by another process"
+        (CIRISAgent#1101/#1102). The process is the leg's node process (`node.pid`): teardown stops it as it stops a
+        node, and the engine's teardown knows its process group.
+
+        READY IS `initialization_complete`, NOT "healthy". A first-run agent serves the wizard in SETUP and reports
+        itself critical until the wizard gives it a model, so waiting for healthy would wait for the step whose job
+        is to make it healthy. Its node's /health on :4243 is then asked as on a node leg, mesh check included.
+
+        ITS NODE STARTS AS SHIPPED. The agent hands its node no `--bootstrap` (nor does anything else reach it), so
+        it dials the canonical as a with-AI install does, as the iOS app's embedded node does, and leaves the network
+        with the identity TTL. A node leg's `--bootstrap none` has no equivalent here."""
+        from testing.gate import node_guard  # noqa: PLC0415
+        python = self.agent_python or self._venv_python(Path(leg.work) / "agent" / "venv")
+        if not python.is_file():
+            raise LegFailed(f"no agent to start: {python} is not there (`install` puts the run's ciris-agent in it)")
+        busy = node_guard.wait_ports_free("127.0.0.1", [EDGE_PORT, NODE_PORT, AGENT_PORT],
+                                          timeout=min(60.0, timeout_s / 3))
+        if busy:
+            raise LegFailed(f"ports {busy} are still held: the agent would die on its node's ports or serve beside "
+                            "another backend")
+        home = self._agent_home(leg)
+        if (home / ".env").exists():
+            # A FIRST RUN HAS NO RECORDED ANSWER: a home that recorded CIRIS_RUN_WITHOUT_AI starts a bare node
+            # (ciris_engine/node_only.py), and one that recorded a model is not a first run.
+            raise LegFailed(f"{home / '.env'} exists: a with-AI leg starts the agent on a first run, in a fresh home")
+        home.mkdir(parents=True, exist_ok=True)
+        log = Path(leg.evidence) / "agent.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        mock = mock_llm_env(leg)
+        env = {**os.environ, "CIRIS_HOME": str(home),
+               "CIRIS_DEVICE_CLASS": os.environ.get("CIRIS_DEVICE_CLASS") or "laptop",
+               bringup.RUN_KIND_ENV_VAR: bringup.forwarded_run_kind(), "PYTHONUNBUFFERED": "1",
+               **mock, **leg.node_env}
+        argv = [str(python), "-m", "ciris_engine.cli", "--adapter", "api", "--port", str(AGENT_PORT)]
+        argv += ["--mock-llm"] if mock else []
+        kw: dict = {"start_new_session": True} if os.name == "posix" else {}
+        with log.open("wb") as fh:
+            self.node_proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, env=env, **kw)
+        if os.name == "posix":
+            from ciris_harness import teardown as engine_teardown  # noqa: PLC0415
+            engine_teardown.register_process(Path(leg.work).parent, os.getpgid(self.node_proc.pid))
+        (Path(leg.work) / "node.pid").write_text(str(self.node_proc.pid), encoding="utf-8")
+        info = leg.info.setdefault("agent", {})
+        info.update({"home": str(home), "pid": self.node_proc.pid, "mock_llm": bool(mock)})
+        agent_health = f"http://127.0.0.1:{AGENT_PORT}/v1/system/health"
+        node_health = f"{leg.node_url}/health"
+        ready = None
+        deadline = time.monotonic() + timeout_s - 5
+        while time.monotonic() < deadline:
+            if self.node_proc.poll() is not None:
+                raise LegFailed(f"ciris-agent exited ({self.node_proc.returncode}) before it served: "
+                                + log.read_text(encoding="utf-8", errors="replace")[-800:])
+            if ready is None:
+                said = node_guard.read_health(agent_health, timeout=3)
+                data = said.get("data", said) if isinstance(said, dict) else None
+                if isinstance(data, dict) and data.get("initialization_complete"):
+                    ready = {k: data.get(k) for k in ("status", "cognitive_state", "version")}
+                    info["health"] = ready
+            if ready is not None:
+                health = node_guard.read_health(node_health, timeout=3)
+                if health is not None:
+                    why = node_guard.mesh_verdict(health, log.read_text(encoding="utf-8", errors="replace"))
+                    if why:
+                        raise LegFailed(f"the agent's node serves without a mesh, so the run would be invalid: {why}")
+                    leg.info["node_reach"] = "canonical"
+                    return (f"ciris-agent {info.get('pypi', '?')} serving at {agent_health} ({ready.get('cognitive_state')}"
+                            f", {ready.get('status')}); its own node, ciris-server {info.get('ciris_server', '?')}, "
+                            f"at {node_health}, started as shipped (TTL {leg.node_env})"
+                            + ("; the mock model (--mock-llm)" if mock else ""))
+            time.sleep(2)
+        where = (f"its node never answered {node_health}" if ready else
+                 f"it never said initialization_complete at {agent_health}")
+        raise LegFailed(f"the agent did not serve within {timeout_s:.0f}s: {where}; "
+                        + log.read_text(encoding="utf-8", errors="replace")[-600:])
+
     # ── launch ──────────────────────────────────────────────────────────────
 
     def launch(self, leg, timeout_s: float) -> str:
         if self.client_platform == "desktop":
             plan = bringup.desktop_plan(self.artifact or Path("app.jar"), display_wrapped=self.platform == "linux")
+            # THE CLIENT SHARES THE AGENT'S HOME on a with-AI leg, as a desktop install does under the launcher: the
+            # .env it reads after the wizard is the one the agent wrote (the retired ciris-agent action's rule).
+            home = {"CIRIS_HOME": str(self._agent_home(leg))} if self._runs_agent(leg) else {}
             # Test mode, and where the app's own log goes: the step's env is layered over the job's.
             plan.steps[0] = bringup.Step(plan.steps[0].name, plan.steps[0].cmd, background=True,
-                                         env={"CIRIS_TEST_MODE": "true", **leg.node_env,
+                                         env={"CIRIS_TEST_MODE": "true", **home, **leg.node_env,
                                               **bringup.ux_variants()})
             done = self._plan(plan, timeout_s)
         elif self.platform == "android":
             pin = bringup.node_claim_pin(leg.node_url)
-            plan = self._android_plan(claim_pin=pin)
+            plan = self._android_plan(claim_pin=pin, reverse_agent=self._runs_agent(leg))
             done = self._plan(plan, timeout_s, plan.steps[plan.index_of("install") + 1:])
         else:
             # The iOS app embeds the agent's runtime, so its wizard has the agent step: the card's mode is `agent`
@@ -336,23 +521,19 @@ class ClientPlatform:
 
     @property
     def ai(self):
-        """The `ai` part, on the iOS leg only. The engine asks `callable(getattr(host, "ai", None))` before bring-up;
-        an AttributeError here makes every other leg `unimplemented` by name, never a quiet node run.
+        """The `ai` part, on every leg. The engine asks `callable(getattr(host, "ai", None))` before bring-up, on a
+        with-AI run only; a node run never calls it.
 
-        Android is not here yet: its app's Python reads no variable from outside the app (no `am start` extra
-        reaches os.environ), so nothing outside the APK can ask its agent for the mock model."""
-        if self.platform != "ios":
-            raise AttributeError(f"CIRISClient's {self.platform} leg has no `ai` part")
-        return self._ai_ios
+        iOS: the app's embedded agent (`_ai_ios`). Every other leg: the run's ciris-agent, installed and started on
+        the runner by `install` and `node` (`_ai_runner`); an Android app reaches it through `adb reverse`, as it
+        reaches a node leg's node. Run in CI on Linux and Android (CIRISClient#542); macOS and Windows take the same
+        path and have not run it yet."""
+        return self._ai_ios if self.platform == "ios" else self._ai_runner
 
-    def _ai_ios(self, leg, timeout_s: float) -> str:
-        """The iOS app EMBEDS the agent (ContentView starts its Python runtime before Compose shows), so nothing is
-        installed: the mock model was asked for at launch (`CIRIS_MOCK_LLM=true` in the app's environment,
-        `mock_llm_env`; the agent's bootstrap_helpers.check_mock_llm loads `mock_llm` on it), and the agent's API is
-        on the loopback the simulator shares with this machine, where Main.ios.kt points the client
-        (`apiBaseUrl = 127.0.0.1:8080`). This part waits for that API to answer and hands it to the first run as
-        `--agent-url`, so the destination's `host: agent` reads are checked."""
-        url = f"http://127.0.0.1:{IOS_AGENT_PORT}"
+    def _agent_answers(self, leg, timeout_s: float, who: str) -> str:
+        """Wait for the agent's API on the loopback (`/v1/setup/status`), and hand it to the first run as
+        `--agent-url`, so the destination's `host: agent` reads are checked against it. Returns its URL."""
+        url = f"http://127.0.0.1:{AGENT_PORT}"
         deadline = time.monotonic() + max(5.0, timeout_s - 5)
         last = ""
         while time.monotonic() < deadline:
@@ -360,14 +541,38 @@ class ClientPlatform:
                 with urllib.request.urlopen(f"{url}/v1/setup/status", timeout=5) as r:
                     if r.status == 200:
                         leg.agent_url = url
-                        mock = bool(mock_llm_env(leg))
-                        leg.info["agent"] = {"url": url, "embedded": True, "mock_llm": mock}
-                        return (f"the app's embedded agent answers at {url}"
-                                + ("; launched with CIRIS_MOCK_LLM=true (the mock model)" if mock else ""))
+                        return url
             except (OSError, ValueError) as e:
                 last = f"{type(e).__name__}: {e}"
             time.sleep(2)
-        raise LegFailed(f"the app's embedded agent never answered at {url}/v1/setup/status ({last or 'no answer'})")
+        raise LegFailed(f"{who} never answered at {url}/v1/setup/status ({last or 'no answer'})")
+
+    def _ai_ios(self, leg, timeout_s: float) -> str:
+        """The iOS app EMBEDS the agent (ContentView starts its Python runtime before Compose shows), so nothing is
+        installed: the mock model was asked for at launch (`CIRIS_MOCK_LLM=true` in the app's environment,
+        `mock_llm_env`; the agent's bootstrap_helpers.check_mock_llm loads `mock_llm` on it), and the agent's API is
+        on the loopback the simulator shares with this machine, where Main.ios.kt points the client
+        (`apiBaseUrl = 127.0.0.1:8080`)."""
+        url = self._agent_answers(leg, timeout_s, "the app's embedded agent")
+        mock = bool(mock_llm_env(leg))
+        leg.info["agent"] = {"url": url, "embedded": True, "mock_llm": mock}
+        return (f"the app's embedded agent answers at {url}"
+                + ("; launched with CIRIS_MOCK_LLM=true (the mock model)" if mock else ""))
+
+    def _ai_runner(self, leg, timeout_s: float) -> str:
+        """The run's ciris-agent, which `node` started on this runner as the leg's node (`_start_agent`): its API
+        on :8080, the brain beside the node the app was launched against. On the mock model it runs `--mock-llm`.
+
+        ANDROID: the emulator's `localhost:8080` is this agent through `adb reverse` (bringup.android_plan,
+        `reverse_agent`), and the app attaches to the backend already answering on its loopback instead of starting
+        the APK's own runtime. What the app then addresses is the app's business: the first run says whether the
+        wizard's agent step can reach the brain (CIRISClient#210 is the run where it could not)."""
+        url = self._agent_answers(leg, timeout_s, "the run's ciris-agent")
+        info = leg.info.setdefault("agent", {})
+        info.update({"url": url, "embedded": False, "mock_llm": bool(mock_llm_env(leg))})
+        reach = "; the emulator reaches it through adb reverse" if self.platform == "android" else ""
+        return (f"the run's ciris-agent {info.get('pypi', '?')} answers at {url}{reach}"
+                + ("; started with --mock-llm (the mock model)" if info["mock_llm"] else ""))
 
     # ── health and entry ────────────────────────────────────────────────────
 
@@ -389,7 +594,7 @@ class ClientPlatform:
         shots = Path(leg.evidence) / "shots"
         shots.mkdir(parents=True, exist_ok=True)
         platform = build_platform(SimpleNamespace(platform=self.client_platform, ios_udid=self._udid()))
-        run_platform.walk(drv, rep, shots, platform, args_timeout=max(10.0, timeout_s / 2))
+        run_platform.walk(drv, rep, shots, platform, args_timeout=max(10.0, timeout_s / 2), with_ai=with_ai(leg))
         lines = [f"{'OK' if s.ok else 'FAIL'} {s.name}: {s.detail}" for s in rep.steps]
         leg.info["walk"] = lines
         if not all(s.ok for s in rep.steps):
@@ -429,6 +634,12 @@ class ClientPlatform:
         for p in Path.cwd().glob("*-app.log"):
             shutil.copy2(p, ev / p.name)
             got.append(p.name)
+        # A with-AI leg's agent: its stdout is already agent.log in the evidence; these are its own log files and its
+        # node's. ONLY logs/: the home's .env holds what the wizard wrote (a provider's key on a real model).
+        agent_logs = self._agent_home(leg) / "logs"
+        if agent_logs.is_dir():
+            shutil.copytree(agent_logs, ev / "agent-logs", dirs_exist_ok=True)
+            got.append("agent-logs/")
         if self.platform == "android":
             adb = bringup._adb()
             with (ev / "logcat.txt").open("wb") as fh:

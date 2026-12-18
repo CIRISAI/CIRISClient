@@ -1,0 +1,29 @@
+# Acceptance task 4 (CIRISClient#385) with an AI assistant set up: the same journey as ux_before_group.yaml
+# (`group_member_invited`), on an app whose owner set up the assistant in the first run. It is the "with an agent" row
+# of docs/ux-baseline/predicted.md, on the agent's mock model (CIRISClient#542).
+#
+#     gh workflow run harness-five-platform.yml -f spec=ux_before_group_agent -f model=mock:llm \
+#        -f platforms="linux android" -f capture=clips -f server_version=v0.7.1 -f duration_minutes=30
+#
+# How a with-AI leg gets its agent, and what `model: mock:llm` switches, are said once, in ux_before_chat_agent.yaml.
+#
+# WHERE THE APP OPENS WITH AN AGENT: the assistant's chat in "Just me". From there the Communities circle comes first,
+# then the People tab and Community members; on a phone the chat puts the circle bar away, so the back arrow comes
+# before the circle (#186). Planned: 7 steps of the person's, 3 of them navigation, wide; 8 and 4, compact.
+harness_run: 1
+run: ux_before_group_agent
+says: "task 4 as the app is today, with the AI assistant set up: from where the app opens, find a group and invite a contact to it"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.0, end_s: 3.0}
+devices:
+  app: {destination: group_member_invited}
+stills:
+  # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section (the
+  # card's read is the one group; today's app reads the tier's list, gap `one-group-per-page`).
+  - {name: members, device: app, after: CSD-103.group, caption: "the group's members, from the AI assistant's chat"}
+  # CSD-103's `contacts` answered: "Invite someone" pressed, the contacts to pick from.
+  - {name: picker, device: app, after: CSD-103.contacts, caption: "Invite someone: the contacts to pick from"}
+  # `add_submit_invite` pressed: the sheet that says what inviting does, before it is confirmed.
+  - {name: confirm, device: app, after: CSD-103.add_submit_invite, caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, caption: "the invitation sent"}
