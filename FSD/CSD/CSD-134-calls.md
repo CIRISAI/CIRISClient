@@ -115,8 +115,8 @@ populated: {tag: call_screen, renders: "the tiles, participants, controls and th
 | A leaver rejoins | A new stream: a new tile, never the old one resumed |
 | Service tier changes | The tier is shown; video drops before audio, tile by tile |
 | The app goes to the background | The host app calls the node's `ciris_server.enter_background(deadline)` from its lifecycle callback (Android `onStop`; iOS `sceneDidEnterBackground` inside `beginBackgroundTask`), and the call leave runs in that path; the others see `attendee_left` with `left: backgrounded` (agreed by CIRISServer and CIRISEdge, 2026-11-10). Before joining, the screen says a call ends when the app leaves the screen; coming back offers Rejoin, which is a new stream. Nothing keeps a call running in the background in v1. **Not built: neither host app calls `enter_background` today** |
-| Why someone left | `attendee_left.left` is `left` (chose to), `backgrounded`, `removed` (taken out of the room: the epoch rolls, their tiles stop) or `lost` (links died with no leave seen, about 160–240 ms on real links). Each is said in words on their tile. Their media tile goes when they do: on 0.6 `attendee_left.member` is the person's key while their media came from their node, so the tiles of that person's nodes go with it, and no "connecting" tile stands in for them while `in_call` catches up; an `attendee_joined` from them clears the departure. **Who is who, and who is named (0.6, CIRISServer 2026-12-05):** every call event's `member` is the person's room key, the same string as `in_call.people[].room_key`; node keys ride only in `node`/`nodes`. Tiles, departures and who was rung are keyed by that room key. `person` is their fed-ID, sent only when the node has opened that room key's binding (or the room is public), and is used for the name alone, matched against contacts; absent, the tile reads "someone in this room" and nothing is guessed. A node that sends no `room_key` is keyed as before, by `person`, else `member`. This device's own leave carries the same value as the socket's close reason, so "you were removed" is never shown as "you left" |
-| App killed before its callback | Nobody says anything; the others see `lost` once the links close. `backgrounded` is the polite path, `lost` the floor |
+| Why someone left | `attendee_left.left` is `left` (chose to), `backgrounded`, `removed` (taken out of the room: the epoch rolls, their tiles stop) or `lost` (links died with no leave seen, about 160–240 ms on real links). `left`, `backgrounded` and `removed` are said in words on their tile, and so is a word this client does not know, which reads as lost. The node's own `lost` is not a departure: the node keeps that person on the call, so their tile stays and reads "Reconnecting…" (§2.4). For the others, their media tile goes when they do: on 0.6 `attendee_left.member` is the person's key while their media came from their node, so the tiles of that person's nodes go with it, and no "connecting" tile stands in for them while `in_call` catches up; an `attendee_joined` from them clears the departure. **Who is who, and who is named (0.6, CIRISServer 2026-12-05):** every call event's `member` is the person's room key, the same string as `in_call.people[].room_key`; node keys ride only in `node`/`nodes`. Tiles, departures and who was rung are keyed by that room key. `person` is their fed-ID, sent only when the node has opened that room key's binding (or the room is public), and is used for the name alone, matched against contacts; absent, the tile reads "someone in this room" and nothing is guessed. A node that sends no `room_key` is keyed as before, by `person`, else `member`. This device's own leave carries the same value as the socket's close reason, so "you were removed" is never shown as "you left" |
+| App killed before its callback | Nobody says anything; the others see `lost` once the links close, and that person's tile reads "Reconnecting…" until the call ends or they leave (§2.4). `backgrounded` is the polite path, `lost` the floor |
 | The link to someone drops | Their tile says "Reconnecting…" (`txt_call_tile_reconnecting.<member>`) while the node is trying again, and stops saying it when the link is back. They are not removed and nobody is told they left (§2.4) |
 | Remote client (the node is elsewhere) | Not backgrounded by its app: its node sees the socket close and reports `left` for a clean close, otherwise `lost` |
 | Remote client (the node is elsewhere) | Works over the same route, on that connection's bandwidth; labelled if it is the limit |
@@ -559,9 +559,10 @@ reads:
       # relay_status or video_paused (FSD/SERVER_0_6_REV7_CALLS.md §3), and its join answer
       # says `relaying_for: 0` (src/call_routes.rs:916-940). They stay in the model because
       # the client still serves 0.5.x nodes.
-      # reconnecting = `leg_down {node, cause: link_closed}` for a node of someone in the call, until
-      # `leg_up` (or `leg_path_changed`) names that node again or the person leaves (CIRISServer
-      # v0.7.1 `src/call_routes.rs:1247-1270`; the cause tokens are edge's, CIRISClient#500).
+      # reconnecting = `leg_down {node, cause: link_closed}` for a node of someone in the call, or
+      # `attendee_left {left: lost}` for them, until `leg_up` (or `leg_path_changed`) names a node of
+      # theirs again, they join again, or they leave (CIRISServer v0.7.1 `src/call_routes.rs:1218-1270`;
+      # the cause tokens are edge's, CIRISClient#500).
       line:      {type: enum, values: [none, stranded, video_limited, picture, departed, h264_needed,
                                        path_failed, path_restored, relaying_for, paused, reconnecting]}
     where:
@@ -1081,8 +1082,10 @@ a person in the call from two devices has two.
 | `leg_down {node, cause: link_closed}` | "Reconnecting…" under that person's tile (`txt_call_tile_reconnecting.<member>`). The person stays in the call: their tile, their name and the call's count do not change |
 | `leg_up {node}` for the same node | The line goes |
 | `leg_path_changed {node}` for the same node | The line goes: a link whose path changed is up. The node queues one node's leg events under one key and a later unread event replaces an earlier one (v0.7.1 `EventBox`, key `leg:<node>`), so this can be all that arrives of an up |
-| `attendee_left` for that person | The line goes with the tile; the departed line says why they left (`lost` when the link never came back) |
-| after `attendee_left {left: lost}`: `leg_up` for one of their nodes and `in_call` listing them `connected` | They are a tile again and the "lost" line goes. The node sends no `attendee_joined` for a link that returns, so the leg and the list are what bring them back. Only for `lost`: someone who chose to leave is back when `attendee_joined` says so |
+| `attendee_left {left: lost}` for that person | **They stay.** The tile stays and reads "Reconnecting…", whether or not a `leg_down` came first. `lost` is the node saying it stopped hearing from them, not that they are off the call: it keeps them on its attendee list until they leave themselves or the call ends, with no time limit, and `in_call` goes on listing them (CIRISServer's statement from its code, 2026-12-18; v0.7.1 `src/call_routes.rs:1222-1228` puts the event and removes nobody). Nobody is said to have left, the call's count does not change, and nothing of theirs is marked ended: the stream they had may be the one that carries on |
+| after that, `leg_up` (or `leg_path_changed`) for one of their nodes | The line goes. This is all a 0.7.1 node says when the link returns |
+| after that, `attendee_joined {member, node, back: true}`, or `attendee_device_joined {back: true}` | The line goes. **0.7.1: not sent; pending (CIRISServer 0.7.2)**, the Server team's statement of what 0.7.2 will send; read when a frame carries it, and no version is asked. `attendee_device_joined` without `back: true` is still skipped as unknown |
+| `attendee_left` with any other word (`left`, `backgrounded`, `removed`, or one this client does not know) | The line goes with the tile; the departed line says why they left |
 | `leg_down` with `cause: replaced` | Nothing: another link took this one's place |
 | `leg_down` with `cause: roster_dropped` or `call_ended` | Nothing new: `attendee_left` or `call_ended` follows and says it |
 | `leg_down {cause: link_closed, member_linked: true}` | Nothing: another device of the same person is still linked. **0.7.1: not sent; pending (CIRISServer)**. A node that lists `chat:call:devices` in `features` on `GET /v1/federation/conformance` sends it (the Server team's statement from their code, 2026-12-17; not run against this client). The client reads the member when the frame carries it and asks no version. Without it, the client reads the same from what it was told: the join answer's `legs` and each `leg_up`, so a person with a second node still linked is not shown as reconnecting |
@@ -1094,16 +1097,51 @@ Whose tile it is: the person whose `in_call.people[].nodes` holds the node, else
 the node itself. Read from CIRISServer v0.7.1 `src/call_routes.rs:1247-1270` and from the
 shapes the server stated on CIRISClient#500; `CallReconnectingTest` holds each row above.
 
-**Observed on two 0.7.1 nodes (edge 47.4.4) on one machine, 2026-12-17**, each with a
-scripted owner on its call socket and no app (`testing/gate/call_scenarios.py`,
-`link_drops`): one node's process was stopped for 50 s and continued. The other node said
-`leg_down {cause: link_closed, up_for_ms: 17971}` 15 s after the stop, `in_call` with that
-person `connected: false`, and 5 s later `attendee_left {left: lost}` and `stranded`. When
-the process continued it said `leg_up {path: neighbour}` and `in_call` with them
-`connected: true`, and no `attendee_joined`. The stopped node, on waking, said `leg_down
-{cause: link_closed}` and `leg_up` one second apart. So on 0.7.1 "Reconnecting…" shows
-for about 5 s of a long drop before the "lost" line takes its place, and for the whole of
-a short one. A person who leaves on purpose got `stream_ended` and `attendee_left {left:
+**How long the line stays.** As long as the node says nothing else: there is no timer in
+this client, and none is invented. A person whose link does not come back reads
+"Reconnecting…" until they leave, are removed, or the call ends; the others can go on
+talking or leave. The node is the one that knows whether a person is still on the call, and
+it says they are. Whether a call should give up on someone after some time is the node's
+ruling to make (CIRISServer), not this screen's.
+
+**Observed on two 0.7.1 nodes (edge 47.4.4) on one machine, 2026-12-17 and 2026-12-18**,
+each with a scripted owner on its call socket and no app (`testing/gate/call_scenarios.py`,
+`link_drops`): one node's process was stopped and continued. The other node said `leg_down
+{cause: link_closed}` and `in_call` with that person `connected: false`; when the process
+continued it said `leg_up {path: neighbour}` and `in_call` with them `connected: true`, and
+no `attendee_joined`. The stopped node, on waking, said `leg_down {cause: link_closed}` and
+`leg_up` one second apart. No `stream_ended` came for the stopped node's stream, at the drop
+or at the return, and `GET …/call` during the stop still listed the stopped node among
+`attendees`, with `legs: []`.
+
+`attendee_left {left: lost}` came in between in 4 of 11 such runs, each time 5 s after
+`leg_down` and together with `stranded`; in the other 7 the node never said either, though it
+stayed stopped 8 to 16 s past `leg_down`. Five seconds is edge's own figure
+(`ATTENDEE_LOST_AFTER_MS`, edge 47.4 `src/call/core.rs`: once per drop, for someone on its
+attendance it holds no signed leave from). What decides it was not found from outside. It is
+not how long the node stays stopped, nor when it is stopped: on one pair the room's first
+call gave `lost` and the next four did not, stopped at once, 8 s and 20 s after the leg came
+up. It is not the call's place in the room alone either: two earlier runs gave `lost` in the
+room's fifth call. So the app has to be right both ways, and is: with `lost` the line is the
+one `leg_down` already drew, without it nothing is missing, and `leg_up` takes it back in
+both. `link_drops` prints which node was stopped, when, for how long and in which call of the
+room, so a run that differs can be told apart.
+
+In these runs `leg_down` came about 14 s after that leg's `leg_up` (`up_for_ms` 12,387 to
+14,708), whenever in those 14 s the node was stopped: a node stopped 8 s after its leg came
+up was reported down 6 s into the stop. A leg between two running nodes also went down and
+came back one to two seconds later by itself in calls left open longer. No media flows in
+these runs, so this may be a link nobody is sending on reaching its idle limit; whether a
+call with audio flowing does the same was not run, and it is why the line is drawn only
+after the node says `leg_down`, never on silence.
+
+**Open (CIRISServer): `stranded` beside `lost`.** In the run where the node said `lost` it
+also said `stranded`, which this client reads as "this call lost track of the room's keys"
+and draws with Rejoin (`call.line = stranded`), and nothing takes that line back when the
+link returns. What `stranded` means when it comes with `lost` in a call of two, and whether
+`leg_up` ends it, is the server's to say; this card draws it as before until it does.
+
+A person who leaves on purpose got `stream_ended` and `attendee_left {left:
 left}` and no `leg_down` within 4 s. `replaced`, `roster_dropped` and `call_ended` as a
 leg's cause were not produced by either node in these runs: the app's handling of them is
 held by the unit test and by frames a tap adds to the app's socket (§5).

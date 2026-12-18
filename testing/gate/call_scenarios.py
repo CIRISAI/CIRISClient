@@ -18,7 +18,10 @@ client reads there (CSD-134 §2.3, §2.4, "Ringing"):
     live_only_a_minute    0.7.1's limit, held so its end is noticed: 70 s into a call the other node's
                           list no longer says it is live, and pressing call still joins it
     link_drops            one node's process is stopped and continued: the other says `leg_down
-                          {cause: link_closed}` and, on the way back, `leg_up` for the same node
+                          {cause: link_closed}` and, on the way back, `leg_up` for the same node. A 0.7.1
+                          node says `attendee_left {left: lost}` in between in some runs and not in others,
+                          so the line also says what was done: which node was stopped, how long after its
+                          leg came up, for how long, and which call of the room in this run it was
 
 and it names what it cannot do, with the reason, instead of leaving it out:
 
@@ -60,6 +63,9 @@ RING_TIMEOUT_WAIT = 75.0
 #: How long a stopped node stays stopped. The other node said `link_closed` 15 s after the stop (0.7.1,
 #: edge 47.4.4, 2026-12-17) and `attendee_left {left: lost}` 5 s after that.
 STOP_SECONDS = 30.0
+#: How long the node stays stopped after the other said `leg_down`: over edge's five seconds to `lost`
+#: (`ATTENDEE_LOST_AFTER_MS`, edge 47.4), so a run with no `lost` is one where the node did not say it.
+LOST_WAIT = 8.0
 #: How long a node that is not in a call lists it as live (CIRISServer 0.7.1 `LIVE_WINDOW_MS`).
 LIVE_WINDOW_S = 60.0
 
@@ -163,6 +169,17 @@ def _need(sock: cw.CallSocket, what: str, pred: Callable[[Dict[str, Any]], bool]
     return got
 
 
+def _listed(side: "Side", room: str, other: "Side") -> Optional[bool]:
+    """Whether `side`'s node still lists `other`'s node among the attendees of the call it is in
+    (`GET /v1/chat/{room}/call`, `joined.attendees`); None when the node is in no call or says nothing."""
+    status, body = side.http("GET", f"/v1/chat/{room}/call")
+    joined = body.get("joined") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(joined, dict) or "attendees" not in joined:
+        return None
+    said = json.dumps(joined.get("attendees"))
+    return bool(other.node and other.node in said) or bool(other.room_key and other.room_key in said)
+
+
 def _ring_end(stream: cw.RingStream, room: str, why: str, timeout: float, after: int = 0) -> Dict[str, Any]:
     got = stream.wait("call_ring_ended", lambda d: isinstance(d, dict) and d.get("room") == room, timeout, after)
     if got is None:
@@ -186,10 +203,16 @@ class Scenarios:
         self.sa = cw.RingStream(a.url, a.token)
         self.sb = cw.RingStream(b.url, b.token)
         self._open: List[cw.CallSocket] = []
+        #: The call ids this run has seen in the room, in order. What a node says of a dropped link was
+        #: not the same in the room's first call as in a later one (0.7.1; see `link_drops`).
+        self.calls: List[str] = []
 
     def _join(self, side: Side, **kw: Any) -> Tuple[Dict[str, Any], cw.CallSocket]:
         answer, sock = side.join(self.room, **kw)
         self._open.append(sock)
+        call = str(answer.get("call_id") or "")
+        if call and call not in self.calls:
+            self.calls.append(call)
         return answer, sock
 
     def settle(self) -> None:
@@ -315,23 +338,28 @@ class Scenarios:
     def link_drops(self) -> str:
         if not self.b.pid or not hasattr(signal, "SIGSTOP"):
             raise Failed("this scenario stops the second node's process; no pid, or no SIGSTOP on this platform")
-        _, sock_a = self._join(self.a, alert="open")
+        answer, sock_a = self._join(self.a, alert="open")
         # The second node joins once it lists the call, as a person pressing Join on the bar does. Pressing call
-        # before that opens a second call in the room, which then gives way (`call_replaced` and `call_ended` on
-        # its socket, observed on 0.7.1): another scenario than a link that drops.
+        # before that opens a second call in the room, which then gives way (`both_press_call`): another
+        # scenario than a link that drops.
         _until("the second node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
         self._join(self.b)
-        _need(sock_a, "leg_up before the drop", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
+        first_up = _need(sock_a, "leg_up before the drop", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
+        nth = self.calls.index(str(answer.get("call_id"))) + 1 if answer.get("call_id") in self.calls else len(self.calls)
         before = len(sock_a.seen())
         os.kill(self.b.pid, signal.SIGSTOP)
+        stopped = time.monotonic()
+        stopped_after_up = time.time() - first_up["_at"]
         try:
             down = sock_a.wait(lambda e: e.get("type") == "leg_down" and e.get("node") == self.b.node and e in sock_a.seen()[before:],
                                STOP_SECONDS + 15.0)
+            down_after = time.monotonic() - stopped
             waited = time.monotonic()
-            while time.monotonic() - waited < 8.0:  # long enough for the node's `lost`, if it says it
-                time.sleep(1.0)
+            while time.monotonic() - waited < LOST_WAIT:  # edge says `lost` 5 s after the link went, when it says it
+                time.sleep(0.5)
         finally:
             os.kill(self.b.pid, signal.SIGCONT)
+        stopped_for = time.monotonic() - stopped
         if down is None:
             raise Failed(f"no leg_down for the stopped node in {STOP_SECONDS + 15:.0f}s; the socket said "
                          f"{[brief(e) for e in sock_a.seen()[before:]]}")
@@ -342,11 +370,20 @@ class Scenarios:
         if up is None:
             raise Failed(f"no leg_up for the node after it continued; the socket said {[brief(e) for e in sock_a.seen()[at:]]}")
         after = [e for e in sock_a.seen()[at:]]
-        lost = any(e.get("type") == "attendee_left" and e.get("left") == "lost" for e in after)
+        lost = next((e for e in after if e.get("type") == "attendee_left" and e.get("left") == "lost"), None)
+        if lost is not None and after.index(lost) > after.index(up):
+            lost = None  # after the link was back: not this drop's
+        stranded = any(e.get("type") == "stranded" for e in after[:after.index(up)])
         rejoined = any(e.get("type") == "attendee_joined" for e in after[after.index(up):])
+        listed = _listed(self.a, self.room, self.b)
+        said = (f"attendee_left lost {lost['_at'] - down['_at']:.0f}s after leg_down (stranded with it: {stranded})" if lost is not None
+                else f"no attendee_left lost in the {LOST_WAIT:.0f}s the node stayed stopped after leg_down")
         return (f"leg_down cause=link_closed (up_for_ms {down.get('up_for_ms')}, member named: {down.get('member') == self.b.room_key}, "
-                f"member_linked: {down.get('member_linked')!r}); attendee_left lost in between: {lost}; "
-                f"leg_up path={up.get('path')} {up['_at'] - down['_at']:.0f}s later; attendee_joined after it: {rejoined}")
+                f"member_linked: {down.get('member_linked')!r}); {said}; "
+                f"leg_up path={up.get('path')} {up['_at'] - down['_at']:.0f}s after leg_down; attendee_joined after it: {rejoined}; "
+                f"the stopped node still on the first node's attendee list afterwards: {listed}. "
+                f"What was done: the JOINER's node was stopped {stopped_after_up:.0f}s after its leg came up, leg_down came "
+                f"{down_after:.0f}s into the stop, the stop lasted {stopped_for:.0f}s, and this was call {nth} of the room in this run")
 
 
 ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "ring_timed_out",
