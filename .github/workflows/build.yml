@@ -395,7 +395,13 @@ jobs:
     needs: [scope]
     if: needs.scope.outputs.cards == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 60, was 40: a limit, not a cost. On the three pull requests before #515
+    # this job took 26, 30 and 34 minutes, growing with the cards. #515's first
+    # model of CSD-007's receipt (2,659,293 states, from 743,613) took it to
+    # 38m54s and then past 40, where it was cancelled. The model it ships has
+    # 978,653, so that card costs about a third more than it did; 40 would have
+    # left a few minutes for every card after it.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

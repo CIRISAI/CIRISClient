@@ -93,6 +93,13 @@ data class DriveEntry(
     @kotlinx.serialization.Transient val nameUnread: Boolean = false,
     /** `bytes_in_row`: true when the bytes travel with the row. Null when the node did not say (an older node). */
     @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
+    /**
+     * The dimension the route fixes for every row it serves, when it fixes one
+     * (0.6: [V62FileRow.ROW_DIMENSION]). Never on the wire: the row carries no
+     * `dimension` member, so the receipt draws this as fixed by the rule, not
+     * as sent. Null where no rule fixes it (a 0.5 listing).
+     */
+    @kotlinx.serialization.Transient val rowDimension: String? = null,
 ) {
     val byteState: ByteState get() = ByteState.of(bytes)
 

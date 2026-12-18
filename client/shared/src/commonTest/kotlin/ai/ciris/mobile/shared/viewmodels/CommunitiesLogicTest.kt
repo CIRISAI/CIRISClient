@@ -92,6 +92,84 @@ class CommunitiesLogicTest {
         room("chat:room:v1:c", "community", name = "Allotment"),
     )
 
+    /**
+     * `GET /v1/communities` rows as a ciris-server 0.7.1 node writes them (`src/communities.rs` `room_json`,
+     * read at tag v0.7.1): every row says `kind: room` and `tier: community`, and `is_pair_room` is this
+     * device's own record of having opened the chat, so a two-person chat can arrive without it.
+     */
+    private fun served071(id: String, name: String, people: Int, pair: Boolean = false, with: String? = null): CommunityRoom {
+        val members = (1..people).joinToString(",") { i ->
+            """{"key_id":"rk-$id-$i","role":"${if (i == 1) "founder" else "member"}","joined_at":null,"is_me":${i == 1}}"""
+        }
+        return kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+            CommunityRoom.serializer(),
+            """{"community_id":"$id","name":"$name","display_name":null,"label":null,"kind":"room","is_pair_room":$pair,
+                "chat_with":${with?.let { "\"$it\"" } ?: "null"},"tier":"community","cohort_scope":"community","private":true,
+                "consensus_protocol":"majority","founded_at":"2026-12-16T10:00:00+00:00","member_count":$people,
+                "max_people":null,"my_key_id":"rk-$id-1","my_role":"founder","members":[$members]}""",
+        )
+    }
+
+    /** The owner's report (app 0.6.14, server 0.7.1): a chat between two people was listed with the communities. */
+    @Test
+    fun aRoomTheNodeCountsTwoPeopleInIsAChatAndIsNotListedWithTheCommunities() {
+        val rooms = listOf(
+            served071("r-three", "Allotment", people = 3),
+            // A chat this device did not open: no pair marker, the founding name, two people.
+            served071("r-two", "chat", people = 2),
+            served071("r-pair", "chat", people = 2, pair = true, with = "person-b"),
+            // The room the node founds for notes to self, and a community nobody has joined yet: both are rooms of one.
+            served071("r-self", "self", people = 1),
+            served071("r-new", "Book club", people = 1),
+        )
+        // "Your communities" (Rules) and the moderation picker: no chat between two people, marked or counted.
+        assertEquals(
+            listOf("r-three", "r-new", "r-self"),
+            CommunitiesViewModel.roomsFor(rooms, "community", includePairs = false).map { it.communityId },
+        )
+        // Chats holds every room: the communities first, then the chats between two people.
+        assertEquals(
+            listOf("r-three", "r-new", "r-self", "r-pair", "r-two"),
+            CommunitiesViewModel.roomsFor(rooms, "community", includePairs = true).map { it.communityId },
+        )
+    }
+
+    /** The count is the node's, and a name decides nothing: a room of three named "chat" is a community. */
+    @Test
+    fun aNameNeverMakesARoomAChatAndACountOfTwoAlwaysDoes() {
+        val rooms = listOf(served071("r-a", "chat", people = 3), served071("r-b", "Allotment", people = 2))
+        assertEquals(listOf("r-a"), CommunitiesViewModel.roomsFor(rooms, "community", includePairs = false).map { it.communityId })
+    }
+
+    /** People keeps a room of two the node does not call a pair: it is where the third person is invited and seated. */
+    @Test
+    fun theRosterKeepsARoomOfTwoThatIsNotAPairAndLeavesOutOnlyThePair() {
+        val rooms = listOf(
+            served071("r-three", "Allotment", people = 3),
+            served071("r-two", "chat", people = 2),
+            served071("r-pair", "chat", people = 2, pair = true, with = "person-b"),
+            served071("r-new", "Book club", people = 1),
+        )
+        assertEquals(
+            listOf("r-three", "r-new", "r-two"),
+            CommunitiesViewModel.rosterRoomsFor(rooms, "community").map { it.communityId },
+        )
+    }
+
+    @Test
+    fun aChatOfTwoIsWhatTheNodeMarkedOrCountedAndAnUncountedRoomIsNeither() {
+        assertTrue(served071("a", "x", people = 2).isTwoPersonChat, "counted two")
+        assertTrue(served071("b", "x", people = 1, pair = true).isTwoPersonChat, "marked a pair: the opener's room before the other person accepts")
+        assertFalse(served071("c", "x", people = 1).isTwoPersonChat, "a room of one is not a chat of two")
+        assertFalse(served071("d", "x", people = 3).isTwoPersonChat)
+        // 0.5 says it as `kind: pair`.
+        assertTrue(CommunityRoom(communityId = "e", kind = CommunityRoom.KIND_PAIR).isTwoPersonChat)
+        // No count and no roster on the row: the node did not say, so nothing is concluded.
+        assertFalse(CommunityRoom(communityId = "f").isTwoPersonChat)
+        // A count absent and two members listed: the members are what the node said.
+        assertTrue(CommunityRoom(communityId = "g", members = listOf(CommunityRoomMember("k1"), CommunityRoomMember("k2"))).isTwoPersonChat)
+    }
+
     @Test
     fun rulesAndPeopleShowOnlyThisTiersRoomsOfMoreThanTwo() {
         assertEquals(

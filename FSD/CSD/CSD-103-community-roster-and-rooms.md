@@ -70,8 +70,8 @@ who is in a room is read under Communities.
 ### 2.0 Pair rooms and the roster
 
 **A roster is a governed room's.** A pair room's roster IS its identity
-(`community.pair_room_fixed`, `kind_of` :202, :291, 0.5.x), so `roomsFor(…,
-includePairs = false)` leaves a `kind: pair` row off this screen; the Chats list
+(`community.pair_room_fixed`, `kind_of` :202, :291, 0.5.x), so
+`rosterRoomsFor` leaves a `kind: pair` row off this screen; the Chats list
 carries it (CSD-110, tapping it opens the chat CSD-091 draws). That is a
 client filter on the row's `kind`, and it holds only where the node sends the
 kind.
@@ -80,14 +80,23 @@ kind.
 0.6 says `kind: "room"`, a two-person chat included, and carries `is_pair_room`
 (true for the chat between two people) and `chat_with` (the contact it is with,
 or null) (`room_json`, `communities.rs`, §3.2 A1). The client treats a row as a
-pair's when `is_pair_room` is true or `kind` is `pair`, so `roomsFor(…,
-includePairs = false)` leaves it off this roster on both editions and a pair
+pair's when `is_pair_room` is true or `kind` is `pair`, so `rosterRoomsFor`
+leaves it off this roster on both editions and a pair
 room offers no Add or Invite. The node refuses a widening or an invitation on
 it, 409 `community.pair_room_fixed` (English exists). `POST /v1/chat` founds
 the room, and the node settles a both-open race by keeping the lower room id
 and hiding the other (`settle_pair_races`). The source states the refusal only
 for the invitation; whether a removal on a pair room is refused is not stated
 (open question 1).
+
+**A room of two that the node does not call a pair stays on this roster.**
+CSD-102 leaves a room the node counts exactly two people in out of "Your
+communities", because a chat between two people is not a community (CSD-110
+§2.0). This screen does not: its filter is the pair mark alone
+(`rosterRoomsFor`). The roster is where a third person is invited and seated,
+and a room that left this screen at two people could never become three. The
+node refuses nothing on such a room, since `community.pair_room_fixed` is for a
+pair. What the row is, the node does not say (CIRISServer#1027).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -274,7 +283,8 @@ local:
   done:     {type: enum, values: [none, applied, invited]}
 reads:
   # GET /v1/communities at the node URL (`listCommunities`), then the tier filter and the pair filter of
-  # `roomsFor`: only this circle's rooms, a pair's row (`kind: pair` or `is_pair_room`) left out.
+  # `rosterRoomsFor`: only this circle's rooms, a pair's row (`kind: pair` or `is_pair_room`) left out.
+  # A room of two that the node does not call a pair STAYS here (section 2.0), though CSD-102 does not list it.
   rooms:
     via: {verb: GET, path: /v1/communities}
     of: []

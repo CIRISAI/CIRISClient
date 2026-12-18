@@ -3,6 +3,10 @@ package ai.ciris.mobile.shared.ui.screens.files
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.viewmodels.FileActState
 import ai.ciris.mobile.shared.viewmodels.FileDetailsState
+import ai.ciris.mobile.shared.viewmodels.FileHoldersState
+import ai.ciris.mobile.shared.models.drive.CustodySummary
+import ai.ciris.mobile.shared.models.drive.HoldersLine
+import ai.ciris.mobile.shared.models.drive.holdersLine
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.ceg.shortKey
@@ -108,6 +112,13 @@ object FilesTags {
     const val DETAILS_REFUSED = "state_files_details__refused"
     const val DETAILS_POPULATED = "state_files_details__populated"
     const val DETAILS_RETRY = "btn_files_details_retry"
+
+    // The open receipt's "Where the bytes are" (CSD-007 `holders`): one state at a time, from `GET /v1/files/{id}/custody`.
+    const val HOLDERS_LOADING = "state_files_holders__loading"
+    const val HOLDERS_ERROR = "state_files_holders__error"
+    const val HOLDERS_REFUSED = "state_files_holders__refused"
+    const val HOLDERS_POPULATED = "state_files_holders__populated"
+    const val HOLDERS_RETRY = "btn_files_holders_retry"
     /** The one line that says renaming, moving and replacing are not available, in each file's receipt. */
     /** "This file may not open on other devices yet.", under a file's row. */
     fun otherDevices(attestationId: String) = "txt_files_other_devices.$attestationId"
@@ -161,18 +172,24 @@ internal fun refusalText(refusal: NodeRefusal): String {
 }
 
 /**
- * A drive row's receipt: what the listing actually carries (who sent it, and
- * the cohort that can see it) off the wire, and what it does not — the
- * subjects, the content hash, the consent scope, the holder count — as
- * "this node did not send this", never guessed.
+ * A drive row's receipt, fact by fact (CSD-007 section 3.3):
+ *
+ * - who sent it: the row's `author`, off the wire; a row with none says so, never a blank;
+ * - who can see it: the cohort the row was listed from;
+ * - what it is: the dimension the route fixes for every row it serves (0.6: `file:v1`), drawn
+ *   as fixed by the rule, because the row carries no `dimension` member;
+ * - who it is about and the rule it follows: no file row carries `subject_key_ids` or a consent
+ *   scope on any node, so both say "This was not provided." and nothing is guessed;
+ * - where the bytes are: not this function's. The screen reads it when the receipt opens
+ *   ([ai.ciris.mobile.shared.viewmodels.FileHoldersState]) and draws it in the sheet's holders slot.
  */
 internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>): Receipt = Receipt(
     id = entry.attestationId,
     subject = Fact.NotSent,
-    attester = Fact.Wire(entry.authorKeyId),
+    attester = entry.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it) } ?: Fact.NotSent,
     scope = Fact.Wire(entry.cohort),
     dimension = Dim.fileVersion,
-    dimensionValue = Fact.NotSent,
+    dimensionValue = entry.rowDimension?.let { Fact.ByRule(it, ai.ciris.mobile.shared.models.drive.V62FileRow.ROW_DIMENSION_CC) } ?: Fact.NotSent,
     rule = Fact.NotSent,
     holders = null,
     acts = acts,
@@ -221,6 +238,7 @@ fun FilesScreen(
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
     val actState by viewModel.act.collectAsState()
     val details by viewModel.details.collectAsState()
+    val holders by viewModel.holders.collectAsState()
     var withdrawing by remember { mutableStateOf<DriveEntry?>(null) }
     // A receipt opening asks for that file's details; closing it (its Close, or an act
     // that takes over) lets them go. Keyed on the file, so one read per opening.
@@ -501,6 +519,7 @@ fun FilesScreen(
         ReceiptSheet(
             receipt = r,
             onDismiss = { receiptFor = null },
+            holders = { FileHoldersRow(holders, onRetry = { viewModel.retryHolders() }) },
             extra = {
                 FileDetailsBlock(details, onRetry = { viewModel.retryDetails() })
                 // Rename, move and replace: every node answers 501 to all three, so they are
@@ -579,6 +598,68 @@ private fun FileDetailsBlock(state: FileDetailsState, onRetry: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * The receipt's "Where the bytes are" row: what the node says of who holds this one file, read
+ * when the receipt opens. One state at a time. A read that failed has its retry, a refusal is
+ * drawn by its id, and an answer with no report is said as that, never as "no copies".
+ */
+@Composable
+private fun FileHoldersRow(state: FileHoldersState, onRetry: () -> Unit) {
+    val label = localizedString("mobile.receipt_holders")
+    when (state) {
+        FileHoldersState.Closed -> Unit
+        is FileHoldersState.Loading -> FieldRow(
+            label = label,
+            input = { StateBlock(ListState.Loading, tag = FilesTags.HOLDERS_LOADING, inline = true) },
+        )
+        is FileHoldersState.Failed -> FieldRow(
+            label = label,
+            input = {
+                StateBlock(
+                    ListState.Error(localizedString("mobile.files_custody_error")),
+                    tag = FilesTags.HOLDERS_ERROR,
+                    inline = true,
+                    action = {
+                        CirisTextButton(label = localizedString("mobile.common_retry"), tag = FilesTags.HOLDERS_RETRY, onClick = onRetry)
+                    },
+                )
+            },
+        )
+        is FileHoldersState.Refused -> FieldRow(
+            label = label,
+            input = {
+                StateBlock(
+                    ListState.Error(localizedString("mobile.files_custody_error"), body = refusalText(state.refusal)),
+                    tag = FilesTags.HOLDERS_REFUSED,
+                    inline = true,
+                )
+            },
+        )
+        is FileHoldersState.Shown -> {
+            val (text, tone) = holdersText(holdersLine(state.custody))
+            FieldRow(label = label, value = text, tone = tone, tag = FilesTags.HOLDERS_POPULATED)
+        }
+    }
+}
+
+/** The holders line in words, with the tone it is drawn in. The sentences are the custody card's own (CSD-107). */
+@Composable
+internal fun holdersText(line: HoldersLine): Pair<String, Tone> = when (line) {
+    is HoldersLine.Reported -> localizedString("mobile.files_custody_v62_summary", "n", line.copies.toString()) to Tone.INK
+    HoldersLine.NoneReported -> localizedString("mobile.files_custody_v62_none_reported") to Tone.DIM
+    HoldersLine.NotSent -> localizedString("ceg.envelope.not_sent") to Tone.DANGER
+    is HoldersLine.OnDevices -> when (val s = line.summary) {
+        is CustodySummary.Exactly -> localizedString(
+            "mobile.files_custody_on_n_of_m", mapOf("n" to s.on.toString(), "m" to s.total.toString()),
+        ) to Tone.INK
+        is CustodySummary.AtLeast -> localizedString(
+            "mobile.files_custody_on_at_least_n_of_m",
+            mapOf("n" to s.on.toString(), "m" to s.total.toString(), "unknown" to s.unknown.toString()),
+        ) to Tone.INK
+        CustodySummary.NoDevices -> localizedString("mobile.files_custody_no_devices") to Tone.DIM
     }
 }
 
