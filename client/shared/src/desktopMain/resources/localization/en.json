@@ -503,7 +503,8 @@
     "with_self": "You can't start a chat with yourself.",
     "epoch_closed": "The room's key changed while this was being made. Try again.",
     "not_the_author": "Only the person who wrote a message can replace, withdraw or recant it.",
-    "contact_is_a_node": "That contact is a device, not a person, so there is no one to chat with. Ask the person for their contact code: People → Share my code."
+    "contact_is_a_node": "That contact is a device, not a person, so there is no one to chat with. Ask the person for their contact code: People → Share my code.",
+    "device_list_unreadable": "This device can't read your device list right now. Try again in a moment."
   },
   "claim": {
     "bad_request": "That claim request couldn't be read.",
@@ -6331,7 +6332,9 @@
     "import_refused": "This device didn't accept those genesis statements.",
     "malformed_body": "The request must list the genesis statements, each in base64.",
     "not_a_seat": "This device isn't a counted seat in the current genesis.",
-    "withdraw_failed": "This device couldn't withdraw its acceptance of that trust root."
+    "withdraw_failed": "This device couldn't withdraw its acceptance of that trust root.",
+    "head_unknown": "This device has no trust bundle with that fingerprint in its history.",
+    "later_bundle_unconfirmed": "This device already has a trust bundle. To take a later one, confirm it."
   },
   "upgrade_owner": {
     "already_owned": "This device already has an owner. An owner binding never moves an owned device to someone else.",
@@ -6690,7 +6693,12 @@
     "consensus_protocol_unsupported": "This device founds every room under a majority rule only.",
     "seating": "You're still being added to this room. Try again in a moment.",
     "left": "You left this room.",
-    "removed": "You were removed from this room."
+    "removed": "You were removed from this room.",
+    "public_rooms_off": "Public rooms aren't available yet. You can use a private room instead.",
+    "self_room_private": "Your notes and files stay yours: nobody can be invited to them.",
+    "name_reserved": "That name is kept for your own notes. Choose another name.",
+    "member_keys_unreadable": "This device can't read the other members' keys for this room right now, so nothing was changed. Try again in a moment.",
+    "founder_needs_first_key": "A public room is started from your first device. Start it there, or ask someone to start it and invite you."
   },
   "membership": {
     "consent_required": "Someone has to accept an invitation before they join. Nobody is added to a household or a community without their own yes.",
@@ -6720,7 +6728,8 @@
     "invitee_malformed": "That person's identity couldn't be read.",
     "no_mesh": "The mesh isn't running on this device, so nothing can be sent.",
     "proposal_expired": "That invitation has expired.",
-    "join_by_vouch_only": "You can't join this room on your own. A member has to vouch for you first."
+    "join_by_vouch_only": "You can't join this room on your own. A member has to vouch for you first.",
+    "answered_on_another_device": "Another of your devices is answering this invitation."
   },
   "custody": {
     "inline_no_receipt": "This file is small enough to be stored in one piece, and a file stored in one piece has no delivery receipt yet. Your other devices may hold it, but this device can't be told so.",
@@ -6890,7 +6899,8 @@
     "custody_of_a_stream": "A large file is kept in parts, so there's no single list of who keeps it.",
     "custody_read_failed": "This device couldn't read who keeps copies of this file.",
     "not_yours": "Only the person who shared a file can withdraw it.",
-    "revision_awaits_persist": "Renaming, moving or replacing a file isn't available yet."
+    "revision_awaits_persist": "Renaming, moving or replacing a file isn't available yet.",
+    "disk_full": "This device is almost out of storage space, so it can't keep this file. Free up some space and try again."
   },
   "call_room_has_no_key": "Calls in public rooms wait on moderation.",
   "files_chunked_not_served": "Files over 1 MB can't be sent yet.",
@@ -6956,7 +6966,9 @@
   "emergency": {
     "compose": {
       "delegated_session": "Only the owner can stop or resume their AI assistant; a delegated session can't.",
-      "sign_failed": "Your key did not sign, so nothing was sent."
+      "sign_failed": "Your key did not sign, so nothing was sent.",
+      "reason_required": "Say why you are stopping your AI assistant.",
+      "bad_expires_at": "Choose an end time later than now."
     }
   },
   "names": {
@@ -6964,5 +6976,8 @@
     "not_a_name": "A name is up to 64 characters of plain text.",
     "not_a_person": "That isn't a person's ID.",
     "store_unavailable": "That name couldn't be saved right now. Try again."
+  },
+  "ceremony": {
+    "mesh_not_running": "This device isn't connected to the network yet. Try again in a moment."
   }
 }

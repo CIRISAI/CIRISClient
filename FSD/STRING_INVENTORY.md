@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 
-**6461 keys in 29 languages.**
+**6474 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5352 |
-| server | 387 |
+| client | 5338 |
+| server | 384 |
 | agent | 28 |
-| unclaimed | 694 |
+| unclaimed | 724 |
 
 ## Held in the app
 
@@ -90,6 +90,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `duty` | 21 |
 | `errors` | 20 |
 | `moderation` | 19 |
+| `family` | 17 |
+| `accord` | 16 |
 | `membership` | 14 |
 | `add_device` | 11 |
 | `community` | 10 |
@@ -97,24 +99,24 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `notes` | 9 |
 | `custody` | 7 |
 | `mesh` | 7 |
+| `self` | 6 |
 | `startup` | 6 |
-| `auth` | 5 |
 | `consent` | 5 |
-| `self` | 4 |
 | `system` | 3 |
 | `trust_root` | 3 |
 | `decisions` | 2 |
-| `family` | 2 |
-| `accord` | 1 |
+| `auth` | 1 |
 | `call_room_has_no_key` | 1 |
 | `config` | 1 |
 | `delegation_denied` | 1 |
+| `families` | 1 |
 | `files_chunked_not_served` | 1 |
 | `mesh_shape_file_too_large` | 1 |
 | `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
+| `owner_requests` | 1 |
 | `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
