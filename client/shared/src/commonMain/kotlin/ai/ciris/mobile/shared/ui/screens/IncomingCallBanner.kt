@@ -2,8 +2,14 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.calls.DeclineReason
 import ai.ciris.mobile.shared.calls.IncomingRing
-import ai.ciris.mobile.shared.calls.RingTone
+import ai.ciris.mobile.shared.calls.QuietRingSound
+import ai.ciris.mobile.shared.calls.RingAlerts
+import ai.ciris.mobile.shared.calls.RingNotice
+import ai.ciris.mobile.shared.calls.RingNotifier
 import ai.ciris.mobile.shared.calls.RingWatcher
+import ai.ciris.mobile.shared.calls.platformAppInFront
+import ai.ciris.mobile.shared.calls.platformRingNotifier
+import ai.ciris.mobile.shared.calls.platformRingSound
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -20,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,6 +43,12 @@ import kotlinx.coroutines.launch
  * Answer opens the call and joins it, which stops the ring here and on the person's
  * other devices. Decline tells the caller; while this device is already in another
  * call it says "busy" instead, and answering leaves that call.
+ *
+ * The ring's sound and the system's notice go through [RingAlerts] (CIRISClient#510):
+ * the sound plays while something rings and this device is not in a call, and a ring
+ * that arrives while the app is not in front is also given to the system. The caller's
+ * line reports it: `txt_call_incoming_<room>` is `sound` or `quiet`. In test mode the
+ * sound is [QuietRingSound] and nothing is given to the system.
  */
 @Composable
 fun IncomingCallBanner(
@@ -46,6 +59,8 @@ fun IncomingCallBanner(
     nameOf: (person: String?, room: String) -> String?,
     onAnswer: (IncomingRing) -> Unit,
     modifier: Modifier = Modifier,
+    /** The sound and the system's notice; a test passes its own. */
+    alerts: RingAlerts? = null,
 ) {
     val ringing by watcher.ringing.collectAsState()
     // A ring for the call already open here is not a ring: the node does not send one,
@@ -56,15 +71,23 @@ fun IncomingCallBanner(
     val told = notices.filter { n -> n.room != inCallRoom && shown.none { it.room == n.room } }
     val scope = rememberCoroutineScope()
 
-    // The sound, only while something rings and this device is not already in a call
-    // (there the banner alone says it). The test runner has no speaker to spare.
-    val sounding = shown.isNotEmpty() && inCallRoom == null &&
-        !ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()
-    val tone = remember { RingTone({ ai.ciris.mobile.shared.calls.media.platformCallMediaDevices().speaker() }, scope) }
-    DisposableEffect(sounding) {
-        if (sounding) tone.start() else tone.stop()
-        onDispose { tone.stop() }
+    // The sound and the system's notice: RingAlerts decides, the platform plays. The test
+    // runner's sound is silent and it sends nothing to the system.
+    val ringAlerts = alerts ?: remember {
+        if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) RingAlerts(QuietRingSound, RingNotifier.None)
+        else RingAlerts(platformRingSound(scope), platformRingNotifier(), ::platformAppInFront)
     }
+    val someone = localizedString("mobile.call_someone")
+    val noticeText = localizedString("mobile.call_incoming_notification_text")
+    val voiceLine = localizedString("mobile.call_incoming_voice")
+    val videoLine = localizedString("mobile.call_incoming_video")
+    val rings = shown.map { ring ->
+        val who = nameOf(ring.byPerson, ring.room) ?: someone
+        RingNotice(ring.room, (if (ring.video) videoLine else voiceLine).replace("{who}", who), noticeText)
+    }
+    LaunchedEffect(rings, inCallRoom) { ringAlerts.update(rings, inCall = inCallRoom != null) }
+    DisposableEffect(ringAlerts) { onDispose { ringAlerts.stop() } }
+    val sounding by ringAlerts.sounding.collectAsState()
 
     if (shown.isEmpty() && told.isEmpty()) return
     Column(
@@ -85,6 +108,7 @@ fun IncomingCallBanner(
                         localizedString(if (ring.video) "mobile.call_incoming_video" else "mobile.call_incoming_voice", "who", who),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.testable("txt_call_incoming_${ring.room}", if (sounding) "sound" else "quiet"),
                     )
                     if (inCallRoom != null) {
                         Text(

@@ -392,6 +392,9 @@ private fun AlertChoice(
                 )
             }
         }
+        // A ring reaches a device only while the app is open on it (CIRISClient#510, #458):
+        // the caller is told, so "nobody answered" is not read as "nobody wanted to".
+        val ringLimit = localizedString("mobile.call_alert_ring_limit")
         Text(
             localizedString(
                 when (chosen) {
@@ -399,7 +402,7 @@ private fun AlertChoice(
                     ai.ciris.mobile.shared.calls.CallAlert.NOTIFY -> "mobile.call_alert_notify_says"
                     ai.ciris.mobile.shared.calls.CallAlert.OPEN -> "mobile.call_alert_open_says"
                 }
-            ),
+            ) + if (chosen == ai.ciris.mobile.shared.calls.CallAlert.RING) " $ringLimit" else "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testable("txt_call_alert_says"),

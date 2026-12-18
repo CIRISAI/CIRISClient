@@ -247,10 +247,9 @@ over whatever screen is open, never a dialog (`card_call_incoming`,
 (`btn_call_answer_<room>`, which opens this room's call and joins it at once, voice or
 video as the caller asked) and Decline (`btn_call_decline_<room>`). Already in another
 call, the banner says answering leaves it (`txt_call_incoming_leaves_current`), there is
-no sound, and Decline tells the caller "busy". Otherwise the banner plays a two-tone ring
-(440 and 480 Hz, 2 s on, 4 s off) through the call speaker. A ring that is answered on
-another of the person's devices, cancelled or timed out leaves the banner by the node's
-`call_ring_ended`. The caller sees each person rung (`row_call_rung_<person>`, with the
+no sound, and Decline tells the caller "busy". Otherwise the ring sounds (below). A ring
+that is answered on another of the person's devices, cancelled or timed out leaves the
+banner by the node's `call_ring_ended`. The caller sees each person rung (`row_call_rung_<person>`, with the
 node's state): "Ringing {who}…", in another call, declined, can't be reached right now,
 or their device couldn't take the call. While someone is still ringing, the 20-second
 "hasn't reached anyone" line waits. Nobody answering is `txt_call_no_answer`
@@ -276,8 +275,48 @@ reached anyone" line does not show: nobody is expected yet.
 **Not built:** a receiver lowering an alert for themselves (ring to notify to nothing, per
 room or per caller). That is local policy and needs nothing from the node.
 
-**Limit:** it rings only while the app is running. Waking a backgrounded phone is
-CIRISServer#24, where the wake carries nothing but "wake".
+**The ring's sound and the system's notice (CIRISClient#510; Eric, 2026-12-16).** One
+rule, in `RingAlerts`, with the platform behind two seams (`RingSound`, `RingNotifier`):
+
+* **The sound** plays while something rings on this device and this device is not in a
+  call, and stops when nothing rings any more: answered, declined, timed out, the caller
+  gave up, answered on another of the person's devices, or the ring stream reopening with
+  nothing ringing. It is made in code (440 and 480 Hz together, 2 s on, 4 s off, faded in
+  and out; `RingPattern`), so there is no audio file and no licence to clear.
+* **A system notice** is also given for a ring that arrives while the app is not in
+  front, once per ring, and taken back when that ring ends: "{who} is calling" and "Open
+  CIRIS to answer or decline." It has no Answer or Decline of its own.
+* **The banner says which.** The caller's line (`txt_call_incoming_<room>`) carries
+  `sound` or `quiet`: what `RingAlerts` asked of the sound seam.
+* **In test mode the sound seam is silent and nothing is given to the system**
+  (`QuietRingSound`): a run rings nobody's room. The tag still says `sound`, which is what
+  a flow asserts. `RingAlertsTest` holds each stop above through the seam, with the ring
+  coming and going through a real `RingWatcher`.
+
+| Platform | The sound | The system's notice |
+|---|---|---|
+| Desktop (Windows, macOS, Linux) | The pattern on the default output device, on a thread of its own (`DesktopRingSound`). No device: the banner rings without a sound | A tray notice when none of the app's windows is the active one. No tray on this desktop: none |
+| Android | The pattern as a ringtone (`USAGE_NOTIFICATION_RINGTONE`): the loudspeaker, at the ring volume, silent when the phone is on silent or vibrate. Before this it went out as a voice call, through the earpiece | A notification on its own silent channel ("Calls"), only where notifications are already allowed: a ring never asks for the permission. Tapping it opens the app |
+| iOS | Through the call speaker, while the app is open | None |
+| Web | Through the call speaker, while the page is open | None |
+
+**What a ring does not do, on any platform.** It does not reach a device where the app
+is not running, or a phone where the app has been in the background for more than 30
+seconds (after that its requests wait for the app to return, `AppVisibility.GRACE_MS`). So the opener is told before choosing: the Ring choice's line ends "A
+device rings only while CIRIS is open on it." Not built, each needing more than this
+client:
+
+* **iOS: ringing a closed or suspended app.** A push and CallKit (CIRISClient#458); the
+  wake itself is CIRISServer#24, where it carries nothing but "wake".
+* **Android: ringing a closed app, the lock screen, a full-screen incoming call.** A
+  wake as above, a foreground service and the full-screen intent permission.
+* Answer and Decline on the notice itself; a ringback tone for the caller; a missed-call
+  notice after a ring nobody saw; a person's own choice of sound or of no sound.
+
+**Run:** the rule and the desktop sound's thread by unit test (`RingAlertsTest`,
+`DesktopRingSoundTest`, a recorder in place of the line). **Not run:** the sound on any
+real speaker, the Android ringtone and notification on a phone, the tray notice, and
+anything on iOS.
 
 **Not built.** The participants list as its own element, receive quality per member
 (`…/call/layers`), the two facts before joining, an active-speaker view, and saving
@@ -789,7 +828,7 @@ acts:
 **What the model leaves out, and why.**
 
 * **The ring banner** (`IncomingCallBanner.kt`: `card_call_incoming`, Answer, Decline,
-  the notice). It is drawn from `GET /v1/calls/events`, which the app holds from
+  the notice, and `txt_call_incoming_<room>` with `sound` or `quiet`). It is drawn from `GET /v1/calls/events`, which the app holds from
   sign-in, and every CSD/5 read starts `idle` until a press asks it, so a stream that
   is already open cannot be written. Its 0.6 facts are in §3. Answering, which joins
   the caller's call and writes no row (`opened` is false, `src/call_routes.rs:621-628`),
