@@ -753,6 +753,10 @@ decisions.not_found	unclaimed	-	-	-	-	-	-
 deferral.unknown_request	server	server,agent	-	-	-	-	-
 delegation_denied	unclaimed	-	-	-	39	differs:21	-
 description	client	client	literal	-	-	-	-
+device.removal_delegated	server	server	-	-	-	-	-
+device.removal_objection_refused	server	server	-	-	-	-	-
+device.removal_request_unknown	server	server	-	-	-	-	-
+device.removal_unavailable	server	server	-	-	-	-	-
 drive.author_signer_unavailable	unclaimed	-	-	-	-	-	-
 drive.awaiting_key	client	client	literal	-	-	-	-
 drive.bad_base64	unclaimed	-	-	-	-	-	-

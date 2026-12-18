@@ -4,3 +4,4 @@
 id	server_text_sha256	reason
 ceremony.mesh_not_running	c5dc747c9bbf19cbf6121c925c491ae235e4ed60259af835932ef05b694c37d8	the server's internal wording (mesh, transport, bind) as a person's: this device is not connected yet; owner-approved 2026-12-17
 trust_root.later_bundle_unconfirmed	fa0915a73e8496795705960eb882eeacd184d3d1baf85c36c8985f54ecb928c8	person word: device for node; 'a trust bundle' for 'a genesis'; owner-approved 2026-12-17
+device.removal_request_unknown	161c6c029e781865326039888a16fa039b1e4e34bb32ca8aef9901d5f4b45345	says what the person can do: the request may have ended, not that their tap was malformed; owner-approved 2026-12-18
