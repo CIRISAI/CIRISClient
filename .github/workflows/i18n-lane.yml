@@ -190,9 +190,9 @@ jobs:
 
           Machine translation, independently reviewed against MQM, and repaired
           where the review found a critical, major or terminology error. Every
-          value here is status=draft / review_status=needs_native_review: this
+          value here is status=draft / review_status=machine_reviewed: this
           pipeline guarantees terminology, structure and meaning, and does not
-          guarantee native fluency.
+          guarantee native fluency. No native reviewer reads these.
 
           Validated by check_localization_sync.py --strict in this same run.
           The MQM findings are attached to the run as i18n-report.json.
