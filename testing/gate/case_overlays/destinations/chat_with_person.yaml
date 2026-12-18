@@ -73,7 +73,8 @@ node:
   CSD-110:
     # Arm B only (`chat_with_person_destinations`). The seed's two-person chat, with the contact it is with; nothing else is a conversation (no notes);
     # nothing waits (the seed accepted the chat; no device asks to join).
-    rooms: {kind: listed, any: true, pair: true, contact: true}
+    # A pair is a chat of two (`two`, CSD-110 section 2.0); it is not the notes room (`self`).
+    rooms: {kind: listed, any: true, pair: true, two: true, self: false, contact: true}
     notes: {any: false}
     inbox: {waiting: false}
     devices: {waiting: false}
