@@ -317,13 +317,27 @@ private fun jsVideoDecoderDecode(d: JsAny, data: JsAny, ts: Double, key: Boolean
  * once on `globalThis`: any WebCodecs/canvas image to packed I420 (BT.601
  * limited range, the inverse of [VideoFrame.toArgb]), scaled to fit.
  */
-internal fun jsMediaKit(): JsAny = js(
+internal fun jsMediaKit(): JsAny = jsMediaKitWith(::sentSizePacked)
+
+/**
+ * The call's one size rule ([VideoSizing.sentSize]) for the page's script, which
+ * is where a browser scales: [a] and [b] are the box's two sides, and the answer
+ * is width in the high sixteen bits and height in the low. The script had a rule
+ * of its own (floor to even, a box that did not turn with a portrait picture).
+ */
+internal fun sentSizePacked(w: Int, h: Int, a: Int, b: Int): Int {
+    if (w <= 0 || h <= 0) return (2 shl 16) or 2
+    val s = VideoSizing.sentSize(w, h, 0, VideoBox(maxOf(a, b), minOf(a, b)))
+    return (s.width shl 16) or s.height
+}
+
+private fun jsMediaKitWith(size: (Int, Int, Int, Int) -> Int): JsAny = js(
     """{
     if (globalThis.__cirisCallMedia) return globalThis.__cirisCallMedia;
     const k = {};
     k.fit = (w, h, maxW, maxH) => {
-        const s = Math.min(1, maxW / w, maxH / h);
-        return [Math.max(2, Math.floor(w * s) & ~1), Math.max(2, Math.floor(h * s) & ~1)];
+        const p = size(w, h, maxW, maxH);
+        return [p >>> 16, p & 0xffff];
     };
     k.rgbaToI420 = (p, w, h) => {
         const out = new Uint8Array(w * h * 3 / 2);

@@ -23,9 +23,16 @@ import androidx.core.app.NotificationCompat
 
 /**
  * Screen sharing on Android (CSD-134): MediaProjection into a VirtualDisplay
- * whose surface is an ImageReader, scaled to at most 1280 wide, about 4 fps
- * (a still screen repeats its last picture once a second, so a late joiner
- * still gets one), as I420 with [VideoKind.SCREEN].
+ * whose surface is an ImageReader, at the size the call sends a share
+ * ([VideoSizing.sentSize] of the screen, so neither side is over 1280 and the
+ * screen keeps its shape), about 4 fps (a still screen repeats its last picture
+ * once a second, so a late joiner still gets one), as I420 with [VideoKind.SCREEN].
+ *
+ * The screen's size is read again every second: a phone turned on its side is a
+ * different shape, and the virtual display is resized to it. It used to be read
+ * once, only the width was limited (a 1080x2400 phone sent 1072x2400, taller
+ * than Android's own decoders are configured for), and each side was rounded
+ * down to 16 on its own, which changed the shape.
  *
  * Video only: system audio is NOT captured in this version.
  *
@@ -51,7 +58,6 @@ import androidx.core.app.NotificationCompat
  * a reused consent, so a second share asks again.
  */
 private const val TAG = "CallScreenShare"
-private const val MAX_WIDTH = 1280
 private const val FPS = 4
 private const val REPEAT_MS = 1000L
 
@@ -92,6 +98,8 @@ class AndroidScreenSource internal constructor(
     private var last: VideoFrame? = null
     private var lastEmitMs = 0L
     private var used = false
+    /** The size the virtual display is at now. */
+    private var captured: VideoSize? = null
 
     /** Called when the share ends from outside (the system's stop control, or a refused consent). */
     var onEnded: (() -> Unit)? = null
@@ -127,36 +135,75 @@ class AndroidScreenSource internal constructor(
             p.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() { endFromOutside() }
             }, h)
-            val metrics = context.resources.displayMetrics
-            val scale = minOf(1.0, MAX_WIDTH.toDouble() / metrics.widthPixels)
-            val w = ((metrics.widthPixels * scale).toInt() / 16 * 16).coerceAtLeast(16)
-            val hgt = ((metrics.heightPixels * scale).toInt() / 16 * 16).coerceAtLeast(16)
-            val r = ImageReader.newInstance(w, hgt, PixelFormat.RGBA_8888, 2)
+            val size = screenSize()
+            val r = newReader(size, h)
             reader = r
-            r.setOnImageAvailableListener({ ir ->
-                val image = runCatching { ir.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
-                image.use {
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastEmitMs < 1000L / FPS) return@use
-                    val plane = it.planes[0]
-                    val frame = I420.fromRgba(plane.buffer, plane.rowStride, plane.pixelStride, it.width, it.height, now * 1000)
-                    emit(frame, now)
-                }
-            }, h)
+            captured = size
             display = p.createVirtualDisplay(
-                "ciris-call-share", w, hgt, metrics.densityDpi,
+                "ciris-call-share", size.width, size.height, context.resources.displayMetrics.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, h,
             )
             h.postDelayed(object : Runnable {
                 override fun run() {
+                    followTheScreen(h)
                     val now = SystemClock.elapsedRealtime()
                     val f = last
-                    if (f != null && now - lastEmitMs >= REPEAT_MS) {
+                    // The last picture again, unless the screen has changed shape since: a
+                    // picture of the old shape would only make the encoder reopen twice.
+                    if (f != null && now - lastEmitMs >= REPEAT_MS && captured?.let { it.width == f.width && it.height == f.height } == true) {
                         emit(VideoFrame(f.width, f.height, f.y, f.u, f.v, now * 1000), now)
                     }
                     if (handler === h) h.postDelayed(this, REPEAT_MS)
                 }
             }, REPEAT_MS)
+        }
+    }
+
+    /** The size the screen is captured at: the call's rule for a share, from the screen as it is now. */
+    private fun screenSize(): VideoSize {
+        val metrics = android.util.DisplayMetrics()
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        @Suppress("DEPRECATION")
+        if (display != null) display.getRealMetrics(metrics) else metrics.setTo(context.resources.displayMetrics)
+        if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) metrics.setTo(context.resources.displayMetrics)
+        return VideoSizing.sentSize(metrics.widthPixels, metrics.heightPixels, 0, VideoBox.SHARE)
+    }
+
+    private fun newReader(size: VideoSize, h: Handler): ImageReader {
+        val r = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 2)
+        r.setOnImageAvailableListener({ ir ->
+            val image = runCatching { ir.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            image.use {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastEmitMs < 1000L / FPS) return@use
+                val plane = it.planes[0]
+                val frame = I420.fromRgba(plane.buffer, plane.rowStride, plane.pixelStride, it.width, it.height, now * 1000)
+                emit(frame, now)
+            }
+        }, h)
+        return r
+    }
+
+    /** The screen turned or changed size: the virtual display follows, on a new reader. On the share's thread. */
+    private fun followTheScreen(h: Handler) {
+        synchronized(lock) {
+            val d = display ?: return
+            val now = screenSize()
+            if (now == captured) return
+            val old = reader
+            val r = newReader(now, h)
+            val moved = runCatching {
+                d.resize(now.width, now.height, context.resources.displayMetrics.densityDpi)
+                d.surface = r.surface
+            }
+            if (moved.isFailure) {
+                Log.w(TAG, "the share could not follow the screen to ${now.width}x${now.height}", moved.exceptionOrNull())
+                r.close()
+                return
+            }
+            reader = r
+            captured = now
+            old?.close()
         }
     }
 

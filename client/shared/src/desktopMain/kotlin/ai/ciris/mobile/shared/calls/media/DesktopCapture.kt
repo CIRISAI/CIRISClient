@@ -82,7 +82,7 @@ fun desktopShareTargets(): List<ShareTarget> {
     }
 }
 
-/** A source for one share target: ~5 fps, scaled to at most 1280 wide. */
+/** A source for one share target: ~5 fps, at the size the call sends a share ([VideoBox.SHARE]). */
 fun desktopShareSource(target: ShareTarget): VideoSource {
     val fps = 5
     return when (DesktopOs.current) {
@@ -90,16 +90,16 @@ fun desktopShareSource(target: ShareTarget): VideoSource {
             val display = System.getenv("DISPLAY") ?: ":0"
             val opts = mutableMapOf("framerate" to "$fps", "draw_mouse" to "1")
             if (target.kind == VideoKind.WINDOW) opts["window_id"] = target.id
-            FfmpegCaptureSource(target.kind, "x11grab", display, listOf(opts), SHARE_MAX_W, SHARE_MAX_H, fps)
+            FfmpegCaptureSource(target.kind, "x11grab", display, listOf(opts), fps)
         }
         DesktopOs.WINDOWS -> {
             val url = if (target.kind == VideoKind.WINDOW) "title=${target.title}" else "desktop"
-            FfmpegCaptureSource(target.kind, "gdigrab", url, listOf(mapOf("framerate" to "$fps", "draw_mouse" to "1")), SHARE_MAX_W, SHARE_MAX_H, fps)
+            FfmpegCaptureSource(target.kind, "gdigrab", url, listOf(mapOf("framerate" to "$fps", "draw_mouse" to "1")), fps)
         }
         DesktopOs.MAC -> FfmpegCaptureSource(
             target.kind, "avfoundation", target.id,
             listOf(mapOf("framerate" to "$fps", "capture_cursor" to "1"), mapOf("capture_cursor" to "1")),
-            SHARE_MAX_W, SHARE_MAX_H, fps,
+            fps,
         )
         DesktopOs.OTHER -> error("screen share is not built for this OS")
     }
@@ -107,7 +107,8 @@ fun desktopShareSource(target: ShareTarget): VideoSource {
 
 /**
  * The camera, opened now so a busy or missing one is null here rather than a
- * source that never delivers: 640x480 at 15 fps, I420. When it is null the log
+ * source that never delivers: 640x480 at 15 fps is asked for, and whatever the
+ * camera gives instead is sent by the call's size rule. When it is null the log
  * says why: FFmpeg not loaded (and its error), no device listed, or each device
  * with the error FFmpeg gave for it. A camera that is plainly there and still
  * "unavailable" was a line with no reason in it (Linux, client 0.6.13).
@@ -139,7 +140,7 @@ internal fun openDesktopCamera(): Pair<VideoSource?, String> {
     }
     val tried = mutableListOf<String>()
     for (url in urls) {
-        val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_W, CAMERA_H, CAMERA_FPS)
+        val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_FPS)
         if (src.open()) {
             if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $url after: ${tried.joinToString("; ")}")
             return src to ""
@@ -150,10 +151,6 @@ internal fun openDesktopCamera(): Pair<VideoSource?, String> {
 }
 
 private const val CAPTURE_LOG_TAG = "DesktopCapture"
-private const val SHARE_MAX_W = 1280
-private const val SHARE_MAX_H = 1280
-private const val CAMERA_W = 640
-private const val CAMERA_H = 480
 private const val CAMERA_FPS = 15
 
 internal enum class DesktopOs {
@@ -258,8 +255,11 @@ internal fun cString(bytes: ByteArray): String {
 internal val CAPTURE_CODECS = setOf(AV_CODEC_ID_RAWVIDEO, AV_CODEC_ID_MJPEG, AV_CODEC_ID_BMP)
 
 /**
- * One avdevice input, read on its own thread: packets are decoded and scaled to
- * I420 inside [maxW]x[maxH], keeping the aspect, then thinned to [fps].
+ * One avdevice input, read on its own thread: packets are decoded, thinned to
+ * [fps], and scaled to I420 at the size the call sends this [kind] of picture
+ * ([VideoSizing.sentSize]): the device's own shape, never larger than it came.
+ * A device that changes size while it runs (a window dragged larger) is
+ * followed frame by frame.
  *
  * Only the three formats in [CAPTURE_CODECS] are decoded: raw video, MJPEG (most
  * webcams) and BMP (Windows `gdigrab`). A camera that offers only H.264 does not
@@ -273,9 +273,8 @@ internal class FfmpegCaptureSource(
     private val format: String,
     private val url: String,
     private val attempts: List<Map<String, String>>,
-    private val maxW: Int,
-    private val maxH: Int,
     private val fps: Int,
+    private val box: VideoBox = VideoBox.of(kind),
 ) : VideoSource {
     private var input: AVFormatContext? = null
     private var decoder: AVCodecContext? = null
@@ -367,8 +366,8 @@ internal class FfmpegCaptureSource(
                         val now = System.nanoTime()
                         if (now < next) continue // thinned to fps
                         next = maxOf(next + intervalNs, now - intervalNs)
-                        val (w, h) = fit(frame.width(), frame.height())
-                        onFrame(convert.convert(frame, w, h, (now - t0) / 1000))
+                        val size = VideoSizing.sentSize(frame.width(), frame.height(), 0, box)
+                        onFrame(convert.convert(frame, size.width, size.height, (now - t0) / 1000))
                     }
                 }
                 av_packet_unref(pkt)
@@ -381,12 +380,6 @@ internal class FfmpegCaptureSource(
             av_packet_free(pkt)
             close()
         }
-    }
-
-    /** Inside maxW x maxH, aspect kept, even (I420). */
-    private fun fit(w: Int, h: Int): Pair<Int, Int> {
-        val s = minOf(1.0, maxW.toDouble() / w, maxH.toDouble() / h)
-        return ((w * s).toInt() and 1.inv()).coerceAtLeast(2) to ((h * s).toInt() and 1.inv()).coerceAtLeast(2)
     }
 
     @Synchronized

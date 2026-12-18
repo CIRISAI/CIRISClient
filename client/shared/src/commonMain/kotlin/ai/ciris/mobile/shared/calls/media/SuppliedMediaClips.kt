@@ -309,13 +309,13 @@ class PcmClip private constructor(
     }
 }
 
-/** The size a [width]x[height] picture is sent at inside [maxW]x[maxH]: its own shape, never larger, even sides. */
-fun fitWithin(width: Int, height: Int, maxW: Int, maxH: Int): Pair<Int, Int> {
-    if (width <= maxW && height <= maxH) return width to height
-    val scale = minOf(maxW.toDouble() / width, maxH.toDouble() / height)
-    fun even(v: Double) = maxOf(2, (v.toInt() / 2) * 2)
-    return even(width * scale) to even(height * scale)
-}
+/**
+ * The size a [width]x[height] picture is sent at with [maxW] and [maxH] as the
+ * box's two sides: the call's one rule ([VideoSizing.sentSize]), so a portrait
+ * clip gets the same room as a landscape one.
+ */
+fun fitWithin(width: Int, height: Int, maxW: Int, maxH: Int): Pair<Int, Int> =
+    VideoSizing.sentSize(width, height, 0, VideoBox(maxOf(maxW, maxH), minOf(maxW, maxH))).let { it.width to it.height }
 
 /** Nearest-neighbour I420 scaling: a test clip needs the right size, not a filter. */
 fun VideoFrame.scaledTo(w: Int, h: Int): VideoFrame {
@@ -339,7 +339,7 @@ fun VideoFrame.scaledTo(w: Int, h: Int): VideoFrame {
 
 /**
  * A [VideoSource] that plays a [Y4mClip] in a loop at the clip's own frame rate,
- * scaled to fit what the call sends ([maxW]x[maxH]). Timestamps keep rising
+ * at the size the call sends it ([fitWithin] of [maxW] and [maxH], the call's rule). Timestamps keep rising
  * across loops, so the encoder's keyframe clock never runs backwards.
  *
  * A read that fails mid-call (the file deleted under it) stops the source and
@@ -385,7 +385,7 @@ class FileVideoSource(
     }
 
     internal fun nextFrame(): VideoFrame {
-        val f = clip.frame((n % clip.frameCount).toInt(), n * clip.frameIntervalUs).scaledTo(sendWidth, sendHeight)
+        val f = clip.frame((n % clip.frameCount).toInt(), n * clip.frameIntervalUs).resampled(sendWidth, sendHeight)
         n++
         return f
     }

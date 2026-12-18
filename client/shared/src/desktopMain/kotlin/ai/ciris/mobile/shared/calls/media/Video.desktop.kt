@@ -265,11 +265,15 @@ internal class ToI420 {
                 out = it
             }
         }
+        // A size that is only the odd pixel short (1279x719 to 1278x718) is that pixel
+        // dropped, not the whole picture resampled by a thousandth: text stays sharp.
+        val srcW = if (dstW == (src.width() and 1.inv())) dstW else src.width()
+        val srcH = if (dstH == (src.height() and 1.inv())) dstH else src.height()
         sws = sws_getCachedContext(
-            sws, src.width(), src.height(), src.format(), dstW, dstH, AV_PIX_FMT_YUV420P,
+            sws, srcW, srcH, src.format(), dstW, dstH, AV_PIX_FMT_YUV420P,
             SWS_BILINEAR, null as SwsFilter?, null as SwsFilter?, null as DoublePointer?,
         ) ?: error("no scaler from pixel format ${src.format()}")
-        sws_scale(sws, src.data(), src.linesize(), 0, src.height(), o.data(), o.linesize())
+        sws_scale(sws, src.data(), src.linesize(), 0, srcH, o.data(), o.linesize())
         return o.toVideoFrame(timestampUs)
     }
 
@@ -312,6 +316,12 @@ internal class FfmpegVideoEncoder(
         // Keyframes are the caller's (CallVideo forces one every two seconds and on request).
         ctx.gop_size(fps * 60).max_b_frames(0)
         val opts = AVDictionary(null)
+        // The fastest preset, which is what keeps a 640x480 camera in real time without
+        // assembly (20 ms a frame at 1280x720 on an M-series Mac, where preset 9 is 96).
+        // It has a price that is paid elsewhere: at presets 10 and up this encoder does
+        // not code a change of FLAT colour (a slide's background, a window that opened)
+        // until the next keyframe; preset 9 and below do. CallVideo makes such a change
+        // a keyframe ([SceneCut], CIRISClient#399), measured in VideoSizesThroughTheCallTest.
         av_dict_set(opts, "preset", "12", 0)
         // Low delay (no reordering, no lookahead), CBR (SVT-AV1 2.2 takes a max
         // rate only with CRF, so no rc_max_rate here), and a forced keyframe is a
@@ -359,7 +369,9 @@ internal class FfmpegVideoEncoder(
     internal var received = 0L
         private set
 
-    /** End of stream: every held frame's chunk, then the encoder takes no more. For the probe and tests. */
+    override fun finish(onChunk: (EncodedChunk) -> Unit) = flush(onChunk)
+
+    /** End of stream: every held frame's chunk, then the encoder takes no more. */
     @Synchronized
     internal fun flush(onChunk: (EncodedChunk) -> Unit) {
         if (closed) return
