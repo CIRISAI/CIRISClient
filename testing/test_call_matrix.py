@@ -1,5 +1,7 @@
-"""The call matrix's runner: its cell list is the Kotlin test's, its board hides nothing, its ports are asked for."""
+"""The call matrix's runner: its cell list is the Kotlin test's, its board hides nothing, its ports are asked for, and
+the manifest's `call_matrix` member, which the engine's `ciris-harness call-matrix` runs, is the same matrix."""
 import re
+import shlex
 import socket
 from pathlib import Path
 
@@ -124,3 +126,23 @@ def test_the_gradle_run_takes_the_lock_this_machine_has(tmp_path):
     assert call_matrix.gradle_command(None)[0] == "./gradlew"
     locked = call_matrix.gradle_command(tmp_path / "lock")
     assert Path(locked[0]).name in ("lockf", "flock") and locked[1] == str(tmp_path / "lock") and locked[2] == "./gradlew"
+
+
+def test_the_manifest_member_is_this_runners_matrix():
+    """`call_matrix` in ciris-harness.json is the matrix `ciris-harness call-matrix` runs (CIRISHarness 0.12.0), read
+    here by the installed engine, which refuses a wrong member by name. Until CIRISClient#528 step 3 deletes this
+    runner, the two are one matrix: the same command in the same tree, the same variable, the same cells in the same
+    order with the same words, the same two rows of the command's own, and the same rows not run."""
+    from ciris_harness import harness_config as hc
+
+    member = hc.HarnessConfig.resolve(manifest=ROOT / "ciris-harness.json", search=False).call_matrix
+    assert member is not None, "ciris-harness.json has no `call_matrix` member"
+    assert shlex.split(member["cmd"]) == call_matrix.gradle_command(None)
+    assert (ROOT / member["cwd"]).resolve() == call_matrix.parse(BASE).client.resolve()
+    assert f'System.getenv("{member["spec_env"]}")' in KOTLIN.read_text(encoding="utf-8")
+    assert [(c["name"], c["what"]) for c in member["cells"]] == list(call_matrix.CELLS)
+    assert (member["setup"], member["again"]) == (call_matrix.SETUP, call_matrix.AGAIN)
+    assert [(r["name"], r["why"]) for r in member["not_run"]] == list(call_matrix.NOT_RUN)
+    # The member has no key for the command's environment, so the board's heading names it (CIRISClient#528). When
+    # CIRISHarness#76 gives the member a key that refuses the run before any node starts, ANDROID_HOME moves there.
+    assert "ANDROID_HOME" in member["title"]
