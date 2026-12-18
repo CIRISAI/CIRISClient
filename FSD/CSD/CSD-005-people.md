@@ -66,8 +66,14 @@ pair is a group here, though Chats lists it as a chat (CSD-110 §2.0): it is
 how a person reaches the page, the rule and Leave of a community of exactly
 two (CIRISClient#523). This is the rule CSD-103's roster already reads
 (`CommunitiesViewModel.rosterRoomsFor`). The room a 0.6 node keeps for notes to
-self is listed like any room of one, because the row does not say what a room
-is and this card reads no notes (CIRISServer#1027; open question 11).
+self is never a group row while the notes read is answered: the row does not say
+what a room is (CIRISServer#1027), so People reads `GET /v1/notes` once the groups
+answered with any group, and a room whose id that answer names in `self_rooms`
+(CSD-008 §3) is left out, by the same rule as CSD-110 §2.0 (the client lead,
+2026-12-18, open question 11). Where the notes read did not answer, the room
+cannot be told from a group of one and is drawn as one, with CSD-110's line for
+the same read under the section ("Your notes couldn't be read from this
+device."). A re-read of the groups lets the notes answer go and asks it again.
 
 **The Groups section is its own read.** It asks when People opens and when the
 person presses Refresh, and a read that failed or was refused is said in the
@@ -399,6 +405,14 @@ reads:
     where:
       # Only a list holds groups.
       - "groups.kind = listed or not groups.any"
+  # GET /v1/notes (CSD-008), read here only for `self_rooms`: which listed room is the notes room a 0.6 node keeps
+  # (CSD-110 §2.0, CIRISServer#1027; the client lead, 2026-12-18, open question 11). Nothing of the notes themselves is drawn on People. `{self_rooms, notes, total}`.
+  notes:
+    via: {verb: GET, path: /v1/notes}
+    of: []
+    carries:
+      # The answer names this group's room in `self_rooms` (CSD-008 §3): it is the notes room, never a group row.
+      names: {type: bool, facet: data}
 writes:
   # POST /v1/contacts. 0.6: writes dial hints into this node's own directory
   # (CIRISServer 0.6 src/contacts_chat.rs add_contact_for_owner, persist 62
@@ -435,6 +449,8 @@ defs:
   cannot_scan: "scanner = ok and not scanner.camera"
   invited:  "has_rows and invites = ok and invites.waiting"
   has_groups: "groups = ok and groups.kind = listed and groups.any"
+  # A group drawn as a group: not the notes room once the notes answer has named it (CSD-110's rule).
+  group_row:  "has_groups and not (notes = ok and notes.names)"
 ```
 
 `keys_missing` is the 0.5 arm in which the node holds a grant for a key it can no
@@ -462,8 +478,11 @@ instances:
       empty:     "groups = ok and groups.kind = listed and not groups.any"
       populated: has_groups
   # One row per group, opening that group's page (CSD-103). Its circle and group as the read serves them (CSD-149 §2.3).
-  - {id: group, primitive: ItemRow, of: groups, per: group, present: has_groups}
-  - {id: group_scope, primitive: ScopePill, of: groups, per: group, present: has_groups, slots: [group]}
+  - {id: group, primitive: ItemRow, of: groups, per: group, present: group_row}
+  - {id: group_scope, primitive: ScopePill, of: groups, per: group, present: group_row, slots: [group]}
+  # Where the notes read got no answer, the notes room cannot be told from a group of one and is drawn as one; this line
+  # says the notes could not be read, CSD-110's line for the same read ('Your notes couldn't be read from this device.').
+  - {id: notes_unread, primitive: FieldRow, present: "has_groups and notes = failed"}
   # ── Contacts ──
   - id: list
     primitive: StateBlock
@@ -538,10 +557,13 @@ acts:
   # The screen asks by itself when it opens (`LaunchedEffect(Unit) { viewModel.load() }`). It is not a control and no
   # tag is drawn for it; the model writes it as a press, offered once, while nothing has been asked (as CSD-093's
   # `probe`). A run does not press it: the journeys' overlays list it under `auto:`.
-  - {id: load, present: "contacts = idle", effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}]}
-  - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}]}
+  - {id: load, present: "contacts = idle", effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}, {drop: [notes]}]}
+  - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}, {drop: [notes]}]}
+  # The notes read, asked on its own once the groups answered with any group: only then can one of them be the notes
+  # room. Not a control. A re-read of the groups lets the notes answer go, and it is asked again after.
+  - {id: load_notes, present: "has_groups and notes = idle", effect: [{ask: notes}]}
   # The Groups section's own Try again, under a groups read that failed or was refused; the contacts stay.
-  - {id: groups_retry, present: "groups = failed or (groups = ok and groups.kind = refused)", effect: [{ask: groups}]}
+  - {id: groups_retry, present: "groups = failed or (groups = ok and groups.kind = refused)", effect: [{ask: groups}, {drop: [notes]}]}
   # A group's row opens that group's page (CSD-103), and signs nothing.
   - {id: open_group, per: group, present: has_groups, effect: [{leave: true}]}
   # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
@@ -604,13 +626,19 @@ acts:
 
 **The Groups section in the model.** The groups read is asked with the contacts when
 People opens and on Refresh, and by the section's own Try again; it is drawn in its own
-block, so a failed or refused groups read never hides the contacts, nor the reverse. Its
-cost is states: the card walked 385,356 before the section and walks 1,601,868 with it,
-under the 3,000,000 a card explored whole may have. The section shares no value with the
-contacts, and `csd:parts` would walk it apart (192,686 in all, the contacts part 192,678),
-but the card runner cannot plan a journey through a card explored in parts
-(`ciris_harness.card_plan`: "a trace needs the whole card"), and `chat_with_person` walks
-this card, so the card is explored whole (open question 12).
+block, so a failed or refused groups read never hides the contacts, nor the reverse. The
+notes read (`notes`, carrying `names`: the answer names this group's room in `self_rooms`)
+is asked by `load_notes` once the groups answered with any group, and every ask of the
+groups drops it; `group_row` leaves out a group the answer names, and `notes_unread` is the
+line under a notes read that failed. Its cost is states: the card walked 385,356 before
+the section, 1,601,868 with the section alone, and walks **2,818,380** with the notes rule,
+under the 3,000,000 a card explored whole may have (181,620 to spare). Asking the notes only
+after the groups answered is what keeps it under: asked with the groups, the card is over
+the ceiling. The section shares no value with the contacts, and `csd:parts` would walk it
+apart (192,698 in all, the contacts part 192,678, once the groups are asked by their own act
+rather than by Refresh), but the card runner cannot plan a journey through a card explored
+in parts (`ciris_harness.card_plan`: "a trace needs the whole card"), and `chat_with_person`
+walks this card, so the card is explored whole (open question 12).
 
 The two sheets the code puts in front of one-step writes (§6: `remove-confirmed`,
 `decline-confirmed`) are held in a draft fence, not gated: the gate refuses a sheet
@@ -867,10 +895,10 @@ clauses on `contacts` and `invites` are read from the 0.5 server source §3 cite
 `groups` read is CSD-103's (its §3.2 A1), read from source and drawn by no code yet.
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
 0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every
-state of §2.1 and holds the thirteen laws in each: **1,601,868 states** (385,356 before the Groups
-section, 2026-12-18), over the 300,000 one part may have and under the 3,000,000 ceiling for a card
-explored whole. Explored in parts it would be 192,686; why it is not is §2.1, "The Groups section in
-the model". TLC has not run on the regenerated
+state of §2.1 and holds the thirteen laws in each: **2,818,380 states** (385,356 before the Groups
+section and 1,601,868 before its notes rule, 2026-12-18), over the 300,000 one part may have and under
+the 3,000,000 ceiling for a card explored whole. Explored in parts it would be 192,698; why it is not is
+§2.1, "The Groups section in the model". TLC has not run on the regenerated
 `formal/csd5/CSD005.tla` yet: that is CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 
@@ -923,8 +951,8 @@ commit that closes it.
 
 ```yaml csd:code_gaps
 - id: people-group-rows
-  card: 'People draws a Groups section above the contacts, one row per room the node does not call a pair (GET /v1/communities, the read CSD-103 makes), each with its pill and opening that group''s page, CSD-103 (section 2; the client lead, 2026-12-18)'
-  code: 'the contacts screen reads no groups and lists contacts only; a group''s members are reached through a circle''s People tab'
+  card: 'People draws a Groups section above the contacts, one row per room the node does not call a pair (GET /v1/communities, the read CSD-103 makes), each with its pill and opening that group''s page, CSD-103; the room the notes answer names in `self_rooms` is never a group row, and where the notes read did not answer it is a group of one with the notes line (section 2; the client lead, 2026-12-18)'
+  code: 'the contacts screen reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. This one gap covers the notes rule too: there is no Groups section for it to differ in'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_until: 'row_contacts_group'
   blocked_on: 'CIRISClient#383'
@@ -1011,18 +1039,20 @@ commit that closes it.
    0.5's withdraw row on the write; the source writes no row. Who decides: CIRISConstitution.
 11. **Groups on People: decided** (the client lead, 2026-12-18, CSD-149 §6.3, 10, as
    recommended): a Groups section above the contacts, one row per group, from the read
-   CSD-103 makes, each opening that group's page (§2). **Still open with it:** the room a
-   0.6 node keeps for notes to self is a room of one in that read, and nothing on the row
-   tells it from a community founded alone, so it is listed as a group. CSD-110 leaves it
-   out by the notes answer's `self_rooms`; this card reads no notes and does not. Asked of
-   CIRISServer in CIRISServer#1027 (a member on the room row that says what the room is);
-   whether People reads the notes for it meanwhile, the client lead decides.
+   CSD-103 makes, each opening that group's page (§2). **The notes room: decided** (the
+   client lead, 2026-12-18): People leaves it out by the same rule as CSD-110. A room
+   whose id the notes answer names in `self_rooms` is never a group row while the notes
+   read is answered; where the notes read did not answer it is drawn as a group of one,
+   with CSD-110's line for the notes read. The code has no Groups section yet, so the gap
+   is `people-group-rows`, which says so. When CIRISServer#1027 puts a member on the room
+   row that says what the room is, the notes read here can go.
 12. **A card explored in parts cannot be walked by a journey.** With its Groups section
-   this card is 1,601,868 states explored whole and 192,686 in three parts that share
-   nothing, but `ciris_harness.card_plan` refuses to plan through a split card, and the
-   `chat_with_person` journey walks this one. Asked: that the card runner plan through
-   `csd:parts`, composing the parts it crosses. Owner: CIRISHarness (filed by the client
-   lead); until then the card is explored whole, at about half the ceiling.
+   and its notes rule this card is 2,818,380 states explored whole and 192,698 in parts
+   that share nothing, but `ciris_harness.card_plan` refuses to plan through a split card,
+   and the `chat_with_person` journey walks this one. Asked: that the card runner plan
+   through `csd:parts`, exploring only the parts a journey's steps touch and composing
+   their crossings (CIRISHarness#73). Owner: CIRISHarness. Until then the card is explored
+   whole, 181,620 states under the ceiling.
 5. **Adding by a bare fed-ID on 0.6** lands with the edge roll and the server's
    re-pin (CC 5.4.6, CIRISServer 2026-12-02). A person with an announced node is
    reached by an addressed contact request. A person with none is refused with

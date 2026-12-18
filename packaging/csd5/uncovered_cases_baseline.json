@@ -31,6 +31,8 @@
   "CSD-005 groups=ok",
   "CSD-005 invites=failed",
   "CSD-005 invites=ok",
+  "CSD-005 notes=failed",
+  "CSD-005 notes=ok",
   "CSD-005 retry=done",
   "CSD-005 retry=failed",
   "CSD-005 retry=refused",

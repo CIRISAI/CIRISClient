@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 6,
- "distinct_states": 1601868,
+ "distinct_states": 2818380,
  "context": [
   "window"
  ],
@@ -147,6 +147,20 @@
     "verb": "GET",
     "path": "/v1/communities"
    }
+  },
+  "notes": {
+   "of": [],
+   "carries": {
+    "names": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/notes"
+   }
   }
  },
  "previews": {},
@@ -159,7 +173,8 @@
   "can_scan": "scanner = ok and scanner.camera",
   "cannot_scan": "scanner = ok and not scanner.camera",
   "invited": "has_rows and invites = ok and invites.waiting",
-  "has_groups": "groups = ok and groups.kind = listed and groups.any"
+  "has_groups": "groups = ok and groups.kind = listed and groups.any",
+  "group_row": "has_groups and not (notes = ok and notes.names)"
  },
  "writes": {
   "add": {
@@ -365,7 +380,7 @@
     "read": "groups"
    },
    "per": "group",
-   "present": "has_groups",
+   "present": "group_row",
    "tags": {
     "root": "row_contacts_group.<group>"
    }
@@ -377,10 +392,20 @@
     "read": "groups"
    },
    "per": "group",
-   "present": "has_groups",
+   "present": "group_row",
    "tags": {
     "root": "scope_contacts_group_scope.<group>",
     "group": "scope_contacts_group_scope__group.<group>"
+   }
+  },
+  {
+   "id": "notes_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "has_groups and notes = failed",
+   "tags": {
+    "root": "txt_contacts_notes_unread"
    }
   },
   {
