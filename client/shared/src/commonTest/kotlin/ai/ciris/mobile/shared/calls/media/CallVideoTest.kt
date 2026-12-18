@@ -286,7 +286,165 @@ class CallVideoTest {
         override fun close() { log += "close ${w}x$h" }
     }
 
-    private fun frame(w: Int, h: Int) = VideoFrame(w, h, ByteArray(w * h), ByteArray(w * h / 4), ByteArray(w * h / 4), 0)
+    private fun frame(w: Int, h: Int, timestampUs: Long = 0) =
+        VideoFrame(w, h, ByteArray(w * h), ByteArray(w * h / 4), ByteArray(w * h / 4), timestampUs)
+
+    /**
+     * An encoder that answers later, as the web's does (WebCodecs): it holds the last
+     * [HELD] frames it was given, and a frame's chunk comes out only when a later frame
+     * pushes it. Told it is finished, it hands the held ones over in a task of its own
+     * ([later], the page's queue, which the test runs when it chooses) and says it is
+     * drained after them. Closed, it throws away what it still holds, as `close()` does.
+     *
+     * [finishes] false is the encoder as it was before it had a `finish` of its own:
+     * the interface's, which holds nothing and so says drained at once.
+     */
+    private open class LateEncoder(
+        val w: Int,
+        val h: Int,
+        val log: MutableList<String>,
+        val later: MutableList<() -> Unit>,
+        val finishes: Boolean = true,
+    ) : VideoEncoder {
+        private class Held(val n: Long, val key: Boolean, val onChunk: (EncodedChunk) -> Unit)
+        private val held = ArrayDeque<Held>()
+        private var closed = false
+
+        override val codecId = CallVideoCodec.AV1_SVC
+        override val codecName = "av1"
+
+        init { log += "open ${w}x$h" }
+
+        override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) {
+            require(frame.width == w && frame.height == h) { "encoder is ${w}x$h, frame ${frame.width}x${frame.height}" }
+            held.addLast(Held(frame.timestampUs / FRAME_US, forceKeyframe, onChunk))
+            while (held.size > HELD) out(held.removeFirst())
+        }
+
+        private fun out(f: Held) {
+            log += "${w}x$h frame ${f.n}${if (f.key) " key" else ""}"
+            f.onChunk(EncodedChunk(Layer.BASE, byteArrayOf(f.n.toByte()), f.key))
+        }
+
+        override fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) {
+            if (!finishes) return super.finish(onChunk, onDrained)
+            later += {
+                while (!closed && held.isNotEmpty()) out(held.removeFirst())
+                onDrained()
+            }
+        }
+
+        override fun close() {
+            closed = true
+            if (held.isNotEmpty()) log += "close ${w}x$h, ${held.size} frame(s) thrown away" else log += "close ${w}x$h"
+            held.clear()
+        }
+
+        companion object {
+            const val HELD = 3
+            /** 15 pictures a second. */
+            const val FRAME_US = 66_667L
+        }
+    }
+
+    private fun MutableList<() -> Unit>.runAll() { while (isNotEmpty()) removeAt(0)() }
+
+    /** Frame [n] of a 15-a-second source. */
+    private fun nth(w: Int, h: Int, n: Int) = frame(w, h, n * LateEncoder.FRAME_US)
+
+    @Test fun theFramesAnEncoderStillHoldsGoOutBeforeTheNewSizesKeyframe() {
+        // Codex on PR #517: the web's encoder answers later, and closing it at a size change
+        // threw away the frames it had accepted. A phone turned, a shared window resized.
+        val log = mutableListOf<String>()
+        val later = mutableListOf<() -> Unit>()
+        val sent = mutableListOf<Int>()
+        val e = ResizingVideoEncoder(640, 480, LateEncoder(640, 480, log, later)) { w, h -> LateEncoder(w, h, log, later) }
+        for (n in 1..5) e.encode(nth(640, 480, n), n == 1) { sent += it.bytes[0].toInt() }
+        assertEquals(listOf(1, 2), sent, "the encoder holds three")
+        e.encode(nth(480, 640, 6), false) { sent += it.bytes[0].toInt() }
+        assertEquals(listOf(1, 2), sent, "nothing can come out inside the call: the page has one thread")
+        later.runAll()
+        for (n in 7..9) e.encode(nth(480, 640, n), false) { sent += it.bytes[0].toInt() }
+        println("[drain] sent: $sent")
+        log.forEach { println("[drain] $it") }
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), sent, "every frame of the old size, then the new size's first")
+        assertEquals(
+            listOf(
+                "open 640x480",
+                "640x480 frame 1 key", "640x480 frame 2", "640x480 frame 3", "640x480 frame 4", "640x480 frame 5",
+                "close 640x480",
+                "open 480x640",
+                "480x640 frame 6 key",
+            ),
+            log,
+        )
+    }
+
+    @Test fun onlyTheNewestFrameWaitsAndASizeInBetweenGetsNoEncoder() {
+        // A window dragged to a new size passes through many: none of those opens an encoder.
+        val log = mutableListOf<String>()
+        val later = mutableListOf<() -> Unit>()
+        val sent = mutableListOf<Int>()
+        val e = ResizingVideoEncoder(640, 480, LateEncoder(640, 480, log, later)) { w, h -> LateEncoder(w, h, log, later) }
+        for (n in 1..4) e.encode(nth(640, 480, n), n == 1) { sent += it.bytes[0].toInt() }
+        e.encode(nth(700, 500, 5), false) { sent += it.bytes[0].toInt() }
+        e.encode(nth(800, 600, 6), false) { sent += it.bytes[0].toInt() }
+        later.runAll()
+        for (n in 7..9) e.encode(nth(800, 600, n), false) { sent += it.bytes[0].toInt() }
+        assertEquals(listOf(1, 2, 3, 4, 6), sent)
+        assertEquals(listOf("open 640x480", "open 800x600"), log.filter { it.startsWith("open") })
+        assertTrue("800x600 frame 6 key" in log, "the frame that waited is the new size's keyframe: $log")
+    }
+
+    @Test fun anEncoderThatNeverSaysItIsDrainedCostsItsLastFramesAndNotTheStream() {
+        val log = mutableListOf<String>()
+        val later = mutableListOf<() -> Unit>()
+        val sent = mutableListOf<Int>()
+        val e = ResizingVideoEncoder(640, 480, LateEncoder(640, 480, log, later)) { w, h -> LateEncoder(w, h, log, later) }
+        for (n in 1..4) e.encode(nth(640, 480, n), n == 1) { sent += it.bytes[0].toInt() }
+        // The page never runs the task. The wait starts at frame 5; at 15 a second the limit
+        // is passed between the 7th frame after it and the 8th.
+        assertTrue(ResizingVideoEncoder.DRAIN_LIMIT_US in 7 * LateEncoder.FRAME_US..8 * LateEncoder.FRAME_US)
+        for (n in 5..12) e.encode(nth(480, 640, n), false) { sent += it.bytes[0].toInt() }
+        assertEquals(listOf(1), sent)
+        assertEquals(listOf("open 640x480", "640x480 frame 1 key"), log, "still waiting at frame 12")
+        for (n in 13..16) e.encode(nth(480, 640, n), false) { sent += it.bytes[0].toInt() }
+        println("[drain] never drained: sent $sent")
+        log.forEach { println("[drain] never drained: $it") }
+        assertEquals(listOf(1, 13), sent, "the picture goes on from the frame that found the limit passed")
+        assertEquals(
+            listOf("open 640x480", "640x480 frame 1 key", "close 640x480, 3 frame(s) thrown away", "open 480x640", "480x640 frame 13 key"),
+            log,
+        )
+        // The task runs after all: the encoder it belonged to is closed, and nothing is opened twice.
+        later.runAll()
+        assertEquals(2, log.count { it.startsWith("open") })
+    }
+
+    @Test fun closedWhileAnEncoderIsFinishingOpensNothing() {
+        val log = mutableListOf<String>()
+        val later = mutableListOf<() -> Unit>()
+        val e = ResizingVideoEncoder(640, 480, LateEncoder(640, 480, log, later)) { w, h -> LateEncoder(w, h, log, later) }
+        e.encode(nth(640, 480, 1), true) {}
+        e.encode(nth(480, 640, 2), false) {}
+        e.close()
+        later.runAll()
+        assertEquals(listOf("open 640x480", "close 640x480, 1 frame(s) thrown away"), log)
+    }
+
+    @Test fun anEncoderWithNoFinishOfItsOwnLosesWhatItHolds() {
+        // What the web's encoder was: the interface's finish, which holds nothing to hand over.
+        val log = mutableListOf<String>()
+        val later = mutableListOf<() -> Unit>()
+        val sent = mutableListOf<Int>()
+        val e = ResizingVideoEncoder(640, 480, LateEncoder(640, 480, log, later, finishes = false)) { w, h -> LateEncoder(w, h, log, later, finishes = false) }
+        for (n in 1..5) e.encode(nth(640, 480, n), n == 1) { sent += it.bytes[0].toInt() }
+        e.encode(nth(480, 640, 6), false) { sent += it.bytes[0].toInt() }
+        later.runAll()
+        for (n in 7..9) e.encode(nth(480, 640, n), false) { sent += it.bytes[0].toInt() }
+        assertEquals(listOf(1, 2, 6), sent, "frames 3, 4 and 5 were accepted and never sent")
+        assertTrue("close 640x480, 3 frame(s) thrown away" in log, "$log")
+    }
 
     @Test fun anEncoderFollowsTheSizeTheSourceReallySends() {
         // Run 45810495792: asked for 640x480, the test pattern sent 320x180, every frame refused.
