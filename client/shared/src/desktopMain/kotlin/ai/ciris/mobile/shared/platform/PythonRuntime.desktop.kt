@@ -372,10 +372,12 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
      *
      * The node is started as:
      *
+     *     ciris-server --home <appDataDir>/ciris --key-id <recorded>      (the home's `.env` has CIRIS_NODE_KEY_ID)
      *     ciris-server --home <appDataDir>/ciris                          (ciris-server 0.5.246 or later)
      *     ciris-server --home <appDataDir>/ciris --key-id ciris-client    (older, or version unknown)
      *
-     * which of the two is decided by [NodeLaunchArgs] from `ciris-server --version`.
+     * which of the three is decided by [NodeLaunchArgs]: the home's recorded key first, then
+     * `ciris-server --version`.
      *
      * The node listens on its base port (default :4242) and serves its read API
      * at base+1 (:4243), which is the URL this runtime reports/probes. If the
@@ -440,8 +442,13 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         }
 
         val probe = NodeLaunchArgs.probe(cirisServer)
-        val args = NodeLaunchArgs.forNode(home, probe)
-        println("[PythonRuntime.desktop] ciris-server --version: ${probe ?: "no answer"} -> ${args.drop(2).ifEmpty { listOf("(the home's own key)") }}")
+        val recorded = NodeLaunchArgs.recordedKeyId(home)
+        val args = NodeLaunchArgs.forNode(home, probe, recorded)
+        println(
+            "[PythonRuntime.desktop] ciris-server --version: ${probe ?: "no answer"}, " +
+                "${NodeLaunchArgs.KEY_ID_VAR} in the home's .env: ${recorded ?: "not recorded"} -> " +
+                "${args.drop(2).ifEmpty { listOf("(the home's own key)") }}",
+        )
         _serverProcess = ProcessBuilder(listOf(cirisServer) + args)
             .redirectErrorStream(true)  // Merge stderr into stdout
             .also { pb ->
@@ -703,9 +710,27 @@ actual fun createPythonRuntime(): PythonRuntime = PythonRuntime()
  * set up file logging first, under `--home` or `/var/lib/ciris`; with no `--home`
  * that is at most a logs directory a desktop user usually cannot write, and
  * never the person's home. That is the other reason the probe passes no home.
+ *
+ * A KEY THE HOME RECORDED COMES BEFORE ALL OF THAT. When the owner chose to run
+ * without AI, the agent's setup writes the node's keystore alias into the home's
+ * `.env` as `CIRIS_NODE_KEY_ID` (CIRISAgent `ciris_engine/node_only.py`), and the
+ * agent's own launcher starts the node with `--key-id <that>`. This launcher did
+ * not read it. ciris-server 0.6.0 to 0.7.1 started with `--home` alone on such a
+ * home pairs the node's key with the AI assistant's second key half, comes up
+ * under a new node id that has no owner, and refuses every send with 403
+ * `auth.owner_gate.node_unowned` while the person is still signed in (reported
+ * by CIRISServer after a Linux and Windows call on app 0.6.14; measured there on
+ * 0.7.1, where `--key-id ciris-agent-bootstrap` on the same home works). So a
+ * recorded key is passed whatever the version says, including to a server that
+ * no longer needs it: 0.7.2 is to fix this without the flag, and the flag is
+ * then meant to change nothing (CIRISServer's statement; no 0.7.2 has been run
+ * against this). A home that records none is started exactly as before.
  */
 internal object NodeLaunchArgs {
     const val LEGACY_KEY_ID = "ciris-client"
+
+    /** The `.env` name the agent's setup records the node's keystore alias under. */
+    const val KEY_ID_VAR = "CIRIS_NODE_KEY_ID"
     private val HOME_PICKS_ITS_KEY = listOf(0, 5, 246)
     private val VERSION_LINE = Regex("""^ciris-server (\d+)\.(\d+)\.(\d+)\s*$""")
 
@@ -718,8 +743,23 @@ internal object NodeLaunchArgs {
         stdout.lineSequence().firstNotNullOfOrNull { VERSION_LINE.find(it.trim()) }
             ?.groupValues?.drop(1)?.map { it.toInt() }
 
-    /** [version] is what [probe] returned: null when the node did not say. */
-    fun forNode(home: String, version: List<Int>?): List<String> {
+    /**
+     * The key id [home]'s `.env` records, or null when it records none: no file, a
+     * file that cannot be read, no [KEY_ID_VAR] line, or one with nothing after it.
+     * Read with [envValue], the reader the wizard's other answer in that file uses.
+     * The value is the home's own and is passed as one argument, never through a
+     * shell; whether it names a key is the server's to say.
+     */
+    fun recordedKeyId(home: String): String? =
+        runCatching { java.io.File(home, ".env").takeIf { it.isFile }?.readText() }.getOrNull()
+            .let { envValue(it, KEY_ID_VAR) }?.takeIf { it.isNotEmpty() }
+
+    /**
+     * [version] is what [probe] returned: null when the node did not say.
+     * [recordedKeyId] is the key the home recorded, read from its `.env` unless given.
+     */
+    fun forNode(home: String, version: List<Int>?, recordedKeyId: String? = recordedKeyId(home)): List<String> {
+        if (recordedKeyId != null) return listOf("--home", home, "--key-id", recordedKeyId)
         val picksItsKey = version != null && compare(version, HOME_PICKS_ITS_KEY) >= 0
         return if (picksItsKey) listOf("--home", home) else listOf("--home", home, "--key-id", LEGACY_KEY_ID)
     }

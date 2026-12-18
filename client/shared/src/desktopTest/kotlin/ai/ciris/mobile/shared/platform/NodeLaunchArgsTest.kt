@@ -37,6 +37,64 @@ class NodeLaunchArgsTest {
         assertNull(NodeLaunchArgs.parseVersion("other-server 0.5.246"))
     }
 
+    /**
+     * A home whose `.env` records the node's key (`CIRIS_NODE_KEY_ID`, written by the agent's setup when the owner
+     * chose to run without AI) is started on THAT key, whatever the node's version. ciris-server 0.6.0 to 0.7.1
+     * started with `--home` alone on such a home comes up under a new node id that has no owner, and refuses every
+     * send with 403 `auth.owner_gate.node_unowned` (reported by CIRISServer; measured there on 0.7.1).
+     */
+    @Test fun aHomeThatRecordsItsKeyIsStartedOnThatKey() {
+        val home = kotlin.io.path.createTempDirectory("node-home").toFile()
+        try {
+            File(home, ".env").writeText(
+                "# written by setup\nCIRIS_CONFIGURED=\"true\"\nCIRIS_RUN_WITHOUT_AI=true\nCIRIS_NODE_KEY_ID=ciris-agent-bootstrap\n",
+            )
+            val h = home.absolutePath
+            val recorded = listOf("--home", h, "--key-id", "ciris-agent-bootstrap")
+            assertEquals(recorded, NodeLaunchArgs.forNode(h, listOf(0, 7, 1)), "0.6.0 to 0.7.1 pick the wrong key on their own")
+            assertEquals(recorded, NodeLaunchArgs.forNode(h, listOf(0, 6, 0)))
+            assertEquals(recorded, NodeLaunchArgs.forNode(h, listOf(0, 7, 2)), "a node that no longer needs the flag is still given it")
+            assertEquals(recorded, NodeLaunchArgs.forNode(h, listOf(0, 5, 245)), "an older node gets the recorded key, not the guess")
+            assertEquals(recorded, NodeLaunchArgs.forNode(h, null), "and so does one whose version cannot be read")
+
+            File(home, ".env").writeText("CIRIS_NODE_KEY_ID = \"ciris-agent-bootstrap-mplbdbzbed\"\n")
+            assertEquals(
+                listOf("--home", h, "--key-id", "ciris-agent-bootstrap-mplbdbzbed"),
+                NodeLaunchArgs.forNode(h, listOf(0, 7, 1)),
+                "quotes and spacing are the file's, not the key's",
+            )
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    /** No recorded key: the launch is exactly what it was. */
+    @Test fun aHomeThatRecordsNoKeyIsStartedAsBefore() {
+        val home = kotlin.io.path.createTempDirectory("node-home").toFile()
+        try {
+            val h = home.absolutePath
+            val alone = listOf("--home", h)
+            val legacyHere = listOf("--home", h, "--key-id", "ciris-client")
+            // No .env at all.
+            assertEquals(alone, NodeLaunchArgs.forNode(h, listOf(0, 7, 1)))
+            assertEquals(legacyHere, NodeLaunchArgs.forNode(h, null))
+            // A .env that does not name the key, names it empty, or only in a comment.
+            for (env in listOf(
+                "CIRIS_CONFIGURED=\"true\"\nCIRIS_RUN_WITHOUT_AI=true\n",
+                "CIRIS_NODE_KEY_ID=\n",
+                "CIRIS_NODE_KEY_ID=\"\"\n",
+                "# CIRIS_NODE_KEY_ID=ciris-agent-bootstrap\n",
+                "",
+            )) {
+                File(home, ".env").writeText(env)
+                assertEquals(alone, NodeLaunchArgs.forNode(h, listOf(0, 7, 1)), "for .env: $env")
+                assertEquals(legacyHere, NodeLaunchArgs.forNode(h, listOf(0, 5, 245)), "for .env: $env")
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
     /** The probe against real processes: one that answers, one that refuses, one that hangs, one that is not there. */
     @Test fun theProbeBelievesOnlyACleanAnswer() {
         if (System.getProperty("os.name").lowercase().contains("win")) return

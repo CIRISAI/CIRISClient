@@ -100,40 +100,42 @@ fun backendEndpoint(runWithoutAi: Boolean): BackendEndpoint =
  * "the owner said no" from "nobody has said anything", and reading the second
  * as the first is how a recorded hand-off got undone (CIRISClient#48).
  */
-fun runWithoutAiRecorded(envContent: String?): Boolean? {
+fun runWithoutAiRecorded(envContent: String?): Boolean? =
+    envValue(envContent, "CIRIS_RUN_WITHOUT_AI")?.let { it.lowercase() in RUN_WITHOUT_AI_TRUE }
+
+fun runWithoutAiFromEnv(envContent: String?): Boolean = runWithoutAiRecorded(envContent) == true
+
+// EXACTLY the set the agent's reader accepts — no wider, no narrower.
+//
+// This is not a detail. Reviewing this file, the agent found their own
+// reader also accepted `on`, so `CIRIS_RUN_WITHOUT_AI=on` in a
+// hand-edited .env would have sent the agent to :4243 while we polled
+// :8080 — a dead app, with nothing in either log saying why. They
+// narrowed to match (CIRISAgent da584bc1d). A widening on either side
+// desynchronises the two, so the negative cases are tested here too.
+private val RUN_WITHOUT_AI_TRUE = setOf("true", "1", "yes")
+
+/**
+ * What `.env` content records for [key]: the value of the first line that names
+ * it, quotes and spacing removed, or null when no line does. A line that names
+ * the key and gives it nothing answers the empty string, which is not null:
+ * "recorded as empty" and "never recorded" are different answers.
+ *
+ * The one reader of a single key out of `.env` content. The wizard's answer
+ * above and the node's key id (`CIRIS_NODE_KEY_ID`, desktop's `NodeLaunchArgs`)
+ * both come through it, so they cannot disagree about what a line means.
+ */
+fun envValue(envContent: String?, key: String): String? {
     if (envContent.isNullOrBlank()) return null
     for (raw in envContent.lineSequence()) {
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("#")) continue
-        val key = line.substringBefore('=', "").trim()
-        if (!key.equals("CIRIS_RUN_WITHOUT_AI", ignoreCase = true)) continue
-        val value = line.substringAfter('=', "").trim()
+        val name = line.substringBefore('=', "").trim()
+        if (!name.equals(key, ignoreCase = true)) continue
+        return line.substringAfter('=', "").trim()
             .removeSurrounding("\"").removeSurrounding("'").trim()
-        return value.lowercase() in setOf("true", "1", "yes")
     }
     return null
-}
-
-fun runWithoutAiFromEnv(envContent: String?): Boolean {
-    if (envContent.isNullOrBlank()) return false
-    for (raw in envContent.lineSequence()) {
-        val line = raw.trim()
-        if (line.isEmpty() || line.startsWith("#")) continue
-        val key = line.substringBefore('=', "").trim()
-        if (!key.equals("CIRIS_RUN_WITHOUT_AI", ignoreCase = true)) continue
-        val value = line.substringAfter('=', "").trim()
-            .removeSurrounding("\"").removeSurrounding("'").trim()
-        // EXACTLY the set the agent's reader accepts — no wider, no narrower.
-        //
-        // This is not a detail. Reviewing this file, the agent found their own
-        // reader also accepted `on`, so `CIRIS_RUN_WITHOUT_AI=on` in a
-        // hand-edited .env would have sent the agent to :4243 while we polled
-        // :8080 — a dead app, with nothing in either log saying why. They
-        // narrowed to match (CIRISAgent da584bc1d). A widening on either side
-        // desynchronises the two, so the negative cases are tested here too.
-        return value.lowercase() in setOf("true", "1", "yes")
-    }
-    return false
 }
 
 /**
