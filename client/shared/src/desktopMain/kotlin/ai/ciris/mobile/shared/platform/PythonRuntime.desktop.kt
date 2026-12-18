@@ -442,7 +442,9 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         }
 
         val probe = NodeLaunchArgs.probe(cirisServer)
-        val recorded = NodeLaunchArgs.recordedKeyId(home)
+        val written = NodeLaunchArgs.recordedValue(home)
+        val recorded = written?.takeIf(NodeLaunchArgs::isKeyAlias)
+        if (written != null && recorded == null) println("[PythonRuntime.desktop] ${NodeLaunchArgs.notPassedNote(written)}")
         val args = NodeLaunchArgs.forNode(home, probe, recorded)
         println(
             "[PythonRuntime.desktop] ciris-server --version: ${probe ?: "no answer"}, " +
@@ -744,22 +746,65 @@ internal object NodeLaunchArgs {
             ?.groupValues?.drop(1)?.map { it.toInt() }
 
     /**
-     * The key id [home]'s `.env` records, or null when it records none: no file, a
-     * file that cannot be read, no [KEY_ID_VAR] line, or one with nothing after it.
-     * Read with [envValue], the reader the wizard's other answer in that file uses.
-     * The value is the home's own and is passed as one argument, never through a
-     * shell; whether it names a key is the server's to say.
+     * What [home]'s `.env` says after [KEY_ID_VAR], or null when it says nothing:
+     * no file, a file that cannot be read, no such line, or a last such line with
+     * nothing in it. Read as the agent's launcher reads it ([envValueAsAgentReads]),
+     * because the two must start the same home on the same key.
+     *
+     * TWO THINGS THE AGENT'S LAUNCHER ALSO LOOKS AT ARE NOT READ HERE, because this
+     * process cannot know them. It takes `CIRIS_NODE_KEY_ID` from ITS environment
+     * before the file, and reads `$CIRIS_CONFIG_DIR/.env` in place of the home's
+     * when ITS environment sets that. Those are another process's variables, and it
+     * is not running when this app starts the node by itself; this app's own
+     * environment has them only when a person exported them where both start.
+     * The agent's file says as much of the client (`_warn_client_will_disagree`:
+     * "it cannot see this process's environment"). A home that depends on either
+     * can still come up on another key here.
      */
-    fun recordedKeyId(home: String): String? =
+    fun recordedValue(home: String): String? =
         runCatching { java.io.File(home, ".env").takeIf { it.isFile }?.readText() }.getOrNull()
-            .let { envValue(it, KEY_ID_VAR) }?.takeIf { it.isNotEmpty() }
+            .let { envValueAsAgentReads(it, KEY_ID_VAR) }
+
+    /**
+     * Whether [value] can be a keystore alias: letters, digits, `-`, `_` and `.`,
+     * starting with a letter or a digit, at most [MAX_ALIAS] characters.
+     *
+     * NOBODY ELSE CHECKS IT. The agent writes its alias as it has it, which is
+     * `CIRIS_AGENT_ID` or `ciris-agent-bootstrap` (CIRISAgent
+     * `logic/utils/path_resolution.py` `get_federation_alias`, at 0e977bc4), and
+     * the server takes whatever follows `--key-id` as the name, including a token
+     * that starts with `-` (CIRISServer `src/lib.rs` `parse_serve_flags`, v0.7.1).
+     * The one alias rule the server writes down is for the name it records itself:
+     * lower-case letters, digits and `-`, at most 64 (`src/node_key.rs`
+     * `recorded_node_alias`, v0.7.1). This is that rule and its length, widened by
+     * upper case, `_` and `.` because an agent id is a person's choice and refusing
+     * a working alias brings back the fault this exists to stop. The alias is a
+     * file name's stem in the home's `identity` folder, so no separator, no space
+     * and no leading `.`; and it is an argument, so never a leading `-`.
+     */
+    fun isKeyAlias(value: String): Boolean =
+        value.length in 1..MAX_ALIAS &&
+            (value.first() in 'a'..'z' || value.first() in 'A'..'Z' || value.first() in '0'..'9') &&
+            value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' || it == '.' }
+
+    const val MAX_ALIAS = 64
+
+    /** The one line the log gets when `.env` holds something that is not an alias. It does not repeat the value. */
+    fun notPassedNote(written: String): String =
+        "$KEY_ID_VAR in the home's .env is not a key alias (${written.length} characters; letters, digits, '-', '_' and '.', " +
+            "starting with a letter or digit, at most $MAX_ALIAS). It is not passed: the node is started as if none were recorded."
+
+    /** The key alias [home] recorded, or null when it recorded none or what it recorded is not one. */
+    fun recordedKeyId(home: String): String? = recordedValue(home)?.takeIf(::isKeyAlias)
 
     /**
      * [version] is what [probe] returned: null when the node did not say.
      * [recordedKeyId] is the key the home recorded, read from its `.env` unless given.
+     * It is passed only when it [isKeyAlias], whoever gave it.
      */
     fun forNode(home: String, version: List<Int>?, recordedKeyId: String? = recordedKeyId(home)): List<String> {
-        if (recordedKeyId != null) return listOf("--home", home, "--key-id", recordedKeyId)
+        val key = recordedKeyId?.takeIf(::isKeyAlias)
+        if (key != null) return listOf("--home", home, "--key-id", key)
         val picksItsKey = version != null && compare(version, HOME_PICKS_ITS_KEY) >= 0
         return if (picksItsKey) listOf("--home", home) else listOf("--home", home, "--key-id", LEGACY_KEY_ID)
     }

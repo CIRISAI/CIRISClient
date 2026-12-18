@@ -157,4 +157,37 @@ class BackendEndpointTest {
             ActiveBackend.reset()
         }
     }
+
+    /**
+     * The agent's own reader of this file, case by case (CIRISAgent `ciris_engine/node_only.py`, `read_env_file`
+     * then `node_only_config`): the node's key id is read by this rule, because the agent's launcher and the
+     * desktop's must start one home on one key.
+     */
+    @Test
+    fun a_value_is_read_as_the_agent_reads_it() {
+        val k = "CIRIS_NODE_KEY_ID"
+        assertEquals("b", envValueAsAgentReads("$k=a\n$k=b\n", k), "the last line that names it wins")
+        assertEquals(null, envValueAsAgentReads("$k=a\n$k=\n", k), "and wins when it is empty")
+        assertEquals(null, envValueAsAgentReads("$k=\"\"\n", k))
+        assertEquals(null, envValueAsAgentReads("$k=\"   \"\n", k), "trimmed after the quotes come off")
+        assertEquals("a", envValueAsAgentReads("  $k  =  \" a \"  \r\n", k))
+        assertEquals("a", envValueAsAgentReads("$k='a'", k))
+        assertEquals("'a'", envValueAsAgentReads("$k=\"'a'\"", k), "one pair of quotes, not two")
+        assertEquals("\"a'", envValueAsAgentReads("$k=\"a'", k), "quotes that do not match stay")
+        assertEquals("a=b", envValueAsAgentReads("$k=a=b", k), "the first = ends the name")
+        assertEquals(null, envValueAsAgentReads("ciris_node_key_id=a", k), "the name is matched exactly")
+        assertEquals(null, envValueAsAgentReads("# $k=a\nOTHER=x\n$k\n", k), "a comment, another name, a line with no =")
+        assertEquals(null, envValueAsAgentReads(null, k))
+        assertEquals(null, envValueAsAgentReads("", k))
+    }
+
+    /** The wizard's answer keeps its own reader, unchanged: the first line, the name in any case, both quotes off. */
+    @Test
+    fun the_wizards_answer_is_still_read_as_it_was() {
+        assertEquals("a", envValue("K=a\nK=b\n", "K"))
+        assertEquals("a", envValue("k=\"'a'\"", "K"))
+        assertEquals("", envValue("K=", "K"), "recorded as empty is not never recorded")
+        assertEquals(null, envValue("OTHER=a\nK\n", "K"))
+        assertEquals(true, runWithoutAiRecorded("ciris_run_without_ai=YES\nCIRIS_RUN_WITHOUT_AI=false"))
+    }
 }

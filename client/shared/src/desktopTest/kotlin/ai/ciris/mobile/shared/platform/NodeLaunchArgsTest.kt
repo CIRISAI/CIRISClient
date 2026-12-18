@@ -95,6 +95,87 @@ class NodeLaunchArgsTest {
         }
     }
 
+    private fun withEnv(env: String, check: (home: String) -> Unit) {
+        val home = kotlin.io.path.createTempDirectory("node-home").toFile()
+        try {
+            File(home, ".env").writeText(env)
+            check(home.absolutePath)
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    private val current = listOf(0, 7, 1)
+    private fun keyed(h: String, key: String) = listOf("--home", h, "--key-id", key)
+
+    /**
+     * The agent's launcher reads the same line of the same file (CIRISAgent `ciris_engine/node_only.py`,
+     * `read_env_file` and `node_only_config`), and the two must name the same key: a different one is a different
+     * node. Its rule, where it differs from this client's other `.env` reader: the LAST line that names the key
+     * wins, the name is matched exactly, one matching pair of quotes comes off, and what is left is trimmed.
+     */
+    @Test fun theRecordedKeyIsReadAsTheAgentReadsIt() {
+        withEnv("CIRIS_NODE_KEY_ID=first-key\nCIRIS_RUN_WITHOUT_AI=true\nCIRIS_NODE_KEY_ID=second-key\n") { h ->
+            assertEquals(keyed(h, "second-key"), NodeLaunchArgs.forNode(h, current), "the last line that names it wins")
+        }
+        withEnv("CIRIS_NODE_KEY_ID=first-key\nCIRIS_NODE_KEY_ID=\n") { h ->
+            assertEquals(listOf("--home", h), NodeLaunchArgs.forNode(h, current), "a last line that says nothing is no key, not the earlier one")
+        }
+        withEnv("CIRIS_NODE_KEY_ID=first-key\nCIRIS_NODE_KEY_ID=\"  \"\n") { h ->
+            assertEquals(listOf("--home", h), NodeLaunchArgs.forNode(h, current), "nothing but spaces is nothing")
+        }
+        withEnv("ciris_node_key_id=some-key\n") { h ->
+            assertEquals(listOf("--home", h), NodeLaunchArgs.forNode(h, current), "the agent matches the name exactly, so this line is not the key")
+        }
+        withEnv("  CIRIS_NODE_KEY_ID  =  ' spaced-key '  \n") { h ->
+            assertEquals(keyed(h, "spaced-key"), NodeLaunchArgs.forNode(h, current), "one pair of quotes off, then trimmed")
+        }
+        withEnv("CIRIS_NODE_KEY_ID=\"'nested-key'\"\n") { h ->
+            // The agent takes ONE pair off and would hand the node 'nested-key', quotes and all. That is no alias.
+            assertEquals(listOf("--home", h), NodeLaunchArgs.forNode(h, current), "a second pair of quotes is part of the value, and not a key")
+        }
+    }
+
+    /**
+     * What is passed is a key alias or nothing. Neither the agent nor the server checks the value (the server takes
+     * `--key-id` as written, CIRISServer `src/lib.rs` `parse_serve_flags`), so this does: letters, digits, `-`, `_`
+     * and `.`, starting with a letter or digit, at most 64. A value that is not one is not passed, and the node is
+     * started as it would be with no key recorded.
+     */
+    @Test fun aValueThatIsNotAKeyAliasIsNeverPassed() {
+        val notAliases = listOf(
+            "-x", "--home", "--key-id=other", "-", "--bootstrap", // never an argument that reads as a flag
+            "two words", "tab\tbed", "a/b", "a\\b", "../up", ".hidden", "_lead", "a=b", "a;b", "a\$b", "a'b", "a\"b", "ключ",
+            "a".repeat(65),
+        )
+        for (bad in notAliases) {
+            withEnv("CIRIS_NODE_KEY_ID=$bad\n") { h ->
+                assertEquals(listOf("--home", h), NodeLaunchArgs.forNode(h, current), "from .env: $bad")
+                assertEquals(listOf("--home", h, "--key-id", "ciris-client"), NodeLaunchArgs.forNode(h, null), "from .env, version unknown: $bad")
+            }
+            // Handed in directly, it is refused the same way.
+            assertEquals(listOf("--home", "/h"), NodeLaunchArgs.forNode("/h", current, bad), "given: $bad")
+        }
+        for (good in listOf(
+            "ciris-agent-bootstrap", "ciris-agent-bootstrap-mplbdbzbed", "ciris-client", "ciris-server", "ciris-status",
+            "datum", "Sage_2.test", "7", "a".repeat(64),
+        )) {
+            withEnv("CIRIS_NODE_KEY_ID=$good\n") { h ->
+                assertEquals(keyed(h, good), NodeLaunchArgs.forNode(h, current), "from .env: $good")
+            }
+        }
+    }
+
+    /** The log says that something was not passed, and how long it was. It does not say what it was. */
+    @Test fun theLogLineForARefusedValueDoesNotRepeatIt() {
+        for (bad in listOf("--home", "s3cret token", "../../etc/passwd")) {
+            val note = NodeLaunchArgs.notPassedNote(bad)
+            assertEquals(false, bad in note, note)
+            assertEquals(false, '\n' in note, "one line")
+            assertEquals(true, "CIRIS_NODE_KEY_ID" in note && "${bad.length} characters" in note, note)
+        }
+    }
+
     /** The probe against real processes: one that answers, one that refuses, one that hangs, one that is not there. */
     @Test fun theProbeBelievesOnlyACleanAnswer() {
         if (System.getProperty("os.name").lowercase().contains("win")) return
