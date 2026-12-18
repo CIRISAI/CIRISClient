@@ -779,7 +779,7 @@
     },
     "video": {
       "description": "Ağın kendisi üzerinde canlı sesli ve görüntülü iletişim — oturum katılımı, abone olma ve yayın yapma, her şey gibi aynı doğrulanmış omurga üzerinde ilerler, uçtan uca anahtarlanır ve akış ortasında çerçeve düşürmeden iyileşir. Kenar v18 serisinde kanıtlanmıştır; düğüm tarafı yüzey, onun benimsenmesiyle gelir.",
-      "title": "Video"
+      "title": "Görüntü"
     },
     "voting": {
       "description": "Tam oy düzlemi: M-of-N uzlaşma eşikleri tel üzerinde doğrulanır ve kuorum-zaman-üstü sıralaması alt katmanda yer alır. Commons'ın itiraz oyları zaten gönderilir — bu, birinci sınıf, doğrulanabilir bir ilkel olarak oylama.",
@@ -2885,7 +2885,7 @@
     "llm_priority_fallback": "Yedek",
     "llm_priority_high": "Yüksek",
     "llm_priority_low": "Düşük",
-    "llm_priority_normal": "Normal",
+    "llm_priority_normal": "Olağan",
     "llm_rate_limit_cooldown": "Varsayılan Bekleme",
     "llm_recovery_timeout": "Kurtarma Zaman Aşımı",
     "llm_remove_provider": "Sağlayıcıyı Kaldır",

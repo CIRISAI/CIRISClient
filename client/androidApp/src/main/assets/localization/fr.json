@@ -2510,7 +2510,7 @@
     "moderation_flag_action_clear": "Effacer un signalement précédent",
     "moderation_flag_button": "Envoyer",
     "moderation_file_takedown_unavailable": "Le retrait d'un fichier pour motif légal n'est pas encore disponible (CIRISPersist#1160).",
-    "att_history_step_original": "Original",
+    "att_history_step_original": "D'origine",
     "att_history_step_supersede": "Remplacé",
     "att_history_step_withdraw": "Retiré",
     "att_history_step_recant": "Rétracté",

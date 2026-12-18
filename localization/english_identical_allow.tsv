@@ -62,7 +62,6 @@ de	mesh.video.title	German uses the same word ('Video' is written this way in Ge
 de	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 de	mobile.accord_family_version_title	German uses the same word ('Version {n}' is written this way in German UI)
 de	mobile.accord_quorum	German uses the same word ('Quorum {signed} / {threshold}' is written this way in German UI)
-de	mobile.att_history_step_original	German uses the same word ('Original' is written this way in German UI)
 de	mobile.att_history_step_version	German uses the same word ('Version {n}' is written this way in German UI)
 de	mobile.call_chat	German uses the same word ('Chat' is written this way in German UI)
 de	mobile.call_path_details	German uses the same word ('Details' is written this way in German UI)
@@ -82,7 +81,6 @@ de	mobile.llm_priority_fallback	German uses the same word ('Fallback' is written
 de	mobile.llm_priority_normal	German uses the same word ('Normal' is written this way in German UI)
 de	mobile.logs_limit_label	German uses the same word ('Limit:' is written this way in German UI)
 de	mobile.logs_show_filters	German uses the same word ('Filter' is written this way in German UI)
-de	mobile.moderation_community_section	German uses the same word ('Community' is written this way in German UI)
 de	mobile.moderation_title	German uses the same word ('Moderation' is written this way in German UI)
 de	mobile.nav_governance	German uses the same word ('Governance' is written this way in German UI)
 de	mobile.nav_system	German uses the same word ('System' is written this way in German UI)
@@ -169,7 +167,6 @@ fr	mobile.accord_detail_id	the field's literal name id, kept lowercase as this l
 fr	mobile.accord_detail_quorum	French uses the same word ('quorum' is written this way in French UI)
 fr	mobile.accord_invocations_title	French uses the same word ('Invocations' is written this way in French UI)
 fr	mobile.accord_quorum	French uses the same word ('Quorum {signed} / {threshold}' is written this way in French UI)
-fr	mobile.att_history_step_original	French uses the same word ('Original' is written this way in French UI)
 fr	mobile.audit_questions	French uses the same word ('Questions' is written this way in French UI)
 fr	mobile.audit_signature	French uses the same word ('Signature' is written this way in French UI)
 fr	mobile.chat_badge_message	French uses the same word ('MESSAGE' is written this way in French UI)
@@ -259,7 +256,6 @@ id	mobile.filter_status	Indonesian uses the same word ('Status:' is written this
 id	mobile.final_genesis_amend_mode_label	Indonesian uses the same word ('Mode' is written this way in Indonesian UI)
 id	mobile.install_node	Indonesian uses the same word ('Node' is written this way in Indonesian UI)
 id	mobile.interact_legend_terminal	Indonesian uses the same word ('Terminal' is written this way in Indonesian UI)
-id	mobile.interact_offline	Indonesian uses the same word ('Offline' is written this way in Indonesian UI)
 id	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 id	mobile.llm_priority_normal	Indonesian uses the same word ('Normal' is written this way in Indonesian UI)
 id	mobile.logs_show_filters	Indonesian uses the same word ('Filter' is written this way in Indonesian UI)
@@ -302,8 +298,6 @@ it	mobile.device_class_server	Italian uses the same word ('Server' is written th
 it	mobile.files_custody_no	Italian uses the same word ('No' is written this way in Italian UI)
 it	mobile.install_app	Italian uses the same word ('App' is written this way in Italian UI)
 it	mobile.interact_file_count	Italian uses the same word ('{count} file' is written this way in Italian UI)
-it	mobile.interact_stop	Italian uses the same word ('STOP' is written this way in Italian UI)
-it	mobile.interact_viz_mode_off	Italian uses the same word ('OFF' is written this way in Italian UI)
 it	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 it	mobile.llm_priority_fallback	Italian uses the same word ('Fallback' is written this way in Italian UI)
 it	mobile.login_password_label	Italian uses the same word ('Password' is written this way in Italian UI)
@@ -331,9 +325,7 @@ ja	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_
 ko	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 my	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 my	mobile.constitutional_killswitch_heading	HUMANITY_ACCORD is an identifier, and this language's shipped strings keep KILL-SWITCH as the term
-my	mobile.final_genesis_amend_fetched_key	this language's shipped strings keep canonical as a loanword
 my	mobile.services_handler_label	this language's shipped strings keep Handler as the term
-my	transport.title	this language's shipped strings keep Transport as the network term
 pa	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 pt	mobile.accord_coscrub_badge	scrub is kept as the term in this language's shipped strings (scrub feito por, co-scrub)
 pt	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
@@ -367,8 +359,6 @@ ta	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_
 te	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 tr	adapters.connector_test	Turkish uses the same word ('Test' is written this way in Turkish UI)
 tr	adapters.connector_test_result	Turkish uses the same word ('Test' is written this way in Turkish UI)
-tr	mesh.video.title	Turkish uses the same word ('Video' is written this way in Turkish UI)
-tr	mobile.llm_priority_normal	Turkish uses the same word ('Normal' is written this way in Turkish UI)
 tr	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service
 tr	mobile.settings_model	Turkish uses the same word ('Model' is written this way in Turkish UI)
 tr	mobile.settings_platform	Turkish uses the same word ('Platform' is written this way in Turkish UI)

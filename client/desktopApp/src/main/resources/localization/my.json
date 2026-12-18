@@ -1104,7 +1104,7 @@
     "final_genesis_amend_fetch_hint": "https://canonical.example:4243",
     "final_genesis_amend_fetch": "canonical မှ fetch လုပ်ပါ",
     "final_genesis_amend_fetching": "Fetch လုပ်နေသည်…",
-    "final_genesis_amend_fetched_key": "Canonical",
+    "final_genesis_amend_fetched_key": "စံထား",
     "final_genesis_amend_fetched_pair": "Transit ကီးတွဲ လက်ဗွေရာ",
     "final_genesis_amend_fetched_no_pair": "ဤအတန်းတွင် transit တွဲဖက် မပါဝင်ပါ",
     "final_genesis_amend_fetched_pair_gloss": "ဤ device ပေါ်တွင် တွက်ချက်ထားသည်: x25519 key ၏ SHA-256 ပြီးလျှင် ML-KEM-768 key ၏ SHA-256၊ ပထမဆုံး hex ၁၆ လုံး။ canonical ၏ host ပေါ်တွင် ၎င်းကို နှိုင်းယှဉ်ပါ။",
@@ -6168,7 +6168,7 @@
     "refresh": "ပြန်လည်စတင်ပါ",
     "reticulum_address": "Reticulum လိပ်စာ",
     "subtitle": "Reticulum + radio · ဤ Node",
-    "title": "Transport",
+    "title": "သယ်ယူပို့ဆောင်ရေး",
     "unavailable": "Transport အချက်အလက်များ မရရှိနိုင်ပါ (Node ချို့ယွင်းနေသလား?)။"
   },
   "trust_root": {
