@@ -90,6 +90,8 @@ actual fun DirectoryPickerDialog(
  *    it before any UI exists, so no property change is delivered to a live
  *    `FilePane` at all. Even on the EDT, mutating it afterwards is the more
  *    fragile of the two spellings.
+ *    (On macOS the dialog is the system's own, [SystemFileDialog.chooseFolder],
+ *    and takes its start folder before it is shown, which is the same rule.)
  * 3. **A picker failure is a CANCELLED PICK, never a crash.** Choosing a folder is
  *    a convenience; a look-and-feel quirk on some desktop must not be able to
  *    terminate a node that is holding an in-progress hardware ceremony. The holder
@@ -137,15 +139,23 @@ private fun chooseDirectory(
 
     val body = Runnable {
         try {
-            // Directory via the constructor — see (2) above.
-            val chooser =
-                JFileChooser(start).apply {
-                    dialogTitle = title
-                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                    isMultiSelectionEnabled = false
+            if (SystemFileDialog.folderDialogIsSystem()) {
+                // macOS: the system's own panel. It draws its own button, so
+                // [approveLabel] is not used there.
+                picked[0] = SystemFileDialog.chooseFolder(title, start)
+            } else {
+                // Windows and Linux: the JDK has no system folder dialog to ask
+                // for (see SystemFileDialog), so this stays Swing's chooser.
+                // Directory via the constructor — see (2) above.
+                val chooser =
+                    JFileChooser(start).apply {
+                        dialogTitle = title
+                        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                        isMultiSelectionEnabled = false
+                    }
+                if (chooser.showDialog(null, approveLabel) == JFileChooser.APPROVE_OPTION) {
+                    picked[0] = chooser.selectedFile?.absolutePath
                 }
-            if (chooser.showDialog(null, approveLabel) == JFileChooser.APPROVE_OPTION) {
-                picked[0] = chooser.selectedFile?.absolutePath
             }
         } catch (t: Throwable) {
             // See (3). Swallow deliberately and report a cancel.
