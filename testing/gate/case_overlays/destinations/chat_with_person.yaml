@@ -86,6 +86,8 @@ node:
     invites: {waiting: false}
     # Not the node's: the device's. It decides nothing on this path (the add card is closed over a list with rows).
     scanner: {camera: false}
+    # The Groups section (CSD-005 section 2): the seed's only room is the two-person chat, a pair, so no group.
+    groups: {kind: listed, any: false}
   CSD-091:
     # An open pair room with messages; a 0.6 transcript has no `accepts_attachments`; the seeded transcript is plain
     # messages. `ops` is the viewer's own messages': false before the person has sent one.
