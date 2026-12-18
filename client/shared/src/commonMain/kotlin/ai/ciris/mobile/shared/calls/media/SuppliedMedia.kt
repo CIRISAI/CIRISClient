@@ -175,11 +175,15 @@ class SuppliedMedia(
         /** The share choice's id: its button is `btn_call_share_pick_supplied_screen`. */
         const val SCREEN_CHOICE_ID = "supplied_screen"
 
-        /** The two sides of a camera's box and of a share's ([VideoBox.CAMERA], [VideoBox.SHARE]). */
-        const val CAMERA_MAX_W = 640
-        const val CAMERA_MAX_H = 480
-        const val SCREEN_MAX_W = 1280
-        const val SCREEN_MAX_H = 1280
+        /**
+         * The two sides of a camera's box and of a share's, read from the rule
+         * ([VideoBox.CAMERA], [VideoBox.SHARE]) and written nowhere else: a supplied
+         * clip is sent at the size a real camera or screen of its shape would be.
+         */
+        val CAMERA_MAX_W: Int get() = VideoBox.CAMERA.longSide
+        val CAMERA_MAX_H: Int get() = VideoBox.CAMERA.shortSide
+        val SCREEN_MAX_W: Int get() = VideoBox.SHARE.longSide
+        val SCREEN_MAX_H: Int get() = VideoBox.SHARE.shortSide
     }
 }
 
