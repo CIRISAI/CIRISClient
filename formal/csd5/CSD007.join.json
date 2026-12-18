@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 6,
- "distinct_states": 2659293,
+ "distinct_states": 978653,
  "context": [
   "circle"
  ],
@@ -117,7 +117,9 @@
    ]
   },
   "meta": {
-   "of": [],
+   "of": [
+    "receipt_open"
+   ],
    "carries": {
     "refused": {
      "type": "bool"
@@ -130,7 +132,9 @@
    }
   },
   "holders": {
-   "of": [],
+   "of": [
+    "receipt_open"
+   ],
    "carries": {
     "refused": {
      "type": "bool"

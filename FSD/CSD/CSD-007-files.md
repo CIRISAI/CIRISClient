@@ -378,7 +378,18 @@ node's reason for a refusal by id; and, for an answer, the count the node sent a
 nothing it did not (§3.3). It is a second read and not a member of the first, so a
 refusal of one does not blank the other, and each retry asks its own read only. An
 answer is drawn only for the ask the open receipt made last: one that comes back
-after the receipt closed, or after the same file's receipt was opened again, is dropped. The full list of devices stays CSD-107's
+after the receipt closed, or after the same file's receipt was opened again, is dropped.
+
+**Both of the receipt's reads are that opening's (L11).** `meta` and `holders` are
+declared `of: [receipt_open]`, so the gate fails if either answer is held once the
+receipt is no longer open. In this model the receipt is not drawn while the list is not
+(`receipt_open` lives while `has_rows`), so every effect that reads the list again
+(Refresh, the list's retry, the re-read after an add or a withdraw) lets go of both, as
+closing the receipt does. Before this the answers were kept through a list re-read with
+no receipt to draw them, which the model paid for in states and said nothing with
+(the code keeps the receipt open over a reload: gap `receipt-open-over-list-reread`):
+2,659,293 states with the holders read added that way, 978,653 with both reads let go
+(743,613 before the holders read existed). The full list of devices stays CSD-107's
 card, one press away (Where is this file).
 
 **The picker is modelled by a stand-in act.** When a chat's Attach opens this panel to
@@ -529,9 +540,12 @@ reads:
   # digest, status, unopened_reason, asserted_at} (§3.2). Asked when a receipt opens, so the
   # receipt says what the node holds NOW (a file withdrawn since the list was read says so).
   # One row, so it has no empty state.
+  # Both of the receipt's reads are taken over the open receipt (L11): an answer is that
+  # opening's. The receipt is not drawn while the list is not (`receipt_open` lives while
+  # has_rows), so every effect that reads the list again lets go of both.
   meta:
     via: {verb: GET, path: "/v1/files/{attestation_id}/meta"}
-    of: []
+    of: [receipt_open]
     carries:
       refused: {type: bool}
   # GET /v1/files/{attestation_id}/custody: who holds this one file's bytes, asked with `meta` when a
@@ -541,7 +555,7 @@ reads:
   # files.not_found); no answer, a 5xx or a status with no reason id is the read failing.
   holders:
     via: {verb: GET, path: "/v1/files/{attestation_id}/custody"}
-    of: []
+    of: [receipt_open]
     carries:
       refused: {type: bool}
 writes:
@@ -673,33 +687,33 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, present: on_screen, effect: [{ask: households}, {ask: drive}, {ask: edition}]}
+  - {id: refresh, present: on_screen, effect: [{ask: households}, {ask: drive}, {drop: [meta, holders]}, {ask: edition}]}
   # The retry a failed listing is drawn with, inside its error state.
-  - {id: list_retry, present: "on_screen and has_room and drive = failed", effect: [{ask: drive}]}
+  - {id: list_retry, present: "on_screen and has_room and drive = failed", effect: [{ask: drive}, {drop: [meta, holders]}]}
   - id: add
     present: "circle = self"
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
+        on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: drive}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_household
     present: can_add_household
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
+        on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: drive}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_room
     present: can_add_room
     effect:
       - set: {add_result: none}
       - issue: add
-        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
+        on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: drive}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
   - {id: picker_open, present: "on_screen and not picker", effect: [{set: {picker: true}}]}
   # More than one room: the chooser opens first (FilesScreen `choosingRoomFor`); exactly one room is `add_room`.
@@ -712,9 +726,9 @@ acts:
       - set: {choosing: false}
       - set: {add_result: none}
       - issue: add
-        on_ok: [{ask: drive}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
+        on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: drive}]
+        on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   # The Stop of the write in flight: present only while it is pending, one step (L13).
   - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}]}
   - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed])", effect: [{drop: [add]}, {set: {add_result: none}}]}
@@ -758,10 +772,11 @@ view:
     was: dialog_file_withdraw
     confirm:
       - set: {receipt_open: false}
+      - drop: [meta, holders]
       - issue: withdraw
-        on_ok: [{set: {withdraw_result: answered}}, {ask: drive}]
+        on_ok: [{set: {withdraw_result: answered}}, {ask: drive}, {drop: [meta, holders]}]
         on_refused: [{set: {withdraw_result: refused}}]
-        on_fail: [{set: {withdraw_result: failed}}, {ask: drive}]
+        on_fail: [{set: {withdraw_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
 ```
 
 **Old tags.** Three tags on this screen are already the derived ones
@@ -1062,6 +1077,11 @@ commit that closes it.
   open_while: 'else -> Decision\.AwaitingNodeRendition\(sniffed\)'
   blocked_on: 'CIRISServer#614'
   decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
+- id: receipt-open-over-list-reread
+  card: 'the receipt is drawn only while the list has rows, and its two reads are let go when the list is read again (section 2.1: receipt_open lives while has_rows; meta and holders are taken over it)'
+  code: 'the screen holds the open receipt itself and nothing closes it when the list is read again, so it stays open with its answers over a reload'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+  open_while: 'LaunchedEffect\(receiptId\) \{'
 - id: receipt-subject-not-served
   card: 'the receipt says who a file is about, from the row''s subject_key_ids (CSD-006; section 3.3)'
   code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws "This was not provided." and guesses nobody. 0.6: pending (CIRISServer)'

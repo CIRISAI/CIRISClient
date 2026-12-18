@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 2659293 distinct states with this model; TLC
+   The Python explorer reaches 978653 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,9 +18,9 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_drive(s) == [s EXCEPT !.r_drive = "pending", !.c_drive_refused = "-", !.c_drive_rows = "-", !.c_drive_withheld = "-", !.c_drive_limited = "-"]
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_two = "-"]
 Ask_file(s) == [s EXCEPT !.r_file = "pending", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-", !.c_file_extra = "-"]
-Ask_holders(s) == [s EXCEPT !.r_holders = "pending", !.c_holders_refused = "-"]
+Ask_holders(s) == [s EXCEPT !.r_holders = "pending", !.c_holders_refused = "-", !.q_holders_receipt_open = s.l_receipt_open]
 Ask_households(s) == [s EXCEPT !.r_households = "pending", !.c_households_refused = "-", !.c_households_picked = "-"]
-Ask_meta(s) == [s EXCEPT !.r_meta = "pending", !.c_meta_refused = "-"]
+Ask_meta(s) == [s EXCEPT !.r_meta = "pending", !.c_meta_refused = "-", !.q_meta_receipt_open = s.l_receipt_open]
 Set_add_result_failed(s) == [s EXCEPT !.l_add_result = "failed"]
 Set_add_result_none(s) == [s EXCEPT !.l_add_result = "none"]
 Set_add_result_refused(s) == [s EXCEPT !.l_add_result = "refused"]
@@ -33,15 +33,15 @@ Start_add(s) == [s EXCEPT !.w_add = "pending"]
 Drop_add(s) == [s EXCEPT !.w_add = "idle"]
 Drop_choosing(s) == [s EXCEPT !.l_choosing = "false"]
 Drop_file(s) == [s EXCEPT !.r_file = "idle", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-", !.c_file_extra = "-"]
-Drop_holders(s) == [s EXCEPT !.r_holders = "idle", !.c_holders_refused = "-"]
-Drop_meta(s) == [s EXCEPT !.r_meta = "idle", !.c_meta_refused = "-"]
+Drop_holders(s) == [s EXCEPT !.r_holders = "idle", !.c_holders_refused = "-", !.q_holders_receipt_open = "-"]
+Drop_meta(s) == [s EXCEPT !.r_meta = "idle", !.c_meta_refused = "-", !.q_meta_receipt_open = "-"]
 Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
 Match_edition(s) == TRUE
 Match_households(s) == TRUE
 Match_drive(s) == TRUE
 Match_file(s) == TRUE
-Match_meta(s) == TRUE
-Match_holders(s) == TRUE
+Match_meta(s) == (s.q_meta_receipt_open = s.l_receipt_open)
+Match_holders(s) == (s.q_holders_receipt_open = s.l_receipt_open)
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -75,6 +75,8 @@ Init == st \in {
          c_meta_refused |-> "-",
          r_holders |-> "idle",
          c_holders_refused |-> "-",
+         q_meta_receipt_open |-> "-",
+         q_holders_receipt_open |-> "-",
          w_add |-> "idle",
          sheet |-> "none"] :
         circle0 \in {"self", "family", "community", "affiliations", "federation"}}
@@ -123,19 +125,19 @@ Answer_holders ==
 
 Outcome_add ==
     /\ st.w_add = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_drive(Set_add_result_failed([st EXCEPT !.w_add = "failed"]))} \cup {Ask_drive([st EXCEPT !.w_add = "done"])} \cup {Set_add_result_refused([st EXCEPT !.w_add = "done"])})}
+    /\ st' \in {Norm(t) : t \in ({Drop_holders(Drop_meta(Ask_drive(Set_add_result_failed([st EXCEPT !.w_add = "failed"]))))} \cup {Drop_holders(Drop_meta(Ask_drive([st EXCEPT !.w_add = "done"])))} \cup {Set_add_result_refused([st EXCEPT !.w_add = "done"])})}
 
 Press_refresh ==
     /\ st.sheet = "none"
     /\ (st.x_circle # "federation")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_edition(Ask_drive(Ask_households(st)))}}
+    /\ st' \in {Norm(t) : t \in {Ask_edition(Drop_holders(Drop_meta(Ask_drive(Ask_households(st)))))}}
 
 Press_list_retry ==
     /\ st.sheet = "none"
     /\ (((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ (st.r_drive = "failed"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_drive(st)}}
+    /\ st' \in {Norm(t) : t \in {Drop_holders(Drop_meta(Ask_drive(st)))}}
 
 Press_add ==
     /\ st.sheet = "none"
