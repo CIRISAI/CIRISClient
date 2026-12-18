@@ -15,6 +15,8 @@ client reads there (CSD-134 §2.3, §2.4, "Ringing"):
     ring_timed_out        nobody answers: the ring ends `timeout` and the caller's call ends `no_answer`
     join_in_progress      a call opened with no ring: the other node's `GET /v1/communities` and its
                           event stream say it is live; pressing call joins THAT call; then `call_over`
+    live_only_a_minute    0.7.1's limit, held so its end is noticed: 70 s into a call the other node's
+                          list no longer says it is live, and pressing call still joins it
     link_drops            one node's process is stopped and continued: the other says `leg_down
                           {cause: link_closed}` and, on the way back, `leg_up` for the same node
 
@@ -58,6 +60,8 @@ RING_TIMEOUT_WAIT = 75.0
 #: How long a stopped node stays stopped. The other node said `link_closed` 15 s after the stop (0.7.1,
 #: edge 47.4.4, 2026-12-17) and `attendee_left {left: lost}` 5 s after that.
 STOP_SECONDS = 30.0
+#: How long a node that is not in a call lists it as live (CIRISServer 0.7.1 `LIVE_WINDOW_MS`).
+LIVE_WINDOW_S = 60.0
 
 NOT_RUN: Dict[str, str] = {
     "link_replaced": "nothing on two idle nodes makes edge replace a link; the app's handling is held by "
@@ -66,6 +70,10 @@ NOT_RUN: Dict[str, str] = {
     "second_device": "needs a second node of the same person, and a node that lists `chat:call:devices` "
                      "(CIRISServer#1019); 0.7.1 lists `chat:call` and `chat:call:ring` only",
 }
+
+
+class NotRun(Exception):
+    """A scenario found it does not apply to this node. The message says why. Not a pass."""
 
 
 class Failed(AssertionError):
@@ -171,8 +179,10 @@ class Scenarios:
     `a` always opens and always leaves last: a call its opener left empty is over for that node, so the
     next scenario's call is a new one (a call left while others were in it is rejoined for ten minutes)."""
 
-    def __init__(self, a: Side, b: Side, room: str) -> None:
+    def __init__(self, a: Side, b: Side, room: str, devices: bool = False) -> None:
         self.a, self.b, self.room = a, b, room
+        #: The node lists the feature `chat:call:devices` (each device of a person joins by itself).
+        self.devices = devices
         self.sa = cw.RingStream(a.url, a.token)
         self.sb = cw.RingStream(b.url, b.token)
         self._open: List[cw.CallSocket] = []
@@ -256,23 +266,49 @@ class Scenarios:
             raise Failed(f"the list says {_short(listed)}: expected joined_here false and opened_by the opener's room key")
         if any(e["event"] == "call_ringing" for e in self.sb.seen()[mark:]):
             raise Failed("a call opened with alert=open rang the other node")
-        live = self.sb.wait("call_live", lambda d: isinstance(d, dict) and d.get("room") == self.room, 30.0, mark)
-        if live is None:
-            raise Failed(f"no call_live on the other node's stream in 30s; it said {[e['event'] for e in self.sb.seen()[mark:]]}")
+        # The stream says a room's state when it CHANGES between the node's reads (every 5 s), so a call opened
+        # within seconds of another that ended may bring no new `call_live`: what is asked is that the stream's
+        # last word on the room is "live".
+        live = _until("the other node's stream to say the room has a live call", lambda: self._stream_says_live(self.sb), 30.0)
         theirs, sock_b = self._join(self.b)
         if theirs.get("call_id") != answer.get("call_id"):
             raise Failed("pressing call in a room with a live call opened a second call")
         _need(sock_a, "attendee_joined for the joiner", lambda e: e.get("type") == "attendee_joined" and e.get("member") == self.b.room_key, 30.0)
         if (self.b.room_call(self.room) or {}).get("joined_here") is not True:
             raise Failed("after joining, the joiner's list does not say joined_here")
-        over_mark = self.sb.mark()
         self.b.leave(self.room)
         self.a.leave(self.room)
-        over = self.sb.wait("call_over", lambda d: isinstance(d, dict) and d.get("room") == self.room, 45.0, over_mark)
-        if over is None:
-            raise Failed("no call_over on the stream 45s after both left")
+        _until("the stream to say call_over after both left", lambda: self._stream_says_live(self.sb) is None, 45.0)
         return (f"listed live after {listed_s:.0f}s (people: {listed.get('people')!r}); call_live on the stream "
-                f"(people: {(live['data'] or {}).get('people')!r}); the join took the same call id; call_over after both left")
+                f"(people: {live.get('people')!r}); the join took the same call id; call_over after both left")
+
+    def _stream_says_live(self, stream: cw.RingStream) -> Optional[Dict[str, Any]]:
+        """The data of the stream's last `call_live` for the room, or None when its last word is `call_over` or
+        it has said neither."""
+        last = next((e for e in reversed(stream.seen()) if e["event"] in ("call_live", "call_over")
+                     and isinstance(e["data"], dict) and e["data"].get("room") == self.room), None)
+        return last["data"] if last and last["event"] == "call_live" else None
+
+    def live_only_a_minute(self) -> str:
+        """What a 0.7.1 node does, which CSD-134 §2.3 writes as pending (CIRISServer#1019): a node that is not in
+        a call lists it as live for the 60 s after it opened. This FAILS on a node that keeps a call listed for
+        as long as it lasts; that day the card's table and the client's "for that minute" are corrected, and this
+        scenario is deleted."""
+        if self.devices:
+            raise NotRun("the node lists `chat:call:devices`: it is not a 0.7.1 node, and what it lists is its own")
+        answer, _ = self._join(self.a, alert="open")
+        _until("the other node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
+        time.sleep(LIVE_WINDOW_S + 10.0)
+        listed = self.b.room_call(self.room)
+        if listed is not None and listed.get("live"):
+            raise Failed(f"{LIVE_WINDOW_S + 10:.0f}s into the call the other node still lists it as live ({_short(listed)}): "
+                         "this node keeps a call listed, so CSD-134 2.3's `pending (CIRISServer#1019)` row is out of date")
+        over = self._stream_says_live(self.sb) is None
+        theirs, _ = self._join(self.b)
+        if theirs.get("call_id") != answer.get("call_id"):
+            raise Failed("the call was no longer listed, and pressing call opened a second call instead of joining it")
+        return (f"{LIVE_WINDOW_S + 10:.0f}s in, the list says call: {listed!r} and the stream said call_over: {over}, "
+                "while the call goes on; pressing call still joined the same call id")
 
     # ── a link that drops ────────────────────────────────────────────────────
 
@@ -280,6 +316,10 @@ class Scenarios:
         if not self.b.pid or not hasattr(signal, "SIGSTOP"):
             raise Failed("this scenario stops the second node's process; no pid, or no SIGSTOP on this platform")
         _, sock_a = self._join(self.a, alert="open")
+        # The second node joins once it lists the call, as a person pressing Join on the bar does. Pressing call
+        # before that opens a second call in the room, which then gives way (`call_replaced` and `call_ended` on
+        # its socket, observed on 0.7.1): another scenario than a link that drops.
+        _until("the second node's list to say the call is live", lambda: (self.b.room_call(self.room) or {}).get("live"), 30.0)
         self._join(self.b)
         _need(sock_a, "leg_up before the drop", lambda e: e.get("type") == "leg_up" and e.get("node") == self.b.node, 30.0)
         before = len(sock_a.seen())
@@ -309,7 +349,8 @@ class Scenarios:
                 f"leg_up path={up.get('path')} {up['_at'] - down['_at']:.0f}s later; attendee_joined after it: {rejoined}")
 
 
-ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "ring_timed_out"]
+ORDER = ["ring_answered", "ring_declined", "ring_caller_gives_up", "join_in_progress", "link_drops", "ring_timed_out",
+         "live_only_a_minute"]
 
 
 @dataclass
@@ -329,6 +370,8 @@ def run(sc: Scenarios, names: List[str], log: Callable[[str], None] = print) -> 
             started = time.monotonic()
             try:
                 out.append(Result(name, "ran", getattr(sc, name)(), time.monotonic() - started))
+            except NotRun as e:
+                out.append(Result(name, "not run", str(e)))
             except (Failed, cw.WireError) as e:
                 out.append(Result(name, "FAILED", str(e), time.monotonic() - started))
             try:
@@ -399,7 +442,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         status, conf = a.http("GET", "/v1/federation/conformance")
         features = sorted(f for f in (conf.get("features") or []) if "call" in str(f)) if isinstance(conf, dict) else []
         print(f"two nodes up (server {version or '?'}; call features {features}); room {room[-8:]}")
-        sc = Scenarios(a, b, room)
+        sc = Scenarios(a, b, room, devices="chat:call:devices" in features)
         try:
             results = run(sc, names)
         finally:

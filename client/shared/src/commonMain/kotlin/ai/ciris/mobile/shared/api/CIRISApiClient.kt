@@ -1465,6 +1465,8 @@ class CIRISApiClient internal constructor(
 
     /** The ring stream is reopened after this long with nothing on it. */
     private val RING_STREAM_QUIET_MS = 120_000L
+    /** How many pages of the room list are read for live calls: a bound, so a list that never ends is not read forever. */
+    private val LIVE_CALL_PAGES = 20
 
     /** A streamed upload fails only when nothing moves for this long. */
     private val UPLOAD_STALL_MS = 120_000L
@@ -2452,6 +2454,29 @@ class CIRISApiClient internal constructor(
                 }
             } finally {
                 client.close()
+            }
+        }
+
+        // Each room's `call` on the room list (CIRISServer 0.7.1). A node that lists none answers
+        // an empty list here, which is the truth as far as it says.
+        override suspend fun liveCalls(): List<ai.ciris.mobile.shared.calls.LiveCall>? {
+            val rooms = mutableListOf<ai.ciris.mobile.shared.models.federation.CommunityRoom>()
+            var after: String? = null
+            for (page in 0 until LIVE_CALL_PAGES) {
+                val list = listCommunities(nodeUrl, after)
+                rooms += list.communities
+                after = list.resume ?: break
+            }
+            return rooms.mapNotNull { room ->
+                val call = room.call?.takeIf { it.live } ?: return@mapNotNull null
+                ai.ciris.mobile.shared.calls.LiveCall(
+                    room = room.communityId,
+                    video = call.video,
+                    people = call.people,
+                    openedBy = call.openedBy,
+                    mine = call.openedBy != null && call.openedBy == room.myKeyId,
+                    joinedHere = call.joinedHere == true,
+                )
             }
         }
 

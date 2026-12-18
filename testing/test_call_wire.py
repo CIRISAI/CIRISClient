@@ -173,6 +173,18 @@ def test_a_scenario_that_cannot_run_is_listed_as_not_run_and_never_as_ran():
         assert callable(getattr(cs.Scenarios, name)), name
 
 
+def test_a_scenario_that_does_not_apply_to_the_node_is_not_run():
+    class Fake:
+        def live_only_a_minute(self):
+            raise cs.NotRun("the node lists `chat:call:devices`")
+
+        def settle(self):
+            pass
+
+    results = cs.run(Fake(), ["live_only_a_minute"], log=lambda _l: None)
+    assert [(r.name, r.status) for r in results] == [("live_only_a_minute", "not run")]
+
+
 def test_a_failed_scenario_is_failed_and_the_run_goes_on():
     class Fake:
         settled = 0

@@ -3037,11 +3037,43 @@ fun CIRISApp(
                 }
             }
 
+            // A call already running in the room on screen (CSD-134 §2.3, CIRISClient#509): one
+            // line and Join, for someone who was not rung, came late, or is on a second device.
+            val liveCalls by ringWatcher.live.collectAsState()
+            val liveBar: @Composable () -> Unit = {
+                val route = currentScreen as? Screen.UserChat
+                val ringingRooms by ringWatcher.ringing.collectAsState()
+                val noticeRooms by ringWatcher.notices.collectAsState()
+                val bar = if (!nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) null
+                else ai.ciris.mobile.shared.calls.LiveCalls.barFor(
+                    openRoom = route?.communityId,
+                    live = liveCalls,
+                    inCallRoom = activeCall?.room?.takeIf { activeCallState != null && ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState) },
+                    ringing = (ringingRooms + noticeRooms).map { it.room }.toSet(),
+                    devices = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_DEVICES),
+                )
+                if (bar != null && route != null) {
+                    ai.ciris.mobile.shared.ui.screens.CallLiveBar(
+                        bar = bar,
+                        // The same door as the room's Call button: a call in another room asks first.
+                        onJoin = {
+                            openCall(
+                                Screen.Call(
+                                    room = route,
+                                    answer = if (bar.video) ai.ciris.mobile.shared.platform.CallKind.VIDEO
+                                    else ai.ciris.mobile.shared.platform.CallKind.VOICE,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
                 // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
                 val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
                 androidx.compose.foundation.layout.Column(modifier = contentModifier) {
-                if (barOnTop) callBar()
+                if (barOnTop) { callBar(); liveBar() }
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
             // What is COMPOSED, reported from inside the content (CIRISClient#149).
             ReportComposedScreen(composedScreen(currentScreen, brainPresent))
@@ -6102,7 +6134,7 @@ fun CIRISApp(
                 )
             }
                 } // close Box(the screen)
-                if (!barOnTop) callBar()
+                if (!barOnTop) { liveBar(); callBar() }
                 } // close Column(modifier = contentModifier)
             } // close mainScreenContent lambda
 
