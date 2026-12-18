@@ -170,7 +170,13 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   assistant". Strings shipped before that date still use the old words, and so
   do anchors taken from them; they are what is being repaired, not a precedent.
   In 0.6.14, judges in five languages (bn, mr, pt, sw, zh) rejected correct
-  repairs because they wanted the old word for "node" or "agent" back.
+  repairs because they wanted the old word for "node" or "agent" back, and
+  passed 10,476 values in 28 languages, about half of that pass, that still
+  said it under English that no longer did. Such a value now carries a terminology
+  finding from `localization/old_words.py` whatever the review said: render
+  what the English says now. If the word renders something else in that
+  English (Vietnamese "nút" is also "button"), return the value unchanged and
+  give the reason in "refusals"; the judge then decides.
 - **Check the glossary before calling a term wrong.** A reviewer rejected
   Turkish "token" for "Token" and asked for "jeton", claiming the shipped
   strings use it; the tr glossary says "Token → Token" and every shipped
@@ -216,6 +222,11 @@ A value that is right in English in this language (a name, a code, a word the
 language spells the same way) is not written by hand past that check. It goes
 on `localization/english_identical_allow.tsv` with its reason, which the lane
 and `packaging/check_english_fragments.py` both read.
+
+`old_words.stale(lang, value, english)` (in `localization/`) names the words
+for "node" or "agent" a value still uses where its English names neither. It
+is not part of that check, because a word can render something else, but a
+hand-written value it flags needs a reason as good as a repair model's.
 
 Then the gates:
 

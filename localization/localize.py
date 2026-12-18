@@ -61,10 +61,17 @@ parsed, "refused" when a model declined or handed back the English, and
 "rejected" only when the judge read a candidate and turned it down. Before
 CIRISClient#527, one cut-off reply for 655 Japanese keys was reported as 594
 rejections, and one 700-key review per language passed half of what still said
-"node" or "agent". A value identical to its English is repaired whatever the
-judge said, unless localization/english_identical_allow.tsv lists it with the
-reason (localization/untranslated.py; check_english_fragments.py reads the same
-list). `--self-test` plants each of these and shows the run fails on it.
+"node" or "agent". Two findings no longer depend on the judge:
+- A value identical to its English is repaired whatever the judge said, unless
+  localization/english_identical_allow.tsv lists it with the reason
+  (localization/untranslated.py; check_english_fragments.py reads the same list).
+- A value that still says this language's word for "node" or "agent" where its
+  English names neither (localization/old_words.py) carries a terminology
+  finding, so it goes to repair. A repair model that hands it back unchanged,
+  with a reason, leaves the decision to the judge. The report lists every key
+  the rule flagged and every dispute with its verdict, because the rule's
+  precision is measured from them. It is not a CI gate.
+`--self-test` plants each of these and shows the run fails on it.
 
 ── Evaluate: MQM, not a vibe ──────────────────────────────────────────────────
 
@@ -154,6 +161,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_localization_sync as guard  # noqa: E402  the gate's own semantics
 import glossary as gloss  # noqa: E402
 import untranslated as same  # noqa: E402  a value still identical to its English, and the one allowlist
+import old_words  # noqa: E402  a value that still says node or agent where its English no longer does
 
 CANONICAL = REPO_ROOT / guard.CANONICAL_BUNDLE
 
@@ -1073,8 +1081,16 @@ def is_unreviewed(errors: Sequence[dict]) -> bool:
     return any(isinstance(e, dict) and e.get("unreviewed") for e in errors)
 
 
+def person_facing_rows(lang: str) -> Dict[str, str]:
+    """The glossary's 2026-12-14 rows for `lang`: English -> rendering."""
+    wanted = ("AI assistant", "this device", "device", "your devices")
+    terms = {e.lower(): t for e, t in gloss.terms(lang).items()}
+    return {e: terms[e.lower()] for e in wanted if e.lower() in terms}
+
+
 def evaluate_lane(lang: str, values: Dict[str, str], en_flat: dict, spend: Spend,
-                  *, log=say, exclude: Sequence[str] = ()) -> Dict[str, List[dict]]:
+                  *, log=say, exclude: Sequence[str] = (), no_old_word: Sequence[str] = ()
+                  ) -> Dict[str, List[dict]]:
     """key -> MQM error list. A key with an empty list passed review.
 
     A chunk at a time, so the judge reads every string it is given: at 700 keys
@@ -1082,10 +1098,17 @@ def evaluate_lane(lang: str, values: Dict[str, str], en_flat: dict, spend: Spend
     A key no review reached carries the unreviewed finding (is_unreviewed). The
     run withholds it and fails, and does not send it to repair, which would be
     correcting a verdict nobody gave.
-    A value still identical to its English carries the untranslated finding,
-    accuracy/critical, whatever the judge said (localization/untranslated.py).
-    The judge has graded "Choose a device" under Chinese a minor locale nit,
-    and minor findings never reach repair.
+    Two findings do not depend on the judge, so a key gets them whatever the
+    judge said:
+    - A value still identical to its English carries the untranslated finding,
+      accuracy/critical (localization/untranslated.py). The judge has graded
+      "Choose a device" under Chinese a minor locale nit, and minor findings
+      never reach repair.
+    - A value that still says this language's word for node or agent, where
+      its English no longer names either, carries the old-word finding,
+      terminology/major (localization/old_words.py). It is left out for the
+      keys in `no_old_word`: a repair model handed those back unchanged and
+      said why, so the judge decides.
     """
     keys = sorted(values)
     if not keys:
@@ -1123,9 +1146,20 @@ def evaluate_lane(lang: str, values: Dict[str, str], en_flat: dict, spend: Spend
     out: Dict[str, List[dict]] = {}
     for got in _each(chunk, chunked(keys)):
         out.update(got)
+    rows = person_facing_rows(lang)
+    old = []
     for k in keys:
-        if not is_unreviewed(out[k]) and same.untranslated(lang, k, values[k], en_flat.get(k), allow=allow):
+        if is_unreviewed(out[k]):
+            continue
+        if same.untranslated(lang, k, values[k], en_flat.get(k), allow=allow):
             out[k].append(same.finding(values[k]))
+        hits = [] if k in no_old_word else old_words.stale(lang, values[k], en_flat.get(k))
+        if hits:
+            out[k].append(old_words.finding(lang, hits, rows))
+            old.append(k)
+    if old:
+        log(f"[evaluate] {lang}: {len(old)} key(s) still say node or agent where the English no "
+            f"longer does (old-word rule): {_names(old)}")
     unrev = [k for k in keys if is_unreviewed(out[k])]
     if unrev:
         log(f"[evaluate] {lang}: {len(unrev)} key(s) UNREVIEWED, no review of them parsed: "
@@ -1164,7 +1198,7 @@ _FATE_RANK = {NO_REPLY: 0, UNREVIEWED: 1, REFUSED: 2, REJECTED: 3}
 
 def repair_until_clean(lang: str, values: Dict[str, str], findings: Dict[str, List[dict]],
                        en_flat: dict, spend: Spend, *, log=say, exclude: Sequence[str] = ()
-                       ) -> Tuple[Dict[str, str], Dict[str, List[dict]], Dict[str, str]]:
+                       ) -> Tuple[Dict[str, str], Dict[str, List[dict]], Dict[str, str], Dict[str, dict]]:
     """Repair, RE-REVIEW, and escalate on the review's verdict — not just on a
     malformed reply.
 
@@ -1186,8 +1220,14 @@ def repair_until_clean(lang: str, values: Dict[str, str], findings: Dict[str, Li
     declined, or returned the English), unreviewed (a candidate no review of
     parsed), or "no usable reply" (cut off, unparseable, left out, or its
     placeholders broken). Only the first is a verdict on a string.
+
+    The fourth member is the old-word disputes: a key flagged by
+    localization/old_words.py that a repair model handed back unchanged, with
+    its reason. The judge alone re-reviews it, and the dispute is kept, with
+    the judge's verdict, because the rule's precision is measured from them.
     """
     accepted: Dict[str, str] = {}
+    disputes: Dict[str, dict] = {}
     current = dict(values)
     live = {k: list(e) for k, e in findings.items()}
     every = sorted(set(values) | set(exclude))
@@ -1218,8 +1258,10 @@ def repair_until_clean(lang: str, values: Dict[str, str], findings: Dict[str, Li
 
         fixes: Dict[str, str] = {}
         said: set = set()  # keys this rung has a line for
+        why_kept: Dict[str, str] = {}  # refusals that came with a string
         for good_part, failed, refused, bad in _each(chunk, chunked(todo)):
             fixes.update(good_part)
+            why_kept.update({k: r for k, r in refused.items() if k in good_part})
             for k, why in failed.items():
                 note(k, NO_REPLY, f"{model}: {why}")
             for k, why in bad.items():
@@ -1240,14 +1282,23 @@ def repair_until_clean(lang: str, values: Dict[str, str], findings: Dict[str, Li
         if not fixes:
             log(f"[repair] {lang}: {model} returned nothing usable for {len(todo)} key(s)")
             continue
+        # A string handed back unchanged, with a reason, against an old-word
+        # finding is a dispute of the rule, not a repair: the judge alone decides.
+        disputed = {k: why_kept[k] for k in fixes
+                    if k in why_kept and fixes[k] == current.get(k)
+                    and any(e.get("stale_word") for e in live.get(k, []))}
         # A repair is a NEW string, and an unreviewed new string is the one thing
         # this pipeline refuses to write. Re-review before believing it.
-        verdict = evaluate_lane(lang, fixes, en_flat, spend, log=log, exclude=every)
+        verdict = evaluate_lane(lang, fixes, en_flat, spend, log=log, exclude=every,
+                                no_old_word=list(disputed))
         good = {k: v for k, v in fixes.items() if not needs_repair(verdict.get(k, []))}
         accepted.update(good)
         current.update(good)
         for k in good:
             live[k] = verdict.get(k, [])
+        for k, why in disputed.items():
+            disputes[k] = {"model": model, "reason": why,
+                           "judge": "passed" if k in good else "rejected"}
         still = []
         for k in sorted(fixes):
             if k in good:
@@ -1274,7 +1325,7 @@ def repair_until_clean(lang: str, values: Dict[str, str], findings: Dict[str, Li
                 f"{REJECTED}: no rung was reached"
         else:
             fate[k] = f"{kind[k]}: " + " | ".join(trail[k])
-    return accepted, remaining, fate
+    return accepted, remaining, fate, disputes
 
 
 def fate_kind(fate: str) -> str:
@@ -1437,8 +1488,9 @@ def run(lane: str, patterns: Sequence[str], langs: Sequence[str], *, max_keys: i
         # each rung, so a rung that returns well-formed but rejected text is
         # escalated rather than accepted. What survives every rung is named with
         # what happened to it: a verdict, a refusal, or no usable reply at all.
-        fixes, unrepaired, fate = repair_until_clean(lang, values, findings, en_flat, spend,
-                                                     exclude=keys)
+        old_flagged = sorted(k for k, e in findings.items() if any(x.get("stale_word") for x in e))
+        fixes, unrepaired, fate, disputes = repair_until_clean(lang, values, findings, en_flat, spend,
+                                                               exclude=keys)
         values.update(fixes)
         for k in fixes:
             findings[k] = []
@@ -1473,6 +1525,11 @@ def run(lane: str, patterns: Sequence[str], langs: Sequence[str], *, max_keys: i
             "not_written_by_kind": dict(Counter(fate_kind(f) for f in not_written.get(lang, {}).values())),
             "rejected_unrepaired": {k: f for k, f in not_written.get(lang, {}).items()
                                     if fate_kind(f) == REJECTED},
+            # The old-word rule (localization/old_words.py): every key it flagged
+            # on entry, and every flag a repair model disputed, with the judge's
+            # verdict. Its precision is measured from these.
+            "old_word_flagged": old_flagged,
+            "old_word_disputed": disputes,
         }
 
         # BANK THE ACCEPTED WORK, WITHHOLD THE REST.
@@ -1605,8 +1662,10 @@ def self_test() -> int:
     en_flat = {f"selftest.k{i}": f"Open the device settings {i}" for i in range(1, 6)}
     en_flat["selftest.same"] = "Choose a device"
     en_flat["selftest.brand"] = "OAuth"
+    en_flat["selftest.node"] = "Restart the node"
     shipped = {k: f"ノードの設定を開く {k[-1]}" for k in en_flat if k[-1].isdigit()}
-    shipped.update({"selftest.same": "Choose a device", "selftest.brand": "OAuth"})
+    shipped.update({"selftest.same": "Choose a device", "selftest.brand": "OAuth",
+                    "selftest.node": "ノードを再起動"})
     fixed = {k: f"デバイスの設定を開く {k[-1]}" for k in en_flat if k[-1].isdigit()}
     fixed["selftest.same"] = "デバイスを選択"
     allow = {("*", "selftest.brand"): "a protocol name"}
@@ -1778,6 +1837,85 @@ def self_test() -> int:
         ("every rung of the ladder was asked", len({c[1] for c in calls if c[0] == "translate"}) == len(LADDER)),
     ]
 
+    # 10. The old word under English that no longer has it: repaired though the judge saw nothing.
+    def s10(kind, model, asked):
+        if kind == "review":
+            return ok(judge(asked, stale=False))
+        return ok({"translations": {x: fixed[x] for x in asked}, "refusals": {}})
+    rc, calls, writes, rep, log = run_case(s10, [k[0], "selftest.node"])
+    checks += [
+        ("a value still saying node where the English says device is repaired whatever the judge said",
+         rc == 0 and writes.get(k[0]) == fixed[k[0]] and rep.get("old_word_flagged") == [k[0]]),
+        ("a value saying node where the English says node is not flagged",
+         not any(c[0] == "repair" and "selftest.node" in c[2] for c in calls)),
+    ]
+
+    # 11. A repair model disputes the flag, handing the value back with a reason: the judge decides.
+    def s11(kind, model, asked):
+        if kind == "review":
+            return ok(judge(asked, stale=False))
+        return ok({"translations": {x: asked[x] for x in asked},
+                   "refusals": {x: "here the word names the server, not this device" for x in asked}})
+    rc, calls, writes, rep, log = run_case(s11, [k[0]])
+    disputed = rep.get("old_word_disputed", {}).get(k[0], {})
+    checks += [
+        ("a disputed old-word flag goes to the judge, and its verdict stands",
+         rc == 0 and disputed.get("judge") == "passed" and writes.get(k[0]) == shipped[k[0]]),
+        ("the dispute is recorded with the model's reason",
+         disputed.get("reason") == "here the word names the server, not this device"),
+    ]
+
+    # 12. A repair that keeps the old word is flagged again at every rung, judge or no judge.
+    def s12(kind, model, asked):
+        if kind == "review":
+            return ok(judge(asked, stale=False))
+        return ok({"translations": {x: asked[x] + "。" for x in asked}, "refusals": {}})
+    rc, calls, writes, rep, log = run_case(s12, [k[0]])
+    fate = rep.get("not_written", {}).get(k[0], "")
+    checks += [
+        ("a repair that keeps the old word fails the run, rejected by the rule",
+         rc == 1 and fate_kind(fate) == REJECTED and "old word" in fate and k[0] not in writes),
+    ]
+
+    # 14. A repair that hands the value back unchanged and says nothing: a failed repair, not a dispute.
+    def s14(kind, model, asked):
+        if kind == "review":
+            return ok(judge(asked, stale=False))
+        return ok({"translations": {x: asked[x] for x in asked}, "refusals": {}})
+    rc, calls, writes, rep, log = run_case(s14, [k[0]])
+    checks += [
+        ("a value handed back unchanged with no reason is still flagged, and fails the run",
+         rc == 1 and fate_kind(rep.get("not_written", {}).get(k[0], "")) == REJECTED
+         and not rep.get("old_word_disputed")),
+    ]
+
+    # 13. The old-word rule itself, on strings from the shipped bundles: each word and each exemption.
+    flag = [  # (lang, value, English): flagged
+        ("ja", "このノードの設定", "This device's settings"),
+        ("ja", "エージェントが応答しませんでした", "The AI assistant did not answer"),
+        ("de", "Dieser Serverknoten antwortet nicht", "This device is not answering"),
+        ("tr", "ajanın kimliği", "the AI assistant's identity"),
+        ("vi", "nút này chưa trả lời", "this device has not answered"),
+        ("fa", "این گره پاسخ نداد", "this device did not answer"),
+        ("zh", "本节点尚未提供此功能。", "This isn't available on this device yet."),
+    ]
+    keep = [  # (lang, value, English): not flagged, and why
+        ("ja", "ノードを再起動", "Restart the node"),                     # the English names a node
+        ("ja", "カノニカルノード", "Canonical"),                           # elliptical for the canonical node
+        ("de", "Niemand (CIRISAgent#1211).", "Nobody (CIRISAgent#1211)."),  # a name copied from the English
+        ("pt", "Nós enviamos o convite", "We sent the invitation"),       # nós is also "we"
+        ("tr", "Ajanda boş", "The agenda is empty"),                      # ajanda: agenda
+        ("vi", "Nút này vẫn ở đây", "The button is here anyway"),         # nút: button
+        ("ta", "இணைமுனைகளிடமிருந்து பயன்படுத்தல்", "Applying from peers"),  # இணைமுனை: peer
+        ("fa", "کارگرهای CI و تعامل", "CI workers and interaction"),      # inside other words
+        ("ar", "وكيل CIRIS", "CIRIS Proxy"),                              # proxy, not agent
+        ("ja", "{node_id} を開く", "Open {node_id}"),                     # a placeholder is not a word
+    ]
+    checks += [(f"the old-word rule flags {l} {v!r} under {e!r}", bool(old_words.stale(l, v, e)))
+               for l, v, e in flag]
+    checks += [(f"the old-word rule does not flag {l} {v!r} under {e!r}", not old_words.stale(l, v, e))
+               for l, v, e in keep]
+
     # 9. A budget: past --max-spend, the run stops between languages and says so.
     rc, calls, writes, rep, log = run_case(s5, ["selftest.same"], langs=("fr", "ja"), max_spend=0.0)
     checks += [
@@ -1792,7 +1930,7 @@ def self_test() -> int:
     if bad:
         return 1
     print(f"[OK] self-test: {len(checks)} planted cases (cut-off, unparseable, left-out, "
-          f"untranslated, refused, rejected, over budget), no call made, nothing written")
+          f"untranslated, old word, refused, rejected, over budget), no call made, nothing written")
     return 0
 
 
