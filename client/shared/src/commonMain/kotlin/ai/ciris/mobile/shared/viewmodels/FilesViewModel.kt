@@ -207,6 +207,16 @@ class FilesViewModel(
     /** The open receipt's "Where the bytes are": what the node says of who holds that one file now. */
     val holders: StateFlow<FileHoldersState> = _holders.asStateFlow()
 
+    /**
+     * Which holders read is the open receipt's. Every ask takes the next number and closing the
+     * receipt moves it on, so a read that comes back for an earlier opening is dropped even when it
+     * is for the same file (as [FileCustodyViewModel] does).
+     */
+    private var holdersRequest = 0
+
+    /** The same for the details read. */
+    private var detailsRequest = 0
+
     /** The listed row [attestationId], for the query a per-file read takes (its own cohort and room). */
     private fun listedEntry(attestationId: String): DriveEntry? =
         (_state.value as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == attestationId } }
@@ -217,6 +227,7 @@ class FilesViewModel(
      * that is not an answer is a read that failed, and is never drawn as "nobody holds it".
      */
     private fun openHolders(attestationId: String) {
+        val mine = ++holdersRequest
         _holders.value = FileHoldersState.Loading(attestationId)
         val entry = listedEntry(attestationId)
         val target = CustodyTarget(
@@ -236,8 +247,9 @@ class FilesViewModel(
                 PlatformLogger.w("FilesVM", "readCustody failed: ${e::class.simpleName}")
                 FileHoldersState.Failed(attestationId)
             }
-            // An answer for a receipt that has since closed, or for another file's, is not drawn.
-            if ((_holders.value as? FileHoldersState.Loading)?.attestationId == attestationId) _holders.value = next
+            // An answer for a receipt that has since closed, for another file's, or for an earlier opening
+            // of this same file is not drawn: only the newest ask is this receipt's.
+            if (mine == holdersRequest) _holders.value = next
         }
     }
 
@@ -252,6 +264,12 @@ class FilesViewModel(
      */
     fun openDetails(attestationId: String) {
         openHolders(attestationId)
+        readDetails(attestationId)
+    }
+
+    /** Ask for the row of [attestationId] (`GET /v1/files/{id}/meta`): the opening's ask, and the retry's. */
+    private fun readDetails(attestationId: String) {
+        val mine = ++detailsRequest
         _details.value = FileDetailsState.Loading(attestationId)
         viewModelScope.launch {
             val next = try {
@@ -265,19 +283,22 @@ class FilesViewModel(
                 PlatformLogger.w("FilesVM", "readFileMeta failed: ${e::class.simpleName}")
                 FileDetailsState.Failed(attestationId)
             }
-            // An answer for a receipt that has since closed, or for another file's, is not drawn.
-            if ((_details.value as? FileDetailsState.Loading)?.attestationId == attestationId) _details.value = next
+            // An answer for a receipt that has since closed, for another file's, or for an earlier opening
+            // of this same file is not drawn: only the newest ask is this receipt's.
+            if (mine == detailsRequest) _details.value = next
         }
     }
 
-    /** The retry a failed details read is drawn with. */
+    /** The retry a failed details read is drawn with. It asks the details only: the holders row keeps its own answer. */
     fun retryDetails() {
-        (_details.value as? FileDetailsState.Failed)?.let { openDetails(it.attestationId) }
+        (_details.value as? FileDetailsState.Failed)?.let { readDetails(it.attestationId) }
     }
 
-    /** The receipt closed: its details and its holders are let go. */
+    /** The receipt closed: its details and its holders are let go, and a read still out is no longer this receipt's. */
     fun closeDetails() {
+        detailsRequest++
         _details.value = FileDetailsState.Closed
+        holdersRequest++
         _holders.value = FileHoldersState.Closed
     }
 

@@ -376,7 +376,9 @@ nobody had asked for. The row has one state at a time: loading; "Couldn't find o
 where this file is." with a retry for a read that failed; the same sentence with the
 node's reason for a refusal by id; and, for an answer, the count the node sent and
 nothing it did not (§3.3). It is a second read and not a member of the first, so a
-refusal of one does not blank the other. The full list of devices stays CSD-107's
+refusal of one does not blank the other, and each retry asks its own read only. An
+answer is drawn only for the ask the open receipt made last: one that comes back
+after the receipt closed, or after the same file's receipt was opened again, is dropped. The full list of devices stays CSD-107's
 card, one press away (Where is this file).
 
 **The picker is modelled by a stand-in act.** When a chat's Attach opens this panel to
@@ -622,8 +624,8 @@ instances:
       refused:   "meta = ok and meta.refused"
       populated: "meta = ok and not meta.refused"
   # The receipt's "Where the bytes are" row, from the custody read: the count the node sent
-  # (0.6 `copies_here`; "No device has said it holds this file yet." for an empty `devices`),
-  # never a count made here. A failed read has its retry; a refusal is drawn by its id.
+  # (0.6 `copies_here`; "No device has said it holds this file yet." only for a `devices` list
+  # sent empty), never a count made here. A failed read has its retry; a refusal is drawn by its id.
   - id: holders
     primitive: StateBlock
     of: holders
@@ -899,7 +901,7 @@ provided, and never blank.
 | Who can see it (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
 | What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: "This was not provided." |
 | The rule it follows (`receipt_rule`) | the consent scope the row was placed under | not sent on any row, a message's included | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
-| Where the bytes are (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "Devices that said they hold it: N" (N is `copies_here` as sent); "No device has said it holds this file yet." for an empty `devices`; "This was not provided." for reports with no count. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
+| Where the bytes are (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
 | Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | "This was not provided." for each |
 
 ## 4. Flow (how)
@@ -981,7 +983,9 @@ rule, a row with no author, the two facts no node sends); it fails on the code b
 the change ("expected ByRule(file:v1, CC 3.1.3.4) but was NotSent").
 `FilesViewModelTest` pins the holders read (asked with the row's own cohort and room
 when a receipt opens, loading, shown, refused by id with no retry, failed with a retry,
-an answer for a closed receipt not drawn), and `FileCustodyTest` the line it draws.
+an answer for a closed receipt or for an earlier opening of the same file not drawn, a
+details retry asking the details only), and `FileCustodyTest` the line it draws,
+including that a `devices` member the node did not send is never read as "no reports".
 The draft flow asserts the receipt's rows on a node that has a file; no step can add
 one (the flow language's `attach:` feeds the chat paperclip only), so it stays a draft.
 
