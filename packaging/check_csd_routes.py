@@ -1131,8 +1131,27 @@ class Closure:
         return [(cls.src, a, b, ty, cls) for a, b in ranges]
 
 
+def _handed_arm(src: Src, a: int, b: int) -> tuple[int, int] | None:
+    """The body an arm hands its screen to, when the arm is one call of a composable lambda declared in the
+    same file: `Screen.Adapters -> adaptersScreenContent()` beside
+    `val adaptersScreenContent: @Composable () -> Unit = { ... }`.
+
+    The switch is one JVM method and a method is at most 64 KB, so arms move out of it into lambdas (the
+    Android target stopped compiling at d8d2dc84). An arm read as its one-line call reaches nothing: every
+    route of that screen would go unseen, which reads here as "no longer a duplicate" and "nothing to cite"."""
+    call = re.fullmatch(r"\s*([a-z]\w*)\s*\((?:[^()]|\([^()]*\))*\)\s*", src.skel[a:b])
+    if not call:
+        return None
+    decl = re.search(rf"\bval\s+{call.group(1)}\s*:\s*@Composable\s*\([^)]*\)\s*->\s*Unit\s*=\s*\{{", src.skel)
+    if not decl:
+        return None
+    open_at = decl.end() - 1
+    return open_at + 1, match_close(src.skel, open_at)
+
+
 def screen_arms(root: Path) -> tuple[dict[str, tuple[int, int]], Src]:
-    """Screen name -> (start, end) of its arm in the biggest `when (currentScreen)`."""
+    """Screen name -> (start, end) of its arm in the biggest `when (currentScreen)`, or of the composable
+    lambda the arm hands the screen to (`_handed_arm`)."""
     src = load(root, root / APP)
     best: dict[str, tuple[int, int]] = {}
     for wm in re.finditer(r"\bwhen\s*\(\s*currentScreen\s*\)\s*\{", src.skel):
@@ -1151,6 +1170,7 @@ def screen_arms(root: Path) -> tuple[dict[str, tuple[int, int]], Src]:
         for i, m in enumerate(arms):
             a = body_a + m.end()
             b = body_a + arms[i + 1].start() if i + 1 < len(arms) else close
+            a, b = _handed_arm(src, a, b) or (a, b)
             for name in re.findall(r"Screen\.(\w+)", m.group(2)):
                 found[name] = (a, b)
         if len(found) > len(best):
@@ -1838,6 +1858,23 @@ def _plant_arm(root: Path, screen: str, lines: list[str]) -> None:
     app.write_text(t[:arm.end()] + body + t[arm.end():])
 
 
+def _hand_arm_to_lambda(root: Path, screen: str, lines: list[str]) -> None:
+    """Move `Screen.<screen> -> { body }` into `val zz<screen>Content: @Composable () -> Unit = { body + lines }`
+    declared before the switch, and leave `Screen.<screen> -> zz<screen>Content()` in its place."""
+    app = root / APP
+    t = app.read_text()
+    arm = re.search(rf"\n(\s+)Screen\.{screen} -> \{{\n", t)
+    assert arm, f"no Screen.{screen} arm to hand off"
+    close = match_close(t, arm.end() - 2)
+    body = t[arm.end():close] + "".join(f"{arm.group(1)}    {ln}\n" for ln in lines)
+    name = f"zz{screen}Content"
+    t = t[:arm.start()] + f"\n{arm.group(1)}Screen.{screen} -> {name}()" + t[close + 1:]
+    when = t.rfind("when (currentScreen)", 0, arm.start())
+    assert when >= 0, "no `when (currentScreen)` before the arm"
+    line = t.rfind("\n", 0, when) + 1
+    app.write_text(t[:line] + f"val {name}: @Composable () -> Unit = {{\n{body}}}\n" + t[line:])
+
+
 def _plant_composable(root: Path, rel: str, fn: str, lines: list[str]) -> None:
     f = root / rel
     t = f.read_text()
@@ -1936,6 +1973,17 @@ def self_test() -> int:
         if rc == 0 or "/v1/zz-self-test/planted" not in out:
             return fail(out, "a planted uncited route did not go red")
         print("  planted uncited POST /v1/zz-self-test/planted on Screen.Consent: red")
+
+        # 1b. an arm handed to a composable lambda beside the switch is read through the lambda: the
+        #     same planted call, from the lambda's body, is charged to the same screen
+        h = fresh("lambda_arm")
+        _plant_api(h, PLANT_FN)
+        _hand_arm_to_lambda(h, "Consent", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
+        rc, out = run(h)
+        blk = out.split("\n  Screen.Consent\n", 1)
+        if rc == 0 or len(blk) < 2 or "/v1/zz-self-test/planted" not in blk[1].split("\n\n")[0]:
+            return fail(out, "a route called from the lambda an arm hands its screen to was not charged to that screen")
+        print("  planted the same POST in the lambda Screen.Consent's arm hands off to: red on Screen.Consent")
 
         # 2. the same mutating call from a second screen -> NEW duplicate mutation
         _plant_arm(d, "Scheduler", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
