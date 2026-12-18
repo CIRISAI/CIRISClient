@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **35 cards, 228 gaps** today.
+ahead of, or behind, its code: **35 cards, 229 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -113,7 +113,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-109-contact-requests.yaml` |
-| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 57,020 | 20 | 1 | **16** | none yet |
+| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 80,060 | 20 | 1 | **17** | none yet |
 | [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | — | — | — | — | — | none yet |

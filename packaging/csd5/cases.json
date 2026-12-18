@@ -5335,7 +5335,11 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_community_chats_open_note.<note>",
+    "row_community_chats_note.<note>",
+    "scope_community_chats_note_scope.<note>"
+   ]
   },
   {
    "id": "CSD-110 notes=failed",
