@@ -9,7 +9,9 @@ import ai.ciris.mobile.shared.models.AdminPreviewOutcome
 import ai.ciris.mobile.shared.models.AdminPreviewResponse
 import ai.ciris.mobile.shared.models.AdminRefusal
 import ai.ciris.mobile.shared.models.AdminSelectionDto
+import ai.ciris.mobile.shared.models.CatalogueSource
 import ai.ciris.mobile.shared.models.LadderRung
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -19,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -48,8 +51,12 @@ class AdminLadderNoAnswerTest {
 
     private fun previewOf(hash: String) = AdminPreviewOutcome.Ok(AdminPreviewResponse(selectionHash = hash))
 
-    private fun ready(fake: FakeLadder, op: LadderRung? = null): AdminLadderViewModel {
-        val vm = AdminLadderViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), fake).also { made += it }
+    private fun ready(
+        fake: FakeLadder,
+        op: LadderRung? = null,
+        edition: () -> NodeEdition = { NodeEdition.EDITION_1 },
+    ): AdminLadderViewModel {
+        val vm = AdminLadderViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), fake, edition).also { made += it }
         op?.let { vm.selectOp(it) }
         vm.setAttestingKeyId("key-a")
         vm.runPreview()
@@ -57,6 +64,32 @@ class AdminLadderNoAnswerTest {
         vm.setReason("because")
         fake.previews = 0
         return vm
+    }
+
+    /**
+     * An edition 2 node lists the ladder in GET /v1/operations and serves none of it
+     * (CIRISServer#914): the ladder is not offered there and nothing is sent. An unread
+     * edition offers nothing either.
+     */
+    @Test
+    fun onANodeThatDoesNotServeTheLadderNoPreviewAndNoCommitIsSent() {
+        assertTrue(LadderEditionGate.offered(NodeEdition.EDITION_1))
+        for (e in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) {
+            assertFalse(LadderEditionGate.offered(e), "$e")
+            val fake = FakeLadder(commit = { error("a commit was sent on $e") }, preview = { previewOf("h") })
+            val vm = AdminLadderViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), fake) { e }.also { made += it }
+            assertFalse(vm.offered(), "$e")
+            vm.setAttestingKeyId("key-a")
+            vm.runPreview()
+            vm.setDelegationId("deleg-1")
+            vm.setReason("because")
+            vm.commit()
+            vm.load()
+            assertEquals(0, fake.previews, "$e: no preview is sent")
+            assertEquals(0, fake.commits, "$e: no commit is sent")
+            assertNull(vm.state.value.preview, "$e: and none is shown")
+            assertEquals(CatalogueSource.NotLoaded, vm.state.value.catalogueSource, "$e: the catalogue is not read")
+        }
     }
 
     @Test

@@ -64,18 +64,6 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'parseToJsonElement\(text\)\.jsonObject\n\s+val rec = root\["record"\]\?\.jsonObject \?: root'
   blocked_on: '0.6: pending (CIRISServer)'
-- id: ladder-routes-from-operations
-  card: 'on edition 2 the /v1/admin/* family is 0.6: pending (CIRISServer) even where GET /v1/operations lists it; no preview or commit is sent to it'
-  code: 'the preview and the commit are posted to the route the catalogue row names, and a served catalogue is taken as the list of what the node serves'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
-  open_until: 'commit_not_on_this_node'
-  blocked_on: '0.6: pending (CIRISServer)'
-- id: ladder-not-on-this-node-undrawn
-  card: 'on a node that does not serve the ladder routes the card says so (moderation.ladder.not_on_this_node) and offers no preview'
-  code: 'a refused preview with an empty body is drawn as "This device answered with a body this app could not read."'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_until: 'moderation\.ladder\.not_on_this_node'
-  blocked_on: '0.6: pending (CIRISServer)'
 - id: admin-self-refusal-drawn-as-error
   card: 'a node that does not serve GET /v1/admin/self draws the not-returned line (txt_ladder_delegations_not_returned)'
   code: 'any refusal of that read becomes Unreadable and is drawn as the error line (txt_ladder_delegations_error) with the status'
@@ -309,8 +297,11 @@ ask" — is expressible, and on a fail-secure invariant those two are opposites.
 
 This is the screen as built, checked by `packaging/check_csd5.py`. The edition comes from
 `GET /v1/federation/conformance` (`edition` 2 is 0.6; no member is 0.5.x), never from a version
-string. The built screen does not read it, so the model has no edition input. What each part draws
-on a 0.6 node, where most of the routes behind it are not served, is in §3.1.
+string. The app hands it to the screen, and the ladder part reads it: the ladder is offered on
+edition one only (`LadderEditionGate`). On edition 2, and while the edition is unread, the section
+draws one line (`txt_ladder_not_on_this_node`), no rung, and nothing of the ladder is asked or sent.
+The report part does not read the edition. What each part draws on a 0.6 node, where most of the
+routes behind it are not served, is in §3.1.
 
 **What each read and write is.**
 
@@ -377,6 +368,12 @@ local:
   failed:        {type: bool}
   # The four kinds of rung the gate holds. Judge and accept-writes are in the draft fence below.
   rung:          {type: enum, values: [quarantine, descend, deadmit, refuse_writes]}
+  # Which mesh the node is on. The app probes it on `GET /v1/federation/conformance` when the node URL
+  # is set (`"edition": 2` is 0.6, no member is 0.5.x; never the version string) and hands it to the
+  # screen as `nodeEdition`; the screen never asks it. CC's registry has no `edition` context key, so
+  # it is a local the probe act below sets. `other` is edition 2 and an unread edition, which the code
+  # treats alike (`LadderEditionGate`): the ladder is offered on edition one only.
+  edition:       {type: enum, values: [one, other]}
   delegation_pick: {type: enum, values: [none, picked], lives_while: "delegations = ok and delegations.kind = returned"}
   preview_result: {type: enum, values: [none, refused, unreadable], lives_while: "dry_run = none"}
   commit_result:  {type: enum, values: [none, committed, refused, failed], lives_while: "dry_run = taken"}
@@ -457,6 +454,7 @@ writes:
     confirm: true
 defs:
   held: "dry_run = taken"
+  served: "edition = one"
 ```
 
 ```yaml csd:view
@@ -489,9 +487,12 @@ instances:
   - {id: flag_subject, primitive: Field, untracked: true, was: input_flag_subject}
   - {id: flag_id, primitive: FieldRow, present: flagged, was: txt_flag_id}
   - {id: takedown_unavailable, primitive: FieldRow, was: txt_file_takedown_unavailable}
-  - {id: ladder, primitive: CardShell, was: card_enforcement_ladder}
+  - {id: ladder, primitive: CardShell, present: served, was: card_enforcement_ladder}
+  # A node that does not serve the ladder (edition 2, or an edition not read yet): the section, one line, no rung.
+  - {id: ladder_not_here, primitive: FieldRow, present: "not served", was: txt_ladder_not_on_this_node}
   - id: catalogue_line
     primitive: StateBlock
+    present: served
     of: catalogue
     states:
       idle: "catalogue = idle"
@@ -501,6 +502,7 @@ instances:
     was: {error: txt_ladder_catalogue_fallback}
   - id: held_rows_line
     primitive: StateBlock
+    present: served
     of: held_rows
     states:
       idle: "held_rows = idle"
@@ -509,6 +511,7 @@ instances:
       populated: "held_rows = ok"
   - id: delegations_line
     primitive: StateBlock
+    present: served
     of: delegations
     states:
       idle: "delegations = idle"
@@ -518,43 +521,43 @@ instances:
       empty: "delegations = ok and delegations.kind = none_usable"
       populated: "delegations = ok and delegations.kind = returned"
     was: {error: txt_ladder_delegations_error, not_on_this_node: txt_ladder_delegations_not_returned, empty: txt_ladder_delegations_none_usable}
-  - {id: delegation_chip, primitive: Choice, var: delegation_pick, present: "delegations = ok and delegations.kind = returned", was: "chip_ladder_delegation_$i"}
-  - {id: rung, primitive: Choice, var: rung, on_change: [{set: {commit_result: none}}], was: "chip_ladder_${candidate.tagStem}"}
-  - {id: scope_line, primitive: FieldRow, was: txt_ladder_scope}
-  - {id: reaches_substrate, primitive: FieldRow, was: txt_ladder_reaches_substrate}
-  - {id: irreversible_note, primitive: FieldRow, present: "rung = descend"}
-  - {id: attesting_key, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_key}
-  - {id: attesting_keys, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_keys}
-  - {id: attestation_type, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attestation_type}
-  - {id: dimension_prefix, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_dimension_prefix}
-  - {id: selection_after, primitive: Field, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_selection_after}
-  - {id: delegation_id, primitive: Field, var: delegation_id, was: input_ladder_delegation_id}
-  - {id: reason, primitive: Field, untracked: true, was: input_ladder_reason}
-  - {id: ladder_community, primitive: Field, untracked: true, was: input_ladder_community_id}
-  - {id: quorum_ids, primitive: Field, untracked: true, was: input_ladder_quorum_ids}
-  - {id: revoked_after, primitive: Field, untracked: true, was: input_ladder_revoked_after}
-  - {id: descend_ack, primitive: Field, untracked: true, was: input_ladder_descend_ack}
-  - {id: preview_none, primitive: FieldRow, present: "dry_run = none and preview_result = none", was: txt_ladder_preview_none}
-  - {id: preview_unreadable, primitive: FieldRow, present: "preview_result = unreadable", was: txt_ladder_preview_unreadable}
-  - {id: preview_refusal, primitive: FieldRow, present: "preview_result = refused"}
-  - {id: preview_block, primitive: CardShell, present: held, was: block_ladder_preview}
-  - {id: preview_counts, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_preview_counts}
-  - {id: preview_hash, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_selection_hash}
-  - {id: preview_empty, primitive: FieldRow, of: dry_run, present: held, was: txt_ladder_preview_empty}
-  - {id: no_preview_no_commit, primitive: FieldRow, present: "dry_run = none"}
-  - {id: commit_refusal, primitive: FieldRow, present: "commit_result = refused", was: block_ladder_refusal}
-  - {id: commit_error, primitive: FieldRow, present: "commit_result = failed"}
-  - {id: result_line, primitive: FieldRow, present: "commit_result = committed", was: block_ladder_result}
-  - {id: reaches, primitive: FieldRow, present: "sheet != none", was: txt_ladder_reaches}
-  - {id: not_reached, primitive: FieldRow, present: "sheet != none", was: txt_ladder_not_reached}
-  - {id: undone, primitive: FieldRow, present: "sheet != none", was: txt_ladder_undone}
-  - {id: irreversible, primitive: FieldRow, present: "sheet = descend_sheet", was: txt_ladder_irreversible}
-  - {id: limits_unavailable, primitive: FieldRow, present: "sheet != none and catalogue = ok and not catalogue.known", was: txt_ladder_limits_unavailable}
-  - {id: scope_keys_count, primitive: FieldRow, was: txt_ladder_keys_count}
+  - {id: delegation_chip, primitive: Choice, var: delegation_pick, present: "served and delegations = ok and delegations.kind = returned", was: "chip_ladder_delegation_$i"}
+  - {id: rung, primitive: Choice, present: served, var: rung, on_change: [{set: {commit_result: none}}], was: "chip_ladder_${candidate.tagStem}"}
+  - {id: scope_line, primitive: FieldRow, present: served, was: txt_ladder_scope}
+  - {id: reaches_substrate, primitive: FieldRow, present: served, was: txt_ladder_reaches_substrate}
+  - {id: irreversible_note, primitive: FieldRow, present: "served and rung = descend"}
+  - {id: attesting_key, primitive: Field, present: served, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_key}
+  - {id: attesting_keys, primitive: Field, present: served, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attesting_keys}
+  - {id: attestation_type, primitive: Field, present: served, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_attestation_type}
+  - {id: dimension_prefix, primitive: Field, present: served, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_dimension_prefix}
+  - {id: selection_after, primitive: Field, present: served, var: selection, on_change: [{drop: [dry_run, held_rows]}, {set: {preview_result: none}}], was: input_ladder_selection_after}
+  - {id: delegation_id, primitive: Field, present: served, var: delegation_id, was: input_ladder_delegation_id}
+  - {id: reason, primitive: Field, present: served, untracked: true, was: input_ladder_reason}
+  - {id: ladder_community, primitive: Field, present: served, untracked: true, was: input_ladder_community_id}
+  - {id: quorum_ids, primitive: Field, present: served, untracked: true, was: input_ladder_quorum_ids}
+  - {id: revoked_after, primitive: Field, present: served, untracked: true, was: input_ladder_revoked_after}
+  - {id: descend_ack, primitive: Field, present: served, untracked: true, was: input_ladder_descend_ack}
+  - {id: preview_none, primitive: FieldRow, present: "served and dry_run = none and preview_result = none", was: txt_ladder_preview_none}
+  - {id: preview_unreadable, primitive: FieldRow, present: "served and preview_result = unreadable", was: txt_ladder_preview_unreadable}
+  - {id: preview_refusal, primitive: FieldRow, present: "served and preview_result = refused"}
+  - {id: preview_block, primitive: CardShell, present: "served and held", was: block_ladder_preview}
+  - {id: preview_counts, primitive: FieldRow, of: dry_run, present: "served and held", was: txt_ladder_preview_counts}
+  - {id: preview_hash, primitive: FieldRow, of: dry_run, present: "served and held", was: txt_ladder_selection_hash}
+  - {id: preview_empty, primitive: FieldRow, of: dry_run, present: "served and held", was: txt_ladder_preview_empty}
+  - {id: no_preview_no_commit, primitive: FieldRow, present: "served and dry_run = none"}
+  - {id: commit_refusal, primitive: FieldRow, present: "served and commit_result = refused", was: block_ladder_refusal}
+  - {id: commit_error, primitive: FieldRow, present: "served and commit_result = failed"}
+  - {id: result_line, primitive: FieldRow, present: "served and commit_result = committed", was: block_ladder_result}
+  - {id: reaches, primitive: FieldRow, present: "served and sheet != none", was: txt_ladder_reaches}
+  - {id: not_reached, primitive: FieldRow, present: "served and sheet != none", was: txt_ladder_not_reached}
+  - {id: undone, primitive: FieldRow, present: "served and sheet != none", was: txt_ladder_undone}
+  - {id: irreversible, primitive: FieldRow, present: "served and sheet = descend_sheet", was: txt_ladder_irreversible}
+  - {id: limits_unavailable, primitive: FieldRow, present: "served and sheet != none and catalogue = ok and not catalogue.known", was: txt_ladder_limits_unavailable}
+  - {id: scope_keys_count, primitive: FieldRow, present: served, was: txt_ladder_keys_count}
   - id: quarantine_sheet
     primitive: ConfirmSheet
     was: {root: sheet_ladder_confirm, confirm: btn_ladder_commit, cancel: btn_ladder_cancel}
-    while: "held and rung = quarantine"
+    while: "served and held and rung = quarantine"
     confirm:
       - issue: quarantine
         on_ok: [{set: {commit_result: committed}}]
@@ -562,7 +565,7 @@ instances:
         on_fail: [{set: {commit_result: failed}}, {open: quarantine_sheet}, {ask: held_rows}]
   - id: descend_sheet
     primitive: ConfirmSheet
-    while: "held and rung = descend"
+    while: "served and held and rung = descend"
     confirm:
       - issue: descend
         on_ok: [{set: {commit_result: committed}}]
@@ -570,7 +573,7 @@ instances:
         on_fail: [{set: {commit_result: failed}}, {open: descend_sheet}, {ask: held_rows}]
   - id: deadmit_sheet
     primitive: ConfirmSheet
-    while: "held and rung = deadmit"
+    while: "served and held and rung = deadmit"
     confirm:
       - issue: deadmit
         on_ok: [{set: {commit_result: committed}}]
@@ -578,7 +581,7 @@ instances:
         on_fail: [{set: {commit_result: failed}}, {open: deadmit_sheet}, {ask: held_rows}]
   - id: refuse_writes_sheet
     primitive: ConfirmSheet
-    while: "held and rung = refuse_writes"
+    while: "served and held and rung = refuse_writes"
     confirm:
       - issue: refuse_writes
         on_ok: [{set: {commit_result: committed}}]
@@ -606,8 +609,14 @@ acts:
         on_fail: [{set: {flagged: false, failed: true}}, {ask: verdict}]
     was: btn_flag_subject
   - {id: open_delegation, effect: [{leave: true}], was: btn_open_delegation}
-  - {id: load_ladder, present: "catalogue = idle and delegations = idle", effect: [{ask: catalogue}, {ask: delegations}]}
+  - {id: load_ladder, present: "served and catalogue = idle and delegations = idle", effect: [{ask: catalogue}, {ask: delegations}]}
+  # The app hands the screen the edition it probed, before the ladder is read. A node it reads as
+  # edition one is the starting state; this is the other, and nothing of the ladder is asked after it.
+  - id: edition_probed_other
+    present: "edition = one and catalogue = idle and delegations = idle and dry_run = none"
+    effect: [{set: {edition: other}}]
   - id: preview
+    present: served
     effect:
       - set: {preview_result: none}
       - call: dry_run
@@ -616,23 +625,23 @@ acts:
         on_fail: [{set: {preview_result: unreadable}}]
     was: btn_ladder_preview
   - id: review_quarantine
-    present: "held and rung = quarantine"
+    present: "served and held and rung = quarantine"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: quarantine_sheet}]
     was: btn_ladder_review
   - id: review_descend
-    present: "held and rung = descend"
+    present: "served and held and rung = descend"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: descend_sheet}]
   - id: review_deadmit
-    present: "held and rung = deadmit"
+    present: "served and held and rung = deadmit"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: deadmit_sheet}]
   - id: review_refuse_writes
-    present: "held and rung = refuse_writes"
+    present: "served and held and rung = refuse_writes"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: refuse_writes_sheet}]
@@ -653,16 +662,16 @@ parts:
       moderator, verdict_word, fails_secure, candidate, community, check, screen, back, open_delegation,
       takedown_unavailable, duty, filed_id, message, error, flag, flag_subject, flag_id, allegation, targets, note, file, flag_send]
   ladder:
-    inputs: [selection, delegation_id, rung, delegation_pick, preview_result, commit_result, catalogue, delegations, held_rows, dry_run,
+    inputs: [edition, selection, delegation_id, rung, delegation_pick, preview_result, commit_result, catalogue, delegations, held_rows, dry_run,
       quarantine, descend, deadmit, refuse_writes, sheet]
     instances: [
-      ladder, held_rows_line, catalogue_line, delegations_line, delegation_chip, rung, scope_line, reaches_substrate,
+      ladder, ladder_not_here, held_rows_line, catalogue_line, delegations_line, delegation_chip, rung, scope_line, reaches_substrate,
       irreversible_note, attesting_key, attesting_keys, attestation_type, dimension_prefix, selection_after,
       delegation_id, reason, ladder_community, quorum_ids, revoked_after, descend_ack, preview_none,
       preview_unreadable, preview_refusal, preview_block, preview_counts, preview_hash, preview_empty,
       no_preview_no_commit, commit_refusal, commit_error, result_line, reaches, not_reached, undone,
       irreversible, limits_unavailable, scope_keys_count, quarantine_sheet, descend_sheet, deadmit_sheet,
-      refuse_writes_sheet, load_ladder, preview, review_quarantine, review_descend, review_deadmit,
+      refuse_writes_sheet, load_ladder, edition_probed_other, preview, review_quarantine, review_descend, review_deadmit,
       review_refuse_writes]
 ```
 
@@ -786,6 +795,7 @@ real**. The `why` column is why a flow cannot go without it.
 | `txt_ladder_not_reached` | the "does NOT reach" block, always present | **the single most important tag on this screen.** Beside it: `txt_ladder_reaches`, `txt_ladder_undone`, `txt_ladder_reaches_substrate`, and `txt_ladder_scope` on the card |
 | `txt_ladder_irreversible` | tier 3's banner | "there is no un-descend" is asserted, not just coloured |
 | `txt_ladder_limits_unavailable` | the missing-bundle fallback | a limit the app cannot state is its own fact; it is tagged as such wherever a limit block falls back |
+| `txt_ladder_not_on_this_node` | the ladder on a node that does not serve it (edition 2, or an edition not read yet) | a rung offered there is a button that can only fail; the line is the whole section |
 | `txt_ladder_catalogue_fallback` | the compiled ladder standing in | a compiled ladder shown as the node's is the drift `/v1/operations` exists to end |
 | `chip_ladder_delegation_{i}` / `txt_ladder_delegations_*` | the owner's usable delegation ids, or why there are none | the id every act is taken under, from the node, not from a paste |
 | `card_moderation_flag` / `btn_flag_subject` / `txt_flag_id` | the Flag card, its send, and the returned attestation id | the only evidence a flag was recorded; the card says a flag hides nothing yet |
@@ -998,17 +1008,18 @@ response; without it the card does not pretend.
 
 Verified against the 0.6 candidate source (`CIRISServer` `eb88049b`) and the server owner's
 answers of 2026-12-04. The client picks by `edition` on `GET /v1/federation/conformance`; the
-built screen does not read it yet. The last column is what the screen draws today on such a node.
+ladder part reads it (§2.0); the report part does not yet. The last column is what the screen draws
+today on such a node.
 
 | route | 0.6 | what the screen draws today |
 |---|---|---|
 | `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
 | `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gaps `self-key-record-null-on-0-6`, `report-form-not-on-this-node`, `flag-form-not-on-this-node`) |
 | `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
-| `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | the preview gets a 404 with no body and draws "This device answered with a body this app could not read." (`block_ladder_refusal`); no preview is held, so no review button and no commit (gaps `ladder-not-on-this-node-undrawn`, `ladder-routes-from-operations`) |
-| `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
+| `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
+| `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
 | `POST /v1/chat/{room}/items/{id}/{flag, clear, rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
-| `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | the node's rungs, with no fallback line, each looking committable. The target is that a rung is offered only where its route answers (gap `ladder-routes-from-operations`) |
+| `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | not read from this screen on edition 2: a catalogue that lists routes the node does not serve is not taken as an offer. When a node serves the ladder again, it names the member that says so (CIRISServer#914) and the gate reads that member |
 | `GET /v1/vocabulary` | **served, same shape**: `delegation_scope.{all, infra, agency, moderation}` (`src/vocabulary_surface.rs`) | the duty scopes a delegation may carry |
 | `GET /v1/communities/{community_id}` | **served**: a room carries `duty_holders`, a map from a duty to the key ids that hold it | not drawn on this screen |
 | `GET /v1/chat/{community_id}/messages` | **served**: each message carries `author_duties`, the duties its author holds in the room | not drawn on this screen |
@@ -1042,6 +1053,9 @@ expect:
 The last line holds on a node that serves `/v1/operations` (every 0.5.217+
 node); on an older node it is `visible` instead, and the flow says which node
 it was written for.
+
+On a 0.6 node (edition 2) `card_enforcement_ladder` is `absent` and
+`txt_ladder_not_on_this_node` is `visible`: the ladder is not offered there (§3.1).
 
 Type a community key; press `btn_load_named_moderator`.
 

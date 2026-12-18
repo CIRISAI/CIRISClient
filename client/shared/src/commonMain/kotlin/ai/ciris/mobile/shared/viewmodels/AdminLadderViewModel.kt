@@ -176,7 +176,25 @@ class AdminLadderViewModel(
     private val apiClient: CIRISApiClient,
     /** The two admin calls a commit and its re-read make. The real client's by default; a fake in tests. */
     private val ladder: AdminLadderApi = ClientAdminLadderApi(apiClient),
+    /**
+     * The node's edition, read when asked (the app's one source, never a second read here).
+     * No default: a caller that does not know must say so.
+     */
+    private val edition: () -> ai.ciris.mobile.shared.models.capability.NodeEdition,
 ) : ViewModel() {
+
+    /**
+     * True when the ladder is offered on this node ([LadderEditionGate]). Where it is not,
+     * [load], [runPreview] and [commit] send nothing: the `/v1/admin` family is listed by an
+     * edition 2 node's `GET /v1/operations` and served by none of them (CIRISServer#914).
+     */
+    fun offered(): Boolean = LadderEditionGate.offered(edition.invoke())
+
+    private fun notOnThisNode(what: String): Boolean {
+        if (offered()) return false
+        PlatformLogger.i(TAG, "[$what] ladder_not_on_this_node: nothing sent (edition ${edition.invoke()})")
+        return true
+    }
 
     private val _state = MutableStateFlow(AdminLadderState())
     val state: StateFlow<AdminLadderState> = _state.asStateFlow()
@@ -248,6 +266,7 @@ class AdminLadderViewModel(
      * says so; neither blanks the card.
      */
     fun load() {
+        if (notOnThisNode("load")) return
         viewModelScope.launch {
             try {
                 val served = LadderRung.fromCatalogue(apiClient.getOperations().operations)
@@ -376,6 +395,7 @@ class AdminLadderViewModel(
      * everything downstream reads that captured pair.
      */
     fun runPreview() {
+        if (notOnThisNode("preview")) return
         val current = _state.value
         if (current.previewing) return
         val selection = current.toSelection()
@@ -436,6 +456,7 @@ class AdminLadderViewModel(
      * never silently retried.
      */
     fun commit() {
+        if (notOnThisNode("commit")) return
         val current = _state.value
         val preview = current.preview ?: return
         val selection = current.previewedSelection ?: return
@@ -552,6 +573,23 @@ class AdminLadderViewModel(
 
 /** The refusal token `CIRISApiClient.parseAdminRefusal` gives a body the node did not author. */
 private const val UNPARSABLE_RESPONSE = "unparsable_response"
+
+
+/**
+ * Which nodes the enforcement ladder is offered on (CSD-065 §3.1).
+ *
+ * Edition 1 (0.5.x) serves the `/v1/admin` family. Edition 2 (0.6 and later) lists the same
+ * operations in `GET /v1/operations` and serves none of them, so a rung offered
+ * there is a button that can only fail. An unread edition offers nothing, as
+ * [ai.ciris.mobile.shared.models.federation.AccordEditionGate] does.
+ *
+ * TODO(CIRISClient#512, CIRISServer#914): when a later node serves the ladder again, the node names
+ * the member that says so, and this reads that member. Never the version string.
+ */
+object LadderEditionGate {
+    fun offered(edition: ai.ciris.mobile.shared.models.capability.NodeEdition): Boolean =
+        edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+}
 
 /** The two ladder calls whose answer can fail to arrive: the blast-radius read and the commit. */
 interface AdminLadderApi {

@@ -5321,6 +5321,7 @@ moderation.ladder.irreversible_banner	client	client	literal	-	-	-	-
 moderation.ladder.irreversible_flag	client	client	literal	-	-	-	-
 moderation.ladder.limits_unavailable	client	client	literal	-	-	-	-
 moderation.ladder.no_preview_no_commit	client	client	literal	-	-	-	-
+moderation.ladder.not_on_this_node	client	client	literal	-	-	-	-
 moderation.ladder.not_reached_title	client	client	literal	-	-	-	-
 moderation.ladder.not_reached_unstated	client	client	literal	-	-	-	-
 moderation.ladder.op.accept_writes	client	client	literal	-	-	-	-
