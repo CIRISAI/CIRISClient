@@ -1,0 +1,36 @@
+csd: CSD-110
+flow: csd_110_two_person_chat
+title: A chat between two people is a row of Chats
+description: >-
+  CSD-110 section 2.0, driven: the other half of csd-102-two-person-chat.yaml.
+  The chat the two-node fixture founded and the leg's owner accepted is a row
+  of the Chats list, whether or not the leg's node marks it as a pair. That it
+  is there is also what makes the other flow's absent row mean "left out" and
+  not "the node never listed it".
+  NOT asserted: the row's line ("Two people") and which heading it is under.
+  The headings carry no tag, and what a row's tag says to the tree has not been
+  read on a running app.
+# Floor: btn_community_chats_refresh is a literal in CommunityTags
+# (ui/screens/CommunitiesScreens.kt) and the row is CommunityTags.chatRow
+# ("community_chat_row_" + the room's id). Tied to the client that carries the
+# rule, so the two flows run on the same builds.
+client: ">0.6.14"
+# ${ROOM_ID} is the two-person chat the fixture founded and the leg accepted.
+fixture: two_node
+
+steps:
+  - step_id: the_chat_is_on_chats
+    title: Chats lists the chat with the other person
+    description: >-
+      Entry: circle_global_communities -> tab_chats (derived by nav_map). The
+      list the screen read at sign-in can predate the fixture's chat, so the
+      step refreshes first.
+    requires:
+      screen: CommunityChats
+    do:
+      - click: btn_community_chats_refresh
+      - wait: "community_chat_row_${ROOM_ID}"
+        wait_ms: 5000
+    expect:
+      state: populated
+      visible: ["community_chat_row_${ROOM_ID}"]

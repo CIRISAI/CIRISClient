@@ -708,21 +708,36 @@ class CommunitiesViewModel(
             else CommunityDetailRead.Failed(classify(e))
 
         /**
-         * The rooms a card of this tier shows. The community itself (Rules)
-         * and its roster (People) are N-member rooms only: a pair room's roster
-         * IS its identity (`community.pair_room_fixed`), so it has no governance
-         * to show. Chats shows every room of the tier, pairs included — a pair
-         * room is `tier: community` on the wire, so it is listed with Communities.
+         * The rooms a card of this tier shows, by what the node said of each room and never by its name.
+         *
+         * - The community itself ([includePairs] false: "Your communities" on Rules, and the moderation
+         *   picker) is every room of the tier that is not a chat between two people
+         *   ([CommunityRoom.isTwoPersonChat]: the node calls it a pair, or counts exactly two people in
+         *   it). A room of three or more is listed. So is a room of one: a community just founded has
+         *   only its founder until somebody accepts.
+         * - Chats ([includePairs] true) shows every room of the tier: the communities first, then the
+         *   chats between two people.
+         * - The roster (People) is [rosterRoomsFor].
          */
         fun roomsFor(
             rooms: List<CommunityRoom>,
             tier: String,
             includePairs: Boolean,
         ): List<CommunityRoom> =
-            // A room is listed by its tier and whether it is a pair, nothing else: a room a node marks
+            // A room is listed by its tier and whether it is a chat of two, nothing else: a room a node marks
             // geographic is still a community room, so it is under Communities (CSD-102 section 1).
-            rooms.filter { room -> room.tier == tier && (includePairs || !room.isPair) }
-                .sortedWith(compareBy<CommunityRoom> { it.isPair }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
+            rooms.filter { room -> room.tier == tier && (includePairs || !room.isTwoPersonChat) }
+                .sortedWith(compareBy<CommunityRoom> { it.isTwoPersonChat }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
+
+        /**
+         * The rooms whose roster People draws: every room of the tier but one the node calls a pair,
+         * whose roster IS its identity (`community.pair_room_fixed`), so there is nobody to invite or
+         * remove. A room of two that the node does not call a pair stays here although it is not listed
+         * with the communities: this is where its third person is invited and seated, and a room that
+         * left this list at two people could never become three.
+         */
+        fun rosterRoomsFor(rooms: List<CommunityRoom>, tier: String): List<CommunityRoom> =
+            roomsFor(rooms, tier, includePairs = true).filter { !it.isPair }
 
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =

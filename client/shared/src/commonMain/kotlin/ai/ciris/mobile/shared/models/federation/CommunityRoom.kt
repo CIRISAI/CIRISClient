@@ -101,12 +101,36 @@ data class CommunityRoom(
     /** 0.6: the node says it (`is_pair_room`); 0.5 says it as `kind: pair`. Never guessed from an id. */
     val isPair: Boolean get() = isPairRoom || kind == KIND_PAIR
 
+    /**
+     * How many people the node counts in this room: `member_count`, or the members it listed
+     * where it sent no count. Zero is "the node did not say", never "nobody".
+     */
+    val peopleCount: Int get() = maxOf(memberCount, members.size)
+
+    /**
+     * **A chat between two people, which is not a community** (CSD-110 section 2.0). True when the
+     * node calls the room a pair ([isPair]), or when it counts exactly two people in it. Both are
+     * what the node said about the room; the room's name is never read ("chat" and "self" are names
+     * the node founds rooms under, and a person can choose either).
+     *
+     * The count is asked as well as the marker because the marker is one device's own record: every
+     * row of a 0.6 list says `kind: room` and `tier: community`, and a node that follows a chat it did
+     * not open serves it with `is_pair_room: false` (CIRISClient#414, #423).
+     *
+     * A room of three or more is a community. A room of one is not a chat of two, so it stays where
+     * it was: the node gives nothing that tells the room it founded for notes to self from a
+     * community somebody founded and nobody has joined yet (CSD-102 section 3.1).
+     */
+    val isTwoPersonChat: Boolean get() = isPair || peopleCount == TWO_PEOPLE
+
     companion object {
         const val KIND_PAIR = "pair"
         const val KIND_ROOM = "room"
         const val TIER_COMMUNITY = "community"
         const val TIER_AFFILIATIONS = "affiliations"
         const val SUBKIND_GEOGRAPHIC = "geographic"
+        /** The count that makes a room a chat between two people ([isTwoPersonChat]). */
+        const val TWO_PEOPLE = 2
     }
 }
 

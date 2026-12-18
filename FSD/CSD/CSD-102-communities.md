@@ -118,7 +118,7 @@ fields:
     use: emit
     type: string
     example: "Allotment"
-    renders: "one row per room at this tier, 'Allotment' with '3 members · your role: founder' under it; pair rooms are NOT here (their roster is their identity — community.pair_room_fixed)"
+    renders: "one row per room at this tier, 'Allotment' with '3 members · your role: founder' under it; a chat between two people is NOT here: a pair room (its roster is its identity, community.pair_room_fixed) or a room the node counts two people in (§3.1)"
     tag: "community_row_*"
   - ceg: x_private:cohort_scope
     use: emit
@@ -295,7 +295,8 @@ reads:
   # GET /v1/communities at the node URL (src/communities.rs list_communities :1418 on 0.5, :280 on 0.6).
   # listed: 200. refused: a non-2xx with a reason id, or another non-2xx. not_mounted: a bare 404
   # (every refusal communities.rs authors carries a reason id, so an id-less 404 is no route).
-  # `any` is a room at this tier that is not a pair room (roomsFor, includePairs = false).
+  # `any` is a room at this tier that is not a chat between two people (roomsFor, includePairs = false:
+  # not a pair room, and not a room the node counts exactly two people in).
   rooms:
     via: {verb: GET, path: /v1/communities}
     of: []
@@ -881,11 +882,20 @@ envelope route returns. Calling both would sign the same change twice.
   no room on a 0.6 node and its Found one is refused with the node's sentence
   (English "Only community rooms can be created."); whether affiliations come
   back for 0.6.0 is open (CIRISServer, Eric).
-* **On 0.6 a two-person chat is listed as a room.** The wire's `kind` is always
-  `room` (`room_json`), and a pair chat is a private room named `chat`
-  (`start_chat`), so the screen cannot leave pair rooms out of Communities as it
-  does on 0.5 (§3.2). Open for CIRISServer: send `kind: pair`, or a member the
-  client can tell a chat by.
+* **On 0.6 a two-person chat is a room on the wire, and is left out here by
+  what the node says of it.** The wire's `kind` is always `room` (`room_json`),
+  and a pair chat is a private room named `chat` (`start_chat`). The row says
+  `is_pair_room`, but that is one device's own record of the chat (`pair_with`),
+  and a chat of two reached this list without it (CIRISClient 0.6.14 on a 0.7.1
+  node). So a row is left out of "Your communities" and of the moderation picker
+  when the node calls it a pair OR counts exactly two people in it
+  (`CommunityRoom.isTwoPersonChat`: `member_count`, or the `members` it listed
+  when that is larger; never the name). A room of three or more is listed. A
+  room of one is listed: a community just founded has only its founder. What
+  this costs: a community of exactly two is drawn with the chats until a third
+  person joins, and the room a node founds for notes to self is listed here,
+  since nothing on the row tells either apart. Open for CIRISServer#1027: a
+  member that says what the room is.
 * **A private room's roster is room keys.** In a private room the node's
   `members[].key_id` are room keys held by each person's node, not the
   people's keys (`REV6` §3), and `private` defaults true on 0.6. A role row, a
@@ -905,8 +915,9 @@ field and the quarantine rung's `community_id` with the room's id, which IS the
 opens Moderation with that room already picked (handed back once, so Moderation
 opened later from the nav arrives empty). A failed rooms read says so
 (`txt_community_moderation_pick_unreadable`) and leaves the typed field as the
-way in; no rooms says so (`txt_community_moderation_pick_none`). Pair rooms are
-left out: a two-person chat has no moderation duty to look up.
+way in; no rooms says so (`txt_community_moderation_pick_none`). A chat between
+two people is left out, a pair room or a room the node counts two people in: it
+has no moderation duty to look up.
 * **The group book** — who admitted whom, when, and the change history — is
   CSD-103's, and is CIRISServer#650.
 
@@ -996,6 +1007,7 @@ needs a room whose rule one signature does not meet — two nodes and a contact.
    collected (`CommunitiesViewModelTest.a_quorum_pending_add_is_held_then_assembled`).
 4. Founding and dissolving name who signs before the signature; leaving is one step and does not.
 5. On a 0.6 node the screen draws no rule choice, no member chips, no Change role, no Dissolve and no card to copy, sign or apply a held change (the node does not serve them yet); a held removal is shown as waiting for the room's rule; and a room's moderators are its `duty_holders.moderate`.
+6. A chat between two people is not a row of "Your communities", whether the node marks it a pair or only counts two people in it; a room of three is, whatever it is named; a room of one is (`CommunitiesLogicTest.aRoomTheNodeCountsTwoPeopleInIsAChatAndIsNotListedWithTheCommunities`, `aNameNeverMakesARoomAChatAndACountOfTwoAlwaysDoes`: both fail on the code before the rule). On a node: `testing/flows/csd-102-two-person-chat.yaml`, with the two-node fixture's chat; added 2026-12-17 and not run on any leg yet.
 
 **Open dependencies.** CIRISServer#688 (the node sends `[]` for an unreadable
 chain; no founder-rooted appoint route; no row envelope) and CIRISServer#649

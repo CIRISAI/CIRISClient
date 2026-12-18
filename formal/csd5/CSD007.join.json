@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 6,
- "distinct_states": 743613,
+ "distinct_states": 2659293,
  "context": [
   "circle"
  ],
@@ -127,6 +127,19 @@
    "via": {
     "verb": "GET",
     "path": "/v1/files/{}/meta"
+   }
+  },
+  "holders": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/files/{}/custody"
    }
   }
  },
@@ -381,6 +394,28 @@
     "error": "meta = failed",
     "refused": "meta = ok and meta.refused",
     "populated": "meta = ok and not meta.refused"
+   }
+  },
+  {
+   "id": "holders",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "holders"
+   },
+   "per": null,
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "state_files_holders",
+    "loading": "state_files_holders__loading",
+    "error": "state_files_holders__error",
+    "refused": "state_files_holders__refused",
+    "populated": "state_files_holders__populated"
+   },
+   "states": {
+    "loading": "holders = pending",
+    "error": "holders = failed",
+    "refused": "holders = ok and holders.refused",
+    "populated": "holders = ok and not holders.refused"
    }
   },
   {

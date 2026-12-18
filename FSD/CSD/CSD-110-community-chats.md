@@ -67,13 +67,23 @@ app opens on (CSD-149 §2.11), so no press reaches it.
 | Row | From | Opens | Its circle |
 |---|---|---|---|
 | a room of more than two | `GET /v1/communities` | CSD-091, by the room's id | the room's `cohort_scope` (on 0.6, `community`), with its name as the group |
-| a two-person chat | `GET /v1/communities` (`is_pair_room`) | CSD-091, through its contact | the same; titled by the contact |
+| a two-person chat | `GET /v1/communities` (`is_pair_room`, or a count of two) | a pair: CSD-091, through its contact. A room of two the node does not call a pair: CSD-091, by the room's id | the same; a pair is titled by the contact |
 | notes to self | `GET /v1/notes` | CSD-008 | `self` |
 | the agent's conversation | `GET /v1/agent/history`, only where an agent is attached | CSD-010 | `self`, marked as an AI |
 
 **Newest first.** Each row draws the time of its last message, and the list is
-in that order. Today's rooms list is ordered rooms first, then pairs, each by
-name (gap `chats-newest-first`).
+in that order. Today's rooms list is in two groups, each by name and each under
+its own heading: the communities ("Your communities"), then the chats between
+two people ("People"). The page is titled "Chats" (gap `chats-newest-first`).
+
+**A chat between two people is not a community.** A row is a two-person chat
+when the node calls the room a pair (0.6 `is_pair_room`, 0.5 `kind: pair`), or
+counts exactly two people in it (`member_count`, or the `members` it listed when
+that is larger). Never the room's name. A room of three or more is a community's
+room. A room of one is listed with the communities too: a community just founded
+has only its founder, and the row that a 0.6 node founds for notes to self has
+no member that tells it apart (§2.2). The rule is `CommunityRoom.isTwoPersonChat`
+and it is the same one CSD-102 and its moderation picker leave a row out by.
 
 **The circle filter.** Above the list: All first, then one per circle in
 `CohortScope`'s order, by the circle's name (`nav.circle.*`; CSD-149 §2.3). It
@@ -120,7 +130,7 @@ fields:
     use: display-only
     type: "enum[pair,room]"
     example: "pair"
-    renders: "'Two people' under a pair room (0.5 `kind: pair`, 0.6 `is_pair_room`, §2.2), '{n} people' under a room of more than two"
+    renders: "'Two people' under a chat between two people (a pair room: 0.5 `kind: pair`, 0.6 `is_pair_room`; or a room the node counts two people in, §2.0), '{n} people' under a room of more than two"
     tag: "community_chat_row_*"
   - ceg: x_private:community_name
     use: display-only
@@ -536,6 +546,15 @@ Measured on a real 0.6 node (2026-12-02):
   are in it: the opener's room before the other person accepts has one member and
   says so. A pair room's roster is fixed: adding a member answers `409
   community.pair_room_fixed` and the room offers no Add or Invite.
+* **`is_pair_room` is one device's record, so the count is read too** (CIRISServer
+  v0.7.1, read from source). `room_json` sets it from `pair_with`, which reads the
+  record the node writes when it opens or accepts a chat (`record_pair`). A room of
+  two that a device holds no such record for arrives with `is_pair_room: false`,
+  `kind: room` and the founding name, and was listed under "Your communities"
+  (CIRISClient 0.6.14 on a 0.7.1 node). The row's `member_count` is the roster's
+  length, so a count of two makes it a two-person chat here (§2.0). The node sends
+  nothing that tells a community of exactly two from a chat, nor the room it founds
+  for notes to self from a community of one: asked in CIRISServer#1027.
 * **`GET /v1/contacts` on 0.6 has no `chat_community_id`.** Its rows are
   `{key_id, node, identity, kind, dial_hints, recorded_at, contact: true}` (the
   dial-hint records), so on 0.6 the contact comes from `chat_with` alone.
@@ -636,6 +655,7 @@ the merged list, the filter, Waiting for you and New chat (§6).
 
 **Acceptance — functional (today's rooms list)**
 1. A pair room lists under Communities and never under Affiliations (`CommunitiesLogicTest.chatsShowPairRoomsAtTheCommunityTierOnly`).
+1a. A room the node counts two people in is a chat whatever it is named, lists after the communities, and a room of three named "chat" is a community (`CommunitiesLogicTest.aRoomTheNodeCountsTwoPeopleInIsAChatAndIsNotListedWithTheCommunities`, `aNameNeverMakesARoomAChatAndACountOfTwoAlwaysDoes`, `aChatOfTwoIsWhatTheNodeMarkedOrCountedAndAnUncountedRoomIsNeither`). The first two fail on the code before the rule ("expected [r-three, r-new, r-self] but was [r-three, r-new, r-two, r-self]"). On a node: `testing/flows/csd-110-two-person-chat.yaml` (the fixture's chat is a row of Chats); added 2026-12-17 and not run on any leg yet.
 2. A pair room resolves to the contact whose `chat_community_id` is its id, and
    to nobody otherwise (`CommunitiesLogicTest.aPairRoomIsWithTheContactWhosePairIdItIs`).
 3. A room of more than two opens by its id, never through `POST /v1/chat`
@@ -717,9 +737,9 @@ rooms list of one tier, so most of the card is ahead of it.
   blocked_on: 'CIRISClient#385'
 - id: chats-newest-first
   card: 'newest first, each row drawing the time of its last message (section 2.0); 0.6 serves no such time yet (section 2.2)'
-  code: 'rooms of more than two first, then pairs, each by name'
+  code: 'the communities first, then the chats between two people, each by name'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'compareBy<CommunityRoom> \{ it\.isPair \}'
+  open_while: 'compareBy<CommunityRoom> \{ it\.isTwoPersonChat \}'
   blocked_on: 'CIRISClient#382'
 - id: chats-empty-from-one-read
   card: 'one sentence for nothing, drawn only when every read behind the list answered with nothing, naming the filter'

@@ -4,7 +4,7 @@
  "counts": {
   "CSD-003": 14,
   "CSD-005": 31,
-  "CSD-007": 18,
+  "CSD-007": 20,
   "CSD-008": 41,
   "CSD-010": 13,
   "CSD-036": 20,
@@ -572,6 +572,26 @@
    "confirm_before": false,
    "view_tags": [
     "btn_files_details_retry"
+   ]
+  },
+  {
+   "id": "CSD-007 holders=ok",
+   "card": "CSD-007",
+   "member": "holders",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-007 holders=failed",
+   "card": "CSD-007",
+   "member": "holders",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_files_holders_retry"
    ]
   },
   {

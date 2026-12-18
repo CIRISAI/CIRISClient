@@ -298,6 +298,35 @@ sealed interface CustodyAnswer {
 }
 
 /**
+ * The one line a file's receipt draws for "Where the bytes are" (CSD-007 `holders`),
+ * from the same answer the custody card reads (CSD-107). The card lists the devices;
+ * the receipt says the count the node sent and nothing it did not.
+ */
+sealed interface HoldersLine {
+    /** 0.6: [copies] devices' live reports say they hold it (`copies_here`, exactly as sent). */
+    data class Reported(val copies: Int) : HoldersLine
+
+    /** 0.6: no device has reported about this file. Never "no copies": a device that has not reported is unknown. */
+    data object NoneReported : HoldersLine
+
+    /** 0.5: the card's own summary, on N of the person's M devices. */
+    data class OnDevices(val summary: CustodySummary) : HoldersLine
+
+    /** The node answered and sent no count. */
+    data object NotSent : HoldersLine
+}
+
+/** Pure. A 0.6 answer with reports and no `copies_here` is [HoldersLine.NotSent], never a count made here. */
+fun holdersLine(answer: CustodyAnswer): HoldersLine = when (answer) {
+    is CustodyAnswer.V62 -> when {
+        answer.custody.devices.isEmpty() -> HoldersLine.NoneReported
+        answer.custody.copiesHere != null -> HoldersLine.Reported(answer.custody.copiesHere)
+        else -> HoldersLine.NotSent
+    }
+    is CustodyAnswer.V5 -> HoldersLine.OnDevices(custodySummary(answer.custody))
+}
+
+/**
  * 0.6 `GET /v1/files/{attestation_id}/custody` (CIRISServer `src/communities.rs`
  * `file_custody_by_row`): `{attestation_id, sha256, size, devices[...], copies_here,
  * receipts_consulted}`. Every member is optional; a renamed or retyped one reads

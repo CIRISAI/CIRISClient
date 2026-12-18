@@ -73,11 +73,10 @@ registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a
 fields:
   - ceg: "file:{version}"
     use: display-only
-    type: unconfirmed
-    example: "unconfirmed"
-    renders: "What it is: a file (rc22 retired holds_bytes:sha256:{prefix}; the row is file:{version}, CC 3.1.3.4) — This node did not send this (the LISTING carries no content hash; the opened file's digest is checked on the sheet, not here)"
+    type: string
+    example: "file:v1"
+    renders: "What it is: on a 0.6 node, 'file:v1' with 'Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent.' under it: the routes that list files serve only file:v1 rows, and the row carries no dimension member (§3.3). On a 0.5 listing nothing fixes it, and the row says 'This was not provided.'"
     tag: receipt_dimension
-    blocked_by: CIRISEdge#638
   - ceg: x_private:attesting_key_id
     use: display-only
     type: string
@@ -147,8 +146,8 @@ and 5.3.2.6 when this card was first written, and the passages of this card and 
 
 The digest is over the plaintext this node opened. It is the node's word, not
 a signature: a digest SIGNED into the row itself waits on CIRISEdge#638
-(`src/drive.rs:170-172`), and the LISTING (`GET /v1/drive`) carries none, so
-the receipt's `receipt_dimension` still says the node did not send it.
+(`src/drive.rs:170-172`), and the LISTING (`GET /v1/drive`) carries none. The
+receipt's `receipt_dimension` is the kind of record, not a hash (§3.3).
 
 **Then the tier (CC 5.3.2.12).** The sheet never decides from the declared
 `media_type`. `RenderTier.inspect` works from the bytes:
@@ -370,6 +369,16 @@ CSD/5 has no read a screen starts by itself, and the model starts them from Refr
 The households read is the Family hub's (CSD-100); the model asks it in every
 circle and draws it only in Family.
 
+**Where the bytes are is read too, as its own read.** The same opening asks
+`GET /v1/files/{id}/custody` (the route CSD-107's card reads) for the receipt's
+"Where the bytes are" row. It used to say "This was not provided." for an answer
+nobody had asked for. The row has one state at a time: loading; "Couldn't find out
+where this file is." with a retry for a read that failed; the same sentence with the
+node's reason for a refusal by id; and, for an answer, the count the node sent and
+nothing it did not (§3.3). It is a second read and not a member of the first, so a
+refusal of one does not blank the other. The full list of devices stays CSD-107's
+card, one press away (Where is this file).
+
 **The picker is modelled by a stand-in act.** When a chat's Attach opens this panel to
 choose a file (`onPick`), the screen draws `files_pick_hint` and a tap on a row returns
 it. The opener is another screen's act (CSD-091, CSD-110), so the model has a local
@@ -523,6 +532,16 @@ reads:
     of: []
     carries:
       refused: {type: bool}
+  # GET /v1/files/{attestation_id}/custody: who holds this one file's bytes, asked with `meta` when a
+  # receipt opens, for its "Where the bytes are" row (§3.3). 0.6: {attestation_id, sha256, size,
+  # devices[], copies_here, receipts_consulted} (CSD-107 §3.1); 0.5: CSD-107 §3. A reason id makes
+  # the answer a refusal (0.6: 409 files.custody_of_a_stream, 501 files.custody_awaits_persist, 404
+  # files.not_found); no answer, a 5xx or a status with no reason id is the read failing.
+  holders:
+    via: {verb: GET, path: "/v1/files/{attestation_id}/custody"}
+    of: []
+    carries:
+      refused: {type: bool}
 writes:
   # One streamed request, in the room of the tab it is pressed on. Just me: POST /v1/files with
   # no room (0.6 founds the self room on the first write). A household's or a community's room:
@@ -602,6 +621,18 @@ instances:
       error:     "meta = failed"
       refused:   "meta = ok and meta.refused"
       populated: "meta = ok and not meta.refused"
+  # The receipt's "Where the bytes are" row, from the custody read: the count the node sent
+  # (0.6 `copies_here`; "No device has said it holds this file yet." for an empty `devices`),
+  # never a count made here. A failed read has its retry; a refusal is drawn by its id.
+  - id: holders
+    primitive: StateBlock
+    of: holders
+    present: "has_rows and receipt_open"
+    states:
+      loading:   "holders = pending"
+      error:     "holders = failed"
+      refused:   "holders = ok and holders.refused"
+      populated: "holders = ok and not holders.refused"
   # Rename, move and replace are not acts here: the node refuses all three (501
   # files.revision_awaits_persist, §3.2). The receipt says so in one line and calls nothing.
   - {id: revision_unavailable, primitive: FieldRow, per: file, present: "has_rows and receipt_open", was: "txt_files_revision_unavailable.$attestationId"}
@@ -688,10 +719,12 @@ acts:
   - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
   - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}
-  - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}, {ask: meta}]}
-  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}, {drop: [meta]}]}
+  - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}, {ask: meta}, {ask: holders}]}
+  - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}, {drop: [meta, holders]}]}
   # The retry a failed details read is drawn with.
   - {id: details_retry, present: "has_rows and receipt_open and meta = failed", effect: [{ask: meta}]}
+  # The retry a failed "Where the bytes are" read is drawn with.
+  - {id: holders_retry, present: "has_rows and receipt_open and holders = failed", effect: [{ask: holders}]}
 ```
 
 **Draft, not gated: the withdraw.** This fence is not a `csd:` block, so
@@ -768,11 +801,11 @@ version. Rows marked "not called" are live on the node and not wired here.
 | the households, for which room Family › Files lists | `GET /v1/families` | CIRISServer `src/family_api.rs` (CSD-100 §3) | called — `viewmodels/HouseholdsViewModel.kt:136`, the shared household model |
 | the contacts the household model names people from | `GET /v1/contacts` | the api base (CSD-005, CSD-100 §3) | called — `api/HouseholdsApi.kt:85`, by the shared household model; Files reads nothing from it |
 | this owner's key, so the roster can say "you" | `GET /v1/setup/owned-nodes` | CIRISServer (CSD-100 §3) | called — `api/HouseholdsApi.kt:86`, by the shared household model |
-| which of the person's devices the file is on | `GET /v1/files/{id}/custody?cohort&room_id` | CIRISServer v0.5.218 `src/drive.rs:3921` (handler `:2548`, the same `FileQuery`); 0.5.217 answers a bare 404 | called — `ui/screens/files/FilesScreen.kt:332`, from the row receipt's **Where is this file** act (`btn_receipt_act_where_<id>`), with the same `fileQuery`; the card is CSD-107's |
+| which of the person's devices the file is on | `GET /v1/files/{id}/custody?cohort&room_id` | CIRISServer v0.5.218 `src/drive.rs:3921` (handler `:2548`, the same `FileQuery`); 0.5.217 answers a bare 404 | called twice: when a receipt opens, for its "Where the bytes are" row (`FilesViewModel.openDetails`, §3.3), and from the receipt's **Where is this file** act (`btn_receipt_act_where_<id>`), with the same `fileQuery`; the card is CSD-107's |
 | everything about a file except its bytes, **including `content_digest`** | `GET /v1/files/{id}/meta` | CIRISServer `src/drive.rs:3017` (handler `:1872`; digest `:1917-1921`, `:1951-1952`; costs a whole read, so it is computed here and on open, never per listed row) | live, **not called** — the card opens the bytes to learn what a meta read would say |
 | replace a file's bytes | `PUT /v1/files/{id}` | CIRISServer `src/drive.rs:3013` (handler `:2186`) — publishes the new row THEN withdraws the old | live, **not called** |
 | fetch content from a named peer by SHA-256 | `POST /v1/federation/content/{content_id}` | CIRISServer `src/federation_surface.rs:699`, owner-gated | live — called from the network hub's Content tile (`NetworkContentViewModel`, CSD-051 §3), not from Files. CIRISServer#651's "fetch" half; the directory half is the filed gap |
-| a digest signed into the row; the listing's descriptor (digest, size, renditions, placeholder) | `GET /v1/drive` rows | CIRISEdge `blocked_by: CIRISEdge#638` (`src/drive.rs:170-172`) | blocks `receipt_dimension` on the receipt; the opened file is verified without it |
+| a digest signed into the row; the listing's descriptor (digest, size, renditions, placeholder) | `GET /v1/drive` rows | CIRISEdge `blocked_by: CIRISEdge#638` (`src/drive.rs:170-172`) | not drawn; the opened file is verified without it |
 | renditions (display / thumb / poster) | the ingest pipeline; `derived_from` index (V149) | CIRISServer `blocked_by: CIRISServer#614`; the node says so itself (`renditions: false`) | Tier A media waits on it, and the sheet says so |
 | a file above the whole-read cap (0.5.218) | `GET /v1/files/{id}` → 413 `drive.too_large_for_whole_read` (above `WHOLE_READ_CAP`, 64 MiB) | CIRISServer (`src/drive.rs::too_large_for_whole_read`) | **0.5.218, rendered** as a named state, not an error: `OpenState.TooLarge` → `file_too_large`, "This file is too large to open on this device yet." The bytes are there and open for this viewer; the client reads files whole and has no streaming read (`?raw=1`, which the server serves with `Range`) — not built here. Pinned: `FilesViewModelTest.aFileAboveTheWholeReadCapIsNamedTooLargeNotAFailure` |
 | a file whose key has not arrived (0.5.220) | `GET /v1/drive` row `bytes: "awaiting_key"`; `GET /v1/files/{id}` → 409 `drive.awaiting_key` | CIRISServer `src/drive.rs` (`BYTE_STATES`, `blob_state`: persist `ChunkKeyNotYetGranted`, edge `UnopenedReason::AwaitingKey`; `refuse_state`) | **rendered** as a named wait, not an error: the row's line "Waiting for this file's key"; the sheet `file_awaiting_key`, "Waiting for this file's key" + "Its bytes are on this device, but the key that opens them hasn't arrived yet. It comes on its own; nothing is wrong.", with `btn_file_check_again` re-opening the file. Pinned: `FilesViewModelTest.aFileWhoseKeyHasNotArrivedIsAWaitingStateAndCheckAgainOpensIt`, `DriveWireTest.aKeyNotYetHereComesBackAsTheAwaitingKeyIdNotABare409` |
@@ -812,7 +845,7 @@ do is a code gap in §6.
 | where a write lands | there is no local tier, so a write is never "only on this device". The client maps a 201 to a write that crossed (`V62FileWritten.toWritten`), so the add line says "Added" and claims no reach |
 | notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008). The client reads it so: an answer that has `self_rooms` is decoded as `V62Notes` (`readNotes`) |
 | a body and a file in one message | server bug CIRISServer#922: the body is lost. Open, owner CIRISServer |
-| custody, `GET /v1/files/{id}/custody` | served, in its own 0.6 shape (CSD-107 §3.1) |
+| custody, `GET /v1/files/{id}/custody` | served, in its own 0.6 shape (CSD-107 §3.1). Asked when a receipt opens too, for "Where the bytes are" (§3.3) |
 | withdraw, `DELETE /v1/files/{id}` | served: no request body and no query is read; the row is found in any room the person is in and its author's withdraw is written. Answers `{withdrawn, status_attestation_id}`. Refusals: the owner gate's 401 and 403; 403 `community.delegate_may_not_author`; 403 `community.author_signer_unavailable`; 404 `files.not_found` (an id no room holds, or a row that is not a file); 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502 or 503, or no answer, is "not known" and the list is read again. The `chat.*` sentences in en.json are about messages and one is an internal sentence; a file needs its own words (code work list) The client sends it as on 0.5 (`fileAct`, with a `cohort` query the node ignores), so the call works; it is confirmed (owner's ruling, §2.1) |
 | the file's row without its bytes, `GET /v1/files/{id}/meta` | served: `{attestation_id, community_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}`, the same member set as a row of the listing. Called when a receipt opens (§3.2) |
 | rename, move, replace: `POST /v1/files/{id}/rename`, `POST /v1/files/{id}/move`, `PUT /v1/files/{id}` | answer 501 `files.revision_awaits_persist` ("Renaming, moving or replacing a file isn't available yet."). The sentence is in en.json. The receipt says so in one line and calls nothing (§3.2) |
@@ -849,6 +882,26 @@ Whether and when it gets one is the server's and persist's to say (open question
 
 The rows after the withdraw in §3.1 were read from the server source at eb88049b and not observed on a node. English for every id above is in en.json except `files.key_not_held` and `files.digest_mismatch` (open question 10).
 
+### 3.3 The receipt, fact by fact (CIRISServer v0.7.1)
+
+Read from the server's source at tag `v0.7.1` (`src/communities.rs`). A file row is
+what `file_json` writes, on all three reads that serve one (`GET /v1/drive`,
+`GET /v1/chat/{room}/files`, `GET /v1/files/{id}/meta`): `attestation_id`,
+`community_id`, `author`, `name`, `format`, `size`, `sha256`, `digest`, `status`,
+`unopened_reason`, `asserted_at`, and `bytes_in_row` where the row is held. The
+receipt's template is CSD-006's: a fact is sent, fixed by the rule, or said to be not
+provided, and never blank.
+
+| receipt row | where it comes from | 0.7.1 | the receipt draws |
+|---|---|---|---|
+| Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
+| Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | the key, short. A row with no `author` says "This was not provided.", never an empty value |
+| Who can see it (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
+| What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: "This was not provided." |
+| The rule it follows (`receipt_rule`) | the consent scope the row was placed under | not sent on any row, a message's included | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
+| Where the bytes are (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "Devices that said they hold it: N" (N is `copies_here` as sent); "No device has said it holds this file yet." for an empty `devices`; "This was not provided." for reports with no count. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
+| Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | "This was not provided." for each |
+
 ## 4. Flow (how)
 
 Sign in on a ≥0.5.217 node as its owner; open **Just me › Files**.
@@ -873,13 +926,15 @@ Open its receipt with `btn_receipt_<id>`:
 
 ```yaml
 expect:
-  visible: [sheet_receipt, receipt_attester, receipt_scope, receipt_dimension, btn_receipt_close]
-  text: {receipt_dimension: "did not send"}
+  visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
+  text: {receipt_dimension: "file:v1", receipt_subject: "was not provided", receipt_rule: "was not provided"}
 ```
 
-The receipt then reads the file's details: `state_files_details__loading`, then
+On a 0.6 node. The receipt then reads the file's details: `state_files_details__loading`, then
 `state_files_details__populated` (or `__error` with `btn_files_details_retry`, or
-`__refused`), and it carries `txt_files_revision_unavailable.<id>`. There is no
+`__refused`), and who holds its bytes: `state_files_holders__loading`, then
+`state_files_holders__populated` (or `__error` with `btn_files_holders_retry`, or
+`__refused`). It carries `txt_files_revision_unavailable.<id>`. There is no
 `btn_file_act_rename_<id>` and no `btn_file_act_move_<id>`. These steps are not in
 the flow file yet, and have not run on a node.
 
@@ -917,6 +972,18 @@ has closed or moved on is not drawn); `DriveV62Test` pins the `/meta` row's memb
 `DriveWireTest` pins that the call goes to the node. Rename and Move are gone from the
 receipt, the view model and the API. None of it has been compiled by its author or run
 on a node, on any platform.
+
+**The receipt's facts and its holders row (2026-12-17): built, unit-tested, not
+run on a node.** What 0.7.1 serves is read from its source at the tag (§3.3), not
+observed. `FileReceiptTest` reads a
+`GET /v1/drive` row as 0.7.1 writes it and pins each fact (the dimension fixed by the
+rule, a row with no author, the two facts no node sends); it fails on the code before
+the change ("expected ByRule(file:v1, CC 3.1.3.4) but was NotSent").
+`FilesViewModelTest` pins the holders read (asked with the row's own cohort and room
+when a receipt opens, loading, shown, refused by id with no retry, failed with a retry,
+an answer for a closed receipt not drawn), and `FileCustodyTest` the line it draws.
+The draft flow asserts the receipt's rows on a node that has a file; no step can add
+one (the flow language's `attach:` feeds the chat paperclip only), so it stays a draft.
 
 **Data after a picture's end marker (2026-12-14, CIRISClient#474): built,
 unit-tested, not run on a device.** `ReceivedImageFixtures` builds real bytes in the
@@ -991,6 +1058,24 @@ commit that closes it.
   open_while: 'else -> Decision\.AwaitingNodeRendition\(sniffed\)'
   blocked_on: 'CIRISServer#614'
   decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
+- id: receipt-subject-not-served
+  card: 'the receipt says who a file is about, from the row''s subject_key_ids (CSD-006; section 3.3)'
+  code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws "This was not provided." and guesses nobody. 0.6: pending (CIRISServer)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+  open_while: 'subject = Fact\.NotSent,'
+  blocked_on: 'CIRISServer#1026'
+- id: receipt-rule-not-served
+  card: 'the receipt says the rule a file follows, from the consent scope its row was placed under (CSD-006; section 3.3)'
+  code: 'no node sends a consent scope on a file row, so fileReceipt draws "This was not provided.". 0.6: pending (CIRISServer)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+  open_while: 'rule = Fact\.NotSent,'
+  blocked_on: 'CIRISServer#1026'
+- id: receipt-scope-from-route
+  card: 'who can see a file is the row''s own cohort_scope, off the wire (section 3.3)'
+  code: 'a 0.6 file row carries no cohort_scope, so fileReceipt draws the cohort of the read the row was listed from, as if the node had sent it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
+  open_while: 'scope = Fact\.Wire\(entry\.cohort\)'
+  blocked_on: 'CIRISServer#1026'
 - id: withdraw-wording
   card: 'the withdraw confirm says what the node does with the bytes, following withdraw_effect.file: on 0.6 they are removed from every holder but the author''s own node, which keeps its copy and shows it to no one; on 0.5 this node''s copy is deleted unless another live file uses the same bytes; and the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'

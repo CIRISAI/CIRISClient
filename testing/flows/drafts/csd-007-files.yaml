@@ -49,18 +49,67 @@ steps:
       visible: [file_digest_not_sent, file_policy_builtin]
       absent: [file_digest_verified]
 
-  - step_id: the_receipt_is_honest_about_the_hash
-    title: The row's receipt says the listing carried no content hash
+  - step_id: the_opened_file_closes
+    title: The opened file closes, so the list and its hamburgers are back
+    optional_step: true
+    requires:
+      visible: [sheet_file]
+    do:
+      - click: btn_file_close
+    expect:
+      absent: [sheet_file]
+
+  - step_id: the_receipt_says_each_fact_or_says_it_was_not_provided
+    title: A file's receipt fills in what a 0.6 node serves and says so for what it does not
+    description: >-
+      CSD-007 section 3.3, read from CIRISServer v0.7.1. What it is: `file:v1`, fixed by
+      the rule for a file row (the routes that list files serve no other dimension, and
+      the row has no such member), where it used to say it was not provided. Who it is
+      about and the rule: no file row carries them (CIRISServer#1026), so each says
+      "This was not provided." and is never a guess. Who sent it is the row's author.
+      Needs a 0.6 node and a file on it: no step here can add one (`attach:` feeds the
+      chat paperclip; Files' own add is `/inject-file` with `target: files`, which the
+      flow language has no verb for), so the step is optional and this file stays a draft.
     optional_step: true
     requires:
       screen: Files
       count: {of: "btn_receipt_*", min: 1}
     do:
-      - click: btn_file_close
       - click: "btn_receipt_*"
+      - wait: sheet_receipt
+        wait_ms: 2500
     expect:
-      visible: [sheet_receipt, receipt_attester, receipt_scope, receipt_dimension, btn_receipt_close]
-      text: {receipt_dimension: "did not send"}
+      visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
+      text: {receipt_dimension: "file:v1", receipt_subject: "was not provided", receipt_rule: "was not provided"}
+
+  - step_id: where_the_bytes_are_is_asked_and_answered
+    title: The receipt asks who holds the file, and draws the node's answer or says the read failed
+    description: >-
+      The receipt used to say "This was not provided." for an answer nobody had asked
+      for. It now reads GET /v1/files/{id}/custody when it opens: the count the node
+      sent, "No device has said it holds this file yet." for an empty list (every file
+      on 0.7.1, CIRISPersist#1286), a refusal by its id, or a failed read with its
+      retry. Never the old `receipt_holders` row.
+    optional_step: true
+    requires:
+      visible: [sheet_receipt]
+    do:
+      - wait: state_files_holders__populated
+        wait_ms: 2500
+    expect:
+      absent: [receipt_holders, state_files_holders__loading]
+      count: {of: "state_files_holders__*", min: 1, max: 1}
+
+  - step_id: the_receipt_closes
+    title: The receipt closes and the list is back
+    optional_step: true
+    requires:
+      visible: [sheet_receipt]
+    do:
+      - click: btn_receipt_close
+    expect:
+      screen: Files
+      absent: [sheet_receipt]
 
   - step_id: family_files_names_the_household
     title: Family › Files lists the picked household's room, and says which

@@ -48,6 +48,24 @@ sealed interface FileDetailsState {
     data class Failed(val attestationId: String) : FileDetailsState
 }
 
+/**
+ * Where one file's bytes are, read when its receipt opens (CSD-007 `holders`, `GET /v1/files/{id}/custody`):
+ * the receipt's "Where the bytes are" row. Its own read beside [FileDetailsState], so one failing does not
+ * blank the other. Exactly one of these at a time.
+ */
+sealed interface FileHoldersState {
+    /** No receipt is open: nothing was asked and nothing is held. */
+    data object Closed : FileHoldersState
+    data class Loading(val attestationId: String) : FileHoldersState
+    data class Shown(val attestationId: String, val custody: ai.ciris.mobile.shared.models.drive.CustodyAnswer) : FileHoldersState
+
+    /** The node answered no, with a reason id. */
+    data class Refused(val attestationId: String, val refusal: NodeRefusal) : FileHoldersState
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id. Drawn with its retry. */
+    data class Failed(val attestationId: String) : FileHoldersState
+}
+
 /** An act on one file (the author's withdraw, the room's moderation acts), and how it ended. */
 sealed interface FileActState {
     // No RENAME or MOVE: every node answers 501 `files.revision_awaits_persist` to both (CSD-007 §3.2).
@@ -185,11 +203,55 @@ class FilesViewModel(
     /** The open receipt's details: what the node holds of that one row now. */
     val details: StateFlow<FileDetailsState> = _details.asStateFlow()
 
+    private val _holders = MutableStateFlow<FileHoldersState>(FileHoldersState.Closed)
+    /** The open receipt's "Where the bytes are": what the node says of who holds that one file now. */
+    val holders: StateFlow<FileHoldersState> = _holders.asStateFlow()
+
+    /** The listed row [attestationId], for the query a per-file read takes (its own cohort and room). */
+    private fun listedEntry(attestationId: String): DriveEntry? =
+        (_state.value as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == attestationId } }
+
     /**
-     * A receipt opened on the file [attestationId]: read its row again. The last
-     * receipt's details are dropped first, so one file's are never drawn under another.
+     * Ask who holds the file [attestationId] (`GET /v1/files/{id}/custody`), with the row's own cohort
+     * and room where the listing has the row. A reason id makes the answer a refusal; anything else
+     * that is not an answer is a read that failed, and is never drawn as "nobody holds it".
+     */
+    private fun openHolders(attestationId: String) {
+        _holders.value = FileHoldersState.Loading(attestationId)
+        val entry = listedEntry(attestationId)
+        val target = CustodyTarget(
+            attestationId,
+            cohort = entry?.cohort ?: if (room != null) FilesCohort.COMMUNITY.wire else cohort.wire,
+            roomId = entry?.roomId ?: room,
+            name = entry?.filename,
+        )
+        viewModelScope.launch {
+            val next = try {
+                FileHoldersState.Shown(attestationId, api.readCustody(target.attestationId, target.cohort, target.queryRoom))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                if (e.reasonId != null) FileHoldersState.Refused(attestationId, e) else FileHoldersState.Failed(attestationId)
+            } catch (e: Exception) {
+                PlatformLogger.w("FilesVM", "readCustody failed: ${e::class.simpleName}")
+                FileHoldersState.Failed(attestationId)
+            }
+            // An answer for a receipt that has since closed, or for another file's, is not drawn.
+            if ((_holders.value as? FileHoldersState.Loading)?.attestationId == attestationId) _holders.value = next
+        }
+    }
+
+    /** The retry a failed "Where the bytes are" read is drawn with. */
+    fun retryHolders() {
+        (_holders.value as? FileHoldersState.Failed)?.let { openHolders(it.attestationId) }
+    }
+
+    /**
+     * A receipt opened on the file [attestationId]: read its row again, and who holds its bytes.
+     * The last receipt's answers are dropped first, so one file's are never drawn under another.
      */
     fun openDetails(attestationId: String) {
+        openHolders(attestationId)
         _details.value = FileDetailsState.Loading(attestationId)
         viewModelScope.launch {
             val next = try {
@@ -213,9 +275,10 @@ class FilesViewModel(
         (_details.value as? FileDetailsState.Failed)?.let { openDetails(it.attestationId) }
     }
 
-    /** The receipt closed: its details are let go. */
+    /** The receipt closed: its details and its holders are let go. */
     fun closeDetails() {
         _details.value = FileDetailsState.Closed
+        _holders.value = FileHoldersState.Closed
     }
 
     /** Withdraw [entry]. Author only; the others in the room no longer see it. */
