@@ -285,7 +285,9 @@ rule, in `RingAlerts`, with the platform behind two seams (`RingSound`, `RingNot
   and out; `RingPattern`), so there is no audio file and no licence to clear.
 * **A system notice** is also given for a ring that arrives while the app is not in
   front, once per ring, and taken back when that ring ends: "{who} is calling" and "Open
-  CIRIS to answer or decline." It has no Answer or Decline of its own.
+  CIRIS to answer or decline." It has no Answer or Decline of its own. A notice that says
+  someone is calling after they stopped is untrue, so how it is taken back is stated per
+  platform in the table below, and the one place it is not (macOS) is a declared gap.
 * **The banner says which.** The caller's line (`txt_call_incoming_<room>`) carries
   `sound` or `quiet`: what `RingAlerts` asked of the sound seam.
 * **In test mode the sound seam is silent and nothing is given to the system**
@@ -295,7 +297,8 @@ rule, in `RingAlerts`, with the platform behind two seams (`RingSound`, `RingNot
 
 | Platform | The sound | The system's notice |
 |---|---|---|
-| Desktop (Windows, macOS, Linux) | The pattern on the default output device, on a thread of its own (`DesktopRingSound`). No device: the banner rings without a sound | A tray notice when none of the app's windows is the active one. No tray on this desktop: none |
+| Desktop (Windows, Linux) | The pattern on the default output device, on a thread of its own (`DesktopRingSound`). No device: the banner rings without a sound | When none of the app's windows is the active one: a tray icon of the ring's own, with the caller's line as its tooltip, and the notice shown from it. **Taken back by removing that icon when the ring ends** (`TrayRingNotifier`): the toolkit can show a tray message and has no call to withdraw one, so the notice is tied to an icon that lives only as long as the ring. On Linux the toolkit draws the message itself, closes it after 10 s and disposes it with its icon (JDK 17 `XTrayIconPeer`, `InfoWindow.Balloon`); on Windows the message belongs to the icon it was posted from and goes when the icon is deleted (the system's contract; **not run on Windows**). No tray on this desktop: none |
+| Desktop (macOS) | The same sound | When none of the app's windows is the active one: a Notification Centre notice, posted from the app's menu-bar icon. **Not taken back** (`csd:code_gaps`, `ring-notice-stays-macos`): the banner goes by itself after a few seconds, and its entry stays in Notification Centre until the person clears it, so it can say "{who} is calling" after the ring ended. The toolkit hands the notice to the system and has no call to withdraw it, and removing the icon it came from does not (JDK 17 `CTrayIcon`). Closing it needs the system's own notification interface |
 | Android | The pattern as a ringtone (`USAGE_NOTIFICATION_RINGTONE`): the loudspeaker, at the ring volume, silent when the phone is on silent or vibrate. Before this it went out as a voice call, through the earpiece | A notification on its own silent channel ("Calls"), only where notifications are already allowed: a ring never asks for the permission. Tapping it opens the app |
 | iOS | Through the call speaker, while the app is open | None |
 | Web | Through the call speaker, while the page is open | None |
@@ -315,8 +318,9 @@ client:
 
 **Run:** the rule and the desktop sound's thread by unit test (`RingAlertsTest`,
 `DesktopRingSoundTest`, a recorder in place of the line). **Not run:** the sound on any
-real speaker, the Android ringtone and notification on a phone, the tray notice, and
-anything on iOS.
+real speaker, the Android ringtone and notification on a phone, the tray notice on any
+desktop (its giving and taking back are held through the tray seam by
+`TrayRingNotifierTest`, with a recorder in place of the tray), and anything on iOS.
 
 **Not built.** The participants list as its own element, receive quality per member
 (`…/call/layers`), the two facts before joining, an active-speaker view, and saving
@@ -1459,6 +1463,11 @@ Kotlin does another.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'call_rooms'
   owner: 'Eric: the open questions in 2.3'
+- id: ring-notice-stays-macos
+  card: 'Ringing: the system notice given for a ring while the app is not in front is taken back when that ring ends'
+  code: 'on macOS the notice is posted through AWT from the app''s standing menu-bar icon (MacStandingNotifier) and its clear does nothing: Notification Centre keeps the entry after the ring ended, and AWT has no call to withdraw it. Windows and Linux take it back by removing the ring''s own tray icon (TrayRingNotifier)'
+  where: client/shared/src/desktopMain/kotlin/ai/ciris/mobile/shared/calls/RingAlerts.desktop.kt
+  open_while: 'object MacStandingNotifier'
 - id: rejoin-alert-undrawn
   card: 'L12: a Rejoin sends the kind and the alert of the first join again, and states both at the press'
   code: 'both Rejoin buttons say only Rejoin; the kind is on screen as call_ready, and the alert chosen before the first join is sent again (wantsAlert) and drawn nowhere'

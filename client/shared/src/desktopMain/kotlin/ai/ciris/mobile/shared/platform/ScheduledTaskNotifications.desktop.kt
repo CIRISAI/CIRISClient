@@ -85,7 +85,7 @@ actual object ScheduledTaskNotifications {
     }
 
     /** The app icon from the jar, decoded now; a plain square when the jar has none. */
-    private fun trayImage(): Image =
+    internal fun trayImage(): Image =
         javaClass.getResourceAsStream(TRAY_ICON)?.use { runCatching { ImageIO.read(it) }.getOrNull() }
             ?: BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).also { img ->
                 val g = img.createGraphics()

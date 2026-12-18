@@ -74,8 +74,77 @@ internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine)
     }
 }
 
-/** The tray's notice. It shows once and the system puts it away; there is nothing to take back. */
-private object TrayRingNotifier : RingNotifier {
+/** A tray icon that is there for one ring: it carries that ring's notice, and goes when the ring does. */
+internal interface RingTrayIcon {
+    fun say(title: String, text: String)
+    fun remove()
+}
+
+/** This desktop's tray, as a ring's notice needs it. */
+internal fun interface RingTray {
+    /** A new icon with [tooltip], or null where this desktop has no tray. */
+    fun put(tooltip: String): RingTrayIcon?
+}
+
+/**
+ * Windows and Linux: a ring's notice is given from a tray icon of its own, there while the
+ * ring is and removed when it ends, so nothing of the notice outlives the ring (CSD-134,
+ * "The ring's sound and the system's notice"). A notice posted from the app's standing icon
+ * could not be taken back: AWT's `TrayIcon` has a call to show a message and none to
+ * withdraw one, on any system. What removing the icon does to its message is the system's:
+ * on Linux AWT draws the message itself and disposes it with the icon (`XTrayIconPeer`); on
+ * Windows the message belongs to the icon it was posted from.
+ */
+internal class TrayRingNotifier(private val tray: RingTray) : RingNotifier {
+    private val icons = HashMap<String, RingTrayIcon>()
+
+    @Synchronized override fun show(room: String, title: String, text: String) {
+        if (room in icons) return
+        // No tray on this desktop, or a tray that would not take the icon: no notice, and no fault.
+        val icon = runCatching { tray.put(title) }.getOrNull() ?: return
+        icons[room] = icon
+        runCatching { icon.say(title, text) }
+            .onFailure { PlatformLogger.w(TAG, "[ring] the tray did not show the notice: ${it::class.simpleName}") }
+    }
+
+    @Synchronized override fun clear(room: String) {
+        val icon = icons.remove(room) ?: return
+        runCatching { icon.remove() }
+            .onFailure { PlatformLogger.w(TAG, "[ring] the ring's tray icon was not removed: ${it::class.simpleName}") }
+    }
+
+    private companion object {
+        const val TAG = "RingNotice"
+    }
+}
+
+/** The real tray. Every AWT call is made on the event thread, in the order asked: add, say, remove. */
+private object AwtRingTray : RingTray {
+    override fun put(tooltip: String): RingTrayIcon? {
+        if (!java.awt.SystemTray.isSupported()) return null
+        val icon = java.awt.TrayIcon(ScheduledTaskNotifications.trayImage(), tooltip).apply { isImageAutoSize = true }
+        java.awt.EventQueue.invokeLater { runCatching { java.awt.SystemTray.getSystemTray().add(icon) } }
+        return object : RingTrayIcon {
+            override fun say(title: String, text: String) = java.awt.EventQueue.invokeLater {
+                runCatching { icon.displayMessage(title, text, java.awt.TrayIcon.MessageType.INFO) }
+            }
+            override fun remove() = java.awt.EventQueue.invokeLater {
+                runCatching { java.awt.SystemTray.getSystemTray().remove(icon) }
+            }
+        }
+    }
+}
+
+/**
+ * macOS: the notice is posted from the app's standing menu-bar icon, and it is NOT taken back.
+ * AWT hands it to Notification Centre (`CTrayIcon.nativeShowNotification`), which keeps it
+ * after its banner has gone, and AWT has no call that withdraws one; removing the icon it
+ * came from does not either (`CTrayIcon.dispose`). So an entry that says someone is calling
+ * can stay after the ring ended, until the person clears it. Declared in CSD-134
+ * `csd:code_gaps`, `ring-notice-stays-macos`; withdrawing it needs the system's own
+ * notification interface, which this app does not reach yet.
+ */
+private object MacStandingNotifier : RingNotifier {
     override fun show(room: String, title: String, text: String) =
         ScheduledTaskNotifications.showImmediateNotification(title, text, null)
     override fun clear(room: String) = Unit
@@ -83,7 +152,11 @@ private object TrayRingNotifier : RingNotifier {
 
 internal actual fun platformRingSound(scope: CoroutineScope): RingSound = DesktopRingSound()
 
-internal actual fun platformRingNotifier(): RingNotifier = TrayRingNotifier
+internal actual fun platformRingNotifier(): RingNotifier = desktopRingNotifier(System.getProperty("os.name").orEmpty())
+
+/** Which notice this desktop gets, by the system's name; [tray] is the real one outside a test. */
+internal fun desktopRingNotifier(osName: String, tray: RingTray = AwtRingTray): RingNotifier =
+    if (osName.lowercase().contains("mac")) MacStandingNotifier else TrayRingNotifier(tray)
 
 /** In front means one of this app's windows is the active one. */
 internal actual fun platformAppInFront(): Boolean =
