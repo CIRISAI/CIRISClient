@@ -2575,6 +2575,448 @@ fun CIRISApp(
                     onStay = { secondCall = null },
                 )
             }
+            // Screen.SkillStudio: out of the screen switch for the same reason as the call's screen below.
+            val skillStudioScreenContent: @Composable () -> Unit = {
+                // Collect SkillStudioViewModel state
+                val skillStudioState by skillStudioViewModel.state.collectAsState()
+                val skillStudioDialogState by skillStudioViewModel.dialogState.collectAsState()
+                // CSD-015: the paste door and the held list (SkillImportViewModel).
+                val heldSkills by skillImportViewModel.importedSkills.collectAsState()
+                val pendingRemoval by skillImportViewModel.pendingRemoval.collectAsState()
+                val showPasteDoor by skillImportViewModel.showImportDialog.collectAsState()
+                val importPhase by skillImportViewModel.importPhase.collectAsState()
+                val skillMdContent by skillImportViewModel.skillMdContent.collectAsState()
+                val sourceUrl by skillImportViewModel.sourceUrl.collectAsState()
+                val skillPreview by skillImportViewModel.preview.collectAsState()
+                val importResult by skillImportViewModel.importResult.collectAsState()
+                val isSkillLoading by skillImportViewModel.isLoading.collectAsState()
+                val skillError by skillImportViewModel.error.collectAsState()
+                LaunchedEffect(Unit) { skillImportViewModel.fetchImportedSkills() }
+                if (showPasteDoor) {
+                    SkillImportDialog(
+                        phase = importPhase,
+                        skillMdContent = skillMdContent,
+                        sourceUrl = sourceUrl,
+                        preview = skillPreview,
+                        importResult = importResult,
+                        isLoading = isSkillLoading,
+                        error = skillError,
+                        onContentChanged = { skillImportViewModel.updateSkillMdContent(it) },
+                        onSourceUrlChanged = { skillImportViewModel.updateSourceUrl(it) },
+                        onPreview = { skillImportViewModel.previewSkill() },
+                        onImport = { skillImportViewModel.importSkill() },
+                        onDismiss = { skillImportViewModel.closeImportDialog() }
+                    )
+                }
+                pendingRemoval?.let { skill ->
+                    ai.ciris.mobile.shared.ui.screens.SkillRemovalSheet(
+                        skill = skill,
+                        onConfirm = { skillImportViewModel.confirmRemoval() },
+                        onDismiss = { skillImportViewModel.cancelRemoval() }
+                    )
+                }
+
+                // Initialize with new draft when entering screen
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i("CIRISApp", "[Screen.SkillStudio] Opening skill studio")
+                    skillStudioViewModel.createNewDraft()
+                }
+
+                SkillStudioScreen(
+                    state = skillStudioState,
+                    dialogState = skillStudioDialogState,
+                    heldSkills = {
+                        ai.ciris.mobile.shared.ui.screens.SkillsHeldSection(
+                            state = heldSkills,
+                            onPaste = { skillImportViewModel.openImportDialog() },
+                            onRemove = { skillImportViewModel.requestRemoval(it) }
+                        )
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.SkillStudio] Navigating back to Adapters")
+                        currentScreen = Screen.Adapters
+                    },
+                    onCreateNew = { skillStudioViewModel.createNewDraft() },
+                    onShowPreview = { skillStudioViewModel.showPreview() },
+                    onBackToEditing = { skillStudioViewModel.backToEditing() },
+                    onImport = { skillStudioViewModel.importAsAdapter() },
+                    onValidateAndImport = { skillStudioViewModel.validateAndShowSecurityReport() },
+                    // Metadata
+                    onUpdateName = { skillStudioViewModel.updateName(it) },
+                    onUpdateDescription = { skillStudioViewModel.updateDescription(it) },
+                    onUpdateVersion = { skillStudioViewModel.updateVersion(it) },
+                    onUpdateCategory = { skillStudioViewModel.updateCategory(it) },
+                    onUpdateInstructions = { skillStudioViewModel.updateInstructions(it) },
+                    onShowAddTagDialog = { skillStudioViewModel.showAddTagDialog() },
+                    onAddTag = { skillStudioViewModel.addTag(it) },
+                    onRemoveTag = { skillStudioViewModel.removeTag(it) },
+                    // Tools
+                    onShowAddToolDialog = { skillStudioViewModel.showAddToolDialog() },
+                    onShowEditToolDialog = { skillStudioViewModel.showEditToolDialog(it) },
+                    onSaveTool = { skillStudioViewModel.saveTool(it) },
+                    onDeleteTool = { skillStudioViewModel.deleteTool(it) },
+                    // Parameters
+                    onShowAddParameterDialog = { skillStudioViewModel.showAddParameterDialog(it) },
+                    onSaveParameter = { skillStudioViewModel.saveParameter(it) },
+                    onDeleteParameter = { toolIdx, paramIdx -> skillStudioViewModel.deleteParameter(toolIdx, paramIdx) },
+                    // Env Vars
+                    onShowAddEnvVarDialog = { skillStudioViewModel.showAddEnvVarDialog() },
+                    onShowEditEnvVarDialog = { skillStudioViewModel.showEditEnvVarDialog(it) },
+                    onSaveEnvVar = { skillStudioViewModel.saveEnvVar(it) },
+                    onDeleteEnvVar = { skillStudioViewModel.deleteEnvVar(it) },
+                    // Binaries
+                    onAddBinary = { skillStudioViewModel.addBinary(it) },
+                    onRemoveBinary = { skillStudioViewModel.removeBinary(it) },
+                    // Card expansion
+                    onToggleCard = { skillStudioViewModel.toggleCardExpansion(it) },
+                    // Dialog
+                    onDismissDialog = { skillStudioViewModel.dismissDialog() },
+                    // Preview tabs
+                    onSetPreviewTab = { skillStudioViewModel.setPreviewTab(it) }
+                )
+            }
+            // Screen.Adapters: out of the screen switch for the same reason as the call's screen below.
+            val adaptersScreenContent: @Composable () -> Unit = {
+                val adaptersList by adaptersViewModel.adapters.collectAsState()
+                val isAdaptersConnected by adaptersViewModel.isConnected.collectAsState()
+                val isAdaptersLoading by adaptersViewModel.isLoading.collectAsState()
+                val adaptersStatusMessage by adaptersViewModel.statusMessage.collectAsState()
+                val adaptersOperationInProgress by adaptersViewModel.operationInProgress.collectAsState()
+                val adaptersListFailure by adaptersViewModel.listFailure.collectAsState()
+                // Wizard state
+                val showWizardDialog by adaptersViewModel.showWizardDialog.collectAsState()
+                val loadableAdapters by adaptersViewModel.loadableAdapters.collectAsState()
+                val wizardSession by adaptersViewModel.wizardSession.collectAsState()
+                val wizardError by adaptersViewModel.wizardError.collectAsState()
+                val wizardLoading by adaptersViewModel.wizardLoading.collectAsState()
+                val discoveredItems by adaptersViewModel.discoveredItems.collectAsState()
+                val discoveryExecuted by adaptersViewModel.discoveryExecuted.collectAsState()
+                // Expansion state
+                val expandedAdapterIds by adaptersViewModel.expandedAdapterIds.collectAsState()
+                val adapterDetails by adaptersViewModel.adapterDetails.collectAsState()
+
+                PlatformLogger.d("CIRISApp", "[Screen.Adapters] Rendering adapters screen: " +
+                        "adapters=${adaptersList.size}, connected=$isAdaptersConnected, " +
+                        "isLoading=$isAdaptersLoading, operationInProgress=$adaptersOperationInProgress")
+
+                // Fetch adapters immediately and start polling when screen is visible
+                DisposableEffect(Unit) {
+                    PlatformLogger.i("CIRISApp", "[Screen.Adapters] Fetching adapters and starting polling")
+                    adaptersViewModel.fetchAdapters()  // Immediate fetch on screen entry
+                    adaptersViewModel.startPolling()   // Then poll for updates
+                    onDispose {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Stopping adapter polling")
+                        adaptersViewModel.stopPolling()
+                    }
+                }
+
+                // Log status messages
+                LaunchedEffect(adaptersStatusMessage) {
+                    if (adaptersStatusMessage != null) {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Status: $adaptersStatusMessage")
+                    }
+                }
+
+                AdaptersScreen(
+                    adapters = adaptersList,
+                    listFailure = adaptersListFailure,
+                    isConnected = isAdaptersConnected,
+                    isLoading = isAdaptersLoading || adaptersOperationInProgress,
+                    expandedAdapterIds = expandedAdapterIds,
+                    adapterDetails = adapterDetails,
+                    onToggleExpanded = { adapterId ->
+                        PlatformLogger.d("CIRISApp", "[Screen.Adapters] Toggling expansion for: $adapterId")
+                        adaptersViewModel.toggleExpanded(adapterId)
+                    },
+                    onEditConfig = { adapterType ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Edit config for: $adapterType")
+                        adaptersViewModel.editAdapterConfig(adapterType)
+                    },
+                    onReauthAdapter = { adapterType, authStepId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Re-auth for: $adapterType, authStepId=$authStepId")
+                        adaptersViewModel.reauthAdapter(adapterType, authStepId)
+                    },
+                    onReloadAdapter = { adapterId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Reloading adapter: $adapterId")
+                        adaptersViewModel.reloadAdapter(adapterId)
+                    },
+                    onRemoveAdapter = { adapterId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Removing adapter: $adapterId")
+                        adaptersViewModel.removeAdapter(adapterId)
+                    },
+                    onAddAdapter = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Add adapter requested")
+                        adaptersViewModel.addAdapter()
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] User triggered refresh")
+                        adaptersViewModel.refresh()
+                    },
+                    onImportSkill = {
+                        // CSD-015: the paste door lives on the Skills card now
+                        // (the former Screen.SkillImport folded into SkillStudio).
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Import skill requested")
+                        skillImportViewModel.openImportDialog()
+                        currentScreen = Screen.SkillStudio
+                    },
+                    onSkillStudio = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
+                        currentScreen = Screen.SkillStudio
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
+                    connectorsSection = {
+                        val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
+                            ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
+                                ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
+                            )
+                        }
+                        LaunchedEffect(Unit) { connectorsVm.load() }
+                        ai.ciris.mobile.shared.ui.screens.AdapterConnectorsSection(
+                            list = connectorsVm.list.collectAsState().value,
+                            tests = connectorsVm.tests.collectAsState().value,
+                            removeRefused = connectorsVm.removeRefused.collectAsState().value,
+                            onTest = { id -> connectorsVm.test(id) },
+                            onRemove = { id -> connectorsVm.remove(id) },
+                        )
+                    },
+                )
+
+                // Adapter wizard dialog - show when dialog is open OR when there's an error to display
+                val currentOauthUrl by adaptersViewModel.oauthUrl.collectAsState()
+                val awaitingOAuthCallback by adaptersViewModel.awaitingOAuthCallback.collectAsState()
+                val selectOptions by adaptersViewModel.selectOptions.collectAsState()
+
+                if (showWizardDialog || wizardError != null) {
+                    AdapterWizardDialog(
+                        loadableAdapters = loadableAdapters,
+                        wizardSession = wizardSession,
+                        isLoading = wizardLoading,
+                        error = wizardError,
+                        discoveredItems = discoveredItems,
+                        discoveryExecuted = discoveryExecuted,
+                        oauthUrl = currentOauthUrl,
+                        awaitingOAuthCallback = awaitingOAuthCallback,
+                        selectOptions = selectOptions,
+                        onSelectType = { adapterType ->
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected type: $adapterType")
+                            adaptersViewModel.startWizard(adapterType)
+                        },
+                        onLoadDirectly = { adapterType ->
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Loading directly: $adapterType")
+                            adaptersViewModel.loadAdapterDirectly(adapterType)
+                        },
+                        onSubmitStep = { stepData ->
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting step with ${stepData.size} fields")
+                            adaptersViewModel.submitWizardStep(stepData)
+                        },
+                        onSelectDiscoveredItem = { item ->
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
+                            adaptersViewModel.selectDiscoveredItem(item)
+                        },
+                        onSubmitManualUrl = { url ->
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
+                            adaptersViewModel.submitManualUrl(url)
+                        },
+                        onRetryDiscovery = {
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Retrying discovery")
+                            adaptersViewModel.executeDiscoveryStep()
+                        },
+                        onInitiateOAuth = {
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Initiating OAuth")
+                            adaptersViewModel.initiateOAuthStep()
+                        },
+                        onCheckOAuthStatus = {
+                            adaptersViewModel.checkOAuthOnResume()
+                        },
+                        onBack = {
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Back pressed")
+                            adaptersViewModel.wizardBack()
+                        },
+                        onDismiss = {
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Dialog dismissed")
+                            adaptersViewModel.closeWizard()
+                        }
+                    )
+                }
+            }
+            // Screen.WiseAuthority: out of the screen switch for the same reason as the call's screen below.
+            val wiseAuthorityScreenContent: @Composable () -> Unit = {
+                val waStatus by wiseAuthorityViewModel.waStatus.collectAsState()
+                val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
+                val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
+                val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
+                val waError by wiseAuthorityViewModel.error.collectAsState()
+                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
+                val approvals by wiseAuthorityViewModel.approvals.collectAsState()
+                val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
+                val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.WiseAuthority] Starting WA polling")
+                    wiseAuthorityViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.WiseAuthority] Stopping WA polling")
+                        wiseAuthorityViewModel.stopPolling()
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.WiseAuthority] Rendering WA screen: " +
+                        "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
+                        "isLoading=$isWALoading, isResolving=$isResolving")
+
+                // Log status/error messages
+                LaunchedEffect(waError) {
+                    if (waError != null) {
+                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
+                    }
+                }
+                LaunchedEffect(waSuccess) {
+                    if (waSuccess != null) {
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
+                        wiseAuthorityViewModel.clearSuccess()
+                    }
+                }
+
+                val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
+                val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
+                val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
+                WiseAuthorityScreen(
+                    waStatus = waStatus,
+                    deferrals = deferrals,
+                    deferralMeta = deferralMeta,
+                    identityOutcome = identityOutcome,
+                    onResolveIdentity = { deferralId, resolution, guidance, subject ->
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
+                        wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
+                    },
+                    onIdentityOutcomeSeen = { wiseAuthorityViewModel.clearIdentityOutcome() },
+                    notificationsBlocked = waAlertsBlocked,
+                    isLoading = isWALoading,
+                    isResolving = isResolving,
+                    onResolveDeferral = { deferralId, resolution, guidance ->
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving deferral: $deferralId -> $resolution")
+                        wiseAuthorityViewModel.resolveDeferral(deferralId, resolution, guidance)
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
+                        wiseAuthorityViewModel.refresh()
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    approvals = approvals,
+                    budgetCapability = budgetCapability,
+                    // Grant + spend ledger + remaining trust envelope for the
+                    // open approval, fetched from GET /v1/tickets/{id}/budget.
+                    // The headroom is the same number the spend gate applies;
+                    // null when the agent resolves no envelope, in which case the
+                    // row is simply omitted.
+                    selectedBudgetState = selectedBudgetState,
+                    onApprovalOpened = { approvalId ->
+                        wiseAuthorityViewModel.loadBudgetState(approvalId)
+                    },
+                    onApprovalClosed = { wiseAuthorityViewModel.clearBudgetState() },
+                    onGrantBudget = { approvalId, amount, currency, expiryHours, reason, promote, overGrantConfirmed ->
+                        PlatformLogger.i(
+                            "CIRISApp",
+                            "[Screen.WiseAuthority] Granting budget $amount $currency on $approvalId " +
+                                "(promote=$promote, overGrantConfirmed=$overGrantConfirmed)"
+                        )
+                        wiseAuthorityViewModel.grantBudget(
+                            approvalId = approvalId,
+                            amount = amount,
+                            currency = currency,
+                            purpose = reason.ifBlank {
+                                approvals.firstOrNull { it.id == approvalId }
+                                    ?.requestedBudget?.purpose.orEmpty()
+                            },
+                            expiresInHours = expiryHours,
+                            promote = promote,
+                            overGrantConfirmed = overGrantConfirmed,
+                        )
+                    },
+                    onPromoteProposal = { approvalId, note ->
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Promoting proposal $approvalId")
+                        wiseAuthorityViewModel.promoteProposal(approvalId, note.ifBlank { null })
+                    },
+                    onRejectProposal = { approvalId, reason ->
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Rejecting proposal $approvalId")
+                        wiseAuthorityViewModel.rejectProposal(approvalId, reason.ifBlank { null })
+                    },
+                    onDeferProposal = { approvalId, note ->
+                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Deferring proposal $approvalId")
+                        wiseAuthorityViewModel.deferProposal(approvalId, note.ifBlank { null })
+                    },
+                )
+            }
+            // The call's own screen. A lambda of its own, beside the screen switch and not inside it: that
+            // switch is one method, and it had grown past the size the Android compiler writes (a method is
+            // at most 64 KB; `mainScreenContent` did not compile for Android on main at d8d2dc84).
+            val callScreen: @Composable (Screen.Call) -> Unit = { call ->
+                // The call itself, only where the node serves the call routes (CSD-134).
+                // Test mode captures a tone and a test pattern: the runner has no devices.
+                val roomId = call.room.communityId
+                val callVm = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
+                    // The call already held for this room (the person came back to it), else a new one.
+                    val held = activeCalls.callFor(roomId, effectiveNodeUrl)
+                    held ?: remember(roomId, effectiveNodeUrl) {
+                        val real = ai.ciris.mobile.shared.calls.media.platformCallMediaDevices()
+                        ai.ciris.mobile.shared.viewmodels.CallViewModel(
+                            room = roomId,
+                            transport = { scope -> apiClient.callTransport(effectiveNodeUrl, scope) },
+                            devices = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
+                                ai.ciris.mobile.shared.calls.media.TestModeDevices(real, kotlinx.coroutines.GlobalScope)
+                            } else real,
+                            relayNode = ai.ciris.mobile.shared.calls.RelayNode.of(effectiveNodeUrl),
+                        )
+                    }
+                } else null
+                // The app holds the call (CSD-134 §2.3). Leaving this screen keeps a call that is
+                // joining or joined, as the call bar; one never joined, or ended, is let go here.
+                LaunchedEffect(callVm) {
+                    if (callVm != null) {
+                        activeCalls.hold(roomId, effectiveNodeUrl, call.room.contactLabel, callVm)
+                        activeCallRoute = call.room
+                    }
+                }
+                DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
+                val contacts by contactsViewModel.contacts.collectAsState()
+                CallScreen(
+                    answer = call.answer,
+                    roomPeople = call.room.memberCount,
+                    alertOffered = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING),
+                    roomLabel = call.room.contactLabel,
+                    onBack = { currentScreen = call.room },
+                    call = callVm,
+                    nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
+                    // The room's chat, messages and files, beside the call. Nothing here
+                    // leaves the call screen: leaving it would end the call.
+                    chat = { onClose ->
+                        ChatScreen(
+                            viewModel = userChatViewModel,
+                            contactKeyId = call.room.contactKeyId,
+                            communityId = call.room.communityId,
+                            contactLabel = call.room.contactLabel,
+                            memberCount = call.room.memberCount,
+                            onBack = onClose,
+                            custody = fileCustodyViewModel,
+                            roomFiles = { room ->
+                                ai.ciris.mobile.shared.viewmodels.FilesViewModel(
+                                    drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
+                                )
+                            },
+                            onModerateItem = null,
+                            onCall = null,
+                        )
+                    },
+                )
+            }
             // The bar: on every screen but the call's own, while the call goes on.
             val callBar: @Composable () -> Unit = {
                 val held = activeCall
@@ -2595,11 +3037,43 @@ fun CIRISApp(
                 }
             }
 
+            // A call already running in the room on screen (CSD-134 §2.3, CIRISClient#509): one
+            // line and Join, for someone who was not rung, came late, or is on a second device.
+            val liveCalls by ringWatcher.live.collectAsState()
+            val liveBar: @Composable () -> Unit = {
+                val route = currentScreen as? Screen.UserChat
+                val ringingRooms by ringWatcher.ringing.collectAsState()
+                val noticeRooms by ringWatcher.notices.collectAsState()
+                val bar = if (!nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) null
+                else ai.ciris.mobile.shared.calls.LiveCalls.barFor(
+                    openRoom = route?.communityId,
+                    live = liveCalls,
+                    inCallRoom = activeCall?.room?.takeIf { activeCallState != null && ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState) },
+                    ringing = (ringingRooms + noticeRooms).map { it.room }.toSet(),
+                    devices = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_DEVICES),
+                )
+                if (bar != null && route != null) {
+                    ai.ciris.mobile.shared.ui.screens.CallLiveBar(
+                        bar = bar,
+                        // The same door as the room's Call button: a call in another room asks first.
+                        onJoin = {
+                            openCall(
+                                Screen.Call(
+                                    room = route,
+                                    answer = if (bar.video) ai.ciris.mobile.shared.platform.CallKind.VIDEO
+                                    else ai.ciris.mobile.shared.platform.CallKind.VOICE,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
                 // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
                 val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
                 androidx.compose.foundation.layout.Column(modifier = contentModifier) {
-                if (barOnTop) callBar()
+                if (barOnTop) { callBar(); liveBar() }
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
             // What is COMPOSED, reported from inside the content (CIRISClient#149).
             ReportComposedScreen(composedScreen(currentScreen, brainPresent))
@@ -4183,285 +4657,9 @@ fun CIRISApp(
                 )
             }
 
-            Screen.Adapters -> {
-                val adaptersList by adaptersViewModel.adapters.collectAsState()
-                val isAdaptersConnected by adaptersViewModel.isConnected.collectAsState()
-                val isAdaptersLoading by adaptersViewModel.isLoading.collectAsState()
-                val adaptersStatusMessage by adaptersViewModel.statusMessage.collectAsState()
-                val adaptersOperationInProgress by adaptersViewModel.operationInProgress.collectAsState()
-                val adaptersListFailure by adaptersViewModel.listFailure.collectAsState()
-                // Wizard state
-                val showWizardDialog by adaptersViewModel.showWizardDialog.collectAsState()
-                val loadableAdapters by adaptersViewModel.loadableAdapters.collectAsState()
-                val wizardSession by adaptersViewModel.wizardSession.collectAsState()
-                val wizardError by adaptersViewModel.wizardError.collectAsState()
-                val wizardLoading by adaptersViewModel.wizardLoading.collectAsState()
-                val discoveredItems by adaptersViewModel.discoveredItems.collectAsState()
-                val discoveryExecuted by adaptersViewModel.discoveryExecuted.collectAsState()
-                // Expansion state
-                val expandedAdapterIds by adaptersViewModel.expandedAdapterIds.collectAsState()
-                val adapterDetails by adaptersViewModel.adapterDetails.collectAsState()
+            Screen.Adapters -> adaptersScreenContent()
 
-                PlatformLogger.d("CIRISApp", "[Screen.Adapters] Rendering adapters screen: " +
-                        "adapters=${adaptersList.size}, connected=$isAdaptersConnected, " +
-                        "isLoading=$isAdaptersLoading, operationInProgress=$adaptersOperationInProgress")
-
-                // Fetch adapters immediately and start polling when screen is visible
-                DisposableEffect(Unit) {
-                    PlatformLogger.i("CIRISApp", "[Screen.Adapters] Fetching adapters and starting polling")
-                    adaptersViewModel.fetchAdapters()  // Immediate fetch on screen entry
-                    adaptersViewModel.startPolling()   // Then poll for updates
-                    onDispose {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Stopping adapter polling")
-                        adaptersViewModel.stopPolling()
-                    }
-                }
-
-                // Log status messages
-                LaunchedEffect(adaptersStatusMessage) {
-                    if (adaptersStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Status: $adaptersStatusMessage")
-                    }
-                }
-
-                AdaptersScreen(
-                    adapters = adaptersList,
-                    listFailure = adaptersListFailure,
-                    isConnected = isAdaptersConnected,
-                    isLoading = isAdaptersLoading || adaptersOperationInProgress,
-                    expandedAdapterIds = expandedAdapterIds,
-                    adapterDetails = adapterDetails,
-                    onToggleExpanded = { adapterId ->
-                        PlatformLogger.d("CIRISApp", "[Screen.Adapters] Toggling expansion for: $adapterId")
-                        adaptersViewModel.toggleExpanded(adapterId)
-                    },
-                    onEditConfig = { adapterType ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Edit config for: $adapterType")
-                        adaptersViewModel.editAdapterConfig(adapterType)
-                    },
-                    onReauthAdapter = { adapterType, authStepId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Re-auth for: $adapterType, authStepId=$authStepId")
-                        adaptersViewModel.reauthAdapter(adapterType, authStepId)
-                    },
-                    onReloadAdapter = { adapterId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Reloading adapter: $adapterId")
-                        adaptersViewModel.reloadAdapter(adapterId)
-                    },
-                    onRemoveAdapter = { adapterId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Removing adapter: $adapterId")
-                        adaptersViewModel.removeAdapter(adapterId)
-                    },
-                    onAddAdapter = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Add adapter requested")
-                        adaptersViewModel.addAdapter()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] User triggered refresh")
-                        adaptersViewModel.refresh()
-                    },
-                    onImportSkill = {
-                        // CSD-015: the paste door lives on the Skills card now
-                        // (the former Screen.SkillImport folded into SkillStudio).
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Import skill requested")
-                        skillImportViewModel.openImportDialog()
-                        currentScreen = Screen.SkillStudio
-                    },
-                    onSkillStudio = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
-                        currentScreen = Screen.SkillStudio
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
-                    connectorsSection = {
-                        val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
-                            ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
-                                ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
-                            )
-                        }
-                        LaunchedEffect(Unit) { connectorsVm.load() }
-                        ai.ciris.mobile.shared.ui.screens.AdapterConnectorsSection(
-                            list = connectorsVm.list.collectAsState().value,
-                            tests = connectorsVm.tests.collectAsState().value,
-                            removeRefused = connectorsVm.removeRefused.collectAsState().value,
-                            onTest = { id -> connectorsVm.test(id) },
-                            onRemove = { id -> connectorsVm.remove(id) },
-                        )
-                    },
-                )
-
-                // Adapter wizard dialog - show when dialog is open OR when there's an error to display
-                val currentOauthUrl by adaptersViewModel.oauthUrl.collectAsState()
-                val awaitingOAuthCallback by adaptersViewModel.awaitingOAuthCallback.collectAsState()
-                val selectOptions by adaptersViewModel.selectOptions.collectAsState()
-
-                if (showWizardDialog || wizardError != null) {
-                    AdapterWizardDialog(
-                        loadableAdapters = loadableAdapters,
-                        wizardSession = wizardSession,
-                        isLoading = wizardLoading,
-                        error = wizardError,
-                        discoveredItems = discoveredItems,
-                        discoveryExecuted = discoveryExecuted,
-                        oauthUrl = currentOauthUrl,
-                        awaitingOAuthCallback = awaitingOAuthCallback,
-                        selectOptions = selectOptions,
-                        onSelectType = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected type: $adapterType")
-                            adaptersViewModel.startWizard(adapterType)
-                        },
-                        onLoadDirectly = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Loading directly: $adapterType")
-                            adaptersViewModel.loadAdapterDirectly(adapterType)
-                        },
-                        onSubmitStep = { stepData ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting step with ${stepData.size} fields")
-                            adaptersViewModel.submitWizardStep(stepData)
-                        },
-                        onSelectDiscoveredItem = { item ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
-                            adaptersViewModel.selectDiscoveredItem(item)
-                        },
-                        onSubmitManualUrl = { url ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
-                            adaptersViewModel.submitManualUrl(url)
-                        },
-                        onRetryDiscovery = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Retrying discovery")
-                            adaptersViewModel.executeDiscoveryStep()
-                        },
-                        onInitiateOAuth = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Initiating OAuth")
-                            adaptersViewModel.initiateOAuthStep()
-                        },
-                        onCheckOAuthStatus = {
-                            adaptersViewModel.checkOAuthOnResume()
-                        },
-                        onBack = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Back pressed")
-                            adaptersViewModel.wizardBack()
-                        },
-                        onDismiss = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Dialog dismissed")
-                            adaptersViewModel.closeWizard()
-                        }
-                    )
-                }
-            }
-
-            Screen.WiseAuthority -> {
-                val waStatus by wiseAuthorityViewModel.waStatus.collectAsState()
-                val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
-                val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
-                val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
-                val waError by wiseAuthorityViewModel.error.collectAsState()
-                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
-                val approvals by wiseAuthorityViewModel.approvals.collectAsState()
-                val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
-                val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.WiseAuthority] Starting WA polling")
-                    wiseAuthorityViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.WiseAuthority] Stopping WA polling")
-                        wiseAuthorityViewModel.stopPolling()
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.WiseAuthority] Rendering WA screen: " +
-                        "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
-                        "isLoading=$isWALoading, isResolving=$isResolving")
-
-                // Log status/error messages
-                LaunchedEffect(waError) {
-                    if (waError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
-                    }
-                }
-                LaunchedEffect(waSuccess) {
-                    if (waSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
-                        wiseAuthorityViewModel.clearSuccess()
-                    }
-                }
-
-                val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
-                val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
-                val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
-                WiseAuthorityScreen(
-                    waStatus = waStatus,
-                    deferrals = deferrals,
-                    deferralMeta = deferralMeta,
-                    identityOutcome = identityOutcome,
-                    onResolveIdentity = { deferralId, resolution, guidance, subject ->
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
-                        wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
-                    },
-                    onIdentityOutcomeSeen = { wiseAuthorityViewModel.clearIdentityOutcome() },
-                    notificationsBlocked = waAlertsBlocked,
-                    isLoading = isWALoading,
-                    isResolving = isResolving,
-                    onResolveDeferral = { deferralId, resolution, guidance ->
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving deferral: $deferralId -> $resolution")
-                        wiseAuthorityViewModel.resolveDeferral(deferralId, resolution, guidance)
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
-                        wiseAuthorityViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    approvals = approvals,
-                    budgetCapability = budgetCapability,
-                    // Grant + spend ledger + remaining trust envelope for the
-                    // open approval, fetched from GET /v1/tickets/{id}/budget.
-                    // The headroom is the same number the spend gate applies;
-                    // null when the agent resolves no envelope, in which case the
-                    // row is simply omitted.
-                    selectedBudgetState = selectedBudgetState,
-                    onApprovalOpened = { approvalId ->
-                        wiseAuthorityViewModel.loadBudgetState(approvalId)
-                    },
-                    onApprovalClosed = { wiseAuthorityViewModel.clearBudgetState() },
-                    onGrantBudget = { approvalId, amount, currency, expiryHours, reason, promote, overGrantConfirmed ->
-                        PlatformLogger.i(
-                            "CIRISApp",
-                            "[Screen.WiseAuthority] Granting budget $amount $currency on $approvalId " +
-                                "(promote=$promote, overGrantConfirmed=$overGrantConfirmed)"
-                        )
-                        wiseAuthorityViewModel.grantBudget(
-                            approvalId = approvalId,
-                            amount = amount,
-                            currency = currency,
-                            purpose = reason.ifBlank {
-                                approvals.firstOrNull { it.id == approvalId }
-                                    ?.requestedBudget?.purpose.orEmpty()
-                            },
-                            expiresInHours = expiryHours,
-                            promote = promote,
-                            overGrantConfirmed = overGrantConfirmed,
-                        )
-                    },
-                    onPromoteProposal = { approvalId, note ->
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Promoting proposal $approvalId")
-                        wiseAuthorityViewModel.promoteProposal(approvalId, note.ifBlank { null })
-                    },
-                    onRejectProposal = { approvalId, reason ->
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Rejecting proposal $approvalId")
-                        wiseAuthorityViewModel.rejectProposal(approvalId, reason.ifBlank { null })
-                    },
-                    onDeferProposal = { approvalId, note ->
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Deferring proposal $approvalId")
-                        wiseAuthorityViewModel.deferProposal(approvalId, note.ifBlank { null })
-                    },
-                )
-            }
+            Screen.WiseAuthority -> wiseAuthorityScreenContent()
 
             Screen.Services -> {
                 val servicesData by servicesViewModel.servicesData.collectAsState()
@@ -5122,66 +5320,7 @@ fun CIRISApp(
                 )
             }
 
-            is Screen.Call -> {
-                val call = currentScreen as Screen.Call
-                // The call itself, only where the node serves the call routes (CSD-134).
-                // Test mode captures a tone and a test pattern: the runner has no devices.
-                val roomId = call.room.communityId
-                val callVm = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                    // The call already held for this room (the person came back to it), else a new one.
-                    val held = activeCalls.callFor(roomId, effectiveNodeUrl)
-                    held ?: remember(roomId, effectiveNodeUrl) {
-                        val real = ai.ciris.mobile.shared.calls.media.platformCallMediaDevices()
-                        ai.ciris.mobile.shared.viewmodels.CallViewModel(
-                            room = roomId,
-                            transport = { scope -> apiClient.callTransport(effectiveNodeUrl, scope) },
-                            devices = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
-                                ai.ciris.mobile.shared.calls.media.TestModeDevices(real, kotlinx.coroutines.GlobalScope)
-                            } else real,
-                            relayNode = ai.ciris.mobile.shared.calls.RelayNode.of(effectiveNodeUrl),
-                        )
-                    }
-                } else null
-                // The app holds the call (CSD-134 §2.3). Leaving this screen keeps a call that is
-                // joining or joined, as the call bar; one never joined, or ended, is let go here.
-                LaunchedEffect(callVm) {
-                    if (callVm != null) {
-                        activeCalls.hold(roomId, effectiveNodeUrl, call.room.contactLabel, callVm)
-                        activeCallRoute = call.room
-                    }
-                }
-                DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
-                val contacts by contactsViewModel.contacts.collectAsState()
-                CallScreen(
-                    answer = call.answer,
-                    roomPeople = call.room.memberCount,
-                    alertOffered = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING),
-                    roomLabel = call.room.contactLabel,
-                    onBack = { currentScreen = call.room },
-                    call = callVm,
-                    nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
-                    // The room's chat, messages and files, beside the call. Nothing here
-                    // leaves the call screen: leaving it would end the call.
-                    chat = { onClose ->
-                        ChatScreen(
-                            viewModel = userChatViewModel,
-                            contactKeyId = call.room.contactKeyId,
-                            communityId = call.room.communityId,
-                            contactLabel = call.room.contactLabel,
-                            memberCount = call.room.memberCount,
-                            onBack = onClose,
-                            custody = fileCustodyViewModel,
-                            roomFiles = { room ->
-                                ai.ciris.mobile.shared.viewmodels.FilesViewModel(
-                                    drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
-                                )
-                            },
-                            onModerateItem = null,
-                            onCall = null,
-                        )
-                    },
-                )
-            }
+            is Screen.Call -> callScreen(currentScreen as Screen.Call)
 
             Screen.Delegations -> {
                 // Delegations card (Manage group): who the owner has authorized to
@@ -5738,105 +5877,7 @@ fun CIRISApp(
                 )
             }
 
-            Screen.SkillStudio -> {
-                // Collect SkillStudioViewModel state
-                val skillStudioState by skillStudioViewModel.state.collectAsState()
-                val skillStudioDialogState by skillStudioViewModel.dialogState.collectAsState()
-                // CSD-015: the paste door and the held list (SkillImportViewModel).
-                val heldSkills by skillImportViewModel.importedSkills.collectAsState()
-                val pendingRemoval by skillImportViewModel.pendingRemoval.collectAsState()
-                val showPasteDoor by skillImportViewModel.showImportDialog.collectAsState()
-                val importPhase by skillImportViewModel.importPhase.collectAsState()
-                val skillMdContent by skillImportViewModel.skillMdContent.collectAsState()
-                val sourceUrl by skillImportViewModel.sourceUrl.collectAsState()
-                val skillPreview by skillImportViewModel.preview.collectAsState()
-                val importResult by skillImportViewModel.importResult.collectAsState()
-                val isSkillLoading by skillImportViewModel.isLoading.collectAsState()
-                val skillError by skillImportViewModel.error.collectAsState()
-                LaunchedEffect(Unit) { skillImportViewModel.fetchImportedSkills() }
-                if (showPasteDoor) {
-                    SkillImportDialog(
-                        phase = importPhase,
-                        skillMdContent = skillMdContent,
-                        sourceUrl = sourceUrl,
-                        preview = skillPreview,
-                        importResult = importResult,
-                        isLoading = isSkillLoading,
-                        error = skillError,
-                        onContentChanged = { skillImportViewModel.updateSkillMdContent(it) },
-                        onSourceUrlChanged = { skillImportViewModel.updateSourceUrl(it) },
-                        onPreview = { skillImportViewModel.previewSkill() },
-                        onImport = { skillImportViewModel.importSkill() },
-                        onDismiss = { skillImportViewModel.closeImportDialog() }
-                    )
-                }
-                pendingRemoval?.let { skill ->
-                    ai.ciris.mobile.shared.ui.screens.SkillRemovalSheet(
-                        skill = skill,
-                        onConfirm = { skillImportViewModel.confirmRemoval() },
-                        onDismiss = { skillImportViewModel.cancelRemoval() }
-                    )
-                }
-
-                // Initialize with new draft when entering screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i("CIRISApp", "[Screen.SkillStudio] Opening skill studio")
-                    skillStudioViewModel.createNewDraft()
-                }
-
-                SkillStudioScreen(
-                    state = skillStudioState,
-                    dialogState = skillStudioDialogState,
-                    heldSkills = {
-                        ai.ciris.mobile.shared.ui.screens.SkillsHeldSection(
-                            state = heldSkills,
-                            onPaste = { skillImportViewModel.openImportDialog() },
-                            onRemove = { skillImportViewModel.requestRemoval(it) }
-                        )
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.SkillStudio] Navigating back to Adapters")
-                        currentScreen = Screen.Adapters
-                    },
-                    onCreateNew = { skillStudioViewModel.createNewDraft() },
-                    onShowPreview = { skillStudioViewModel.showPreview() },
-                    onBackToEditing = { skillStudioViewModel.backToEditing() },
-                    onImport = { skillStudioViewModel.importAsAdapter() },
-                    onValidateAndImport = { skillStudioViewModel.validateAndShowSecurityReport() },
-                    // Metadata
-                    onUpdateName = { skillStudioViewModel.updateName(it) },
-                    onUpdateDescription = { skillStudioViewModel.updateDescription(it) },
-                    onUpdateVersion = { skillStudioViewModel.updateVersion(it) },
-                    onUpdateCategory = { skillStudioViewModel.updateCategory(it) },
-                    onUpdateInstructions = { skillStudioViewModel.updateInstructions(it) },
-                    onShowAddTagDialog = { skillStudioViewModel.showAddTagDialog() },
-                    onAddTag = { skillStudioViewModel.addTag(it) },
-                    onRemoveTag = { skillStudioViewModel.removeTag(it) },
-                    // Tools
-                    onShowAddToolDialog = { skillStudioViewModel.showAddToolDialog() },
-                    onShowEditToolDialog = { skillStudioViewModel.showEditToolDialog(it) },
-                    onSaveTool = { skillStudioViewModel.saveTool(it) },
-                    onDeleteTool = { skillStudioViewModel.deleteTool(it) },
-                    // Parameters
-                    onShowAddParameterDialog = { skillStudioViewModel.showAddParameterDialog(it) },
-                    onSaveParameter = { skillStudioViewModel.saveParameter(it) },
-                    onDeleteParameter = { toolIdx, paramIdx -> skillStudioViewModel.deleteParameter(toolIdx, paramIdx) },
-                    // Env Vars
-                    onShowAddEnvVarDialog = { skillStudioViewModel.showAddEnvVarDialog() },
-                    onShowEditEnvVarDialog = { skillStudioViewModel.showEditEnvVarDialog(it) },
-                    onSaveEnvVar = { skillStudioViewModel.saveEnvVar(it) },
-                    onDeleteEnvVar = { skillStudioViewModel.deleteEnvVar(it) },
-                    // Binaries
-                    onAddBinary = { skillStudioViewModel.addBinary(it) },
-                    onRemoveBinary = { skillStudioViewModel.removeBinary(it) },
-                    // Card expansion
-                    onToggleCard = { skillStudioViewModel.toggleCardExpansion(it) },
-                    // Dialog
-                    onDismissDialog = { skillStudioViewModel.dismissDialog() },
-                    // Preview tabs
-                    onSetPreviewTab = { skillStudioViewModel.setPreviewTab(it) }
-                )
-            }
+            Screen.SkillStudio -> skillStudioScreenContent()
 
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
@@ -6093,7 +6134,7 @@ fun CIRISApp(
                 )
             }
                 } // close Box(the screen)
-                if (!barOnTop) callBar()
+                if (!barOnTop) { liveBar(); callBar() }
                 } // close Column(modifier = contentModifier)
             } // close mainScreenContent lambda
 

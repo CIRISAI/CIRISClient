@@ -89,6 +89,10 @@ sealed interface RingEvent {
     data class Ended(val room: String, val callId: String, val why: RingEndReason) : RingEvent
     /** The stream fell behind: fetch GET /v1/calls/ringing and replace. */
     data object Resync : RingEvent
+    /** A call is running in a room this device holds (CIRISServer 0.7.1). Not a ring: nothing sounds. */
+    data class CallLive(val room: String, val video: Boolean, val people: Int?) : RingEvent
+    /** The node no longer says [room] has a live call. */
+    data class CallOver(val room: String) : RingEvent
 
     companion object {
         /** An unknown event name, or a frame missing what it must carry, is skipped: null. */
@@ -104,6 +108,14 @@ sealed interface RingEvent {
                     Ended(room, str("call_id") ?: "", RingEndReason.of(str("why")))
                 }
                 "resync" -> Resync
+                "call_live" -> str("room")?.let { room ->
+                    CallLive(
+                        room,
+                        video = (o["video"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull == "true",
+                        people = (o["people"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull(),
+                    )
+                }
+                "call_over" -> str("room")?.let { CallOver(it) }
                 else -> null
             }
         }
@@ -132,6 +144,14 @@ interface RingTransport {
     suspend fun stream(onEvent: suspend (RingEvent) -> Unit)
     suspend fun ringingNow(): List<IncomingRing>
     suspend fun decline(room: String, reason: DeclineReason): DeclineAnswer
+
+    /**
+     * Every room with a live call, as the node lists them now (`GET /v1/communities`,
+     * each room's `call`). Null: this node does not say, or the read failed; what is
+     * held is kept. The stream's first read of a room is silent on the node, so an
+     * app that opens during a call learns of it here and not from an event.
+     */
+    suspend fun liveCalls(): List<LiveCall>? = null
 }
 
 /**
@@ -165,6 +185,31 @@ class RingWatcher(
     val notices: StateFlow<List<IncomingRing>> = _notices.asStateFlow()
     private val noticeTimers = mutableMapOf<String, Job>()
 
+    /** Rooms with a call running, by room: what the open room's bar is drawn from (CSD-134 §2.3). */
+    private val _live = MutableStateFlow<Map<String, LiveCall>>(emptyMap())
+    val live: StateFlow<Map<String, LiveCall>> = _live.asStateFlow()
+    private var liveRead: Job? = null
+    /** Rooms the node said were over while a list read was in flight: that read's older word on them is dropped. */
+    private val overSinceRead = mutableSetOf<String>()
+
+    /** Reads the node's list of live calls and replaces what is held. A failed read keeps it. */
+    private fun readLive() {
+        liveRead?.cancel()
+        overSinceRead.clear()
+        liveRead = scope.launch {
+            val listed = try {
+                transport.liveCalls()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.i(TAG, "[live] list not read: ${e::class.simpleName}")
+                null
+            } ?: return@launch
+            PlatformLogger.i(TAG, "[live] listed rooms=${listed.size}")
+            _live.value = listed.filterNot { it.room in overSinceRead }.associateBy { it.room }
+        }
+    }
+
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
@@ -193,11 +238,31 @@ class RingWatcher(
         noticeTimers.values.forEach { it.cancel() }
         noticeTimers.clear()
         _notices.value = emptyList()
+        liveRead?.cancel()
+        liveRead = null
+        _live.value = emptyMap()
     }
 
     internal suspend fun apply(event: RingEvent) {
         when (event) {
-            is RingEvent.Now -> replace(event.ringing)
+            is RingEvent.Now -> {
+                replace(event.ringing)
+                // The stream just opened: a call that began before it is only in the list.
+                readLive()
+            }
+            is RingEvent.CallLive -> {
+                PlatformLogger.i(TAG, "[live] call_live room=${event.room} video=${event.video} people=${event.people ?: "-"}")
+                val held = _live.value[event.room]
+                _live.value = _live.value + (event.room to (held?.copy(video = event.video, people = event.people)
+                    ?: LiveCall(event.room, event.video, event.people)))
+                // Who opened it, and whether this device is in it, are in the list only.
+                readLive()
+            }
+            is RingEvent.CallOver -> {
+                PlatformLogger.i(TAG, "[live] call_over room=${event.room}")
+                overSinceRead += event.room
+                _live.value = _live.value - event.room
+            }
             is RingEvent.Ringing -> {
                 handled.remove(event.ring.room)
                 setRinging(_ringing.value.filterNot { it.room == event.ring.room } + event.ring)
@@ -215,7 +280,10 @@ class RingWatcher(
                 PlatformLogger.i(TAG, "[ring] ended room=${event.room} why=${event.why.wire ?: "other"}")
                 setRinging(_ringing.value.filterNot { it.room == event.room && (event.callId.isEmpty() || it.callId == event.callId) })
             }
-            RingEvent.Resync -> replace(runCatching { transport.ringingNow() }.getOrElse { _ringing.value })
+            RingEvent.Resync -> {
+                replace(runCatching { transport.ringingNow() }.getOrElse { _ringing.value })
+                readLive()
+            }
         }
     }
 

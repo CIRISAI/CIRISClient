@@ -1773,6 +1773,7 @@ mobile.call_alert_notify_says	client	client	literal	-	-	-	-
 mobile.call_alert_open	client	client	literal	-	-	-	-
 mobile.call_alert_open_says	client	client	literal	-	-	-	-
 mobile.call_alert_ring	client	client	literal	-	-	-	-
+mobile.call_alert_ring_limit	client	client	literal	-	-	-	-
 mobile.call_alert_ring_says	client	client	literal	-	-	-	-
 mobile.call_alone	client	client	literal	-	-	-	-
 mobile.call_answer	client	client	literal	-	-	-	-
@@ -1802,11 +1803,15 @@ mobile.call_h264_on	client	client	literal	-	-	-	-
 mobile.call_h264_turn_off	client	client	literal	-	-	-	-
 mobile.call_h264_turn_on	client	client	literal	-	-	-	-
 mobile.call_incoming_leaves_current	client	client	literal	-	-	-	-
+mobile.call_incoming_notification_text	client	client	literal	-	-	-	-
 mobile.call_incoming_video	client	client	literal	-	-	-	-
 mobile.call_incoming_voice	client	client	literal	-	-	-	-
 mobile.call_joining	client	client	literal	-	-	-	-
 mobile.call_leave	client	client	literal	-	88	differs:13	-
 mobile.call_left_unconfirmed	client	client	literal	-	-	-	-
+mobile.call_live_video	client	client	literal	-	-	-	-
+mobile.call_live_voice	client	client	literal	-	-	-	-
+mobile.call_live_yours	client	client	literal	-	-	-	-
 mobile.call_member_backgrounded	client	client	literal	-	-	-	-
 mobile.call_member_left	client	client	literal	-	-	-	-
 mobile.call_member_lost	client	client	literal	-	-	-	-
@@ -1902,6 +1907,7 @@ mobile.call_someones_screen	client	client	literal	-	-	-	-
 mobile.call_stranded	client	client	literal	-	-	-	-
 mobile.call_tile_audio	client	client	literal	-	-	-	-
 mobile.call_tile_quiet	client	client	literal	-	-	-	-
+mobile.call_tile_reconnecting	client	client	literal	-	-	-	-
 mobile.call_tile_video	client	client	literal	-	160	differs:7	-
 mobile.call_title	client	client	literal	-	164	differs:12	-
 mobile.call_try_again	client	client	literal	-	147	differs:13	-

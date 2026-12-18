@@ -66,6 +66,11 @@ data class CommunityRoom(
      */
     @SerialName("max_people")
     val maxPeople: Int? = null,
+    /**
+     * The room's live call, when the node lists one (CIRISServer 0.7.1 `call_summary`):
+     * null when there is none, and absent on a node that does not say.
+     */
+    val call: RoomCall? = null,
     val members: List<CommunityRoomMember> = emptyList(),
     /** role → key ids, the same roster grouped. */
     val roles: Map<String, List<String>> = emptyMap(),
@@ -149,6 +154,24 @@ fun CommunityRoom.memberNames(): Map<String, String> = buildMap {
         m.person?.takeIf { it.isNotBlank() }?.let { put(it, n) }
     }
 }
+
+/**
+ * A room's live call as `GET /v1/communities` lists it (CIRISServer 0.7.1). [people] is
+ * null on 0.7.1, which does not count them. [openedBy] is the opener's key in the room,
+ * so it equals the viewer's `my_key_id` when the viewer opened it, from any device.
+ */
+@Serializable
+data class RoomCall(
+    val live: Boolean = false,
+    val video: Boolean = false,
+    @SerialName("opened_by")
+    val openedBy: String? = null,
+    @SerialName("since_ms")
+    val sinceMs: Long? = null,
+    val people: Int? = null,
+    @SerialName("joined_here")
+    val joinedHere: Boolean? = null,
+)
 
 @Serializable
 data class CommunityRoomList(

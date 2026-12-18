@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 6,
- "distinct_states": 2525256,
+ "distinct_states": 2668680,
  "context": [
   "window"
  ],
@@ -190,7 +190,8 @@
       "path_failed",
       "path_restored",
       "relaying_for",
-      "paused"
+      "paused",
+      "reconnecting"
      ]
     }
    },
@@ -203,7 +204,8 @@
     "call.phase != refused or call.no_answer = none",
     "call.phase != in_call or call.no_answer != declined or call.rung = declined",
     "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable",
-    "call.line != paused or call.tiles"
+    "call.line != paused or call.tiles",
+    "call.line != reconnecting or call.tiles"
    ]
   },
   "h264": {
@@ -666,6 +668,18 @@
    "present": "in_call and call.line = paused",
    "tags": {
     "root": "txt_call_tile_paused.<member>"
+   }
+  },
+  {
+   "id": "tile_reconnecting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "member",
+   "present": "in_call and call.line = reconnecting",
+   "tags": {
+    "root": "txt_call_tile_reconnecting.<member>"
    }
   },
   {

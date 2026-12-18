@@ -46,6 +46,9 @@ actual object ScheduledTaskNotifications {
         createNotificationChannels()
     }
 
+    /** The application context, for another notifier of this app (the call ring's); null before [initialize]. */
+    internal fun appContext(): Context? = applicationContext
+
     private fun getContext(): Context {
         return applicationContext
             ?: throw IllegalStateException("ScheduledTaskNotifications not initialized. Call initialize() first.")
