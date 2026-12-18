@@ -3069,14 +3069,1916 @@ fun CIRISApp(
                 }
             }
 
-            val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
-                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
-                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
-                androidx.compose.foundation.layout.Column(modifier = contentModifier) {
-                if (barOnTop) { callBar(); liveBar() }
-                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
-            // What is COMPOSED, reported from inside the content (CIRISClient#149).
-            ReportComposedScreen(composedScreen(currentScreen, brainPresent))
+            // ─── The screen switch, by destination (CSD-149 §2.7, CIRISClient#535) ───
+            // One composable per destination (Chats, People, Files, Me, More) and one for the screens §2.7 places
+            // in none; `destinationOf` (ShellDestination.kt) picks which, in `mainScreenContent` below. The switch
+            // was one `when` in one method, and that method passed the JVM's 64 KB on Android at d8d2dc84; each
+            // of these is a method of its own. Each draws its screens exactly as the one `when` did; a screen it
+            // does not draw is another destination's, and ShellDestinationTest holds that every screen is drawn
+            // by exactly one of them.
+            // Chats: the AI assistant's conversation, notes, the rooms, a chat with a person and its call.
+            val chatsScreens: @Composable () -> Unit = {
+            when (currentScreen) {
+            Screen.Interact -> {
+                // Live background state from settings (collect before Scaffold for top bar)
+                val liveBackgroundEnabled by settingsViewModel.liveBackgroundEnabled.collectAsState()
+                val colorTheme by settingsViewModel.colorTheme.collectAsState()
+                val forceClassicViz by settingsViewModel.forceClassicViz.collectAsState()
+                val cellVizConfig by settingsViewModel.cellVizConfig.collectAsState()
+                platformLog(TAG, "[CIRISApp] >>> liveBackgroundEnabled=$liveBackgroundEnabled, apiClient=${if (apiClient != null) "present" else "NULL"}")
+
+                // On compact viewports the dropdown-menu top bar is fully
+                // redundant with the left-nav drawer (every category routes
+                // through the same surfaces). Drop the entire top bar there
+                // so the screen content (signet overlay + badges + state +
+                // emergency-stop button — all already rendered inside
+                // `InteractScreen`) becomes the visible top chrome. On
+                // tablet/desktop where the sidebar is permanent and there's
+                // no overlay button, keep the full CIRISTopBar for now.
+                // INSIDE THE SHELL THERE IS NO SECOND BAR. This used to read
+                // `!LocalIsCompactWindow`, which was false only because wave 1
+                // forced that local true at every width; with the local telling
+                // the truth again, a desktop Interact grew THREE stacked bars —
+                // the shell's, the card header, and this dropdown menu — and
+                // every destination in the menu is now a row under My things.
+                val insideShell = ai.ciris.mobile.shared.ui.nav.LocalInsideShell.current
+                val showTopBar = !insideShell &&
+                    !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
+                Scaffold(
+                    // ONE STATUS-BAR INSET, AND THE SHELL ALREADY TOOK IT.
+                    // Inside the shell this Scaffold has no top bar, but a
+                    // Material3 Scaffold still applies the system-bar insets to
+                    // its content, so `calculateTopPadding()` below returned
+                    // the status-bar height. The shell's top bar had already
+                    // applied `statusBarsPadding()`, so Interact opened with a
+                    // blank band under its card header: 47pt on an iPhone 14
+                    // (0.6.0, device screenshot). Desktop has no status bar,
+                    // which is why no desktop gate saw it.
+                    //
+                    // Keyed on `insideShell`, not on `showTopBar`: a compact
+                    // window OUTSIDE the shell has no top bar either, and there
+                    // this inset is the only thing keeping content clear of the
+                    // status bar.
+                    contentWindowInsets = if (insideShell) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                    topBar = {
+                        if (showTopBar) {
+                            CIRISTopBar(
+                                onSettingsClick = { currentScreen = Screen.Settings },
+                                onLLMSettingsClick = { currentScreen = Screen.LLMSettings },
+                                onBillingClick = { currentScreen = Screen.Billing },
+                                onTelemetryClick = { currentScreen = Screen.Telemetry },
+                                onSessionsClick = { currentScreen = Screen.Sessions },
+                                onAdaptersClick = { currentScreen = Screen.Adapters },
+                                onWiseAuthorityClick = { currentScreen = Screen.WiseAuthority },
+                                onServicesClick = { currentScreen = Screen.Services },
+                                onAuditClick = { currentScreen = Screen.Audit },
+                                onLogsClick = { currentScreen = Screen.Logs },
+                                onMemoryClick = { currentScreen = Screen.GraphMemory },  // Default to 3D cylinder view
+                                onConfigClick = { currentScreen = Screen.Config },
+                                onConsentClick = { currentScreen = Screen.Consent },
+                                onDataManagementClick = { currentScreen = Screen.DataManagement },
+                                onSystemClick = { currentScreen = Screen.System },
+                                onRuntimeClick = { currentScreen = Screen.Runtime },
+                                onUsersClick = { currentScreen = Screen.Users },
+                                onTicketsClick = { currentScreen = Screen.Tickets },
+                                onSchedulerClick = { currentScreen = Screen.Scheduler },
+                                onToolsClick = { currentScreen = Screen.Tools },
+                                onEnvironmentInfoClick = { currentScreen = Screen.EnvironmentInfo },
+                                onHelpClick = { currentScreen = Screen.Help },
+                                onLogoutClick = {
+                                    PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from nav bar")
+                                    signOut.now()
+                                },
+                                darkMode = isDarkMode,
+                                // Theme picker
+                                colorTheme = colorTheme,
+                                brightnessPreference = brightnessPreference,
+                                onColorThemeChange = { settingsViewModel.setColorTheme(it) },
+                                onBrightnessChange = { settingsViewModel.setBrightnessPreference(it) }
+                            )
+                        }
+                    }
+                ) { paddingValues ->
+                    // Only apply top padding from Scaffold - InteractScreen handles
+                    // bottom insets (keyboard + nav bar) via windowInsetsPadding
+
+                    InteractScreen(
+                        viewModel = interactViewModel,
+                        moderationViewModel = moderationViewModel,
+                        onNavigateBack = { /* Already at root */ },
+                        onRefreshBillingCredential = refreshBillingCredential,
+                        onSessionExpired = {
+                            if (reconfiguring) {
+                                // During the post-setup node reload the token is
+                                // EXPECTED to be invalid; the reconfiguring hold
+                                // owns navigation. Don't flash Interact then
+                                // bounce to Login here — that's the cycle.
+                                platformLog(TAG, "[INFO] Session-expired suppressed — reconfiguring hold owns navigation")
+                            } else if (sessionEndedOnPhone()) {
+                                // A phone keeps its screen and its kept session; the
+                                // sign-in sheet is the door (CIRISClient#386).
+                                platformLog(TAG, "[INFO] Session expired - sign-in sheet over the app, not Login")
+                            } else {
+                                // Navigate to login screen when session expires
+                                platformLog(TAG, "[INFO] Session expired - navigating to login")
+                                // Cancel polling before clearing token so a stale 401 doesn't
+                                // re-enter via TokenManager and race the next sign-in attempt.
+                                interactViewModel.resetState()
+                                currentAccessToken = null
+                                // Clear stored tokens asynchronously
+                                coroutineScope.launch {
+                                    secureStorage.deleteAccessToken()
+                                }
+                                currentScreen = Screen.Login
+                            }
+                        },
+                        onOpenTrustPage = {
+                            platformLog(TAG, "[INFO] Opening Trust page")
+                            currentScreen = Screen.Trust
+                        },
+                        onOpenBilling = {
+                            platformLog(TAG, "[INFO] Opening Billing page from credits")
+                            currentScreen = Screen.Billing
+                        },
+                        onOpenSystem = {
+                            platformLog(TAG, "[INFO] Opening Server Connection page from Local status badge")
+                            currentScreen = Screen.ServerConnection
+                        },
+                        onOpenSettings = {
+                            platformLog(TAG, "[INFO] Opening Settings page")
+                            currentScreen = Screen.Settings
+                        },
+                        onOpenLLMSettings = {
+                            platformLog(TAG, "[INFO] Opening LLM Settings page from LLM indicator")
+                            currentScreen = Screen.LLMSettings
+                        },
+                        onOpenWiseAuthority = {
+                            platformLog(TAG, "[INFO] Opening WiseAuthority page for deferrals")
+                            currentScreen = Screen.WiseAuthority
+                        },
+                        // Node switcher (change #1) + consent-objects (change #3a)
+                        nodeSwitcherViewModel = nodeSwitcherViewModel,
+                        onAddNode = {
+                            platformLog(TAG, "[INFO] Opening ServerConnection to add/edit a node")
+                            currentScreen = Screen.ServerConnection
+                        },
+                        onClaimNode = {
+                            platformLog(TAG, "[INFO] Opening ClaimNode to claim a node by NodeCode + PIN")
+                            currentScreen = Screen.ClaimNode
+                        },
+                        consentObjectsViewModel = consentObjectsViewModel,
+                        apiClient = apiClient,
+                        liveBackgroundEnabled = liveBackgroundEnabled,
+                        forceClassicViz = forceClassicViz,
+                        colorTheme = colorTheme,
+                        isDarkMode = isDarkMode,
+                        cellVizConfig = cellVizConfig,
+                        modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
+                    )
+                }
+            }
+            Screen.Notes -> ai.ciris.mobile.shared.ui.screens.files.NotesScreen(
+                viewModel = notesViewModel,
+                custody = fileCustodyViewModel,
+            )
+
+            is Screen.UserChat -> {
+                // One two-member chat. Every message renders through the same
+                // AttestationCard + hamburger as every other CEG object — the
+                // message IS an attestation and its card says so.
+                val route = currentScreen as Screen.UserChat
+                PlatformLogger.d(TAG, "[Screen.UserChat] community=${route.communityId.take(24)}…")
+                ChatScreen(
+                    viewModel = userChatViewModel,
+                    contactKeyId = route.contactKeyId,
+                    communityId = route.communityId,
+                    contactLabel = route.contactLabel,
+                    memberCount = route.memberCount,
+                    // Back to where the room was opened from (CSD-091).
+                    onBack = { currentScreen = route.from ?: Screen.Contacts },
+                    // "Where is this file" on a row that is a file (CSD-107).
+                    custody = fileCustodyViewModel,
+                    // The room's files panel (CSD-091, CSD-110): this room's drive only.
+                    roomFiles = { room ->
+                        ai.ciris.mobile.shared.viewmodels.FilesViewModel(
+                            drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
+                        )
+                    },
+                    // A message's or file's moderation items open the Moderation
+                    // forms for its author in this room (CSD-065).
+                    onModerateItem = { room, author ->
+                        safetyViewModel.prefillFromItem(room, author)
+                        currentScreen = Screen.Moderation
+                    },
+                    // Calls (CSD-134): only on a node that declares them.
+                    onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
+                        { room -> openCall(Screen.Call(route.copy(communityId = room))) }
+                    } else null,
+                )
+            }
+
+            is Screen.Call -> callScreen(currentScreen as Screen.Call)
+            Screen.CommunityChats, Screen.AffiliationsChats -> {
+                // Captured OUTSIDE the lambdas: back must return to the tab the
+                // room was opened from, read at open time, not at back time.
+                val chatsTab = currentScreen
+                ai.ciris.mobile.shared.ui.screens.CommunityChatsScreen(
+                    viewModel = if (currentScreen == Screen.CommunityChats) {
+                        communityViewModel
+                    } else {
+                        affiliationsViewModel
+                    },
+                    invitations = invitationsViewModel,
+                    // A pair room is the two-person chat CSD-091 already draws.
+                    onOpenPairChat = { _, contact ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = contact.keyId,
+                            communityId = contact.chatCommunityId,
+                            contactLabel = contact.displayName(),
+                            from = chatsTab,
+                        )
+                    },
+                    // A room of more than two is entered BY ID (CSD-091): no
+                    // POST /v1/chat, which is pair-only; the transcript route
+                    // reads an N-member room (CIRISServer#594).
+                    onOpenRoom = { room ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = null,
+                            communityId = room.communityId,
+                            contactLabel = room.name, // a room with no name is "Chat" (the screen's fallback), never its id (CIRISClient#406),
+                            memberCount = room.memberCount,
+                            from = chatsTab,
+                        )
+                    },
+                )
+            }
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
+            }
+            } // close chatsScreens
+
+            // People: contacts, and each group's page with its members and its moderation.
+            val peopleScreens: @Composable () -> Unit = {
+            when (currentScreen) {
+            Screen.Contacts -> {
+                // Contacts: the owner's consented peers, and the node client's
+                // HOME surface. Also reached from the Delegations picker flow
+                // (contactsPickerSourceScreen != null = picker mode, which reads
+                // the WIDER peer store — a delegation target need not be a
+                // contact).
+                PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
+                ContactsScreen(
+                    viewModel = contactsViewModel,
+                    requests = contactRequestsViewModel,
+                    ownIdentity = ownIdentityBlock,
+                    onBack = {
+                        val src = contactsPickerSourceScreen
+                        contactsPickerSourceScreen = null
+                        currentScreen = src ?: homeTarget()
+                    },
+                    onOpenChat = { contact ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = contact.keyId,
+                            communityId = contact.chatCommunityId,
+                            contactLabel = contact.displayName(),
+                            from = Screen.Contacts,
+                        )
+                    },
+                    onPeerPicked = if (contactsPickerSourceScreen != null) { peer ->
+                        pickedDelegationKeyId = peer.keyId
+                        val src = contactsPickerSourceScreen
+                        contactsPickerSourceScreen = null
+                        currentScreen = src ?: Screen.Delegations
+                    } else null,
+                )
+            }
+
+            Screen.Moderation -> {
+                // Holistic SAFETY surface — moderation as a delegable DUTY.
+                // Drives the local node's /v1/safety/{moderation,named-moderator}.
+                PlatformLogger.d(TAG, "[Screen.Moderation] Rendering moderation screen")
+                ModerationScreen(
+                    viewModel = safetyViewModel,
+                    // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
+                    ladderViewModel = adminLadderViewModel,
+                    nodeEdition = nodeCapabilities.edition,
+                    onBack = { currentScreen = Screen.Interact },
+                    // The delegate-moderate-duty flow lives on Rules › Delegations
+                    // (CSD-001's read view was folded into it, CSD-055).
+                    onOpenDelegation = { currentScreen = Screen.Delegations },
+                    // The person's rooms, from both tiers (CSD-102): a room's id is
+                    // the community key the lookup and the quarantine rung take.
+                    // Opened from a room's card, that room arrives picked.
+                    communityPicker = { onPick ->
+                        ai.ciris.mobile.shared.ui.screens.CommunityModerationPicker(
+                            tiers = listOf(communityViewModel, affiliationsViewModel),
+                            preselect = moderationCommunity,
+                            // Handed back once: Moderation opened later from the
+                            // nav arrives with nothing picked.
+                            onPick = { id -> onPick(id); moderationCommunity = null },
+                        )
+                    },
+                )
+            }
+            Screen.LayerFamily -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
+                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.FAMILY,
+                hasAgent = clientMode?.isAgent ?: false,
+                onOpenDelegations = { currentScreen = Screen.Delegations },
+                onIssueClick = { url -> uriHandler.openUri(url) },
+                // Households (CSD-100): the Family hub is the household.
+                familyContent = {
+                    ai.ciris.mobile.shared.ui.screens.HouseholdPanel(
+                        viewModel = householdsViewModel,
+                        onOpenMembers = { currentScreen = Screen.HouseholdMembers },
+                        invitations = invitationsViewModel,
+                    )
+                },
+            )
+            Screen.LayerGlobalCommunities -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
+                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES,
+                hasAgent = clientMode?.isAgent ?: false,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+                communities = communityViewModel,
+                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                invitations = invitationsViewModel,
+            )
+            Screen.LayerAffiliations -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
+                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES,
+                hasAgent = clientMode?.isAgent ?: false,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+                communities = affiliationsViewModel,
+                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                invitations = invitationsViewModel,
+            )
+            // ── Communities and affiliations (CSD-103): People and Chats ──
+            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel)
+            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel)
+            // Households (CSD-101): the roster on Family › People.
+            Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
+                viewModel = householdsViewModel,
+                onOpenHousehold = { currentScreen = Screen.LayerFamily },
+            )
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
+            }
+            } // close peopleScreens
+
+            // Files.
+            val filesScreens: @Composable () -> Unit = {
+            when (currentScreen) {
+            is Screen.Files -> when ((currentScreen as Screen.Files).cohort) {
+                // Family › Files lists the household picked in the Family hub's switcher (CSD-100): same view model.
+                "family" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                    viewModel = familyFilesViewModel, households = householdsViewModel,
+                    custody = fileCustodyViewModel,
+                )
+                "community" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                    viewModel = communityFilesViewModel, custody = fileCustodyViewModel,
+                )
+                else -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                    viewModel = selfFilesViewModel, custody = fileCustodyViewModel,
+                )
+            }
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
+            }
+            } // close filesScreens
+
+            // Me: ID and Your devices, preferences, age and safety, privacy and consent, who may act for you,
+            // Billing and your data.
+            val meScreens: @Composable () -> Unit = {
+            when (currentScreen) {
+            Screen.Settings -> {
+                SettingsScreen(
+                    viewModel = settingsViewModel,
+                    apiClient = apiClient,
+                    secureStorage = secureStorage,
+                    brainUnconfigured = brainUnconfigured,
+                    // CSD-022 §6.1: the agent's plane follows the probed mode.
+                    hasAgent = clientMode?.isAgent ?: false,
+                    onSetUpAgent = {
+                        platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
+                        currentScreen = Screen.Setup
+                    },
+                    onNavigateBack = { currentScreen = homeTarget() },
+                    securityRow = requireSignInRow,
+                    onLogout = {
+                        PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
+                        signOut.now()
+                    },
+                    onResetSetup = {
+                        PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
+                        // AppRestarter writes .restart_signal → Python watchdog restarts runtime
+                        // retry() resets StartupViewModel and re-polls until new runtime is healthy
+                        startupViewModel.retry()
+                        checkingFirstRun = false  // Allow first-run re-check after restart
+                        currentScreen = Screen.Startup
+                    },
+                    onNavigateToDataManagement = {
+                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Data Management")
+                        currentScreen = Screen.DataManagement
+                    },
+                    onNavigateToLLMSettings = {
+                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to LLM Settings")
+                        currentScreen = Screen.LLMSettings
+                    },
+                    onNavigateToVizSettings = {
+                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Viz Settings")
+                        currentScreen = Screen.VizSettings
+                    },
+                    // Consent-objects belong under Settings (not the Interact
+                    // surface). Routes to the consent management surface.
+                    onNavigateToConsent = {
+                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Manage Consent")
+                        currentScreen = Screen.ManageConsent
+                    }
+                )
+            }
+
+            Screen.VizSettings -> {
+                VizSettingsScreen(
+                    viewModel = settingsViewModel,
+                    onBack = {
+                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
+                        currentScreen = Screen.Settings
+                    }
+                )
+            }
+
+            Screen.Billing -> {
+                val currentBalance by billingViewModel.currentBalance.collectAsState()
+                val products by billingViewModel.products.collectAsState()
+                val isBillingLoading by billingViewModel.isLoading.collectAsState()
+                val billingError by billingViewModel.errorMessage.collectAsState()
+                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
+                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
+                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
+                val billingSuccess by billingViewModel.successMessage.collectAsState()
+                val isByokMode by billingViewModel.isByokMode.collectAsState()
+
+                // Load balance when entering billing screen
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
+                    billingViewModel.loadBalance()
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
+                        "balance=$currentBalance, products=${products.size}, " +
+                        "isByok=$isByokMode, isLoading=$isBillingLoading")
+
+                // Display snackbar for error/success messages
+                LaunchedEffect(billingError) {
+                    if (billingError != null) {
+                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
+                    }
+                }
+                LaunchedEffect(billingSuccess) {
+                    if (billingSuccess != null) {
+                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
+                    }
+                }
+
+                BillingScreen(
+                    currentBalance = currentBalance,
+                    products = products,
+                    isLoading = isBillingLoading,
+                    errorMessage = billingError,
+                    onProductClick = { product ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
+                        billingViewModel.onProductSelected(product) { selectedProduct ->
+                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
+                            if (purchaseLauncher != null) {
+                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
+                                coroutineScope.launch {
+                                    val maxRetries = 2
+                                    var attempt = 0
+
+                                    while (attempt < maxRetries) {
+                                        attempt++
+                                        val oauthToken = tokenManager.ensureValidToken()
+                                        if (oauthToken != null) {
+                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
+                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
+                                            return@launch
+                                        }
+
+                                        if (attempt < maxRetries) {
+                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
+                                            // A purchase needs the BILLING credential: its staleness is
+                                            // a credits state, never a session sign-in (CIRISClient#171,
+                                            // #386). This was on401Error(), the SESSION door.
+                                            tokenManager.onBillingCredentialRejected()
+                                            delay(2000)
+                                        }
+                                    }
+
+                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
+                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
+                                }
+                            } else {
+                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
+                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
+                            }
+                        }
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
+                        billingViewModel.refresh()
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    onDismissError = {
+                        billingViewModel.clearError()
+                    },
+                    sessionExpired = billingSessionExpired,
+                    // The same door Interact's 401 path has always opened: drop
+                    // the session and go to Login, where the browser sign-in
+                    // that mints a fresh token starts (CIRISClient#59). For the
+                    // SESSION only — a stale billing token takes the door below.
+                    onSignInAgain = {
+                        platformLog(TAG, "[INFO][Billing] sign in again — session expired")
+                        // A phone opens the sign-in sheet and keeps its session.
+                        if (!sessionEndedOnPhone()) {
+                            interactViewModel.resetState()
+                            currentAccessToken = null
+                            coroutineScope.launch { secureStorage.deleteAccessToken() }
+                            currentScreen = Screen.Login
+                        }
+                    },
+                    billingCredentialStale = billingCredentialStale,
+                    billingRefreshInProgress = billingRefreshInProgress,
+                    onRefreshBillingCredential = refreshBillingCredential,
+                    billingProvider = billingProvider,
+                )
+            }
+
+            Screen.Consent -> {
+                val consentData by consentViewModel.consentData.collectAsState()
+                val isConsentLoading by consentViewModel.isLoading.collectAsState()
+                val consentError by consentViewModel.error.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
+                    consentViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Consent] Stopping consent polling")
+                        consentViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(consentError) {
+                    consentError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
+                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
+
+                ConsentScreen(
+                    consentData = consentData,
+                    isLoading = isConsentLoading,
+                    onStreamSelect = { streamId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
+                        consentViewModel.changeStream(streamId)
+                    },
+                    onRequestPartnership = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
+                        consentViewModel.requestPartnership()
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
+                        consentViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = Screen.Interact },
+                    // The partnership queue (CSD-054 §7).
+                    partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
+                    partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
+                    partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
+                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
+                )
+            }
+
+            Screen.ManageConsent -> {
+                // Consent-objects management (Manage group). Reuses
+                // ConsentObjectsViewModel for the bilateral consent:replication
+                // peering; links to the existing user-data Consent surface.
+                PlatformLogger.d(TAG, "[Screen.ManageConsent] Rendering manage-consent screen")
+                ManageConsentScreen(
+                    viewModel = consentObjectsViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                    onOpenUserConsent = { currentScreen = Screen.Consent },
+                    // The reasoning-traces opt-in is the Data card's (CSD-039):
+                    // one write path, one door. This screen only points at it.
+                    onOpenDataSharing = { currentScreen = Screen.DataManagement },
+                    // Revoke: whether the node mounts the route is asked of the
+                    // node at runtime (ConsentObjectsViewModel), not decided here.
+                )
+            }
+
+            Screen.Delegations -> {
+                // Delegations card (Manage group): who the owner has authorized to
+                // act on-behalf (active device-auth grants) + approve-new / revoke.
+                PlatformLogger.d(TAG, "[Screen.Delegations] Rendering delegations screen")
+                DelegationsScreen(
+                    viewModel = delegationsViewModel,
+                    // Placed under Rules in every circle: its placement answers
+                    // back. Interact is agent-only and not in a node's tree.
+                    onBack = { currentScreen = placedBackTarget(Screen.Delegations, clientMode?.isAgent ?: false) ?: homeTarget() },
+                    onOpenContacts = {
+                        contactsPickerSourceScreen = Screen.Delegations
+                        contactsViewModel.selectPeer(null) // clear any prior selection
+                        currentScreen = Screen.Contacts
+                    },
+                    pickedIdentityKeyId = pickedDelegationKeyId,
+                    onPickedIdentityConsumed = { pickedDelegationKeyId = null },
+                )
+            }
+
+            Screen.OwnedAgents -> {
+                ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
+                    viewModel = identityManagementViewModel,
+                    onClaim = { currentScreen = Screen.ClaimNode },
+                    onVerify = { currentScreen = Screen.VerifyAgent },
+                )
+            }
+            Screen.MyDevices -> {
+                ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
+                    viewModel = identityManagementViewModel,
+                    onAddDevice = { currentScreen = Screen.IdentityManagement },
+                    onClaim = { currentScreen = Screen.ClaimNode },
+                )
+            }
+            is Screen.RemoteNode -> {
+                val remote = currentScreen as Screen.RemoteNode
+                ai.ciris.mobile.shared.ui.screens.RemoteNodeScreen(
+                    viewModel = remoteNodeViewModel,
+                    targetKeyId = remote.keyId,
+                    label = remote.label,
+                    onBack = { currentScreen = Screen.MyDevices },
+                )
+            }
+            Screen.IdentityManagement -> {
+                // Identity Management (Manage group): my self fed-ID + the roster of
+                // devices (occurrences) bound to it — add / revoke a device, or "log
+                // in as yourself on another device". The node signs; the app holds no keys.
+                PlatformLogger.d(TAG, "[Screen.IdentityManagement] Rendering identity management screen")
+                IdentityManagementScreen(
+                    viewModel = identityManagementViewModel,
+                    approveDeviceViewModel = approveDeviceViewModel,
+                    selfRosterViewModel = selfRosterViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                    // The repair route for a subject-blind fedID (CIRISServer#490).
+                    // The card only offers it when the node named one AND it
+                    // resolves against this node, so what arrives here is always
+                    // an openable URL.
+                    onOpenRepair = { url -> uriHandler.openUri(url) },
+                    nodeBaseUrl = nodeBaseUrl,
+                    // Sign-out lives here on every build (CIRISClient#51) — the
+                    // same path Settings' onLogout takes, not a second one.
+                    onLogout = {
+                        PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from My Identity")
+                        signOut.now()
+                    },
+                    signInMethod = settingsViewModel.signInMethod.collectAsState().value,
+                    securityRow = requireSignInRow,
+                    ownIdentity = ownIdentityBlock,
+                )
+            }
+
+            Screen.ChildSafety -> {
+                // Holistic SAFETY surface — child-safety / per-group watchlist +
+                // the protective posture. Drives /v1/safety/{watchlist,status}.
+                PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
+                ChildSafetyScreen(
+                    viewModel = safetyViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                )
+            }
+
+            Screen.DataManagement -> {
+                DataManagementScreen(
+                    viewModel = dataManagementViewModel,
+                    hasAgent = clientMode?.isAgent ?: false,
+                    edition = nodeCapabilities.edition,
+                    onNavigateBack = {
+                        PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    onResetSetup = {
+                        PlatformLogger.i(TAG, "[Screen.DataManagement] Reset triggered, restarting via Startup")
+                        // Clear stale ViewModel state so old messages don't survive the wipe
+                        interactViewModel.resetState()
+                        // The VM already deleted the stored + live token (CIRISClient#87);
+                        // this composable's copy must not outlive them on any platform.
+                        currentAccessToken = null
+                        if (ai.ciris.mobile.shared.platform.isDesktop()) {
+                            // Desktop: kill the Python server via HTTP then let startup relaunch it fresh
+                            PlatformLogger.i(TAG, "[Screen.DataManagement] Desktop: killing Python server via local-shutdown API")
+                            currentScreen = Screen.Startup
+                            checkingFirstRun = false
+                            coroutineScope.launch {
+                                try {
+                                    // Call the local-shutdown endpoint to kill the server process
+                                    apiClient.postLocalShutdown()
+                                    PlatformLogger.i(TAG, "[Screen.DataManagement] local-shutdown sent")
+                                } catch (e: Exception) {
+                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${e.message}")
+                                }
+                                // Also call pythonRuntime.shutdown() to clear internal state
+                                pythonRuntime.shutdown()
+                                // Wait for server process to fully exit and port to free
+                                // On Linux, TCP TIME_WAIT can hold the port for a while
+                                PlatformLogger.i(TAG, "[Screen.DataManagement] Waiting for server to exit and port to free...")
+                                kotlinx.coroutines.delay(6000)
+                                PlatformLogger.i(TAG, "[Screen.DataManagement] Triggering startup retry")
+                                startupViewModel.retry()
+                            }
+                        } else {
+                            // Mobile: server restarts in-process via watchdog.
+                            // Wait for server to shut down and come back with fresh config.
+                            currentAccessToken = null
+                            (apiClient as? ai.ciris.mobile.shared.api.CIRISApiClient)?.clearAccessToken()
+                            coroutineScope.launch {
+                                PlatformLogger.i(TAG, "[Screen.DataManagement] Mobile: waiting for server restart after reset...")
+
+                                // Wait for server to go down (max 10s)
+                                var downDetected = false
+                                for (i in 1..20) {
+                                    kotlinx.coroutines.delay(500)
+                                    try {
+                                        apiClient.getSystemStatus()
+                                    } catch (_: Exception) {
+                                        PlatformLogger.i(TAG, "[Screen.DataManagement] Server went down after ${i * 500}ms")
+                                        downDetected = true
+                                        break
+                                    }
+                                }
+                                if (!downDetected) {
+                                    PlatformLogger.w(TAG, "[Screen.DataManagement] Server didn't go down, proceeding anyway")
+                                }
+
+                                // Wait for server to come back (max 30s)
+                                for (i in 1..60) {
+                                    kotlinx.coroutines.delay(500)
+                                    try {
+                                        apiClient.getSystemStatus()
+                                        PlatformLogger.i(TAG, "[Screen.DataManagement] Server back up after ${i * 500}ms")
+                                        break
+                                    } catch (_: Exception) {
+                                        if (i % 10 == 0) {
+                                            PlatformLogger.d(TAG, "[Screen.DataManagement] Waiting for server... ${i * 500}ms")
+                                        }
+                                    }
+                                }
+
+                                startupViewModel.retry()
+                                checkingFirstRun = false
+                                currentScreen = Screen.Startup
+                            }
+                        }
+                    }
+                )
+            }
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
+            }
+            } // close meScreens
+
+            // More: the agent, this device, rules, decisions, the record and help, and the screens each opens.
+            val moreScreens: @Composable () -> Unit = {
+            when (currentScreen) {
+            Screen.LLMSettings -> {
+                LLMSettingsScreen(
+                    viewModel = settingsViewModel,
+                    llmViewModel = llmSettingsViewModel,
+                    apiClient = apiClient,
+                    secureStorage = secureStorage,
+                    onNavigateBack = {
+                        PlatformLogger.i(TAG, "[Screen.LLMSettings] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    }
+                )
+            }
+
+            Screen.Help -> {
+                HelpScreen(
+                    onNavigateBack = {
+                        platformLog(TAG, "[Screen.Help] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    }
+                )
+            }
+
+            Screen.Telemetry -> {
+                val telemetryData by telemetryViewModel.telemetryData.collectAsState()
+                val isTelemetryLoading by telemetryViewModel.isLoading.collectAsState()
+
+                // Export destinations state
+                val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
+                val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
+                val editingDestination by telemetryViewModel.editingDestination.collectAsState()
+                val testResult by telemetryViewModel.testResult.collectAsState()
+
+                // Start/stop polling and load destinations based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Telemetry] Starting telemetry polling")
+                    telemetryViewModel.startPolling()
+                    telemetryViewModel.loadExportDestinations()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Telemetry] Stopping telemetry polling")
+                        telemetryViewModel.stopPolling()
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Rendering telemetry screen: " +
+                        "services=${telemetryData.healthyServices}/${telemetryData.totalServices}, " +
+                        "state=${telemetryData.cognitiveState}, isLoading=$isTelemetryLoading, " +
+                        "exportDestinations=${exportDestinations.size}")
+
+                TelemetryScreen(
+                    telemetryData = telemetryData,
+                    isLoading = isTelemetryLoading,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] User triggered refresh")
+                        telemetryViewModel.refresh()
+                        telemetryViewModel.loadExportDestinations()
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    // Export destinations
+                    exportDestinations = exportDestinations,
+                    showDestinationDialog = showDestinationDialog,
+                    editingDestination = editingDestination,
+                    testResult = testResult,
+                    onAddDestination = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
+                        telemetryViewModel.showAddDestinationDialog()
+                    },
+                    onEditDestination = { dest ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Editing destination: ${dest.id}")
+                        telemetryViewModel.showEditDestinationDialog(dest)
+                    },
+                    onDeleteDestination = { id ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
+                        telemetryViewModel.deleteDestination(id)
+                    },
+                    onToggleDestination = { id ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
+                        telemetryViewModel.toggleDestinationEnabled(id)
+                    },
+                    onTestDestination = { id ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
+                        telemetryViewModel.testDestination(id)
+                    },
+                    onSaveDestination = { dest ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
+                        telemetryViewModel.saveDestination(dest)
+                    },
+                    onDismissDialog = {
+                        PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
+                        telemetryViewModel.dismissDestinationDialog()
+                    },
+                    onClearTestResult = {
+                        telemetryViewModel.clearTestResult()
+                    }
+                )
+            }
+
+            Screen.Sessions -> {
+                val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
+                val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
+                val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
+                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
+                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Sessions] Starting sessions polling")
+                    sessionsViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Sessions] Stopping sessions polling")
+                        sessionsViewModel.stopPolling()
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Sessions] Rendering sessions screen: " +
+                        "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
+                        "isTransitioning=$isTransitioning")
+
+                // Log status/error messages
+                LaunchedEffect(sessionStatusMessage) {
+                    if (sessionStatusMessage != null) {
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
+                    }
+                }
+                LaunchedEffect(sessionErrorMessage) {
+                    if (sessionErrorMessage != null) {
+                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
+                    }
+                }
+
+                SessionsScreen(
+                    currentState = currentCognitiveState,
+                    isLoading = isSessionsLoading || isTransitioning,
+                    onInitiateSession = { targetState ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Initiating session transition: $currentCognitiveState -> $targetState")
+                        sessionsViewModel.initiateSession(targetState)
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
+                        sessionsViewModel.refresh()
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    }
+                )
+            }
+
+            Screen.Adapters -> adaptersScreenContent()
+
+            Screen.WiseAuthority -> wiseAuthorityScreenContent()
+
+            Screen.Services -> {
+                val servicesData by servicesViewModel.servicesData.collectAsState()
+                val isServicesLoading by servicesViewModel.isLoading.collectAsState()
+                val servicesError by servicesViewModel.error.collectAsState()
+                val expandedServiceIds by servicesViewModel.expandedServiceIds.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Services] Starting services polling")
+                    servicesViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Services] Stopping services polling")
+                        servicesViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(servicesError) {
+                    servicesError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Services] Services error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Services] Rendering services screen: " +
+                        "total=${servicesData.totalServices}, healthy=${servicesData.healthyServices}, " +
+                        "isLoading=$isServicesLoading")
+
+                ServicesScreen(
+                    servicesData = servicesData,
+                    isLoading = isServicesLoading,
+                    expandedServiceIds = expandedServiceIds,
+                    onToggleServiceExpanded = { serviceId ->
+                        PlatformLogger.d("CIRISApp", "[Screen.Services] Toggle expansion: $serviceId")
+                        servicesViewModel.toggleServiceExpanded(serviceId)
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered refresh")
+                        servicesViewModel.refresh()
+                    },
+                    onDiagnose = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered diagnose")
+                        servicesViewModel.runDiagnostics()
+                    },
+                    onResetCircuitBreakers = { serviceType ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
+                        servicesViewModel.resetCircuitBreakers(serviceType)
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Services] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    }
+                )
+            }
+
+            Screen.Audit -> {
+                val auditState by auditViewModel.state.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Audit] Starting audit polling")
+                    auditViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Audit] Stopping audit polling")
+                        auditViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(auditState.error) {
+                    auditState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
+                        "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
+                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
+
+                AuditScreen(
+                    auditState = auditState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] User triggered refresh")
+                        auditViewModel.refresh()
+                    },
+                    onLoadMore = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Load more requested")
+                        auditViewModel.loadMore()
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
+                        auditViewModel.updateFilter(filter)
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
+                )
+            }
+
+            Screen.Logs -> {
+                val logsState by logsViewModel.state.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Logs] Starting logs polling")
+                    logsViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Logs] Stopping logs polling")
+                        logsViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(logsState.error) {
+                    logsState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Logs] Rendering logs screen: " +
+                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error}")
+
+                val logsDownload by logsViewModel.download.collectAsState()
+                LogsScreen(
+                    logsState = logsState,
+                    downloadState = logsDownload,
+                    onDownload = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] User asked for the log zip")
+                        logsViewModel.downloadLogs()
+                    },
+                    onShare = if (logsViewModel.canShare) ({ logsViewModel.shareLogs() }) else null,
+                    onShowInFolder = if (logsViewModel.canReveal) ({ logsViewModel.showInFolder() }) else null,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] User triggered refresh")
+                        logsViewModel.refresh()
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Filter changed: $filter")
+                        logsViewModel.updateFilter(filter)
+                    },
+                    onSearchChange = { query ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed: $query")
+                        logsViewModel.updateSearch(query)
+                    },
+                    onToggleAutoScroll = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Toggle auto-scroll")
+                        logsViewModel.toggleAutoScroll()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
+                )
+            }
+
+            Screen.Transport -> {
+                val transportState by transportViewModel.state.collectAsState()
+
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Transport] Loading transports")
+                    transportViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Transport] Disposing")
+                        transportViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(transportState.error) {
+                    transportState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
+                    }
+                }
+
+                TransportScreen(
+                    state = transportState,
+                    onRefresh = { transportViewModel.refresh() },
+                    onEnabledChange = { transportViewModel.updateEnabled(it) },
+                    onSerialPortChange = { transportViewModel.updateSerialPort(it) },
+                    onFrequencyChange = { transportViewModel.updateFrequencyHz(it) },
+                    onBandwidthChange = { transportViewModel.updateBandwidthHz(it) },
+                    onSpreadingFactorChange = { transportViewModel.updateSpreadingFactor(it) },
+                    onCodingRateChange = { transportViewModel.updateCodingRate(it) },
+                    onTxPowerChange = { transportViewModel.updateTxPowerDbm(it) },
+                    onApply = { transportViewModel.applyRadioConfig() },
+                    isNodeMode = !isAgentMode(),
+                )
+            }
+
+            Screen.Memory -> {
+                val memoryState by memoryViewModel.state.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Memory] Starting memory polling")
+                    memoryViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Memory] Stopping memory polling")
+                        memoryViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(memoryState.error) {
+                    memoryState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
+                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
+                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
+
+                MemoryScreen(
+                    memoryState = memoryState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
+                        memoryViewModel.refresh()
+                    },
+                    onSearch = { query ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
+                        memoryViewModel.search(query)
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
+                        memoryViewModel.updateFilter(filter)
+                    },
+                    onNodeSelect = { nodeId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Node selected: $nodeId")
+                        memoryViewModel.selectNode(nodeId)
+                    },
+                    onClearSelection = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
+                        memoryViewModel.clearSelection()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
+                    onSwitchToGraph = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
+                        currentScreen = Screen.GraphMemory
+                    }
+                )
+            }
+
+            Screen.GraphMemory -> {
+                val graphState by graphMemoryViewModel.displayState.collectAsState()
+                val graphFilter by graphMemoryViewModel.filter.collectAsState()
+                val graphStats by graphMemoryViewModel.stats.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
+                    graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
+                    graphMemoryViewModel.loadGraphData()
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
+                        "nodes=${graphState.nodes.size}, edges=${graphState.edges.size}, " +
+                        "isLoading=${graphState.isLoading}")
+
+                GraphMemoryScreen(
+                    state = graphState,
+                    filter = graphFilter,
+                    stats = graphStats,
+                    cylinderLayout = graphMemoryViewModel.cylinderLayout,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] User triggered refresh")
+                        graphMemoryViewModel.refresh()
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Filter changed")
+                        graphMemoryViewModel.updateFilter(filter)
+                    },
+                    onLayoutChange = { layout ->
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Layout changed: $layout")
+                        graphMemoryViewModel.changeLayout(layout)
+                    },
+                    onNodeSelected = { nodeId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Node selected: $nodeId")
+                        graphMemoryViewModel.selectNode(nodeId)
+                    },
+                    onViewportChange = { viewport ->
+                        graphMemoryViewModel.updateViewport(viewport)
+                    },
+                    onNodeDragStart = { nodeId ->
+                        graphMemoryViewModel.startNodeDrag(nodeId)
+                    },
+                    onNodeDrag = { nodeId, dx, dy ->
+                        graphMemoryViewModel.dragNode(nodeId, dx, dy)
+                    },
+                    onNodeDragEnd = { nodeId ->
+                        graphMemoryViewModel.endNodeDrag(nodeId)
+                    },
+                    onStartSimulation = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Starting simulation")
+                        graphMemoryViewModel.startSimulation()
+                    },
+                    onStopSimulation = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
+                        graphMemoryViewModel.stopSimulation()
+                    },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
+                        currentScreen = Screen.Memory
+                    }
+                )
+            }
+
+            Screen.Config -> {
+                val configData by configViewModel.configData.collectAsState()
+                val isConfigLoading by configViewModel.isLoading.collectAsState()
+                val configSearchQuery by configViewModel.searchQuery.collectAsState()
+                val configSelectedCategory by configViewModel.selectedCategory.collectAsState()
+                val configExpandedSections by configViewModel.expandedSections.collectAsState()
+                val configError by configViewModel.error.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Config] Starting config polling")
+                    configViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Config] Stopping config polling")
+                        configViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(configError) {
+                    configError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Config] Config error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Config] Rendering config screen: " +
+                        "sections=${configData.sections.size}, isLoading=$isConfigLoading")
+
+                ConfigScreen(
+                    configData = configData,
+                    isLoading = isConfigLoading,
+                    searchQuery = configSearchQuery,
+                    selectedCategory = configSelectedCategory,
+                    expandedSections = configExpandedSections,
+                    onSearchQueryChange = { query ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed: $query")
+                        configViewModel.updateSearchQuery(query)
+                    },
+                    onCategorySelect = { category ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Category selected: $category")
+                        configViewModel.selectCategory(category)
+                    },
+                    onToggleSection = { section ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Toggle section: $section")
+                        configViewModel.toggleSection(section)
+                    },
+                    onUpdateConfig = { key, value ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key=$value")
+                        configViewModel.updateConfig(key, value)
+                    },
+                    onDeleteConfig = { key ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Delete config: $key")
+                        configViewModel.deleteConfig(key)
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
+                        configViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
+                    meshConfigViewModel = meshConfigViewModel,
+                )
+            }
+
+            Screen.Commons -> {
+                ai.ciris.mobile.shared.ui.screens.commons.CommonsScreen(
+                    viewModel = commonsViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                )
+            }
+
+            Screen.System -> {
+                val systemData by systemViewModel.systemData.collectAsState()
+                val isSystemLoading by systemViewModel.isLoading.collectAsState()
+                val systemError by systemViewModel.error.collectAsState()
+                // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
+                val nodeStateReadout by systemViewModel.nodeState.collectAsState()
+
+                // The agent half is asked only when an agent is attached (CSD-025).
+                LaunchedEffect(clientMode) {
+                    val attached = clientMode?.isAgent == true
+                    if (systemViewModel.agentAttached != attached) {
+                        systemViewModel.setAgentAttached(attached)
+                        systemViewModel.refresh()
+                    }
+                }
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.System] Starting system polling")
+                    systemViewModel.setAgentAttached(clientMode?.isAgent == true)
+                    systemViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.System] Stopping system polling")
+                        systemViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(systemError) {
+                    systemError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
+                        "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
+
+                SystemScreen(
+                    install = if (clientMode?.isAgent == true) {
+                        {
+                            ai.ciris.mobile.shared.ui.screens.InstallCard(
+                                load = { apiClient.installInfo() },
+                                run = { argv -> ai.ciris.mobile.shared.platform.runUpgrade(argv) },
+                            )
+                        }
+                    } else null,
+                    systemData = systemData,
+                    isLoading = isSystemLoading,
+                    // CSD-024/025: one runtime control, and it is Runtime's.
+                    onOpenRuntime = { currentScreen = Screen.Runtime },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.System] User triggered refresh")
+                        systemViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.System, clientMode?.isAgent ?: false) ?: homeTarget() },
+                    nodeState = nodeStateReadout
+                )
+            }
+
+            Screen.VerifyAgent -> {
+                // CIRISPortal's /verify, shipped AHEAD of its API. On every node
+                // released today `nodeCapabilities` is UNDECLARED or UNREACHABLE
+                // and the notice explains which — the lookup form only appears
+                // once a node declares registry:lookup (CIRISServer#499).
+                PlatformLogger.d(TAG, "[Screen.VerifyAgent] caps=${nodeCapabilities.state(ai.ciris.mobile.shared.models.capability.Capability.REGISTRY_LOOKUP)}")
+                VerifyAgentScreen(
+                    capabilities = nodeCapabilities,
+                    nodeUrl = effectiveNodeUrl,
+                    onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
+                    onRetryProbe = { capabilityProbeAttempt++ },
+                    // homeTarget, not Interact: on a bare node the landing
+                    // surface is Contacts and Interact is not in the sidebar, so
+                    // returning there drops a node user onto a screen their node
+                    // cannot serve (Codex, PR #20).
+                    onBack = { currentScreen = Screen.ManageNodes },
+                )
+            }
+
+            Screen.ClaimNode -> {
+                // Last UI piece of the founder flow: enter a node's NodeCode +
+                // claim PIN → connect/identity-pin → claim SYSTEM_ADMIN. Drives
+                // NodeSwitcherViewModel.connectByNodeCode → claimAdmin. Reuses
+                // the long-lived hardware federation identity probed at startup.
+                PlatformLogger.d(TAG, "[Screen.ClaimNode] Rendering claim-ownership screen")
+                ClaimNodeScreen(
+                    viewModel = nodeSwitcherViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                    // Claim a second node (A then B): clear bootstrap is handled
+                    // inside the screen; staying on ClaimNode re-renders fresh.
+                    onClaimedAnother = { currentScreen = Screen.ClaimNode },
+                    // Consent-objects card lives on the Interact main page.
+                    onProceedToConsent = { currentScreen = Screen.Interact },
+                )
+            }
+
+            Screen.ManageNodes -> {
+                // First-class node-management CRUD surface (Manage group). Reuses
+                // NodeSwitcherViewModel for list/add/edit/remove/switch; routes to
+                // the ClaimNode flow for owner-binding.
+                PlatformLogger.d(TAG, "[Screen.ManageNodes] Rendering manage-nodes screen")
+                ManageNodesScreen(
+                    viewModel = nodeSwitcherViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                    onClaimNode = { currentScreen = Screen.ClaimNode },
+                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
+                    // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
+                    // Manual entry returns to Manage Nodes (vs. the login auto-
+                    // present, which returns to Interact).
+                    onAddFederationId = {
+                        addFederationIdReturnScreen = Screen.ManageNodes
+                        currentScreen = Screen.AddFederationId
+                    },
+                    // Graph-view data sources: delegations (you → agent),
+                    // consent:replication (node ↔ node), plus the shared API
+                    // client that powers the live neural background.
+                    delegationsViewModel = delegationsViewModel,
+                    consentObjectsViewModel = consentObjectsViewModel,
+                    apiClient = apiClient,
+                )
+            }
+
+            Screen.DutyConferral -> {
+                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersNewAction("confer_duty", nodeCapabilities.edition)) {
+                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
+                        edition = nodeCapabilities.edition,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                } else {
+                    // Delegate moderation duty, reached from the Accord card. Confer
+                    // slash / moderate / review on another self, stating in one control
+                    // whether — and how far — they may pass the duty on. Co-scrubbed by
+                    // the accord holders; the node signs, the app holds no keys.
+                    PlatformLogger.d(TAG, "[Screen.DutyConferral] Rendering duty conferral screen")
+                    DutyConferralScreen(
+                        viewModel = dutyConferralViewModel,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                }
+            }
+
+            Screen.Accord -> {
+                // Accord card (Manage group): the HUMANITY_ACCORD constitutional
+                // surface — entrenched family + quorum:2/3 holder roster + pending
+                // invocations (CC 4.2.1 per-kind styling) with owner-gated concur.
+                PlatformLogger.d(TAG, "[Screen.Accord] Rendering accord screen")
+                AccordScreen(
+                    viewModel = accordViewModel,
+                    finalGenesis = finalGenesisViewModel,
+                    onBack = { currentScreen = Screen.Interact },
+                    // Found-a-new-accord CTA — shown only when no family exists yet.
+                    onStartCeremony = { currentScreen = Screen.AccordCeremony },
+                    onConferDuty = { currentScreen = Screen.DutyConferral },
+                    onOpenTrustRoot = { currentScreen = Screen.TrustRoot },
+                    nodeEdition = nodeCapabilities.edition,
+                )
+            }
+
+            Screen.TrustRoot -> {
+                // Trust root (card: Accord): this node's side of the accord's root —
+                // posture, roots, adopt a seed, un-trust. Loopback-only on the node
+                // (CIRISServer#652); the screen says so off the node's machine.
+                LaunchedEffect(nodeCapabilities.edition) { trustRootViewModel.setNodeEdition(nodeCapabilities.edition) }
+                TrustRootScreen(
+                    viewModel = trustRootViewModel,
+                    onBack = { currentScreen = Screen.Accord },
+                    nodeUrl = ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL,
+                )
+            }
+
+            Screen.AccordCeremony -> {
+                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
+                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
+                        edition = nodeCapabilities.edition,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                } else {
+                    // Genesis ceremony (CIRISServer #41): the foolproof guided wizard
+                    // that stands up a NEW mesh's 2-of-3 human kill-switch — 6 keys
+                    // (3 primaries + 3 cold spares), cosign, assemble. The app holds no
+                    // keys; the re-inserted YubiKey signs via the loopback endpoints.
+                    PlatformLogger.d(TAG, "[Screen.AccordCeremony] Rendering accord genesis ceremony")
+                    AccordCeremonyScreen(
+                        viewModel = accordCeremonyViewModel,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                }
+            }
+
+            Screen.ProvisionAccordHolder -> {
+                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
+                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
+                        edition = nodeCapabilities.edition,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                } else {
+                    // Provision Accord Holder (Manage group): the foolproof guided flow
+                    // that mints a portable-2FA accord-holder identity from an already-
+                    // FIPS-approved YubiKey + a chosen ML-DSA USB path. Drives the
+                    // loopback POST /v1/accord/provision-holder; the app holds no keys.
+                    PlatformLogger.d(TAG, "[Screen.ProvisionAccordHolder] Rendering provision-holder screen")
+                    ProvisionAccordHolderScreen(
+                        viewModel = provisionAccordHolderViewModel,
+                        onBack = { currentScreen = Screen.Accord },
+                    )
+                }
+            }
+
+            Screen.Runtime -> {
+                val runtimeData by runtimeViewModel.runtimeData.collectAsState()
+                val isRuntimeLoading by runtimeViewModel.isLoading.collectAsState()
+                val runtimeError by runtimeViewModel.error.collectAsState()
+                val isRuntimeAdmin by runtimeViewModel.isAdmin.collectAsState()
+                val runtimeAdminRefused by runtimeViewModel.adminRefused.collectAsState()
+
+                // Start/stop polling based on screen visibility
+                DisposableEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Runtime] Starting runtime polling")
+                    runtimeViewModel.startPolling()
+                    onDispose {
+                        PlatformLogger.i(TAG, "[Screen.Runtime] Stopping runtime polling")
+                        runtimeViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(runtimeError) {
+                    runtimeError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Runtime] Runtime error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Runtime] Rendering runtime screen: " +
+                        "processorState=${runtimeData.processorState}, cognitiveState=${runtimeData.cognitiveState}, isLoading=$isRuntimeLoading")
+
+                RuntimeScreen(
+                    runtimeData = runtimeData,
+                    isLoading = isRuntimeLoading,
+                    isAdmin = isRuntimeAdmin,
+                    adminRefused = runtimeAdminRefused,
+                    onPause = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Pause runtime")
+                        runtimeViewModel.pauseRuntime()
+                    },
+                    onResume = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Resume runtime")
+                        runtimeViewModel.resumeRuntime()
+                    },
+                    onSingleStep = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Single step")
+                        runtimeViewModel.singleStep()
+                    },
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] User triggered refresh")
+                        runtimeViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Runtime, clientMode?.isAgent ?: false) ?: homeTarget() }
+                )
+            }
+
+            Screen.Users -> {
+                val usersState by usersViewModel.state.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
+                    usersViewModel.refresh()
+                }
+
+                LaunchedEffect(usersState.error) {
+                    usersState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
+                        "users=${usersState.users.size}, total=${usersState.pagination.totalItems}, " +
+                        "isLoading=${usersState.isLoading}")
+
+                UsersScreen(
+                    state = usersState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
+                        usersViewModel.refresh()
+                    },
+                    onSearch = { query ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
+                        usersViewModel.updateSearch(query)
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Filter changed")
+                        usersViewModel.updateFilter(filter)
+                    },
+                    onSelectUser = { userId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] User selected: $userId")
+                        usersViewModel.selectUser(userId)
+                    },
+                    onClearSelection = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Clear selection")
+                        usersViewModel.clearSelection()
+                    },
+                    onNextPage = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Next page")
+                        usersViewModel.nextPage()
+                    },
+                    onPreviousPage = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
+                        usersViewModel.previousPage()
+                    },
+                    onNavigateBack = { currentScreen = Screen.Interact }
+                )
+            }
+
+            Screen.Tickets -> {
+                val ticketsState by ticketsViewModel.state.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Tickets] Loading tickets on screen entry")
+                    ticketsViewModel.startPolling()
+                }
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        ticketsViewModel.stopPolling()
+                    }
+                }
+
+                TicketsScreen(
+                    state = ticketsState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] User triggered refresh")
+                        ticketsViewModel.refresh()
+                    },
+                    onFilterChange = { filter ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Filter changed")
+                        ticketsViewModel.updateFilter(filter)
+                    },
+                    onSelectTicket = { ticket ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
+                        ticketsViewModel.selectTicket(ticket)
+                    },
+                    onNavigateBack = { currentScreen = Screen.Interact },
+                    onShowCreateDialog = { sop ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
+                        ticketsViewModel.showCreateTicketDialog(sop)
+                    },
+                    onHideCreateDialog = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Hide create dialog")
+                        ticketsViewModel.hideCreateTicketDialog()
+                    },
+                    onCreateTicket = { sop, email, userIdentifier, notes ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
+                        ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
+                    }
+                )
+            }
+
+            Screen.Scheduler -> {
+                val schedulerState by schedulerViewModel.state.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Scheduler] Loading scheduler data on screen entry")
+                    schedulerViewModel.startPolling()
+                }
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        schedulerViewModel.stopPolling()
+                    }
+                }
+
+                SchedulerScreen(
+                    state = schedulerState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
+                        schedulerViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
+                    onShowCreateDialog = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
+                        schedulerViewModel.showCreateTaskDialog()
+                    },
+                    onHideCreateDialog = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Hide create dialog")
+                        schedulerViewModel.hideCreateTaskDialog()
+                    },
+                    onCreateTask = { name, goalDescription, triggerPrompt, deferUntil, scheduleCron ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
+                        schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
+                    },
+                    onCancelTask = { taskId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
+                        schedulerViewModel.cancelTask(taskId)
+                    }
+                )
+            }
+
+            Screen.Tools -> {
+                val toolsState by toolsViewModel.state.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.Tools] Loading tools on screen entry")
+                    toolsViewModel.startPolling()
+                }
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        toolsViewModel.stopPolling()
+                    }
+                }
+
+                ToolsScreen(
+                    state = toolsState,
+                    filteredTools = toolsViewModel.getFilteredTools(),
+                    categories = toolsViewModel.getCategories(),
+                    providers = toolsViewModel.getProviders(),
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Tools] User triggered refresh")
+                        toolsViewModel.refresh()
+                    },
+                    onSearchQueryChange = { query ->
+                        toolsViewModel.updateSearchQuery(query)
+                    },
+                    onCategoryFilter = { category ->
+                        toolsViewModel.filterByCategory(category)
+                    },
+                    onProviderFilter = { provider ->
+                        toolsViewModel.filterByProvider(provider)
+                    },
+                    onNavigateBack = { currentScreen = Screen.Interact }
+                )
+            }
+
+            Screen.EnvironmentInfo -> {
+                val environmentInfoState by environmentInfoViewModel.state.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    PlatformLogger.i(TAG, "[Screen.EnvironmentInfo] Loading environment info on screen entry")
+                    // Writes and enrichment are the agent's (CSD-002).
+                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
+                    environmentInfoViewModel.startPolling()
+                }
+                LaunchedEffect(clientMode) {
+                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
+                }
+
+                EnvironmentInfoScreen(
+                    state = environmentInfoState,
+                    onRefresh = {
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] User triggered refresh")
+                        environmentInfoViewModel.refresh()
+                    },
+                    onNavigateBack = { currentScreen = Screen.LayerLocalCommunity },
+                    onCategorySelected = { category ->
+                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Category selected: $category")
+                        environmentInfoViewModel.setCategory(category)
+                    },
+                    onAddItem = {
+                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Add item clicked")
+                        environmentInfoViewModel.showAddDialog(true)
+                    },
+                    onCreateItem = { name, category, quantity, condition, notes ->
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
+                        environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
+                    },
+                    onDeleteItem = { nodeId ->
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Deleting item: $nodeId")
+                        environmentInfoViewModel.deleteItem(nodeId)
+                    },
+                    onDismissAddDialog = {
+                        environmentInfoViewModel.showAddDialog(false)
+                    }
+                )
+            }
+
+            Screen.Trust -> {
+                TrustPage(
+                    apiClient = apiClient,
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Trust] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
+                    deviceAttestationCallback = deviceAttestationCallback
+                )
+            }
+
+            Screen.SkillStudio -> skillStudioScreenContent()
+
+            // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
+            Screen.HealthReputation -> {
+                ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
+                    state = capacityForCard,
+                    onIssueClick = { url -> uriHandler.openUri(url) },
+                )
+            }
+            Screen.NetworkOps -> {
+                ai.ciris.mobile.shared.ui.screens.NetworkOpsScreen(
+                    viewModel = networkViewModel,
+                    onOpenFederationHub = { currentScreen = Screen.LayerGlobalCommons },
+                    apiClient = apiClient,
+                )
+            }
+            // CSD-045: This node › Own standing (tier S), node routes only.
+            Screen.NodeSelfStanding -> {
+                ai.ciris.mobile.shared.ui.screens.NodeSelfStandingScreen(apiClient = apiClient)
+            }
+            Screen.Storage -> {
+                ai.ciris.mobile.shared.ui.screens.StorageScreen(
+                    apiClient = apiClient,
+                )
+            }
+            Screen.Constitutional -> {
+                val accordFamily by accordViewModel.family.collectAsState()
+                val accordHolders by accordViewModel.holders.collectAsState()
+                val accordThreshold by accordViewModel.holderThreshold.collectAsState()
+                val accordHaltStatus by accordViewModel.haltStatus.collectAsState()
+                val isAccordLoading by accordViewModel.loading.collectAsState()
+                ai.ciris.mobile.shared.ui.screens.federation.ConstitutionalScreen(
+                    family = accordFamily,
+                    holders = accordHolders,
+                    holderThreshold = accordThreshold,
+                    haltStatus = accordHaltStatus,
+                    isLoading = isAccordLoading,
+                    familyRead = accordViewModel.familyRead.collectAsState().value,
+                    rosterRead = accordViewModel.rosterRead.collectAsState().value,
+                    onRefresh = { accordViewModel.refresh() },
+                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
+                    onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
+                    onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
+                    onIssueClick = { url -> uriHandler.openUri(url) },
+                    nodeEdition = nodeCapabilities.edition,
+                )
+            }
+            // The federation transport hub. Reached via the Global Commons
+            // layer in the Commons sidebar group; federation sub-screens
+            // back-nav here.
+            Screen.LayerGlobalCommons -> {
+                ai.ciris.mobile.shared.ui.screens.NetworkScreen(
+                    viewModel = networkViewModel,
+                    // The agent's network mode is set in Settings, its one door
+                    // (CSD-051 §3); a bare node has no mode, so no link.
+                    hasAgent = clientMode?.isAgent == true,
+                    onOpenModeSettings = { currentScreen = Screen.Settings },
+                    onTileClick = { tile ->
+                        currentScreen = when (tile) {
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.IDENTITY -> Screen.NetworkIdentity
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.TRUST_GRAPH -> Screen.NetworkTrustGraph
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.PEERS -> Screen.NetworkPeers
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.INTERFACES -> Screen.NetworkInterfaces
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.PATHS -> Screen.NetworkPaths
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.ANNOUNCES -> Screen.NetworkAnnounces
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.QUEUE -> Screen.NetworkQueue
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.DIAGNOSTICS -> Screen.NetworkDiagnostics
+                            ai.ciris.mobile.shared.ui.screens.NetworkTile.CONTENT -> Screen.NetworkContent
+                        }
+                    },
+                )
+            }
+            // ── Federation sub-screens (reached from NetworkScreen tiles) ──
+            Screen.NetworkIdentity -> ai.ciris.mobile.shared.ui.screens.federation.NetworkIdentityScreen(
+                apiClient = apiClient,
+                onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            // CSD-046 retired Screen.NetworkMap into the Trust graph: both drew the
+            // same peer list in the same three tiers (canonical / trusted / the rest).
+            Screen.NetworkTrustGraph -> ai.ciris.mobile.shared.ui.screens.federation.NetworkTrustGraphScreen(
+                apiClient = apiClient,
+                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkPeers -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeersScreen(
+                apiClient = apiClient,
+                onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
+                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
+                apiClient = apiClient,
+                keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
+                onNavigateBack = { currentScreen = Screen.NetworkPeers },
+            )
+            Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkPaths -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPathsScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkAnnounces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkAnnouncesScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkQueue -> ai.ciris.mobile.shared.ui.screens.federation.NetworkQueueScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkDiagnostics -> ai.ciris.mobile.shared.ui.screens.federation.NetworkDiagnosticsScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            Screen.NetworkContent -> ai.ciris.mobile.shared.ui.screens.federation.NetworkContentScreen(
+                apiClient = apiClient,
+                onIssueClick = { url -> uriHandler.openUri(url) },
+            )
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
+            }
+            } // close moreScreens
+
+            // No destination: before the shell (startup, sign-in, first run), the grid's own pages (a circle's
+            // tab, an instrument), and the screens §2.7 gives no row.
+            val unplacedScreens: @Composable () -> Unit = unplaced@{
             when (currentScreen) {
             Screen.Startup -> {
                 StartupScreen(viewModel = startupViewModel)
@@ -3995,7 +5897,7 @@ fun CIRISApp(
                 if (composedScreen(currentScreen, brainPresent) is Screen.Startup) {
                     platformLog(TAG, "[INFO][Screen.Setup] holding — brainPresent not yet probed")
                     StartupScreen(viewModel = startupViewModel)
-                    return@Box
+                    return@unplaced
                 }
                 platformLog(TAG, "[DEBUG][Screen.Setup] Rendering setup screen (hasAgent=$setupHasAgent)")
                 SetupScreen(
@@ -4182,955 +6084,6 @@ fun CIRISApp(
                 )
             }
 
-            Screen.Interact -> {
-                // Live background state from settings (collect before Scaffold for top bar)
-                val liveBackgroundEnabled by settingsViewModel.liveBackgroundEnabled.collectAsState()
-                val colorTheme by settingsViewModel.colorTheme.collectAsState()
-                val forceClassicViz by settingsViewModel.forceClassicViz.collectAsState()
-                val cellVizConfig by settingsViewModel.cellVizConfig.collectAsState()
-                platformLog(TAG, "[CIRISApp] >>> liveBackgroundEnabled=$liveBackgroundEnabled, apiClient=${if (apiClient != null) "present" else "NULL"}")
-
-                // On compact viewports the dropdown-menu top bar is fully
-                // redundant with the left-nav drawer (every category routes
-                // through the same surfaces). Drop the entire top bar there
-                // so the screen content (signet overlay + badges + state +
-                // emergency-stop button — all already rendered inside
-                // `InteractScreen`) becomes the visible top chrome. On
-                // tablet/desktop where the sidebar is permanent and there's
-                // no overlay button, keep the full CIRISTopBar for now.
-                // INSIDE THE SHELL THERE IS NO SECOND BAR. This used to read
-                // `!LocalIsCompactWindow`, which was false only because wave 1
-                // forced that local true at every width; with the local telling
-                // the truth again, a desktop Interact grew THREE stacked bars —
-                // the shell's, the card header, and this dropdown menu — and
-                // every destination in the menu is now a row under My things.
-                val insideShell = ai.ciris.mobile.shared.ui.nav.LocalInsideShell.current
-                val showTopBar = !insideShell &&
-                    !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
-                Scaffold(
-                    // ONE STATUS-BAR INSET, AND THE SHELL ALREADY TOOK IT.
-                    // Inside the shell this Scaffold has no top bar, but a
-                    // Material3 Scaffold still applies the system-bar insets to
-                    // its content, so `calculateTopPadding()` below returned
-                    // the status-bar height. The shell's top bar had already
-                    // applied `statusBarsPadding()`, so Interact opened with a
-                    // blank band under its card header: 47pt on an iPhone 14
-                    // (0.6.0, device screenshot). Desktop has no status bar,
-                    // which is why no desktop gate saw it.
-                    //
-                    // Keyed on `insideShell`, not on `showTopBar`: a compact
-                    // window OUTSIDE the shell has no top bar either, and there
-                    // this inset is the only thing keeping content clear of the
-                    // status bar.
-                    contentWindowInsets = if (insideShell) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
-                    topBar = {
-                        if (showTopBar) {
-                            CIRISTopBar(
-                                onSettingsClick = { currentScreen = Screen.Settings },
-                                onLLMSettingsClick = { currentScreen = Screen.LLMSettings },
-                                onBillingClick = { currentScreen = Screen.Billing },
-                                onTelemetryClick = { currentScreen = Screen.Telemetry },
-                                onSessionsClick = { currentScreen = Screen.Sessions },
-                                onAdaptersClick = { currentScreen = Screen.Adapters },
-                                onWiseAuthorityClick = { currentScreen = Screen.WiseAuthority },
-                                onServicesClick = { currentScreen = Screen.Services },
-                                onAuditClick = { currentScreen = Screen.Audit },
-                                onLogsClick = { currentScreen = Screen.Logs },
-                                onMemoryClick = { currentScreen = Screen.GraphMemory },  // Default to 3D cylinder view
-                                onConfigClick = { currentScreen = Screen.Config },
-                                onConsentClick = { currentScreen = Screen.Consent },
-                                onDataManagementClick = { currentScreen = Screen.DataManagement },
-                                onSystemClick = { currentScreen = Screen.System },
-                                onRuntimeClick = { currentScreen = Screen.Runtime },
-                                onUsersClick = { currentScreen = Screen.Users },
-                                onTicketsClick = { currentScreen = Screen.Tickets },
-                                onSchedulerClick = { currentScreen = Screen.Scheduler },
-                                onToolsClick = { currentScreen = Screen.Tools },
-                                onEnvironmentInfoClick = { currentScreen = Screen.EnvironmentInfo },
-                                onHelpClick = { currentScreen = Screen.Help },
-                                onLogoutClick = {
-                                    PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from nav bar")
-                                    signOut.now()
-                                },
-                                darkMode = isDarkMode,
-                                // Theme picker
-                                colorTheme = colorTheme,
-                                brightnessPreference = brightnessPreference,
-                                onColorThemeChange = { settingsViewModel.setColorTheme(it) },
-                                onBrightnessChange = { settingsViewModel.setBrightnessPreference(it) }
-                            )
-                        }
-                    }
-                ) { paddingValues ->
-                    // Only apply top padding from Scaffold - InteractScreen handles
-                    // bottom insets (keyboard + nav bar) via windowInsetsPadding
-
-                    InteractScreen(
-                        viewModel = interactViewModel,
-                        moderationViewModel = moderationViewModel,
-                        onNavigateBack = { /* Already at root */ },
-                        onRefreshBillingCredential = refreshBillingCredential,
-                        onSessionExpired = {
-                            if (reconfiguring) {
-                                // During the post-setup node reload the token is
-                                // EXPECTED to be invalid; the reconfiguring hold
-                                // owns navigation. Don't flash Interact then
-                                // bounce to Login here — that's the cycle.
-                                platformLog(TAG, "[INFO] Session-expired suppressed — reconfiguring hold owns navigation")
-                            } else if (sessionEndedOnPhone()) {
-                                // A phone keeps its screen and its kept session; the
-                                // sign-in sheet is the door (CIRISClient#386).
-                                platformLog(TAG, "[INFO] Session expired - sign-in sheet over the app, not Login")
-                            } else {
-                                // Navigate to login screen when session expires
-                                platformLog(TAG, "[INFO] Session expired - navigating to login")
-                                // Cancel polling before clearing token so a stale 401 doesn't
-                                // re-enter via TokenManager and race the next sign-in attempt.
-                                interactViewModel.resetState()
-                                currentAccessToken = null
-                                // Clear stored tokens asynchronously
-                                coroutineScope.launch {
-                                    secureStorage.deleteAccessToken()
-                                }
-                                currentScreen = Screen.Login
-                            }
-                        },
-                        onOpenTrustPage = {
-                            platformLog(TAG, "[INFO] Opening Trust page")
-                            currentScreen = Screen.Trust
-                        },
-                        onOpenBilling = {
-                            platformLog(TAG, "[INFO] Opening Billing page from credits")
-                            currentScreen = Screen.Billing
-                        },
-                        onOpenSystem = {
-                            platformLog(TAG, "[INFO] Opening Server Connection page from Local status badge")
-                            currentScreen = Screen.ServerConnection
-                        },
-                        onOpenSettings = {
-                            platformLog(TAG, "[INFO] Opening Settings page")
-                            currentScreen = Screen.Settings
-                        },
-                        onOpenLLMSettings = {
-                            platformLog(TAG, "[INFO] Opening LLM Settings page from LLM indicator")
-                            currentScreen = Screen.LLMSettings
-                        },
-                        onOpenWiseAuthority = {
-                            platformLog(TAG, "[INFO] Opening WiseAuthority page for deferrals")
-                            currentScreen = Screen.WiseAuthority
-                        },
-                        // Node switcher (change #1) + consent-objects (change #3a)
-                        nodeSwitcherViewModel = nodeSwitcherViewModel,
-                        onAddNode = {
-                            platformLog(TAG, "[INFO] Opening ServerConnection to add/edit a node")
-                            currentScreen = Screen.ServerConnection
-                        },
-                        onClaimNode = {
-                            platformLog(TAG, "[INFO] Opening ClaimNode to claim a node by NodeCode + PIN")
-                            currentScreen = Screen.ClaimNode
-                        },
-                        consentObjectsViewModel = consentObjectsViewModel,
-                        apiClient = apiClient,
-                        liveBackgroundEnabled = liveBackgroundEnabled,
-                        forceClassicViz = forceClassicViz,
-                        colorTheme = colorTheme,
-                        isDarkMode = isDarkMode,
-                        cellVizConfig = cellVizConfig,
-                        modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
-                    )
-                }
-            }
-
-            Screen.Settings -> {
-                SettingsScreen(
-                    viewModel = settingsViewModel,
-                    apiClient = apiClient,
-                    secureStorage = secureStorage,
-                    brainUnconfigured = brainUnconfigured,
-                    // CSD-022 §6.1: the agent's plane follows the probed mode.
-                    hasAgent = clientMode?.isAgent ?: false,
-                    onSetUpAgent = {
-                        platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
-                        currentScreen = Screen.Setup
-                    },
-                    onNavigateBack = { currentScreen = homeTarget() },
-                    securityRow = requireSignInRow,
-                    onLogout = {
-                        PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
-                        signOut.now()
-                    },
-                    onResetSetup = {
-                        PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
-                        // AppRestarter writes .restart_signal → Python watchdog restarts runtime
-                        // retry() resets StartupViewModel and re-polls until new runtime is healthy
-                        startupViewModel.retry()
-                        checkingFirstRun = false  // Allow first-run re-check after restart
-                        currentScreen = Screen.Startup
-                    },
-                    onNavigateToDataManagement = {
-                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Data Management")
-                        currentScreen = Screen.DataManagement
-                    },
-                    onNavigateToLLMSettings = {
-                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to LLM Settings")
-                        currentScreen = Screen.LLMSettings
-                    },
-                    onNavigateToVizSettings = {
-                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Viz Settings")
-                        currentScreen = Screen.VizSettings
-                    },
-                    // Consent-objects belong under Settings (not the Interact
-                    // surface). Routes to the consent management surface.
-                    onNavigateToConsent = {
-                        PlatformLogger.i("CIRISApp", "[Settings] Navigating to Manage Consent")
-                        currentScreen = Screen.ManageConsent
-                    }
-                )
-            }
-
-            Screen.LLMSettings -> {
-                LLMSettingsScreen(
-                    viewModel = settingsViewModel,
-                    llmViewModel = llmSettingsViewModel,
-                    apiClient = apiClient,
-                    secureStorage = secureStorage,
-                    onNavigateBack = {
-                        PlatformLogger.i(TAG, "[Screen.LLMSettings] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
-                )
-            }
-
-            Screen.VizSettings -> {
-                VizSettingsScreen(
-                    viewModel = settingsViewModel,
-                    onBack = {
-                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
-                        currentScreen = Screen.Settings
-                    }
-                )
-            }
-
-            Screen.Billing -> {
-                val currentBalance by billingViewModel.currentBalance.collectAsState()
-                val products by billingViewModel.products.collectAsState()
-                val isBillingLoading by billingViewModel.isLoading.collectAsState()
-                val billingError by billingViewModel.errorMessage.collectAsState()
-                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
-                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
-                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
-                val billingSuccess by billingViewModel.successMessage.collectAsState()
-                val isByokMode by billingViewModel.isByokMode.collectAsState()
-
-                // Load balance when entering billing screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
-                    billingViewModel.loadBalance()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
-                        "balance=$currentBalance, products=${products.size}, " +
-                        "isByok=$isByokMode, isLoading=$isBillingLoading")
-
-                // Display snackbar for error/success messages
-                LaunchedEffect(billingError) {
-                    if (billingError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
-                    }
-                }
-                LaunchedEffect(billingSuccess) {
-                    if (billingSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
-                    }
-                }
-
-                BillingScreen(
-                    currentBalance = currentBalance,
-                    products = products,
-                    isLoading = isBillingLoading,
-                    errorMessage = billingError,
-                    onProductClick = { product ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
-                        billingViewModel.onProductSelected(product) { selectedProduct ->
-                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
-                            if (purchaseLauncher != null) {
-                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
-                                coroutineScope.launch {
-                                    val maxRetries = 2
-                                    var attempt = 0
-
-                                    while (attempt < maxRetries) {
-                                        attempt++
-                                        val oauthToken = tokenManager.ensureValidToken()
-                                        if (oauthToken != null) {
-                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
-                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
-                                            return@launch
-                                        }
-
-                                        if (attempt < maxRetries) {
-                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            // A purchase needs the BILLING credential: its staleness is
-                                            // a credits state, never a session sign-in (CIRISClient#171,
-                                            // #386). This was on401Error(), the SESSION door.
-                                            tokenManager.onBillingCredentialRejected()
-                                            delay(2000)
-                                        }
-                                    }
-
-                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
-                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
-                                }
-                            } else {
-                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
-                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
-                        billingViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onDismissError = {
-                        billingViewModel.clearError()
-                    },
-                    sessionExpired = billingSessionExpired,
-                    // The same door Interact's 401 path has always opened: drop
-                    // the session and go to Login, where the browser sign-in
-                    // that mints a fresh token starts (CIRISClient#59). For the
-                    // SESSION only — a stale billing token takes the door below.
-                    onSignInAgain = {
-                        platformLog(TAG, "[INFO][Billing] sign in again — session expired")
-                        // A phone opens the sign-in sheet and keeps its session.
-                        if (!sessionEndedOnPhone()) {
-                            interactViewModel.resetState()
-                            currentAccessToken = null
-                            coroutineScope.launch { secureStorage.deleteAccessToken() }
-                            currentScreen = Screen.Login
-                        }
-                    },
-                    billingCredentialStale = billingCredentialStale,
-                    billingRefreshInProgress = billingRefreshInProgress,
-                    onRefreshBillingCredential = refreshBillingCredential,
-                    billingProvider = billingProvider,
-                )
-            }
-
-            Screen.Help -> {
-                HelpScreen(
-                    onNavigateBack = {
-                        platformLog(TAG, "[Screen.Help] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
-                )
-            }
-
-            Screen.Telemetry -> {
-                val telemetryData by telemetryViewModel.telemetryData.collectAsState()
-                val isTelemetryLoading by telemetryViewModel.isLoading.collectAsState()
-
-                // Export destinations state
-                val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
-                val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
-                val editingDestination by telemetryViewModel.editingDestination.collectAsState()
-                val testResult by telemetryViewModel.testResult.collectAsState()
-
-                // Start/stop polling and load destinations based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Telemetry] Starting telemetry polling")
-                    telemetryViewModel.startPolling()
-                    telemetryViewModel.loadExportDestinations()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Telemetry] Stopping telemetry polling")
-                        telemetryViewModel.stopPolling()
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Rendering telemetry screen: " +
-                        "services=${telemetryData.healthyServices}/${telemetryData.totalServices}, " +
-                        "state=${telemetryData.cognitiveState}, isLoading=$isTelemetryLoading, " +
-                        "exportDestinations=${exportDestinations.size}")
-
-                TelemetryScreen(
-                    telemetryData = telemetryData,
-                    isLoading = isTelemetryLoading,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] User triggered refresh")
-                        telemetryViewModel.refresh()
-                        telemetryViewModel.loadExportDestinations()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    // Export destinations
-                    exportDestinations = exportDestinations,
-                    showDestinationDialog = showDestinationDialog,
-                    editingDestination = editingDestination,
-                    testResult = testResult,
-                    onAddDestination = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
-                        telemetryViewModel.showAddDestinationDialog()
-                    },
-                    onEditDestination = { dest ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Editing destination: ${dest.id}")
-                        telemetryViewModel.showEditDestinationDialog(dest)
-                    },
-                    onDeleteDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
-                        telemetryViewModel.deleteDestination(id)
-                    },
-                    onToggleDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
-                        telemetryViewModel.toggleDestinationEnabled(id)
-                    },
-                    onTestDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
-                        telemetryViewModel.testDestination(id)
-                    },
-                    onSaveDestination = { dest ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
-                        telemetryViewModel.saveDestination(dest)
-                    },
-                    onDismissDialog = {
-                        PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
-                        telemetryViewModel.dismissDestinationDialog()
-                    },
-                    onClearTestResult = {
-                        telemetryViewModel.clearTestResult()
-                    }
-                )
-            }
-
-            Screen.Sessions -> {
-                val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
-                val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
-                val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
-                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Sessions] Starting sessions polling")
-                    sessionsViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Sessions] Stopping sessions polling")
-                        sessionsViewModel.stopPolling()
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Sessions] Rendering sessions screen: " +
-                        "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
-                        "isTransitioning=$isTransitioning")
-
-                // Log status/error messages
-                LaunchedEffect(sessionStatusMessage) {
-                    if (sessionStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
-                    }
-                }
-                LaunchedEffect(sessionErrorMessage) {
-                    if (sessionErrorMessage != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
-                    }
-                }
-
-                SessionsScreen(
-                    currentState = currentCognitiveState,
-                    isLoading = isSessionsLoading || isTransitioning,
-                    onInitiateSession = { targetState ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Initiating session transition: $currentCognitiveState -> $targetState")
-                        sessionsViewModel.initiateSession(targetState)
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
-                        sessionsViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
-                )
-            }
-
-            Screen.Adapters -> adaptersScreenContent()
-
-            Screen.WiseAuthority -> wiseAuthorityScreenContent()
-
-            Screen.Services -> {
-                val servicesData by servicesViewModel.servicesData.collectAsState()
-                val isServicesLoading by servicesViewModel.isLoading.collectAsState()
-                val servicesError by servicesViewModel.error.collectAsState()
-                val expandedServiceIds by servicesViewModel.expandedServiceIds.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Services] Starting services polling")
-                    servicesViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Services] Stopping services polling")
-                        servicesViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(servicesError) {
-                    servicesError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Services] Services error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Services] Rendering services screen: " +
-                        "total=${servicesData.totalServices}, healthy=${servicesData.healthyServices}, " +
-                        "isLoading=$isServicesLoading")
-
-                ServicesScreen(
-                    servicesData = servicesData,
-                    isLoading = isServicesLoading,
-                    expandedServiceIds = expandedServiceIds,
-                    onToggleServiceExpanded = { serviceId ->
-                        PlatformLogger.d("CIRISApp", "[Screen.Services] Toggle expansion: $serviceId")
-                        servicesViewModel.toggleServiceExpanded(serviceId)
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered refresh")
-                        servicesViewModel.refresh()
-                    },
-                    onDiagnose = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered diagnose")
-                        servicesViewModel.runDiagnostics()
-                    },
-                    onResetCircuitBreakers = { serviceType ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
-                        servicesViewModel.resetCircuitBreakers(serviceType)
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
-                )
-            }
-
-            Screen.Audit -> {
-                val auditState by auditViewModel.state.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Audit] Starting audit polling")
-                    auditViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Audit] Stopping audit polling")
-                        auditViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(auditState.error) {
-                    auditState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
-                        "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
-                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
-
-                AuditScreen(
-                    auditState = auditState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] User triggered refresh")
-                        auditViewModel.refresh()
-                    },
-                    onLoadMore = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Load more requested")
-                        auditViewModel.loadMore()
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
-                        auditViewModel.updateFilter(filter)
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
-                )
-            }
-
-            Screen.Logs -> {
-                val logsState by logsViewModel.state.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Logs] Starting logs polling")
-                    logsViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Logs] Stopping logs polling")
-                        logsViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(logsState.error) {
-                    logsState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Logs] Rendering logs screen: " +
-                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error}")
-
-                val logsDownload by logsViewModel.download.collectAsState()
-                LogsScreen(
-                    logsState = logsState,
-                    downloadState = logsDownload,
-                    onDownload = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] User asked for the log zip")
-                        logsViewModel.downloadLogs()
-                    },
-                    onShare = if (logsViewModel.canShare) ({ logsViewModel.shareLogs() }) else null,
-                    onShowInFolder = if (logsViewModel.canReveal) ({ logsViewModel.showInFolder() }) else null,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] User triggered refresh")
-                        logsViewModel.refresh()
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Filter changed: $filter")
-                        logsViewModel.updateFilter(filter)
-                    },
-                    onSearchChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed: $query")
-                        logsViewModel.updateSearch(query)
-                    },
-                    onToggleAutoScroll = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Toggle auto-scroll")
-                        logsViewModel.toggleAutoScroll()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
-                )
-            }
-
-            Screen.Transport -> {
-                val transportState by transportViewModel.state.collectAsState()
-
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Transport] Loading transports")
-                    transportViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Transport] Disposing")
-                        transportViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(transportState.error) {
-                    transportState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
-                    }
-                }
-
-                TransportScreen(
-                    state = transportState,
-                    onRefresh = { transportViewModel.refresh() },
-                    onEnabledChange = { transportViewModel.updateEnabled(it) },
-                    onSerialPortChange = { transportViewModel.updateSerialPort(it) },
-                    onFrequencyChange = { transportViewModel.updateFrequencyHz(it) },
-                    onBandwidthChange = { transportViewModel.updateBandwidthHz(it) },
-                    onSpreadingFactorChange = { transportViewModel.updateSpreadingFactor(it) },
-                    onCodingRateChange = { transportViewModel.updateCodingRate(it) },
-                    onTxPowerChange = { transportViewModel.updateTxPowerDbm(it) },
-                    onApply = { transportViewModel.applyRadioConfig() },
-                    isNodeMode = !isAgentMode(),
-                )
-            }
-
-            Screen.Memory -> {
-                val memoryState by memoryViewModel.state.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Memory] Starting memory polling")
-                    memoryViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Memory] Stopping memory polling")
-                        memoryViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(memoryState.error) {
-                    memoryState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
-                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
-                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
-
-                MemoryScreen(
-                    memoryState = memoryState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
-                        memoryViewModel.refresh()
-                    },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
-                        memoryViewModel.search(query)
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
-                        memoryViewModel.updateFilter(filter)
-                    },
-                    onNodeSelect = { nodeId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Node selected: $nodeId")
-                        memoryViewModel.selectNode(nodeId)
-                    },
-                    onClearSelection = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
-                        memoryViewModel.clearSelection()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    onSwitchToGraph = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
-                        currentScreen = Screen.GraphMemory
-                    }
-                )
-            }
-
-            Screen.GraphMemory -> {
-                val graphState by graphMemoryViewModel.displayState.collectAsState()
-                val graphFilter by graphMemoryViewModel.filter.collectAsState()
-                val graphStats by graphMemoryViewModel.stats.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
-                    graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
-                    graphMemoryViewModel.loadGraphData()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
-                        "nodes=${graphState.nodes.size}, edges=${graphState.edges.size}, " +
-                        "isLoading=${graphState.isLoading}")
-
-                GraphMemoryScreen(
-                    state = graphState,
-                    filter = graphFilter,
-                    stats = graphStats,
-                    cylinderLayout = graphMemoryViewModel.cylinderLayout,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] User triggered refresh")
-                        graphMemoryViewModel.refresh()
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Filter changed")
-                        graphMemoryViewModel.updateFilter(filter)
-                    },
-                    onLayoutChange = { layout ->
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Layout changed: $layout")
-                        graphMemoryViewModel.changeLayout(layout)
-                    },
-                    onNodeSelected = { nodeId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Node selected: $nodeId")
-                        graphMemoryViewModel.selectNode(nodeId)
-                    },
-                    onViewportChange = { viewport ->
-                        graphMemoryViewModel.updateViewport(viewport)
-                    },
-                    onNodeDragStart = { nodeId ->
-                        graphMemoryViewModel.startNodeDrag(nodeId)
-                    },
-                    onNodeDrag = { nodeId, dx, dy ->
-                        graphMemoryViewModel.dragNode(nodeId, dx, dy)
-                    },
-                    onNodeDragEnd = { nodeId ->
-                        graphMemoryViewModel.endNodeDrag(nodeId)
-                    },
-                    onStartSimulation = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Starting simulation")
-                        graphMemoryViewModel.startSimulation()
-                    },
-                    onStopSimulation = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
-                        graphMemoryViewModel.stopSimulation()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
-                        currentScreen = Screen.Memory
-                    }
-                )
-            }
-
-            Screen.Config -> {
-                val configData by configViewModel.configData.collectAsState()
-                val isConfigLoading by configViewModel.isLoading.collectAsState()
-                val configSearchQuery by configViewModel.searchQuery.collectAsState()
-                val configSelectedCategory by configViewModel.selectedCategory.collectAsState()
-                val configExpandedSections by configViewModel.expandedSections.collectAsState()
-                val configError by configViewModel.error.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Config] Starting config polling")
-                    configViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Config] Stopping config polling")
-                        configViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(configError) {
-                    configError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Config] Config error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Config] Rendering config screen: " +
-                        "sections=${configData.sections.size}, isLoading=$isConfigLoading")
-
-                ConfigScreen(
-                    configData = configData,
-                    isLoading = isConfigLoading,
-                    searchQuery = configSearchQuery,
-                    selectedCategory = configSelectedCategory,
-                    expandedSections = configExpandedSections,
-                    onSearchQueryChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed: $query")
-                        configViewModel.updateSearchQuery(query)
-                    },
-                    onCategorySelect = { category ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Category selected: $category")
-                        configViewModel.selectCategory(category)
-                    },
-                    onToggleSection = { section ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Toggle section: $section")
-                        configViewModel.toggleSection(section)
-                    },
-                    onUpdateConfig = { key, value ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key=$value")
-                        configViewModel.updateConfig(key, value)
-                    },
-                    onDeleteConfig = { key ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Delete config: $key")
-                        configViewModel.deleteConfig(key)
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
-                        configViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    meshConfigViewModel = meshConfigViewModel,
-                )
-            }
-
-            Screen.Commons -> {
-                ai.ciris.mobile.shared.ui.screens.commons.CommonsScreen(
-                    viewModel = commonsViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                )
-            }
-
-            Screen.Consent -> {
-                val consentData by consentViewModel.consentData.collectAsState()
-                val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
-                    consentViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Consent] Stopping consent polling")
-                        consentViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
-                ConsentScreen(
-                    consentData = consentData,
-                    isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact },
-                    // The partnership queue (CSD-054 §7).
-                    partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
-                    partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
-                    partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
-                )
-            }
-
-            Screen.System -> {
-                val systemData by systemViewModel.systemData.collectAsState()
-                val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                val systemError by systemViewModel.error.collectAsState()
-                // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
-                val nodeStateReadout by systemViewModel.nodeState.collectAsState()
-
-                // The agent half is asked only when an agent is attached (CSD-025).
-                LaunchedEffect(clientMode) {
-                    val attached = clientMode?.isAgent == true
-                    if (systemViewModel.agentAttached != attached) {
-                        systemViewModel.setAgentAttached(attached)
-                        systemViewModel.refresh()
-                    }
-                }
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.System] Starting system polling")
-                    systemViewModel.setAgentAttached(clientMode?.isAgent == true)
-                    systemViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.System] Stopping system polling")
-                        systemViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(systemError) {
-                    systemError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
-                        "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
-
-                SystemScreen(
-                    install = if (clientMode?.isAgent == true) {
-                        {
-                            ai.ciris.mobile.shared.ui.screens.InstallCard(
-                                load = { apiClient.installInfo() },
-                                run = { argv -> ai.ciris.mobile.shared.platform.runUpgrade(argv) },
-                            )
-                        }
-                    } else null,
-                    systemData = systemData,
-                    isLoading = isSystemLoading,
-                    // CSD-024/025: one runtime control, and it is Runtime's.
-                    onOpenRuntime = { currentScreen = Screen.Runtime },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.System] User triggered refresh")
-                        systemViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.System, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    nodeState = nodeStateReadout
-                )
-            }
-
             Screen.ServerConnection -> {
                 PlatformLogger.d(TAG, "[Screen.ServerConnection] Rendering server connection screen")
                 ServerConnectionScreen(
@@ -5140,68 +6093,6 @@ fun CIRISApp(
                     // with one it is home, which is Contacts on a node-only
                     // install, never the agent's Interact.
                     onBack = { currentScreen = if (currentAccessToken != null) homeTarget() else Screen.Login }
-                )
-            }
-
-            Screen.VerifyAgent -> {
-                // CIRISPortal's /verify, shipped AHEAD of its API. On every node
-                // released today `nodeCapabilities` is UNDECLARED or UNREACHABLE
-                // and the notice explains which — the lookup form only appears
-                // once a node declares registry:lookup (CIRISServer#499).
-                PlatformLogger.d(TAG, "[Screen.VerifyAgent] caps=${nodeCapabilities.state(ai.ciris.mobile.shared.models.capability.Capability.REGISTRY_LOOKUP)}")
-                VerifyAgentScreen(
-                    capabilities = nodeCapabilities,
-                    nodeUrl = effectiveNodeUrl,
-                    onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
-                    onRetryProbe = { capabilityProbeAttempt++ },
-                    // homeTarget, not Interact: on a bare node the landing
-                    // surface is Contacts and Interact is not in the sidebar, so
-                    // returning there drops a node user onto a screen their node
-                    // cannot serve (Codex, PR #20).
-                    onBack = { currentScreen = Screen.ManageNodes },
-                )
-            }
-
-            Screen.ClaimNode -> {
-                // Last UI piece of the founder flow: enter a node's NodeCode +
-                // claim PIN → connect/identity-pin → claim SYSTEM_ADMIN. Drives
-                // NodeSwitcherViewModel.connectByNodeCode → claimAdmin. Reuses
-                // the long-lived hardware federation identity probed at startup.
-                PlatformLogger.d(TAG, "[Screen.ClaimNode] Rendering claim-ownership screen")
-                ClaimNodeScreen(
-                    viewModel = nodeSwitcherViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    // Claim a second node (A then B): clear bootstrap is handled
-                    // inside the screen; staying on ClaimNode re-renders fresh.
-                    onClaimedAnother = { currentScreen = Screen.ClaimNode },
-                    // Consent-objects card lives on the Interact main page.
-                    onProceedToConsent = { currentScreen = Screen.Interact },
-                )
-            }
-
-            Screen.ManageNodes -> {
-                // First-class node-management CRUD surface (Manage group). Reuses
-                // NodeSwitcherViewModel for list/add/edit/remove/switch; routes to
-                // the ClaimNode flow for owner-binding.
-                PlatformLogger.d(TAG, "[Screen.ManageNodes] Rendering manage-nodes screen")
-                ManageNodesScreen(
-                    viewModel = nodeSwitcherViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    onClaimNode = { currentScreen = Screen.ClaimNode },
-                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
-                    // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
-                    // Manual entry returns to Manage Nodes (vs. the login auto-
-                    // present, which returns to Interact).
-                    onAddFederationId = {
-                        addFederationIdReturnScreen = Screen.ManageNodes
-                        currentScreen = Screen.AddFederationId
-                    },
-                    // Graph-view data sources: delegations (you → agent),
-                    // consent:replication (node ↔ node), plus the shared API
-                    // client that powers the live neural background.
-                    delegationsViewModel = delegationsViewModel,
-                    consentObjectsViewModel = consentObjectsViewModel,
-                    apiClient = apiClient,
                 )
             }
 
@@ -5217,786 +6108,6 @@ fun CIRISApp(
                     onDone = { currentScreen = addFederationIdReturnScreen },
                 )
             }
-
-            Screen.ManageConsent -> {
-                // Consent-objects management (Manage group). Reuses
-                // ConsentObjectsViewModel for the bilateral consent:replication
-                // peering; links to the existing user-data Consent surface.
-                PlatformLogger.d(TAG, "[Screen.ManageConsent] Rendering manage-consent screen")
-                ManageConsentScreen(
-                    viewModel = consentObjectsViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    onOpenUserConsent = { currentScreen = Screen.Consent },
-                    // The reasoning-traces opt-in is the Data card's (CSD-039):
-                    // one write path, one door. This screen only points at it.
-                    onOpenDataSharing = { currentScreen = Screen.DataManagement },
-                    // Revoke: whether the node mounts the route is asked of the
-                    // node at runtime (ConsentObjectsViewModel), not decided here.
-                )
-            }
-
-            is Screen.Files -> when ((currentScreen as Screen.Files).cohort) {
-                // Family › Files lists the household picked in the Family hub's switcher (CSD-100): same view model.
-                "family" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = familyFilesViewModel, households = householdsViewModel,
-                    custody = fileCustodyViewModel,
-                )
-                "community" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = communityFilesViewModel, custody = fileCustodyViewModel,
-                )
-                else -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = selfFilesViewModel, custody = fileCustodyViewModel,
-                )
-            }
-            Screen.Notes -> ai.ciris.mobile.shared.ui.screens.files.NotesScreen(
-                viewModel = notesViewModel,
-                custody = fileCustodyViewModel,
-            )
-            Screen.Contacts -> {
-                // Contacts: the owner's consented peers, and the node client's
-                // HOME surface. Also reached from the Delegations picker flow
-                // (contactsPickerSourceScreen != null = picker mode, which reads
-                // the WIDER peer store — a delegation target need not be a
-                // contact).
-                PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
-                ContactsScreen(
-                    viewModel = contactsViewModel,
-                    requests = contactRequestsViewModel,
-                    ownIdentity = ownIdentityBlock,
-                    onBack = {
-                        val src = contactsPickerSourceScreen
-                        contactsPickerSourceScreen = null
-                        currentScreen = src ?: homeTarget()
-                    },
-                    onOpenChat = { contact ->
-                        currentScreen = Screen.UserChat(
-                            contactKeyId = contact.keyId,
-                            communityId = contact.chatCommunityId,
-                            contactLabel = contact.displayName(),
-                            from = Screen.Contacts,
-                        )
-                    },
-                    onPeerPicked = if (contactsPickerSourceScreen != null) { peer ->
-                        pickedDelegationKeyId = peer.keyId
-                        val src = contactsPickerSourceScreen
-                        contactsPickerSourceScreen = null
-                        currentScreen = src ?: Screen.Delegations
-                    } else null,
-                )
-            }
-
-            is Screen.UserChat -> {
-                // One two-member chat. Every message renders through the same
-                // AttestationCard + hamburger as every other CEG object — the
-                // message IS an attestation and its card says so.
-                val route = currentScreen as Screen.UserChat
-                PlatformLogger.d(TAG, "[Screen.UserChat] community=${route.communityId.take(24)}…")
-                ChatScreen(
-                    viewModel = userChatViewModel,
-                    contactKeyId = route.contactKeyId,
-                    communityId = route.communityId,
-                    contactLabel = route.contactLabel,
-                    memberCount = route.memberCount,
-                    // Back to where the room was opened from (CSD-091).
-                    onBack = { currentScreen = route.from ?: Screen.Contacts },
-                    // "Where is this file" on a row that is a file (CSD-107).
-                    custody = fileCustodyViewModel,
-                    // The room's files panel (CSD-091, CSD-110): this room's drive only.
-                    roomFiles = { room ->
-                        ai.ciris.mobile.shared.viewmodels.FilesViewModel(
-                            drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY, room = room,
-                        )
-                    },
-                    // A message's or file's moderation items open the Moderation
-                    // forms for its author in this room (CSD-065).
-                    onModerateItem = { room, author ->
-                        safetyViewModel.prefillFromItem(room, author)
-                        currentScreen = Screen.Moderation
-                    },
-                    // Calls (CSD-134): only on a node that declares them.
-                    onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
-                        { room -> openCall(Screen.Call(route.copy(communityId = room))) }
-                    } else null,
-                )
-            }
-
-            is Screen.Call -> callScreen(currentScreen as Screen.Call)
-
-            Screen.Delegations -> {
-                // Delegations card (Manage group): who the owner has authorized to
-                // act on-behalf (active device-auth grants) + approve-new / revoke.
-                PlatformLogger.d(TAG, "[Screen.Delegations] Rendering delegations screen")
-                DelegationsScreen(
-                    viewModel = delegationsViewModel,
-                    // Placed under Rules in every circle: its placement answers
-                    // back. Interact is agent-only and not in a node's tree.
-                    onBack = { currentScreen = placedBackTarget(Screen.Delegations, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    onOpenContacts = {
-                        contactsPickerSourceScreen = Screen.Delegations
-                        contactsViewModel.selectPeer(null) // clear any prior selection
-                        currentScreen = Screen.Contacts
-                    },
-                    pickedIdentityKeyId = pickedDelegationKeyId,
-                    onPickedIdentityConsumed = { pickedDelegationKeyId = null },
-                )
-            }
-
-            Screen.OwnedAgents -> {
-                ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
-                    viewModel = identityManagementViewModel,
-                    onClaim = { currentScreen = Screen.ClaimNode },
-                    onVerify = { currentScreen = Screen.VerifyAgent },
-                )
-            }
-            Screen.MyDevices -> {
-                ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
-                    viewModel = identityManagementViewModel,
-                    onAddDevice = { currentScreen = Screen.IdentityManagement },
-                    onClaim = { currentScreen = Screen.ClaimNode },
-                )
-            }
-            is Screen.RemoteNode -> {
-                val remote = currentScreen as Screen.RemoteNode
-                ai.ciris.mobile.shared.ui.screens.RemoteNodeScreen(
-                    viewModel = remoteNodeViewModel,
-                    targetKeyId = remote.keyId,
-                    label = remote.label,
-                    onBack = { currentScreen = Screen.MyDevices },
-                )
-            }
-            Screen.IdentityManagement -> {
-                // Identity Management (Manage group): my self fed-ID + the roster of
-                // devices (occurrences) bound to it — add / revoke a device, or "log
-                // in as yourself on another device". The node signs; the app holds no keys.
-                PlatformLogger.d(TAG, "[Screen.IdentityManagement] Rendering identity management screen")
-                IdentityManagementScreen(
-                    viewModel = identityManagementViewModel,
-                    approveDeviceViewModel = approveDeviceViewModel,
-                    selfRosterViewModel = selfRosterViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    // The repair route for a subject-blind fedID (CIRISServer#490).
-                    // The card only offers it when the node named one AND it
-                    // resolves against this node, so what arrives here is always
-                    // an openable URL.
-                    onOpenRepair = { url -> uriHandler.openUri(url) },
-                    nodeBaseUrl = nodeBaseUrl,
-                    // Sign-out lives here on every build (CIRISClient#51) — the
-                    // same path Settings' onLogout takes, not a second one.
-                    onLogout = {
-                        PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from My Identity")
-                        signOut.now()
-                    },
-                    signInMethod = settingsViewModel.signInMethod.collectAsState().value,
-                    securityRow = requireSignInRow,
-                    ownIdentity = ownIdentityBlock,
-                )
-            }
-
-            Screen.DutyConferral -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersNewAction("confer_duty", nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Delegate moderation duty, reached from the Accord card. Confer
-                    // slash / moderate / review on another self, stating in one control
-                    // whether — and how far — they may pass the duty on. Co-scrubbed by
-                    // the accord holders; the node signs, the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.DutyConferral] Rendering duty conferral screen")
-                    DutyConferralScreen(
-                        viewModel = dutyConferralViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
-            Screen.Accord -> {
-                // Accord card (Manage group): the HUMANITY_ACCORD constitutional
-                // surface — entrenched family + quorum:2/3 holder roster + pending
-                // invocations (CC 4.2.1 per-kind styling) with owner-gated concur.
-                PlatformLogger.d(TAG, "[Screen.Accord] Rendering accord screen")
-                AccordScreen(
-                    viewModel = accordViewModel,
-                    finalGenesis = finalGenesisViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    // Found-a-new-accord CTA — shown only when no family exists yet.
-                    onStartCeremony = { currentScreen = Screen.AccordCeremony },
-                    onConferDuty = { currentScreen = Screen.DutyConferral },
-                    onOpenTrustRoot = { currentScreen = Screen.TrustRoot },
-                    nodeEdition = nodeCapabilities.edition,
-                )
-            }
-
-            Screen.TrustRoot -> {
-                // Trust root (card: Accord): this node's side of the accord's root —
-                // posture, roots, adopt a seed, un-trust. Loopback-only on the node
-                // (CIRISServer#652); the screen says so off the node's machine.
-                LaunchedEffect(nodeCapabilities.edition) { trustRootViewModel.setNodeEdition(nodeCapabilities.edition) }
-                TrustRootScreen(
-                    viewModel = trustRootViewModel,
-                    onBack = { currentScreen = Screen.Accord },
-                    nodeUrl = ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL,
-                )
-            }
-
-            Screen.AccordCeremony -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Genesis ceremony (CIRISServer #41): the foolproof guided wizard
-                    // that stands up a NEW mesh's 2-of-3 human kill-switch — 6 keys
-                    // (3 primaries + 3 cold spares), cosign, assemble. The app holds no
-                    // keys; the re-inserted YubiKey signs via the loopback endpoints.
-                    PlatformLogger.d(TAG, "[Screen.AccordCeremony] Rendering accord genesis ceremony")
-                    AccordCeremonyScreen(
-                        viewModel = accordCeremonyViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
-            Screen.ProvisionAccordHolder -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Provision Accord Holder (Manage group): the foolproof guided flow
-                    // that mints a portable-2FA accord-holder identity from an already-
-                    // FIPS-approved YubiKey + a chosen ML-DSA USB path. Drives the
-                    // loopback POST /v1/accord/provision-holder; the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.ProvisionAccordHolder] Rendering provision-holder screen")
-                    ProvisionAccordHolderScreen(
-                        viewModel = provisionAccordHolderViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
-            Screen.Moderation -> {
-                // Holistic SAFETY surface — moderation as a delegable DUTY.
-                // Drives the local node's /v1/safety/{moderation,named-moderator}.
-                PlatformLogger.d(TAG, "[Screen.Moderation] Rendering moderation screen")
-                ModerationScreen(
-                    viewModel = safetyViewModel,
-                    // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
-                    ladderViewModel = adminLadderViewModel,
-                    nodeEdition = nodeCapabilities.edition,
-                    onBack = { currentScreen = Screen.Interact },
-                    // The delegate-moderate-duty flow lives on Rules › Delegations
-                    // (CSD-001's read view was folded into it, CSD-055).
-                    onOpenDelegation = { currentScreen = Screen.Delegations },
-                    // The person's rooms, from both tiers (CSD-102): a room's id is
-                    // the community key the lookup and the quarantine rung take.
-                    // Opened from a room's card, that room arrives picked.
-                    communityPicker = { onPick ->
-                        ai.ciris.mobile.shared.ui.screens.CommunityModerationPicker(
-                            tiers = listOf(communityViewModel, affiliationsViewModel),
-                            preselect = moderationCommunity,
-                            // Handed back once: Moderation opened later from the
-                            // nav arrives with nothing picked.
-                            onPick = { id -> onPick(id); moderationCommunity = null },
-                        )
-                    },
-                )
-            }
-
-            Screen.ChildSafety -> {
-                // Holistic SAFETY surface — child-safety / per-group watchlist +
-                // the protective posture. Drives /v1/safety/{watchlist,status}.
-                PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
-                ChildSafetyScreen(
-                    viewModel = safetyViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                )
-            }
-
-            Screen.Runtime -> {
-                val runtimeData by runtimeViewModel.runtimeData.collectAsState()
-                val isRuntimeLoading by runtimeViewModel.isLoading.collectAsState()
-                val runtimeError by runtimeViewModel.error.collectAsState()
-                val isRuntimeAdmin by runtimeViewModel.isAdmin.collectAsState()
-                val runtimeAdminRefused by runtimeViewModel.adminRefused.collectAsState()
-
-                // Start/stop polling based on screen visibility
-                DisposableEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Runtime] Starting runtime polling")
-                    runtimeViewModel.startPolling()
-                    onDispose {
-                        PlatformLogger.i(TAG, "[Screen.Runtime] Stopping runtime polling")
-                        runtimeViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(runtimeError) {
-                    runtimeError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Runtime] Runtime error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Runtime] Rendering runtime screen: " +
-                        "processorState=${runtimeData.processorState}, cognitiveState=${runtimeData.cognitiveState}, isLoading=$isRuntimeLoading")
-
-                RuntimeScreen(
-                    runtimeData = runtimeData,
-                    isLoading = isRuntimeLoading,
-                    isAdmin = isRuntimeAdmin,
-                    adminRefused = runtimeAdminRefused,
-                    onPause = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Pause runtime")
-                        runtimeViewModel.pauseRuntime()
-                    },
-                    onResume = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Resume runtime")
-                        runtimeViewModel.resumeRuntime()
-                    },
-                    onSingleStep = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] Single step")
-                        runtimeViewModel.singleStep()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Runtime] User triggered refresh")
-                        runtimeViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Runtime, clientMode?.isAgent ?: false) ?: homeTarget() }
-                )
-            }
-
-            Screen.Users -> {
-                val usersState by usersViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
-                    usersViewModel.refresh()
-                }
-
-                LaunchedEffect(usersState.error) {
-                    usersState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
-                        "users=${usersState.users.size}, total=${usersState.pagination.totalItems}, " +
-                        "isLoading=${usersState.isLoading}")
-
-                UsersScreen(
-                    state = usersState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
-                        usersViewModel.refresh()
-                    },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
-                        usersViewModel.updateSearch(query)
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Filter changed")
-                        usersViewModel.updateFilter(filter)
-                    },
-                    onSelectUser = { userId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] User selected: $userId")
-                        usersViewModel.selectUser(userId)
-                    },
-                    onClearSelection = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Clear selection")
-                        usersViewModel.clearSelection()
-                    },
-                    onNextPage = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Next page")
-                        usersViewModel.nextPage()
-                    },
-                    onPreviousPage = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
-                        usersViewModel.previousPage()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
-                )
-            }
-
-            Screen.Tickets -> {
-                val ticketsState by ticketsViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Tickets] Loading tickets on screen entry")
-                    ticketsViewModel.startPolling()
-                }
-
-                DisposableEffect(Unit) {
-                    onDispose {
-                        ticketsViewModel.stopPolling()
-                    }
-                }
-
-                TicketsScreen(
-                    state = ticketsState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] User triggered refresh")
-                        ticketsViewModel.refresh()
-                    },
-                    onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Filter changed")
-                        ticketsViewModel.updateFilter(filter)
-                    },
-                    onSelectTicket = { ticket ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
-                        ticketsViewModel.selectTicket(ticket)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact },
-                    onShowCreateDialog = { sop ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
-                        ticketsViewModel.showCreateTicketDialog(sop)
-                    },
-                    onHideCreateDialog = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Hide create dialog")
-                        ticketsViewModel.hideCreateTicketDialog()
-                    },
-                    onCreateTicket = { sop, email, userIdentifier, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
-                        ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
-                    }
-                )
-            }
-
-            Screen.Scheduler -> {
-                val schedulerState by schedulerViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Scheduler] Loading scheduler data on screen entry")
-                    schedulerViewModel.startPolling()
-                }
-
-                DisposableEffect(Unit) {
-                    onDispose {
-                        schedulerViewModel.stopPolling()
-                    }
-                }
-
-                SchedulerScreen(
-                    state = schedulerState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
-                        schedulerViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    onShowCreateDialog = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
-                        schedulerViewModel.showCreateTaskDialog()
-                    },
-                    onHideCreateDialog = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Hide create dialog")
-                        schedulerViewModel.hideCreateTaskDialog()
-                    },
-                    onCreateTask = { name, goalDescription, triggerPrompt, deferUntil, scheduleCron ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
-                        schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
-                    },
-                    onCancelTask = { taskId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
-                        schedulerViewModel.cancelTask(taskId)
-                    }
-                )
-            }
-
-            Screen.Tools -> {
-                val toolsState by toolsViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Tools] Loading tools on screen entry")
-                    toolsViewModel.startPolling()
-                }
-
-                DisposableEffect(Unit) {
-                    onDispose {
-                        toolsViewModel.stopPolling()
-                    }
-                }
-
-                ToolsScreen(
-                    state = toolsState,
-                    filteredTools = toolsViewModel.getFilteredTools(),
-                    categories = toolsViewModel.getCategories(),
-                    providers = toolsViewModel.getProviders(),
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Tools] User triggered refresh")
-                        toolsViewModel.refresh()
-                    },
-                    onSearchQueryChange = { query ->
-                        toolsViewModel.updateSearchQuery(query)
-                    },
-                    onCategoryFilter = { category ->
-                        toolsViewModel.filterByCategory(category)
-                    },
-                    onProviderFilter = { provider ->
-                        toolsViewModel.filterByProvider(provider)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
-                )
-            }
-
-            Screen.EnvironmentInfo -> {
-                val environmentInfoState by environmentInfoViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.EnvironmentInfo] Loading environment info on screen entry")
-                    // Writes and enrichment are the agent's (CSD-002).
-                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
-                    environmentInfoViewModel.startPolling()
-                }
-                LaunchedEffect(clientMode) {
-                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
-                }
-
-                EnvironmentInfoScreen(
-                    state = environmentInfoState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] User triggered refresh")
-                        environmentInfoViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = Screen.LayerLocalCommunity },
-                    onCategorySelected = { category ->
-                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Category selected: $category")
-                        environmentInfoViewModel.setCategory(category)
-                    },
-                    onAddItem = {
-                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Add item clicked")
-                        environmentInfoViewModel.showAddDialog(true)
-                    },
-                    onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
-                        environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
-                    },
-                    onDeleteItem = { nodeId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Deleting item: $nodeId")
-                        environmentInfoViewModel.deleteItem(nodeId)
-                    },
-                    onDismissAddDialog = {
-                        environmentInfoViewModel.showAddDialog(false)
-                    }
-                )
-            }
-
-            Screen.DataManagement -> {
-                DataManagementScreen(
-                    viewModel = dataManagementViewModel,
-                    hasAgent = clientMode?.isAgent ?: false,
-                    edition = nodeCapabilities.edition,
-                    onNavigateBack = {
-                        PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onResetSetup = {
-                        PlatformLogger.i(TAG, "[Screen.DataManagement] Reset triggered, restarting via Startup")
-                        // Clear stale ViewModel state so old messages don't survive the wipe
-                        interactViewModel.resetState()
-                        // The VM already deleted the stored + live token (CIRISClient#87);
-                        // this composable's copy must not outlive them on any platform.
-                        currentAccessToken = null
-                        if (ai.ciris.mobile.shared.platform.isDesktop()) {
-                            // Desktop: kill the Python server via HTTP then let startup relaunch it fresh
-                            PlatformLogger.i(TAG, "[Screen.DataManagement] Desktop: killing Python server via local-shutdown API")
-                            currentScreen = Screen.Startup
-                            checkingFirstRun = false
-                            coroutineScope.launch {
-                                try {
-                                    // Call the local-shutdown endpoint to kill the server process
-                                    apiClient.postLocalShutdown()
-                                    PlatformLogger.i(TAG, "[Screen.DataManagement] local-shutdown sent")
-                                } catch (e: Exception) {
-                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${e.message}")
-                                }
-                                // Also call pythonRuntime.shutdown() to clear internal state
-                                pythonRuntime.shutdown()
-                                // Wait for server process to fully exit and port to free
-                                // On Linux, TCP TIME_WAIT can hold the port for a while
-                                PlatformLogger.i(TAG, "[Screen.DataManagement] Waiting for server to exit and port to free...")
-                                kotlinx.coroutines.delay(6000)
-                                PlatformLogger.i(TAG, "[Screen.DataManagement] Triggering startup retry")
-                                startupViewModel.retry()
-                            }
-                        } else {
-                            // Mobile: server restarts in-process via watchdog.
-                            // Wait for server to shut down and come back with fresh config.
-                            currentAccessToken = null
-                            (apiClient as? ai.ciris.mobile.shared.api.CIRISApiClient)?.clearAccessToken()
-                            coroutineScope.launch {
-                                PlatformLogger.i(TAG, "[Screen.DataManagement] Mobile: waiting for server restart after reset...")
-
-                                // Wait for server to go down (max 10s)
-                                var downDetected = false
-                                for (i in 1..20) {
-                                    kotlinx.coroutines.delay(500)
-                                    try {
-                                        apiClient.getSystemStatus()
-                                    } catch (_: Exception) {
-                                        PlatformLogger.i(TAG, "[Screen.DataManagement] Server went down after ${i * 500}ms")
-                                        downDetected = true
-                                        break
-                                    }
-                                }
-                                if (!downDetected) {
-                                    PlatformLogger.w(TAG, "[Screen.DataManagement] Server didn't go down, proceeding anyway")
-                                }
-
-                                // Wait for server to come back (max 30s)
-                                for (i in 1..60) {
-                                    kotlinx.coroutines.delay(500)
-                                    try {
-                                        apiClient.getSystemStatus()
-                                        PlatformLogger.i(TAG, "[Screen.DataManagement] Server back up after ${i * 500}ms")
-                                        break
-                                    } catch (_: Exception) {
-                                        if (i % 10 == 0) {
-                                            PlatformLogger.d(TAG, "[Screen.DataManagement] Waiting for server... ${i * 500}ms")
-                                        }
-                                    }
-                                }
-
-                                startupViewModel.retry()
-                                checkingFirstRun = false
-                                currentScreen = Screen.Startup
-                            }
-                        }
-                    }
-                )
-            }
-
-            Screen.Trust -> {
-                TrustPage(
-                    apiClient = apiClient,
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Trust] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    deviceAttestationCallback = deviceAttestationCallback
-                )
-            }
-
-            Screen.SkillStudio -> skillStudioScreenContent()
-
-            // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
-            Screen.HealthReputation -> {
-                ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    state = capacityForCard,
-                    onIssueClick = { url -> uriHandler.openUri(url) },
-                )
-            }
-            Screen.NetworkOps -> {
-                ai.ciris.mobile.shared.ui.screens.NetworkOpsScreen(
-                    viewModel = networkViewModel,
-                    onOpenFederationHub = { currentScreen = Screen.LayerGlobalCommons },
-                    apiClient = apiClient,
-                )
-            }
-            // CSD-045: This node › Own standing (tier S), node routes only.
-            Screen.NodeSelfStanding -> {
-                ai.ciris.mobile.shared.ui.screens.NodeSelfStandingScreen(apiClient = apiClient)
-            }
-            Screen.Storage -> {
-                ai.ciris.mobile.shared.ui.screens.StorageScreen(
-                    apiClient = apiClient,
-                )
-            }
-            Screen.Constitutional -> {
-                val accordFamily by accordViewModel.family.collectAsState()
-                val accordHolders by accordViewModel.holders.collectAsState()
-                val accordThreshold by accordViewModel.holderThreshold.collectAsState()
-                val accordHaltStatus by accordViewModel.haltStatus.collectAsState()
-                val isAccordLoading by accordViewModel.loading.collectAsState()
-                ai.ciris.mobile.shared.ui.screens.federation.ConstitutionalScreen(
-                    family = accordFamily,
-                    holders = accordHolders,
-                    holderThreshold = accordThreshold,
-                    haltStatus = accordHaltStatus,
-                    isLoading = isAccordLoading,
-                    familyRead = accordViewModel.familyRead.collectAsState().value,
-                    rosterRead = accordViewModel.rosterRead.collectAsState().value,
-                    onRefresh = { accordViewModel.refresh() },
-                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
-                    onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
-                    onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
-                    onIssueClick = { url -> uriHandler.openUri(url) },
-                    nodeEdition = nodeCapabilities.edition,
-                )
-            }
-            // The federation transport hub. Reached via the Global Commons
-            // layer in the Commons sidebar group; federation sub-screens
-            // back-nav here.
-            Screen.LayerGlobalCommons -> {
-                ai.ciris.mobile.shared.ui.screens.NetworkScreen(
-                    viewModel = networkViewModel,
-                    // The agent's network mode is set in Settings, its one door
-                    // (CSD-051 §3); a bare node has no mode, so no link.
-                    hasAgent = clientMode?.isAgent == true,
-                    onOpenModeSettings = { currentScreen = Screen.Settings },
-                    onTileClick = { tile ->
-                        currentScreen = when (tile) {
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.IDENTITY -> Screen.NetworkIdentity
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.TRUST_GRAPH -> Screen.NetworkTrustGraph
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.PEERS -> Screen.NetworkPeers
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.INTERFACES -> Screen.NetworkInterfaces
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.PATHS -> Screen.NetworkPaths
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.ANNOUNCES -> Screen.NetworkAnnounces
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.QUEUE -> Screen.NetworkQueue
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.DIAGNOSTICS -> Screen.NetworkDiagnostics
-                            ai.ciris.mobile.shared.ui.screens.NetworkTile.CONTENT -> Screen.NetworkContent
-                        }
-                    },
-                )
-            }
-            // ── Federation sub-screens (reached from NetworkScreen tiles) ──
-            Screen.NetworkIdentity -> ai.ciris.mobile.shared.ui.screens.federation.NetworkIdentityScreen(
-                apiClient = apiClient,
-                onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            // CSD-046 retired Screen.NetworkMap into the Trust graph: both drew the
-            // same peer list in the same three tiers (canonical / trusted / the rest).
-            Screen.NetworkTrustGraph -> ai.ciris.mobile.shared.ui.screens.federation.NetworkTrustGraphScreen(
-                apiClient = apiClient,
-                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkPeers -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeersScreen(
-                apiClient = apiClient,
-                onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
-                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
-                apiClient = apiClient,
-                keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
-                onNavigateBack = { currentScreen = Screen.NetworkPeers },
-            )
-            Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkPaths -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPathsScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkAnnounces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkAnnouncesScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkQueue -> ai.ciris.mobile.shared.ui.screens.federation.NetworkQueueScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkDiagnostics -> ai.ciris.mobile.shared.ui.screens.federation.NetworkDiagnosticsScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
-            Screen.NetworkContent -> ai.ciris.mobile.shared.ui.screens.federation.NetworkContentScreen(
-                apiClient = apiClient,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-            )
             // ── 2.9.4 — CEG 0.6 layer hubs (Identities · Trust · Policies) ──
             Screen.LayerAgent -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
                 scope = ai.ciris.mobile.shared.ui.nav.CohortScope.AGENT,
@@ -6025,87 +6136,37 @@ fun CIRISApp(
                     )
                 }
             }
-            Screen.LayerFamily -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
-                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.FAMILY,
-                hasAgent = clientMode?.isAgent ?: false,
-                onOpenDelegations = { currentScreen = Screen.Delegations },
-                onIssueClick = { url -> uriHandler.openUri(url) },
-                // Households (CSD-100): the Family hub is the household.
-                familyContent = {
-                    ai.ciris.mobile.shared.ui.screens.HouseholdPanel(
-                        viewModel = householdsViewModel,
-                        onOpenMembers = { currentScreen = Screen.HouseholdMembers },
-                        invitations = invitationsViewModel,
-                    )
-                },
-            )
             Screen.LayerLocalCommunity -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
                 scope = ai.ciris.mobile.shared.ui.nav.CohortScope.LOCAL_COMMUNITY,
                 hasAgent = clientMode?.isAgent ?: false,
                 onOpenEnvironment = { currentScreen = Screen.EnvironmentInfo },
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
-            Screen.LayerGlobalCommunities -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
-                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES,
-                hasAgent = clientMode?.isAgent ?: false,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-                communities = communityViewModel,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-                invitations = invitationsViewModel,
-            )
-            Screen.LayerAffiliations -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
-                scope = ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES,
-                hasAgent = clientMode?.isAgent ?: false,
-                onIssueClick = { url -> uriHandler.openUri(url) },
-                communities = affiliationsViewModel,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-                invitations = invitationsViewModel,
-            )
-            // ── Communities and affiliations (CSD-103): People and Chats ──
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel)
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel)
-            Screen.CommunityChats, Screen.AffiliationsChats -> {
-                // Captured OUTSIDE the lambdas: back must return to the tab the
-                // room was opened from, read at open time, not at back time.
-                val chatsTab = currentScreen
-                ai.ciris.mobile.shared.ui.screens.CommunityChatsScreen(
-                    viewModel = if (currentScreen == Screen.CommunityChats) {
-                        communityViewModel
-                    } else {
-                        affiliationsViewModel
-                    },
-                    invitations = invitationsViewModel,
-                    // A pair room is the two-person chat CSD-091 already draws.
-                    onOpenPairChat = { _, contact ->
-                        currentScreen = Screen.UserChat(
-                            contactKeyId = contact.keyId,
-                            communityId = contact.chatCommunityId,
-                            contactLabel = contact.displayName(),
-                            from = chatsTab,
-                        )
-                    },
-                    // A room of more than two is entered BY ID (CSD-091): no
-                    // POST /v1/chat, which is pair-only; the transcript route
-                    // reads an N-member room (CIRISServer#594).
-                    onOpenRoom = { room ->
-                        currentScreen = Screen.UserChat(
-                            contactKeyId = null,
-                            communityId = room.communityId,
-                            contactLabel = room.name, // a room with no name is "Chat" (the screen's fallback), never its id (CIRISClient#406),
-                            memberCount = room.memberCount,
-                            from = chatsTab,
-                        )
-                    },
-                )
+            // Any other screen is another destination's (destinationOf).
+            else -> {}
             }
-            // Screen.LayerGlobalCommons handled above alongside Screen.Network —
-            // renders the federation transport NetworkScreen.
-            // Households (CSD-101): the roster on Family › People.
-            Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
-                viewModel = householdsViewModel,
-                onOpenHousehold = { currentScreen = Screen.LayerFamily },
-            )
-        }
+            } // close unplacedScreens
+
+            val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
+                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
+                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
+                androidx.compose.foundation.layout.Column(modifier = contentModifier) {
+                if (barOnTop) { callBar(); liveBar() }
+                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
+            // What is COMPOSED, reported from inside the content (CIRISClient#149).
+            ReportComposedScreen(composedScreen(currentScreen, brainPresent))
+            // The screen switch: the composable of the screen's destination (CSD-149 §2.7), or of none.
+            when (destinationOf(currentScreen)) {
+                ShellDestination.CHATS -> chatsScreens()
+                ShellDestination.PEOPLE -> peopleScreens()
+                ShellDestination.FILES -> filesScreens()
+                ShellDestination.ME -> meScreens()
+                ShellDestination.MORE -> moreScreens()
+                null -> unplacedScreens()
+            }
+            // Setup's hold (CIRISClient#21) draws Startup and nothing over it. Its arm returned from this Box while
+            // the switch was one `when`, so the ring's banner below is not composed during the hold.
+            if (currentScreen == Screen.Setup && composedScreen(currentScreen, brainPresent) is Screen.Startup) return@Box
             // Over every screen, never a dialog: a ring must not stack a modal on a modal (plan 2.1).
             run {
                 val ringContacts by contactsViewModel.contacts.collectAsState()

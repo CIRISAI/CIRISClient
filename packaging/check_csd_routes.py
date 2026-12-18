@@ -19,7 +19,8 @@ action with two doors, and either way a person should decide which.
 So this derives, from the code and nothing else:
 
   API method  -> (verb, route template, host)      CIRISApiClient.kt + api/ + generated-api
-  Screen      -> composables / view models         CIRISApp.kt's `when (currentScreen)`
+  Screen      -> composables / view models         CIRISApp.kt's screen switch (a `when (currentScreen)` per
+                                                   destination, `screen_arms`)
               -> API methods -> routes             transitive, see `Closure`
   CSD         -> screen + every /v1/ route in §3   FSD/CSD/CSD-*.md
 
@@ -58,7 +59,8 @@ paid down must be recorded (`--baseline`) at once, or the citation could be
 deleted again later and pass the set difference.
 
 A PARSER THAT FINDS NOTHING FAILS. Zero API methods, zero Screens, zero `when`
-arms or zero CSD routes is an error, not a green board.
+arms or zero CSD routes is an error, not a green board. So is a Screen no arm
+of the switch draws, or one two arms draw.
 
 Stdlib only.
 """
@@ -1149,12 +1151,24 @@ def _handed_arm(src: Src, a: int, b: int) -> tuple[int, int] | None:
     return open_at + 1, match_close(src.skel, open_at)
 
 
-def screen_arms(root: Path) -> tuple[dict[str, tuple[int, int]], Src]:
-    """Screen name -> (start, end) of its arm in the biggest `when (currentScreen)`, or of the composable
-    lambda the arm hands the screen to (`_handed_arm`)."""
+def screen_arms(root: Path) -> tuple[dict[str, tuple[int, int]], Src, set[str]]:
+    """Screen name -> (start, end) of its arm in the screen switch, or of the composable lambda the arm hands the
+    screen to (`_handed_arm`); then the source, and the screens with an arm in two switches.
+
+    The switch is every `when (currentScreen)` that is a statement. Since CIRISClient#535 it is one per destination
+    of CSD-149 §2.7 (`chatsScreens` to `moreScreens`, and `unplacedScreens`), each a method of its own: the one
+    `when` was one method, and it passed the JVM's 64 KB on Android. A `when (currentScreen)` whose value is
+    assigned (`currentScreen = when (currentScreen) {`, `val legacy: Screen? = when (currentScreen) {`) maps a
+    screen to another screen and draws nothing, so it is not read."""
     src = load(root, root / APP)
-    best: dict[str, tuple[int, int]] = {}
+    found: dict[str, tuple[int, int]] = {}
+    twice: set[str] = set()
     for wm in re.finditer(r"\bwhen\s*\(\s*currentScreen\s*\)\s*\{", src.skel):
+        k = wm.start() - 1
+        while k >= 0 and src.skel[k].isspace():
+            k -= 1
+        if k >= 0 and src.skel[k] == "=":
+            continue
         open_at = wm.end() - 1
         close = match_close(src.skel, open_at)
         body_a = open_at + 1
@@ -1166,16 +1180,15 @@ def screen_arms(root: Path) -> tuple[dict[str, tuple[int, int]], Src]:
             continue
         ind = min(len(m.group(1)) for m in arms)
         arms = [m for m in arms if len(m.group(1)) == ind]
-        found: dict[str, tuple[int, int]] = {}
         for i, m in enumerate(arms):
             a = body_a + m.end()
             b = body_a + arms[i + 1].start() if i + 1 < len(arms) else close
             a, b = _handed_arm(src, a, b) or (a, b)
             for name in re.findall(r"Screen\.(\w+)", m.group(2)):
+                if name in found:
+                    twice.add(name)
                 found[name] = (a, b)
-        if len(found) > len(best):
-            best = found
-    return best, src
+    return found, src, twice
 
 
 def arm_hosts(idx: Index, app: Src, arms: dict[str, tuple[int, int]]) -> dict[str, frozenset[str]]:
@@ -1314,7 +1327,7 @@ def build(root: Path) -> dict:
     api = parse_api(root, gen)
     idx = Index(root)
     clos = Closure(idx, api)
-    arms, app = screen_arms(root)
+    arms, app, twice = screen_arms(root)
     screens = screen_classes(root)
     csds = parse_csds(root)
 
@@ -1335,6 +1348,13 @@ def build(root: Path) -> dict:
         errors.append("parsed ZERO Screens from `sealed class Screen` in CIRISApp.kt")
     if not arms:
         errors.append("parsed ZERO arms of `when (currentScreen)` in CIRISApp.kt")
+    # The switch draws every screen exactly once. A screen read with no arm reaches no route, which the gate would
+    # take for a citation no longer needed; one read twice would be charged with another arm's routes.
+    if arms and screens - set(arms):
+        errors.append(f"no arm of the screen switch (`when (currentScreen)` in CIRISApp.kt) draws "
+                      f"{sorted(screens - set(arms))}: the parser is wrong, or a screen is drawn by nothing")
+    if twice:
+        errors.append(f"two arms of the screen switch draw {sorted(twice)}: one screen, one arm")
     if not any(c.cites for c in csds):
         errors.append("parsed ZERO /v1 routes from FSD/CSD/CSD-*.md §3")
 
@@ -1984,6 +2004,28 @@ def self_test() -> int:
         if rc == 0 or len(blk) < 2 or "/v1/zz-self-test/planted" not in blk[1].split("\n\n")[0]:
             return fail(out, "a route called from the lambda an arm hands its screen to was not charged to that screen")
         print("  planted the same POST in the lambda Screen.Consent's arm hands off to: red on Screen.Consent")
+
+        # 1c. the switch is split by destination: a screen no arm draws, or one two arms draw, is an error,
+        #     not a screen that silently reaches no route
+        for case, why in (("no_arm", "draws ['Consent']"), ("two_arms", "two arms of the screen switch draw ['Consent']")):
+            e = fresh(f"switch_{case}")
+            app = e / APP
+            t = app.read_text()
+            if case == "no_arm":
+                t, n = re.subn(r"\n(\s+)Screen\.Consent -> \{\n", r"\n\1Screen.ZzNotAScreen -> {\n", t)
+            else:
+                # an arm for Consent in another destination's switch than the one that draws it
+                drawn_in = t.rfind("when (currentScreen) {", 0, t.index("Screen.Consent -> {"))
+                other = next(m for m in re.finditer(r"\n( +)when \(currentScreen\) \{\n", t)
+                             if m.start(1) + len(m.group(1)) != drawn_in)
+                t = t[:other.end()] + f"{other.group(1)}Screen.Consent -> {{}}\n" + t[other.end():]
+                n = 1
+            assert n == 1, f"could not plant {case}"
+            app.write_text(t)
+            rc, out = run(e)
+            if rc == 0 or why not in out:
+                return fail(out, f"a screen the switch draws {'nowhere' if case == 'no_arm' else 'twice'} was not an error")
+            print(f"  planted Screen.Consent {'with no arm' if case == 'no_arm' else 'in a second switch'}: red (loud)")
 
         # 2. the same mutating call from a second screen -> NEW duplicate mutation
         _plant_arm(d, "Scheduler", ["LaunchedEffect(Unit) { apiClient.plantedSelfTestProbe() }"])
