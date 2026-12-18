@@ -167,6 +167,15 @@ jobs:
           python3 packaging/check_english_fragments.py --self-test
           python3 packaging/check_english_fragments.py
 
+      - name: The person's words, "this device" and "AI assistant", on the English surface
+        # CIRISClient#381: a string a person reads says "this device", "your devices" and "AI assistant";
+        # "node" and "agent" are the system's words. A string that says one fails unless its key is on
+        # packaging/person_words_technical.tsv, with why, or in packaging/person_words_baseline.tsv, a ratchet
+        # that only shrinks. Prints the counts per key prefix. --self-test plants each defect first.
+        run: |
+          python3 packaging/check_person_words.py --self-test
+          python3 packaging/check_person_words.py
+
       - name: The string inventory is current
         # FSD/TEXT_REFERENCES.md stage 1: every key has a row, regenerated from the
         # bundle, the app and the server at the pin. --self-test plants each defect.
