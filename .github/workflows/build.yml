@@ -395,7 +395,14 @@ jobs:
     needs: [scope]
     if: needs.scope.outputs.cards == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 60, was 40. CSD-007's model went from 743,613 to 2,659,293 states when its
+    # receipt gained the read of who holds a file (#515), and this job from 26
+    # to 34 minutes on the pull requests before it to 38m54s on that one's first
+    # run and past 40 on its second, which was cancelled here. Back to 40 when
+    # CSD-007 is split into parts (`check_csd5.py --parts CSD-007` finds no
+    # split by itself today; the card is also at 89% of the 3,000,000 states an
+    # unsplit card may have).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
