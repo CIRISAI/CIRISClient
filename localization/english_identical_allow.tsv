@@ -1,0 +1,54 @@
+# Values that stay identical to their English, each with the reason. ONE list, read by the
+# localization lane (localize.py: anything else identical to its English is repaired, whatever
+# the judge said) and by packaging/check_english_fragments.py (anything else fails the build).
+# The rule is in localization/untranslated.py. `lang` is a language code, or * for every language.
+# A row that excuses nothing fails the check, so this list cannot outlive what it excuses.
+# Columns are tab-separated.
+lang	key	reason
+*	_meta.direction	the text-direction code the bundle loader reads (ltr or rtl), not text a person reads
+*	duty.subject_placeholder	an example key identifier in an empty field, the shape the person types, not prose
+*	mobile.final_genesis_amend_rows_hint	a JSON example of the rows the field takes; the member names are the server's and are typed as shown
+*	memory_label_id	the acronym ID
+*	mobile.memory_label_id	the acronym ID
+*	mobile.adapter_id	the acronym ID before an identifier
+*	mobile.graph_node_id	the acronym ID before an identifier
+*	mobile.accord_canonical_current_ip	IP is a protocol acronym and the rest is the address
+*	mobile.accord_canonical_pin_label	YubiKey is a product name and PIN an acronym
+*	mobile.accord_scrub_pin_label	YubiKey is a product name and PIN an acronym
+*	mobile.accord_sign_as_holder_pin_label	YubiKey is a product name and PIN an acronym
+*	mobile.final_genesis_pin_hint	YubiKey is a product name and PIN an acronym
+*	mobile.final_genesis_pin_label	YubiKey is a product name; PIV and PIN are acronyms
+*	mobile.adapter_oauth	OAuth, the name of a protocol
+*	mobile.adapter_url_label	the acronym URL
+*	mobile.claim_node_code_label	NodeCode, the name of the code format a node prints (CIRIS-V1-…) and the server's own word for it
+*	network.peers.add_peer_paste_placeholder	the start of a node code (CIRIS-V1-…), a format the person pastes
+*	mobile.common_ok	OK, written in Latin letters in this language's software
+*	mobile.settings_ui	the acronym UI
+*	mobile.data_lens_deletion_lens_label	CIRISLens, a product name
+*	mobile.help_about_name	CIRIS, the product name
+*	mobile.interact_sender_ciris	CIRIS, the product name
+*	mobile.login_title	CIRIS, the product name
+*	network.peers.canonical_chip	CIRIS, the product name
+*	mobile.setup_review_join	CIRIS ID, the product's name for an identity
+*	mobile.trust_verify_ver	CIRISVerify, a product name, and its version
+*	mobile.install_python	Python, the name of a programming language
+*	mobile.pipeline_label_dma	DMA, the acronym of the decision-making step this diagram labels
+*	mobile.pipeline_label_idma	IDMA, the acronym of the decision-making step this diagram labels
+*	mobile.settings_mode_byok	BYOK, the acronym of the provider mode (bring your own key)
+*	nav.surface.llm_settings	the acronym LLM
+*	mobile.settings_provider_anthropic	Anthropic, a company name
+*	mobile.settings_provider_groq	Groq, a company name
+*	mobile.settings_provider_openai	OpenAI, a company name
+*	mobile.settings_provider_together	Together AI, a company name
+*	mobile.setup_privacy_unit_gb	GB, the unit
+*	mobile.setup_privacy_unit_mb	MB, the unit
+*	mobile.skill_req_platform_linux	Linux, an operating system's name
+*	mobile.skill_req_platform_macos	macOS, an operating system's name
+*	mobile.skill_req_platform_windows	Windows, an operating system's name
+*	mobile.trust_app_attest	Apple App Attest, the name of Apple's service
+*	mobile.trust_play_integrity	Google Play Integrity, the name of Google's service
+*	mobile.users_wa_role	WA, the abbreviation of Wise Authority, before the role's identifier
+*	network.federation_id.cap_pqc	PQC, the acronym of post-quantum cryptography
+*	network.federation_id.cap_reticulum	Reticulum, the name of a network stack
+*	network.identity_card.crate_version	Edge, the name of the CIRIS networking library, and its version
+*	network.stream.last_event_id	Last-Event-ID, the name of an HTTP header, and its value

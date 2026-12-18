@@ -30,6 +30,16 @@ ALLOWED. A finding that is right as it stands goes in
 localization/english_fragments_allow.tsv with the reason. A row that no longer
 matches anything fails too, so the list cannot outlive what it excuses.
 
+A WHOLE VALUE THAT IS STILL ITS ENGLISH. The fragment rule above skips a value
+identical to its English, so until CIRISClient#527 a string nobody translated
+passed here whole: the 0.6.14 wording pass put the English of 51 new keys into
+all 28 languages as placeholders, and "Choose a device" shipped under Chinese.
+Such a value now fails unless localization/english_identical_allow.tsv excuses
+it (a name, a code or a word this language spells the same, each with its
+reason). The rule and the list are localization/untranslated.py's, the same
+ones the translate -> evaluate -> repair lane applies, so the lane repairs what
+this check would fail. A row of that list that excuses nothing fails too.
+
 Stdlib only, like every check in packaging/ (AGENTS.md).
 """
 from __future__ import annotations
@@ -46,6 +56,7 @@ BUNDLE = ROOT / "client/shared/src/desktopMain/resources/localization"
 ALLOW = ROOT / "localization/english_fragments_allow.tsv"
 SKIP_PREFIXES = ("prompts.",)
 sys.path.insert(0, str(ROOT / "localization"))
+import untranslated  # noqa: E402  localization/untranslated.py: the identical-value rule and its one allowlist
 
 _STRIP = re.compile(r"\{[^}]*\}|https?://\S+|`[^`]*`|\S*[_=/]\S*")
 _WORD = re.compile(r"[A-Za-z][A-Za-z']*")
@@ -87,9 +98,40 @@ def fragments(english: str, value: str, n: int) -> list[str]:
 
 def kept_terms(lang: str) -> list[str]:
     """Glossary terms this language keeps in English, longest first."""
-    import glossary  # localization/glossary.py, stdlib only
-    kept = [e for e, t in glossary.terms(lang).items() if e.lower() in t.lower() and _WORD.search(e)]
-    return sorted(kept, key=len, reverse=True)
+    return list(untranslated.kept_terms(lang))
+
+
+def scan_identical(en: dict[str, str], locales: dict[str, dict[str, str]],
+                   allow: dict, kept: dict[str, list[str]] | None = None) -> list[tuple[str, str, str]]:
+    """(lang, key, value) for every value that is still its English and nothing excuses."""
+    out = []
+    for lang, values in sorted(locales.items()):
+        terms = (kept or {}).get(lang, []) if kept is not None else None
+        for key, value in values.items():
+            if key.startswith(SKIP_PREFIXES):
+                continue
+            if untranslated.untranslated(lang, key, value, en.get(key), allow=allow, kept=terms):
+                out.append((lang, key, value))
+    return out
+
+
+def stale_identical(en: dict[str, str], locales: dict[str, dict[str, str]],
+                    allow: dict, kept: dict[str, list[str]] | None = None) -> list[tuple[str, str]]:
+    """Allowlist rows that excuse nothing: for a language, its value is not (or no longer)
+    an untranslated copy; for `*`, no language's value is."""
+    def needs(lang: str, key: str) -> bool:
+        terms = (kept or {}).get(lang, []) if kept is not None else None
+        return untranslated.untranslated(lang, key, locales[lang].get(key), en.get(key), allow={}, kept=terms)
+    stale = []
+    for lang, key in sorted(allow):
+        if key not in en:
+            stale.append((lang, key))
+        elif lang == "*":
+            if not any(needs(l, key) for l in locales):
+                stale.append((lang, key))
+        elif lang not in locales or not needs(lang, key):
+            stale.append((lang, key))
+    return stale
 
 
 def scan(en: dict[str, str], locales: dict[str, dict[str, str]],
@@ -185,11 +227,42 @@ def self_test() -> int:
          judge(findings, [{"lang": "fr", "key": "a.name", "fragment": "x", "reason": "r"}])[1]
          == [("fr", "a.name", "x")]),
     ]
+
+    # The whole value left in English (CIRISClient#527): what the fragment rule above skips.
+    en_i = {"b.choose": "Choose a device", "b.brand": "OAuth", "b.unit": "{n}h", "b.fmt": "{key} — {at}",
+            "b.kept": "Wise Authority", "b.cognate": "Description", "b.done": "Two relationships"}
+    loc_i = {
+        "zh": {"b.choose": "Choose a device",       # planted: shipped under Chinese in 0.6.14
+               "b.brand": "OAuth", "b.unit": "{n}h", "b.fmt": "{key} — {at}", "b.kept": "Wise Authority",
+               "b.cognate": "描述", "b.done": "两种关系"},
+        "fr": {"b.choose": "Choisir un appareil", "b.brand": "OAuth", "b.unit": "{n}h", "b.fmt": "{key} — {at}",
+               "b.kept": "Autorité sage", "b.cognate": "Description", "b.done": "Deux relations"},
+    }
+    kept_i = {"zh": ["Wise Authority"], "fr": []}
+    allow_i = {("*", "b.brand"): "a protocol name", ("fr", "b.cognate"): "French spells it the same"}
+    ident = scan_identical(en_i, loc_i, allow_i, kept=kept_i)
+    checks += [
+        ("a whole value left in English is found", ("zh", "b.choose", "Choose a device") in ident),
+        ("a value the allowlist excuses for every language is not a finding",
+         not any(f[1] == "b.brand" for f in ident)),
+        ("a value the allowlist excuses for one language is not a finding there",
+         ("fr", "b.cognate", "Description") not in ident),
+        ("a value with no word left once placeholders go is not a finding",
+         not any(f[1] in ("b.unit", "b.fmt") for f in ident)),
+        ("a term the glossary keeps in English is not a finding", ("zh", "b.kept", "Wise Authority") not in ident),
+        ("nothing else is found", ident == [("zh", "b.choose", "Choose a device")]),
+        ("an allow row that excuses nothing is reported",
+         stale_identical(en_i, loc_i, {**allow_i, ("zh", "b.done"): "r", ("*", "b.unit"): "r",
+                                       ("fr", "b.gone"): "r"}, kept=kept_i)
+         == [("*", "b.unit"), ("fr", "b.gone"), ("zh", "b.done")]),
+        ("a live allow row is not reported", stale_identical(en_i, loc_i, allow_i, kept=kept_i) == []),
+    ]
     bad = [name for name, ok in checks if not ok]
     for name in bad:
         print(f"[FAIL] self-test: {name}")
     if bad:
         print(f"       findings were: {findings}")
+        print(f"       identical findings were: {ident}")
         return 1
     print(f"[OK] self-test: {len(checks)} planted cases")
     return 0
@@ -199,6 +272,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--bundle", type=Path, default=BUNDLE)
     ap.add_argument("--allow", type=Path, default=ALLOW)
+    ap.add_argument("--identical-allow", type=Path, default=untranslated.ALLOW)
     ap.add_argument("--list", action="store_true", help="print every finding and exit 0")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
@@ -206,21 +280,37 @@ def main() -> int:
         return self_test()
     en, locales = load_bundle(args.bundle)
     findings = scan(en, locales)
+    identical_allow = untranslated.load_allow(args.identical_allow)
+    whole = scan_identical(en, locales, identical_allow)
     if args.list:
         for lang, key, frag in findings:
             print(f"{lang}\t{key}\t{frag}")
+        for lang, key, value in whole:
+            print(f"{lang}\t{key}\t{value}\t(the whole value)")
         return 0
     unexcused, stale = judge(findings, load_allow(args.allow))
+    stale_whole = stale_identical(en, locales, identical_allow)
     for lang, key, frag in unexcused:
         print(f"[FAIL] {lang} {key}: English left in the translation: \"{frag}\"")
     for lang, key, frag in stale:
         print(f"[FAIL] {args.allow.name}: {lang} {key} \"{frag}\" no longer matches; remove the row")
-    if unexcused or stale:
-        print(f"[FAIL] {len(unexcused)} English fragment(s), {len(stale)} stale allow row(s). "
-              "Re-translate with localization/localize.py --lane translate --overwrite --keys KEY --lang LANG, "
-              "or, if the English is right as it stands, add a row with the reason.")
+    for lang, key, value in whole:
+        print(f"[FAIL] {lang} {key}: the whole value is still the English: \"{value}\"")
+    for lang, key in stale_whole:
+        print(f"[FAIL] {args.identical_allow.name}: {lang} {key} excuses nothing (no such key, or no "
+              f"untranslated copy left); remove the row")
+    if unexcused or stale or whole or stale_whole:
+        print(f"[FAIL] {len(unexcused)} English fragment(s), {len(whole)} value(s) still the whole English, "
+              f"{len(stale) + len(stale_whole)} stale allow row(s). Re-run the lane on them "
+              "(localization/localize.py --lane evaluate --only-untranslated --keys KEY --lang LANG repairs a "
+              "value still identical to its English), or, if the English is right as it stands, add a row "
+              "with the reason.")
         return 1
-    print(f"[OK] no English left in {len(locales)} translations ({len(findings)} allowed)")
+    excused = sum(1 for lang, vals in locales.items() for key, value in vals.items()
+                  if not key.startswith(SKIP_PREFIXES) and value == en.get(key)
+                  and untranslated.words_left(lang, value) and untranslated.excuse(lang, key, identical_allow))
+    print(f"[OK] no English left in {len(locales)} translations ({len(findings)} fragment(s) allowed, "
+          f"{excused} whole value(s) excused by {args.identical_allow.name})")
     return 0
 
 
