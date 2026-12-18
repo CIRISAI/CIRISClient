@@ -88,6 +88,8 @@ TRANSITIONS = ROOT / "packaging/model/transitions.json"
 REGISTRY_PIN = ROOT / "packaging/csd5/PIN.tsv"
 REGISTRY_REPO = "CIRISAI/CIRISConstitution"
 REGISTRY_PATH = "manifests/ui_primitives.json"
+#: The most states the explorer STORES for one card or part; a display-only facet is not stored (FSD/CSD5.md §7.4), so
+#: the whole count, the one TLC stores and agrees with, can be larger.
 MAX_STATES = 3_000_000
 
 
@@ -752,6 +754,48 @@ def read_mentioned(blocks: dict, r: str) -> bool:
     reads.pop(r, None)
     text = json.dumps(strip(b), sort_keys=True, default=str)
     return re.search(r"(?<![A-Za-z0-9_])" + re.escape(r) + r"(?![A-Za-z0-9_])", text) is not None
+
+
+#: Carried values only a drawn line reads are explored apart from the flow (see `Model.display_facets`). Switched off
+#: only to compare.
+FACETS = True
+#: A carried value forced into the display-only set, to plant a defect: the soundness check below must refuse it.
+FORCE_FACETS: set[str] = set()
+#: Primitives whose guards decide what the person can do, not only what is drawn: a Field, a Choice and an Action are
+#: pressed or edited when present (and enabled), and a ConfirmSheet's `while` closes it.
+CONTROLS = frozenset({"Action", "Field", "Choice", "ConfirmSheet"})
+
+
+def _named(name: str, text: str) -> bool:
+    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", text) is not None
+
+
+def facet_mentioned(blocks: dict, read: str, carry: str, lines: set[str]) -> bool:
+    """Anything in the blocks the explorer reads (`csd:inputs`, `csd:view`, `csd:acts`) says `read.carry` but these:
+    the `present:` of a drawn line (`lines`, view instances that are no control and have no effect), the `where:` of
+    `read`, the carry's own declaration, and a def that only those use (directly or through another such def). So an
+    act's or a field's guard, an `enabled`, a `while`, a `states:`, a `shown:`, a `lives_while`, `terminal`, another
+    read's `where`, an `observed_by`, a `sent:` and prose in those blocks all count, and so does a def any of them
+    uses. Over-reads on purpose: a def's name is found as a word anywhere. (CSD/3's prose blocks are not the model.)"""
+    b = copy.deepcopy({k: blocks[k] for k in ("inputs", "view", "acts") if k in blocks})
+    inp = b.get("inputs") or {}
+    for raw in (b.get("view") or {}).get("instances") or []:
+        if isinstance(raw, dict) and raw.get("id") in lines:
+            raw.pop("present", None)
+    body = (inp.get("reads") or {}).get(read) or {}
+    body.pop("where", None)
+    (body.get("carries") or {}).pop(carry, None)
+    defs = {str(k): str(v) for k, v in (inp.pop("defs", None) or {}).items()}
+    text = json.dumps(b, sort_keys=True, default=str)
+    used = {d for d in defs if _named(d, text)}
+    todo = list(used)
+    while todo:                                   # a def the flow uses brings every def it uses
+        d = todo.pop()
+        for e in defs:
+            if e not in used and _named(e, defs[d]):
+                used.add(e)
+                todo.append(e)
+    return _named(f"{read}.{carry}", text + "\n" + "\n".join(defs[d] for d in sorted(used)))
 
 
 class Model:
@@ -1576,6 +1620,68 @@ class Model:
                 if (self.reads[r].get("carries") or self.reads[r].get("of") or self.reads[r].get("where")
                     or r in seen or read_mentioned(self.blocks, r))]
 
+    @staticmethod
+    def drawn_line(inst: dict) -> bool:
+        """An instance whose `present:` only decides what is drawn: no control (`CONTROLS`), and no effect of its own."""
+        return inst.get("primitive") not in CONTROLS and not any(inst.get(k) for k in _EFFECT_KEYS)
+
+    def display_facets(self) -> set[str]:
+        """Carried values (`read.carry`) that only decide what a line draws: nothing but the `present:` of a drawn line
+        (a view instance that is no control and has no effect) and the `where:` of their own read names them, directly
+        or through a def (`facet_mentioned`). No act, field, sheet, effect, `enabled`, `while`, `states`, `shown`,
+        `lives_while`, `terminal` or write reads one, and only an answer of its read sets it (a `drop` or an `ask`
+        forgets it). So the reachable states are exactly the flow's states, each with every value of these the read's
+        `where:` allows beside its other carries: the explorer stores the flow, and checks every law in every one of
+        those combinations (FSD/CSD5.md §7.4). The TLA module and the count are the whole model's."""
+        if not FACETS:
+            return set()
+        key = (frozenset(FORCE_FACETS), FACETS)
+        if getattr(self, "_facets_key", None) != key:
+            lines = {str(i.get("id")) for i in (self.blocks.get("view") or {}).get("instances") or []
+                     if isinstance(i, dict) and self.drawn_line(i)}
+            carried = {f"{r}.{c}" for r, b in self.reads.items() for c in (b.get("carries") or {})}
+            out = {f"{r}.{c}" for r, b in self.reads.items() for c in (b.get("carries") or {})
+                   if not facet_mentioned(self.blocks, r, c, lines)}
+            self._facets, self._facets_key = out | (FORCE_FACETS & carried), key
+        return self._facets
+
+    def facet_problems(self) -> list[str]:
+        """The reduction's own check, walked from the PARSED model (defs inlined) and not from the text
+        `facet_mentioned` scanned: a display-only facet must be named by no compiled guard but a drawn line's
+        `present:` and its own read's `where:`, and be no Metric's `sent:` nor a write's `observed_by:`."""
+        facets = self.display_facets()
+        if not facets:
+            return []
+        seen: dict[str, str] = {}
+
+        def look(tree, where, own=None):
+            for n in sorted(guard_names(tree)) if tree is not None else ():
+                if n in facets and n.split(".")[0] != own:
+                    seen.setdefault(n, where)
+        for name, body in self.locals.items():
+            look(body.get("_lives"), f"the `lives_while:` of local `{name}`")
+        for name, body in self.previews.items():
+            look(body.get("_lives"), f"the `lives_while:` of preview `{name}`")
+        for r, body in self.reads.items():
+            for w in body.get("_where") or []:
+                look(w, f"the `where:` of read `{r}`", own=r)
+        look(self.terminal, "`terminal:`")
+        for inst in self.instances:
+            where = f"{inst['primitive']} {inst['id']}"
+            if not self.drawn_line(inst):
+                look(inst.get("_present"), f"the `present:` of {where}")
+            for key in ("_enabled", "_while", "_shown"):
+                look(inst.get(key), f"the `{key[1:]}:` of {where}")
+            for st, g in (inst.get("_states") or {}).items():
+                look(g, f"state `{st}` of {where}")
+            if str(inst.get("sent")) in facets:
+                seen.setdefault(str(inst["sent"]), f"the `sent:` of {where}")
+        for name, w in self.writes.items():
+            if str(w.get("observed_by")) in facets:
+                seen.setdefault(str(w["observed_by"]), f"the `observed_by:` of write `{name}`")
+        return [f"Facets {self.card}: the carried value `{n}` is explored apart from the flow (only a drawn line's "
+                f"`present:` and its read's `where:` may name it), and {where} names it" for n, where in sorted(seen.items())]
+
     def _observed_names(self) -> set[str]:
         """Every name the PARSED model reads: the names of each compiled guard (defs inlined), what an instance is
         `of`, `var` or `shows`, and what a write sends or is previewed by. Walked from the model, not from the text,
@@ -2006,7 +2112,7 @@ def explore_parts(m: "Model") -> tuple[list[str], list]:
             first, _, rest = msg.partition("\n")
             problems.append(f"{first} (part `{pid}`)" + (("\n" + rest) if rest else "") +
                             "\n      reached by: " + (" -> ".join(steps) if steps else "(the first state)"))
-        problems += [f"{x} (part `{pid}`)" for x in pm.collapse_problems()]
+        problems += [f"{x} (part `{pid}`)" for x in pm.collapse_problems() + pm.facet_problems()]
         dead = ex.unreachable()
         problems += [f"{p} (part `{pid}`)" for p in dead]
         if any(i.get("_free") for i in pm.instances):
@@ -2113,7 +2219,7 @@ def derive_parts(m: "Model") -> tuple[dict, list[str], list[str]]:
 
 
 def _count(m: "Model", pid: str, mem: set, crossings: set, cap: int = 400_000):
-    """States of one part explored alone, or None when it is over `cap` or does not explore."""
+    """States of one part explored alone, or None when it stores more than `cap` (FSD/CSD5.md §7.4) or does not explore."""
     kept = globals()["MAX_STATES"]
     globals()["MAX_STATES"] = cap
     try:
@@ -2220,6 +2326,29 @@ class Explorer:
             if not combos:
                 raise CardError(f"{m.card}: read `{r}` has no answer its `where:` allows")
             self.combos[r] = combos
+        # Display-only facets (`Model.display_facets`) are not stored. A read that carries one is answered once per
+        # value of its other carries, with the facets of the first answer that has those values (its canonical
+        # answer); every stored state stands for itself with each value the facets may take there (`variants`).
+        self.facets = m.display_facets()
+        self.flow_combos: dict[str, list[dict]] = {}
+        #: (read, its slot, its other carries' slots, its facets' slots, {other carries' values: [facet values]})
+        self.facet_reads: list[tuple] = []
+        for r, combos in self.combos.items():
+            names = [f"{r}.{c}" for c in (m.reads[r].get("carries") or {})]
+            fac = [n for n in names if n in self.facets]
+            if not fac:
+                self.flow_combos[r] = combos
+                continue
+            flow = [n for n in names if n not in self.facets]
+            table: dict[tuple, list[tuple]] = {}
+            for combo in combos:
+                k = tuple(combo[n] for n in flow)
+                if k not in table:
+                    table[k] = []
+                    self.flow_combos.setdefault(r, []).append(combo)
+                table[k].append(tuple(combo[n] for n in fac))
+            self.facet_reads.append((r, ix[r], [ix[n] for n in flow], [ix[n] for n in fac], table))
+        self.stored = 0
         # normalisation rules, applied in this order in one pass
         self.rules = []
         for name, body in m.locals.items():
@@ -2372,15 +2501,18 @@ class Explorer:
 
     # ── successors ───────────────────────────────────────────────────────────
 
-    def successors(self, s):
+    def successors(self, s, combos: dict | None = None):
+        """Every (label, state) one step from `s`. `combos` is the answers each read may give: all of them (the
+        default, what a caller outside the explorer gets), or `flow_combos`, one per value of the carries that flow."""
         m, ix = self.m, self.ix
+        combos = self.combos if combos is None else combos
         out = []
         for r, body in m.reads.items():
             if s[ix[r]] == "pending":
                 t = list(s)
                 t[ix[r]] = "failed"
                 out.append((f"{r} fails", tuple(t)))
-                for combo in self.combos[r]:
+                for combo in combos[r]:
                     t = list(s)
                     t[ix[r]] = "ok"
                     for n, v in combo.items():
@@ -2609,6 +2741,43 @@ class Explorer:
                 if of in m.previews and s[ix[of]] != "taken":
                     self.flag(f"L3 {card}: {prim} {iid} is drawn from the preview `{of}` while none is held", s)
 
+    # ── display-only facets: one stored state, every value they may take ─────
+
+    def _facet_values(self, s):
+        """[(facet slots, the facet values its read's `where:` allows beside its other carries)], per answered read."""
+        return [(fidx, table[tuple(s[i] for i in kidx)])
+                for _, ri, kidx, fidx, table in self.facet_reads if s[ri] == "ok"]
+
+    def weight(self, s) -> int:
+        """How many states the stored state `s` stands for."""
+        n = 1
+        for _, vals in self._facet_values(s):
+            n *= len(vals)
+        return n
+
+    def variants(self, s) -> list[tuple]:
+        """Every state the stored state `s` stands for: `s` itself first (its facets are the canonical ones), then
+        each other combination of the values its display-only facets may take."""
+        opts = [(fidx, vals) for fidx, vals in self._facet_values(s) if len(vals) > 1]
+        if not opts:
+            return [s]
+        out = []
+        for pick in itertools.product(*[vals for _, vals in opts]):
+            t = list(s)
+            for (fidx, _), vals in zip(opts, pick):
+                for i, v in zip(fidx, vals):
+                    t[i] = v
+            out.append(tuple(t))
+        return out
+
+    def canonical(self, s) -> tuple:
+        """The stored state that stands for `s`: its display-only facets set to the canonical answer's."""
+        t = list(s)
+        for fidx, vals in self._facet_values(s):
+            for i, v in zip(fidx, vals[0]):
+                t[i] = v
+        return tuple(t)
+
     def initial(self, values: dict | None = None) -> tuple:
         """The start state with `values` (context keys and taken locals) set, normalised as `explore` starts.
         `explore` starts from one of these per valuation; the QA runner (`ciris_harness.card_plan`, CIRISHarness) starts from
@@ -2624,8 +2793,14 @@ class Explorer:
         return self.norm(tuple(s))
 
     def explore(self, until: str | None = None):
-        """Every reachable state. `until` stops at the first violation whose message
-        starts with it; the self-test uses that, the gate never does."""
+        """Every reachable state; returns how many. `until` stops at the first violation whose message
+        starts with it; the self-test uses that, the gate never does.
+
+        A display-only facet (`Model.display_facets`) is not stored: each stored state stands for itself with every
+        value its facets may take (`variants`), each of those is checked against the laws and counted, and the bound
+        (`MAX_STATES`) is on what is stored (`self.stored`). No transition, effect, normalisation, act, `terminal` or
+        leaving Action reads a facet, so every one of those states has the same successors (facets carried along),
+        the same normalisation and the same dead-end verdict as the stored one."""
         m = self.m
         ctx_names = m.context
         free = ctx_names + [t for t in m.takes if t not in ctx_names]
@@ -2638,22 +2813,25 @@ class Explorer:
         self.dead_count, self.dead_example = 0, None
         while queue:
             s = queue.popleft()
-            self.check(s)
+            many = self.variants(s) if self.facet_reads else [s]
+            for v in many:
+                self.check(v)
             if until and any(v.startswith(until) for v in self.violations):
                 break
             moved = False
-            for label, t in self.successors(s):
+            for label, t in self.successors(s, self.flow_combos):
                 moved = moved or t != s
                 if t not in self.parent:
                     self.parent[t] = (s, label)
                     queue.append(t)
                     if len(self.parent) > MAX_STATES:
-                        raise CardError(f"{m.card}: more than {MAX_STATES} states; the model is too large to check")
+                        raise CardError(f"{m.card}: more than {MAX_STATES} states stored; the model is too large to check")
             if not moved and not any(m.fn(i["_present"])(s) for i in leavers) and not (m.terminal is not None and m.fn(m.terminal)(s)):
-                self.dead_count += 1
+                self.dead_count += len(many)
                 if self.dead_example is None:
                     self.dead_example = s
-        return len(self.parent)
+        self.stored = len(self.parent)
+        return sum(map(self.weight, self.parent)) if self.facet_reads else len(self.parent)
 
     def unreachable(self) -> list[str]:
         """L9: everything declared is seen somewhere."""
@@ -2680,12 +2858,25 @@ class Explorer:
         return out
 
     def trace(self, s) -> list[str]:
+        """The steps from a start to `s`. A state with display-only facets other than its stored state's is reached
+        by the stored state's steps with the last answer of each such read giving the values `s` holds: nothing after
+        that answer reads or sets them."""
+        stored = self.canonical(s) if self.facet_reads else s
         steps = []
-        while s is not None:
-            prev, label = self.parent[s]
+        at = stored
+        while at is not None:
+            prev, label = self.parent[at]
             steps.append(label)
-            s = prev
-        return list(reversed(steps))[1:]
+            at = prev
+        steps = list(reversed(steps))[1:]
+        if stored != s:
+            for r, ri, _, _, _ in self.facet_reads:
+                head = f"{r} answered ("
+                last = max((i for i, step in enumerate(steps) if step.startswith(head)), default=None)
+                if s[ri] == "ok" and last is not None:
+                    steps[last] = head + ", ".join(f"{c}={s[self.ix[f'{r}.{c}']]}"
+                                                   for c in self.m.reads[r].get("carries") or {}) + ")"
+        return steps
 
 
 # ─── the tie to the Kotlin: tags ─────────────────────────────────────────────
@@ -4228,7 +4419,7 @@ def check_card(path: Path, reg: dict, verbose=False):
     m.outcome_missing = m.outcome_check()
     ex = Explorer(m)
     n = ex.explore()
-    problems = list(m.problems) + m.collapse_problems()
+    problems = list(m.problems) + m.collapse_problems() + m.facet_problems()
     for msg, s in ex.violations.items():
         steps = ex.trace(s)
         problems.append(msg + "\n      reached by: " + (" -> ".join(steps) if steps else "(the first state)"))
@@ -4886,10 +5077,12 @@ def gate(args) -> int:
                 except (CardError, subprocess.TimeoutExpired) as e:
                     problems.append(str(e))
         tags = m.all_tags()
-        shape = f"{n} states"
+        stored = sum(r[2].stored for r in m.parts_run) if m.parts_run else getattr(ex, "stored", n)
+        shape = f"{n:,} states" + (f" ({stored:,} stored)" if stored != n else "")
         if m.parts_run:
             total, prod, big = parts_summary(m.parts_run)
-            shape = f"{total} states in {len(m.parts_run)} parts (product {prod}, largest {big})"
+            shape = (f"{total:,} states" + (f" ({stored:,} stored)" if stored != total else "")
+                     + f" in {len(m.parts_run)} parts (product {prod:,}, largest {big:,})")
         elif n > PART_BUDGET:
             shape += f" (over the {PART_BUDGET} one part may have; `--parts {m.card}` shows a split)"
         print(f"[{'OK' if not probs else 'FAIL'}] {m.card} {m.surface}: {shape}, "
@@ -6615,6 +6808,111 @@ def self_test(tlc: str | None = None) -> int:
         print(f"        {x.splitlines()[0]}")
     collapse_refused += 0 if cross_ok else 1
     bad += 0 if cross_ok else 1
+    # Display-only facets (FSD/CSD5.md §7.4): `list.flag` and `list.mark` are named only by drawn lines' `present:`
+    # and by their read's `where:`, so the flow is stored once per value of `list.rows` and every state is checked.
+    def facet_card(extra_view=(), extra_acts=()):
+        return {"inputs": {"local": {"open": {"type": "bool"}},
+                           "reads": {"list": {"via": "local", "of": [], "carries": {
+                                         "rows": {"type": "bool"}, "flag": {"type": "bool"},
+                                         "mark": {"type": "enum", "values": ["a", "b", "c"]}},
+                                         "where": ["list.rows or not list.flag", "list.rows or list.mark = a"]},
+                                     "other": {"via": "local", "of": []}},
+                           "writes": {}, "defs": {"listed": "list = ok and list.rows"}},
+                "view": {"flow": "selftest_f", "instances": [
+                    {"id": "list", "primitive": "StateBlock", "of": "list", "states": {
+                        "idle": "list = idle", "loading": "list = pending", "error": "list = failed",
+                        "empty": "list = ok and not list.rows", "populated": "listed"}},
+                    {"id": "flagline", "primitive": "FieldRow", "of": "list", "present": "listed and list.flag"},
+                    {"id": "markline", "primitive": "FieldRow", "of": "list", "present": "list = ok and list.mark != a"},
+                    {"id": "otherline", "primitive": "FieldRow", "of": "other", "present": "other = ok"},
+                    {"id": "openline", "primitive": "FieldRow", "present": "open"}] + list(extra_view)},
+                "acts": {"acts": [{"id": "load", "effect": [{"ask": "list"}]},
+                                  {"id": "load_other", "effect": [{"ask": "other"}]},
+                                  {"id": "flip", "present": "listed", "effect": [{"toggle": "open"}]}] + list(extra_acts)}}
+
+    def faceted(blocks, facets=True, force=(), blind=False):
+        mod_ = sys.modules[__name__]
+        kept = mod_.FACETS, set(mod_.FORCE_FACETS), mod_.facet_mentioned
+        mod_.FACETS, mod_.FORCE_FACETS = facets, set(force)
+        if blind:
+            mod_.facet_mentioned = lambda *a: False
+        try:
+            fm = Model("CSD-000", copy.deepcopy(blocks), reg)
+            fx = Explorer(fm)
+            fn_ = fx.explore()
+            return fm, fx, fn_, fm.facet_problems()
+        finally:
+            mod_.FACETS, mod_.FORCE_FACETS, mod_.facet_mentioned = kept
+
+    def replays(fx_full, steps, target) -> bool:
+        """The steps lead, on the explorer that stores every state, from a start to `target`."""
+        for start in [s for s, (prev, _) in fx_full.parent.items() if prev is None]:
+            at = [start]
+            for step in steps:
+                at = [t for s in at for lab, t in fx_full.successors(s) if lab == step]
+            if target in at:
+                return True
+        return False
+
+    fm_on, fx_on, fn_on, fp_on = faceted(facet_card())
+    fm_off, fx_off, fn_off, _ = faceted(facet_card(), facets=False)
+    expanded = {v for s in fx_on.parent for v in fx_on.variants(s)}
+    facet_ok = (fm_on.display_facets() == {"list.flag", "list.mark"} and not fp_on and fn_on == fn_off
+                and fx_on.stored < fn_on and expanded == set(fx_off.parent) and fx_on.dead_count == fx_off.dead_count
+                and fx_on.norm_passes == fx_off.norm_passes and fx_on.unreachable() == fx_off.unreachable() == [])
+    accepted += 1
+    print(f"[{'accepted' if facet_ok else 'REFUSED'}] Facets: a carried value only drawn lines and its read's `where:` "
+          f"name is not stored, and the states are exactly the full model's ({fn_on} states, {fx_on.stored} stored, "
+          f"against {fn_off} with every value stored)")
+    facet_refused = 0 if facet_ok else 1
+    # Planted: a line drawn from `other` while that read is idle (L3), present only where `list.flag` is true, which
+    # is never the value a stored state holds. The flow alone never reaches it; a facet value does.
+    hidden = facet_card([{"id": "otherflag", "primitive": "FieldRow", "of": "other", "present": "list = ok and list.flag"}])
+    _, hx_on, _, _ = faceted(hidden)
+    _, hx_off, _, _ = faceted(hidden, facets=False)
+    hit = next(((msg, st) for msg, st in hx_on.violations.items() if msg.startswith("L3") and "otherflag" in msg), None)
+    if hit:
+        hsteps = hx_on.trace(hit[1])
+        got_hidden = [hit[0] + "\n      reached by: " + " -> ".join(hsteps)]
+        if hit[1] == hx_on.canonical(hit[1]) or not replays(hx_off, hsteps, hit[1]) \
+                or sorted(hx_on.violations) != sorted(hx_off.violations):
+            got_hidden = []                       # found, but on a stored state, or its trace does not lead there
+    else:
+        got_hidden = []
+    extra.append(("L3", "a line drawn while its read is idle, present only for a facet value no stored state holds; "
+                  "its trace replays on the full explorer", got_hidden))
+    for line in got_hidden[:1]:
+        print("        planted facet violation, with the trace the gate prints:")
+        for part in line.splitlines():
+            print(f"          {part.strip()}")
+    # Planted: an act that reads `list.flag` makes it flow again; the count is the one before the plant.
+    gated = facet_card(extra_acts=[{"id": "flag_flip", "present": "listed and list.flag", "effect": [{"toggle": "open"}]}])
+    gm_on, gx_on, gn_on, gp_on = faceted(gated)
+    _, _, gn_off, _ = faceted(gated, facets=False)
+    gate_ok = (gm_on.display_facets() == {"list.mark"} and not gp_on and gn_on == gn_off == fn_on
+               and gx_on.stored > fx_on.stored)
+    accepted += 1
+    print(f"[{'accepted' if gate_ok else 'REFUSED'}] Facets: an act guard that reads `list.flag` makes it flow again, "
+          f"with the same states ({gn_on}, {gx_on.stored} stored)")
+    facet_refused += 0 if gate_ok else 1
+    extra.append(("Facets", "a carried value an act reads, forced into the display-only set",
+                  faceted(facet_card(), force=("list.rows",))[3][:1]))
+    extra.append(("Facets", "the same carried value, with the text scan blinded, is still caught by the parsed model",
+                  faceted(facet_card(), blind=True)[3][:1]))
+    bad += facet_refused
+    if tlc:
+        for on in (True, False):                  # TLC counts the whole model's states, whichever way it was explored
+            fm_t, fx_t, fn_t, _ = faceted(facet_card(), facets=on)
+            with tempfile.TemporaryDirectory() as tmp:
+                write_tla(fm_t, fx_t, fn_t, Path(tmp))
+                try:
+                    dist, violated, tail = run_tlc(Path(tlc), Path(tmp), "CSD000")
+                except (CardError, subprocess.TimeoutExpired) as e:
+                    dist, violated = None, [str(e)]
+            ok = dist == fn_t and not violated
+            bad += 0 if ok else 1
+            print(f"[{'accepted' if ok else 'REFUSED'}] TLC: display-only facets "
+                  f"{'not stored' if on else 'stored'}: TLC {dist} states, explorer {fn_t} ({fx_t.stored} stored)")
     if tlc:
         for on in (True, False):                  # TLC agrees with the explorer with and without the reduction
             mod_ = sys.modules[__name__]
@@ -7062,7 +7360,7 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
-    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (2 if got_list else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + helper_refused + exp_bad
+    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (2 if got_list else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + facet_refused + helper_refused + exp_bad
     total = len(planted) + len(draft4) + len(draft6) + len(extra)
     red = total - (bad - refused)
     print(f"export self-test: {len(exp_res) - exp_bad}/{len(exp_res)} cases held")
