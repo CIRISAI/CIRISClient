@@ -269,14 +269,12 @@ class CallReconnectingTest {
         assertIs<CallState.InCall>(s.state.value)
     }
 
-    @Test fun theEventsOfANodeWithPerDeviceCallsAreSkippedAndTheCallGoesOn() = runTest {
-        // `chat:call:devices` (after CIRISServer 0.7.1): no screen for these yet, so none may break a call.
+    @Test fun eventsThisClientHasNoWordForAreSkippedAndTheCallGoesOn() = runTest {
+        // What a node with per-device calls says is read now (`CallPerDeviceTest`, CSD-134 §2.7). A
+        // later node will say things this client has never heard of: none may break a call.
         val (s, t) = joined()
         val before = s.call()
-        for (type in listOf(
-            "attendee_device_joined", "attendee_device_left", "member_waits", "member_must_update",
-            "member_in_other_call", "start_a_new_call", "call_waiting", "call_started",
-        )) {
+        for (type in listOf("attendee_device_moved", "member_of_next_year", "call_paused", "first_picture")) {
             say(t, """{"type":"$type","member":"rk-ada","node":"node-a","device":"d2"}""")
         }
         assertEquals(before, s.call())

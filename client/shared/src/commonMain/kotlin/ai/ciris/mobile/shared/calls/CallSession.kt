@@ -297,7 +297,9 @@ class CallSession(
             // A ring nobody answered ends the call from the node's side: keep why, so the
             // screen says "nobody answered" rather than only "the call ended".
             val noAnswer = (_state.value as? CallState.InCall)?.noAnswer
-            _state.value = CallState.Left(LeaveReason.of(event.ended), event.maxPeople, noAnswer)
+            // The node's own id for why, where it is one this client has a sentence for (CSD-134
+            // §2.7). Any other id leaves the end worded by `ended`, as before: never a raw id.
+            _state.value = CallState.Left(LeaveReason.of(event.ended), event.maxPeople, noAnswer, event.reasonId?.takeIf { it in END_IDS })
             return
         }
         updateCall { call ->
@@ -312,7 +314,7 @@ class CallSession(
                     // 0.5: member is the node and person its owner, whose placeholder tile it
                     // replaces. 0.6: member is the owner's room key (the voice), person a name.
                     val voice = c.voiceOf(event.member, event.person)
-                    c.named(voice, event.person).copy(
+                    c.named(voice, event.person).arrived(voice, event.node).arrived(event.member, null).copy(
                         attendees = c.attendees - (if (c.roomKeyed) "" else event.person ?: "") +
                             (event.member to Attendee(event.member, streamId = streamIdBytes(event.streamId), person = if (c.roomKeyed) voice else event.person)),
                         // Back in the call: no longer departed, and no longer reconnecting.
@@ -321,13 +323,66 @@ class CallSession(
                         linked = c.linked + listOfNotNull(event.node),
                     )
                 }
-                is CallEvent.DeviceBack -> {
-                    PlatformLogger.i(TAG, "[attendee] device back member=${event.member} node=${event.node ?: "-"}")
-                    call.copy(
-                        reconnecting = call.reconnecting.withoutPerson(call.voiceOf(event.member, null), event.member, event.node),
-                        linked = call.linked + listOfNotNull(event.node),
+                // A person is one tile however many of their devices are in the call (CSD-134 §2.7):
+                // a second device joining adds none, and whoever was waited for is here.
+                is CallEvent.DeviceJoined -> {
+                    PlatformLogger.i(TAG, "[attendee] device joined member=${event.member ?: "-"} node=${event.node ?: "-"} back=${event.back}")
+                    val who = event.member ?: event.node.orEmpty()
+                    val here = call.arrived(who, event.node)
+                    // A device that is back had a link, and the person is no longer waited for. One
+                    // that joins for the first time says its link is up itself, with `leg_up`.
+                    if (!event.back) here else here.copy(
+                        reconnecting = here.reconnecting.withoutPerson(here.voiceOf(who, null), who, event.node),
+                        linked = here.linked + listOfNotNull(event.node),
                     )
                 }
+                // One device of theirs went; they are still in the call on another. The person, their
+                // tile and the call's count stay: the tile carries on with a device of theirs that is
+                // still there ([tilesFor]). Nothing is "reconnecting": the node says another is in it.
+                is CallEvent.DeviceLeft -> {
+                    PlatformLogger.i(TAG, "[attendee] device left member=${event.member ?: "-"} node=${event.node ?: "-"} lost=${event.lost}")
+                    val node = event.node ?: return@updateCall call
+                    call.copy(
+                        attendees = call.attendees - node,
+                        reconnecting = call.reconnecting - node,
+                        linked = call.linked - node,
+                    )
+                }
+                is CallEvent.CallWaiting -> {
+                    PlatformLogger.i(TAG, "[call] waiting to be let in cause=${event.cause ?: "-"}")
+                    call.copy(waiting = true)
+                }
+                is CallEvent.CallStarted -> {
+                    PlatformLogger.i(TAG, "[call] started")
+                    call.copy(waiting = false)
+                }
+                is CallEvent.FirstSound -> call.also { PlatformLogger.i(TAG, firstSoundLine(event)) }
+                is CallEvent.NewCallWanted -> {
+                    PlatformLogger.w(TAG, "[call] start a new call why=${event.why ?: "-"}: the call goes on")
+                    call.copy(newCallWanted = true)
+                }
+                is CallEvent.MemberMustUpdate -> {
+                    PlatformLogger.i(TAG, "[member] must update member=${event.member ?: "-"} node=${event.node ?: "-"}")
+                    call.copy(mustUpdate = call.mustUpdate + (event.member ?: event.node.orEmpty()))
+                }
+                is CallEvent.MemberInOtherCall -> {
+                    PlatformLogger.i(TAG, "[member] in another call member=${event.member ?: "-"} node=${event.node ?: "-"}")
+                    call.copy(inOtherCall = call.inOtherCall + (event.member ?: event.node.orEmpty()))
+                }
+                is CallEvent.MemberWaits -> {
+                    PlatformLogger.i(TAG, "[member] waits member=${event.member ?: "-"} cause=${event.cause ?: "-"}")
+                    if (event.member == null) call.copy(othersWait = true) else call.copy(waits = call.waits + event.member)
+                }
+                is CallEvent.OwnMediaWithheld -> {
+                    PlatformLogger.w(TAG, "[media] own media withheld stream=${event.stream?.take(12) ?: "-"}")
+                    call.copy(ownMediaWithheld = true)
+                }
+                is CallEvent.OwnMediaResumed -> {
+                    PlatformLogger.i(TAG, "[media] own media resumed withheld_ms=${event.withheldMs ?: "-"}")
+                    call.copy(ownMediaWithheld = false)
+                }
+                is CallEvent.TargetBitrate -> call
+                is CallEvent.NotAlerted -> call.also { PlatformLogger.i(TAG, "[ring] not alerted why=${event.why ?: "-"}") }
                 // 0.6 names the PERSON in attendee_left (member = person key, sign-off
                 // 2026-12-05) while their media came from their node, so the person's
                 // nodes go too; else a tile of frozen frames outlives their leaving.
@@ -365,7 +420,9 @@ class CallSession(
                 // The link to one node of someone in the call opened: whatever was said of it before is over.
                 is CallEvent.LegUp -> {
                     PlatformLogger.i(TAG, "[leg] up node=${event.node} member=${event.member ?: "-"} path=${event.path ?: "-"}")
+                    val theirs = call.people.orEmpty().firstOrNull { event.node in it.nodes }?.person
                     backFromLost(call.copy(reconnecting = call.reconnecting.withoutNode(call, event.node, event.member), linked = call.linked + event.node))
+                        .inThisCall(setOfNotNull(event.node, event.member, theirs))
                 }
                 // A leg whose path changed is a leg that is up. The node queues a node's leg events
                 // under one key, where a later unread one replaces an earlier (CIRISServer 0.7.1
@@ -485,7 +542,7 @@ class CallSession(
                             roomKeyed = call.roomKeyed || event.inCall.roomKeyed,
                             names = call.names + event.inCall.names,
                         ),
-                    )
+                    ).inThisCall(event.inCall.people.filter { it.connected }.flatMap { it.nodes + it.person }.toSet())
                 }
                 is CallEvent.StreamReplaced -> {
                     val prior = call.attendees[event.member] ?: Attendee(event.member)
@@ -603,6 +660,22 @@ class CallSession(
         /** `call_ended.ended` of a call that gave way to another (CIRISServer after 0.7.1; 0.7.1 says [ENDED_HUNG_UP]). */
         const val ENDED_REPLACED = "replaced"
         const val ENDED_HUNG_UP = "hung_up"
+
+        /**
+         * The `[call]` log line for `first_sound`: how long the first sound took, in three
+         * steps from the join. Three numbers and nothing else: no id and no name.
+         */
+        fun firstSoundLine(e: CallEvent.FirstSound): String =
+            "[call] first_sound asked_ms=${e.askedMs ?: "-"} let_in_ms=${e.letInMs ?: "-"} heard_ms=${e.heardMs ?: "-"}"
+
+        /**
+         * The `call_ended.reason_id`s that have a sentence of their own (CIRISServer 0.7.2
+         * `call_routes.rs` `end_of`; the bundle's `call.end.*`). `call.end.replaced` is not one:
+         * it is no end (§2.5).
+         */
+        val END_IDS = setOf(
+            "call.end.not_let_in", "call.end.removed", "call.end.start_a_new_call", "call.end.not_started", "call.end.backgrounded",
+        )
 
         /** How long a call the node said gives way may take to end before it is taken as still the call. */
         const val MOVE_BOUND_MS = 10_000L
@@ -856,7 +929,38 @@ sealed interface CallState {
          * call's socket is open, with that call's id in [callId].
          */
         val moving: Boolean = false,
+        /** This device is in the call and not let into its group yet (`call_waiting`), until `call_started`. */
+        val waiting: Boolean = false,
+        /** The node said this device cannot hear everyone and only a new call fixes it (`start_a_new_call`). The call goes on. */
+        val newCallWanted: Boolean = false,
+        /** People of the room who must update their app to join this call (`member_must_update`), by their key, until they join. */
+        val mustUpdate: Set<String> = emptySet(),
+        /** People of the room who are in another call (`member_in_other_call`), by their key, until they join this one. */
+        val inOtherCall: Set<String> = emptySet(),
+        /** People waiting to be let into this call (`member_waits`), by their key, until they join. */
+        val waits: Set<String> = emptySet(),
+        /** Some people are waiting to be let in and the node did not say who (`member_waits {member: null}`), until someone joins. */
+        val othersWait: Boolean = false,
+        /** The node is holding back some of what this device sends (`own_media_withheld`), until `own_media_resumed`. */
+        val ownMediaWithheld: Boolean = false,
     ) : CallState {
+        /**
+         * [who] joined the call ([node]: the device they came on): nothing is said any more of
+         * their needing an update, being in another call or waiting, and "some people are waiting"
+         * is no longer known to be true.
+         */
+        fun arrived(who: String, node: String?): InCall =
+            inThisCall(setOfNotNull(who.takeIf { it.isNotEmpty() }, node, names[who])).let { if (it.othersWait) it.copy(othersWait = false) else it }
+
+        /**
+         * The people or devices [keys] are in this call, as the node says (they joined, or a link
+         * to a device of theirs is up): whatever was said of their not being in it is over. A node
+         * says "in another call" of someone no link could be made to; a link that is up ends that.
+         */
+        fun inThisCall(keys: Set<String>): InCall =
+            if (keys.none { it in mustUpdate || it in inOtherCall || it in waits }) this
+            else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys)
+
         /** The key a person is told apart by in this call, from an event's `member` and `person`. */
         fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member
 
@@ -869,8 +973,17 @@ sealed interface CallState {
     /** [maxPeople] is the node's cap, where the refusal is `call.full`. */
     data class Refused(val reasonId: String, val maxPeople: Int? = null) : CallState
 
-    /** This device is out of the call; [reason] tells "you were removed" from "you left". */
-    data class Left(val reason: LeaveReason, val maxPeople: Int? = null, val noAnswer: NoAnswer? = null) : CallState
+    /**
+     * This device is out of the call; [reason] tells "you were removed" from "you left".
+     * [endId] is the node's `reason_id` where it has a sentence of its own
+     * ([CallSession.END_IDS]): the screen then says that sentence.
+     */
+    data class Left(
+        val reason: LeaveReason,
+        val maxPeople: Int? = null,
+        val noAnswer: NoAnswer? = null,
+        val endId: String? = null,
+    ) : CallState
 }
 
 /** A member's share: whose it is, so the tile reads "Ada's screen". */
@@ -1066,11 +1179,57 @@ sealed interface CallEvent {
         val lost: Boolean = false,
     ) : CallEvent
     /**
-     * A device of someone still in the call on another device is back (`attendee_device_joined {back:
-     * true}`, a node that lists `chat:call:devices`). Read only for that: the event without `back` has
-     * no screen and is skipped as unknown.
+     * Another device of someone already in the call joined it, or came back to it ([back]):
+     * `attendee_device_joined` (a node that lists `chat:call:devices`; CIRISServer 0.7.2). The
+     * person is one tile however many devices they have in the call; [member] is their key where
+     * the node could say it.
      */
-    data class DeviceBack(val member: String, val node: String?) : CallEvent
+    data class DeviceJoined(val member: String?, val node: String?, val back: Boolean = false) : CallEvent
+
+    /**
+     * One device of someone who is still in the call on another left it, or was lost ([lost]):
+     * `attendee_device_left`. The person stays: their tile, their name, the call's count.
+     */
+    data class DeviceLeft(val member: String?, val node: String?, val lost: Boolean = false) : CallEvent
+
+    /**
+     * This device is not let into the call's group yet (`call_waiting {cause}`, CIRISServer 0.7.2):
+     * it is in the call and can send nothing until [CallStarted].
+     */
+    data class CallWaiting(val cause: String?) : CallEvent
+    /** This device was let in (`call_started`): whatever it was waiting for is over. */
+    data object CallStarted : CallEvent
+
+    /**
+     * How long the first sound took, in milliseconds from the join: asked to be let in, let in,
+     * heard (`first_sound`). Logged, never drawn.
+     */
+    data class FirstSound(val askedMs: Long?, val letInMs: Long?, val heardMs: Long?) : CallEvent
+
+    /**
+     * The call goes on, and this device cannot hear everyone in it (`start_a_new_call {why:
+     * group_went_on}`): only a new call fixes it. Not an end.
+     */
+    data class NewCallWanted(val why: String?) : CallEvent
+
+    /** Someone in the room cannot join this call until their app is updated (`member_must_update`). */
+    data class MemberMustUpdate(val member: String?, val node: String?) : CallEvent
+    /** Someone in the room is in another call (`member_in_other_call`). */
+    data class MemberInOtherCall(val member: String?, val node: String?) : CallEvent
+    /**
+     * Someone is waiting to be let into this call (`member_waits {member, cause}`); with no
+     * [member], some people are, and the node does not say who.
+     */
+    data class MemberWaits(val member: String?, val cause: String?) : CallEvent
+
+    /** The node is holding back some of what this device sends: its uplink is slow (`own_media_withheld`). */
+    data class OwnMediaWithheld(val stream: String?) : CallEvent
+    /** And sends it again (`own_media_resumed`). */
+    data class OwnMediaResumed(val withheldMs: Long?) : CallEvent
+
+    /** Read so they are not logged as unknown; nothing is drawn for either. */
+    data class TargetBitrate(val bps: Long?) : CallEvent
+    data class NotAlerted(val why: String?) : CallEvent
     /**
      * The link to one NODE of someone in the call opened (CIRISServer 0.6.15 / 0.7.0). A leg is
      * per node, not per person: two devices are two legs. [member] is that node's person in
@@ -1210,7 +1369,24 @@ sealed interface CallEvent {
                 "attendee_left" -> str("member")?.let {
                     AttendeeLeft(it, str("stream_id"), LeaveReason.of(str("left")), str("person"), o.s("node"), lost = o.s("left") == CallSession.LOST_WIRE)
                 }
-                "attendee_device_joined" -> if (o.b("back") == true) o.s("member")?.let { DeviceBack(it, o.s("node")) } else null
+                // Per-device calls (CIRISServer 0.7.2, `chat:call:devices`). Each needs the member or the
+                // node to be placed; a frame with neither says nothing this client can use.
+                "attendee_device_joined" -> if (o.s("member") != null || o.s("node") != null) DeviceJoined(o.s("member"), o.s("node"), o.b("back") == true) else null
+                "attendee_device_left" -> if (o.s("member") != null || o.s("node") != null) {
+                    DeviceLeft(o.s("member"), o.s("node"), lost = o.s("left") == CallSession.LOST_WIRE)
+                } else null
+                "call_waiting" -> CallWaiting(o.s("cause"))
+                "call_started" -> CallStarted
+                "first_sound" -> FirstSound(o.l("asked_ms"), o.l("let_in_ms"), o.l("heard_ms"))
+                "start_a_new_call" -> NewCallWanted(o.s("why"))
+                "member_must_update" -> if (o.s("member") != null || o.s("node") != null) MemberMustUpdate(o.s("member"), o.s("node")) else null
+                "member_in_other_call" -> if (o.s("member") != null || o.s("node") != null) MemberInOtherCall(o.s("member"), o.s("node")) else null
+                // `member: null` is the node's own way of saying "some people, not named".
+                "member_waits" -> MemberWaits(o.s("member"), o.s("cause"))
+                "own_media_withheld" -> OwnMediaWithheld(o.s("stream"))
+                "own_media_resumed" -> OwnMediaResumed(o.l("withheld_ms"))
+                "target_bitrate" -> TargetBitrate(o.l("bps"))
+                "not_alerted" -> NotAlerted(o.s("why"))
                 // Legs (CIRISClient#500). `node` is required: a leg is a node's. Everything else is
                 // optional, so a node that adds or drops a member never costs the event.
                 "leg_up" -> o.s("node")?.let { LegUp(it, o.s("member"), o.s("path")) }

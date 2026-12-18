@@ -389,7 +389,9 @@ person chose it; "shaped" never reaches the screen) refuse a join before anythin
 Turning either on mid-call ends the call: `call_ended {ended, reason_id}`, then the socket
 closes with the bare token, and the screen says what the join refusal says, with no
 Rejoin. `ended: hung_up | revoked | expired` read as "you left", "you were removed" and
-`call.end.expired`. The close that follows never blurs a stated reason to "lost".
+`call.end.expired`. The close that follows never blurs a stated reason to "lost". The ends
+a node with per-device calls names by `reason_id`, each with a sentence of its own, are in
+§2.7.
 
 **Relaying for others (Eric, 2026-11-22; per node, 2026-11-25).** Relay is meant on by
 default on a desktop, a home node and a phone on Wi-Fi; a phone on metered or mobile data
@@ -545,6 +547,8 @@ reads:
       refusal:   {type: enum, values: [none, no_key, other]}
       # `call_ended {ended, reason_id}` then the close (src/call_routes.rs:1669-1690);
       # `no_answer` is the node's own end at 45 s (src/call_routes.rs:114-117, src/call_ring.rs:753-758).
+      # The ends a node with per-device calls names (§2.7) are these same values, each with its own
+      # sentence: `removed` is final; `not_let_in`, `lost`, `not_started` and `backgrounded` are rejoinable.
       left:      {type: enum, values: [none, rejoinable, final, no_answer]}
       # `ringing` / `notified` members are ringing|unreachable, then declined|busy after a
       # decline (src/call_ring.rs:640-681, 700-712, 576-597); `refused` and `in_call` are
@@ -567,8 +571,17 @@ reads:
       # `attendee_left {left: lost}` for them, until `leg_up` (or `leg_path_changed`) names a node of
       # theirs again, they join again, or they leave (CIRISServer v0.7.1 `src/call_routes.rs:1218-1270`;
       # the cause tokens are edge's, CIRISClient#500).
+      # What a node with per-device calls says while the call goes on (§2.7; CIRISServer `next/0.7.2`
+      # at ee4717bd, `src/call_routes.rs` `on_wire_event`, `on_call_event`, `group_waits`), a line each:
+      # waiting = `call_waiting` until `call_started`; new_call_wanted = `start_a_new_call`;
+      # own_withheld = `own_media_withheld` until `own_media_resumed`; must_update =
+      # `member_must_update`, in_other_call = `member_in_other_call` and member_waits = `member_waits`
+      # naming a member, each until that person joins; members_wait = `member_waits {member: null}`.
+      # A 0.7.1 node sends none of them.
       line:      {type: enum, values: [none, stranded, video_limited, picture, departed, h264_needed,
-                                       path_failed, path_restored, relaying_for, paused, reconnecting]}
+                                       path_failed, path_restored, relaying_for, paused, reconnecting,
+                                       waiting, new_call_wanted, own_withheld, must_update,
+                                       in_other_call, member_waits, members_wait]}
     where:
       - "call.phase = refused or call.refusal = none"
       - "call.phase != refused or call.refusal != none"
@@ -583,6 +596,12 @@ reads:
       - "call.line != paused or call.tiles"
       # A link is to someone in the call: no tile, nobody to reconnect to.
       - "call.line != reconnecting or call.tiles"
+      # THE MODEL'S BOUND, NOT THE NODE'S. A node may say any of the seven per-device lines (§2.7)
+      # while a ring's states are also on screen: someone busy is also "in another call". They are
+      # walked here with no ring beside them, because each is a line no act reads and no other
+      # instance's `present` names, and the whole product is past the checker's limit of 3,000,000
+      # states (it was 2,668,680 before them). The ring's rows are walked against every older line.
+      - "not (call.line in [waiting, new_call_wanted, own_withheld, must_update, in_other_call, member_waits, members_wait]) or (call.rung = none and call.no_answer = none)"
   # Cisco's OpenH264 download on a desktop (calls/media H264Download): not the node.
   h264:
     of: []
@@ -664,7 +683,16 @@ instances:
       populated: "call = ok and call.phase = in_call and not left_here and call.tiles"
     was: {loading: state_call_connecting, error: call_not_connecting, refused: state_call_refused, ended: state_call_left, empty: state_call_alone}
   - {id: no_answer, primitive: FieldRow, of: call, present: "ready_dev and call = ok and call.no_answer != none and (call.phase = in_call or call.left != no_answer)"}
-  - {id: connecting, primitive: FieldRow, of: call, present: in_call, was: [txt_call_connecting, txt_call_not_reached], was_why: "one line in the call, before the node says ready: the code draws it as \"Connecting\u2026\" and, after 20 s with no ready and no path failure, as \"has not reached anyone\", under two tags; the model keeps the one fact both say, that a call not yet connected says so, and holds neither the ready event nor the timer"}
+  - {id: connecting, primitive: FieldRow, of: call, present: "in_call and call.line != waiting", was: [txt_call_connecting, txt_call_not_reached], was_why: "one line in the call, before the node says ready: the code draws it as \"Connecting\u2026\" and, after 20 s with no ready and no path failure, as \"has not reached anyone\", under two tags; the model keeps the one fact both say, that a call not yet connected says so, and holds neither the ready event nor the timer"}
+  # What a node with per-device calls says while the call goes on (§2.7). Lines only: none has a control.
+  # "Waiting to be let into the call…" is why nothing is connected yet, so it is said in place of `connecting`.
+  - {id: waiting, primitive: FieldRow, of: call, present: "in_call and call.line = waiting"}
+  - {id: new_call_wanted, primitive: FieldRow, of: call, present: "in_call and call.line = new_call_wanted"}
+  - {id: own_withheld, primitive: FieldRow, of: call, present: "in_call and call.line = own_withheld"}
+  - {id: must_update, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = must_update", was: txt_call_must_update.$m}
+  - {id: in_other_call, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = in_other_call", was: txt_call_in_other_call.$m}
+  - {id: member_waits, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = member_waits", was: txt_call_member_waits.$m}
+  - {id: members_wait, primitive: FieldRow, of: call, present: "in_call and call.line = members_wait"}
   - {id: stranded, primitive: FieldRow, of: call, present: "in_call and call.line = stranded"}
   - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited"}
   - {id: h264_needed, primitive: FieldRow, of: call, present: "in_call and call.line = h264_needed"}
@@ -1088,7 +1116,7 @@ a person in the call from two devices has two.
 | `leg_path_changed {node}` for the same node | The line goes: a link whose path changed is up. The node queues one node's leg events under one key and a later unread event replaces an earlier one (v0.7.1 `EventBox`, key `leg:<node>`), so this can be all that arrives of an up |
 | `attendee_left {left: lost}` for that person | **They stay.** The tile stays and reads "Reconnecting…", whether or not a `leg_down` came first. `lost` is the node saying it stopped hearing from them, not that they are off the call: it keeps them on its attendee list until they leave themselves or the call ends, with no time limit, and `in_call` goes on listing them (CIRISServer's statement from its code, 2026-12-18; v0.7.1 `src/call_routes.rs:1222-1228` puts the event and removes nobody). Nobody is said to have left, the call's count does not change, and nothing of theirs is marked ended: the stream they had may be the one that carries on |
 | after that, `leg_up` (or `leg_path_changed`) for one of their nodes | The line goes. This is all a 0.7.1 node says when the link returns |
-| after that, `attendee_joined {member, node, back: true}`, or `attendee_device_joined {back: true}` | The line goes. **0.7.1: not sent; pending (CIRISServer 0.7.2)**, the Server team's statement of what 0.7.2 will send; read when a frame carries it, and no version is asked. `attendee_device_joined` without `back: true` is still skipped as unknown |
+| after that, `attendee_joined {member, node, back: true}`, or `attendee_device_joined {back: true}` | The line goes. 0.7.1: not sent. A node that lists `chat:call:devices` sends it on the `leg_up` of a node it had called lost (`next/0.7.2` at ee4717bd, `src/call_routes.rs` `on_call_event`; read from its code, not seen on a node: no leg came up there, §2.7). Read when a frame carries it, and no version is asked. `attendee_device_joined` without `back: true` is a second device joining: it adds no tile and ends no "Reconnecting…" (§2.7) |
 | `attendee_left` with any other word (`left`, `backgrounded`, `removed`, or one this client does not know) | The line goes with the tile; the departed line says why they left |
 | `leg_down` with `cause: replaced` | Nothing: another link took this one's place |
 | `leg_down` with `cause: roster_dropped` or `call_ended` | Nothing new: `attendee_left` or `call_ended` follows and says it |
@@ -1150,11 +1178,10 @@ left}` and no `leg_down` within 4 s. `replaced`, `roster_dropped` and `call_ende
 leg's cause were not produced by either node in these runs: the app's handling of them is
 held by the unit test and by frames a tap adds to the app's socket (§5).
 
-A node that lists `chat:call:devices` also sends events this client has no screen for:
-`attendee_device_joined`, `attendee_device_left`, `member_waits`, `member_must_update`,
-`member_in_other_call` and `start_a_new_call` (the Server team's list, 2026-12-17). Each is
-skipped as unknown and the call goes on (`CallReconnectingTest`). What they should show and
-say is not designed: the owner decides, and nothing here guesses it.
+A node that lists `chat:call:devices` says more on the call's socket: who is waiting to be
+let in, who must update, who is in another call, and a person's second device joining or
+leaving. What each shows and says is §2.7 (the owner's wording, 2026-12-17). A frame this
+client has no word for is still skipped and the call goes on (`CallReconnectingTest`).
 
 ### 2.5 A call that gives way to another: the person stays in the call
 
@@ -1168,7 +1195,7 @@ call that is connecting (the existing `txt_call_connecting`), and then as the ca
 | The node says, on the call's socket | What this device does |
 |---|---|
 | `call_replaced {call_id, why}` | Nothing the person sees. `call_id` is the call that STAYS; `why` is `both_called`, `rung` or `live_call`, and a word this client does not know changes nothing. The call is marked as moving |
-| then `call_ended {ended: hung_up}` (0.7.1) or `{ended: replaced, reason_id: call.end.replaced}` (**0.7.1: not sent; pending (CIRISServer 0.7.2)**), and the socket closes | **Not the end of the call.** The old socket is closed and nothing is sent. The node is asked which call it is in (`GET …/call`, `joined.call_id`) every 300 ms until it names another call than the one that gave way; then the join is asked again (`POST …/call`, answered `already_joined: true` with that call, a new stream id and a new ticket) and the frames socket is opened again at the same address (`/v1/chat/{room}/call/frames`). The call on screen is then that call: its id, its people, its `ready` |
+| then `call_ended {ended: hung_up}` (0.7.1) or `{ended: replaced, reason_id: call.end.replaced}` (0.7.1: not sent; a 0.7.2 node said it, §2.7), and the socket closes | **Not the end of the call.** The old socket is closed and nothing is sent. The node is asked which call it is in (`GET …/call`, `joined.call_id`) every 300 ms until it names another call than the one that gave way; then the join is asked again (`POST …/call`, answered `already_joined: true` with that call, a new stream id and a new ticket) and the frames socket is opened again at the same address (`/v1/chat/{room}/call/frames`). The call on screen is then that call: its id, its people, its `ready` |
 | `call_ended {ended: replaced}` with no `call_replaced` before it | The same move |
 | the socket closes after `call_replaced` with no `call_ended` | The same move |
 | after `call_replaced`, `call_ended` with any other word (`revoked`, `expired`, …) | The call ends as that word says: the move is dropped |
@@ -1213,8 +1240,19 @@ later node closes the share's socket before it says anything on the call's socke
 share waits 1.5 s to learn whether the call is moving; a node slower than that to say so
 would stop the share, and the person would start it again by hand.
 
-`start_a_new_call` is another event and is not this: it has no wording and is skipped as
-unknown (§2.4).
+`start_a_new_call` is another event and is not this: the call goes on and a line says so
+(§2.7).
+
+**Open (CIRISServer): the same press again in the same room, 0.7.1.** The order above is
+what the FIRST pair of presses in a room got, in each of four runs. Pressed again at once
+in the same room minutes later, on three pairs of nodes (2026-12-18): three times the node
+that gave way joined the other call and its socket opened again said `in_call` and no
+`leg_up` or `ready` in 20 s, so that person reads "Connecting…" and then that the call has
+not reached anyone; and three times BOTH calls were told to give way (`call_replaced
+{why: live_call}` on each socket), and 12 s later each node was in the call the other had
+opened and left: two people each alone in a call of their own. The app follows each move
+as above and ends where its node is; nothing in it can bring the two together, and Leave
+and Call again is what a person has. `both_press_call` fails on either and says which.
 
 ### 2.6 A keyframe when a link comes up
 
@@ -1231,7 +1269,7 @@ share, when the node says a link came up:
 | `leg_up {node}` | The next frame of the camera, and of a share, is a keyframe |
 | `leg_path_changed {node}` for a node this device did not count as linked | The same: it can be all that arrives of an up (§2.4) |
 | `leg_path_changed` for a node that was linked all along, `leg_down`, any other leg frame | Nothing |
-| `keyframe_wanted {stream_id}` (edge 45.3; **with `why: leg_up`: 0.7.1 does not send it, pending (CIRISServer 0.7.2)**) | As before: the next frame of that stream is a keyframe. A node that says both gets one keyframe, since one asked for twice before the next frame is one |
+| `keyframe_wanted {stream_id}` (edge 45.3; with `why: leg_up` from a node that lists `chat:call:devices`, for each of this device's streams on every `leg_up`; 0.7.1 does not send that one) | As before: the next frame of that stream is a keyframe. A node that says both gets one keyframe, since one asked for twice before the next frame is one |
 | the call moved to another call of the room (§2.5) | The same as a link coming up: the people there have no picture yet |
 
 **At most one a second, per stream.** A keyframe is many times the size of an ordinary
@@ -1248,14 +1286,139 @@ Held by `KeyframeAsksTest` (the limit, and which leg frames count) and `CallView
 node**: the scenarios send no media, so that the picture returns sooner was not measured.
 The sender's own keyframe entry (`CallVideo.requestKeyframe`) is used as it is.
 
+### 2.7 What a node with per-device calls says (CIRISServer 0.7.2)
+
+A node that lists `chat:call:devices` in `features` on `GET /v1/federation/conformance`
+runs each call in a group of its own that every DEVICE joins by itself, and says on the
+call's socket what a 0.7.1 node could not: that this device is waiting to be let in, who
+else is waiting, who must update, who is in another call, and why the call ended. The app
+reads each of these whenever it arrives and asks no version. A 0.7.1 node sends none of
+them, and nothing here changes what the app does on one. The wording below is the owner's
+(2026-12-17), used as written.
+
+**How the call ended.** `call_ended {ended, reason_id}`: where the call's end is said today
+(`state_call_left`), the sentence is the one for the node's `reason_id`.
+
+| `reason_id` | `ended` | The screen says | Rejoin |
+|---|---|---|---|
+| `call.end.not_let_in` | `not_let_in` | "This device couldn't be let into the call. Try calling again." | yes |
+| `call.end.removed` | `removed` | "This device is no longer in this room, so the call ended." | no: it is not in the room |
+| `call.end.start_a_new_call` | `lost` | "This device lost the call. Start a new call to talk again." | yes |
+| `call.end.not_started` | `not_started` | "The call couldn't start. Try again." | yes |
+| `call.end.backgrounded` | `backgrounded` | "The call ended because CIRIS was in the background." | yes |
+| `call.end.replaced` | `replaced` | Nothing: it is no end but the switch of §2.5 | |
+| any other id, or none | | The end as `ended` words it today (§2.1). An id is never shown | as today |
+
+The button is the one that was there, "Rejoin": it presses call in the room again, with the
+same kind and alert, and a node whose call is over opens a new call for it. No button or
+label is added. The tag's value is the id's last word (`not_let_in`, `start_a_new_call`),
+else the reason as before. `removed` is final in the model (`call.left = final`); the
+others are `rejoinable`.
+
+**While the call goes on.** Each is one line. None ends the call and none has a control, so
+`csd:acts` gains nothing.
+
+| The node says | The screen says | Until |
+|---|---|---|
+| `call_waiting {cause}` | "Waiting to be let into the call…" (`txt_call_waiting`), in place of "Connecting…": it is the reason nothing is connected | `call_started` |
+| `own_media_withheld {stream}` | "Your connection is slow, so some of what you send is paused." (`txt_call_own_withheld`) | `own_media_resumed` |
+| `start_a_new_call {why: group_went_on}` | "This device can't hear everyone in this call. Start a new call to fix it." (`txt_call_new_call_wanted`). The call goes on: the tiles, the sound that does arrive and Leave are as they were | the call ends |
+| `member_must_update {member, node}` | "{name} needs to update CIRIS to join this call." (`txt_call_must_update.<member>`) | that person is in this call |
+| `member_in_other_call {member, node}` | "{name} is in another call." (`txt_call_in_other_call.<member>`): the sentence the ring's own line has for someone it found busy (`mobile.call_rung_busy`), so it is said once when the ring already says it of that person | that person is in this call |
+| `member_waits {member, cause}` | "{name} is waiting to be let into this call." (`txt_call_member_waits.<member>`) | that person is in this call |
+| `member_waits {member: null, cause}` | "Some people are waiting to be let into this call." (`txt_call_members_wait`) | anyone joins: it is then no longer known to be true |
+| `first_sound {asked_ms, let_in_ms, heard_ms}` | Nothing. One log line, `[call] first_sound asked_ms=… let_in_ms=… heard_ms=…`: three numbers, no id and no name; a step the node did not time is a dash | |
+| `target_bitrate {bps}`, `not_alerted {why}`, `call_started` (apart from ending the wait) | Nothing | |
+| `attendee_device_joined {member, node}` | No new tile: a person is one tile however many of their devices are in the call. It ends whatever was said of that person above; with `back: true` it also ends "Reconnecting…" (§2.4) | |
+| `attendee_device_left {member, node, left}` | Nothing changes for the person: their tile, their name and the call's count stay, and the tile carries on with a device of theirs that is still in the call. Nobody is said to have left, and nothing reads "Reconnecting…": the node says another device of theirs is there | |
+| `attendee_joined {back: true}`, `leg_down {member_linked}` | §2.4 | |
+| `keyframe_wanted {why: leg_up}` | §2.6 | |
+
+**"In this call"** is the node's own word, any of: `attendee_joined` or
+`attendee_device_joined` for them, `leg_up` for a device of theirs, or `in_call` listing
+them `connected`. A link that is up is in the list because a node says "in another call"
+of someone it could make no link to, and was seen to say it of the very person whose call
+this device then joined (below): a line that stayed until an `attendee_joined` would then
+stay for the whole call.
+
+**Who `{name}` is.** The name this device knows for that person: a contact's, found by the
+fed-ID the node sent for their key or by the key itself, else a name learned from the
+room. When it knows none, and when the node names only a device (`member: null`), the
+sentence says "Someone in this room" (`mobile.call_someone`). Never a key, and never the
+head of one, which a tile's label may fall back to.
+
+**A `cause` is not drawn.** `call_waiting` and `member_waits` carry edge's token for why
+(`call_waiting_to_be_let_in`, `call_group_unavailable` and others). The line is the same
+for each, and for a token this client has never seen.
+
+**In the model** (§2.2): the seven lines are seven values of `call.line`, each a
+`FieldRow`; `connecting` is not drawn while `waiting` is. The ends are values `call.left`
+already had. The seven are walked with no ring's states beside them, which is the model's
+bound and is said where it is set.
+
+Held by `CallPerDeviceTest`, one test per row: with none of these frames read and no
+`reason_id` kept, 16 of its 22 fail.
+
+**On real nodes** (2026-12-17; a build of CIRISServer `next/0.7.2` at ee4717bd, edge
+47.4.4, for this Mac; two nodes on one machine, each claimed from its console, one keyed
+room between their owners; `call_scenarios.py`, no media). What was said, and what a
+person would have read:
+
+* **A join was never let in.** In every call of two, on three pairs of nodes, the one who
+  joined said `call_waiting {cause: call_waiting_to_be_let_in}`, `stranded` about 5 s in,
+  and `call_ended {ended: not_let_in, reason_id: call.end.not_let_in}` 20 s after its join
+  (edge's `LET_IN_WITHIN`), twice within a quarter of a second. No `leg_up` came on either
+  socket, so no `ready` either. That person reads "Waiting to be let into the call…", from
+  5 s also the line about the room's keys with Rejoin (`stranded`), and at 20 s "This device
+  couldn't be let into the call. Try calling again." with Rejoin. Pressing it opened a call
+  of their own, which gave way to the first (`call_replaced {why: live_call}`, then
+  `call_ended {ended: replaced, reason_id: call.end.replaced}`): §2.5's switch, as a 0.7.2
+  node words it, and then the same wait again. Waiting 60 s after the room was made before
+  the first call changed nothing, and nor did which of the two opened. Both nodes logged
+  `catch-up: an owed duty this node does not know duty="EpochGrant"` and `rooms: an
+  envelope did not open … to_person=false`, and counted `mesh_device_list_unavailable` and
+  `call_leg_other_call`. Whether this is the build or these nodes (each claimed from a
+  console, with no device list of its owner's) was not found from outside: **open
+  (CIRISServer)**. The same scenarios connect on 0.7.1.
+* **The one who opens waits too, for about a second.** The opener's socket said
+  `call_waiting {cause: call_group_unavailable}` and `call_started` 0.4 to 2.0 s later in
+  most calls, so the person who started the call reads "Waiting to be let into the call…"
+  for that long.
+* **`stranded` came about 5 s into every call of two**, on both sockets, with nothing lost
+  and nobody gone. The line it draws says sound may have stopped and offers Rejoin; nothing
+  takes it back. It is the open question of §2.4, now in every call: **open (CIRISServer)**.
+* **`member_in_other_call`** came when both pressed call at once: the socket of the call
+  that stayed said it of the other person 0.3 s after its join, with their room key as
+  `member`, and their `attendee_joined` followed when their call gave way. It also came,
+  in later calls of a room, on the socket of a join into that very person's call, with no
+  `attendee_joined` after it; "in this call" above is written for that.
+* **A 0.7.1 node in a 0.7.2 node's call** got `leg_up` and `ready`, then `leg_down
+  {link_closed}` and `leg_up` again about every 14 s; the 0.7.2 node said no
+  `member_must_update` in 32 s, no `leg_up`, and its `call_waiting` ended in `call_started`.
+  So the older side reads a call that connects and then "Reconnecting…" on and off, and the
+  newer side reads nothing about the older one. Edge says `member_must_update` of an
+  attendee who left no KeyPackage for the call's group, which a 0.7.1 node is evidently not
+  counted as: **open (CIRISServer)**.
+
+**Not produced on a node**, each held by the unit test only: `member_must_update` (above);
+`member_waits` (two changes of the room's roster made at once); `start_a_new_call` (the
+call's group going on without this device); `own_media_withheld` and `own_media_resumed`
+(a slow uplink with media on it); `first_sound`, `target_bitrate` and `keyframe_wanted
+{why: leg_up}` (a leg, or sound, which no call here got); `not_alerted`;
+`attendee_device_joined` and `attendee_device_left` (a second node of one person: the
+fixture claims each node for an owner of its own and has no step that adds a node to a
+person, which is CSD-147's ceremony); and the ends `removed`, `start_a_new_call`,
+`not_started` and `backgrounded`.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
 | join, publish, frames, layer policy, leave | `Edge::join_call` and its PyO3 twins | CIRISEdge | **live** at the v44 candidate; live and unkept only. 2-person calls verified (300/300 frames each way, p50 8–13 ms, direct legs) |
 | is a call live, before joining | `GET /v1/chat/{room}/call` → `{live, attendees[], my_state, frame_budget_bytes, service_tier, save_state, room_may_keep: {allowed, says}, visible_to_watcher: {visible, says}}` | CIRISServer | **agreed for 0.5.246** (CIRISServer#859). `live` = a `chat:call:v1` row seen within 60 s, re-issued while attending. Both facts are present before join; each `says` is a `call.*` id with English, localized like the refusals. 0.6.0 carries no stream list here (CIRISServer): streams come from `stream_added` |
-| which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1; `replaced` (`call.end.replaced`) is **pending (CIRISServer 0.7.2)**. Read by §2.5 |
+| which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1 and `replaced` (`call.end.replaced`) on a 0.7.2 node (seen 2026-12-17, §2.7). Read by §2.5 |
 | join | `POST /v1/chat/{room}/call {video, relay?, default_layer?}` → `{call_id, stream_id, epoch, frame_budget_bytes, service_tier, attendees[], legs[]}`; refusals `call.not_a_member`, `call.anonymous_mode`, `call.privacy_rung`, `call.room_locked`, `call.keep_refused` (the call goes on unkept), `call.plumbing` | CIRISServer | **agreed for 0.5.246**; the person's signer goes to `join_call_as` |
+| what a node with per-device calls says | on the call's socket: `call_waiting {cause}`, `call_started`, `first_sound {asked_ms, let_in_ms, heard_ms}`, `start_a_new_call {why}`, `member_waits {member \| null, cause}`, `member_must_update {member, node}`, `member_in_other_call {member, node}`, `own_media_withheld {stream}`, `own_media_resumed {withheld_ms}`, `target_bitrate {bps}`, `not_alerted {why}`, `attendee_device_joined \| attendee_device_left {member, node}`, and `call_ended {ended, reason_id}` with `call.end.not_let_in \| removed \| start_a_new_call \| not_started \| backgrounded \| replaced` | CIRISServer · CIRISEdge 47.4.4 | **0.7.1: not sent. 0.7.2** (`next/0.7.2` at ee4717bd, `src/call_routes.rs`), promised by `chat:call:devices` in `features`; untagged when this was written. Read by §2.7. On two real nodes a join was not let in (§2.7): **open (CIRISServer)** |
 | leave | `DELETE /v1/chat/{room}/call` | CIRISServer | **agreed for 0.5.246** |
 | an encoded frame in and out | `WS /v1/chat/{room}/call/frames` v1. One binary message is one frame, integers big-endian. Out: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| payload`. In: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| pub_len u16 \| publisher (UTF-8 key_id) \| stream_id [32] \| epoch u64 \| chunk_seq u64 \| payload`. A payload over `frame_budget_bytes` is refused by event, never cut. Text events, one JSON object each, members as key ids only (never display names): `attendee_joined {member, stream_id}`, `attendee_left {member, stream_id}`, `epoch_rolled {epoch}`, `tier_changed {tier}`, `video_paused {member, reason}`, `keep_refused {reason_id}`, `publish_refused {reason, budget?}` | CIRISServer | **agreed for 0.5.246**. Golden vectors at CIRISServer `tests/vectors/call_frames_v1.json`, pinned on both sides; a `ver` other than 1 is refused by name |
 | what this device receives from one member | `POST /v1/chat/{room}/call/layers {member: key_id, policy: {max_spatial, max_temporal, max_quality} \| "audio_only"}` → Edge's `ReceiverLayerPolicy` | CIRISServer | **agreed for 0.5.246**. Applied on this node's leg only; nothing goes to the member or anyone else |
@@ -1398,8 +1561,11 @@ keyboard (`python3 -m testing.gate.call_scenarios --node-binary <ciris-server> -
 | `join_in_progress` | a call opened with `alert: open`: the other node's `GET /v1/communities` lists `call.live`, its stream says `call_live`, pressing call joins the SAME call id, `joined_here` turns true, and `call_over` follows both leaving (§2.3) |
 | `live_only_a_minute` | **0.7.1's limit, held so it is noticed when it goes**: 70 s into a call, the other node's list says `call: null` while the call goes on, and pressing call still joins the same call id. Not run on a node that lists `chat:call:devices` |
 | `link_drops` | the second node's process is stopped and continued: `leg_down {cause: link_closed}` then `leg_up` for the same node (§2.4). Whether `attendee_left {left: lost}` came in between is printed, not required, with which node was stopped, when, for how long and in which call of the room |
-| `both_press_call` | both press call at once: two call ids; ONE socket says `call_replaced {call_id: the other's}`, then `call_ended {ended: hung_up or replaced}`, then closes; that node's `GET …/call` names the other call within the client's 10 s; the join again answers `already_joined` with it and a ticket; the socket opened again says `ready`; the side that stayed gets `leg_up` and no end; a share started again is heard there (§2.5). Not run when both presses land in one call |
-| `link_replaced`, `second_call`, `second_device` | **not run**, each with its reason printed: nothing makes a real node replace a link on demand; the fixture seeds one room; a second device of one person needs a node that lists `chat:call:devices` (CIRISServer#1019) |
+| `both_press_call` | both press call at once: two call ids; ONE socket says `call_replaced {call_id: the other's}`, then `call_ended {ended: hung_up or replaced}`, then closes; that node's `GET …/call` names the other call within the client's 10 s; the join again answers `already_joined` with it and a ticket; the socket opened again says `ready`; the side that stayed gets `leg_up` and no end; a share started again is heard there (§2.5). Not run when both presses land in one call. FAILED, saying where the two nodes are 12 s later, when BOTH calls are told to give way (§2.5, open) |
+| `let_in` | on a node that lists `chat:call:devices`: the opener's socket says `call_waiting` then `call_started`; the one who joins says `call_waiting {cause: call_waiting_to_be_let_in}`, then `call_started` and a `leg_up` follows. FAILED, with what both sockets said, when it ends `call_ended {ended: not_let_in}` instead (§2.7). Not run on 0.7.1 |
+| `person_in_other_call` | both press call at once on such a node: a socket says `member_in_other_call` naming the other person's node (§2.7). Not run on 0.7.1, nor when both presses land in one call |
+| `stale_build` | with `--peer-binary <an older ciris-server>`: the older node joins the newer node's call, and the newer node's socket says `member_must_update` for it (§2.7). Not run when both nodes are one build |
+| `link_replaced`, `second_call`, `second_device` | **not run**, each with its reason printed: nothing makes a real node replace a link on demand; the fixture seeds one room; the fixture has no step that gives one person a second node (CSD-147's ceremony) |
 
 `FrameTap` (`call_wire.py`) is for the frames a real node will not send on demand: it sits
 between an app and its node, passes everything, and writes a frame a scenario arms onto
