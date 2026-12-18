@@ -145,7 +145,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub.
 |---------|------|-----------------|-------|
 | Cohort scope | کوہورٹ اسکوپ (شراکت کا دائرہ) | Cohort scope (sharakat ka daira) | Technical CIRIS term; keep "cohort scope" recognizable |
 | Layer | پرت | Parat | UX surface for one cohort scope |
-| Self | خود | Khud | Reflexive identity; "agent itself" |
+| Self | خود | Khud | Reflexive identity; "the AI assistant itself" |
 | Family | خاندان | Khaandaan | Sibling occurrences (not nuclear family) |
 | Local Community | مقامی برادری | Maqaami Biraadari | Locally-trusted peers |
 | Global Communities | عالمی برادریاں | Aalmi Biraadariyaan | Cross-community affinity groups (plural) |

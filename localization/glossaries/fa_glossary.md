@@ -171,7 +171,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub.
 |---------|---------|-----------------|-------|
 | Cohort scope | محدوده کوهورت (دامنه مشارکت) | Mahdude Cohort (Daamane Mosharekat) | Technical CIRIS term; keep "cohort scope" recognizable |
 | Layer | لایه | Laaye | UX surface for one cohort scope |
-| Self | خود | Khod | Reflexive identity; "agent itself" |
+| Self | خود | Khod | Reflexive identity; "the AI assistant itself" |
 | Family | خانواده | Khaanevaade | Sibling occurrences (not nuclear family) |
 | Local Community | اجتماع محلی | Ejtemaa-e Mahalli | Locally-trusted peers |
 | Global Communities | اجتماعات جهانی | Ejtemaa'aat-e Jahaani | Cross-community affinity groups (plural) |
