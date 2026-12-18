@@ -50,6 +50,12 @@ class CallReplacedTest {
             joins += call
             return answer(call, stream = "s-${joins.size}", who = if (call == "c1") "rk-ada" else "rk-sam")
         }
+        /** What each join said of relaying, in order: null leaves it to the node. */
+        val relays = mutableListOf<Boolean?>()
+        override suspend fun join(room: String, video: Boolean, relay: Boolean?): CallJoinAnswer {
+            relays += relay
+            return join(room, video)
+        }
         override suspend fun joinedCall(room: String): String? { reads++; return nowIn }
         override suspend fun leave(room: String) { leaves++ }
         override suspend fun openFrames(room: String): CallSocket {
@@ -88,6 +94,47 @@ class CallReplacedTest {
     }
 
     private fun CallSession.call() = assertIs<CallState.InCall>(state.value)
+
+    private fun TestScope.moved(s: CallSession, n: FakeNode) {
+        say(n, REPLACED)
+        say(n, HUNG_UP)
+        n.sockets[0].inbox.trySend(CallSocketMessage.Closed("hung_up")); runCurrent()
+        n.nowIn = "c2"
+        advanceTimeBy(400); runCurrent()
+        assertEquals("c2", s.call().callId)
+    }
+
+    @Test fun theJoinOfTheOtherCallSaysThePersonsRelayChoiceLikeTheFirstJoin() = runTest {
+        // A phone whose owner chose to carry others' media, or chose not to: a join that says
+        // nothing takes the node's default, which is neither person's choice.
+        for (choice in listOf(true, false)) {
+            val n = FakeNode()
+            val s = CallSession("r", n, backgroundScope)
+            s.join(video = true, relay = suspend { choice }); runCurrent()
+            say(n, READY)
+            moved(s, n)
+            assertEquals(listOf<Boolean?>(choice, choice), n.relays, "the move's join says what the first join said")
+        }
+    }
+
+    @Test fun theJoinOfTheOtherCallReadsTheChoiceAgainSoAChoiceMadeDuringTheCallIsTheOneSaid() = runTest {
+        val n = FakeNode()
+        val s = CallSession("r", n, backgroundScope)
+        var choice: Boolean? = false
+        var asked = 0
+        s.join(video = true, relay = suspend { asked++; choice }); runCurrent()
+        say(n, READY)
+        choice = true
+        moved(s, n)
+        assertEquals(listOf<Boolean?>(false, true), n.relays)
+        assertEquals(2, asked, "asked once per join, so what was last said belongs to the call it was said to")
+    }
+
+    @Test fun aJoinThatLeftRelayingToTheNodeLeavesItToTheNodeInTheOtherCallToo() = runTest {
+        val (s, n) = joined()
+        moved(s, n)
+        assertEquals(listOf<Boolean?>(null, null), n.relays)
+    }
 
     @Test fun aCallThatGivesWayIsNotOverTheSessionFollowsTheNodeToTheOtherCall() = runTest {
         val (s, n) = joined()

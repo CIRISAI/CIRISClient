@@ -1217,7 +1217,10 @@ started again in the other call as a new stream (`POST …/call/share`, then its
 from the same screen or window, with no picker and no question. If that start is refused
 the share ends as a refused share does. The relay choice goes with the node, which joins
 the other call on the terms of its first join (v0.7.1 `call_ring.rs` `give_way`,
-`rejoin_terms`).
+`rejoin_terms`), and the app's own join of the other call says it too: the choice is read
+again as the first join read it (§2.1, the relay switch) and sent as `relay`, so a join
+that says nothing never hands the choice back to the node, and a choice made during the
+call is the one said. A node nobody chose for is still sent nothing.
 
 **Observed on two 0.7.1 nodes, 2026-12-18** (`call_scenarios.py`, `both_press_call`; each
 owner pressed call from its own thread in the same instant): two call ids; about 2.5 s

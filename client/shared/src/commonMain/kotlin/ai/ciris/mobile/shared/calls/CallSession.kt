@@ -57,6 +57,12 @@ class CallSession(
     private var myNode: String? = null
     /** What the join asked for, so a move to another call of the room asks the same ([startMove]). */
     private var joinedVideo = false
+    /**
+     * How the join read the person's relay choice, kept so the join of the call this one gives
+     * way to says it too: a join that says nothing takes the node's default, and nothing else
+     * tells the node again while the person stays in a call.
+     */
+    private var joinedRelay: suspend () -> Boolean? = { null }
 
     /**
      * The move to the call this one gave way to, while it is under way (CSD-134 §2.5). Not null
@@ -91,6 +97,7 @@ class CallSession(
         _leaveUnconfirmed.value = false
         _state.value = CallState.Joining
         joinedVideo = video
+        joinedRelay = relay
         scope.launch {
             val say = relay()
             // Left while it was read: nothing was asked of the node, and nothing is.
@@ -595,8 +602,10 @@ class CallSession(
                 kotlinx.coroutines.delay(MOVE_READ_EVERY_MS)
             }
             if (now == null) return@launch moveFailed("the node is in no other call of the room after ${MOVE_READS * MOVE_READ_EVERY_MS}ms")
+            // The choice is read again, as the first join read it: it is the person's choice now,
+            // and whoever keeps what the node was last told hears of this join too.
             val answer = try {
-                transport.join(room, joinedVideo, null, null)
+                transport.join(room, joinedVideo, joinedRelay(), null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
