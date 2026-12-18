@@ -66,11 +66,36 @@ internal object SystemFileDialog {
     /** Whether this system's folder dialog can be asked for through the JDK. macOS only. */
     fun folderDialogIsSystem(os: Os = os()): Boolean = os == Os.MAC
 
+    /** Whether a file named [fileName] is one the caller asked for. */
+    fun accepts(fileName: String, extensions: List<String>, acceptAll: Boolean): Boolean =
+        acceptAll || extensions.isEmpty() || nameMatches(fileName, extensions)
+
     /**
-     * Ask for one file. [extensions] narrows what is offered unless [acceptAll].
-     * Null when the person cancelled.
+     * The first answer of [ask] that is a file the caller asked for, or null when
+     * the person cancelled. No system dialog can be trusted to hold the filter: on
+     * Windows the pattern only fills the name field and the dialog's own filter
+     * stays "All Files", and everywhere a name can be typed past the filter. So a
+     * file of another type is not handed back; the dialog is shown again, at most
+     * [MAX_ASKS] times, and then the pick counts as cancelled.
      */
-    fun chooseFile(title: String, extensions: List<String>, acceptAll: Boolean, os: Os = os()): File? {
+    fun firstAccepted(extensions: List<String>, acceptAll: Boolean, ask: () -> File?): File? {
+        repeat(MAX_ASKS) {
+            val chosen = ask() ?: return null
+            if (accepts(chosen.name, extensions, acceptAll)) return chosen
+        }
+        return null
+    }
+
+    const val MAX_ASKS = 3
+
+    /**
+     * Ask for one file. [extensions] narrows what is offered unless [acceptAll], and a
+     * file of another type is never returned ([firstAccepted]). Null when the person cancelled.
+     */
+    fun chooseFile(title: String, extensions: List<String>, acceptAll: Boolean, os: Os = os()): File? =
+        firstAccepted(extensions, acceptAll) { showOnce(title, extensions, acceptAll, os) }
+
+    private fun showOnce(title: String, extensions: List<String>, acceptAll: Boolean, os: Os): File? {
         val dialog = FileDialog(owner(), title, FileDialog.LOAD)
         try {
             dialog.isMultipleMode = false

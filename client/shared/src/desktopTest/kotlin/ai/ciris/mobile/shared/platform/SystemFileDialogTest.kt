@@ -47,4 +47,22 @@ class SystemFileDialogTest {
         assertFalse(SystemFileDialog.folderDialogIsSystem(SystemFileDialog.Os.WINDOWS))
         assertFalse(SystemFileDialog.folderDialogIsSystem(SystemFileDialog.Os.OTHER))
     }
+
+    /**
+     * Windows shows "All Files" whatever pattern is in the name field, so the dialog
+     * is not the filter: a file of another type is never handed back (PR #514 review).
+     */
+    @Test fun aFileOfAnotherTypeIsNeverHandedBack() {
+        val json = listOf("json")
+        val answers = ArrayDeque(listOf(java.io.File("notes.txt"), java.io.File("seed.JSON")))
+        assertEquals("seed.JSON", SystemFileDialog.firstAccepted(json, acceptAll = false) { answers.removeFirst() }?.name)
+
+        var asks = 0
+        assertNull(SystemFileDialog.firstAccepted(json, acceptAll = false) { asks += 1; java.io.File("still.txt") })
+        assertEquals(SystemFileDialog.MAX_ASKS, asks, "it stops asking and counts as cancelled")
+
+        assertNull(SystemFileDialog.firstAccepted(json, acceptAll = false) { null }, "a cancel is a cancel")
+        assertEquals("any.bin", SystemFileDialog.firstAccepted(json, acceptAll = true) { java.io.File("any.bin") }?.name)
+        assertEquals("any.bin", SystemFileDialog.firstAccepted(emptyList(), acceptAll = false) { java.io.File("any.bin") }?.name)
+    }
 }
