@@ -15,7 +15,7 @@ frozen BEFORE translation so ACCORD, the guide, the UI strings and the DMA
 prompts cannot disagree about what "Wise Authority" is. Injecting the glossary
 into every request is how a pipeline keeps that promise without a human in the
 loop, and injecting only the RELEVANT terms is how it keeps doing so without
-spending the context window on 3,045 pairs.
+spending the context window on 3,689 pairs.
 """
 
 from __future__ import annotations
@@ -146,7 +146,7 @@ def relevant(code: str, texts: List[str], *, limit: int = 60) -> Dict[str, str]:
     """The glossary terms that actually occur in `texts`.
 
     Whole-word, case-insensitive, longest-first so "Wise Authority" is matched
-    before "Authority". A request carrying 3,045 pairs is a request that has
+    before "Authority". A request carrying 3,689 pairs is a request that has
     spent its attention budget before it reads the strings; a request carrying
     the eleven that appear is one the model can actually obey.
     """

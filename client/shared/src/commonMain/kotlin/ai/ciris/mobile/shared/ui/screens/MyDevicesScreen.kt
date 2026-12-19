@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.first
 
 /** A part of the devices page, in the order it is drawn ([devicesPageParts]). */
 internal enum class DevicesPagePart {
+    /** The page's own title: today's grid. Under the destinations shell the top bar names the page, once. */
+    TITLE,
     /** "Add a device" as a link that leaves for My keys: today's grid. */
     ADD_LINK,
     /** CSD-094's card, drawn here: the window, its code, and each request with its Approve. */
@@ -60,16 +62,16 @@ internal enum class DevicesPagePart {
 }
 
 /**
- * What the devices page draws, top to bottom (CSD-133 §2). [addingHere] is the destinations shell, where Your devices
+ * What the devices page draws, top to bottom (CSD-133 §2). [addingHere] is the destinations shell, where My devices
  * opens on this page (CSD-149 §2.11): CSD-094's card is drawn above the list with CSD-095's held changes under it, and
- * its "Add a device" is the only one, so the link to My keys is not drawn. On today's grid the page is the link, Claim
- * and the list, as it was.
+ * its "Add a device" is the only one, so the link to My keys is not drawn; the page draws no title of its own, because
+ * the shell's top bar names it. On today's grid the page is its title, the link, Claim and the list, as it was.
  */
 internal fun devicesPageParts(addingHere: Boolean): List<DevicesPagePart> =
     if (addingHere) {
         listOf(DevicesPagePart.APPROVE_CARD, DevicesPagePart.ROSTER_CHANGES, DevicesPagePart.CLAIM, DevicesPagePart.LIST)
     } else {
-        listOf(DevicesPagePart.ADD_LINK, DevicesPagePart.CLAIM, DevicesPagePart.LIST)
+        listOf(DevicesPagePart.TITLE, DevicesPagePart.ADD_LINK, DevicesPagePart.CLAIM, DevicesPagePart.LIST)
     }
 
 /**
@@ -115,7 +117,7 @@ private suspend fun readUntilListed(viewModel: IdentityManagementViewModel, afte
 }
 
 /**
- * **My devices** (CSD-133) — My things › Devices & keys; under the destinations shell, the page Your devices opens on.
+ * **My devices** (CSD-133) — My things › Devices & keys; under the destinations shell, the page My devices opens on.
  *
  * The owned nodes that run no agent, each with its release (held for the
  * roster's quorum, after which the device erases itself — CSD-037). Your keys
@@ -165,17 +167,20 @@ fun MyDevicesScreen(
                 .testable("screen_my_devices"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Spacer(Modifier.height(36.dp))
-            Text(
-                localizedString("nav.surface.my_devices"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (DevicesPagePart.TITLE in parts) {
+                Spacer(Modifier.height(36.dp))
+                Text(
+                    localizedString("nav.surface.my_devices"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             Text(localizedString("mobile.identity_nodes_desc"), fontSize = 13.sp)
             if (DevicesPagePart.APPROVE_CARD in parts && approveDevice != null) {
                 ApproveDeviceCard(
                     viewModel = approveDevice,
                     openLabelKey = "mobile.identity_add_title",
+                    requestsFirst = true,
                 )
             }
             if (DevicesPagePart.ROSTER_CHANGES in parts && selfRoster != null) {

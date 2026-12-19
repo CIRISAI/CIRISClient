@@ -108,7 +108,7 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 | **Chats** | every conversation the person is in: people, groups, the household, community rooms, the agent, notes to self | one list, newest first, with what waits for the person above it (§2.5) |
 | **People** | contacts; and groups (household, community, affiliation), each with **one** page that owns its members and its invitations | contacts and groups |
 | **Files** | files across every circle | one list |
-| **Me** | what is about the person: their ID, Your devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
+| **Me** | what is about the person: their ID, My devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
 | **More** | what is about this device and the system: this device, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
 
 Each of the five is a `destination` of the registry's `shell_prefixes`, "a
@@ -143,7 +143,7 @@ machine that is not the person's own device (a server someone runs). Today
 count and the check).
 
 **This device is one page with two doors.** The row for this device under
-Me, Your devices, and More's "This device" row open the same page: whether
+Me, My devices, and More's "This device" row open the same page: whether
 it is working, what it stores, its logs, and the technical detail closed
 below them. Logs is one press from that page, and Help carries "Send logs",
 which goes straight to Download and Share (CSD-029; CIRISClient#477: one
@@ -289,7 +289,7 @@ either place is the same act on the same card.
 |---|---|---|
 | an invitation to a household or a community | CSD-106 | People, on that group's page |
 | a contact request | CSD-109 | People, with contacts |
-| a device asking to join; a held change to your devices | CSD-094, CSD-095 | Me, under Your devices |
+| a device asking to join; a held change to your devices | CSD-094, CSD-095 | Me, under My devices |
 | a ballot | CSD-070 | More, under decisions |
 | a request from one of your devices | CSD-131 | More, under this device |
 | a deferral sent to a person seated to answer it | CSD-041 | More, under decisions |
@@ -311,7 +311,7 @@ every read it sums was answered (L4).
    never removed.** The row says the plain thing; the receipt (CSD-006) and
    the closed technical section (#381) hold the rest, one pick away.
 3. **An AI is marked as an AI in any list it appears in:** in Chats, in
-   People, under Your devices, in a group's members. A row is never left to
+   People, under My devices, in a group's members. A row is never left to
    read as a person because its owner is one (CSD-091 §1, CIRISClient#37).
 4. **No list is ordered by a rule the screen cannot state.** Chats is newest
    first and each row shows its time. A list in another order names the rule
@@ -367,9 +367,9 @@ lists them.
 
 | Surface | Card | Today (group) | Moves to | Why, where it is not obvious |
 |---|---|---|---|---|
-| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page Your devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under Your devices (§2.5; §6.3, 12) |
-| MyDevices | CSD-133 | Devices & keys | **Me**, Your devices | Your devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
-| OwnedAgents | CSD-132 | Devices & keys | **Me**, Your devices | an agent you own runs on a node you own; each row is marked as an AI |
+| IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page My devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under My devices (§2.5; §6.3, 12) |
+| MyDevices | CSD-133 | Devices & keys | **Me**, My devices | My devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
+| OwnedAgents | CSD-132 | Devices & keys | **Me**, My devices | an agent you own runs on a node you own; each row is marked as an AI |
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
 | ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
 | Data | CSD-039 | Everything I shared | **Me**, your data | |
@@ -460,7 +460,7 @@ fields:
     use: display-only
     type: string
     example: "devices"
-    renders: "Me's entries (§2.11): ID, Your devices, sign-in and lock, age and safety, privacy and consent, your data, who may act for you, Billing, preferences"
+    renders: "Me's entries (§2.11): ID, My devices, sign-in and lock, age and safety, privacy and consent, your data, who may act for you, Billing, preferences"
     tag: "proposed:nav_me_*"
 ```
 
@@ -631,7 +631,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | More: the record | `nav_more_record` | the record | drawn |
 | More: help | `nav_more_help` | help | drawn |
 | Me: ID | `nav_me_id` | ID | drawn |
-| Me: Your devices | `nav_me_devices` | Your devices | drawn |
+| Me: My devices | `nav_me_devices` | My devices | drawn |
 | Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock | proposed |
 | Me: age and safety | `nav_me_safety` | age and safety | drawn |
 | Me: privacy and consent | `nav_me_privacy` | privacy and consent | drawn |
@@ -653,15 +653,16 @@ which takes the group as its input; §6.3, 11, decided). Today one page lists
 every group the person is in, each in its own section (CSD-103 gap
 `one-group-per-page`).
 
-**Your devices opens on the device list** (the client lead, 2026-12-18, §6.3,
-12). Your devices is the one entry that holds several cards and does not list
+**My devices opens on the device list** (the client lead, 2026-12-18, §6.3,
+12). My devices is the one entry that holds several cards and does not list
 them: it opens on CSD-133's page, the person's devices. "Add a device" is on
 that page and is CSD-094's act, so it opens the window there and then, and the
 requests a new device makes, with their Approve, are drawn on the same page,
 above the list; CSD-095's held changes to your devices are drawn under them
-(§2.5's "Me, under Your devices"). The AI assistants you own (CSD-132) are a
-row on that page. The key roster (CSD-037) is the ID entry's. Approving a new
-device is then Me, Your devices, Add a device, the request's Approve, and
+(§2.5's "Me, under My devices"). The AI assistants you own (CSD-132) are a
+row on that page; this card does not say where on it, and the frame draws the
+row above the page's own content (`PageRows`), which is open (§6.3, 12). The key roster (CSD-037) is the ID entry's. Approving a new
+device is then Me, My devices, Add a device, the request's Approve, and
 Approve on the sheet: five steps, two of them navigation, one press fewer than
 a list of three cards. Built behind the variant (CIRISClient#544): the page
 draws both cards there, and the grid keeps its link to My keys (CSD-133).
@@ -686,7 +687,7 @@ a tag, so the table of tags above reads neither row.
 
 | Entry | Opens on | The other cards it holds |
 |---|---|---|
-| Me: Your devices | MyDevices | a row each on that page (OwnedAgents) |
+| Me: My devices | MyDevices | a row each on that page (OwnedAgents) |
 
 ## 3. Contracts (who)
 
@@ -764,6 +765,11 @@ each list reads (the cards in §2.7).
   threshold goes with the tabs.
 * **What already matches.** The stop is in the top bar of every circle and tab
   (CSD-145). The bar becomes a rail on a wide window.
+* **The top bar names the opened thing** (§2.1, 1; CIRISClient#544). On a
+  destination's first page it names the destination; on an entry's list or a
+  card it names that entry or card, and the header under it keeps the back
+  arrow and no second title. A screen that publishes its own title (a chat's
+  name) still draws it in the header.
 * **The destinations shell, behind a variant** (CIRISClient#543). Under
   `CIRIS_VARIANT_SHELL=destinations`, in test mode only, `DestinationsShell.kt`
   draws this card's frame around today's screens, placed by `destinationOf`
@@ -937,12 +943,18 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     group's row on People and from a chat's details, which is how a group of
     two reaches it (CIRISClient#523). Today's screen still lists every group in
     sections (CSD-103 gap `one-group-per-page`).
-12. **Your devices as one page: decided** (the client lead, 2026-12-18, as
-    recommended). Your devices opens on CSD-133's list with "Add a device" on
+12. **My devices as one page: decided** (the client lead, 2026-12-18, as
+    recommended). My devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new
-    device (§2.11, "Your devices opens on the device list"; planned at five
+    device (§2.11, "My devices opens on the device list"; planned at five
     steps, two of them navigation). Built behind the variant
-    (CIRISClient#544, CSD-133).
+    (CIRISClient#544, CSD-133). The entry is called "My devices", the words
+    the app ships (`nav.surface.my_devices`, in 29 locales; the client lead,
+    2026-12-19); this card said "Your devices" before. **Open: where the AI
+    assistants row sits on that page.** The frame draws it above the page's
+    content, so it is above a request that waits. Proposed: under the list of
+    devices, as the page's last row, since it leads to another list and
+    nothing on it waits for an answer. **Decides: the client lead.**
 
 13. **What the ruling on the notice leaves open** (CIRISConstitution#251,
     2026-12-19: "not stated in draft 7"). Each stays open here and in

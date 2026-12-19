@@ -5,6 +5,12 @@
 # only say where the cuts fall.
 #
 #   python3 -m ciris_harness scene plan ux_before_add_device      # the beats and their steps, from the cards
+#   python3 -m ciris_harness scene run ux_before_add_device --run <unique> --devices devices.json   # on one machine
+#
+# `--run <unique>` on a machine that is not a runner: each device's name and owner label are
+# `qa-<run>-<platform>-<device>`, set by the engine after `content` (so `content` cannot change them), and `--run`
+# defaults to the word `scene`. Two local scenes with the default share one name and, on macOS, one keychain item
+# (CIRISHarness#85). A leg's run id is its Actions run, so legs never share.
 #   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device \
 #       -f platforms="linux android" -f capture=marketing -f duration_minutes=30
 #

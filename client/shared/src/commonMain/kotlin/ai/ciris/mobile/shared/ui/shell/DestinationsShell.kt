@@ -85,11 +85,14 @@ internal fun DestinationsShell(
     val open = destinationOf(screen)
     val publishedTitle = rememberShellCardTitleSlot()
     val body: @Composable ColumnScope.() -> Unit = {
-        TopBar(open, onStop, compact = !band.rail)
+        // ONE TITLE (CSD-149 §2.1, 1): the top bar names the opened thing, and the header under it keeps the back
+        // arrow. A screen that publishes its own title (a chat's name) keeps it in the header, under the destination.
+        val opened = cardTitle(screen, open).takeIf { publishedTitle.value == null }
+        TopBar(open, opened, onStop, compact = !band.rail)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), which another change draws; here the place is empty.
-        CardHeader(cardTitle(screen, open), onBack, publishedTitle.value)
+        CardHeader(null, onBack, publishedTitle.value)
         PageRows(screen, hasAgent, onOpen)
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             CompositionLocalProvider(LocalShellCardTitle provides publishedTitle) { content() }
@@ -127,8 +130,8 @@ private fun destinationGlyph(d: ShellDestination): GlyphName = when (d) {
 }
 
 /**
- * The open thing's name under the top bar: an entry's name on its list, the card's name on a card, and nothing on a
- * destination's first page, which the top bar already names.
+ * The opened thing's name, which the top bar says: an entry's name on its list, the card's name on a card, and
+ * nothing on a destination's first page, where the top bar names the destination.
  */
 @Composable
 private fun cardTitle(screen: Screen, open: ShellDestination?): String? {
@@ -143,7 +146,7 @@ private fun cardTitle(screen: Screen, open: ShellDestination?): String? {
 }
 
 @Composable
-private fun TopBar(open: ShellDestination?, onStop: () -> Unit, compact: Boolean) {
+private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit, compact: Boolean) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Row(
@@ -155,12 +158,17 @@ private fun TopBar(open: ShellDestination?, onStop: () -> Unit, compact: Boolean
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            open?.let { localizedString(destinationLabelKey(it)) } ?: "CIRIS",
-            style = type.title, color = t.ink,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        if (opened != null) {
+            // The opened thing's name keeps the tag it had in the header: it is drawn once, here.
+            ShellCardTitle(opened, Modifier.weight(1f))
+        } else {
+            Text(
+                open?.let { localizedString(destinationLabelKey(it)) } ?: "CIRIS",
+                style = type.title, color = t.ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
         Row(
             modifier = Modifier
