@@ -249,10 +249,9 @@ code: People → Share my code." (`mobile.contacts_add_device_code`,
 `txt_contacts_add_device_code`), in the plain tone, with Close and with no "Open chat":
 there is no person to open one with. It is an answer and never a refusal: the node did
 record the device, and the list is read again. The write declares both kinds
-(`answers: [user, node]`), so the model reaches `add_result = device_code` by the `node`
-answer and draws that line as its own instance. A refused add and an add with no answer are two lines with
-two tags, each with its Close; editing the code, Close and leaving the screen all let
-go of the line. A held code (CIRISClient#188) is a code the view model
+(`answers: [user, node]`), so the model reaches `result = device_code` by the `node`
+answer and draws that line as its own instance. A refused add and an add with no answer are two
+values with two tags. A held code (CIRISClient#188) is a code the view model
 holds, not a row the node sent: the model draws it from the `held` member of the
 contacts answer, as the code does (a list of only held codes is not empty), and
 leaves out its timing, the bounded backoff (2 s doubling to 60 s, 20 asks;
@@ -265,9 +264,52 @@ person: it stays in the list, because the node holds it, says so under its name 
 device, not a person. There is no one to chat with here.", `mobile.contacts_row_device`),
 draws no Open chat on the row, and is removed from its receipt like any other row
 (`DELETE /v1/contacts/{key_id}` removes the record whose node is that key, §3.1). Removal is one
-answered write drawn as one of four lines. A person whose code named several nodes is one row on 0.6, its second line saying how many nodes (`contacts_nodes`, no tag of its own). Picker mode (Delegations choosing a peer,
+answered write drawn as one of four wordings of the outcome line. A person whose code named several nodes is one row on 0.6, its second line saying how many nodes (`contacts_nodes`, no tag of its own). Picker mode (Delegations choosing a peer,
 `GET /v1/federation/peers`) is another screen, now in `PeerPicker.kt`, modelled in CSD-055;
-this file no longer draws it (§6, open question 3). The
+this file no longer draws it (§6, open question 3).
+
+**The camera is context, not a read (CIRISConstitution#282, ruling 1; registry draft 7).**
+Whether this device can scan a code is the context key `camera`, `ready` or `none`: a
+fact of the device that the shell knows without asking a node, settled before the screen
+opens. The card had it as a local read, `scanner`, with a read's four outcomes, of which
+a person never saw the loading or the error. As context it has none of them: where
+`camera = ready` the add card draws the scan control, and where `camera = none` it draws
+the sentence that says to paste. A permission granted or refused while the screen is open
+is a change of a context value, which ends the run: the screen opens again under the new
+value and its locals start over (the add card as it opens, the field empty, no outcome
+line). Context never carries a node's answer. The code still asks the platform when the
+control is composed and on each tap (§6: `camera-asked-inside-the-card`).
+
+**One outcome line for the three writes that report on this screen (CIRISConstitution#282,
+ruling 2).** The add, the remove and the decline each used to keep a line of their own,
+each staying until closed, so a person could have three showing. The card now keeps one
+local, `result`, and one line in one place, under the header and above the Groups section:
+it says what the last of those writes left, and the next one's result replaces it. On the
+ruling's conditions:
+
+* **Every result is drawn when its write ends**, a refusal by its reason id. The add's
+  answer, its device-code answer, its refusal and its no-answer; the removal's answer, its
+  refusal and its no-answer; the decline's refusal and its no-answer. A decline that was
+  answered clears the line and is shown by the invitation leaving the row (`observed_by:
+  invites.waiting`).
+* **No answer is never drawn as a refusal.** Each write's `on_fail` sets another value
+  than its `on_refused`, and the add's two are two instances with two tags.
+* **The line is attributable to one write: it names the act it answers.** Each value of
+  `result` is one act's outcome (`add_refused`, `remove_failed`, `decline_refused`), and
+  the words of each say which act it was.
+* **A refusal can be replaced by a later result before the person has read it** (the
+  ruling says so plainly). Nothing false stays on screen: who is a contact is what the
+  list read says, and whether an invitation waits is what the inbox read says.
+
+The line has one Close, which puts it away and changes nothing else; leaving the screen
+lets go of it. It is not part of the add card and does not hold the card open. An answered
+add empties the field, because the code was taken; a refused or unanswered one keeps the
+code so it can be corrected, and the line stays until the next result or Close. "Open
+chat" is offered on the line while it says a person was added. The retry of a held code
+and the accept do not write to the line: the first is shown on the held row, the second
+leaves the screen. The code still draws three lines (§6: `one-outcome-line`).
+
+The
 screen asks the contacts, the invitations, the peers and the groups when it opens, so `idle`
 lasts only until then. Nothing is asked before that except when the owner's session arrives, which
 is the earliest the owner-gated list can be answered: the app builds the list's model at startup,
@@ -334,18 +376,22 @@ contact is removed from this node's list and that nothing was signed or sent; on
   front of it (§6: `decline-confirmed`).
 
 ```yaml csd:inputs
-context: [window]
+# `camera`: whether this device can scan a code, `ready` or `none`. A fact of the device that the shell knows
+# without asking a node, settled before the screen opens (registry draft 7; CIRISConstitution#282, ruling 1). It
+# is never a read: there is no loading and no error of it. A permission granted or refused while the screen is
+# open ends the run, and the screen opens again under the new value with its locals at their start.
+context: [window, camera]
 local:
   add_open:       {type: bool}
   add_key:        {type: text}
-  # What the last add left on the card. `refused` is the node's answer with its id
-  # (`reason_id`); `failed` is no answer, and is never drawn as a refusal.
-  # `answered` is the node's `kind: user` answer, `device_code` its `kind: node` answer.
-  add_result:     {type: enum, values: [none, answered, device_code, refused, failed], keyed_on: reason_id}
+  # THE ONE OUTCOME LINE (CIRISConstitution#282, ruling 2): what the last add, remove or decline left on the
+  # screen, replaced by the next one's result. Each value names the act it answers, so the line is attributable
+  # to one write. `*_refused` is the node's answer with its id (`reason_id`); `*_failed` is no answer, and is
+  # never drawn as a refusal. `added` is the add's `kind: user` answer, `device_code` its `kind: node` answer.
+  # A decline that was answered leaves no line of its own: the invitation is gone from the inbox read again.
+  result:         {type: enum, values: [none, added, device_code, add_refused, add_failed, removed, remove_refused, remove_failed, decline_refused, decline_failed], keyed_on: reason_id}
   receipt_open:   {type: bool, lives_while: has_rows}
   forgot:         {type: bool, lives_while: "contacts = ok"}
-  remove_result:  {type: enum, values: [none, answered, refused, failed], keyed_on: reason_id}
-  decline_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id}
 reads:
   # GET /v1/contacts at the node URL, served by every node. The read is `failed` when
   # nothing readable arrived: no answer, a 5xx, or a status with no reason id. A 404 with
@@ -387,14 +433,6 @@ reads:
     of: []
     carries:
       waiting: {type: bool, facet: data}
-  # Whether this device can scan a code: a fact of the device, read from the platform and
-  # from no route (QrScanPlatform.access; desktop has no camera). CSD/5 has no context key
-  # for it (open question 7), so it is a local read, as CSD-134 reads its devices.
-  scanner:
-    via: local
-    of: []
-    carries:
-      camera: {type: bool, facet: data}
   # GET /v1/communities at the node URL, the read CSD-103 makes: the Groups section above the contacts (§2; the client
   # lead, 2026-12-18). `listed` is a 2xx, `refused` a non-2xx with a reason id. Every node this card meets serves the
   # route, so an answer with no reason id (a bare 404, a 5xx) is `failed`, never a fact about the node. `any`: at least
@@ -445,11 +483,11 @@ defs:
   has_rows: "listed and contacts.rows"
   has_held: "listed and contacts.held and not forgot"
   shown:    "has_rows or has_held"
-  # Opened by the person, or by itself over a list the node ANSWERED empty, or kept up by
-  # the last add's line. A failed, refused or unfinished read opens nothing.
-  add_card: "add_open or (listed and not shown) or add_result != none"
-  can_scan: "scanner = ok and scanner.camera"
-  cannot_scan: "scanner = ok and not scanner.camera"
+  # Opened by the person, or by itself over a list the node ANSWERED empty. A failed, refused
+  # or unfinished read opens nothing. The outcome line is not part of the card and does not hold it open.
+  add_card: "add_open or (listed and not shown)"
+  can_scan: "camera = ready"
+  cannot_scan: "camera = none"
   invited:  "has_rows and invites = ok and invites.waiting"
   has_groups: "groups = ok and groups.kind = listed and groups.any"
   # A group drawn as a group: not the notes room once the notes answer has named it (CSD-110's rule).
@@ -500,8 +538,7 @@ instances:
     was: {loading: contacts_loading, error: contacts_error, refused: contacts_error, empty: contacts_empty, populated: contacts_list}
   - {id: search, primitive: Field, untracked: true}
   - {id: add, primitive: CardShell, present: add_card}
-  # The card's line is about the code that was sent: a changed code lets go of it.
-  - {id: add_key, primitive: Field, var: add_key, present: add_card, on_change: [{set: {add_result: none}}]}
+  - {id: add_key, primitive: Field, var: add_key, present: add_card}
   - {id: add_submit_reason, primitive: FieldRow, present: "add_card and add_key = blank"}
   # The scan control, only on a device that can scan. A device with no camera draws the
   # sentence that says to paste instead, and no button.
@@ -509,16 +546,24 @@ instances:
   # The Kotlin tag is `btn_scan_contact_code_status`, built as `${tag}_status` inside QrScanAction, which
   # the gate's scan cannot read, so no `was:` claims it ("Old tags" below).
   - {id: code_paste, primitive: QrCode, prefix: scan, slots: [paste], present: "add_card and cannot_scan"}
-  # Three outcomes, three lines, three tags. No answer is never drawn under the refusal's tag.
+  # ── The one outcome line (CIRISConstitution#282, ruling 2). One place on the screen, under the header and above
+  # the Groups section; each instance below is what that line says for one value of `result`, under its own tag,
+  # and at most one is present. No answer is never drawn under a refusal's tag. ──
   - id: add_answered
     primitive: FieldRow
-    present: "add_card and add_result = answered"
+    present: "result = added"
     was: [contacts_add_pending, contacts_add_already]
     was_why: "one `kind: user` answer is drawn as one of three lines on the card ('added', 'waiting for their key', 'already in your contacts'); the model keeps one answer, §6 item 2"
   # The `kind: node` answer: a device's code, not a person's. Close, and no Open chat.
-  - {id: add_device_code, primitive: FieldRow, present: "add_card and add_result = device_code"}
-  - {id: add_refusal, primitive: FieldRow, present: "add_card and add_result = refused", was: contacts_add_refusal}
-  - {id: add_not_known, primitive: FieldRow, present: "add_card and add_result = failed"}
+  - {id: add_device_code, primitive: FieldRow, present: "result = device_code"}
+  - {id: add_refusal, primitive: FieldRow, present: "result = add_refused", was: contacts_add_refusal}
+  - {id: add_not_known, primitive: FieldRow, present: "result = add_failed"}
+  - id: remove_result
+    primitive: FieldRow
+    present: "result = removed or result = remove_refused or result = remove_failed"
+    was: [contacts_remove_done, contacts_remove_remaining, contacts_remove_refusal]
+    was_why: "one removal is drawn as one of three lines (removed from this node's list, with nothing signed or withdrawn; some grants still active; refused by its id or not known); the model keeps one answer"
+  - {id: chat_decline_refusal, primitive: FieldRow, present: "result = decline_refused or result = decline_failed", was: contacts_chat_decline_refusal}
   - {id: pending, primitive: ItemRow, per: pending, present: has_held, was: "contacts_pending_$id"}
   - {id: pending_status, primitive: FieldRow, of: contacts, per: pending, present: has_held, was: "contacts_pending_status_$id"}
   # Pressing the row does what its chip does: Open chat, or the accept sheet while an
@@ -534,12 +579,6 @@ instances:
   - {id: projection_missing, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.keys_missing"}
   - {id: chat_invite, primitive: FieldRow, of: invites, per: contact, present: invited, was: "contacts_chat_invite_$keyId"}
   - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
-  - id: remove_result
-    primitive: FieldRow
-    present: "remove_result != none"
-    was: [contacts_remove_done, contacts_remove_remaining, contacts_remove_refusal]
-    was_why: "one removal is drawn as one of three lines (removed from this node's list, with nothing signed or withdrawn; some grants still active; refused by its id or not known); the model keeps one answer"
-  - {id: chat_decline_refusal, primitive: FieldRow, present: "decline_result != none", was: contacts_chat_decline_refusal}
 
   - id: accept
     primitive: ConfirmSheet
@@ -560,8 +599,8 @@ acts:
   # The screen asks by itself when it opens (`LaunchedEffect(Unit) { viewModel.load() }`). It is not a control and no
   # tag is drawn for it; the model writes it as a press, offered once, while nothing has been asked (as CSD-093's
   # `probe`). A run does not press it: the journeys' overlays list it under `auto:`.
-  - {id: load, present: "contacts = idle", effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}, {drop: [notes]}]}
-  - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: scanner}, {ask: groups}, {drop: [notes]}]}
+  - {id: load, present: "contacts = idle", effect: [{ask: contacts}, {ask: invites}, {ask: groups}, {drop: [notes]}]}
+  - {id: refresh, enabled: "contacts != pending", reason: mobile.state_loading, effect: [{ask: contacts}, {ask: invites}, {ask: groups}, {drop: [notes]}]}
   # The notes read, asked on its own once the groups answered with any group: only then can one of them be the notes
   # room. Not a control. A re-read of the groups lets the notes answer go, and it is asked again after.
   - {id: load_notes, present: "has_groups and notes = idle", effect: [{ask: notes}]}
@@ -585,12 +624,18 @@ acts:
     effect:
       - issue: add
         on_ok:
-          user: [{set: {add_result: answered}}, {ask: contacts}]
-          node: [{set: {add_result: device_code}}, {ask: contacts}]
-        on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: contacts}]
-  - {id: add_open_chat, present: "add_card and add_result = answered", effect: [{leave: true}]}
-  - {id: add_dismiss, present: "add_card and add_result != none", effect: [{set: {add_result: none, add_key: blank}}]}
+          # An answered add took the code: the field empties. A refused or unanswered one keeps it, to be corrected.
+          user: [{set: {result: added, add_key: blank}}, {ask: contacts}]
+          node: [{set: {result: device_code, add_key: blank}}, {ask: contacts}]
+        on_refused: [{set: {result: add_refused}}]
+        on_fail: [{set: {result: add_failed}}, {ask: contacts}]
+  - {id: add_open_chat, present: "result = added", effect: [{leave: true}]}
+  # The line's one Close, whatever it says. It puts the line away and changes nothing else.
+  - id: result_dismiss
+    present: "result != none"
+    effect: [{set: {result: none}}]
+    was: [btn_contacts_add_dismiss, btn_contacts_remove_dismiss, btn_contacts_chat_decline_refusal_dismiss]
+    was_why: "the code draws three lines, one per write, each with its own Close; the card draws one line with one Close (CIRISConstitution#282, ruling 2; §6 `one-outcome-line`)"
   - id: pending_retry
     per: pending
     present: has_held
@@ -608,11 +653,10 @@ acts:
     present: invited
     effect:
       - issue: decline
-        on_ok: [{set: {decline_result: none}}, {ask: invites}]
-        on_refused: [{set: {decline_result: refused}}]
-        on_fail: [{set: {decline_result: failed}}, {ask: invites}]
+        on_ok: [{set: {result: none}}, {ask: invites}]
+        on_refused: [{set: {result: decline_refused}}]
+        on_fail: [{set: {result: decline_failed}}, {ask: invites}]
     was: "btn_contacts_chat_decline_$keyId"
-  - {id: chat_decline_refusal_dismiss, present: "decline_result != none", effect: [{set: {decline_result: none}}]}
   - {id: receipt, per: contact, present: has_rows, effect: [{set: {receipt_open: true}}]}
   - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
   - id: remove
@@ -621,10 +665,9 @@ acts:
     effect:
       - set: {receipt_open: false}
       - issue: remove
-        on_ok: [{set: {remove_result: answered}}, {ask: contacts}]
-        on_refused: [{set: {remove_result: refused}}]
-        on_fail: [{set: {remove_result: failed}}, {ask: contacts}]
-  - {id: remove_dismiss, present: "remove_result != none", effect: [{set: {remove_result: none}}]}
+        on_ok: [{set: {result: removed}}, {ask: contacts}]
+        on_refused: [{set: {result: remove_refused}}]
+        on_fail: [{set: {result: remove_failed}}, {ask: contacts}]
 ```
 
 **The Groups section in the model.** The groups read is asked with the contacts when
@@ -634,14 +677,16 @@ notes read (`notes`, carrying `names`: the answer names this group's room in `se
 is asked by `load_notes` once the groups answered with any group, and every ask of the
 groups drops it; `group_row` leaves out a group the answer names, and `notes_unread` is the
 line under a notes read that failed. Its cost is states: the card walked 385,356 before
-the section, 1,601,868 with the section alone, and walks **2,818,380** with the notes rule,
-under the 3,000,000 a card explored whole may have (181,620 to spare). Asking the notes only
-after the groups answered is what keeps it under: asked with the groups, the card is over
-the ceiling. The section shares no value with the contacts, and `csd:parts` would walk it
-apart (192,698 in all, the contacts part 192,678, once the groups are asked by their own act
-rather than by Refresh), but the card runner cannot plan a journey through a card explored
-in parts (`ciris_harness.card_plan`: "a trace needs the whole card"), and `chat_with_person`
-walks this card, so the card is explored whole (open question 12).
+the section, 1,601,868 with the section alone, and 2,818,380 with the notes rule, 181,620
+under the 3,000,000 a card explored whole may have. With the camera as context and one
+outcome line (CIRISConstitution#282, 2026-12-19) it walks **429,344** (79,328 stored, from
+389,964), a seventh of the ceiling: the `scanner` read multiplied the card by 3.68 and the
+three result locals by about 36 together, where `camera` multiplies it by 2 and `result` by
+9.96 (`check_csd5.py --where CSD-005`). The notes are still asked only after the groups
+answered. The section shares no value with the contacts and `csd:parts` could walk it
+apart, and the card runner plans a journey through a card explored in parts since
+ciris-harness 0.13.0 (CIRISHarness#73). At this size the card has no need of the split
+and is explored whole (open question 12).
 
 The two sheets the code puts in front of one-step writes (§6: `remove-confirmed`,
 `decline-confirmed`) are held in a draft fence, not gated: the gate refuses a sheet
@@ -687,9 +732,12 @@ and CIRISAgent's five-platform gate drive the old names.
 `python3 packaging/check_csd5.py --tags CSD-005` prints old to derived. A refusal on
 the list and a read that failed are both drawn under `contacts_error`: the refusal
 with the node's reason, the failed read with its retry (`btn_contacts_list_retry`).
-`btn_contacts_chat_decline_refusal_dismiss`, `btn_contacts_add_*`,
+`btn_contacts_add_submit`, `btn_contacts_add_open`, `btn_contacts_add_open_chat`,
 `btn_contacts_refresh`, `btn_contacts_back`, `btn_contacts_list_retry` and
-`txt_contacts_add_not_known` are already the derived names. One tag no `was:` can
+`txt_contacts_add_not_known` are already the derived names. The three Close buttons the
+code draws (`btn_contacts_add_dismiss`, `btn_contacts_remove_dismiss`,
+`btn_contacts_chat_decline_refusal_dismiss`) are the one Close of the outcome line,
+`btn_contacts_result_dismiss`. One tag no `was:` can
 claim: on a device with no camera `QrScanAction` draws its sentence as
 `btn_scan_contact_code_status`, a name it builds from its `tag` argument, which the
 gate's scan does not read. The model's name for it is `scan_contacts_code_paste__paste`.
@@ -898,11 +946,11 @@ clauses on `contacts` and `invites` are read from the 0.5 server source §3 cite
 `groups` read is CSD-103's (its §3.2 A1), read from source and drawn by no code yet.
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
 0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every
-state of §2.1 and holds the thirteen laws in each: **2,818,380 states** (385,356 before the Groups
-section and 1,601,868 before its notes rule, 2026-12-18), over the 300,000 one part may have and under
-the 3,000,000 ceiling for a card explored whole. Explored in parts it would be 192,698; why it is not is
-§2.1, "The Groups section in the model". TLC has not run on the regenerated
-`formal/csd5/CSD005.tla` yet: that is CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
+state of §2.1 and holds the thirteen laws in each: **429,344 states** (79,328 stored), over the 300,000 one
+part may have and a seventh of the 3,000,000 ceiling for a card explored whole. It was 2,818,380 (389,964
+stored) until 2026-12-19, when the camera became context and the three result lines one
+(CIRISConstitution#282; §2.1, "The Groups section in the model"). TLC walked the regenerated
+`formal/csd5/CSD005.tla` on 2026-12-19: 429,344 distinct states, no invariant violated (run at the keyboard; CI's `csd5 (TLC)` repeats it). The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 
 **What a harness found on a 0.6 node, and what was changed for it (2026-12-05).** A proxy in
@@ -958,6 +1006,18 @@ commit that closes it.
   code: 'the contacts screen reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. This one gap covers the notes rule too: there is no Groups section for it to differ in'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_until: 'row_contacts_group'
+  blocked_on: 'CIRISClient#383'
+- id: camera-asked-inside-the-card
+  card: 'whether this device can scan is context, `camera`: ready or none, settled before People opens; a permission granted or refused while the screen is open opens the screen again with its locals at their start (CIRISConstitution#282, ruling 1; registry draft 7)'
+  code: 'QrScanAction asks the platform when the control is composed, inside the open add card, and again on each tap; nothing is settled before the screen opens, and a change of permission changes the control in place and keeps the screen''s locals'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/QrScanAction.kt
+  open_while: 'qrScanInitial\(platform\.access\(\)\)'
+  blocked_on: 'CIRISClient#383'
+- id: one-outcome-line
+  card: 'one outcome line, in one place, for the add, the remove and the decline: it says what the last of them left, names the act it answers, is replaced by the next result, and has one Close that changes nothing else; it is not part of the add card and does not hold it open; an answered add empties the field (CIRISConstitution#282, ruling 2)'
+  code: 'three lines held apart, each with its own Close: the add''s inside the add card, which it keeps open and whose Close also empties the field and which a changed code lets go of; the removal''s banner; the decline''s refusal line. A person can have all three showing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'tag = PeopleTags\.DECLINE_REFUSAL'
   blocked_on: 'CIRISClient#383'
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
@@ -1020,17 +1080,21 @@ commit that closes it.
    and `GET /v1/communities` carry neither. Does the contact row gain `last_message_at`
    (and a preview), or is the client to read each chat? Who decides: CIRISServer. Until
    then the row says only whether the conversation is open.
-7. **Whether this device can scan is a context fact with no context key.** The scan
-   control is drawn only where the device has a camera; a desktop draws one sentence
-   that says to paste instead. CSD/5's registry has three context keys (`circle`,
-   `window`, `mode`), so the model reads it as a local read, `scanner`, started from
-   Refresh, which is a stand-in: the screen knows it when it opens. Asked: a context
-   key `camera: [present, absent]` in `manifests/ui_primitives.json`. Who decides:
-   CIRISConstitution.
+7. **Whether this device can scan. Closed (CIRISConstitution#282, ruled 2026-12-19,
+   registry draft 7):** it is context, the key `camera` with the values `ready` and
+   `none`, settled before the screen opens and never a node's answer. A change of it
+   ends the run and the screen opens again. The `scanner` read is gone from this card
+   (§2.1). CSD-093 still reads its camera as a `scanner` read; moving it is that card's
+   change (owner: CIRISClient).
 8. **A write's answer has kinds. Closed (CIRISClient, 2026-12-05):** CSD/5 has
    `answers:` on a write (`FSD/CSD5.md`), and `add` declares `[user, node]`. The device
    line is its own instance and its own case (`add=done:node`,
-   `add_result=device_code`).
+   `result=device_code`).
+13. **One outcome line for several writes. Closed (CIRISConstitution#282, ruled
+   2026-12-19):** allowed, where every result is drawn when its write ends, no answer
+   is kept apart from refused, and the line is attributable to one write. This card
+   keeps one line that names the act it answers (§2.1). The code keeps three until
+   CIRISClient#383 (§6: `one-outcome-line`).
 9. **Should People's add take a device's code at all? Closed (CIRISServer, 2026-12-05):**
    no. From the next wheel `POST /v1/contacts` refuses a device's code on a person-add
    with 400 `contacts.code_names_a_device` and leaves no row. The add's refused outcome
@@ -1049,13 +1113,13 @@ commit that closes it.
    with CSD-110's line for the notes read. The code has no Groups section yet, so the gap
    is `people-group-rows`, which says so. When CIRISServer#1027 puts a member on the room
    row that says what the room is, the notes read here can go.
-12. **A card explored in parts cannot be walked by a journey.** With its Groups section
-   and its notes rule this card is 2,818,380 states explored whole and 192,698 in parts
-   that share nothing, but `ciris_harness.card_plan` refuses to plan through a split card,
-   and the `chat_with_person` journey walks this one. Asked: that the card runner plan
-   through `csd:parts`, exploring only the parts a journey's steps touch and composing
-   their crossings (CIRISHarness#73). Owner: CIRISHarness. Until then the card is explored
-   whole, 181,620 states under the ceiling.
+12. **Splitting this card into parts. Not needed (2026-12-19).** With its Groups section
+   and its notes rule the card was 2,818,380 states explored whole, 181,620 under the
+   3,000,000 ceiling, and a split into `csd:parts` (CIRISClient#545) was the way out,
+   once a journey could cross a split card (CIRISHarness#73, done in ciris-harness
+   0.13.0). After CIRISConstitution#282 the card is 429,344 states explored whole (79,328
+   stored), so it is not split. Whether CIRISClient#545 closes is the client lead's; the
+   numbers are on it.
 5. **Adding by a bare fed-ID on 0.6** lands with the edge roll and the server's
    re-pin (CC 5.4.6, CIRISServer 2026-12-02). A person with an announced node is
    reached by an addressed contact request. A person with none is refused with

@@ -71,7 +71,7 @@ class ContactDeviceCodeTest {
     )
 
     // csd-case: CSD-005 add=done:node
-    // csd-case: CSD-005 add_result=device_code
+    // csd-case: CSD-005 result=device_code
     @Test
     fun aDeviceCodeIsAnsweredAsADeviceAndPublishesNoContact() {
         val node = AnsweringNode(wire("node"))
@@ -91,7 +91,7 @@ class ContactDeviceCodeTest {
     }
 
     // csd-case: CSD-005 add=done:node
-    // csd-case: CSD-005 add_result=device_code
+    // csd-case: CSD-005 result=device_code
     @Test
     fun aDeviceCodeAlreadyRecordedIsStillADeviceCodeAndNeverAlready() {
         val vm = vm(AnsweringNode(wire("node", freshlyAdded = false)))
@@ -101,7 +101,7 @@ class ContactDeviceCodeTest {
     }
 
     // csd-case: CSD-005 add=done:user
-    // csd-case: CSD-005 add_result=answered
+    // csd-case: CSD-005 result=added
     @Test
     fun aPersonsCodeIsStillAddedWithAChatToOpen() {
         val vm = vm(AnsweringNode(wire("user").copy(keyId = PERSON)))

@@ -170,7 +170,7 @@ class WithdrawConsentTest {
 
     @Test
     // csd-case: CSD-005 remove=done
-    // csd-case: CSD-005 remove_result=answered
+    // csd-case: CSD-005 result=removed
     fun aRemovalReReadsTheList() {
         val vm = contactsVm(FakeWithdraw())
         val before = listReads
@@ -307,7 +307,7 @@ class WithdrawConsentTest {
 
     @Test
     // csd-case: CSD-005 remove=failed
-    // csd-case: CSD-005 remove_result=failed
+    // csd-case: CSD-005 result=remove_failed
     fun aBare404OnARemovalIsNotKnownNotARefusal() {
         // Every node serves the route, so a 404 with no reason id is no answer:
         // it is not known whether they were removed, and the list is read again.
@@ -318,7 +318,7 @@ class WithdrawConsentTest {
 
     @Test
     // csd-case: CSD-005 remove=refused
-    // csd-case: CSD-005 remove_result=refused
+    // csd-case: CSD-005 result=remove_refused
     fun a404WithAnIdIsARealRefusal() {
         val vm = contactsVm(FakeWithdraw(remove = { throw NodeRefusal("contacts.not_a_contact", "no grant", 404) }))
         vm.removeContact(PERSON)

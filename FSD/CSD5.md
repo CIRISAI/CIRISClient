@@ -41,9 +41,17 @@ What a screen draws is decided by exactly these (law L8):
 
 | input | what it is | values |
 |---|---|---|
-| **context** | where the screen sits; fixed for a run | `circle` (self, family, community, affiliations, federation), `window` (compact, wide), `mode` (node, agent) |
+| **context** | where the screen sits; fixed for a run | `circle` (self, family, community, affiliations, federation), `window` (compact, wide), `mode` (node, agent), `camera` (ready, none) |
 | **local** | what the person has typed, picked or opened on this screen | `bool`, `text` (the model keeps only blank or filled), `enum` (listed values) |
 | **read outcome** | what the node said | `idle` not asked · `pending` asked · `failed` no answer or unreadable · `ok` the node answered |
+
+**Context is settled before the screen opens, and is never a node's answer**
+(registry draft 7, CIRISConstitution#282, ruled 2026-12-19; CC `csd/CSD.md` §4). A
+fact of the device that the shell knows without asking, such as whether a camera
+can be used (`camera`), is context. A change of a context value ends the run, and
+the screen opens again under the new value with its locals at their start.
+Anything a node says is a read, and a capability the shell must ask a node about
+stays a read. Another capability is another key, by a registry change.
 
 A refusal is an answer. A non-2xx status with a body is an answer. `failed` means
 nothing readable arrived. This is the distinction CSD/3's `error` and `empty`
@@ -229,6 +237,21 @@ laws.
   the right scope, that nothing from off the row rides along, and whether a
   write is a share or a forward (`opened_as_entry`) stay the card's claim (CC
   `csd/CSD.md` §11, item 8).
+
+  **Draft 7 (CIRISConstitution#251 and #282, ruled 2026-12-19; rc24-pre3
+  `6fb9daef`, the pin).** One more context key, `camera` (§1 above), and one more
+  shell prefix, `notice`: `notice_<kind>` is a standing state that the shell draws
+  on every screen, outside every card, of kind `halt`, `stop` (an owner's stop),
+  `call` (a ringing call) or `update`. A notice is present only while the answer
+  it is drawn from says the state holds (L3), and its absence says nothing: a
+  failed read draws no notice and no "all clear". A control in a notice is an
+  Action, bound by L5, L6 and L12. A standing state is an answer and never
+  context, so a card whose controls depend on one declares that read itself. The
+  draft does not state the order when several notices hold, whether a person may
+  put one away, or what an operating-system notification may carry. The gate reads
+  both additions from the registry (a context key's values, a shell prefix's
+  owner) and needed no change for them; a notice is drawn outside every card, so
+  no card's walk holds the notice rule.
 
   **A cell may answer by stage.** `membership:{stage}` attest is confirmed, and
   not at stages `decline` and `resignation`. A write names its `stage:`, and the

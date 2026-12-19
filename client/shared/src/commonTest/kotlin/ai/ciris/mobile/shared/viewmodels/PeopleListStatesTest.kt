@@ -157,7 +157,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=refused
-    // csd-case: CSD-005 add_result=refused
+    // csd-case: CSD-005 result=add_refused
     fun aRefusedAddIsARefusalByItsIdAndCanBeDismissed() {
         val node = PeopleNode(add = { throw NodeRefusal("contacts.self_contact", "that is you", 400) })
         val vm = vm(node)
@@ -172,7 +172,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=failed
-    // csd-case: CSD-005 add_result=failed
+    // csd-case: CSD-005 result=add_failed
     fun anAddWithNoAnswerIsNotKnownNeverARefusalAndTheListIsReadAgain() {
         val node = PeopleNode(add = { throw IllegalStateException("connection reset") })
         val vm = vm(node)
@@ -188,7 +188,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=done:user
-    // csd-case: CSD-005 add_result=answered
+    // csd-case: CSD-005 result=added
     fun anAnsweredAddIsShownUntilItIsLetGo() {
         val vm = vm(PeopleNode())
         vm.addContact("CIRIS-V4-THEIRS")

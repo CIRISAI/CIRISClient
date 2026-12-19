@@ -16,7 +16,7 @@ class QrScanStateTest {
 
     private val everyUnavailable = QrScanUnavailable.entries.map { QrCameraAccess.Unavailable(it) }
 
-    // csd-case: CSD-005 scanner=ok
+    // csd-case: CSD-093 scanner=ok
     @Test
     fun desktop_and_web_start_unavailable_and_stay_there() {
         val s = qrScanInitial(NoCameraQrScanPlatform.access())
@@ -32,7 +32,7 @@ class QrScanStateTest {
         assertEquals("mobile.qr_scan_unavailable_platform", s.messageKey())
     }
 
-    // csd-case: CSD-005 scanner=ok
+    // csd-case: CSD-093 scanner=ok
     @Test
     fun a_device_with_a_camera_starts_on_the_button() {
         for (a in listOf(QrCameraAccess.Granted, QrCameraAccess.Askable, QrCameraAccess.Denied)) {

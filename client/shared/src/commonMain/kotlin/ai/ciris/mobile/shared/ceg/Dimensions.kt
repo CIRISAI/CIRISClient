@@ -8,9 +8,9 @@ const val REGISTRY_FAMILY_COUNT = 195
 /** `_meta.registry_sha256` — the grammar hash (CIRISConstitution#112); what every CSD `registry_sha256:` pins. */
 const val REGISTRY_SHA256 = "462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0"
 /** `_meta.source_sha256` — hash of the CC Part 3 prose; moves on a wording edit, so nothing pins it. */
-const val REGISTRY_SOURCE_SHA256 = "c77f46ce1fe18ba9c452137cec663bc81489766f900ebf0d8baea74f774623ce"
+const val REGISTRY_SOURCE_SHA256 = "edca96b6947a482705a062d9422a291ba8fbb0fa575df1acee6d6b1e298ffa97"
 /** sha256 of client/ceg/namespace_registry.json itself; the currency gate compares this. */
-const val REGISTRY_FILE_SHA256 = "5411d3fc67599240ddc3b8de4939314d8a7f47c66c169e7355b68dbd2b70cb35"
+const val REGISTRY_FILE_SHA256 = "b4056c24b4a4b8664bb3d2db76f1de6c7b93b7839a4a490ed72cdac8a0c5654b"
 
 /** Every CEG family in the pinned registry, one `val` each. A screen names these; it never builds a Dimension. */
 object Dim {

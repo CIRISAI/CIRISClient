@@ -13,7 +13,7 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 | module | card | distinct states, explorer | distinct states, TLC | invariants |
 |---|---|---|---|---|
 | `CSD070.tla` | CSD-070 Commons | 134,928 | 134,928 | 11 |
-| `CSD005.tla` | CSD-005 People | 2,818,380 | not run yet (CI's `csd5 (TLC)`) | 4 |
+| `CSD005.tla` | CSD-005 People | 429,344 | 429,344, no error | 6 |
 | `CSD007.tla` | CSD-007 Files | 19,049 | not run yet (CI's `csd5 (TLC)`) | 10 |
 | `CSD088.tla` | CSD-088 First run (the upgrade notice) | 1 | 1, no error | 0 |
 | `CSD110.tla` | CSD-110 Chats (every conversation the person is in) | 80,060 | not run yet (CI's `csd5 (TLC)`) | 14 |
