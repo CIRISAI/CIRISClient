@@ -137,7 +137,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub.
 |---------|---------|-----------------|-------|
 | Cohort scope | कोहोर्ट व्याप्ती (योगदानाची व्याप्ती) | Cohort vyaapti (yogdaanaachi vyaapti) | Technical CIRIS term; keep "cohort scope" recognizable |
 | Layer | स्तर | Star | UX surface for one cohort scope |
-| Self | स्वतः | Svatah | Reflexive identity; "agent itself" |
+| Self | स्वतः | Svatah | Reflexive identity; "the AI assistant itself" |
 | Family | कुटुंब | Kuṭumb | Sibling occurrences sharing operator identity (not nuclear family) |
 | Local Community | स्थानिक समुदाय | Sthaanik Samudaay | Locally-trusted peers |
 | Global Communities | जागतिक समुदाय | Jaagatik Samudaay | Cross-community affinity groups (plural) |

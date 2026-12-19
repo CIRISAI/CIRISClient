@@ -201,7 +201,7 @@ Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the *
 |---------|----------|--------|-------|
 | Cohort scope | コホート範囲 | Kohōto Han'i | CEG 0.6 wire-format term; keep `cohort_scope` verbatim in code |
 | Layer | レイヤー | Reiyā | UX surface representing a cohort scope |
-| Self | 自己 | Jiko | Reflexive identity; used with Agent as エージェント（自己） |
+| Self | 自己 | Jiko | Reflexive identity; the layer label "AI assistant (Self)" is AIアシスタント（自己）, never エージェント（自己） (Person-Facing Words, 2026-12-14) |
 | Family | ファミリー | Famirī | Sibling occurrences sharing operator identity (NOT 家族/nuclear family) |
 | Local Community | ローカルコミュニティ | Rōkaru Komyuniti | Locally-trusted peers — home channel, household, single guild |
 | Global Communities | グローバルコミュニティ | Gurōbaru Komyuniti | Cross-community affinity groups (CEG: affiliations); treat as plural |

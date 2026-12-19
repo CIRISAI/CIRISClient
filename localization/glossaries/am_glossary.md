@@ -221,7 +221,7 @@ Amharic plurals typically add -ዎች (-očč) or -ች (-čč):
 |---------|---------|-----------------|------------------------|
 | Cohort scope | የቡድን ሽፋን | Ye-Budin Shifan | CEG 0.6 wire-format term; "scope" as coverage/reach of a contribution |
 | Layer | ሽፋን | Shifan | UX surface for one cohort scope |
-| Self | ራስ | Ras | Reflexive — the agent itself |
+| Self | ራስ | Ras | Reflexive — the AI assistant itself |
 | Family | ቤተሰብ | Beteseb | Sibling occurrences of the same agent — kin in the agent sense, not nuclear family |
 | Local Community | የአካባቢ ማህበረሰብ | Ye-Akababi Mahibereseb | Locally-trusted peers — home channel, single guild |
 | Global Communities | ዓለም አቀፍ ማህበረሰቦች | Alem Aḳef Mahibereseboč | Cross-community affinity groups (plural — multiple) |

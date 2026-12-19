@@ -170,7 +170,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub. Gurmukhi is the def
 |---------|----------|-------|
 | Cohort scope | ਕੋਹੋਰਟ ਸਕੋਪ (ਯੋਗਦਾਨ ਦਾ ਘੇਰਾ) | Technical CIRIS term; keep "cohort scope" recognizable |
 | Layer | ਪਰਤ | UX surface for one cohort scope |
-| Self | ਆਪਾ | Reflexive identity; "agent itself" |
+| Self | ਆਪਾ | Reflexive identity; "the AI assistant itself" |
 | Family | ਪਰਿਵਾਰ | Sibling occurrences sharing operator identity |
 | Local Community | ਸਥਾਨਕ ਭਾਈਚਾਰਾ | Locally-trusted peers |
 | Global Communities | ਵਿਸ਼ਵ ਭਾਈਚਾਰੇ | Cross-community affinity groups (plural) |
