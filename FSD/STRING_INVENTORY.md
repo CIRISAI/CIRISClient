@@ -61,8 +61,8 @@ Sentences that differ, most languages first:
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
-| This device has not judged its accord holders yet. This is not a | 2 | 6 |
-| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 4 |
+| This device has not judged its accord holders yet. This is not a | 2 | 7 |
+| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 5 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
 | AI assistant network mode | 2 | 2 |
 

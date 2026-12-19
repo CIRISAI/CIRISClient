@@ -3807,7 +3807,7 @@
     "trust_root_state_entrenched": "ریشه‌دار: هر بررسی‌ای که به ریشه نیاز دارد می‌تواند قبول شود",
     "trust_root_state_pre_genesis": "هنوز ریشه‌دار نیست: بخش {leg} نصب نشده است",
     "trust_root_state_unknown": "این دستگاه وضعیتی را گزارش کرد که این برنامه نمی‌شناسد: {state}",
-    "trust_root_state_unreadable": "نامعلوم: گره نتوانست بخش {leg} خودش را بخواند",
+    "trust_root_state_unreadable": "نامعلوم: این دستگاه نتوانست بخش {leg} خودش را بخواند",
     "trust_root_title": "ریشهٔ اعتماد این دستگاه",
     "trust_root_unknown": "این دستگاه نگفت",
     "trust_root_untrust_btn": "پس‌گرفتن اعتماد",

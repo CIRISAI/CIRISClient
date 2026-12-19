@@ -796,7 +796,7 @@
     },
     "dry_run": "Hiçbir şey imzalanmadı ve hiçbir şey gönderilmedi. Bunlar, bir ortak imzacının scrub'ının gerçek gönderimde sayılması için imzalaması gereken tam kanonik baytlardır.",
     "durability": {
-      "substrate_decides": "Hangi eylemlerin kalıcı bir ayar hak ettiği alt katmanın kararıdır; her çağrıda yeniden okunur ve alt katmanın kendi ret jetonuyla bildirilir. Bu düğüm kendine ait hiçbir kalıcılık kuralı içermez."
+      "substrate_decides": "Hangi eylemlerin kalıcı bir ayar hak ettiği alt katmanın kararıdır; her çağrıda yeniden okunur ve alt katmanın kendi ret jetonuyla bildirilir. Bu cihaz kendine ait hiçbir kalıcılık kuralı içermez."
     },
     "emergency": {
       "bound": "Acil durum muafiyeti yapısı gereği sona erer. Azami pencere alt katmana aittir ve bir formun girdisini sınırlayabilmesi için buraya taşınmıştır; alt katman daha uzun olan her şeyi kendi kapısında reddeder."
@@ -842,7 +842,7 @@
     }
   },
   "mobile": {
-    "accord_actions_desc": "Bağlayıcı olmayan bir tatbikat (acil durdurma anahtarı iletim yolunun bir provası) başlatın veya tek sahipli bir duyuru yayınlayın. İkisi de asla durdurmaz. Sahip kilitlidir — anlaşma sahibi bir düğümün sahibi olarak oturum açın.",
+    "accord_actions_desc": "Bağlayıcı olmayan bir tatbikat (acil durdurma anahtarı iletim yolunun bir provası) başlatın veya tek sahipli bir duyuru yayınlayın. İkisi de asla durdurmaz. Yalnızca anlaşma sahipleri içindir — bir anlaşma sahibinin cihazının sahibi olarak oturum açın.",
     "accord_actions_title": "Sahip eylemleri",
     "accord_admit_desc": "Bir anlaşma sahibi, bir düğümün kaydını scrub imzasıyla imzalayarak genesis tohumunu üretir. Tek bir sahip (N kişiden 1'i) yeterlidir.",
     "accord_admit_submit": "Düğümü kabul et — YubiKey'inize dokunun",
@@ -4906,7 +4906,7 @@
     "signin_link_too_short": "Bu şifre çok kısa. En az 8 karakter kullanın.",
     "signin_link_username_taken": "Bu kullanıcı adı bu cihazda zaten alınmış. Başka bir tane seçin.",
     "signin_not_linked_to_owner": "Bu oturum açma bu cihazın sahibine bağlı değil, bu nedenle başka biri olarak oturum açmak yerine oturum dışı kalırsınız. Bu cihazı kurarken yaptığınız şekilde oturum açın.",
-    "signin_held_until_owner": "Oturum açmanız şimdilik saklanıyor. Bu düğümün henüz bir sahibi yok: kurulumu tamamlayın, oturum açma sahibe ait olacak.",
+    "signin_held_until_owner": "Oturum açmanız şimdilik saklanıyor. Bu cihazın henüz bir sahibi yok: kurulumu tamamlayın, oturum açma sahibe ait olacak.",
     "signin_link_owner_has_one": "CIRIS kimliğiniz zaten başka bir hesapla oturum açıyor. İkinci bir hesap eklemek daha sonraki bir güncellemede gelecek.",
     "signin_link_missing_proof": "Bağlanacak bir oturum açma yoktu: hem tutulan oturum açma hem de sağlayıcının token'ı eksikti.",
     "signin_link_bad_request": "Bu cihaz isteği okuyamadı, bu yüzden hiçbir şey bağlanmadı.",
@@ -5708,7 +5708,7 @@
         "unreadable": "Durum bilinmiyor — okunamadı",
         "unreadable_meaning": "Kayıt okunamadı; dolayısıyla bu cihaz kendi durumunu bilmiyor. Bu, 'yürürlükte bir şey yok' DEĞİLDİR."
       },
-      "subtitle": "Yalnızca bu düğüm üzerinde etkilidir, başka kimse üzerinde değil",
+      "subtitle": "Yalnızca bu cihaz üzerinde etkilidir, başka kimse üzerinde değil",
       "title": "Kendine yönelik (S kademesi)",
       "unreachable_body": "Üç durum da bilinmiyor — bu, 'yürürlükte bir şey yok' demek değildir. S kademesi edimleri bu cihaza yereldir; dolayısıyla bu cihaz yanıt verdiği anda yeniden kullanılabilir olurlar.",
       "unreachable_title": "Bu cihaza erişilemedi",
@@ -5737,7 +5737,7 @@
     },
     "consent_sla": {
       "none_overdue": "Bu cihazın yükseltmeye söz verdiği her rıza iptali, kendi SLA penceresi içindedir.",
-      "overdue": "Bu düğüm, yükseltmeye söz verdiği rıza iptallerinde GECİKMİŞ durumda. Bunun yanındaki örneklenmiş tasdik kimlikleri, bu durumu gideren tutamaklardır.",
+      "overdue": "Bu cihaz, yükseltmeye söz verdiği rıza iptallerinde GECİKMİŞ durumda. Bunun yanındaki örneklenmiş tasdik kimlikleri, bu durumu gideren tutamaklardır.",
       "unreadable": "Rıza SLA birikimi okunamadı. Bu 'gecikmiş bir şey yok' demek değildir."
     },
     "drill": {
@@ -5815,7 +5815,7 @@
     "trust_root": {
       "no_self_key": "Barındırıcı, bu cihazın kendi anahtar kimliğini hiç beyan etmedi; dolayısıyla kendi kapsamındaki hiçbir şey yürünemedi. Bu, cihaz hakkında değil, okuyucu hakkında bir beyandır: anahtarı başlangıçta beyan edin, aşağıdaki kendi kapsamlı her sinyal yanıtlanabilir hâle gelir.",
       "no_trust_edges": "Bu cihaz kendini beyan etti ve hiçbir köke canlı bir güven kenarı tutmuyor: hiçbir şeye köklenmiyor. Bu, eksik bir okuma değil, bilinen bir kötü durumdur.",
-      "no_valid_root": "Bu düğüm bir veya daha fazla köke güveniyor ve bunların hiçbiri geçerli çıkmıyor. Bunun yanındaki ayak başına verilen karar, hangi ayağın başarısız olduğunu adlandırır.",
+      "no_valid_root": "Bu cihaz bir veya daha fazla köke güveniyor ve bunların hiçbiri geçerli çıkmıyor. Bunun yanındaki ayak başına verilen karar, hangi ayağın başarısız olduğunu adlandırır.",
       "unreadable": "Güven kökü yürüyüşü okunamadı. Okunamayan bir dizin, güvenilmeyen bir dizin değildir — bunu köksüz bir düğüm olarak okumayın.",
       "valid": "Bu cihaz, tam anlamıyla geçerli çıkan bir güven köküne köklenir: canlı bir güven kenarı, kurtarma taahhüdü taşıyan kendini beyan eden bir tüzük ve mandallanmış hiçbir durdurma yok."
     },
