@@ -3338,8 +3338,9 @@ fun CIRISApp(
                 PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
                 // People as a destination (CSD-005 §2; CIRISClient#383), under the destinations shell only: whether this
                 // device can scan is settled here, before the screen opens, and a group's row opens that group's page.
-                val scanPlatform = ai.ciris.mobile.shared.platform.rememberQrScanPlatform()
                 val peopleDestination = if (shellIsDestinations() && contactsPickerSourceScreen == null) {
+                    // Asked only under that shell: today's grid composes nothing new here.
+                    val scanPlatform = ai.ciris.mobile.shared.platform.rememberQrScanPlatform()
                     remember {
                         ai.ciris.mobile.shared.ui.screens.PeopleDestination(
                             camera = ai.ciris.mobile.shared.ui.screens.settledCameraAccess(scanPlatform.access()),
