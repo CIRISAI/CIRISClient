@@ -2066,6 +2066,14 @@ def self_test() -> int:
         ("vi", "nút này chưa trả lời", "this device has not answered"),
         ("fa", "این گره پاسخ نداد", "this device did not answer"),
         ("zh", "本节点尚未提供此功能。", "This isn't available on this device yet."),
+        # CIRISClient#560: an identifier no longer takes a space-free clause with it,
+        ("zh", "委派图：此智能体委派出去的范围、授权时间戳、evidence_refs 以及撤回链。",
+         "Delegation graph: scopes delegated to and from this AI assistant, with evidence refs."),
+        # ta's loanword for node,
+        ("ta", "உங்கள் நோடு சுய-நோக்கிலேயே இருக்கும்", "This device stays self-scoped"),
+        # and "canonical" excuses one node word, not every one, where the English says device.
+        ("ja", "このノードはカノニカルノードのアドレスを持っていません",
+         "This device has no address for this canonical"),
     ]
     keep = [  # (lang, value, English): not flagged, and why
         ("ja", "ノードを再起動", "Restart the node"),                     # the English names a node
@@ -2078,6 +2086,11 @@ def self_test() -> int:
         ("fa", "کارگرهای CI و تعامل", "CI workers and interaction"),      # inside other words
         ("ar", "وكيل CIRIS", "CIRIS Proxy"),                              # proxy, not agent
         ("ja", "{node_id} を開く", "Open {node_id}"),                     # a placeholder is not a word
+        ("fa", "پیش‌فرض سیستم‌عامل را برمی‌گزیند", "picks the OS default"),  # سیستم‌عامل: operating system
+        ("zh", "运营者明确信任的对等节点。", "Peers explicitly trusted by the operator."),  # 对等节点: peer
+        ("ko", "자리 잡은 캐노니컬 노드 — 그 노드에서 릴리스를 실행한 후",
+         "a seated canonical — after it runs a release"),             # the canonical named again for "it"
+        ("ta", "நோட்டிஃபிகேஷன் அமைப்புகள்", "Notification settings"),   # நோட்ட-: not the loan for node
     ]
     checks += [(f"the old-word rule flags {l} {v!r} under {e!r}", bool(old_words.stale(l, v, e)))
                for l, v, e in flag]

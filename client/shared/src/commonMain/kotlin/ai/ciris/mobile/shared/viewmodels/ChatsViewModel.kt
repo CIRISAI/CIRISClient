@@ -1,0 +1,398 @@
+package ai.ciris.mobile.shared.viewmodels
+
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.RouteNotOnThisHost
+import ai.ciris.mobile.shared.models.drive.NoteListing
+import ai.ciris.mobile.shared.models.chat.ChatCommunity
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.ui.nav.CohortScope
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * What the Chats list asks of the node (CSD-110 section 3), behind one seam so the list is tested without a node.
+ * Each call is one route; a refusal is thrown as [NodeRefusal], as the client throws it.
+ */
+interface ChatsApi {
+    /** `GET /v1/communities`: every room the person is in, two-person chats included. */
+    suspend fun rooms(): List<CommunityRoom>
+
+    /** `GET /v1/notes`: the notes to self, and the room the node keeps them in. */
+    suspend fun notes(): NoteListing
+
+    /** `GET /v1/agent/history`: asked only where an AI assistant is attached; the answer is that it answered. */
+    suspend fun agentHistory()
+
+    /** `GET /v1/contacts`. */
+    suspend fun contacts(): List<Contact>
+
+    /** `POST /v1/chat {key_id}`: founds the two-person chat with that person and invites them. */
+    suspend fun startChat(keyId: String): ChatCommunity
+}
+
+/**
+ * One read of the list, in the states CSD-110 section 2.1 gives each (`idle`, `loading`, an answer, `error`). A
+ * refusal is an answer; [Failed] is nothing readable arriving. They never draw alike.
+ */
+sealed interface ChatsRead<out T> {
+    data object NotAsked : ChatsRead<Nothing>
+    data object Loading : ChatsRead<Nothing>
+    data class Ok<T>(val value: T) : ChatsRead<T>
+
+    /** The node answered no, with its reason id. */
+    data class Refused(val reasonId: String, val detail: String?) : ChatsRead<Nothing>
+
+    /** An id-less 404: the route is not on this node. The rooms read's `not_on_this_node`. */
+    data object NotMounted : ChatsRead<Nothing>
+
+    /** No answer, a 5xx, or a status with no reason id. */
+    data class Failed(val message: String?) : ChatsRead<Nothing>
+}
+
+/** What the last start left on the list (CSD-110 `start_result`). */
+sealed interface ChatStart {
+    data object None : ChatStart
+
+    /** The node answered no. Nothing was founded. */
+    data class Refused(val reasonId: String?, val detail: String?) : ChatStart
+
+    /** No answer: it is not known whether the chat was founded, so the rooms were read again. */
+    data object NotKnown : ChatStart
+}
+
+/** A row of the Chats list. [circle] is where the conversation is, drawn as its pill on every row. */
+sealed interface ChatsRow {
+    val circle: CohortScope
+
+    /** The AI assistant's conversation: only where one is attached, and marked as an AI. */
+    data object Agent : ChatsRow {
+        override val circle: CohortScope = CohortScope.AGENT
+    }
+
+    /** Notes to self: one row whenever the notes read answered, before the first note too. */
+    data class Notes(val room: String, val any: Boolean) : ChatsRow {
+        override val circle: CohortScope = CohortScope.AGENT
+    }
+
+    /** A room: a chat between two people, or a room of any other size. */
+    data class Room(
+        val room: CommunityRoom,
+        /** The contact a chat of two is with, where the contacts say. */
+        val contact: Contact?,
+        /** The title as drawn: a name or the stated fallback, with the key's head where two rows read alike. */
+        val title: String,
+        override val circle: CohortScope,
+    ) : ChatsRow {
+        val people: ChatPeople get() = CommunitiesViewModel.chatPeople(room)
+
+        /** A pair whose contact is gone does not open (CSD-110 `open_pair`, disabled with its sentence). */
+        val opens: Boolean get() = !room.isPair || contact != null
+    }
+}
+
+/** The list as a function of its reads: pure, so every state is a unit test (CSD-110 sections 2.0 and 2.1). */
+object ChatsList {
+
+    /**
+     * The circles the filter offers after All, in [CohortScope]'s order: those a conversation can be in today. Local
+     * community is not served by any node (CSD-102 section 1) and nothing on this list is open to everyone (rooms
+     * are private), so neither is an option until a row can be in it.
+     */
+    val FILTERS: List<CohortScope> = listOf(CohortScope.AGENT, CohortScope.FAMILY, CohortScope.GLOBAL_COMMUNITIES)
+
+    /**
+     * The room's circle, as its own row serves it (`cohort_scope`). A 0.5 row sends none: its `tier` (community or
+     * affiliations) is the Communities circle, where both tiers have always been drawn.
+     */
+    fun circleOf(room: CommunityRoom): CohortScope =
+        CohortScope.entries.firstOrNull { it.cegScope != null && it.cegScope == room.cohortScope }
+            ?: CohortScope.GLOBAL_COMMUNITIES
+
+    /**
+     * The room rows, in order of the title drawn (then the room's id, so the order never depends on the answer's).
+     * No read serves the time of a room's last message (CIRISServer#1028), so the list is not newest first; the
+     * screen states this rule above the rows (CSD-149 section 2.6, 4).
+     *
+     * [selfRoom] is the room the notes answer named; null while that read has not answered. That room is the notes
+     * row and is never also a room row.
+     */
+    fun roomRows(
+        rooms: List<CommunityRoom>,
+        contacts: List<Contact>,
+        selfRoom: String?,
+        unnamedPerson: String,
+        unnamedRoom: String,
+    ): List<ChatsRow.Room> {
+        val shown = rooms.filter { selfRoom.isNullOrEmpty() || it.communityId != selfRoom }
+        val found = shown.map { room -> room to CommunitiesViewModel.chatContact(room, contacts) }
+        val titles = CommunitiesViewModel.tellApart(
+            found.map { (room, contact) ->
+                // A name or the stated fallback, never a key (CIRISClient#414). The key only tells two rows apart.
+                val shown = CommunitiesViewModel.chatRowTitle(room, contact)
+                    ?: if (room.isPair || contact != null) unnamedPerson else unnamedRoom
+                val behind = contact?.keyId ?: room.chatWith ?: room.communityId
+                Pair(shown, behind)
+            },
+        )
+        return found.mapIndexed { i, (room, contact) -> ChatsRow.Room(room, contact, titles[i], circleOf(room)) }
+            .sortedWith(compareBy<ChatsRow.Room> { it.title.lowercase() }.thenBy { it.room.communityId })
+    }
+
+    /**
+     * Every row the answered reads give: the AI assistant's conversation where one is attached and its read
+     * answered, notes to self where that read answered, then the rooms. A read that has not answered gives no row.
+     * [filter] null is All.
+     */
+    fun rows(
+        hasAgent: Boolean,
+        agent: ChatsRead<Unit>,
+        notes: ChatsRead<NoteListing>,
+        rooms: ChatsRead<List<CommunityRoom>>,
+        contacts: List<Contact>,
+        filter: CohortScope?,
+        unnamedPerson: String,
+        unnamedRoom: String,
+    ): List<ChatsRow> = buildList {
+        if (hasAgent && agent is ChatsRead.Ok) add(ChatsRow.Agent)
+        val listing = (notes as? ChatsRead.Ok)?.value
+        if (listing != null) add(ChatsRow.Notes(listing.room, listing.notes.isNotEmpty()))
+        if (rooms is ChatsRead.Ok) addAll(roomRows(rooms.value, contacts, listing?.room, unnamedPerson, unnamedRoom))
+    }.filter { filter == null || it.circle == filter }
+
+    /**
+     * The model's `nothing`: every conversation read answered with nothing, so the list's own sentence may be drawn.
+     * Never while a read is out or failed, and never with an AI assistant attached, whose conversation is a row.
+     */
+    fun nothing(hasAgent: Boolean, notes: ChatsRead<NoteListing>, rooms: ChatsRead<List<CommunityRoom>>): Boolean =
+        !hasAgent && rooms is ChatsRead.Ok && rooms.value.none { it.communityId != (notes as? ChatsRead.Ok)?.value?.room } &&
+            notes is ChatsRead.Ok && notes.value.notes.isEmpty()
+
+    /** Every read behind the rows has answered: only then may a picked circle say it holds nothing. */
+    fun answered(
+        hasAgent: Boolean,
+        agent: ChatsRead<Unit>,
+        notes: ChatsRead<NoteListing>,
+        rooms: ChatsRead<List<CommunityRoom>>,
+    ): Boolean = rooms is ChatsRead.Ok && notes is ChatsRead.Ok && (!hasAgent || agent is ChatsRead.Ok)
+
+    /**
+     * The chat that exists with [contact]: a room of two whose contact they are (the model's `has_chat`). Null when
+     * there is none. Only an answered rooms read can say either, so the caller asks this of [ChatsRead.Ok] alone.
+     */
+    fun chatWith(contact: Contact, rooms: List<CommunityRoom>, contacts: List<Contact>): CommunityRoom? =
+        rooms.firstOrNull { it.isTwoPersonChat && CommunitiesViewModel.chatContact(it, contacts)?.keyId == contact.keyId }
+
+    /** Why a read gave no answer. Only the rooms read tells a route that is not mounted from a failure. */
+    fun <T> failure(e: Throwable, mountable: Boolean = false): ChatsRead<T> = when {
+        mountable && e is RouteNotOnThisHost -> ChatsRead.NotMounted
+        mountable && e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> ChatsRead.NotMounted
+        e is NodeRefusal && e.reasonId != null -> ChatsRead.Refused(e.reasonId, e.detail)
+        e is NodeRefusal -> ChatsRead.Failed(e.detail)
+        else -> ChatsRead.Failed(e.message ?: e::class.simpleName)
+    }
+}
+
+/**
+ * The Chats list (CSD-110): every conversation the person is in, read from the node in separate reads so one that
+ * failed is said in its own line beside the rows the others gave. Drawn under the destinations shell only
+ * (`CIRIS_VARIANT_SHELL=destinations`, CIRISClient#382); today's grid keeps `CommunitiesViewModel`'s list.
+ */
+class ChatsViewModel(
+    private val api: ChatsApi,
+    /** Whether an AI assistant is attached (the probed mode), read at each refresh. */
+    private val hasAgent: () -> Boolean,
+) : ViewModel() {
+
+    private val log = "ChatsVM"
+
+    /** Advanced by [clearSessionState]; an answer for an earlier session is dropped. */
+    private var epoch = 0L
+
+    private val _rooms = MutableStateFlow<ChatsRead<List<CommunityRoom>>>(ChatsRead.NotAsked)
+    val rooms: StateFlow<ChatsRead<List<CommunityRoom>>> = _rooms.asStateFlow()
+
+    private val _notes = MutableStateFlow<ChatsRead<NoteListing>>(ChatsRead.NotAsked)
+    val notes: StateFlow<ChatsRead<NoteListing>> = _notes.asStateFlow()
+
+    private val _agent = MutableStateFlow<ChatsRead<Unit>>(ChatsRead.NotAsked)
+    val agent: StateFlow<ChatsRead<Unit>> = _agent.asStateFlow()
+
+    private val _names = MutableStateFlow<List<Contact>>(emptyList())
+    /** The contacts, for a chat's title. Best effort: a failure here is no name, and hides no row. */
+    val names: StateFlow<List<Contact>> = _names.asStateFlow()
+
+    private val _filter = MutableStateFlow<CohortScope?>(null)
+    /** The circle picked, or null for All. Local: picking asks nothing and sends nothing. */
+    val filter: StateFlow<CohortScope?> = _filter.asStateFlow()
+
+    private val _picking = MutableStateFlow(false)
+    /** New chat's list of people is open. */
+    val picking: StateFlow<Boolean> = _picking.asStateFlow()
+
+    private val _people = MutableStateFlow<ChatsRead<List<Contact>>>(ChatsRead.NotAsked)
+    /** The people New chat picks from, asked when it opens. */
+    val people: StateFlow<ChatsRead<List<Contact>>> = _people.asStateFlow()
+
+    private val _confirming = MutableStateFlow<Contact?>(null)
+    /** The person whose new chat the sheet is asking about, or null. */
+    val confirming: StateFlow<Contact?> = _confirming.asStateFlow()
+
+    private val _starting = MutableStateFlow(false)
+    val starting: StateFlow<Boolean> = _starting.asStateFlow()
+
+    private val _startResult = MutableStateFlow<ChatStart>(ChatStart.None)
+    val startResult: StateFlow<ChatStart> = _startResult.asStateFlow()
+
+    /** Ask every read behind the rows again. A read that is out is loading, never the list it had. */
+    fun refresh() {
+        askRooms()
+        ask(_notes) { api.notes() }
+        if (hasAgent()) ask(_agent) { api.agentHistory() } else _agent.value = ChatsRead.NotAsked
+        val at = epoch
+        viewModelScope.launch {
+            val list = try { api.contacts() } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
+                return@launch
+            }
+            if (at == epoch) _names.value = list
+        }
+    }
+
+    private fun askRooms() = ask(_rooms, mountable = true) { api.rooms() }
+
+    /**
+     * The list reading itself again while it is on screen (every [POLL_MS]; the node has no push for a new chat or
+     * a new name). A quiet read: the rows stay while it is out, its answer replaces them, and one that fails changes
+     * nothing, so a blip does not blank the list. A read the person asked for ([refresh]) is not overtaken.
+     */
+    fun poll() {
+        quiet(_rooms) { api.rooms() }
+        quiet(_notes) { api.notes() }
+        if (hasAgent()) quiet(_agent) { api.agentHistory() }
+        val at = epoch
+        viewModelScope.launch {
+            val list = try { api.contacts() } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                return@launch
+            }
+            if (at == epoch) _names.value = list
+        }
+    }
+
+    private fun <T> quiet(into: MutableStateFlow<ChatsRead<T>>, read: suspend () -> T) {
+        val at = epoch
+        if (into.value is ChatsRead.Loading || into.value is ChatsRead.NotAsked) return
+        viewModelScope.launch {
+            val value = try { read() } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                return@launch
+            }
+            if (at == epoch && into.value !is ChatsRead.Loading) into.value = ChatsRead.Ok(value)
+        }
+    }
+
+    private fun <T> ask(into: MutableStateFlow<ChatsRead<T>>, mountable: Boolean = false, read: suspend () -> T) {
+        val at = epoch
+        into.value = ChatsRead.Loading
+        viewModelScope.launch {
+            val next: ChatsRead<T> = try { ChatsRead.Ok(read()) } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PlatformLogger.w(log, "[read] ${e.message}")
+                ChatsList.failure(e, mountable)
+            }
+            if (at == epoch) into.value = next
+        }
+    }
+
+    fun setFilter(circle: CohortScope?) { _filter.value = circle }
+
+    /** New chat: open the people and ask for them. */
+    fun newChat() {
+        _picking.value = true
+        ask(_people) { api.contacts() }
+    }
+
+    /** Close New chat: the people read and what the last start left go with it. */
+    fun closeNewChat() {
+        _picking.value = false
+        _confirming.value = null
+        _people.value = ChatsRead.NotAsked
+        _startResult.value = ChatStart.None
+    }
+
+    fun retryPeople() = ask(_people) { api.contacts() }
+
+    /**
+     * A person was picked. Their chat, where the answered rooms read lists one: the caller opens it, and nothing is
+     * signed. Null otherwise: with the rooms read answered the sheet opens; without it nothing happens, because
+     * whether a chat exists is not known.
+     */
+    fun pick(contact: Contact): CommunityRoom? {
+        val listed = (_rooms.value as? ChatsRead.Ok)?.value ?: return null
+        val contacts = (_people.value as? ChatsRead.Ok)?.value ?: _names.value
+        ChatsList.chatWith(contact, listed, contacts)?.let { return it }
+        _startResult.value = ChatStart.None
+        _confirming.value = contact
+        return null
+    }
+
+    fun cancelStart() { _confirming.value = null }
+
+    /**
+     * The sheet's confirm: found the chat with the person it names. On the node's yes the list closes New chat and
+     * [onStarted] leaves for the chat. A refusal stays on the list with its reason; no answer says so and reads the
+     * rooms again.
+     */
+    fun confirmStart(onStarted: (Contact, ChatCommunity) -> Unit) {
+        val contact = _confirming.value ?: return
+        if (_starting.value) return
+        val at = epoch
+        _starting.value = true
+        viewModelScope.launch {
+            try {
+                val made = api.startChat(contact.keyId)
+                if (at != epoch) return@launch
+                closeNewChat()
+                onStarted(contact, made)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (at != epoch) return@launch
+                _confirming.value = null
+                if (e is NodeRefusal && e.reasonId != null) {
+                    _startResult.value = ChatStart.Refused(e.reasonId, e.detail)
+                } else {
+                    PlatformLogger.w(log, "[startChat] no answer: ${e.message}")
+                    _startResult.value = ChatStart.NotKnown
+                    askRooms()
+                }
+            } finally {
+                if (at == epoch) _starting.value = false
+            }
+        }
+    }
+
+    companion object {
+        /** How often the list reads itself again while it is on screen: People's interval (CSD-005). */
+        const val POLL_MS = 10_000L
+    }
+
+    /** Sign-out: nothing of one session is drawn in the next. */
+    fun clearSessionState() {
+        epoch++
+        _rooms.value = ChatsRead.NotAsked
+        _notes.value = ChatsRead.NotAsked
+        _agent.value = ChatsRead.NotAsked
+        _names.value = emptyList()
+        _filter.value = null
+        _starting.value = false
+        closeNewChat()
+    }
+}

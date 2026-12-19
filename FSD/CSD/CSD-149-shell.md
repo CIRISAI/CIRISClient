@@ -192,6 +192,10 @@ that page (#383).
    device yet.", from the node's own answer. On a node that serves it and holds
    nothing there, the list says "Nothing in Local community yet." Neither
    sentence is drawn when the read failed.
+   The Chats list offers a circle in its filter only while a conversation can
+   be in it, so it offers neither Local community nor Everyone today, and its
+   room pill draws the circle without the group, because the row's title is
+   the group's name (CSD-110 §6.1; proposed with CIRISClient#382, 2026-12-19, for the client lead to accept).
 
 The registry and the client do not list the same circles. That is settled
 (§6.3, 2): the pill draws the registry's, the filter is the client's. This
@@ -636,7 +640,11 @@ The same on `compact` and `wide` (§2.1, 3).
 | Me: Billing | `nav_me_billing` | Billing | drawn |
 | Me: preferences | `nav_me_preferences` | preferences | drawn |
 | People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page | drawn |
-| Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list | proposed |
+| Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list | drawn |
+
+A conversation's row on Chats is CSD-110's, and its list draws it under the
+variant (CIRISClient#382), with the act that opens it on the row
+(`btn_community_chats_open_pair.<room>`, `btn_community_chats_open_room.<room>`).
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
 decided): the tag is the one its `ItemRow` derives, and the app draws it under
@@ -789,7 +797,7 @@ each list reads (the cards in §2.7).
   blocked_on: 'CIRISClient#385'
 - id: shell-one-chats-list
   card: 'Chats is one list of every conversation the person is in, newest first, and the app opens on it'
-  code: 'conversations are placed per circle: the agent and notes in Just me, rooms in Communities, none in Family, and a chat with a person is in no tab'
+  code: 'under CIRIS_VARIANT_SHELL=destinations the app opens on CSD-110''s one list (CIRISClient#382), in order of name while no node serves a last-message time; the default build places conversations per circle: the agent and notes in Just me, rooms in Communities, none in Family, and a chat with a person is in no tab'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
   blocked_on: 'CIRISClient#382'

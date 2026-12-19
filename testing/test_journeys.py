@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import re
 import pytest
 
 from ciris_harness import card_plan as cp
@@ -163,7 +164,11 @@ def test_under_the_destinations_shell_the_app_opens_on_chats(has_agent):
 @pytest.mark.parametrize("window", ["wide", "compact"])
 def test_arm_b_finds_the_chat_on_the_chats_list_with_no_navigation(j, has_agent, window):
     p = _plan_b(j, "chat_with_person_destinations", has_agent, window)
-    assert p.counts() == {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}
+    # The person's three steps do not move with the mode. The list's own reads do: the rooms and the notes, and with
+    # an AI assistant attached its conversation's read too, each answered before the person looks (CSD-110's one
+    # block per read; the journey's `until:`).
+    assert p.counts() == ({"steps": 11, "person": 3, "navigation": 0, "app": 3, "node": 5} if has_agent
+                          else {"steps": 9, "person": 3, "navigation": 0, "app": 2, "node": 4})
     assert p.trace.contexts["CSD-110"] == {"mode": "agent" if has_agent else "node"}
     assert [s.label for s in p.steps if s.by == "person"] == ["press open_pair", "type body", "press send (send done)"]
 
@@ -357,7 +362,8 @@ def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_dr
     assert {d: k["first"][d] for d in ("chats", "people", "files")} == nav_map.shell_card()["first_screen"]
     card = nav_map.shell_card()
     drawn_by_card = {t for t, p in card["proposed"].items() if not p}
-    drawn_by_app = {f"destination_{d}" for d in nav_map.DESTINATION_NAMES} | {e["tag"] for e in k["entries"]}
+    drawn_by_app = ({f"destination_{d}" for d in nav_map.DESTINATION_NAMES} | {e["tag"] for e in k["entries"]}
+                    | _chats_rows_drawn())
     # A row inside a destination's list is its card's screen's, not the frame's: People's group row (CIRISClient#383)
     # is drawn where the screen's tag builder makes it and the app hands the screen its destination under the variant.
     people = (SHELL_KT.parent / "ui" / "screens" / "PeopleSupport.kt").read_text(encoding="utf-8")
@@ -365,6 +371,27 @@ def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_dr
     if 'fun group(id: String) = "row_contacts_group.$id"' in people and "destination = peopleDestination" in app:
         drawn_by_app.add("row_contacts_group.<group>")
     assert drawn_by_app == drawn_by_card, (sorted(drawn_by_app ^ drawn_by_card))
+
+
+#: The Chats list under the variant (CSD-110, CIRISClient#382): where a conversation's row is drawn.
+CHATS_KT = SHELL_KT.parent / "ui" / "screens" / "ChatsScreen.kt"
+
+
+def _chats_rows_drawn(src: str | None = None) -> set:
+    """The row tags of CSD-149 section 2.11 that the Chats list draws: a conversation's row, keyed by its room."""
+    src = CHATS_KT.read_text(encoding="utf-8") if src is None else src
+    keyed = set(re.findall(r'testable\("(row_community_chats_room)\.\$\w+"', src))
+    return {f"{t}.<room>" for t in keyed}
+
+
+def test_the_chats_row_check_goes_red_when_the_list_stops_drawing_the_row():
+    src = CHATS_KT.read_text(encoding="utf-8")
+    assert _chats_rows_drawn(src) == {"row_community_chats_room.<room>"}
+    planted = src.replace('testable("row_community_chats_room.$key"', 'testable("row_chats_room.$key"', 1)
+    assert planted != src
+    card = nav_map.shell_card()
+    assert card["proposed"]["row_community_chats_room.<room>"] is False        # the card says the list draws it
+    assert _chats_rows_drawn(planted) == set()                                 # and the planted list does not
 
 
 def test_the_shell_check_goes_red_on_a_misplaced_card():

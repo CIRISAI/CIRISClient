@@ -28,8 +28,9 @@
 # destinations, nav_map.hops_destinations): the app opens on Chats, and a `reach:` is that shell's presses. A journey
 # has one `path:`, so the task as a person does it under that shell is its own journey, `chat_with_person_destinations`
 # below: from Chats, the chat's row. `chat_with_person` under the variant is the same path through People with that
-# shell's presses. The app draws that shell's frame under the variant (CIRISClient#543) and opens on Chats, so a B leg
-# starts where these plans do; a step through a row CSD-149 §2.11 still marks proposed is a PREDICTION from the cards.
+# shell's presses. The app draws that shell's frame under the variant (CIRISClient#543) and opens on Chats, whose list
+# is CSD-110's (CIRISClient#382), so a B leg starts where these plans do and walks the row; a step through a row
+# CSD-149 §2.11 still marks proposed is a PREDICTION from the cards.
 #
 # `holds:` takes `{name}` in a route or a value (a seed's value, or a text the run typed), `name[k=v]` in a pick, and
 # `host: peer` (any host the seed made).
@@ -52,6 +53,12 @@ cards:
     # `refresh`, and `load_agent` where an agent is attached). Neither is a control, and the card offers both in
     # every state, so they are the app's own acts that never stand in the person's way (CSD-103's `load_rooms`).
     poll: [refresh, load_agent]
+    # What the card's model draws on this path and the list does not, by the `csd:code_gaps` entry that declares it:
+    # Waiting for you's two reads. The list draws the room invitations' inbox above the rows and asks neither read
+    # itself (`chats-waiting-above`); when that section is built the gap closes and this line goes.
+    not_drawn:
+      inbox: chats-waiting-above
+      devices: chats-waiting-above
   CSD-005:
     # "The screen asks by itself when it opens" (the card's `load`); "the list reads itself again every 10 s ...
     # It is not a control" (`list_poll`).
@@ -141,7 +148,7 @@ destinations:
     unreadable: &unreadable
       - "that the other person SAW the message: a node lists rows, and keeps no read receipt"
 
-  # ARM B's task (CSD-149, the destinations shell): planned only, under CIRIS_VARIANT_SHELL=destinations. The same
+  # ARM B's task (CSD-149, the destinations shell), under CIRIS_VARIANT_SHELL=destinations. The same
   # task, seed, end and holds as `chat_with_person`; only the path differs, since under that shell the app opens on
   # Chats and the chat with that person is a row of it (CSD-149 §2.7: a conversation is a row of Chats).
   chat_with_person_destinations:
@@ -152,6 +159,9 @@ destinations:
       - reach: CommunityChats                # Chats: where the app opens under the destinations shell (no press)
       - card: CSD-110
         to:
+          # The list as it stands when the person looks at it: the rooms and the notes both answered (the list
+          # asks both when it opens; CSD-110 draws each read in its own block), and the AI assistant's where one is attached.
+          - until: "listed and notes = ok and (mode = node or agent = ok)"
           - through: open_pair               # the chat's row on the Chats list; it leaves for the chat
       - *chat_leg
     ends_on: *ends_on

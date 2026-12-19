@@ -279,20 +279,19 @@
    "per": "room",
    "present": "room_row",
    "tags": {
-    "root": "scope_community_chats_room_scope.<room>",
-    "group": "scope_community_chats_room_scope__group.<room>"
+    "root": "scope_community_chats_room_scope.<room>"
    }
   },
   {
-   "id": "room_time",
+   "id": "order",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "rooms"
    },
-   "per": "room",
+   "per": null,
    "present": "room_row",
    "tags": {
-    "root": "txt_community_chats_room_time.<room>"
+    "root": "txt_community_chats_order"
    }
   },
   {
