@@ -122,7 +122,7 @@
     },
     "admission": {
       "standing": {
-        "admitted": "Bu düğümün yazdığı canlı hiçbir kabul iptali bu anahtarı adlandırmıyor; dolayısıyla anahtarın yazmaları burada kabul edilir. Bu, başka hiçbir düğüm hakkında hiçbir şey söylemez: kabul iptali, onu yayan külliyata yereldir.",
+        "admitted": "Bu cihazın yazdığı canlı hiçbir kabul iptali bu anahtarı adlandırmıyor; dolayısıyla anahtarın yazmaları burada kabul edilir. Bu, başka hiçbir düğüm hakkında hiçbir şey söylemez: kabul iptali, onu yayan külliyata yereldir.",
         "refused": "Bu cihaz, bu anahtara ilişkin kendi yazdığı canlı bir kabul iptali tutuyor; dolayısıyla anahtarın bu cihazın külliyatına yapacağı bir sonraki yazma, alt katmanın kendi kapısında reddedilir.",
         "unreadable": "Bu cihaz, bu anahtara ilişkin kendi kabul durumunu okuyamadı; dolayısıyla o anahtarın yazmalarının reddedilip reddedilmediğini bilmiyor. Bu 'kabul edilmiş' DEĞİLDİR — onu öyle göstermeyin."
       }
@@ -148,7 +148,7 @@
       "descend": "Tasarımı gereği geri alınamaz. İndirgeme asla sıfırda bitmez — bulanıklaştırma ve mezar taşı kaydı ayakta kalır — ama dökülen geri gelmez.",
       "quarantine": "Bir komut değil, imzalı bir işaret: hiçbir şey silinmez ve hiçbir şey yeniden yazılmaz. Bu cihazın sunum yolları, adı geçen anahtarların satırlarını ve blob'larını eşlere vermeyi bırakır; farklı katlayan bir eş, onları bizden almaz, o kadar.",
       "re_admit": "Kime ait olduğu belirtilmiş bir geri çevirme olarak kaydedilir. İptal satırı ayakta kalır ve her okuyucu onu katlamayı sürdürür: kısıtlamalar birleşir, müsamahalar birleşmez ve bu alt katmanın hiçbir katmanı iptali geri alan bir işlem sunmaz.",
-      "refuse_writes": "Bu düğüm, adı geçen anahtarların kendi külliyatına yapacağı bir sonraki yazmayı, alt katmanın kendi kapısında ve başka herhangi bir kapı çalışmadan önce reddeder. Tasarımı gereği YERELDİR: hiçbir düğüm bir başka düğümün kabul kümesini buyurmaz, çünkü küresel olarak etkili bir kabul iptali başlı başına bir sansür silahı olurdu. Gerçek bir istismarcının yalıtılması kendiliğinden belirir — birçok düğüm birbirinden bağımsız olarak aynı sonuca vardığında ortaya çıkar — ve asla buradan buyrulmaz.",
+      "refuse_writes": "Bu cihaz, adı geçen anahtarların kendi külliyatına yapacağı bir sonraki yazmayı, alt katmanın kendi kapısında ve başka herhangi bir kapı çalışmadan önce reddeder. Tasarımı gereği YERELDİR: hiçbir düğüm bir başka düğümün kabul kümesini buyurmaz, çünkü küresel olarak etkili bir kabul iptali başlı başına bir sansür silahı olurdu. Gerçek bir istismarcının yalıtılması kendiliğinden belirir — birçok düğüm birbirinden bağımsız olarak aynı sonuca vardığında ortaya çıkar — ve asla buradan buyrulmaz.",
       "throttle": "Yalnızca, kime ait olduğu belirtilmiş bir hüküm olarak kaydedilir. Bu alt katmanda alıcının yazdığı, anahtar başına bir kabul bütçesi yoktur: eş yazma kotası, bir kısıtlamanın dayanabileceği bir politika yüzeyi değil, sabit bir kaçak döngü emniyetidir. Bu cihazın adı geçen anahtarlardan kabul ettiği şey değişmez."
     },
     "preview": {
@@ -200,7 +200,7 @@
     },
     "refuse_writes": {
       "already_refused": "Bu anahtarın kabulü burada zaten iptal edilmiş; dolayısıyla hiçbir şey yazılmadı ve durum değişmedi.",
-      "not_reached": "Hiçbir şeyi yazılmamış hâle getirmez. Bu anahtarların buraya daha önce yazdığı satırlara dokunulmaz ve sunulmaya devam edilir — onları sunmayı durduran işlem karantinadır. Eşlere çoktan çoğaltılmış satırlar geri çağrılmaz, çağrılamaz da. Anahtarlar kaldırılmaz, imzaları hâlâ doğrulanır ve bu düğümün eşleri dahil diğer her düğüme yazmayı sürdürürler; o satırlar oradan çoğaltma yoluyla buraya yeniden ulaşabilir. Bir düğümün kendi reddini her zaman kaldırabilmesi için bir muafiyet bilerek ayakta bırakılmıştır ve bu muafiyet kimin yazdığını sormaz: kabulü iptal edilmiş bir anahtar burada yine de kabul iptali satırları yazabilir (CIRISPersist#608).",
+      "not_reached": "Hiçbir şeyi yazılmamış hâle getirmez. Bu anahtarların buraya daha önce yazdığı satırlara dokunulmaz ve sunulmaya devam edilir — onları sunmayı durduran işlem karantinadır. Eşlere çoktan çoğaltılmış satırlar geri çağrılmaz, çağrılamaz da. Anahtarlar kaldırılmaz, imzaları hâlâ doğrulanır ve bu cihazın eşleri dahil diğer her düğüme yazmayı sürdürürler; o satırlar oradan çoğaltma yoluyla buraya yeniden ulaşabilir. Bir düğümün kendi reddini her zaman kaldırabilmesi için bir muafiyet bilerek ayakta bırakılmıştır ve bu muafiyet kimin yazdığını sormaz: kabulü iptal edilmiş bir anahtar burada yine de kabul iptali satırları yazabilir (CIRISPersist#608).",
       "reversal": "Geri çevrilebilir ve bu geri çevirme, yalnızca bir fikir değişikliğini kaydetmekle kalmaz, alt katmana ulaşır: POST /v1/admin/accept-writes kabul iptalini geri çeker ve anahtarın yazmaları burada yeniden kabul edilir. Bu basamağın geri çevirmelerinden ikisi alt katmana ulaşır — bu cihazın SUNDUĞU şeyi geri getiren karantina serbest bırakma ve KABUL ETTİĞİ şeyi geri getiren bu işlem. Her iki satır da ayakta kalır ve okunabilir olmayı sürdürür: 'reddedilip sonra yeniden kabul edilmiş', 'hiç reddedilmemiş' ile aynı olgu değildir."
     },
     "reversal": {
@@ -211,7 +211,7 @@
     "self": {
       "distinct_zeroes": "Dört durumun üçü sıfırdır ve farklı şeyler anlatırlar: hiç beyan edilmemiş, beyan edilip kaldırılmış ve okunamamış. Bunları birbirinden farklı gösterin.",
       "enforcement": {
-        "compelled": "Kendi ekseninde, kendi edimi olarak kaydedilir. Bu, mesh'in DIŞINDAN uygulanan bir zorlamaya ilişkin bir beyandır ve tek başına bu düğümün yaptığı hiçbir şeyi değiştirmez — bilerek. Zorlanan bir düğüm sunmayı sürdürmeye, durmaya ya da bir şeyi teslim etmeye mecbur bırakılmış olabilir; bunlardan herhangi birini 'bu düğüm yeni bir şey almayı bıraktı' içine katlamak, aşağı akıştaki bir tarafın bir seçimi bir zorlamadan ayırt etmek için elindeki tek işareti yok ederdi.",
+        "compelled": "Kendi ekseninde, kendi edimi olarak kaydedilir. Bu, mesh'in DIŞINDAN uygulanan bir zorlamaya ilişkin bir beyandır ve tek başına bu cihazın yaptığı hiçbir şeyi değiştirmez — bilerek. Zorlanan bir düğüm sunmayı sürdürmeye, durmaya ya da bir şeyi teslim etmeye mecbur bırakılmış olabilir; bunlardan herhangi birini 'bu cihaz kabul etmeyi bıraktı' içine katlamak, aşağı akıştaki bir tarafın bir seçimi bir zorlamadan ayırt etmek için elindeki tek işareti yok ederdi.",
         "shed": "Bu cihazın kendi, kime ait olduğu belirtilmiş beyanı olarak kaydedilir; fazlası değil. Bir yük tavanını taşıyacak olan mesh-config düzlemi güven köklerince yazılır ve bu cihaz katlanmış değerleri tüketen bir bileşen henüz çalıştırmıyor; dolayısıyla hiçbir döngü, taşıdığı yükü değiştirmez. Değişen şey kayıttır: bir operatör, bir eş ya da sonraki bir denetim, bu cihazın daha az taşımayı seçtiğini, kimin yetkisi altında ve ne zaman seçtiğini görebilir.",
         "stop_accepting": "Bu cihazın, yeni hiçbir şey üstlenmediğine dair kendi, kime ait olduğu belirtilmiş beyanı olarak kaydedilir. Bu alt katmanda bunu uygulayan hiçbir şey yok: alım düzlemi eşleri görmez ve eş başına yazma kotası, bir durdurmanın dayanabileceği bir politika yüzeyi değil, sabit bir kaçak döngü emniyetidir. Ortaya çıkan şey beyanın kendisidir — ve bir eşin, sunmayı bırakmak için okuduğu şey odur."
       },
@@ -219,7 +219,7 @@
         "compelled": "Ayrı bir edim olarak kaydedilir: SONA EREN bir zorlama, hiç yaşanmamış bir zorlama değildir. Kaldırdığı beyan ayakta kalır ve ikisi de okunabilir kalır.",
         "voluntary": "Ayrı bir edim olarak kaydedilir. Kaldırdığı beyan ayakta kalır ve ikisi de okunabilir kalır — 'beyan edilip kaldırılmış', 'hiç beyan edilmemiş' değildir."
       },
-      "partition": "Bu basamaktaki her edim yereldir: owner-binding yürüyüşü, defter yazımı ve bu okuma yalnızca bu düğümün kendi veritabanına dokunur, başka hiçbir şeye değil. Bölünme sırasında kullanılabilen tek basamak budur — diğer her basamağın birine ulaşması gerekir.",
+      "partition": "Bu basamaktaki her edim yereldir: owner-binding yürüyüşü, defter yazımı ve bu okuma yalnızca bu cihazın kendi veritabanına dokunur, başka hiçbir şeye değil. Bölünme sırasında kullanılabilen tek basamak budur — diğer her basamağın birine ulaşması gerekir.",
       "standing": {
         "in_force": "Bu cihaz bunu beyan etti ve henüz kaldırmadı.",
         "lifted": "Bu cihaz bunu beyan etti ve sonra yeniden kaldırdı. Bu, hiç beyan etmemiş olmakla aynı olgu değildir.",
@@ -484,7 +484,7 @@
       "admitted": "Oy kayda geçti. Kendi başına HİÇBİR gücü yoktur: bedeli, oy verildiği anda henüz var olmayan bir paydaya karşı okuma anında ödenir — havuzun yükseltilmiş eşiğe hiç ulaşıp ulaşmayacağı, başka kimlerin yanıt verdiğine bağlıdır. Bir üye fikrini değiştirebilir; en son verilen oy geçerlidir."
     },
     "dismissal": {
-      "admitted": "İtiraz, sayım bakımından kaldırıldı. Eşik, sonraki her okumada bu düğümün kendi üye listesinden yeniden türetilir; bu yüzden büyümüş bir üye listesinin eşiğini artık aşamayan bir ret, bastırmayı da bırakır — ve kaldırdığı koruma geri gelir."
+      "admitted": "İtiraz, sayım bakımından kaldırıldı. Eşik, sonraki her okumada bu cihazın kendi üye listesinden yeniden türetilir; bu yüzden büyümüş bir üye listesini artık temizlemeyen bir ret, bastırmayı da bırakır — ve kaldırdığı koruma geri gelir."
     },
     "dry_run": "Hiçbir şey imzalanmadı ve hiçbir şey gönderilmedi. Bunlar, her ortak imzacının scrub'ının gerçek gönderimde sayılması için imzalaması gereken tam kanonik baytlardır — m-of-n yalnızca bu baytlar üzerinedir, başka hiçbiri üzerine değil.",
     "escalation": {
@@ -772,7 +772,7 @@
   "memory_total_nodes": "Toplam Düğüm",
   "memory_try_graph": "Grafik Görünümünü Dene",
   "mesh": {
-    "announce_requirement": "Duyuru yapmayan bir cihaz, ağ örgüsünde hizmet erişimi ya da ajan hizmetleri alamaz. Anlaşmanın acil durdurma anahtarı yalnızca ulaşabildiği bir cihaz için bir anlam taşır, bu nedenle ulaşılamayan bir cihaza zaten hiçbir zaman hizmet verilmez.",
+    "announce_requirement": "Duyuru yapmayan bir cihaz, ağ örgüsünde hizmet erişimi ya da yapay zeka asistanı hizmetleri alamaz. Anlaşmanın acil durdurma anahtarı yalnızca ulaşabildiği bir cihaz için bir anlam taşır, bu nedenle ulaşılamayan bir cihaza zaten hiçbir zaman hizmet verilmez.",
     "private_groups": {
       "description": "Adresleri dizin durumundan türetilen ve hiçbir zaman duyurulmayan gruplar — üyelik seçtiğiniz kapsamda anonimdir ve düğüm operatörleri tarafından beklemedeyken kriptografik olarak opaktır (CC 5.4.6). Alt katman hazırlanmıştır; yüzey, kenar v18 benimsenmesiyle gelir.",
       "title": "Özel Gruplar"
@@ -803,7 +803,7 @@
     },
     "history": {
       "empty": "Abone olunan her kök okundu ve hiçbiri bugüne dek bir mesh-config satırı kaydetmedi.",
-      "no_subscription": "Bu düğüm canlı bir güven kökü kenarı tutmuyor, dolayısıyla hiçbir kök buraya bugüne dek bir mesh-config satırı kaydedemedi.",
+      "no_subscription": "Bu cihaz canlı bir güven kökü kenarı tutmuyor, dolayısıyla hiçbir kök buraya bugüne dek bir mesh-config satırı kaydedemedi.",
       "partial": "Abone olunan bazı kökler okunamadı, bu yüzden bu geçmiş eksiktir. Başarısız olan kökler adlarıyla belirtilmiştir.",
       "present": "Bu cihazın tuttuğu her mesh-config satırı, en yenisi başta.",
       "truncated": "Bu sayfa sınırda kesildi. Aşağıdaki toplam, okunan her satırı sayar.",
@@ -815,7 +815,7 @@
     "plane": {
       "configured": "Abone olunan bir kök, en az bir anahtarı sahibinin temel değerinden kaydırmış durumda.",
       "no_rows_held": "Bu cihaz en az bir güven köküne abonedir ve bunların hiçbirinden mesh-config satırı tutmuyor. Her anahtar, sahibinin kendi temel değeriyle çalışır.",
-      "no_subscription": "Bu düğüm canlı bir güven kökü kenarı tutmuyor, dolayısıyla hiçbir kök onu yapılandıramaz. Abonelik, güven kenarının ta kendisidir.",
+      "no_subscription": "Bu cihaz canlı bir güven kökü kenarı tutmuyor, dolayısıyla hiçbir kök onu yapılandıramaz. Abonelik, güven kenarının ta kendisidir.",
       "none_binding": "Mesh-config satırları tutuluyor ancak hiçbiri bağlayıcı değil: her biri ya süresi dolmuş, ya sahibin rızasına göre kısıtlanmış, ya da zaten yürürlükte olan temel değeri istiyor.",
       "unreadable": "Mesh-config düzlemi burada okunamadı. Bu, hiçbir şeyin ayarlanmadığı anlamına GELMEZ — aşağıdaki değerler varsayılan değil, bilinmiyor."
     },
@@ -1843,7 +1843,7 @@
     "adapter_remove_fact_adapter": "Adaptör",
     "adapter_remove_fact_what": "Ne değişir",
     "adapter_remove_fact_who": "Kim imzalar",
-    "adapter_remove_what": "Ajanınız artık {name} üzerinden hareket etmeyi durdurur; adaptörün ajana verdiği şeyler de onunla birlikte gider. Eğer adaptör, ajanla birlikte başlatılacak şekilde kaydedilmişse, bir sonraki yeniden başlatmada geri gelebilir; bu kart bunu okumaz.",
+    "adapter_remove_what": "Yapay zeka asistanınız artık {name} üzerinden hareket etmeyi durdurur; adaptörün yapay zeka asistanına verdiği şeyler de onunla birlikte gider. Eğer adaptör, yapay zeka asistanıyla birlikte başlatılacak şekilde kaydedilmişse, bir sonraki yeniden başlatmada geri gelebilir; bu kart bunu okumaz.",
     "adapter_remove_who_signs": "Kimse imzalamaz. Bu, yapay zeka asistanınıza yönelik isteğinizdir ve hiçbir yetki devri kaydı yazılmaz veya geri çekilmez (CIRISAgent#1211).",
     "adapter_removed_successfully": "Adaptör başarıyla kaldırıldı",
     "adapter_removing": "Adaptör kaldırılıyor...",
@@ -3838,7 +3838,7 @@
     "trust_root_import_title": "Bir tohum benimse",
     "trust_root_import_what": "{root}'a güvenecek, ve sunduğu her trace:* satırı o köke dayanacak.",
     "trust_root_import_what_unknown": "Bu tohumun tüzüğünün adlandırdığı köke güvenecek. Bu uygulama tohumdan bir kök okuyamadı ve bu cihaz köksüz bir tohumu reddeder.",
-    "trust_root_intro": "Anlaşma, bu mesh'in varsayılan güven köküdür. Bu, bu düğümün ona güvenip güvenmediğini ve benimsediği başka herhangi bir kökü gösterir. Varsayılanın güvenini kaldırabilir, onun yerine veya yanında başka bir kökü benimseyebilir ya da hiçbiri olmadan çalışabilirsiniz (CC 3.2).",
+    "trust_root_intro": "Anlaşma, bu mesh'in varsayılan güven köküdür. Bu, bu cihazın ona güvenip güvenmediğini ve benimsediği başka herhangi bir kökü gösterir. Varsayılanın güvenini kaldırabilir, onun yerine veya yanında başka bir kökü benimseyebilir ya da hiçbiri olmadan çalışabilirsiniz (CC 3.2).",
     "trust_root_kind_family": "Aile kökü: anahtarsız; koltukları sahiplerdir",
     "trust_root_kind_key": "Tek anahtarlı kök",
     "trust_root_kind_unreadable": "Bu cihaz bu kökü değerlendiremedi",
@@ -5635,7 +5635,7 @@
       },
       "subject_label": "Özne anahtar kimliği",
       "subscription": "Abone olunan kökler",
-      "subtitle": "Diğer tarafların hükümleri ve BU düğümün okuyucu politikasının onlardan çıkardığı sonuç",
+      "subtitle": "Diğer tarafların hükümleri ve BU cihazın okuyucu politikasının onlardan çıkardığı sonuç",
       "title": "Bu okuyucunun neye uyduğu (R kademesi)",
       "unreachable_body": "R kademesi, bu cihazın tuttuğunu okur; dolayısıyla bu cihaz yanıt verene kadar özne hakkında hiçbir şey söylenemez. S kademesinin aksine bu basamağın bu cihaza ihtiyacı vardır.",
       "unreachable_title": "Bu cihaza erişilemedi",
