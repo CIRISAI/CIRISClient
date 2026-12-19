@@ -90,6 +90,31 @@ def test_android_reverses_the_node_rather_than_forwarding_it():
     assert f"tcp:{NODE_API_PORT}" in rev.cmd
 
 
+def test_a_node_leg_never_reverses_the_agent_port():
+    # Nothing serves 8080 on a node leg: reversing it would hand the app a
+    # port that answers nothing (the module's note on NODE_API_PORT).
+    assert not any(f"tcp:{bringup.AGENT_API_PORT}" in s.cmd for s in android_plan(APK, PKG).steps)
+
+
+def test_a_with_ai_leg_reverses_the_agent_before_launch_beside_the_node():
+    # Invariant 2 for the brain too (CIRISClient#542): the app decides which
+    # backend it is a client of once, at launch, so the agent's port must
+    # already lead to the runner's agent by then.
+    p = android_plan(APK, PKG, reverse_agent=True)
+    rev = p.steps[p.index_of("reverse-agent")]
+    assert rev.cmd[-3:] == ["reverse", "tcp:8080", "tcp:8080"] and bringup.AGENT_API_PORT == 8080
+    assert p.index_of("install") < p.index_of("reverse-node") < p.index_of("reverse-agent") < p.index_of("launch")
+    assert not rev.optional, "an agent the app cannot reach is a failed launch, not a skipped step"
+
+
+def test_teardown_removes_the_agent_reverse_whatever_the_leg_was():
+    # Teardown runs on a fresh instance that does not know the leg had an agent;
+    # on a node leg there is nothing to remove, hence optional.
+    t = android_teardown(PKG)
+    step = t.steps[t.index_of("remove-agent-reverse")]
+    assert step.optional and step.cmd[-3:] == ["reverse", "--remove", "tcp:8080"]
+
+
 # ---- invariant 3: installed before forwarded --------------------------------
 
 

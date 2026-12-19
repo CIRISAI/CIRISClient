@@ -111,17 +111,26 @@ def test_each_journey_s_seed_is_one_the_host_makes(j):
         assert jr.load(j, name).owned_by_for("agent") == "new_id_with_agent"
 
 
-@pytest.mark.parametrize("spec, name, want", [
-    ("ux_before_chat", "chat_with_person", {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered",
-                                            "sent": "end"}),
-    ("ux_before_group", "group_member_invited", {"members": "CSD-103 group answered",
-                                                 "picker": "CSD-103 contacts answered",
-                                                 "confirm": "CSD-103 press add_submit_invite", "invited": "end"}),
+CHAT_STILLS = {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered", "sent": "end"}
+GROUP_STILLS = {"members": "CSD-103 group answered", "picker": "CSD-103 contacts answered",
+                "confirm": "CSD-103 press add_submit_invite", "invited": "end"}
+
+
+# The `_agent` specs are the with-AI runs of the same tasks (CIRISClient#542): the plan starts on the assistant's chat
+# and takes the shell's presses first, and each still still lands on the same act, on both windows.
+@pytest.mark.parametrize("spec, name, has_agent, window, want", [
+    ("ux_before_chat", "chat_with_person", False, "wide", CHAT_STILLS),
+    ("ux_before_group", "group_member_invited", False, "wide", GROUP_STILLS),
+    ("ux_before_chat_agent", "chat_with_person", True, "wide", CHAT_STILLS),
+    ("ux_before_chat_agent", "chat_with_person", True, "compact", CHAT_STILLS),
+    ("ux_before_group_agent", "group_member_invited", True, "wide", GROUP_STILLS),
+    ("ux_before_group_agent", "group_member_invited", True, "compact", GROUP_STILLS),
 ])
-def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their_caption_names(j, spec, name, want):
+def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their_caption_names(
+        j, spec, name, has_agent, window, want):
     doc = run_spec.load(RUNS / f"{spec}.yaml")
     assert doc["devices"] == {"app": {"destination": name}} and "suites" not in doc
-    p = _plan(j, name)
+    p = _plan(j, name, has_agent, window)
     got = {}
     for s in doc["stills"]:
         after = s.get("after", "end")
@@ -197,6 +206,30 @@ def test_the_approving_device_reaches_the_approve_card_in_three_presses_today_an
         assert len(a.hops(a.opening(has_agent), "CSD-094", has_agent, "wide")) + TASK_2_OWN_STEPS == 6
         # the key roster is the ID entry's; the card itself is reached by its own screen on today's shell
         assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == ["destination_me", "nav_me_id"]
+
+
+#: Task 2 as a dial: a desktop makes the ID, then a phone is added to it; the desktop approves, on CSD-094.
+TASK_2_DIAL = {"dial": "task_2", "texts": {"username": "qaadmin", "password": "QaAdmin!2345", "confirm": "QaAdmin!2345"},
+               "devices": {"a": {"platform": "linux", "destination": "new_id",
+                                 "answers": {"name": "QA Owner", "age": "adult", "visible": False}},
+                           "b": {"platform": "android", "destination": "add_device", "of": "a",
+                                 "answers": {"visible": False}}}}
+
+
+@pytest.mark.parametrize("variant, nav", [
+    (nav_map.GRID, ["btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]),
+    (nav_map.DESTINATIONS, ["destination_me", "nav_me_devices"]),
+])
+def test_task_2_through_the_dial_is_the_shell_s_presses_to_the_approve_card_and_its_three_steps(j, variant, nav):
+    # CIRISHarness#74: the dial asks the shell for CSD-094, the card, and plans the presses to the page it is drawn on
+    from ciris_harness import card_dial as cd  # noqa: PLC0415
+    shell = host_adapters._Shell(variant)
+    p = cd.resolve(cd.parse_dial(TASK_2_DIAL, ov=j.ov), j, shell=shell)
+    approver = [s for s in p.steps if s.device == "a" and s.card in (jr.SHELL, "CSD-094") and s.kind in cp.PERSON]
+    assert [s.inst for s in approver if s.other.get("navigation")] == nav
+    assert nav == shell.hops(shell.opening(False), "CSD-094", False, "wide")      # the same presses as nav_map's
+    assert [s.inst for s in approver[len(nav):]] == ["device_open", "device_approve_open", "device_approve"]
+    assert len(approver) == len(nav) + TASK_2_OWN_STEPS == (5 if variant == nav_map.DESTINATIONS else 6)
 
 
 def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):

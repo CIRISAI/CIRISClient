@@ -50,8 +50,8 @@ class Report:
 ENTRY_SCREENS = frozenset({"Login", "Setup", "Interact", "Contacts", "ManageNodes"})
 
 
-def state_problems(mode: str, node_url: str) -> list[str]:
-    """What is wrong with `/state` for a client driven against a BARE node.
+def state_problems(mode: str, node_url: str, with_ai: bool = False) -> list[str]:
+    """What is wrong with `/state` for a client driven against a BARE node, or, `with_ai`, against the run's agent.
 
     Split out of [walk] so it is testable without a device — the assertions this
     gate makes are exactly the ones worth having a red path for, and one needing
@@ -61,9 +61,15 @@ def state_problems(mode: str, node_url: str) -> list[str]:
     when the walk runs, and "not probed" is a real state this client defines
     (CIRISClient#48) — reading it as a failure would make the gate flaky and
     would punish the client for being honest.
+
+    WITH AN AGENT (a with-AI leg, platform_host.py) a brain IS folded on the node, so AGENT is a verdict the client
+    can have earned, and NODE is one too: a brain that says it is not set up yet is a node to the client until the
+    wizard sets it up (clientModeFrom, CIRISAgent#1075), which is where an entry walk finds it. Whether the client
+    sees the brain at all is the with-AI first run's question (the wizard's agent step), not this one. The node URL
+    is checked on both: the agent folds its own node in, on :4243, so `nodeUrl` names the node there too.
     """
     problems: list[str] = []
-    if mode.upper() == "AGENT":
+    if mode.upper() == "AGENT" and not with_ai:
         problems.append("clientMode=AGENT against a bare node (no brain is folded here)")
     if node_url and ":8080" in node_url:
         problems.append(f"pointed at the agent port: {node_url}")
@@ -71,7 +77,7 @@ def state_problems(mode: str, node_url: str) -> list[str]:
 
 
 def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
-         args_timeout: float = 120.0) -> None:
+         args_timeout: float = 120.0, with_ai: bool = False) -> None:
     """The smallest walk that would have caught every defect of the last month.
 
     Deliberately not a product tour. Each assertion here maps to a real
@@ -81,6 +87,8 @@ def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
       /state          it knows which node it is talking to
       /undrivable     everything interactive is drivable (#30, #31)
       ghost check     the tree is describing THIS screen (#30)
+
+    `with_ai`: the leg's backend is the run's agent, not a bare node (see [state_problems]).
     """
     rep.add("health", True, json.dumps(drv.health()))
 
@@ -163,11 +171,14 @@ def walk(drv: TestAutomationServer, rep: Report, shots: Path, platform,
     #     pointed at the agent port against a node is the same defect wearing
     #     its other face, and it is the one that made every leg of this gate
     #     report "the node never became healthy" while the node was serving.
+    #
+    # A WITH-AI LEG is the exception to the first, and only to the first: there
+    # the run's agent is the backend, so AGENT is earned (state_problems).
     state = drv.state()
     mode = str(state.get("clientMode", "unset"))
     node_url = str(state.get("nodeUrl", ""))
-    problems = state_problems(mode, node_url)
-    detail = f"clientMode={mode} node={node_url}"
+    problems = state_problems(mode, node_url, with_ai=with_ai)
+    detail = f"clientMode={mode} node={node_url}" + (" (with an agent)" if with_ai else "")
     rep.add("state", not problems, detail if not problems else f"{detail} — {'; '.join(problems)}")
 
     # The pre-flight this repo tells harnesses to run, now served everywhere.

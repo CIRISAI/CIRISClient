@@ -36,13 +36,23 @@ beats:
   # the iPhone signed in, and the owner's Mac with the request's line saying Added.
   - {name: both_landed, wait: 5}
 stills:
-  - {name: owner_code, device: a, after: 33, caption: "the Mac: the add-a-device window is open and the code is shown"}
-  - {name: phone_first_step, device: b, after: 35, caption: "the iPhone: step 1, after choosing to add this device"}
-  - {name: phone_match, device: b, after: 42, caption: "the iPhone: the request is sent; the number and words"}
-  # After 46, not 43: on a 1200 x 800 window the request and its number are below the fold until the owner
-  # scrolls to it, which the plan does at step 46 (press device_approve_open). Run 49221559712.
-  - {name: owner_match, device: a, after: 46, caption: "the Mac: the request with its number and words, and the question"}
-  - {name: owner_approved, device: a, after: 48, caption: "the Mac: after the owner approved"}
-  - {name: phone_done, device: b, after: 71, caption: "the iPhone: where the wizard ends, signed in"}
-  # 72 is the owner's last step (its sign-out at the node, which leaves the app's screen as it is).
-  - {name: owner_end, device: a, after: 72, caption: "the Mac at the end: the request's line says Added"}
+  # NAMED BY ACT, NOT BY STEP NUMBER (CIRISHarness#74, v0.13.0): a dial asks the shell for CSD-094 and plans the
+  # person's presses to it, so the steps before the approver move, and by a different number under each shell (three
+  # presses today, two under CSD-149's destinations shell). An act is taken after the first step on it, on that
+  # device, whichever arm planned the run (stills.after_matches); `end` is the device's last step, its sign-out at
+  # the node, which leaves the app's screen as it is.
+  - {name: owner_code, device: a, after: CSD-094.device_contact_code, caption: "the Mac: the add-a-device window is open and the code is shown"}
+  - {name: phone_first_step, device: b, after: CSD-083.you_add_device, caption: "the iPhone: step 1, after choosing to add this device"}
+  # NO ACT NAMES THIS MOMENT, so it is today's step number (arm A's plan): after the node's second answer to the
+  # phone's `join` (kind=joined), which follows `send`. `after: CSD-093.send` would be the press, before the answer
+  # and before the number is drawn. Under the destinations shell this moment is one step earlier; that arm stops
+  # before the approver on a leg until the shell is built (CSD-149). testing/test_harness_caller.py holds the step.
+  - {name: phone_match, device: b, after: 44, caption: "the iPhone: the request is sent; the number and words"}
+  # After the press on device_approve_open, not after device_match: on a 1200 x 800 window the request and its
+  # number are below the fold until the owner scrolls to it, which that press does. Run 49221559712.
+  - {name: owner_match, device: a, after: CSD-094.device_approve_open, caption: "the Mac: the request with its number and words, and the question"}
+  # NO ACT NAMES THIS MOMENT either: after the node's answer to the approval (requests, phase=confirmed), which
+  # follows the confirm `device_approve`; the act would be the press, before the answer. Today's step number.
+  - {name: owner_approved, device: a, after: 50, caption: "the Mac: after the owner approved"}
+  - {name: phone_done, device: b, after: end, caption: "the iPhone: where the wizard ends, signed in"}
+  - {name: owner_end, device: a, after: end, caption: "the Mac at the end: the request's line says Added"}

@@ -816,6 +816,57 @@ def _openrouter_call(model: str, system: str, messages: List[dict]) -> Reply:
                  cost=float(cost) if isinstance(cost, (int, float)) else None)
 
 
+def _key_status() -> Optional[dict]:
+    """OpenRouter's GET /api/v1/key: what this key may still spend. Its `data`
+    member, or None when it cannot be read."""
+    import urllib.request
+
+    req = urllib.request.Request(
+        "https://openrouter.ai/api/v1/key",
+        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read()).get("data")
+    except Exception:  # noqa: BLE001 — reported by the caller, without the body
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _dollars(v: object) -> Optional[float]:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def key_preflight(max_spend: Optional[float]) -> Optional[str]:
+    """Before the first call: print the key's limit and what remains of it, and
+    return why the run must not start, or None.
+
+    Batch 2 of #527 met a key's weekly limit and sent 270 refused calls before
+    the run could tell why. A run whose --max-spend is more than the key has
+    left would stop partway, so it does not start. Only `limit` and
+    `limit_remaining` are printed: the reply also names the key, and the run
+    log is readable by anyone who can read the repository. A key with no limit
+    reports null for both. A reply that cannot be read is said, and the run
+    goes on: a 402 still ends it at once (OutOfCredit)."""
+    if PROVIDER != "openrouter":
+        return None
+    status = _key_status()
+    if status is None:
+        print("[preflight] could not read the key's limit (GET /api/v1/key); going on. "
+              "A 402 still ends the run at once.")
+        return None
+    limit, left = _dollars(status.get("limit")), _dollars(status.get("limit_remaining"))
+    if limit is None:
+        print("[preflight] key limit: none set; remaining: not limited by the key")
+        return None
+    shown = f"${left:.2f}" if left is not None else "not reported"
+    print(f"[preflight] key limit: ${limit:.2f}; remaining: {shown}")
+    if left is not None and max_spend is not None and left < max_spend:
+        return (f"the key has ${left:.2f} left of its ${limit:.2f} limit, less than this "
+                f"run's --max-spend ${max_spend:.2f}. Raise the key's limit, or lower "
+                f"--max-spend, then run again. No call was made.")
+    return None
+
+
 def call_model(model: str, system: str, messages: List[dict], *, batch: bool = False) -> Reply:
     if PROVIDER == "openrouter":
         return _openrouter_call(model + (":batch" if batch else ""), system, messages)
@@ -1538,6 +1589,10 @@ def run(lane: str, patterns: Sequence[str], langs: Sequence[str], *, max_keys: i
     # Before the first call, for every language in the selection: a glossary
     # discovered missing on language 19 of 28 means 18 were drafted without one.
     gloss.require(sorted(selection))
+    refused = key_preflight(max_spend)
+    if refused:
+        print(f"[refuse] {refused}")
+        return 2
 
     en = load(CANONICAL / "en.json")
     spend = Spend()
@@ -1793,7 +1848,8 @@ def self_test() -> int:
         """The judge: flags a string still saying ノード (node), or every string."""
         return {k: (term if every or (stale and "ノード" in v) else []) for k, v in asked.items() if k not in skip}
 
-    def run_case(script, keys, *, lane="evaluate", parallel=1, langs=(lang,), max_spend=None):
+    def run_case(script, keys, *, lane="evaluate", parallel=1, langs=(lang,), max_spend=None,
+                 provider="selftest", key_status=None):
         calls: List[Tuple[str, str, List[str]]] = []
         writes: Dict[str, str] = {}
         lock = threading.Lock()
@@ -1812,7 +1868,9 @@ def self_test() -> int:
         swap = {"call_model": fake_call, "insert": fake_insert, "CHUNK": 2, "PARALLEL": parallel,
                 "_review_model": lambda: "selftest/judge",
                 "select": lambda *a, **kw: (en_flat, {l: list(keys) for l in langs}),
-                "current_values": lambda l: dict(shipped) if lane != "translate" else {}}
+                "current_values": lambda l: dict(shipped) if lane != "translate" else {},
+                # Never the network: the key's status is the case's, or none.
+                "PROVIDER": provider, "_key_status": lambda: key_status}
         g = globals()
         saved = {k: g[k] for k in swap}
         saved_allow = same.load_allow
@@ -2126,6 +2184,45 @@ def self_test() -> int:
         ("a mixed language scores only the keys a review reached",
          mixed.startswith("[evaluate] ja: 1/2 reviewed key(s) with findings, worst MQM score ")
          and mixed.endswith("; 1 UNREVIEWED (no score: nobody read them)")),
+    ]
+
+    # 14. The preflight: the key's limit and what remains are printed, never the
+    # key, and a run that could spend more than the key has left does not start.
+    def s17(kind, model, asked):
+        if kind == "review":
+            return ok(judge(asked, stale=False))
+        return ok({"translations": {x: fixed[x] for x in asked}, "refusals": {}})
+    secret = "sk-or-v1-preflight-selftest"
+    reply = {"label": secret[:12] + "...", "limit": 100, "usage": 95.5, "limit_remaining": 4.5,
+             "is_free_tier": False}
+    saved_key = os.environ.get("OPENROUTER_API_KEY")
+    os.environ["OPENROUTER_API_KEY"] = secret
+    try:
+        low = run_case(s17, ["selftest.k1"], provider="openrouter", key_status=reply, max_spend=10)
+        enough = run_case(s17, ["selftest.k1"], provider="openrouter",
+                          key_status=dict(reply, limit_remaining=50.0), max_spend=10)
+        unlimited = run_case(s17, ["selftest.k1"], provider="openrouter",
+                             key_status=dict(reply, limit=None, limit_remaining=None), max_spend=10)
+        unread = run_case(s17, ["selftest.k1"], provider="openrouter", key_status=None, max_spend=10)
+    finally:
+        if saved_key is None:
+            os.environ.pop("OPENROUTER_API_KEY", None)
+        else:
+            os.environ["OPENROUTER_API_KEY"] = saved_key
+    logs = low[4] + enough[4] + unlimited[4] + unread[4]
+    checks += [
+        ("the preflight prints the key's limit and what remains",
+         "[preflight] key limit: $100.00; remaining: $4.50" in low[4]
+         and "[preflight] key limit: $100.00; remaining: $50.00" in enough[4]),
+        ("below --max-spend, the run does not start and makes no call",
+         low[0] == 2 and not low[1] and "[refuse] the key has $4.50 left" in low[4]),
+        ("with enough left, the run goes on", enough[0] == 0 and enough[1]),
+        ("a key with no limit says so and goes on",
+         "key limit: none set" in unlimited[4] and unlimited[0] == 0 and unlimited[1]),
+        ("a reply that cannot be read is said, and the run goes on",
+         "could not read the key's limit" in unread[4] and unread[0] == 0 and unread[1]),
+        ("the preflight never prints the key or its label",
+         secret not in logs and secret[:12] not in logs),
     ]
 
     bad = [name for name, good in checks if not good]

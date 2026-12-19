@@ -135,12 +135,296 @@ def test_a_node_ios_leg_launches_no_mock_model(env, monkeypatch):
     assert "SIMCTL_CHILD_CIRIS_MOCK_LLM" not in launch_env
 
 
-def test_only_the_ios_leg_has_an_ai_part():
-    """The engine asks `callable(getattr(host, "ai", None))`: a leg without one is `unimplemented` by name, never a
-    quiet node run (ciris_harness.platform_leg.decide_model)."""
-    assert callable(getattr(ph.ClientPlatform("ios"), "ai", None))
+def test_every_leg_has_an_ai_part_and_only_ios_s_is_the_app_s_own_agent():
+    """The engine asks `callable(getattr(host, "ai", None))` before bring-up on a with-AI run (a leg without one is
+    `unimplemented` by name, ciris_harness.platform_leg.decide_model). iOS hands over the app's embedded agent; every
+    other leg the run's agent, which the host starts on the runner (CIRISClient#542)."""
+    ios = ph.ClientPlatform("ios")
+    assert ios.ai == ios._ai_ios
     for name in ("linux", "macos", "windows", "android"):
-        assert getattr(ph.ClientPlatform(name), "ai", None) is None, name
+        host = ph.ClientPlatform(name)
+        assert callable(getattr(host, "ai", None)) and host.ai == host._ai_runner, name
+
+
+# ── a with-AI leg off iOS: the run's ciris-agent, installed and started on the runner (CIRISClient#542) ────────────
+
+AGENT = {"server": {"version": "v0.7.1"},
+         "agent": {"name": "agent", "spec": "pin", "form": "pin", "status": "resolved", "version": "v3.0.11-stable",
+                   "source": "latest-release", "detail": {"pypi": "3.0.11", "server": "0.7.1"}}}
+MOCK_MODEL = {"asked": "mock:llm", "provider": "mock", "id": "llm", "secret": "", "required": False}
+
+
+@pytest.fixture()
+def ai_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("HARNESS_COMPONENTS", json.dumps(AGENT))
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def _ai_leg(tmp_path, platform="linux"):
+    leg = _leg(tmp_path, platform)
+    leg.model = dict(MOCK_MODEL)
+    return leg
+
+
+def test_the_run_s_agent_is_the_one_resolve_recorded_and_none_is_a_failure_by_name():
+    assert ph.agent_component({"HARNESS_COMPONENTS": json.dumps(AGENT)}) == {
+        "version": "v3.0.11-stable", "pypi": "3.0.11", "server": "0.7.1"}
+    unused = {**AGENT, "agent": {"name": "agent", "spec": "none", "form": "none", "status": "unused",
+                                 "note": "agent: none (not part of this run)", "detail": {}}}
+    for env in ({"HARNESS_COMPONENTS": json.dumps(unused)}, {"HARNESS_COMPONENTS": json.dumps({"server": {}})},
+                {"HARNESS_COMPONENTS": "not json"}, {}):
+        with pytest.raises(ph.LegFailed, match=r"components: \{agent: pin\}"):
+            ph.agent_component(env)
+
+
+def agent_sh(calls, have=("3.0.11", "0.7.1")):
+    """The node download of fake_sh, a venv, a pip install, and the venv's own account of what it holds."""
+    base = fake_sh(calls)
+    installed = []
+
+    def sh(cmd, **kw):
+        if cmd[1:3] == ["-m", "venv"]:
+            calls.append(cmd)
+            (Path(cmd[3]) / "bin").mkdir(parents=True, exist_ok=True)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if cmd[1:4] == ["-m", "pip", "install"]:
+            calls.append(cmd)
+            Path(cmd[0]).write_text("#!/bin/sh\n")
+            installed.append(cmd[-1])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if cmd[1] == "-c" and "importlib.metadata" in cmd[2]:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0 if installed else 1, " ".join(have) + "\n" if installed else "",
+                                               "" if installed else "No module named ciris_agent")
+        return base(cmd, **kw)
+    return sh
+
+
+def test_a_with_ai_desktop_leg_installs_the_run_s_agent_into_a_venv_and_a_node_leg_does_not(ai_env):
+    calls = []
+    host = ph.ClientPlatform("linux", run_plan=Plans(), sh=agent_sh(calls))
+    host._artifact = lambda: Path("/b/CIRIS.jar")
+    leg = _ai_leg(ai_env)
+    said = host.install(leg, 600)
+    pip = next(c for c in calls if c[1:4] == ["-m", "pip", "install"])
+    assert pip[-1] == "ciris-agent==3.0.11" and pip[0] == str(Path(leg.work) / "agent" / "venv" / "bin" / "python")
+    assert leg.info["agent"] == {"version": "v3.0.11-stable", "pypi": "3.0.11", "ciris_server": "0.7.1",
+                                 "pinned_server": "0.7.1", "python": pip[0]}
+    assert "ciris-agent 3.0.11 with its ciris-server 0.7.1" in said and "two-node peer" not in said
+    # the run's server is still downloaded: it is the two-node peer's binary
+    assert leg.vars["node_binary"].endswith("ciris-server")
+    calls.clear()
+    node = ph.ClientPlatform("linux", run_plan=Plans(), sh=agent_sh(calls))
+    node._artifact = lambda: Path("/b/CIRIS.jar")
+    plain = _leg(ai_env, "linux")
+    node.install(plain, 600)
+    assert not any("pip" in c for c in calls) and "agent" not in plain.info
+
+
+def test_an_agent_that_did_not_install_fails_install_by_name(ai_env):
+    calls = []
+    host = ph.ClientPlatform("linux", run_plan=Plans(), sh=agent_sh(calls, have=("3.0.10", "0.7.1")))
+    host._artifact = lambda: Path("/b/CIRIS.jar")
+    with pytest.raises(ph.LegFailed, match=r"ciris-agent==3.0.11 and the venv reports \('3.0.10'"):
+        host.install(_ai_leg(ai_env), 600)
+
+
+class FakeAgent:
+    """The agent's process, as Popen gives it: alive until told otherwise."""
+    pid = 4242
+
+    def __init__(self, argv, stdout=None, stderr=None, env=None, **kw):
+        FakeAgent.started = (argv, env, kw)
+        self.returncode = None
+
+    def poll(self):
+        return self.returncode
+
+
+def _started_agent(ai_env, monkeypatch, platform="linux", healths=None):
+    from testing.gate import node_guard
+    healths = list(healths or [{"data": {"initialization_complete": False}},
+                               {"data": {"initialization_complete": True, "status": "critical",
+                                         "cognitive_state": "SETUP", "version": "3.0.11"}}])
+    asked = []
+
+    def read_health(url, timeout=5.0):
+        asked.append(url)
+        if url.endswith(":8080/v1/system/health"):
+            return healths.pop(0) if len(healths) > 1 else healths[0]
+        return {"status": "ok", "mesh": "up"}
+    monkeypatch.setattr(node_guard, "read_health", read_health)
+    monkeypatch.setattr(node_guard, "wait_ports_free", lambda host, ports, timeout: [])
+    monkeypatch.setattr(ph.subprocess, "Popen", FakeAgent)
+    monkeypatch.setattr(ph.os, "getpgid", lambda pid: pid)
+    monkeypatch.setattr(ph.time, "sleep", lambda s: None)
+    from ciris_harness import teardown as engine_teardown
+    monkeypatch.setattr(engine_teardown, "register_process", lambda *a: None)
+    host = ph.ClientPlatform(platform, run_plan=Plans())
+    leg = _ai_leg(ai_env, platform)
+    leg.node_env = {capped.IDENTITY_TTL_ENV: "3900"}
+    python = Path(leg.work) / "agent" / "venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text("#!/bin/sh\n")
+    leg.info["agent"] = {"pypi": "3.0.11", "ciris_server": "0.7.1"}
+    return host, leg, asked
+
+
+def test_a_with_ai_leg_s_node_is_the_agent_started_as_the_retired_action_started_it(ai_env, monkeypatch):
+    host, leg, asked = _started_agent(ai_env, monkeypatch)
+    said = host.node(leg, 420)
+    argv, env, kw = FakeAgent.started
+    assert argv[1:] == ["-m", "ciris_engine.cli", "--adapter", "api", "--port", "8080", "--mock-llm"]
+    assert "--bootstrap" not in argv and not any("ciris-server" in a for a in argv), "no bare node beside it"
+    home = Path(leg.work) / "agent-home"
+    assert env["CIRIS_HOME"] == str(home) and home.is_dir()
+    assert (env["CIRIS_DEVICE_CLASS"], env["CIRIS_TRACE_RUN_KIND"], env["CIRIS_MOCK_LLM"]) == ("laptop", "qa", "true")
+    assert env[capped.IDENTITY_TTL_ENV] == "3900" and kw.get("start_new_session") is True
+    # ready is initialization_complete (asked until it said so), then its node's /health
+    assert asked[:2] == ["http://127.0.0.1:8080/v1/system/health"] * 2 and asked[-1] == "http://127.0.0.1:4243/health"
+    assert leg.node_url == "http://127.0.0.1:4243" and (Path(leg.work) / "node.pid").read_text() == "4242"
+    assert leg.info["agent"]["health"]["cognitive_state"] == "SETUP" and leg.info["node_reach"] == "canonical"
+    assert "ciris-agent 3.0.11 serving" in said and "ciris-server 0.7.1" in said and "--mock-llm" in said
+
+
+def test_a_with_ai_leg_on_a_provider_s_model_starts_the_agent_without_the_mock(ai_env, monkeypatch):
+    host, leg, _ = _started_agent(ai_env, monkeypatch)
+    leg.model = {"asked": "openrouter:x/y", "provider": "openrouter", "id": "x/y", "secret": "OPENROUTER_API_KEY"}
+    host.node(leg, 420)
+    argv, env, _ = FakeAgent.started
+    assert "--mock-llm" not in argv and "CIRIS_MOCK_LLM" not in env
+
+
+def test_a_with_ai_leg_starts_from_a_first_run_or_not_at_all(ai_env, monkeypatch):
+    host, leg, _ = _started_agent(ai_env, monkeypatch)
+    home = Path(leg.work) / "agent-home"
+    home.mkdir(parents=True)
+    (home / ".env").write_text("CIRIS_RUN_WITHOUT_AI=true\n")
+    FakeAgent.started = None
+    with pytest.raises(ph.LegFailed, match="starts the agent on a first run"):
+        host.node(leg, 420)
+    assert FakeAgent.started is None
+
+
+def test_an_agent_that_exits_before_it_serves_fails_node_with_its_log(ai_env, monkeypatch):
+    host, leg, _ = _started_agent(ai_env, monkeypatch, healths=[None])
+
+    class Dies(FakeAgent):
+        def __init__(self, argv, stdout=None, **kw):
+            super().__init__(argv, stdout=stdout, **kw)
+            stdout.write(b"Edge transport ports are held by another process\n")
+            stdout.flush()
+            self.returncode = 1
+    monkeypatch.setattr(ph.subprocess, "Popen", Dies)
+    with pytest.raises(ph.LegFailed, match=r"ciris-agent exited \(1\).*Edge transport ports are held"):
+        host.node(leg, 420)
+
+
+def test_the_agent_s_node_without_a_mesh_fails_node(ai_env, monkeypatch):
+    from testing.gate import node_guard
+    host, leg, _ = _started_agent(ai_env, monkeypatch)
+    ready = {"data": {"initialization_complete": True}}
+    monkeypatch.setattr(node_guard, "read_health",
+                        lambda url, timeout=5.0: ready if ":8080" in url else {"status": "ok", "mesh": "down"})
+    with pytest.raises(ph.LegFailed, match="the agent's node serves without a mesh"):
+        host.node(leg, 420)
+
+
+def test_a_with_ai_desktop_launch_shares_the_agent_s_home_and_a_node_launch_does_not(ai_env):
+    for leg, home in ((_ai_leg(ai_env), True), (_leg(ai_env, "linux"), False)):
+        plans = Plans()
+        host = ph.ClientPlatform("linux", run_plan=plans)
+        host.artifact = Path("/b/CIRIS.jar")
+        host.launch(leg, 60)
+        (_, steps), = plans.ran
+        env = steps["launch"].env
+        assert env["CIRIS_TEST_MODE"] == "true" and ("CIRIS_HOME" in env) is home
+        assert env.get("CIRIS_HOME", str(Path(leg.work) / "agent-home")) == str(Path(leg.work) / "agent-home")
+
+
+def test_a_with_ai_android_launch_reverses_the_agent_too_and_a_node_launch_does_not(ai_env, monkeypatch):
+    monkeypatch.setattr(bringup, "node_claim_pin", lambda url: "FCZX-WTDT")
+    for leg, agent in ((_ai_leg(ai_env, "android"), True), (_leg(ai_env, "android"), False)):
+        plans = Plans()
+        host = ph.ClientPlatform("android", run_plan=plans)
+        leg.node_url = "http://127.0.0.1:4243"
+        host.launch(leg, 300)
+        (names, steps), = plans.ran
+        assert ("reverse-agent" in names) is agent
+        if agent:
+            assert names.index("reverse-node") < names.index("reverse-agent") < names.index("launch")
+            assert steps["reverse-agent"].cmd[-3:] == ["reverse", "tcp:8080", "tcp:8080"]
+
+
+def _answers(monkeypatch, asked):
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(url, timeout=0):
+        asked.append(url)
+        return Answer()
+    monkeypatch.setattr(ph.urllib.request, "urlopen", urlopen)
+
+
+@pytest.mark.parametrize("platform", ["linux", "android"])
+def test_the_runner_s_ai_part_hands_over_the_agent_the_node_step_started(ai_env, monkeypatch, platform):
+    asked = []
+    _answers(monkeypatch, asked)
+    host, leg = ph.ClientPlatform(platform), _ai_leg(ai_env, platform)
+    leg.info["agent"] = {"pypi": "3.0.11"}
+    said = host.ai(leg, 30)
+    assert leg.agent_url == "http://127.0.0.1:8080" and asked == ["http://127.0.0.1:8080/v1/setup/status"]
+    assert leg.info["agent"]["embedded"] is False and leg.info["agent"]["mock_llm"] is True
+    assert "ciris-agent 3.0.11 answers" in said and ("adb reverse" in said) is (platform == "android")
+
+
+def test_entry_tells_the_walk_whether_the_leg_has_an_agent(ai_env, monkeypatch):
+    from testing.gate import run_platform
+    seen = []
+
+    def walk(drv, rep, shots, platform, args_timeout=120.0, with_ai=False):
+        seen.append(with_ai)
+        rep.add("entry-screen", True, "'Setup' after 2s")
+    monkeypatch.setattr(run_platform, "walk", walk)
+    monkeypatch.setattr("testing.gate.platforms.build_platform", lambda args: SimpleNamespace())
+    monkeypatch.setattr(ph.ClientPlatform, "_variants", lambda self, drv, leg: "")
+    for leg in (_ai_leg(ai_env), _leg(ai_env, "linux")):
+        leg.test_url = "http://127.0.0.1:9"
+        ph.ClientPlatform("linux").entry(leg, 10)
+    assert seen == [True, False]
+
+
+def test_a_with_ai_linux_leg_runs_through_the_engine_to_the_first_run_with_an_agent(ai_env, monkeypatch):
+    """The whole with-AI leg through the engine, the steps faked but `ai`: the model row passes (the host has an `ai`
+    part), the `ai` step hands the agent over, and the first run goes in card mode `agent` with the mock's texts and
+    the agent's URL. Before CIRISClient#542 this leg stopped at the model row, `unimplemented`."""
+    asked, cmds = [], []
+    _answers(monkeypatch, asked)
+    monkeypatch.delenv("HARNESS_CARD_MODE", raising=False)
+    host = ph.ClientPlatform("linux", run_plan=Plans(), sh=agent_sh([]))
+    for step in ("boot", "install", "node", "launch", "health", "entry"):
+        monkeypatch.setattr(host, step, lambda leg, t, _s=step: f"{_s} faked")
+
+    def command(argv, cwd, limit, log, env_=None):
+        cmds.append(argv)
+        return 0, ""
+    leg = _leg(ai_env, "linux")
+    leg.test_url, leg.node_url = "http://127.0.0.1:9091", "http://127.0.0.1:4243"
+    run = pl.LegRun(host, leg, pl.Request(mode="run", target="new_id_with_agent", model="mock:llm"),
+                    ai_env / "records", capped.MeshClock(capped.clamp(20)), root=ai_env, command=command)
+    doc = run.run()
+    assert next(m for m in doc["mode"] if m["name"] == "model")["verdict"] == "pass"
+    assert [s["name"] for s in doc["steps"]] == list(pl.STEPS) + ["ai"] and doc["steps"][-1]["outcome"] == "pass"
+    first = cmds[0]
+    assert first[first.index("run") + 1] == "new_id_with_agent" and first[first.index("--mode") + 1] == "agent"
+    assert "api_key=mock" in first and first[first.index("--agent-url") + 1] == "http://127.0.0.1:8080"
 
 
 def test_the_ios_ai_part_hands_over_the_embedded_agent(env, monkeypatch):

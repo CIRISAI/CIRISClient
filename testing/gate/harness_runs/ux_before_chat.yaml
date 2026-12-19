@@ -22,7 +22,9 @@
 #
 #     python3 -m testing.gate.local_ios ux_before_chat --capture clips --model mock:llm
 #
-# A desktop node run is unchanged (bare `mock`: no agent, `new_id`). Android has no `ai` part yet.
+# A desktop node run is unchanged (bare `mock`: no agent, `new_id`). In CI, a with-AI run is ux_before_chat_agent.yaml
+# with `-f model=mock:llm`: off iOS the host runs the agent on the runner (Linux and Android), and that spec names which
+# one (`components.agent`); this one names none, so a with-AI leg off iOS fails on it by name.
 #
 # THE STILLS NAME ACTS AND ANSWERS, not step numbers, so they land on the same moment in a plan of another length (the
 # refactor's arm B). The engine takes stills when the capture is `stills`; with `clips` it films and takes none.
