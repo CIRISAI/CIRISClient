@@ -14,9 +14,9 @@ Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 | Owner | Keys |
 |---|---|
 | client | 5363 |
-| server | 393 |
+| server | 392 |
 | agent | 28 |
-| unclaimed | 724 |
+| unclaimed | 725 |
 
 ## Held in the app
 
@@ -104,8 +104,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `self` | 6 |
 | `startup` | 6 |
 | `consent` | 5 |
+| `trust_root` | 4 |
 | `system` | 3 |
-| `trust_root` | 3 |
 | `decisions` | 2 |
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
