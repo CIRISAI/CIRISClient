@@ -7,20 +7,25 @@
 # ._variants) and records `info.variants` {given, reported}. A UX change behind a real variant is run the same way,
 # and then the stills differ.
 #
-# Desktop only (Linux): a leg drives one app, and this spec's one device names its platform.
+# Every leg the caller asks for. A leg drives one app, and a spec whose one device names no platform is that app on
+# each leg. Until CIRISClient#541 the device named `platform: linux`, so an Android leg had no device and stopped
+# with `error` at its start ("no device of the run spec is on android"). Each app takes the variant its own way
+# (testing/gate/bringup.py): the desktop inherits the leg's environment, Android takes `am start --es` extras, and iOS
+# takes SIMCTL_CHILD_* variables.
 #
-#     gh workflow run harness-five-platform.yml -f spec=demo_variant_ab -f platforms=linux -f capture=stills \
-#        -f ab_variant=CIRIS_VARIANT_DEMO=on -f duration_minutes=20
+#     gh workflow run harness-five-platform.yml -f spec=demo_variant_ab -f platforms="linux android" \
+#        -f capture=stills -f ab_variant=CIRIS_VARIANT_DEMO=on -f server_version=v0.7.1 -f duration_minutes=20
 harness_run: 1
 run: demo_variant_ab
-says: "the first run to new_id on Linux, control against CIRIS_VARIANT_DEMO=on, stills at the You step and at the end"
+says: "the first run to new_id, control against CIRIS_VARIANT_DEMO=on, stills at the You step and at the end"
 components: {server: pin, client: pin, agent: none}
 duration_minutes: 20
 capture: stills
 devices:
-  app: {platform: linux, destination: new_id}
+  app: {destination: new_id}
 stills:
-  # Step 3 of `ciris-harness plan new_id --mode node` is `press use_local`: the You step is on screen after it.
+  # Step 3 of `ciris-harness plan new_id --mode node` is `press use_local`: the You step is on screen after it. A
+  # first run's plan has no window, so the step is the same on a desktop and a phone (both legs run in node mode).
   - {name: you_step, device: app, after: 3, caption: "the You step, before anything is typed"}
   - {name: done, device: app, caption: "where the first run ends (auto_open)"}
 ab:

@@ -67,7 +67,8 @@ import kotlin.math.sqrt
 fun SchoolBand(
     modifier: Modifier = Modifier,
     height: Dp = 184.dp,
-    reducedMotion: Boolean = LocalReducedMotion.current,
+    // In test mode the school is one still frame (UxVariants.holdsStill), so two runs take the same still.
+    reducedMotion: Boolean = LocalReducedMotion.current || ai.ciris.mobile.shared.testing.UxVariants.holdsStill(),
 ) {
     val ocean = CirisTheme.ground.ocean
     val ground = CirisTheme.tokens.ground
