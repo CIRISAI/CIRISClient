@@ -5251,7 +5251,11 @@
     "rail_open": "Nuna gefe",
     "rail_close": "Ɓoye gefe",
     "back": "Komawa",
-    "instrument_line": "Abubuwanku — ba a cikin da'ira ba"
+    "instrument_line": "Abubuwanku — ba a cikin da'ira ba",
+    "destination": {
+      "me": "Ni",
+      "more": "Ƙari"
+    }
   },
   "network": {
     "announces": {

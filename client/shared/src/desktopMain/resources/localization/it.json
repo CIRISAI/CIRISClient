@@ -5251,7 +5251,11 @@
     "rail_open": "Mostra la barra laterale",
     "rail_close": "Nascondi la barra laterale",
     "back": "Indietro",
-    "instrument_line": "le tue cose — non in un cerchio"
+    "instrument_line": "le tue cose — non in un cerchio",
+    "destination": {
+      "me": "Io",
+      "more": "Altro"
+    }
   },
   "network": {
     "announces": {

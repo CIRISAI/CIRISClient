@@ -5251,7 +5251,11 @@
     "rail_open": "サイドバーを表示",
     "rail_close": "サイドバーを非表示",
     "back": "戻る",
-    "instrument_line": "自分のもの — どのサークルにも属さないもの"
+    "instrument_line": "自分のもの — どのサークルにも属さないもの",
+    "destination": {
+      "me": "自分",
+      "more": "その他"
+    }
   },
   "network": {
     "announces": {
