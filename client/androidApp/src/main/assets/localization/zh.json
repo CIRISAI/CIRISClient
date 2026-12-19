@@ -416,7 +416,7 @@
         "title": "章程性"
       },
       "delegation": {
-        "description": "委派图：此智能体委派出去和接受委派的范围，带授权时间戳、evidence_refs 以及任何撤回链。四项结构性原语之一 — 与联邦目录共同拥有。",
+        "description": "委派图：此 AI 助手委派出去和接受委派的范围，带授权时间戳、evidence_refs 以及任何撤回链。四项结构性原语之一 — 与联邦目录共同拥有。",
         "title": "委派"
       },
       "environment_graph": {
@@ -3402,9 +3402,9 @@
     "verify_hash_label": "构建哈希",
     "verify_button": "检查",
     "verify_undeclared_title": "本设备无法说明自己是否验证构建版本",
-    "verify_undeclared_body": "本节点的版本早于能力声明机制，因此无法作答。更新版本的节点可以验证构建版本。",
+    "verify_undeclared_body": "本设备的版本早于能力声明机制，因此无法作答。更新版本的节点可以验证构建版本。",
     "verify_absent_title": "本设备不验证构建版本",
-    "verify_absent_body": "本节点未持有注册表，因此无法检查构建版本。其他节点可以。",
+    "verify_absent_body": "本设备未持有注册表，因此无法检查构建版本。其他节点可以。",
     "verify_unreachable_title": "无法连接到本设备",
     "verify_unreachable_body": "本设备未作应答，因此我们不知道它是否能够验证构建。这并不是您正在检查的那个构建的问题。",
     "verify_status_registered": "已注册",
@@ -4097,7 +4097,7 @@
     "trust_root_state_entrenched": "已扎根：所有需要根的检查均可通过",
     "trust_root_state_pre_genesis": "尚未扎根：{leg} 分支未安装",
     "trust_root_state_unknown": "本设备报告了一个本应用无法识别的状态：{state}",
-    "trust_root_state_unreadable": "未知：节点无法读取自己的 {leg} 分支",
+    "trust_root_state_unreadable": "未知：本设备无法读取自己的 {leg} 分支",
     "trust_root_title": "本设备的信任根",
     "trust_root_unknown": "本设备未说明",
     "trust_root_untrust_btn": "取消信任",
@@ -5797,7 +5797,7 @@
         "unavailable": "无法读取本设备的接收拒绝台账，因此此处没有任何内容能描述准入门拒绝了什么。正是一个无人读取的门，让每天 8,631 次正确的拒绝在 71 小时里无人察觉地持续发生。"
       },
       "node_state": {
-        "unavailable": "无法从基底读取本节点的状态信号，因此此处没有任何内容能描述它的信任根、密钥效力状态、隔离、consent SLA 或对等配额。来自一个未被读取的来源的坏消息缺失，并不是好消息。"
+        "unavailable": "无法从基底读取本设备的状态信号，因此此处没有任何内容能描述它的信任根、密钥效力状态、隔离、consent SLA 或对等配额。来自一个未被读取的来源的坏消息缺失，并不是好消息。"
       },
       "trace_corpus": {
         "unavailable": "无法读取本设备的轨迹语料库，因此此处没有任何内容能描述它准入了什么。从一个未被读取的语料库中看不到到达记录，并不等于没有到达。"
@@ -6176,7 +6176,7 @@
     "bundle_unlabelled": "此捆绑包是在信任根行带有其用途标签（trust:charter:v1）之前铸造的；在本设备上安装它将等同于完全没有章程。请改为从最终创世（FSD/FINAL_GENESIS.md）导入捆绑包。本设备上没有任何内容发生变化。",
     "bundle_not_in_force": "本设备尚未以其携带的信任包运行，因此当前不以任何信任包为依据行事。",
     "not_a_serve_node": "本设备并非其所携带信任包的服务节点，因此不提供任何传输行",
-    "no_transit_row": "此节点尚未发布任何带有传输 KEX 密钥对的已签名路由行——它需要运行密封传输版本（edge v43 及以上）的传输层",
+    "no_transit_row": "本设备尚未发布任何带有传输 KEX 密钥对的已签名路由行——它需要运行密封传输版本（edge v43 及以上）的传输层",
     "store_unavailable": "本设备无法读取自己的路由行",
     "genesis_unreadable": "本设备无法读取其创世记录。",
     "import_refused": "本设备未接受那些创世声明。",
@@ -6941,7 +6941,7 @@
     "peering_not_in_0_6": "此设备不支持以这种方式关联两台设备。请改用对方的联系人代码添加对方。"
   },
   "node_key": {
-    "split_engine_awaits_persist": "此节点尚无法在拆分的归属中为自己签名。"
+    "split_engine_awaits_persist": "本设备尚无法在拆分的归属中为自己签名。"
   },
   "self_identity": {
     "alias_held": "此主目录已持有以该名称命名的密钥。"

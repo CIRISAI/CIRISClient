@@ -58,8 +58,8 @@ Sentences that differ, most languages first:
 | Use a different account | 2 | 14 |
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
+| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
 | someone in this room | 2 | 11 |
-| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
 | This device has not judged its accord holders yet. This is not a | 2 | 7 |

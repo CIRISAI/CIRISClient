@@ -1067,7 +1067,7 @@
     "contact_requests_unignore": "Bỏ trạng thái bỏ qua",
     "final_genesis_amend_title": "Scrub lại gốc tin cậy",
     "final_genesis_amend_desc": "Một bản sửa đổi của gói mà thiết bị này đang chạy: mọi byte của gói được giữ nguyên như cũ, và hàng giao vận đã ký của mỗi nút canonical đã được sắp đặt sẽ được thêm vào, để một nút mới có thể kết nối tới canonical qua các liên kết được niêm phong. Bất kỳ hai trong ba người giữ nào ủy quyền cho nó, mỗi người một lần. Hãy chạy việc này trên nút cục bộ của riêng bạn, sau khi nút canonical chạy bản phát hành giao vận được niêm phong.",
-    "final_genesis_amend_too_old": "Nút này quá cũ để thực hiện scrub lại",
+    "final_genesis_amend_too_old": "Thiết bị này quá cũ để thực hiện scrub lại",
     "final_genesis_amend_too_old_body": "Nó không có các tuyến sửa đổi. Hãy nâng cấp thiết bị này lên CIRISServer 0.5.232 trở lên, sau đó mở lại mục này.",
     "final_genesis_amend_limits": "Điều này kiểm tra: thiết bị này xác minh gói đã sửa đổi bằng đúng các cổng kiểm tra mà một nút đang khởi động chạy qua. Điều nó không kiểm tra: liệu địa chỉ hoặc cặp giao vận của canonical có đúng là cái mà người vận hành của nó dự định hay không — hãy so sánh dấu vân tay với máy chủ canonical.",
     "final_genesis_amend_mode_label": "Chế độ",
@@ -4019,7 +4019,7 @@
     "moderation_named_error": "Không thể hỏi thiết bị này về cộng đồng đó ({detail}). Đây KHÔNG phải là một báo cáo rằng cộng đồng đó có người kiểm duyệt.",
     "moderation_named_not_on_this_node": "Thiết bị này chưa thể cho biết ai kiểm duyệt một cộng đồng: nó không có tuyến xác định người kiểm duyệt. Đây KHÔNG phải là một báo cáo rằng cộng đồng đó có người kiểm duyệt.",
     "moderation_verdict_unknown": "Thiết bị này đã trả lời một phán quyết mà ứng dụng này không biết ({verdict}). Hãy coi cộng đồng này là chưa được phép hoạt động.",
-    "moderation_candidate_row": "Ứng viên: {candidate}. Nút nêu tên người đó, nhưng chưa nêu quá trình đã chọn ra họ.",
+    "moderation_candidate_row": "Ứng viên: {candidate}. Thiết bị này nêu tên người đó, nhưng chưa nêu quá trình đã chọn ra họ.",
     "skill_remove_fact_actor": "Ai hành động",
     "skill_remove_actor": "Bạn, với vai trò quản trị viên của trợ lý AI này. Trợ lý AI này không ghi lại chữ ký cho việc gỡ bỏ.",
     "skill_held_title": "Các kỹ năng mà trợ lý AI này mang theo",
@@ -6941,7 +6941,7 @@
     "peering_not_in_0_6": "Việc liên kết hai thiết bị theo cách này chưa khả dụng trên thiết bị này. Hãy thêm người đó bằng mã liên hệ của họ thay vào đó."
   },
   "node_key": {
-    "split_engine_awaits_persist": "Nút này chưa thể tự ký cho mình trên một thư mục chính bị chia tách."
+    "split_engine_awaits_persist": "Thiết bị này chưa thể tự ký cho mình trên một thư mục chính bị chia tách."
   },
   "self_identity": {
     "alias_held": "Home này đã giữ một khóa với tên đó."
