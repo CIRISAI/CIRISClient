@@ -125,16 +125,24 @@ def test_capture_and_a_b_are_forwarded_and_off_on_a_schedule(caller):
     assert len(inputs) <= 25, "workflow_dispatch takes at most 25 inputs"
 
 
-def test_the_demo_variant_a_b_spec_resolves_on_the_linux_leg():
-    """testing/gate/harness_runs/demo_variant_ab.yaml: desktop only, two stills, arm B is CIRIS_VARIANT_DEMO=on, the
-    variant the app knows (UxVariants.DEMO)."""
+def test_the_demo_variant_a_b_spec_resolves_on_every_leg():
+    """testing/gate/harness_runs/demo_variant_ab.yaml: one device that names no platform, so it is the app on every
+    leg (CIRISClient#541 ran it on Linux and Android); two stills, the first on the You step; arm B is
+    CIRIS_VARIANT_DEMO=on, the variant the app knows (UxVariants.DEMO)."""
     from ciris_harness import ab, capture
     from ciris_harness import card_plan as cp
+    from ciris_harness import first_run as fr
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     spec = run_spec.load(run_spec.find("demo_variant_ab", cfg.runs, ROOT))
-    assert capture.stills_problems(spec, ["linux"]) == [] and capture.leg_device(spec, "linux") == ("app", "")
-    assert capture.leg_device(spec, "android")[0] is None, "desktop only"
+    legs = ["linux", "macos", "windows", "android", "ios"]
+    assert capture.stills_problems(spec, legs) == []
+    assert {p: capture.leg_device(spec, p) for p in legs} == {p: ("app", "") for p in legs}
     assert [s["name"] for s in spec["stills"]] == ["you_step", "done"]
+    # `after: 3` is the You step: a first run's plan has no window, so it is the same step on a desktop and a phone
+    plan = cp.plan(cp.Journey(cfg=cfg), "new_id", texts={**fr.DEFAULT_TEXTS, "confirm": fr.DEFAULT_TEXTS["password"]},
+                   context={"mode": "node"})
+    third = plan.steps[spec["stills"][0]["after"] - 1]
+    assert (third.card, third.inst) == ("CSD-083", "use_local"), third.label
     assert ab.from_spec(spec["ab"]) == ("", {"CIRIS_VARIANT_DEMO": "on"})
     assert ab.parse_variant("CIRIS_VARIANT_DEMO=on") == {"CIRIS_VARIANT_DEMO": "on"}
     assert spec["devices"]["app"]["destination"] in set(cp.Journey(cfg=cfg).ov.destinations)
