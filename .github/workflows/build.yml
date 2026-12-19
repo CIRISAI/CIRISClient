@@ -163,9 +163,24 @@ jobs:
         # A clause copied from the key's English passes every structural check and
         # the judge's batch; this is the one place that sees it. Excuses live in
         # localization/english_fragments_allow.tsv with a reason, and go stale loudly.
+        # A whole value still its English fails too, unless
+        # localization/english_identical_allow.tsv excuses it with a reason; the
+        # lane reads the same file. The lane's self-test plants the replies it must
+        # name (cut off, left out, unparseable, untranslated, the old word): no
+        # call is made, so it runs here and not only when a lane runs.
         run: |
           python3 packaging/check_english_fragments.py --self-test
           python3 packaging/check_english_fragments.py
+          python3 localization/localize.py --self-test
+
+      - name: The person's words, "this device" and "AI assistant", on the English surface
+        # CIRISClient#381: a string a person reads says "this device", "your devices" and "AI assistant";
+        # "node" and "agent" are the system's words. A string that says one fails unless its key is on
+        # packaging/person_words_technical.tsv, with why, or in packaging/person_words_baseline.tsv, a ratchet
+        # that only shrinks. Prints the counts per key prefix. --self-test plants each defect first.
+        run: |
+          python3 packaging/check_person_words.py --self-test
+          python3 packaging/check_person_words.py
 
       - name: The string inventory is current
         # FSD/TEXT_REFERENCES.md stage 1: every key has a row, regenerated from the

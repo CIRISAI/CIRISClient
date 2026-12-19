@@ -157,11 +157,26 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   (the serve node the genesis seats). Restoring that noun — "canonical node" —
   is the meaning, not an addition, and a reviewer must not count it as one;
   rendering the bare adjective as a noun most languages cannot use is the error.
-  (0.5.220: 19 of 28 locales rejected on every rung over exactly this.)
+  (0.5.220: 19 of 28 locales rejected on every rung over exactly this.) The
+  plural noun "the canonicals" is the same ellipsis, for the canonical nodes;
+  judges in four locales rejected it again in 0.6.14.
 - **The corpus outranks your instinct.** A rendering that disagrees with the
   shipped anchors is wrong even when it is defensible, because the anchors are
   what users are already reading. Say so if you think the corpus is wrong;
   do not quietly diverge from it.
+- **A dated ruling outranks the corpus.** The glossary's "Person-Facing Words
+  (2026-12-14)" rows replace the corpus words for "node" and "agent" wherever
+  the English now says "device", "this device", "your devices" or "AI
+  assistant". Strings shipped before that date still use the old words, and so
+  do anchors taken from them; they are what is being repaired, not a precedent.
+  In 0.6.14, judges in five languages (bn, mr, pt, sw, zh) rejected correct
+  repairs because they wanted the old word for "node" or "agent" back, and
+  passed 10,476 values in 28 languages, about half of that pass, that still
+  said it under English that no longer did. Such a value now carries a terminology
+  finding from `localization/old_words.py` whatever the review said: render
+  what the English says now. If the word renders something else in that
+  English (Vietnamese "nút" is also "button"), return the value unchanged and
+  give the reason in "refusals"; the judge then decides.
 - **Check the glossary before calling a term wrong.** A reviewer rejected
   Turkish "token" for "Token" and asked for "jeton", claiming the shipped
   strings use it; the tr glossary says "Token → Token" and every shipped
@@ -176,7 +191,26 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   names and terms the glossary keeps. An anchor that still carries an English
   clause is a defect, not a precedent. 0.5.239 found about 1,600 such values in 20
   languages, whole sentences among them, every one past review;
-  `packaging/check_english_fragments.py` now fails the build on them.
+  `packaging/check_english_fragments.py` now fails the build on them. A value
+  that is the whole English string is ACCURACY critical, never a locale nit:
+  the 0.6.14 wording pass left the English of 51 keys in all 28 languages, and
+  a judge graded "Choose a device" under Chinese as minor. A value stays the
+  same as the English only if `localization/english_identical_allow.tsv` lists
+  it with its reason. If you believe another value is right in English, return
+  it unchanged and give the reason in "refusals".
+- **Placeholders go where the grammar puts them.** Keep every placeholder
+  exactly as written, but put it where the target language's word order needs
+  it: Hausa, Yoruba and Swahili put "{count}" after the noun, Japanese and
+  Turkish put a verb's object before it. A placeholder's English position is
+  never a finding. In #527 a judge rejected correct Hausa on every rung because
+  "{count}" or "{have}" had moved, because the prompts themselves had said a
+  placeholder must not move. The one fixed order: two or more unnumbered `%s` or `%d` fill in
+  English order, so they keep their order relative to each other.
+- **A terminology finding quotes its glossary row.** Name the row, English and
+  target, as the glossary writes it ("Affiliations → Mambobi"). A finding that
+  cites a row the glossary does not have is void, and a repair must not act on
+  it. In #527 a judge rejected Hausa because "the glossary specifies that
+  Delete must be rendered as Share"; no glossary has that row.
 
 ## 4. Writing them in
 
@@ -192,10 +226,20 @@ canon = pathlib.Path(g.CANONICAL_BUNDLE)
 en = json.loads((canon / "en.json").read_text(encoding="utf-8"))
 values = {"mobile.some_key": "…"}
 
-bad = L.structural_problems(list(values), g.flat_values(en), values)
-assert not bad, bad                      # placeholders, before anything is written
+bad = L.structural_problems(list(values), g.flat_values(en), values, lang="yo")
+assert not bad, bad                      # placeholders, and no value left in English
 L.insert("yo", values, en, overwrite=True)   # all four mirrors, correct positions
 ```
+
+A value that is right in English in this language (a name, a code, a word the
+language spells the same way) is not written by hand past that check. It goes
+on `localization/english_identical_allow.tsv` with its reason, which the lane
+and `packaging/check_english_fragments.py` both read.
+
+`old_words.stale(lang, value, english)` (in `localization/`) names the words
+for "node" or "agent" a value still uses where its English names neither. It
+is not part of that check, because a word can render something else, but a
+hand-written value it flags needs a reason as good as a repair model's.
 
 Then the gates:
 

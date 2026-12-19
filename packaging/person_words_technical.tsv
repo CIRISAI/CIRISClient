@@ -1,0 +1,102 @@
+# Where "node" or "agent" may stay in a string a person reads (CIRISClient#381). Read by
+# packaging/check_person_words.py, which fails a string that says the word unless its key is here or in
+# packaging/person_words_baseline.tsv. The rulings (CSD-149 §2.2 carries the first):
+#   2026-12-14: what a person reads calls the thing they hold "this device" and their others "your devices".
+#     "Node" is the system's word: inside closed technical detail, and for a machine that is not the
+#     person's own device (a server someone runs).
+#   2026-12-15: the agent is the "AI assistant". "Agent" is the system's word: code, routes, cards and
+#     closed technical detail.
+#   2026-12-18, the client lead applying them: "node" may stay only for a machine that is not the person's
+#     own, or inside closed technical detail. A node the person claims becomes theirs, and one the app signs
+#     in to as someone who uses it is a device to them: neither is here. The kinds mesh, graph and name are
+#     this list's readings of the rulings, upheld that day.
+# One row per en.json key, tab-separated. `words` is what the string says: node, agent or node,agent. The
+# check fails when the string says a word its row does not name, or no longer says one its row names, or the
+# key is gone, so this list cannot outlive what it excuses. A row is a case argued, not a convenience: a
+# string about the person's own device or AI assistant is never here.
+#
+# kind:
+#   another    "node" names a machine that is not the person's own device: a server the mesh admits, seats or
+#              carries, a remote node the app does not own, the node that runs a call when it is not this
+#              device, a peer. The string calls its own machine "this device". (2026-12-14)
+#   mesh       "node" names nodes as a class or a role of the mesh ("every node", "a booting node", "a serve
+#              node"), never this device by that word: the system's word for its own parts. (2026-12-14)
+#   technical  the string is drawn only inside closed technical detail; the why says where. (both rulings)
+#   graph      "node" is a vertex of a drawn graph (the memory graph, the trust graph), not a machine.
+#              Neither ruling is about it.
+#   name       the word is inside a name a person reads as a name: a product's (RNode, CIRIS Agent, CIRISAgent)
+#              or a role's in the accord's own vocabulary ("the agent steward"). The rulings keep names.
+key	words	kind	why
+# ── another ──
+admin.admission.standing.admitted	node	another	'any other node': machines other than this device, which the string calls 'this device'
+admin.refuse_writes.not_reached	node	another	'every other node, including this device's peers', and any node lifting its own denial; the string calls its own 'this device'
+final_genesis.serve_node_no_dial_hint	node	another	the canonical server the genesis seats, and the new nodes that must find it
+final_genesis.serve_node_no_pqc	node	another	'That node': a server named in the genesis; 'a genesis node' is any of them
+final_genesis.serve_node_unknown	node	another	'That node': a server named in the genesis
+final_genesis.transit_row_not_a_serve_node	node	another	a server the genesis would seat, not this device
+mobile.accord_admit_desc	node	another	the node being admitted to the mesh by an accord holder: a server
+mobile.accord_admit_submit	node	another	the node being admitted to the mesh: a server
+mobile.accord_admit_target_select	node	another	the node being admitted to the mesh: a server
+mobile.accord_canonical_desc	node	another	the node being made canonical, and the other nodes that dial it: servers
+mobile.accord_canonical_propose_desc	node	another	the node being made canonical: a server
+mobile.accord_canonical_target_select	node	another	the node being made canonical: a server
+mobile.accord_edition2_offline_ceremony	node	another	'admitting a node, changing a canonical node': acts on servers; the string calls its own 'this device'
+mobile.accord_new_admit_node	node	another	the node being admitted to the mesh: a server
+mobile.accord_remint_desc	node	another	the canonical serve node the seed carries: a server
+mobile.accord_remint_seed_scope	node	another	'the serve node selected below': a server
+mobile.accord_remint_serve_node_line	node	another	'Serve node: {key}': the server the seed carries
+mobile.backend_choose_node	node	another	offered only when a remote node the app does not own stops answering (BackendNotice.kt, BackendState.NotOurs)
+mobile.backend_remote_silent	node	another	shown only when a remote node the app does not own stops answering (BackendNotice.kt, BackendState.NotOurs)
+mobile.call_relay_switch_node	node	another	drawn only when the node that runs the call is not this device (CallScreen.kt, relayNode.onThisDevice)
+mobile.call_relaying_for_node	node	another	drawn only when the node that runs the call is not this device (CallScreen.kt, relayNode.onThisDevice)
+mobile.final_genesis_amend_fetch_too_old	node	another	'That node': the canonical server the amend fetches from
+mobile.provision_holder_success_next	node	another	the node's owner is another person, who registers the new accord holder: a server someone runs
+mobile.trust_root_import_allegiance_hint	node	another	the node a trust-root seed came from: a server
+mobile.verify_absent_body	node	another	'Another node': not this device, which the string calls 'This device'
+mobile.verify_undeclared_body	node	another	'A newer node': not this device, which the string calls 'This device'
+network.peers.add_peer_paste_label	node	another	a peer's node code: another machine
+# ── mesh ──
+admin.enforcement.refuse_writes	node	mesh	'no node decrees another node's admission set', 'many nodes': the mesh's nodes as a class; the string calls its own 'This device'
+admin.self.enforcement.compelled	node	mesh	'A compelled node': any node; the string calls its own 'this device'
+commons_surface.standing.reversed	node	mesh	'Every node holding these rows': the mesh's nodes as a class
+mesh.private_groups.description	node	mesh	'node operators': whoever runs the nodes that hold a group's rows
+mesh.video.description	node	mesh	'the node-side surface': the node software in general, not a machine of the person's
+mobile.accord_ceremony_done_not_seed	node	mesh	'other nodes', 'each node's trust root': every node that adopts the seed
+mobile.accord_cosign_binding_warn	node	mesh	'Nodes keep serving data': every node of the mesh, beside 'every AI assistant on the mesh'
+mobile.accord_halt_raise_desc	node	mesh	'nodes keep serving data': every node of the mesh, beside 'every AI assistant on the mesh'
+mobile.accord_remint_done_serve_nodes	node	mesh	'Serve nodes carried': the role the seed gives the servers it carries
+mobile.accord_supersede_what	node	mesh	'nodes that bootstrap from the canonical set': the mesh's nodes as a class
+mobile.constitutional_reserved_desc	node	mesh	'node verification': the check every node runs
+mobile.final_genesis_amend_limits	node	mesh	'a booting node': any node; the string calls its own 'this device'
+mobile.final_genesis_clock_fact_window_value	node	mesh	'A node refuses a genesis': any node
+mobile.final_genesis_done_next	node	mesh	'a booting node': any node; the string calls its own 'This device'
+mobile.final_genesis_done_serve_nodes	node	mesh	'Serve nodes': the role the genesis gives the servers it seats
+mobile.final_genesis_serve_title	node	mesh	'Serve nodes': the role the genesis gives the servers it seats
+network_ops.self.axes_never_folded	node	mesh	'A node that CHOSE to stop and a node that was MADE to stop': any node
+operator.carriage.withholding	node	mesh	'an idle node': any node; the string calls its own 'This device'
+operator.trace_plane.never_admitted	node	mesh	'a node that has been serving for a while': any node; the string calls its own 'this device'
+operator.trace_plane.quiet	node	mesh	'A genuinely idle node': any node
+operator.trust_root.unreadable	node	mesh	'a rootless node': a kind of node
+operator.volatility.clock_dependent_local	node	mesh	'A node that stops admitting traces': any node; the string calls its own 'THIS device'
+operator.volatility.process_local	node	mesh	'processes serving one node': any node; the string calls its own 'this device'
+trust_root.not_a_serve_node	node	mesh	'a serve node': a role of the genesis; the string calls its own 'this device'
+# ── technical ──
+mobile.trust_level_explain	agent	technical	the attestation levels, drawn only inside the trust page's level details, closed until opened (TrustPage.kt, LevelDebugExpansion)
+# ── graph ──
+commons.federation.trust_topology.description	node	graph	the trust graph: peers drawn as vertices, grants as edges
+graph_node_id	node	graph	a vertex of the memory graph (GraphMemoryScreen.kt), not a machine
+graph_nodes	node	graph	the memory graph's vertices (GraphMemoryScreen.kt), not machines
+memory_node_type	node	graph	a memory graph vertex's type (MemoryScreen.kt), not a machine
+memory_total_nodes	node	graph	the memory graph's vertex count (MemoryScreen.kt), not machines
+mobile.graph_include_metrics	node	graph	the twin of graph_include_metrics: the memory graph's metric vertices, not machines; no literal reads it
+mobile.graph_nodes	node	graph	the twin of graph_nodes: the memory graph's vertex count, not machines; no literal reads it
+mobile.memory_details	node	graph	the twin of memory_details: a memory graph vertex's details, not a machine; no literal reads it
+mobile.memory_node_type	node	graph	the twin of memory_node_type: a memory graph vertex's type, not a machine; no literal reads it
+mobile.memory_total_nodes	node	graph	the twin of memory_total_nodes: the memory graph's vertex count, not machines; no literal reads it
+network.sub_screens.map_description	node	graph	the federation map: peers drawn as vertices, transports as edges
+# ── name ──
+mobile.accord_bless_ci_desc	node,agent	name	'the agent steward' is a role in the accord's own vocabulary, not the person's AI assistant (client lead, 2026-12-18); the 'node key' is a CI worker's, a machine that is not the person's own
+mobile.data_receipts_not_on_this_agent	agent	name	'a CIRISAgent': the AI assistant's software by its product name (client lead, 2026-12-18); the sentence calls the assistant 'This AI assistant'
+mobile.debug_logs_full_too_old	agent	name	'CIRIS Agent 2.17.0': the AI assistant's software by its product name, in the version it needs (client lead, 2026-12-18); the sentence calls the assistant 'This AI assistant'
+mobile.logs_download_too_old	agent	name	'CIRIS Agent 2.17.0': the AI assistant's software by its product name, in the version it needs (client lead, 2026-12-18); the sentence calls the assistant 'This AI assistant'
+transport.radio_title	node	name	'RNode' is the name of a LoRa radio (Reticulum's hardware), not a word for a machine of the person's

@@ -32,9 +32,9 @@ bound: the node serves that screen once it answers.
 
 387 English strings sit under 1058 keys.
 
-- **Same in every language:** 88 groups, 185 keys.
+- **Same in every language:** 87 groups, 183 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 279 groups, 829 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 280 groups, 831 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 20 groups, 44 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.

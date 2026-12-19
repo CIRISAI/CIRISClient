@@ -1,0 +1,90 @@
+# The strings that said "node" or "agent" when packaging/check_person_words.py landed (CIRISClient#381),
+# each with what the word names there. A RATCHET: a string not here and not on the technical-detail list
+# (packaging/person_words_technical.tsv) fails, and a row whose string no longer says its words fails until
+# it is narrowed or deleted. So this file only shrinks. Never add a row to make a new string pass.
+# Rows leave it screen by screen, with the refactor (#385): the English is reworded ("this device", "your
+# devices", "AI assistant") and the 28 translations follow through the translate lane; or a ruling moves a
+# row to the technical-detail list, with its why.
+#
+# Notes several rows share, by tag:
+#   [claim]       a node the person claims (Claim a node, CSD-085; the first-run claim, CSD-147). It becomes
+#                 theirs, so it is "this device", or "the device" when it is not the one in hand; never "node"
+#                 (client lead, 2026-12-18).
+#   [sign-in]     a node the app signs in to. The app signs in as someone who uses it, so it is a device to them
+#                 (client lead, 2026-12-18). "Node" stays only for mesh peers, relays and the canonical, which
+#                 the person does not use directly.
+#   [new-device]  a claim-remote refusal: when a person adds a device (CSD-093, CSD-094), the code is their new
+#                 device's.
+#   [nodes]       the Nodes list (CSD-035) holds the person's own devices (CC 3.2's self cohort) beside servers.
+#                 Which rows say "your devices" is #544's (Your devices).
+#   [own-pair]    replication between two nodes the person owns (ManageConsentScreen: "fewer than two owned
+#                 nodes"): their devices.
+#   [server-text] a reason id whose English the server writes, carried here as written. It changes when the
+#                 server adopts the person's words (CIRISServer#1031); a row in
+#                 client/tools/server_text_divergence.tsv would need the owner.
+#   [client-text] a reason id the server sends with a computed diagnostic (format!), so this English is the
+#                 client's own: it is reworded here, like any other row.
+key	words	note
+auth.claim.cohort_invalid	node	[claim] [client-text]
+auth.claim.node_code_invalid	node	[claim] [client-text] the node code is the claimed node's
+auth.claim.node_code_missing	node	[claim] [server-text]
+auth.claim.not_armed	node	[claim] [server-text]
+auth.claim.owner_binding_rejected	node	[claim] [client-text]
+auth.claim.pin_missing	node	[claim] [server-text]
+auth.claim.store_unavailable	node	[claim] [client-text]
+auth.claim.wrong_node	node	[claim] [server-text]
+auth.self_login.malformed_body	node	[sign-in] [client-text]
+auth.self_login.missing_signature_header	node	[sign-in] [client-text]
+auth.self_login.signature_invalid	node	[sign-in] [client-text]
+auth.self_login.substrate_error	node	[sign-in] unclaimed in FSD/STRING_INVENTORY.tsv: no server id and no client literal reads it
+auth.session.invalid_token	node	[sign-in] [server-text] a sign-out refusal
+claim.no_route	node	[new-device] [server-text]
+claim.node_code_invalid	node	[new-device] [client-text]
+mobile.claim_node_claim_another	node	[claim]
+mobile.claim_node_claimed_title	node	[claim]
+mobile.claim_node_code_label	node	[claim]
+mobile.claim_node_cohort_advanced_note	node	[claim]
+mobile.claim_node_cohort_label	node	[claim]
+mobile.claim_node_cohort_note	node	[claim]
+mobile.claim_node_desc	node	[claim]
+mobile.claim_node_err_already_claimed	node	[claim]
+mobile.claim_node_err_pin_blank	node	[claim]
+mobile.claim_node_err_pin_rejected	node	[claim]
+mobile.claim_node_heading	node	[claim]
+mobile.claim_node_minor_refused_body	node	[claim] the person responsible for the node being claimed
+mobile.claim_node_no_signer	node	[claim] 'another node'; the string calls its own 'this device'
+mobile.claim_node_step_connect	node	[claim]
+mobile.claim_node_step_decode	node	[claim]
+mobile.claim_node_step_pin	node	[claim]
+mobile.claim_node_title	node	[claim] the screen's title
+mobile.delegations_rel_steward_body	node	sends the person to 'Nodes' for a device they are responsible for; CSD-149 puts devices under Me, Your devices
+mobile.final_genesis_amend_desc	node	'your own local node' is this device
+mobile.install_agent	agent	the System screen's install card labels the AI assistant's version 'Agent'; it is surface until the card is the closed technical detail of This device (CSD-149 §2.2)
+mobile.install_node	node	the same card labels this device's server version 'Node'; surface until the card is closed technical detail (CSD-149 §2.2)
+mobile.manage_consent_msg_no_answer	node	[own-pair]
+mobile.manage_consent_msg_no_answer_unnamed	node	[own-pair]
+mobile.manage_consent_need_two_nodes	node	[own-pair] and '(in Nodes)', the Nodes list
+mobile.manage_consent_replication_desc	node	[own-pair]
+mobile.manage_nodes_add_by_code	node	[nodes]
+mobile.manage_nodes_add_by_url_note	node	[nodes]
+mobile.manage_nodes_claim	node	[claim] opens Claim a node from the Nodes list
+mobile.manage_nodes_claim_note	node	[claim] on the Nodes list; the string calls its own 'This device'
+mobile.manage_nodes_empty	node	[nodes]
+mobile.manage_nodes_node_code	node	[nodes]
+mobile.manage_nodes_node_url	node	[nodes]
+mobile.manage_nodes_restore_usb	node	[nodes]
+mobile.manage_nodes_save_usb	node	[nodes]
+mobile.manage_nodes_subtitle	node	[nodes]
+mobile.manage_nodes_title	node	[nodes] the list's title
+mobile.manage_nodes_unverified	node	[nodes] 'any node you added', beside 'this device'
+mobile.manage_nodes_usb_note	node	[nodes] 'your nodes', 'your node list'
+mobile.manage_nodes_usb_title	node	[nodes] 'Carry your nodes to another device'
+mobile.owned_agents_claim	node	[claim] opens Claim a node from AI assistants you own (CSD-132)
+mobile.server_remote_desc	node	[sign-in] Remote connection: 'a node running somewhere else'
+mobile.server_url_label	node	[sign-in] the address field of Remote connection
+nav.surface.nodes	node	[nodes] the list's name in the navigation
+network.identity_card.copy_node_code	node	this device's own code, called 'node code'
+network.mode_card.client_description	node	[sign-in] Client mode: 'a remote node'
+network.mode_card.server_description	node	Server mode makes this device 'a full federation node'
+network.peers.empty_subtitle	node	'your node code': this device's code
+transport.agent_mode_hint	node,agent	'This node' is this device (Transport, CSD-031); 'agent mode' names its mode

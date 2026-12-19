@@ -155,7 +155,7 @@ Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the *
 |---------|--------|--------------|-------|
 | Cohort scope | 코호트 범위 | kohoteu beomwi | CEG 0.6 wire-format term; keep `cohort_scope` verbatim in code |
 | Layer | 계층 | gyecheung | UX surface representing a cohort scope |
-| Self | 자신 | jasin | Reflexive identity; used with Agent as 에이전트(자신) |
+| Self | 자신 | jasin | Reflexive identity; the layer label "AI assistant (Self)" is AI 어시스턴트(자신), never 에이전트(자신) (Person-Facing Words, 2026-12-14) |
 | Family | 패밀리 | paemilli | Sibling occurrences sharing operator identity (NOT 가족/nuclear family) |
 | Local Community | 로컬 커뮤니티 | rokeol keomyuniti | Locally-trusted peers — home channel, household, single guild |
 | Global Communities | 글로벌 커뮤니티 | geullobeol keomyuniti | Cross-community affinity groups (CEG: affiliations); treat as plural |

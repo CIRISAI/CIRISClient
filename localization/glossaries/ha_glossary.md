@@ -166,7 +166,7 @@ Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the *
 |---------|-------|------------------------|
 | Cohort scope | Ikon ƙungiyar (cohort scope) | CEG 0.6 wire-format term; keep English in parens for technical context |
 | Layer | Shimfiɗa | UX surface for one cohort scope (also: "saiti" — tier/level) |
-| Self | Kai | Reflexive — the agent itself |
+| Self | Kai | Reflexive — the AI assistant itself |
 | Family | Iyali | Sibling occurrences of the same agent — kin in the agent sense |
 | Local Community | Al'umma ta gida | Locally-trusted peers — home channel, single guild |
 | Global Communities | Al'ummomi na duniya | Cross-community affinity groups (plural) |

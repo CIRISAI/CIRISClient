@@ -167,7 +167,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub.
 |---------|-------|-----------------|-------|
 | Cohort scope | कोहोर्ट स्कोप (योगदान का दायरा) | Cohort scope (yogdan ka daayra) | Technical CIRIS term; keep "cohort scope" recognizable, gloss as "scope of contribution" |
 | Layer | परत | Parat | UX surface for one cohort scope |
-| Self | स्वयं | Svayam | Reflexive identity; "agent itself" |
+| Self | स्वयं | Svayam | Reflexive identity; "the AI assistant itself" |
 | Family | परिवार | Parivaar | Sibling occurrences sharing operator identity (not nuclear family) |
 | Local Community | स्थानीय समुदाय | Sthaaneey Samudaay | Locally-trusted peers |
 | Global Communities | वैश्विक समुदाय | Vaishvik Samudaay | Cross-community affinity groups (plural) |

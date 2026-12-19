@@ -12,9 +12,11 @@ is the consumer's half:
   module with code of its own anywhere in this tree, and the installed distribution is the pinned version;
 - the pin is one tag, and the caller workflow names the same one;
 - a file of this repository that shares an engine module's NAME and is not the engine is exempt by its exact path,
-  with the reason beside it (`NAMESAKES`), and only while it is not the engine's code. There is one:
+  with the reason beside it (`NAMESAKES`), and only while it is not the engine's code. There are two:
   `packaging/cards_bundle.py` BUILDS the release's cards bundle (CIRISClient#431), and since 0.6.0 the engine's
-  `ciris_harness.cards_bundle` FETCHES it. The same name anywhere else is still a copy.
+  `ciris_harness.cards_bundle` FETCHES it; `testing/gate/call_matrix.py` is this repository's call matrix runner,
+  older than the engine's `ciris_harness.call_matrix` (0.12.0), and goes when CIRISClient#528 step 3 moves the
+  matrix to the engine's command. The same name anywhere else is still a copy.
 
 Each refusal is shown red on a planted defect below, and the same checks are the ones the real tree passes.
 """
@@ -48,6 +50,12 @@ SHIMS = {"first_run"}
 NAMESAKES = {
     "packaging/cards_bundle.py": "the producer of ciris-client-<VERSION>-cards.zip (CIRISClient#431): it builds and "
                                  "verifies the bundle that the engine's cards_bundle (CIRISHarness 0.6.0) fetches",
+    # Not for good: CIRISClient#528 step 3 deletes this file, and with it this entry (namesake_problems fails an
+    # exemption whose file is gone).
+    "testing/gate/call_matrix.py": "this repository's own call matrix runner (two_node's nodes, then "
+                                   "CallMatrixTest.kt), from before CIRISHarness 0.12.0 gave the engine a module of "
+                                   "that name, `ciris-harness call-matrix`, which runs the manifest's `call_matrix` "
+                                   "member; CIRISClient#528 step 3 replaces this file with that command",
 }
 PIN_RE = re.compile(r"^ciris-harness @ git\+https://github\.com/CIRISAI/CIRISHarness@v(\d+\.\d+\.\d+)\s*$", re.M)
 USES_RE = re.compile(r"^\s*uses:\s*CIRISAI/CIRISHarness/\.github/workflows/harness\.yml@v(\d+\.\d+\.\d+)\s*$", re.M)
@@ -202,10 +210,14 @@ class ImportedNotCopied(unittest.TestCase):
             (root / "testing" / "gate" / "card_plan.py").write_text("# a shim nothing needs\n", encoding="utf-8")
             (root / "packaging" / "cards_bundle.py").write_text("# the declared namesake\n", encoding="utf-8")
             (root / "testing" / "cards_bundle.py").write_text("# the same name, somewhere else\n", encoding="utf-8")
+            (root / "testing" / "gate" / "call_matrix.py").write_text("# the declared namesake\n", encoding="utf-8")
+            (root / "packaging" / "call_matrix.py").write_text("# the same name, somewhere else\n", encoding="utf-8")
             got = copies_in_tree(root, shims=root / "testing" / "gate")
         self.assertFalse(any(v.startswith("packaging/cards_bundle.py") for v in got), got)
         self.assertTrue(any("testing/cards_bundle.py is named after the engine module" in v for v in got),
                         "a namesake is exempt at its one path, not by its name")
+        self.assertFalse(any(v.startswith("testing/gate/call_matrix.py") for v in got), got)
+        self.assertTrue(any("packaging/call_matrix.py is named after the engine module" in v for v in got), got)
         self.assertTrue(any("harness/src/ciris_harness/ is a copy" in v for v in got), got)
         self.assertTrue(any("packaging/card_plan.py is named after the engine module" in v for v in got), got)
         self.assertTrue(any("testing/gate/card_plan.py is named after" in v for v in got), "a shim come back")
@@ -217,17 +229,20 @@ class ImportedNotCopied(unittest.TestCase):
 
     def test_a_planted_copy_at_a_namesakes_path_and_a_stale_exemption_are_named(self) -> None:
         import tempfile
-        with tempfile.TemporaryDirectory() as t:
-            root = Path(t)
-            (root / "packaging").mkdir()
-            ours = root / "packaging" / "cards_bundle.py"
-            ours.write_text(_engine_source("cards_bundle"), encoding="utf-8")
-            got = namesake_problems(root)
-            self.assertTrue(any("that is a copy of the engine, not a namesake" in v for v in got), got)
-            ours.write_text("def build(): pass\ndef verify(): pass\n", encoding="utf-8")
-            self.assertEqual(namesake_problems(root), [])
-            ours.unlink()
-            self.assertTrue(any("is not a file: drop the exemption" in v for v in namesake_problems(root)))
+        for rel in sorted(NAMESAKES):
+            # One exemption at a time: the planted tree holds only this one's file.
+            one = {rel: NAMESAKES[rel]}
+            with self.subTest(rel), tempfile.TemporaryDirectory() as t:
+                ours = Path(t) / rel
+                ours.parent.mkdir(parents=True)
+                ours.write_text(_engine_source(Path(rel).stem), encoding="utf-8")
+                got = namesake_problems(Path(t), namesakes=one)
+                self.assertTrue(any("that is a copy of the engine, not a namesake" in v for v in got), got)
+                ours.write_text("def build(): pass\ndef verify(): pass\n", encoding="utf-8")
+                self.assertEqual(namesake_problems(Path(t), namesakes=one), [])
+                ours.unlink()
+                self.assertTrue(any("is not a file: drop the exemption" in v
+                                    for v in namesake_problems(Path(t), namesakes=one)))
         got = namesake_problems(REPO, namesakes={"packaging/check_csd5.py": "not an engine module's name"})
         self.assertTrue(any("the engine has no such module" in v for v in got), got)
 
