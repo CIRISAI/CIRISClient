@@ -16,6 +16,5 @@ number	status	title	source	note
 127	reserved	First contact, and leaving a root	#179	global-commons
 128	reserved	The protected reporter channel	#179	local-community / safety
 129	reserved	Drill, halt, announce: end to end	CIRISServer FSD/CONSTITUTIONAL_HALT.md	used by the server's CSD/4 catalogue (T8, T19; packaging/csd4/requirements.yaml); no client card yet
-146	reserved	What holds now: the notice on every screen	PR #358	the shell's `notice` (CIRISConstitution#251, registry draft 7); cited by CSD-010, CSD-145 and CSD-149; the card is drafted in PR #358 and not landed
 148	retired	Setup, the privacy step	CSD-083	Folded into CSD-083 on 2026-12-10: Private is one step of the wizard, its read is made when the wizard opens, and its tags are the wizard surface.
 900-999	test	Test fixtures	testing/	Used by testing/test_flows.py and test_flow_fixtures.py; never a real card.

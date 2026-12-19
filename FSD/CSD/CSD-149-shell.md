@@ -1,7 +1,7 @@
 # CSD-149 — The shell (five places named for the task; the circle is a label and a filter)
 
 **CSD**: CSD-149 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.10) · **Origin**: CIRISClient#385 (the shell is a grid), with #381, #382 and #383; Eric, 2026-12-10 and again 2026-12-13: option 1 of #385, the circle as a label; his bar: *"best in class usable, which means a simple UX implementing best practices"*
-**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`: number reserved, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
+**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
 **Placed**: this card is the frame every placed card is drawn in: the top bar with the stop, the five destinations, and what the frame draws while a destination's list is read or could not be. **No screen of its own** (§2). The lists are their cards' (§6.3, 5): Chats is CSD-110, People CSD-005, Files CSD-007.
 **Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`), and #251 and #281 on 2026-12-19; the pin is registry draft 7 (rc24-pre3, `6fb9daef`). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
 **Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part reads the variant): a prediction from the cards, not a run.
@@ -86,8 +86,8 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
      cannot be undone (L6); a clearing is undone by stopping again.
 
    `notice_stop` is built first (the ruling's order), so the frame does not
-   ship the place empty. What each notice says and reads is CSD-146's (number
-   reserved in `numbers.tsv`; the draft is PR #358), not this card's. Three
+   ship the place empty. What each notice says and reads is CSD-146's, not this
+   card's; it draws `notice_stop` under the destinations shell. Three
    things the ruling leaves open are §6.3, 13. The frame's model (§2.10)
    declares no notice: a notice is drawn outside every card.
 3. **Destinations.** The five of §2.2, always in the same order. On a
@@ -926,10 +926,8 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
    **Decided** (the client lead, 2026-12-14, as recommended): the first is
    kept, as a stated exception to "nothing else differs" (§2.1, 3); the second
    is dropped (gap `rail-can-be-put-away`).
-8. **CSD-146's number: reserved** (2026-12-19). Three cards cite it and
-   the card is in PR #358, so `numbers.tsv` now has a `reserved` row for
-   146 and the roster no longer lists it as free. The card itself lands
-   with PR #358, which is the client lead's.
+8. **CSD-146's number: landed** (2026-12-19). The card is
+   `FSD/CSD/CSD-146-notice.md`, so `numbers.tsv` no longer reserves 146.
 9. **What §2.8 leaves open:** whether three cards split, and CSD-055's
    0.6 line. **Decides: the client lead.** The eight placements themselves
    are decided (§2.8).

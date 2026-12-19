@@ -7017,5 +7017,11 @@
     "removal_delegated": "Hanya Anda yang dapat menghapus salah satu perangkat Anda.",
     "removal_request_unknown": "Perangkat ini tidak dapat menemukan permintaan penghapusan tersebut. Permintaan tersebut mungkin sudah berakhir.",
     "removal_objection_refused": "Jawaban Anda bahwa perangkat ini masih milik Anda tidak dapat disimpan. Coba lagi sesaat lagi."
+  },
+  "notice": {
+    "stop": {
+      "text": "Asisten AI Anda pada perangkat ini dihentikan. Asisten AI Anda tetap berhenti sampai pemiliknya melanjutkannya.",
+      "not_resumed": "Asisten AI Anda tidak dilanjutkan. Tidak ada yang berubah."
+    }
   }
 }
