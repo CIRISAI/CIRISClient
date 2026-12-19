@@ -106,6 +106,8 @@ python3 localization/localize.py --self-test
 # packaging/person_words_technical.tsv says why (CIRISClient#381). Ratchet: packaging/person_words_baseline.tsv.
 python3 packaging/check_person_words.py --self-test
 python3 packaging/check_person_words.py
+python3 packaging/check_issue_refs.py --self-test
+python3 packaging/check_issue_refs.py
 # A person is shown a name, "your <device>" or a stated fallback; a urn, key id or row hash never
 # fills a title, a header or a sentence (CIRISClient#406). Ratchet: packaging/raw_ids_baseline.json.
 python3 packaging/check_no_raw_ids.py --self-test

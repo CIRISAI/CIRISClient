@@ -86,7 +86,32 @@ group, so it cannot say "none left", and the sentence is the empty state's.
 person presses Refresh, and a read that failed or was refused is said in the
 section's own line with its own Try again, while the contacts stay; a contact
 read that failed leaves the groups drawn. Nothing in either section is drawn
-from the other's read. Founding a group is CSD-102's and is not offered here.
+from the other's read.
+
+**New group.** The Groups section's header carries "New group" (`group_new`;
+the client lead, 2026-12-19). It opens CSD-102's founding card, drawn here as
+one `CardShell` (`founding`), as CSD-110 draws it beside New chat: the same
+card, the same write and the same outcome lines, under the words "New group".
+The write is CSD-102's and is not modelled here. A group founded this way is a
+private room, founded by this person alone, the others invited; there is no
+public option (private rooms only, until blocking and the moderation operations
+are proven on a real node). Once the node applied the founding, the groups are
+read again and the new group is a row of the section.
+
+**One title (CSD-149 §2.1, 1).** Under the destinations shell the top bar says
+"People", and the screen draws and publishes no title of its own. The search
+field's hint is "Search people"; a pasted key id is still matched.
+
+**A row shows a name, not a key (the client lead, 2026-12-19).** Under the
+destinations shell a contact's row is titled by the person's name, with no
+fragment of their key under it: the key is in the row's receipt, where it
+already is. The fragment stays on a row only where it is what tells rows apart:
+the row has no known name (it reads "Someone you haven't named yet"), or another
+row of the list has the same name (`rowsThatShowTheirKey`,
+`PeopleDestinationTest`). A held code's row keeps its fragment: it has no name
+and no receipt. A row whose conversation is open says "Chat open" there, as
+Chats does. Today's grid shows the fragment on every row and says "Conversation
+open".
 
 **Contacts is placed on People in every circle, and is the whole tab in two of
 them.** `CirclesNav.placements` puts `NavSurface.Contacts` on `Tab.PEOPLE` for
@@ -401,6 +426,8 @@ contact is removed from this node's list and that nothing was signed or sent; on
 context: [window, camera]
 local:
   add_open:       {type: bool}
+  # "New group" is open: CSD-102's founding card, drawn in the Groups section.
+  founding:       {type: bool}
   add_key:        {type: text}
   # THE ONE OUTCOME LINE (CIRISConstitution#282, ruling 2): what the last add, remove or decline left on the
   # screen, replaced by the next one's result. Each value names the act it answers, so the line is attributable
@@ -545,6 +572,8 @@ instances:
   # Where the notes read got no answer, the notes room cannot be told from a group of one and is drawn as one; this line
   # says the notes could not be read, CSD-110's line for the same read ('Your notes couldn't be read from this device.').
   - {id: notes_unread, primitive: FieldRow, present: "has_groups and notes = failed"}
+  # "New group": CSD-102's founding card, drawn here as one card. Its fields and its write are that card's.
+  - {id: founding, primitive: CardShell, present: founding}
   # ── Contacts ──
   - id: list
     primitive: StateBlock
@@ -629,6 +658,9 @@ acts:
   - {id: groups_retry, present: "groups = failed or (groups = ok and groups.kind = refused)", effect: [{ask: groups}, {drop: [notes]}]}
   # A group's row opens that group's page (CSD-103), and signs nothing.
   - {id: open_group, per: group, present: has_groups, effect: [{leave: true}], was: "btn_contacts_open_group.$id"}
+  # "New group", at the section's header whatever the groups read said: founding asks nothing of that read.
+  - {id: group_new, present: "not founding", effect: [{set: {founding: true}}]}
+  - {id: found_cancel, present: founding, effect: [{set: {founding: false}}]}
   # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
   # drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list.
   # The code keeps the rows across the quiet read, and one that fails draws nothing (gap
@@ -707,7 +739,9 @@ three result locals by about 36 together, where `camera` multiplies it by 2 and 
 answered. The section shares no value with the contacts and `csd:parts` could walk it
 apart, and the card runner plans a journey through a card explored in parts since
 ciris-harness 0.13.0 (CIRISHarness#73). At this size the card has no need of the split
-and is explored whole (open question 12).
+and is explored whole (open question 12). "New group" adds one local bool, `founding`, which
+doubles it: **858,688** states (158,656 stored) since 2026-12-19, still under a third of the
+ceiling.
 
 The two sheets the code puts in front of one-step writes (§6: `remove-confirmed`,
 `decline-confirmed`) are held in a draft fence, not gated: the gate refuses a sheet
@@ -782,6 +816,9 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | a pasted code on a separate node | same route, end to end | CIRISServer | **0.5.218**: `AddContactRequest.key_id` takes a fedcode and resolves it through `ciris_edge::contact::resolve` (`src/contacts_chat.rs`) |
 | name a contact (this person's own label) | `PUT /v1/contacts/{key_id}/name {display_name: string or null}` → `{key_id, display_name, alias, given_name}`; owner session; 400 `names.not_a_name`, 400 `names.not_a_person`, 503 `names.store_unavailable` | CIRISServer `src/names.rs` (0.6.7) | **live** (CIRISClient#380): `api/CIRISApiClient.kt` `putContactName`, `ContactsViewModel.saveRename` (`ContactCodeViewModelTest.renamingAContact…`). Offered only on a row that carries `display_name`. Not driven on a node yet |
 | remove a contact | `DELETE /v1/contacts/{key_id}`, signed by the person, never the node; the response lists `remaining_grants` | CIRISServer | **0.5.218** (`src/contacts_chat.rs` router `"/v1/contacts/{key_id}"` → `remove_contact`). The client side is live: `btn_receipt_act_remove_{keyId}` on the receipt sheet behind a ConfirmSheet (`contacts_remove_confirm` / `contacts_remove_cancel`), at the node URL (`ConsentWithdrawApi`). **Grants the node wrote before the person re-signed them cannot be withdrawn and stay live.** Each one in `remaining_grants` renders as a row in `contacts_remove_remaining` reading "Still active: written by this node before you signed your contacts, so it can't be withdrawn here", and the contact is NOT reported as removed while any remain; `contacts_remove_done` says "Removed" only when `remaining_grants` is empty. A 404 with no reason id is no answer: the line says it isn't known whether they were removed (`contacts_remove_refusal`, "not known" wording) and the list is read again |
+| the groups this person is in (the Groups section, under the destinations shell) | `GET /v1/communities` at the node URL | CIRISServer (CSD-103 §3.2 A1) | **read** under `CIRIS_VARIANT_SHELL=destinations`: `ContactsViewModel.loadGroups`, every room the node does not call a pair. `GET /v1/notes` is read after it for `self_rooms` only (§2) |
+| found a group ("New group", under the destinations shell) | `POST /v1/communities` | CIRISServer (`create_community`; CSD-102 §3) | CSD-102's write, drawn here as its founding card (`CommunitiesViewModel.create`): one action with a door on People, on Chats (CSD-110) and on the circle's hub (CSD-102). A private room; no public option is sent or offered |
+| the group just founded | `GET /v1/communities/{community_id}` | CIRISServer | `CommunitiesViewModel.select`, after the founding answers; People then reads the groups again |
 | scan a code | `QrScanAction` primitive, `btn_scan_contact_code` | CIRISClient | **live**: `ui/primitives/QrScanAction.kt`; it fills `input_contacts_add_key` and never submits. Paste does not depend on it |
 | how far an add got | `GET /v1/contacts` → `reach` (`connected`, `sent`, `waiting_to_reach`) on each row | CIRISServer | **read** (0.5.245, `src/contacts_chat.rs::contact_reach`; client 0.5.239 `Contact.reachState`, flag `contacts_reach_<key>`, `ContactReachTest`). `connected` is `mutual`; `sent` means a node of theirs is known so the grant can travel, not that it arrived; `waiting_to_reach` means no node of theirs is known here and nothing has left this node |
 | when they were last heard from | `GET /v1/contacts` → `last_heard_at` (RFC 3339, null when nothing is held) and `stale` (14 days) on each row | CIRISServer | **read** (0.5.245, `contacts_chat.rs::last_heard_from`; client 0.5.239 `Contact.staleSince`, flag `contacts_stale_<key>`): the newest row held here that the person or one of their devices signed. A label only: a stale contact is never removed for the person |
@@ -931,7 +968,7 @@ NOT"); **0.6: pending (CIRISServer)** for both.
 
 A row's second line says what the node said about the conversation the row opens, and
 nothing where it did not (CIRISClient#372: "No messages yet" beside a chat with nine
-messages both ways). `chat_started: true` is "Conversation open" and `false` is "No
+messages both ways). `chat_started: true` is "Conversation open" ("Chat open" under the destinations shell) and `false` is "No
 messages yet". A row with no `chat_started` (a 0.6.6 row has none; 0.6.7 leaves it out
 when it could not read the pair, `list_contacts`: "unreadable: null, never false") is
 not read as false: the rooms are asked once (`GET /v1/communities`), a two-person room
@@ -968,11 +1005,12 @@ clauses on `contacts` and `invites` are read from the 0.5 server source §3 cite
 real 0.7.2 node under the destinations shell on 2026-12-19 (CIRISClient#383).
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
 0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every
-state of §2.1 and holds the thirteen laws in each: **429,344 states** (79,328 stored), over the 300,000 one
-part may have and a seventh of the 3,000,000 ceiling for a card explored whole. It was 2,818,380 (389,964
+state of §2.1 and holds the thirteen laws in each: **858,688 states** (158,656 stored) with `founding`
+("New group", 2026-12-19; 429,344 and 79,328 before it), over the 300,000 one
+part may have and under a third of the 3,000,000 ceiling for a card explored whole. It was 2,818,380 (389,964
 stored) until 2026-12-19, when the camera became context and the three result lines one
 (CIRISConstitution#282; §2.1, "The Groups section in the model"). TLC walked the regenerated
-`formal/csd5/CSD005.tla` on 2026-12-19: 429,344 distinct states, no invariant violated (run at the keyboard; CI's `csd5 (TLC)` repeats it). The model is the card's ruling: §6 lists the places the
+`formal/csd5/CSD005.tla` on 2026-12-19, before `founding`: 429,344 distinct states, no invariant violated (run at the keyboard). The module with `founding` is walked by CI's `csd5 (TLC)`. The model is the card's ruling: §6 lists the places the
 code does not draw it yet.
 
 **What a harness found on a 0.6 node, and what was changed for it (2026-12-05).** A proxy in

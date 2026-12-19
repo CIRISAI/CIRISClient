@@ -259,6 +259,10 @@ private fun ContactsScreenBody(
     Scaffold(
         containerColor = t.ground,
         topBar = {
+            // ONE TITLE (CSD-149 §2.1, 1): under the destinations shell the top bar already says "People", so the
+            // screen publishes no title of its own there. Today's grid publishes its title as it did.
+            val titleSlot = if (destination != null) null else ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle.current
+            androidx.compose.runtime.CompositionLocalProvider(ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle provides titleSlot) {
             ScreenTopBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = t.ground,
@@ -319,6 +323,7 @@ private fun ContactsScreenBody(
                     }
                 },
             )
+            }
         },
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
@@ -354,7 +359,8 @@ private fun ContactsScreenBody(
                     value = searchQuery,
                     onValueChange = viewModel::setSearchQuery,
                     placeholder = if (pickerMode) localizedString("mobile.contacts_search_peers_hint")
-                    else localizedString("mobile.contacts_search_hint"),
+                    // A row shows a name, so the hint asks for people; a pasted key id is still matched.
+                    else localizedString(if (destination != null) "mobile.people_search_hint" else "mobile.contacts_search_hint"),
                 )
             }
 
@@ -386,6 +392,8 @@ private fun ContactsScreenBody(
                         camera = destination.camera,
                         onCamera = onCamera,
                         onOpenGroup = destination.onOpenGroup,
+                        founding = destination.founding,
+                        invitations = destination.invitations,
                     ),
                 )
                 return@Column
@@ -1038,6 +1046,13 @@ internal fun ContactRow(
     declining: Boolean = false,
     onAccept: () -> Unit = {},
     onDecline: () -> Unit = {},
+    /**
+     * Whether the row shows a fragment of the key under the name. Today's grid always does. Under the destinations
+     * shell only a row that needs it does ([rowsThatShowTheirKey]): the key is in the row's receipt.
+     */
+    keyShown: Boolean = true,
+    /** The words for an open conversation: "Chat open" under the destinations shell, to match Chats. */
+    chatOpenKey: String = "mobile.contacts_chat_started",
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
@@ -1067,7 +1082,7 @@ internal fun ContactRow(
     val secondary = buildList {
         // What the node said about the conversation this row opens; nothing where it did not say (#372).
         when (contact.chatLine()) {
-            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString("mobile.contacts_chat_started"))
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString(chatOpenKey))
             ai.ciris.mobile.shared.models.federation.ContactChatLine.NONE -> add(localizedString("mobile.contacts_chat_not_started"))
             null -> Unit
         }
@@ -1083,7 +1098,7 @@ internal fun ContactRow(
         glyph = glyph,
         glyphTint = t.tone(tone),
         title = contact.displayName(),
-        meta = shortKey(contact.keyId, head = 16, tail = 0),
+        meta = if (keyShown) shortKey(contact.keyId, head = 16, tail = 0) else null,
         secondary = secondary,
         chips = trustChips(contact.canonical, contact.trust, tag = PeopleTags.rowTrust(contact.keyId)),
         flags = flags,

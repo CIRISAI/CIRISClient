@@ -207,9 +207,11 @@ private fun readableTime(raw: String?): String? = raw?.let {
  * named yet". Never the key (CIRISClient#414); a row that needs telling apart carries the key as its meta.
  */
 private fun nameOf(key: String, contacts: List<Contact>): String =
-    contacts.firstOrNull { it.keyId == key }?.knownName()
-        ?: ai.ciris.mobile.shared.ceg.PersonNames.known(key)
-        ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+    knownNameOf(key, contacts) ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+
+/** The name this device knows a member by, or null where it knows none. */
+private fun knownNameOf(key: String, contacts: List<Contact>): String? =
+    contacts.firstOrNull { it.keyId == key }?.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(key)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // The list read, drawn the same way on all three cards
@@ -570,6 +572,8 @@ internal fun CreateCommunityCard(
     onCancel: () -> Unit,
     /** Which mesh the node is on. The rule is chosen only on edition 1; edition 2 runs its own, and unread offers none. */
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    /** The card's own words for what is founded: "New group" under the destinations shell. Null is the tier's title. */
+    title: String? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -582,7 +586,7 @@ internal fun CreateCommunityCard(
     val quorumIncomplete = chooseRule && choice == "quorum" && protocol == null
 
     CardShell(tag = CommunityTags.CREATE_CARD, accent = t.brand) {
-        Text(s("community_create_title$tierKey"), style = type.title, color = t.ink)
+        Text(title ?: s("community_create_title$tierKey"), style = type.title, color = t.ink)
         Spacer(Modifier.height(6.dp))
         FieldRow(
             label = s("community_create_name"),
@@ -1003,16 +1007,19 @@ fun CommunityRosterScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            // One group's page is titled for what it lists; the group's own name is on its section below.
-            Text(s(if (group != null) "community_detail_members" else "community_roster_title"), style = type.title, color = t.ink, modifier = Modifier.weight(1f))
+            // ONE TITLE (CSD-149 §2.1, 1): one group's page is named once, by the shell's top bar, with the group's
+            // name; the page draws no heading of its own. Today's roster keeps its title.
+            if (group == null) Text(s("community_roster_title"), style = type.title, color = t.ink, modifier = Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
             CirisTextButton(localizedString("common_refresh"), tag = CommunityTags.ROSTER_REFRESH, onClick = { viewModel.refresh() })
         }
+        // The two standing notes. On one group's page they are plain sentences that name no repository and no issue.
         Text(
-            s("community_limit_widened_reads"), style = type.body, color = t.dim,
+            if (group != null) localizedString("mobile.group_page_late_note") else s("community_limit_widened_reads"), style = type.body, color = t.dim,
             modifier = Modifier.testable(CommunityTags.LIMIT_WIDENED),
         )
         Text(
-            s("community_group_book_unavailable"), style = type.body, color = t.mute,
+            if (group != null) localizedString("mobile.group_page_history_note") else s("community_group_book_unavailable"), style = type.body, color = t.mute,
             modifier = Modifier.testable(CommunityTags.GROUP_BOOK),
         )
         RefusalLine(refusal)
@@ -1052,17 +1059,22 @@ fun CommunityRosterScreen(
         Column(Modifier.fillMaxWidth().testable(CommunityTags.ROSTER_LIST), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (room in rooms) {
             CardShell(tag = CommunityTags.rosterSection(room.communityId)) {
-                Text(room.name.ifBlank { s("chat_title_fallback") }, style = type.title, color = t.ink)
+                // On one group's page the top bar already reads the group's name.
+                if (group == null) Text(room.name.ifBlank { s("chat_title_fallback") }, style = type.title, color = t.ink)
                 Text(
                     membersAndRole(room.memberCount, room.myRole),
                     style = type.body, color = t.dim,
                 )
-                for (m in room.members) {
+                // One group's page: a member row shows a name, and its key's fragment only where that tells rows apart
+                // (no known name, or a name another member shares). Today's roster shows it on every row.
+                val keyed = if (group == null) room.members.indices.toSet()
+                else rowsThatShowTheirKey(room.members.map { knownNameOf(it.contactKey, contacts) })
+                for ((memberIndex, m) in room.members.withIndex()) {
                     val late = CommunitiesViewModel.addedAfterFounding(m, room) == true
                     ItemRow(
                         glyph = if (m.role == "founder") GlyphName.KEY else GlyphName.PERSON,
                         title = nameOf(m.contactKey, contacts),
-                        meta = shortKey(m.keyId, head = 16, tail = 0),
+                        meta = if (memberIndex in keyed) shortKey(m.keyId, head = 16, tail = 0) else null,
                         chips = listOf(ChipSpec(m.role, tone = if (m.role == "founder") Tone.BRAND else Tone.INK)),
                         flags = if (late) listOf(RowFlag(s("community_member_late"), tag = CommunityTags.memberLate(room.communityId, m.keyId), tone = Tone.DIM)) else emptyList(),
                         tag = CommunityTags.member(room.communityId, m.keyId),

@@ -47,10 +47,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +70,10 @@ import androidx.compose.ui.unit.dp
 data class PeopleDestination(
     val camera: QrCameraAccess,
     val onOpenGroup: (CommunityRoom) -> Unit,
+    /** Founding a group is CSD-102's write, drawn on People as one card ("New group"); this is the model that sends it. */
+    val founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
+    /** Whether this node founds a room alone and invites the others (CSD-106), as the founding card needs to know. */
+    val invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
 )
 
 /** What the destination's body needs of the screen that hosts it: the locals and the sheets stay the screen's. */
@@ -80,6 +89,8 @@ internal class PeopleBodyHost(
     val camera: QrCameraAccess,
     val onCamera: (QrCameraAccess) -> Unit,
     val onOpenGroup: (CommunityRoom) -> Unit,
+    val founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
+    val invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
 )
 
 /**
@@ -139,6 +150,10 @@ internal fun PeopleDestinationBody(
                 notes = notesRooms,
                 onOpen = host.onOpenGroup,
                 onRetry = viewModel::loadGroups,
+                founding = host.founding,
+                invitations = host.invitations,
+                // A group founded from here is a row of this section: read the groups again once the node applied it.
+                onFounded = viewModel::loadGroups,
             )
         }
 
@@ -212,8 +227,12 @@ internal fun PeopleDestinationBody(
                 onForget = { viewModel.forgetPending(pending.code) },
             )
         }
-        items(contacts, key = { "contact:" + it.keyId }) { contact ->
+        // A row shows a name. The key's fragment stays only where it tells rows apart (no name, or a shared one).
+        val keyed = rowsThatShowTheirKey(contacts.map { it.knownName() })
+        itemsIndexed(contacts, key = { _, c -> "contact:" + c.keyId }) { index, contact ->
             ContactRow(
+                keyShown = index in keyed,
+                chatOpenKey = "mobile.people_chat_open",
                 contact = contact,
                 chatIneligible = contact.keyId in chatIneligible,
                 receipt = host.receiptOf(contact),
@@ -249,19 +268,37 @@ internal fun PeopleGroupsSection(
     notes: NotesRoomsRead,
     onOpen: (CommunityRoom) -> Unit,
     onRetry: () -> Unit,
+    founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
+    invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
+    onFounded: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
+    var foundOpen by remember { mutableStateOf(false) }
     val retry: @Composable () -> Unit = {
         CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val state = groupsSectionState(read)
         // The rows are in the order of their names, and the section says so above them (CSD-149 §2.6, 4).
-        PeopleSectionTitle(
-            localizedString("mobile.people_groups_title"),
-            note = localizedString("mobile.people_groups_order").takeIf { state == GroupsSectionState.POPULATED },
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                PeopleSectionTitle(
+                    localizedString("mobile.people_groups_title"),
+                    note = localizedString("mobile.people_groups_order").takeIf { state == GroupsSectionState.POPULATED },
+                )
+            }
+            // "New group": CSD-102's founding card, drawn here. A private room, founded by this person; no public option.
+            if (founding != null && !foundOpen) {
+                CirisTextButton(
+                    localizedString("mobile.people_group_new"),
+                    tag = PeopleTags.GROUP_NEW,
+                    glyph = GlyphName.NEW_GROUP,
+                    onClick = { founding.clearRefusal(); founding.consumeApplied(); foundOpen = true },
+                )
+            }
+        }
+        if (founding != null) PeopleFounding(founding, invitations, foundOpen, onClose = { foundOpen = false }, onFounded = onFounded)
         when (state) {
             // Not asked yet: the frame, and no sentence.
             GroupsSectionState.IDLE -> Unit
@@ -308,6 +345,48 @@ internal fun PeopleGroupsSection(
     }
 }
 
+/**
+ * CSD-102's founding card on People (CSD-005 `founding`): the same card, write and outcome lines as on Chats and on
+ * the circle's hub, under the words "New group". What the node said to the write is drawn under the card's place.
+ */
+@Composable
+private fun PeopleFounding(
+    founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel,
+    invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel?,
+    open: Boolean,
+    onClose: () -> Unit,
+    onFounded: () -> Unit,
+) {
+    val busy by founding.busy.collectAsState()
+    val refusal by founding.refusal.collectAsState()
+    val applied by founding.applied.collectAsState()
+    val contacts by founding.contacts.collectAsState()
+    val edition by founding.edition.collectAsState()
+    val support = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
+    // The card's picker lists the person's contacts, and the card reads the edition: asked when it opens.
+    LaunchedEffect(open) { if (open) founding.refresh() }
+    LaunchedEffect(applied) { if (applied != null) onFounded() }
+    if (open) {
+        Column(Modifier.fillMaxWidth().testable(PeopleTags.FOUNDING)) {
+            CreateCommunityCard(
+                tierKey = "",
+                contacts = contacts,
+                foundAlone = support == InviteSupport.INVITES,
+                busy = busy,
+                onCreate = { name, members, protocol ->
+                    founding.create(name, members, protocol)
+                    onClose()
+                },
+                onCancel = onClose,
+                edition = edition,
+                title = localizedString("mobile.people_group_new"),
+            )
+        }
+    }
+    RefusalLine(refusal)
+    AppliedLine(applied)
+}
+
 @Composable
 private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
     val id = room.communityId
@@ -317,7 +396,9 @@ private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
         glyph = GlyphName.PERSON,
         title = groupName(room).ifBlank { localizedString("mobile.chat_title_fallback") },
         // How many people the node counts in it; nothing where it sent no count. Never the group's id.
-        secondary = room.peopleCount.takeIf { it > 0 }?.let { localizedString("mobile.community_chat_room", "count", it.toString()) },
+        secondary = groupPeopleLine(room.peopleCount)?.let { (key, n) ->
+            if (n == null) localizedString(key) else localizedString(key, "count", n)
+        },
         tag = PeopleTags.group(id),
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

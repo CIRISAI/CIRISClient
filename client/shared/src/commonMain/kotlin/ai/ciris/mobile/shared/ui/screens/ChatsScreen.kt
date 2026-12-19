@@ -159,7 +159,8 @@ fun ChatsScreen(
             if (!picking && !foundOpen) {
                 CirisButton(localizedString("mobile.chats_new_chat"), tag = "btn_community_chats_new_chat", onClick = { viewModel.newChat() })
                 CirisTextButton(
-                    localizedString("mobile.community_create_open"),
+                    // "New group": the plain words for starting one, beside New chat (CSD-110 §2.0). A private room.
+                    localizedString("mobile.people_group_new"),
                     tag = "btn_community_chats_found_open",
                     onClick = { founding.clearRefusal(); founding.consumeApplied(); foundOpen = true },
                 )
@@ -178,6 +179,7 @@ fun ChatsScreen(
                 },
                 onCancel = { foundOpen = false },
                 edition = founding.edition.collectAsState().value,
+                title = localizedString("mobile.people_group_new"),
             )
         }
         RefusalLine(foundRefusal)
