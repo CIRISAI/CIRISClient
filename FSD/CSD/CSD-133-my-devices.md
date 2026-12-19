@@ -302,10 +302,25 @@ needs no session and is loopback only; the writes need the owner's session. Sour
 | shared reads of the view model (CSD-037), not drawn here | `GET /v1/federation/self-key-record` (a node with no minted record answers `200 null`), `GET /v1/system/health` | read on entry by `IdentityManagementViewModel.load()` | |
 | another owned node's metrics and logs | `POST /v1/mesh/relay` | **0.6: pending (CIRISServer).** Not served: a bare 404 | |
 
-The routes behind **Add a device** (`POST/GET/DELETE /v1/self/add-device`, `…/{link}/confirm`,
-`…/{link}/deny` on the owner's device; `POST/GET/DELETE /v1/setup/add-device` and
-`POST /v1/setup/add-device/session` on the new one) are CSD-094's and CSD-093's. This card
-calls none of them.
+**Under the destinations shell this page draws two more cards, and their routes are theirs.** CSD-094's card and
+CSD-095's held changes are drawn here (§2), so this screen calls the routes below. Each is specified in its own card,
+answers and refusals included; this card adds nothing to them. On today's grid the same two cards are drawn on My
+keys, so until the grid goes each write below has two doors (`packaging/csd_routes_baseline.json` records them as
+duplicates of `IdentityManagement`).
+
+| value | endpoint | whose |
+|---|---|---|
+| the window and the requests | `GET /v1/self/add-device` | CSD-094 |
+| Add a device (open the window, show the code) | `POST /v1/self/add-device` | CSD-094 |
+| Stop accepting | `DELETE /v1/self/add-device` | CSD-094 |
+| Approve, behind CSD-094's sheet | `POST /v1/self/add-device/{link}/confirm` | CSD-094 |
+| Deny | `POST /v1/self/add-device/{link}/deny` | CSD-094 |
+| the held changes | `GET /v1/self/roster/proposals` | CSD-095 |
+| Agree | `POST /v1/self/roster/proposals/{id}/assent` | CSD-095 |
+| Object | `POST /v1/self/roster/proposals/{id}/object` | CSD-095 |
+
+The new device's side (`POST/GET/DELETE /v1/setup/add-device` and `POST /v1/setup/add-device/session`) is CSD-093's,
+on the new device. This card calls none of them.
 
 ## 4. Flow (how)
 
