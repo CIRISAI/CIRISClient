@@ -1291,7 +1291,8 @@ class CIRISApiClient internal constructor(
                 put("email", email)
                 waId?.let { put("wa_id", it) }
             }
-            val r = client.post("$baseUrl/v1/self/oauth-link") {
+            // A node route: the node, never the AI assistant (CIRISServer#1041).
+            val r = client.post("${ai.ciris.mobile.shared.platform.NodeRoutes.nodeFor(baseUrl)}/v1/self/oauth-link") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(body)

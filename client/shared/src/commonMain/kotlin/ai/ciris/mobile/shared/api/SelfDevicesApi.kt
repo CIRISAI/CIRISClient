@@ -64,8 +64,13 @@ interface SelfDevicesApi {
 /** [SelfDevicesApi] over the real client: the LOCAL node, with the client's session. */
 class ClientSelfDevices(
     private val client: CIRISApiClient,
-    private val nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
+    /** The node, read at each call: it can move while this lives (CIRISServer#1041, [ai.ciris.mobile.shared.platform.NodeRoutes]). */
+    private val nodeUrl: () -> String,
 ) : SelfDevicesApi {
+    constructor(client: CIRISApiClient, nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL) : this(client, { nodeBaseUrl })
+
+    private val nodeBaseUrl: String get() = nodeUrl()
+
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
     override suspend fun selfKeyId(): String = client.getSelfKeyRecord().keyId
     override suspend fun occurrences(identityKeyId: String): SelfOccurrencesResponse =

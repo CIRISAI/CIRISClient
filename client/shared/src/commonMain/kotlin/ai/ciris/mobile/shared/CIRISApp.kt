@@ -375,6 +375,41 @@ fun CIRISApp(
     // it renews), and every kept view model went on polling with the revoked one until the process ended.
     val apiClient = viewModel { ApiClientHolder(CIRISApiClient(apiBaseUrl, accessToken)) }.client
 
+    // WHERE NODE ROUTES GO, DECIDED IN ONE PLACE (CIRISServer#1041). Calls, chat, rooms, contacts,
+    // files, the call socket and the ring stream are the node's, and go to the node's read API
+    // whatever the mode; the AI assistant gets only its own routes. CIRISAgent's launcher names
+    // the assistant's :8080 as the node too, so [nodeBaseUrl] can be the assistant: NodeRoutes
+    // asks it, and when it answers as the assistant and its own node answers on its host, every
+    // node route below moves there. Read through this State, never the parameter, so a view
+    // model made before the answer reads the node afterwards. Sign-in (`/v1/auth`) stays on the
+    // given address: unchanged by this.
+    val nodeRouted by ai.ciris.mobile.shared.platform.NodeRoutes.routed.collectAsState()
+    val nodeRoutes = androidx.compose.runtime.rememberUpdatedState(
+        nodeRouted.let { ai.ciris.mobile.shared.platform.NodeRoutes.nodeFor(nodeBaseUrl) }
+    )
+    LaunchedEffect(nodeBaseUrl) {
+        // The given address, and the local node the direct callers read when it is another
+        // (Android's billing start names :8080 there). Each is asked until it is settled.
+        val settled = setOf(
+            ai.ciris.mobile.shared.platform.NodeRoutes.Outcome.IS_NODE,
+            ai.ciris.mobile.shared.platform.NodeRoutes.Outcome.ROUTED,
+        )
+        val open = linkedSetOf(nodeBaseUrl, CIRISApiClient.LOCAL_NODE_URL)
+        var wait = 1_000L
+        while (open.isNotEmpty()) {
+            open.toList().forEach { given ->
+                val outcome = ai.ciris.mobile.shared.platform.NodeRoutes.resolve(
+                    given = given,
+                    health = { url -> apiClient.getNodeHealth(url).role },
+                )
+                if (outcome in settled) open.remove(given)
+            }
+            if (open.isEmpty()) break
+            kotlinx.coroutines.delay(wait)
+            wait = (wait * 2).coerceAtMost(30_000L)
+        }
+    }
+
     // WHICH BACKEND IS SERVING, read from the home's `.env` (CIRISClient#43).
     //
     // Before anything polls a port. On an install that recorded run-without-AI
@@ -547,9 +582,9 @@ fun CIRISApp(
     // than defaulted to NODE, because undetermined (a folded brain that is not
     // answering) is a distinct state the client must retry out of, and a
     // harness that cannot see it cannot catch a client that latches.
-    LaunchedEffect(clientMode, nodeBaseUrl) {
+    LaunchedEffect(clientMode, nodeRoutes.value) {
         ai.ciris.mobile.shared.testing.TestAutomationState.clientMode = clientMode?.name ?: "unset"
-        ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl = nodeBaseUrl
+        ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl = nodeRoutes.value
     }
 
 
@@ -1286,9 +1321,10 @@ fun CIRISApp(
     }
     val switched = hasSwitchedNode
     val effectiveNodeUrl = if (switched) {
-        nodeSwitcherViewModel.activeProfile?.baseUrl?.takeIf { it.isNotBlank() } ?: nodeBaseUrl
+        nodeSwitcherViewModel.activeProfile?.baseUrl?.takeIf { it.isNotBlank() }
+            ?.let { ai.ciris.mobile.shared.platform.NodeRoutes.nodeFor(it) } ?: nodeRoutes.value
     } else {
-        nodeBaseUrl
+        nodeRoutes.value
     }
 
     // A phone pointed at a node on another machine keeps sign-in as it was
@@ -1465,7 +1501,7 @@ fun CIRISApp(
         // nodeBaseUrl, not the api base: the federation warnings this screen
         // surfaces are the NODE's (CIRISServer#490), and a folded agent's brain
         // answers on a different port.
-        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, nodeBaseUrl)
+        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, { nodeRoutes.value })
     }
     // Removing a contact is a NODE route signed with the person's pen. On a
     // with-AI install apiClient.baseUrl is the agent, which does not proxy it
@@ -1576,7 +1612,7 @@ fun CIRISApp(
     // cleared with the session like the contacts above.
     val householdsViewModel: ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel(
-            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, nodeBaseUrl),
+            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, { nodeRoutes.value }),
             edition = { capsNow.value.edition },
             unreachable = { capsNow.value.unreachable },
         )
@@ -1591,21 +1627,21 @@ fun CIRISApp(
     // Local community has no rooms of its own: it is not available yet (CSD-102 section 1), and
     // every room, whoever founded it, is under Communities.
     val communityViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-community") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeBaseUrl }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeRoutes.value }
     }
     val affiliationsViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-affiliations") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeBaseUrl }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeRoutes.value }
     }
     // The Chats list of the destinations shell (CSD-110, CIRISClient#382): every conversation, read in separate
     // reads. Made here and asked only when that list is drawn, which is under CIRIS_VARIANT_SHELL=destinations.
     val chatsViewModel: ai.ciris.mobile.shared.viewmodels.ChatsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
             object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
-                override suspend fun rooms() = apiClient.listCommunities(nodeBaseUrl).communities
+                override suspend fun rooms() = apiClient.listCommunities(nodeRoutes.value).communities
                 override suspend fun notes() = drive.readNotes()
                 override suspend fun agentHistory() { apiClient.getMessages(1) }
-                override suspend fun contacts() = apiClient.listContacts(nodeBaseUrl).contacts
-                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeBaseUrl)
+                override suspend fun contacts() = apiClient.listContacts(nodeRoutes.value).contacts
+                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeRoutes.value)
             },
             hasAgent = { clientMode?.isAgent ?: false },
         )
@@ -1615,7 +1651,7 @@ fun CIRISApp(
     // an answer given on one is gone from the others. Node-owned, owner-gated.
     val invitationsViewModel: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.InvitationsViewModel(
-            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, nodeBaseUrl),
+            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, { nodeRoutes.value }),
         )
     }
     LaunchedEffect(currentAccessToken) {
@@ -3817,7 +3853,7 @@ fun CIRISApp(
                     // resolves against this node, so what arrives here is always
                     // an openable URL.
                     onOpenRepair = { url -> uriHandler.openUri(url) },
-                    nodeBaseUrl = nodeBaseUrl,
+                    nodeBaseUrl = nodeRoutes.value,
                     // Sign-out lives here on every build (CIRISClient#51) — the
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
