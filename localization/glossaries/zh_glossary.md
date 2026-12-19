@@ -231,7 +231,7 @@ Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the *
 |---------|---------|--------|-------|
 | Cohort scope | 群体范围 | qúntǐ fànwéi | CEG 0.6 wire-format term; keep `cohort_scope` verbatim in code |
 | Layer | 层级 | céngjí | UX surface representing a cohort scope |
-| Self | 自身 | zìshēn | Reflexive identity; used with Agent as 智能体（自身） |
+| Self | 自身 | zìshēn | Reflexive identity; the layer label "AI assistant (Self)" is AI 助手（自身）, never 智能体（自身） (Person-Facing Words, 2026-12-14) |
 | Family | 家族 | jiāzú | Sibling occurrences sharing operator identity (NOT 家庭/nuclear family) |
 | Local Community | 本地社区 | běndì shèqū | Locally-trusted peers — home channel, household, single guild |
 | Global Communities | 全球社区 | quánqiú shèqū | Cross-community affinity groups (CEG: affiliations); plural |

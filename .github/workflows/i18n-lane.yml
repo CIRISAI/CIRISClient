@@ -40,6 +40,16 @@ on:
         required: false
         default: "fast"
         type: string
+      only_untranslated:
+        description: "select only values still identical to their English (what check_english_fragments.py fails on)"
+        required: false
+        default: false
+        type: boolean
+      max_spend:
+        description: "dollars; the run stops between languages once it has spent more. Empty = no cap"
+        required: false
+        default: ""
+        type: string
       commit:
         description: "push the result to the branch (false = report only)"
         required: false
@@ -89,6 +99,13 @@ jobs:
           ref: ${{ steps.pair.outputs.ref }}
           path: .emitters
 
+      - name: The lanes' own red paths (no API call, no write)
+        # Before the lane writes a bundle, it shows it still fails, with the keys
+        # named, on a reply that is cut off, unparseable or partial, on a value
+        # left in English, on a refusal and on a rejection (CIRISClient#527: a
+        # cut-off reply once left 594 keys on their old text, reported as rejected).
+        run: python3 localization/localize.py --self-test
+
       - name: Plan (no API call)
         id: plan
         env:
@@ -98,6 +115,8 @@ jobs:
           args=""
           for p in ${{ inputs.keys }}; do args="$args --keys $p"; done
           for l in ${{ inputs.langs }}; do args="$args --lang $l"; done
+          if [ "${{ inputs.only_untranslated }}" = "true" ]; then args="$args --only-untranslated"; fi
+          if [ -n "${{ inputs.max_spend }}" ]; then args="$args --max-spend ${{ inputs.max_spend }}"; fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
           python3 localization/localize.py --lane "${{ inputs.lane }}" $args \
             --max-keys "${{ inputs.max_keys }}" --dry-run | tee plan.log

@@ -29,6 +29,15 @@ on:
         default: "fast"
         type: choice
         options: [fast, batch]
+      only_untranslated:
+        description: "Only values still identical to their English that english_identical_allow.tsv does not excuse. Alone, every such value; with keys, only among them."
+        required: false
+        default: false
+        type: boolean
+      max_spend:
+        description: "Dollars. The run stops between languages once it has spent more. Empty = no cap."
+        required: false
+        default: ""
 
 concurrency:
   # One writer at a time. Parallel agents racing on one bundle is the failure
@@ -49,4 +58,6 @@ jobs:
       langs: ${{ inputs.langs }}
       max_keys: ${{ inputs.max_keys }}
       mode: ${{ inputs.mode }}
+      only_untranslated: ${{ inputs.only_untranslated }}
+      max_spend: ${{ inputs.max_spend }}
       commit: true

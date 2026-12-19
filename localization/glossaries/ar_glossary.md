@@ -179,7 +179,7 @@ Ruled by the owner on 2026-12-14. In anything a person reads, the agent is the *
 |---------|--------|-----------------|------------------------|
 | Cohort scope | نطاق المجموعة (cohort scope) | Niṭāq al-Majmū'ah | CEG 0.6 wire-format term; keep English in parentheses when used in technical text |
 | Layer | طبقة | Ṭabaqah | UX surface for one cohort scope |
-| Self | الذات | Adh-Dhāt | Reflexive "self" referring to the agent itself |
+| Self | الذات | Adh-Dhāt | Reflexive "self" referring to the AI assistant itself |
 | Family | العائلة | Al-'Ā'ilah | Sibling occurrences of the same agent — not nuclear-family connotation |
 | Local Community | المجتمع المحلي | Al-Mujtama' al-Maḥalliy | Locally-trusted peers — home channel, household, single guild |
 | Global Communities | المجتمعات العالمية | Al-Mujtama'āt al-'Ālamiyyah | Cross-community affinity groups (CEG: affiliations) |

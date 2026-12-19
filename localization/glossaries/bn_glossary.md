@@ -138,7 +138,7 @@ CEG 0.6 cohort-scope vocabulary used by the new Commons hub.
 |---------|---------|-----------------|-------|
 | Cohort scope | কোহোর্ট পরিসর (অবদানের পরিধি) | Cohort poriśor (obodaaner poridhi) | Technical CIRIS term; keep "cohort scope" recognizable |
 | Layer | স্তর | Stor | UX surface for one cohort scope |
-| Self | স্বয়ং | Swayong | Reflexive identity; "agent itself" |
+| Self | স্বয়ং | Swayong | Reflexive identity; "the AI assistant itself" |
 | Family | পরিবার | Poribar | Sibling occurrences (not nuclear family) |
 | Local Community | স্থানীয় সম্প্রদায় | Sthaaniyo Somprodaay | Locally-trusted peers |
 | Global Communities | বৈশ্বিক সম্প্রদায়সমূহ | Boishik Somprodaay-somuho | Cross-community affinity groups (plural) |

@@ -1,6 +1,6 @@
 {
   "harness": 2,
-  "$comment": "Where the card runner finds what it runs: ciris_harness.harness_config, and testing/gate/EXTRACTION.md.",
+  "$comment": "Where the card runner finds what it runs: ciris_harness.harness_config, and testing/gate/EXTRACTION.md. `call_matrix` is what `ciris-harness call-matrix` runs (CIRISHarness docs/call-matrix.md); testing/test_call_matrix.py holds it to testing/gate/call_matrix.py and CallMatrixTest.kt.",
   "host": "CIRISClient",
   "cards": "FSD/CSD",
   "registry": "packaging/csd5/ui_primitives.json",
@@ -12,5 +12,40 @@
   "source_root": "client",
   "adapters": "testing.gate.host_adapters",
   "runs": "testing/gate/harness_runs",
-  "platform_legs": "testing/gate/harness_legs.yaml"
+  "platform_legs": "testing/gate/harness_legs.yaml",
+  "call_matrix": {
+    "title": "desktop, two nodes; Gradle needs ANDROID_HOME set to an Android SDK",
+    "cmd": "./gradlew -q :shared:desktopTest --tests *CallMatrixTest* --rerun",
+    "cwd": "client",
+    "spec_env": "CIRIS_CALL_MATRIX",
+    "setup": "call_setup",
+    "again": "call_again",
+    "cells": [
+      {"name": "call_setup", "what": "both join one call, and each sees the other in it"},
+      {"name": "audio_only", "what": "both talk, no camera: each hears the other's pitch at the level it was sent"},
+      {"name": "video_640x480", "what": "a 640x480 camera is decoded 640x480, upright, in turn"},
+      {"name": "video_1280x720", "what": "a 1280x720 camera is decoded 640x360"},
+      {"name": "video_1920x1080", "what": "a 1920x1080 camera is decoded 640x360"},
+      {"name": "video_portrait_480x640", "what": "a portrait 480x640 camera is decoded 480x640"},
+      {"name": "video_portrait_720x1280", "what": "a portrait 720x1280 camera is decoded 360x640"},
+      {"name": "video_not_16_854x480", "what": "a size that is no multiple of 16 is decoded 640x360"},
+      {"name": "video_size_changes", "what": "the camera goes from 640x480 to 480x640 mid-call and the receiver follows"},
+      {"name": "screen_share", "what": "a 1920x1080 screen is shared beside the camera and decoded 1280x720"},
+      {"name": "share_starts", "what": "a share is started and stopped twenty times: every start is answered"},
+      {"name": "camera_missing", "what": "one side has no camera: sound both ways, pictures one way"},
+      {"name": "camera_busy", "what": "one side's camera does not open and says why: the call goes on"},
+      {"name": "microphone_missing", "what": "one side has no microphone: it hears and is seen, and is not heard"},
+      {"name": "clip_ends", "what": "a one-second clip ends and starts again with no gap"},
+      {"name": "both_sending", "what": "both cameras and both voices at once"},
+      {"name": "echo", "what": "one side's microphone hears the other through a room: the [echo] line's reduction"},
+      {"name": "call_again", "what": "with --call-per-cell: every call made after another connects the two again"}
+    ],
+    "not_run": [
+      {"name": "the call screen and CallViewModel", "why": "the cells drive the call stack below the screen; a two-app run needs the desktop jar twice and first run on each, which the old call_video.py did and nothing does now"},
+      {"name": "a real microphone and speaker", "why": "a sound card is not part of this run; DesktopAudioLoopbackTest covers real lines where a machine has them (CI's Linux leg, with virtual devices)"},
+      {"name": "a real camera, and a camera held by another program", "why": "opening a camera asks the person for permission; camera_busy is a device that does not open, not a camera in use"},
+      {"name": "Android, iOS and the browser", "why": "this is the desktop's codecs and capture; the size rule and the keyframes are common code and unit-tested, the other platforms' encoders are not run here"},
+      {"name": "three or more people, and a relay", "why": "two clients, each on its own node, directly linked"}
+    ]
+  }
 }
