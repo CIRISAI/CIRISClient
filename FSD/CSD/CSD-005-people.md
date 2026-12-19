@@ -269,7 +269,10 @@ answered write drawn as one of four lines. A person whose code named several nod
 `GET /v1/federation/peers`) is another screen, now in `PeerPicker.kt`, modelled in CSD-055;
 this file no longer draws it (§6, open question 3). The
 screen asks the contacts, the invitations, the peers and the groups when it opens, so `idle`
-lasts only until then; CSD/5 has no read a screen starts by itself, so the model
+lasts only until then. Nothing is asked before that except when the owner's session arrives, which
+is the earliest the owner-gated list can be answered: the app builds the list's model at startup,
+before any session, and a read then is refused (401 `auth.owner_gate.missing_bearer`), which
+Contacts used to draw right after the first run (CIRISClient#554). CSD/5 has no read a screen starts by itself, so the model
 writes that first read as the act `load`, offered once while nothing has been asked
 and drawn by no control (as CSD-093 writes `probe`). Refresh asks the same reads
 again. A run that walks this card (`testing/gate/case_overlays/destinations/chat_with_person.yaml`)

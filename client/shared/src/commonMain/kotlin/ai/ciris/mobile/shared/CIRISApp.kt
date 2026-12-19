@@ -1557,8 +1557,13 @@ fun CIRISApp(
     // survive logout): the contact list is owner-gated content and must not
     // survive into the next session. Declared here, not in the approval-watch
     // effect above, because this ViewModel is constructed later in composition.
-    LaunchedEffect(currentAccessToken) {
-        if (currentAccessToken == null) {
+    // A session arriving is the earliest the owner-gated list can be read (CIRISClient#554): the model no longer
+    // reads in init, where it went out with no bearer and drew the node's 401 on Contacts. Under Home Assistant
+    // ingress the token stays null by design, so the session is asked the way the consent card asks it.
+    LaunchedEffect(currentAccessToken, isHAAddonMode) {
+        if (consentSessionAuthenticated(currentAccessToken, isHAAddonMode)) {
+            contactsViewModel.sessionStarted()
+        } else {
             contactsViewModel.clearSessionState()
             contactRequestsViewModel.clearSessionState()
         }

@@ -63,7 +63,7 @@ class ContactDeviceCodeTest {
     private fun vm(node: AnsweringNode) = ContactsViewModel(
         CIRISApiClient(baseUrl = NODE_URL), { NODE_URL }, node,
         pendingWait = { },
-    ).also { made += it }
+    ).also { made += it; it.load() }
 
     private fun wire(kind: String, freshlyAdded: Boolean = true) = json.decodeFromString(
         AddContactResponse.serializer(),

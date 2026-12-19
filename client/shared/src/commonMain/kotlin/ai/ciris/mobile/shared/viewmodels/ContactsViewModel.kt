@@ -290,14 +290,23 @@ class ContactsViewModel(
     /** Bumped per contact-code request, so a slow answer to an old choice is dropped. */
     private var codeRequest = 0L
 
-    /** Where the add, the code and the announce go — see [contactsNodeUrl]. */
+    // NOTE: no read in init (CIRISClient#554, as DelegationsViewModel, #117). This model is app-scoped and built at
+    // startup, before the owner has signed in, so a read here went out with no bearer: the node answered 401
+    // `auth.owner_gate.missing_bearer`, and that refusal was what Contacts drew until a later read answered. The
+    // first read is the screen's when it opens (CSD-005 `load`), or the session's when it arrives
+    // ([sessionStarted]), whichever comes first; [nodeChanged] reads only after one of them.
 
-    init {
-        load()
+    /** The first read, and the screen's on entry. Safe to call from a LaunchedEffect. */
+    fun load() {
+        refresh()
     }
 
-    /** Initial load — idempotent; safe to call from a LaunchedEffect. */
-    fun load() {
+    /**
+     * A session arrived (the owner signed in, or a stored session was restored). The contacts are owner-gated, so
+     * this is the earliest a read can be answered; reading now also gives the names the incoming-call banner draws
+     * before Contacts is opened.
+     */
+    fun sessionStarted() {
         refresh()
     }
 
@@ -556,6 +565,13 @@ class ContactsViewModel(
      * the screen's first composition does not double the initial load.
      */
     fun nodeChanged() {
+        // Nothing asked yet: the app's first composition announces the node before any session exists, and the
+        // first read is the screen's or the session's (CIRISClient#554), never this one. An open contact code is
+        // still the old node's, so it closes either way.
+        if (requestedNodeUrl == null) {
+            dropContactCode()
+            return
+        }
         if (requestedNodeUrl == nodeUrl()) return
         // The contact code is the OLD node's too: shown, it stays shareable as
         // if it were the new node's, and a request still out to the old node
