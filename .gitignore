@@ -55,3 +55,8 @@ localization/hard-cases/
 
 # card runner records (testing/gate/run_record.py)
 harness-records/
+
+# The flow runner writes its report under shots/ at the root by default. It is a
+# run's output (step ids, tags with scratch nodes' key ids, local paths), never
+# content here: one was committed by mistake in #573.
+/shots/
