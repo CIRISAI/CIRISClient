@@ -44,22 +44,22 @@ Sentences that differ, most languages first:
 
 | English | Keys | Languages |
 |---|---|---|
-| This device has no owner yet. | 2 | 28 |
-| This isn't available on this device yet. | 3 | 28 |
-| Households aren't available on this device yet. | 2 | 27 |
 | Your age range is set. Protective defaults are active. | 2 | 25 |
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
 | That request didn't come through whole. | 2 | 16 |
+| Households aren't available on this device yet. | 2 | 15 |
 | Waiting for {who} to accept | 2 | 15 |
 | The request couldn't be read. | 3 | 14 |
 | You left the call. | 2 | 14 |
 | Use a different account | 2 | 14 |
+| This isn't available on this device yet. | 3 | 13 |
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
 | someone in this room | 2 | 11 |
+| This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
 | This device has not judged its accord holders yet. This is not a | 2 | 7 |
