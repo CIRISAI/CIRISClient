@@ -293,7 +293,7 @@ internal fun isOwnRow(room: CommunityRoom, member: CommunityRoomMember, ownerKey
 
 /** The node's refusal of an act, by its id, with the node's English under it. */
 @Composable
-private fun RefusalLine(refusal: CommunityActRefusal?) {
+internal fun RefusalLine(refusal: CommunityActRefusal?) {
     refusal ?: return
     if (!refusal.answered) {
         // No answer: the change may or may not have been made. Never the node's refusal.
@@ -324,7 +324,7 @@ private fun membersAndRole(count: Int, role: String?): String =
     else s("community_row_secondary", mapOf("count" to count.toString(), "role" to (role ?: "—")))
 
 @Composable
-private fun AppliedLine(op: String?) {
+internal fun AppliedLine(op: String?) {
     op ?: return
     val t = CirisTheme.tokens
     Text(
@@ -560,7 +560,7 @@ private fun tierKey(viewModel: CommunitiesViewModel): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CreateCommunityCard(
+internal fun CreateCommunityCard(
     tierKey: String,
     contacts: List<Contact>,
     /** 0.5.218+: a room is founded by its founder alone, and the others are invited (CSD-106). */

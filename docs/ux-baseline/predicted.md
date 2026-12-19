@@ -3,9 +3,10 @@
 The UX refactor's four acceptance tasks (CIRISClient#385) in two arms. Arm A is today's app, the grid of circles
 and tabs. Arm B is the shell CSD-149 describes: five destinations, the app opening on Chats.
 
-**Arm B's numbers are plans from cards, not runs.** The app draws the shell's frame under the variant since
-CIRISClient#543 (CSD-149 is `building`), but no B leg has been recorded, and the rows a person presses inside Chats and
-People are still `proposed` in CSD-149 §2.11. Each number below for arm B is what the cards predict a person does, read
+**Arm B's numbers are plans from cards, not runs, except where a row says measured.** The app draws the shell's frame
+under the variant since CIRISClient#543 (CSD-149 is `building`) and the Chats list since CIRISClient#382; task 3 has a
+measured arm-B row (below). The group's row a person presses inside People is still `proposed` in CSD-149 §2.11. Every
+other number below for arm B is what the cards predict a person does, read
 from CSD-149 §2.11 (how a person reaches each card), CSD-110 (the Chats list) and the cards each task already walks.
 Arm A is measured where [README.md](README.md) has a recording, and planned from the cards where it has none; each
 row says which.
@@ -28,8 +29,9 @@ The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_v
 selects arm B. The engine passes no variant: this repository's `shell` part (`testing/gate/host_adapters.py`) reads
 it and answers from CSD-149 through `nav_map`. A journey has one `path:`, so arm B's chat, which a person finds on the
 Chats list and not through People, is its own journey, `chat_with_person_destinations`, with the same seed, end and
-holds. On a leg, arm B opens where its plan starts (Chats; CIRISClient#543); a step through a row CSD-110 or CSD-005
-does not draw yet stops there. Task 2 is a first run and a dial, not a journey. Since
+holds. On a leg, arm B opens where its plan starts (Chats; CIRISClient#543) and walks the chat's row on CSD-110's list
+(CIRISClient#382); a step through a row CSD-005 does not draw yet stops there. The run spec of arm B's chat is
+`testing/gate/harness_runs/ux_after_chat.yaml`. Task 2 is a first run and a dial, not a journey. Since
 v0.13.0 (CIRISHarness#74) the dial asks the shell part for CSD-094's card, and its plan is the person's presses to it,
 marked navigation, in place of one `navigate` step to the card's own screen (`--screen CSD-094`: `IdentityManagement`
 today; the page CSD-149 §2.11 draws it on under arm B). So both arms count that navigation the same way, as presses. `testing/test_journeys.py` holds every number below
@@ -99,6 +101,21 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
 | with an agent | wide | measured on main (Linux, run 50420676603; client 5fd3808c, server v0.7.1, agent 3.0.11, mock model) | 3 | 4 | 1 | 2 | 3 | 0 |
 | with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 3 | 4 | 1 | 2 | 3 | 0 |
 
+Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIANT_SHELL=destinations`):
+
+| Mode | Window | Arm B | B: screens | B: steps | B: navigation | The app's own steps | Answers of the device's server |
+|---|---|---|---|---|---|---|---|
+| device only | wide | measured (macOS desktop, local, 2026-12-19; the client of CIRISClient#382's branch, ciris-server v0.7.2, ciris-harness v0.13.0) | 2 | 3 | 0 | 2 | 4 |
+
+- The measured row is one local run, not a leg of an A/B: a desktop app with its own home against a scratch server on
+  this Mac, made owned by the first run `new_id` (28 steps, pass), then the journey: 9 of 9 steps driven, pass. The
+  server lists the message as live with the words typed, and the other person's server lists it too. The run records
+  no screen count, so screens are the plan's. A filmed leg and the with-an-agent rows are not measured.
+- Arm B's plan counts 4 answers of the server where arm A's counts 3: the Chats list is drawn from several reads
+  (CSD-110, one block per read), and the plan waits for the rooms and the notes before the person presses the row.
+  With an agent it waits for the AI assistant's conversation too: 3 steps of the app's own and 5 answers. The
+  person's steps do not move.
+
 - The "measured on main" rows are runs of today's app with the agent on the runner (#542), not the A/B (#546). The
   steps and navigation are the run's; the run records no screen count, so screens are the plan's. Client 5fd3808c is
   main plus #552's harness-only commit. Android ran in the chat run too and stopped in the first run, before the task:
@@ -113,7 +130,8 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
   `chat_with_person_destinations`. `chat_with_person` itself, planned under arm B, walks today's path through People
   with that shell's presses: one press (`destination_people`), so 4 steps of which 1 navigation, in both modes and
   both windows. That path is still there under arm B; it is not the shortest.
-- In both arms the app takes 2 steps by itself and the server answers 3 times.
+- In arm A the app takes 2 steps by itself and the server answers 3 times. Arm B's plan is in the note under the
+  measured row above.
 - Arm B assumes the conversation is listed on Chats. It is in this task: the run's seed makes it before the first
   step. Starting a chat with someone for the first time is not this task; under arm B it is New chat, the person's
   row, and the confirm of the sheet that says who will see it (CSD-110 §2.0).
@@ -150,5 +168,5 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
   approve card is drawn on.
 - These are counts of steps the cards give, on the shortest path from where the app opens. They say nothing about
   whether a person finds that path without help, which is the acceptance in CIRISClient#385 and needs people.
-- They are not runs. When the shell is built behind `CIRIS_VARIANT_SHELL=destinations`, the same run specs are arm
-  B of an A/B, and the measured numbers replace these.
+- They are not runs, except the rows marked measured. The same run specs under `CIRIS_VARIANT_SHELL=destinations`
+  are arm B of an A/B, and the measured numbers replace these as they are made.

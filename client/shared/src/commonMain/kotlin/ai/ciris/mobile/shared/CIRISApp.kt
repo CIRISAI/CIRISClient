@@ -1591,6 +1591,20 @@ fun CIRISApp(
     val affiliationsViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-affiliations") {
         ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeBaseUrl }
     }
+    // The Chats list of the destinations shell (CSD-110, CIRISClient#382): every conversation, read in separate
+    // reads. Made here and asked only when that list is drawn, which is under CIRIS_VARIANT_SHELL=destinations.
+    val chatsViewModel: ai.ciris.mobile.shared.viewmodels.ChatsViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
+            object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
+                override suspend fun rooms() = apiClient.listCommunities(nodeBaseUrl).communities
+                override suspend fun notes() = drive.readNotes()
+                override suspend fun agentHistory() { apiClient.getMessages(1) }
+                override suspend fun contacts() = apiClient.listContacts(nodeBaseUrl).contacts
+                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeBaseUrl)
+            },
+            hasAgent = { clientMode?.isAgent ?: false },
+        )
+    }
     // Invitations (CSD-106): the invitee's inbox, one read shared by the three
     // hubs that draw it (household, Neighbours, Communities and Businesses), so
     // an answer given on one is gone from the others. Node-owned, owner-gated.
@@ -1603,6 +1617,7 @@ fun CIRISApp(
         if (currentAccessToken == null) {
             communityViewModel.clearSessionState()
             affiliationsViewModel.clearSessionState()
+            chatsViewModel.clearSessionState()
             invitationsViewModel.clearSessionState()
         }
     }
@@ -3284,6 +3299,42 @@ fun CIRISApp(
                 // Captured OUTSIDE the lambdas: back must return to the tab the
                 // room was opened from, read at open time, not at back time.
                 val chatsTab = currentScreen
+                // Under the destinations shell the Chats destination is the one list of every conversation
+                // (CSD-110, CIRISClient#382). The grid below it is the default and draws what it always drew.
+                if (shellIsDestinations()) ai.ciris.mobile.shared.ui.screens.ChatsScreen(
+                    viewModel = chatsViewModel,
+                    founding = communityViewModel,
+                    hasAgent = clientMode?.isAgent ?: false,
+                    invitations = invitationsViewModel,
+                    onOpenPairChat = { _, contact ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = contact.keyId,
+                            communityId = contact.chatCommunityId,
+                            contactLabel = contact.displayName(),
+                            from = Screen.CommunityChats,
+                        )
+                    },
+                    onOpenRoom = { room ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = null,
+                            communityId = room.communityId,
+                            contactLabel = room.name,
+                            memberCount = room.memberCount,
+                            from = Screen.CommunityChats,
+                        )
+                    },
+                    onOpenNotes = { currentScreen = Screen.Notes },
+                    onOpenAgent = { currentScreen = Screen.Interact },
+                    // The chat the sheet's confirm founded: the same chat screen, entered through its contact.
+                    onStarted = { contact, chat ->
+                        currentScreen = Screen.UserChat(
+                            contactKeyId = contact.keyId,
+                            communityId = chat.communityId,
+                            contactLabel = contact.displayName(),
+                            from = Screen.CommunityChats,
+                        )
+                    },
+                ) else
                 ai.ciris.mobile.shared.ui.screens.CommunityChatsScreen(
                     viewModel = if (currentScreen == Screen.CommunityChats) {
                         communityViewModel
