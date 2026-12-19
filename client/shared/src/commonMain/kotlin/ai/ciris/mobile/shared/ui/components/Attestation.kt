@@ -426,7 +426,9 @@ fun AttestationCard(
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             // Header row: kind badge · subject · trust badge · ⋮
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KindBadge(att.badge, style)
+                // The badge is a label, not words of the row: a selection copies who and what, not "Message"
+                // on every card (CIRISClient#586). Outside a SelectionContainer this does nothing.
+                androidx.compose.foundation.text.selection.DisableSelection { KindBadge(att.badge, style) }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     att.headline ?: att.id,
@@ -445,8 +447,9 @@ fun AttestationCard(
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(6.dp))
-                TrustBadge(att, style)
-                Box {
+                androidx.compose.foundation.text.selection.DisableSelection { TrustBadge(att, style) }
+                // The menu's items are controls, not text to select.
+                androidx.compose.foundation.text.selection.DisableSelection { Box {
                     IconButton(
                         onClick = { menu = true },
                         modifier = Modifier.size(28.dp).testable("card_menu_${att.id}"),
@@ -470,7 +473,7 @@ fun AttestationCard(
                         onOp = onOp,
                         extraOps = extraOps,
                     )
-                }
+                } }
             }
             // The one metadata line that varies.
             att.dimension?.takeIf { it.isNotBlank() }?.let { dim ->

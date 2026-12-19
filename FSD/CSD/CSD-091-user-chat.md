@@ -77,6 +77,18 @@ person named it, "your device" for a message they sent, "{person}'s device" for 
 never its key. The rule is checked by `packaging/check_no_raw_ids.py` (a urn, key id or 64-hex in a
 title, a header or a sentence fails; `packaging/raw_ids_baseline.json` is its ratchet).
 
+**The words can be selected and copied, across messages (CIRISClient#586).** The transcript
+(`chat_transcript`) is one selection, not one per bubble: drag over several messages and copy,
+and what is copied is what the rows show, the sender line, its time and the words; a card's
+kind badge, trust badge and menu are not in it. Select-all then copy gives the whole
+conversation in order, not only the rows on screen: the list draws the visible rows only, so
+on a keyboard (Ctrl+A, Cmd+A on a Mac or an iPad, then Ctrl+C or Cmd+C) the copy is built from
+every row of the timeline (`ChatTranscriptCopy.kt`), one "who · when" line and the words per
+row. A click or a drag, or any other key, ends that and the selection copies itself. On a
+phone, Android and iOS, a long press on a message's words starts the selection with handles
+and the platform's Copy and Select all; there Select all reaches the rows drawn on screen, as
+the platform's own selection does, and the whole-conversation copy is a keyboard's.
+
 The header's member count comes from the room row (`GET /v1/communities`),
 because the transcript carries no roster and the only read that returns one is
 the pair-only open. Creating a room, adding to it and leaving it are CSD-102's
