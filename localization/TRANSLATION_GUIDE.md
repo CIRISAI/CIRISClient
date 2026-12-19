@@ -198,6 +198,19 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   same as the English only if `localization/english_identical_allow.tsv` lists
   it with its reason. If you believe another value is right in English, return
   it unchanged and give the reason in "refusals".
+- **Placeholders go where the grammar puts them.** Keep every placeholder
+  exactly as written, but put it where the target language's word order needs
+  it: Hausa, Yoruba and Swahili put "{count}" after the noun, Japanese and
+  Turkish put a verb's object before it. A placeholder's English position is
+  never a finding. In #527 a judge rejected correct Hausa on every rung because
+  "{count}" or "{have}" had moved, because the prompts themselves had said a
+  placeholder must not move. The one fixed order: two or more unnumbered `%s` or `%d` fill in
+  English order, so they keep their order relative to each other.
+- **A terminology finding quotes its glossary row.** Name the row, English and
+  target, as the glossary writes it ("Affiliations → Mambobi"). A finding that
+  cites a row the glossary does not have is void, and a repair must not act on
+  it. In #527 a judge rejected Hausa because "the glossary specifies that
+  Delete must be rendered as Share"; no glossary has that row.
 
 ## 4. Writing them in
 

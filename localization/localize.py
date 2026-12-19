@@ -365,7 +365,10 @@ def _guide_rules() -> str:
 GUIDE_RULES = _guide_rules()
 
 _PLACEHOLDER_RULE = """- Preserve every placeholder EXACTLY as it appears in the English source:
-  {named}, ${expr}, %s, %1$s. Never translate, rename, drop, add or reorder one.
+  {named}, ${expr}, %s, %1$s. Never translate, rename, drop or add one. Its
+  POSITION follows the target language's grammar, and its English position is
+  never a finding; only two or more unnumbered %s or %d keep their order
+  relative to each other, because they fill in English order.
 - Product terms stay untranslated: CIRIS, ciris-server, key_id, USB, and version
   numbers like 0.5.188."""
 
@@ -424,7 +427,9 @@ Judge hard and specifically:
   FLUENCY critical. This is the failure a structural check cannot see and the
   one you are most needed for.
 - A term that disagrees with the CANONICAL TERMINOLOGY block is TERMINOLOGY,
-  even if the alternative is a fine word in isolation.
+  even if the alternative is a fine word in isolation. A terminology finding
+  QUOTES the row it relies on, as "English -> target" from that block; a
+  finding that cites a row the block does not have is void.
 - Do NOT invent errors to look thorough. An empty list is the correct and
   expected answer for a good translation.
 - Agreement with the CANONICAL TERMINOLOGY block is NOT a finding. Report
@@ -455,7 +460,9 @@ Rules:
 - If you judge a finding to be WRONG, return the current translation unchanged
   rather than damaging it to satisfy a bad review, and say so in "refusals".
 {_PLACEHOLDER_RULE}
-- The CANONICAL TERMINOLOGY block wins every terminology dispute.
+- The CANONICAL TERMINOLOGY block wins every terminology dispute. A finding
+  that cites a row the block does not have is void: return the translation
+  unchanged and say so in "refusals".
 
 THE DEFECTS YOU ARE MOST LIKELY CORRECTING. Each has been a real finding here:
 """ + GUIDE_RULES
@@ -1974,6 +1981,18 @@ def self_test() -> int:
         ("an HTTP error with no body still names the status", str(silent) == "HTTP Error 402: Payment Required"),
         ("the last rung's output cap fits a 40-key chunk and no more",
          _LADDERS["openrouter"][-1] == "anthropic/claude-opus-5" and 16000 <= opus <= 32000),
+    ]
+
+    # 11. §3 reaches the prompts: placeholders move with the grammar, and a
+    # terminology finding cites a row the glossary has (CIRISClient#527, ha).
+    prompts = (SYSTEM_TRANSLATE, SYSTEM_REVIEW, SYSTEM_REPAIR)
+    checks += [
+        ("§3's placeholder-position rule is in every prompt",
+         all("**Placeholders go where the grammar puts them.**" in t for t in prompts)),
+        ("§3's glossary-row rule is in every prompt",
+         all("**A terminology finding quotes its glossary row.**" in t for t in prompts)),
+        ("no prompt forbids moving a placeholder",
+         not any(re.search(r"\breorder\b", t) for t in prompts)),
     ]
 
     bad = [name for name, good in checks if not good]
