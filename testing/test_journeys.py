@@ -218,7 +218,7 @@ TASK_2_OWN_STEPS = 3
 
 
 def test_the_approving_device_reaches_the_approve_card_in_three_presses_today_and_two_under_arm_b():
-    # CSD-149 §6.3, 12 (decided 2026-12-18): Your devices opens on CSD-133's page, and CSD-094's card is drawn on it
+    # CSD-149 §6.3, 12 (decided 2026-12-18): My devices opens on CSD-133's page, and CSD-094's card is drawn on it
     # (§2.11, "One card drawn on another card's page"). Read the old way, through the keys row, arm B is 3 presses.
     a, b = host_adapters._Shell(nav_map.GRID), B
     for has_agent in (False, True):

@@ -262,9 +262,18 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
     return None
 
 
-def nav_hops(has_agent: bool) -> tuple[dict, set]:
-    """(Screen -> hop, flow-only screens) for this build, from the client source."""
+def nav_hops(has_agent: bool, shell: str = "control") -> tuple[dict, set]:
+    """(Screen -> hop, flow-only screens) for this build, from the client source.
+
+    `shell` is the app's own word for the shell it draws (`/state` `variants.CIRIS_VARIANT_SHELL`). Under
+    `destinations` the hops are CSD-149 section 2.11's (nav_map.build_destinations): the destination, then the entry
+    or row. A screen reached through a tag nothing draws yet (`proposed`) has no hop, so its flow cannot start and
+    says so. Before this the runner walked the grid's tags on an app that draws none of them (CIRISClient#544)."""
     from testing.gate import nav_map, screen_atlas  # noqa: PLC0415
+    if nav_map.variant(shell) == nav_map.DESTINATIONS:
+        hops = {screen: list(v["chain"]) for screen, v in nav_map.build_destinations(has_agent=has_agent).items()
+                if not any(v["proposed"])}
+        return hops, screen_atlas.flow_only()
     return nav_map.build(has_agent=has_agent), screen_atlas.flow_only()
 
 
@@ -444,13 +453,17 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
     if runnable and navigate_to_start:
         # The build decides the tree: a node client has no agentOnly rows, so a
         # hop derived for the agent build would click tags that are not there.
-        mode = ""
+        mode, shell = "", "control"
         if drv is not None:
             try:
-                mode = str(drv.state().get("clientMode", ""))
+                state = drv.state()
+                mode = str(state.get("clientMode", ""))
+                # The shell the app says it draws (an A/B arm B: `destinations`); an unknown word is today's grid.
+                said = str((state.get("variants") or {}).get("CIRIS_VARIANT_SHELL", "") or "control")
+                shell = said if said in ("control", "destinations") else "control"
             except Exception:  # noqa: BLE001 — unknown mode: the node tree, the subset
                 mode = ""
-        hops, flow_only = nav_hops(has_agent=mode.upper() == "AGENT")
+        hops, flow_only = nav_hops(has_agent=mode.upper() == "AGENT", shell=shell)
 
     started: dict = {}      # fixture name -> (object, vars, notes) or (None, None, [why])
 

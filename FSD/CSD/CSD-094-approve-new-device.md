@@ -2,7 +2,8 @@
 
 **CSD**: CSD-094 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer 0.6 `FSD/SERVER_0_6_REV19_ADD_DEVICE.md` and `REV20` §8 (edge 47's held join); CIRISServer#177 for the idea (a peer-to-peer join, not a QR scan that drives `claim-remote` at the new device)
 **Pairs with**: CSD-093 (Add this device to an existing CIRIS ID, on the new device) · CSD-133 (My devices, where the new device is listed) · CSD-037 (My keys, the page this card sits on)
-**Under the destinations shell**: this card is drawn on the page Your devices opens on, CSD-133's, above the list, and "Add a device" there is this card's `device_open` (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; CSD-149 §2.11). Today it sits on My keys and My devices links to it (CSD-133 gap `add-device-leaves-for-my-keys`).
+**Under the destinations shell**: this card is drawn on the page My devices opens on, CSD-133's, above the list, and "Add a device" there is this card's `device_open` (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; CSD-149 §2.11). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544): there `MyDevicesScreen` draws `ApproveDeviceCard`, and its `device_open` reads "Add a device". On today's grid, the default, it sits on My keys, where `device_open` reads "Accept new requests", and My devices links to it.
+**Where the requests are drawn, under the destinations shell**: a request is what waits for the person's answer, so there the rows are the first thing in this card, above the window line, the code and its QR (the client lead, 2026-12-19; CIRISClient#544). A list with no row keeps the empty sentence where it was, under the window line. On today's grid the rows stay under the code, where a 1200 x 800 window shows none of them until the person scrolls (run 50469585585's stills). The model does not say this and cannot: `csd:view` is the set of instances and when each is present, and no law of the thirteen orders them. The order is held by `MyDevicesPageTest`, which reads where each is drawn. If the order of a card's parts is to be held by the gate, CSD/5 needs a way to say "before" between two instances (a question for CIRISConstitution, §6).
 **Flow**: `testing/flows/drafts/csd-094-approve-new-device.yaml` (floor `unreleased`; it is the 0.5 flow and is replaced with the code, §4)
 **Card**: `ui/screens/AddDeviceScreens.kt` (`ApproveDeviceCard`, `AddDeviceTags`), placed on `ui/screens/IdentityManagementScreen.kt` above the roster's older "add a key" card; `viewmodels/ApproveDeviceViewModel.kt`; wire `api/AddDeviceApi.kt` (`DeviceRequestsApi`) + `CIRISApiClient`; shapes `models/federation/AddDevice.kt`
 
@@ -546,6 +547,9 @@ first-run.
    on open, confirm and deny. If the client can tell such a session, Open, Confirm and Deny
    should be absent for it (CSD/5 L5); the card does not say how the client knows. And whether
    My devices should say which device is answering (`GET /v1/self/sessions`).
+7. **CIRISConstitution.** The order of a card's parts is not in `csd:view` and no law holds it. Under the
+   destinations shell this card draws its requests first (the header above); only a unit test holds that. Whether
+   CSD/5 gains a way to say one instance is drawn before another: asked 2026-12-19, CIRISClient#544.
 
 **English for every id** the owner routes and a row can return is in the strings table of
 the lead's report and goes to the four `en.json` copies with the Kotlin; person-facing text

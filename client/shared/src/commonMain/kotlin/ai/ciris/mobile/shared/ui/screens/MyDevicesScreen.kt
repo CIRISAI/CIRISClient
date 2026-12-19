@@ -9,11 +9,14 @@ import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.viewmodels.ApproveDeviceUiState
+import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
 import ai.ciris.mobile.shared.viewmodels.DevicesListBody
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
 import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
 import ai.ciris.mobile.shared.viewmodels.devicesListBody
 import ai.ciris.mobile.shared.viewmodels.ReleaseState
+import ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -32,28 +35,112 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/** A part of the devices page, in the order it is drawn ([devicesPageParts]). */
+internal enum class DevicesPagePart {
+    /** The page's own title: today's grid. Under the destinations shell the top bar names the page, once. */
+    TITLE,
+    /** "Add a device" as a link that leaves for My keys: today's grid. */
+    ADD_LINK,
+    /** CSD-094's card, drawn here: the window, its code, and each request with its Approve. */
+    APPROVE_CARD,
+    /** CSD-095's held changes to the person's devices. */
+    ROSTER_CHANGES,
+    CLAIM,
+    /** The devices: the read's state, the empty sentence or the rows. */
+    LIST,
+}
 
 /**
- * **My devices** (CSD-133) — My things › Devices & keys.
+ * What the devices page draws, top to bottom (CSD-133 §2). [addingHere] is the destinations shell, where My devices
+ * opens on this page (CSD-149 §2.11): CSD-094's card is drawn above the list with CSD-095's held changes under it, and
+ * its "Add a device" is the only one, so the link to My keys is not drawn; the page draws no title of its own, because
+ * the shell's top bar names it. On today's grid the page is its title, the link, Claim and the list, as it was.
+ */
+internal fun devicesPageParts(addingHere: Boolean): List<DevicesPagePart> =
+    if (addingHere) {
+        listOf(DevicesPagePart.APPROVE_CARD, DevicesPagePart.ROSTER_CHANGES, DevicesPagePart.CLAIM, DevicesPagePart.LIST)
+    } else {
+        listOf(DevicesPagePart.TITLE, DevicesPagePart.ADD_LINK, DevicesPagePart.CLAIM, DevicesPagePart.LIST)
+    }
+
+/**
+ * The requests the owner's node has added a device for, by link (CSD-094: a row ends `seated`).
+ */
+internal fun seatedRequests(state: ApproveDeviceUiState): Set<Long> =
+    state.requests.filter { it.state == "seated" }.map { it.link }.toSet()
+
+/**
+ * Says when a device was added while the page is open: a request that reads `seated` and did not when the list was
+ * first answered. The page then reads the devices again ([SEAT_READ_AFTER_MS]), so the device a person just approved
+ * is listed under the request that added it. A request already seated when the page opens asks for nothing: the page's own read has it.
+ */
+internal class SeatedWatch {
+    private var seen: Set<Long>? = null
+
+    fun added(state: ApproveDeviceUiState): Boolean {
+        if (!state.loaded) return false
+        val now = seatedRequests(state)
+        val before = seen
+        seen = (before ?: emptySet()) + now
+        return before != null && (now - before).isNotEmpty()
+    }
+}
+
+/**
+ * When the devices are read again after a device was added, in milliseconds after the read before: at once, then
+ * twice more. The owner's node lists the new device a few seconds after its request reads `seated` (observed on
+ * ciris-server 0.7.2, 2026-12-19), so one read at once can come back without it.
+ */
+internal val SEAT_READ_AFTER_MS = listOf(0L, 3_000L, 8_000L)
+
+/** Read the devices again until one more is listed than before, once per entry of [afterMs]. */
+private suspend fun readUntilListed(viewModel: IdentityManagementViewModel, afterMs: List<Long>) {
+    val before = viewModel.ownedNodes.value.size
+    for (after in afterMs) {
+        delay(after)
+        viewModel.load()
+        // `loading` is raised inside load() and lowered when its reads are done, so this waits for the answer.
+        viewModel.loading.first { !it }
+        if (viewModel.ownedNodes.value.size > before) return
+    }
+}
+
+/**
+ * **My devices** (CSD-133) — My things › Devices & keys; under the destinations shell, the page My devices opens on.
  *
  * The owned nodes that run no agent, each with its release (held for the
  * roster's quorum, after which the device erases itself — CSD-037). Your keys
  * and what revokes them are My keys; a node that runs an agent is on Agents
  * you own. One roster, one kind of remove, per card.
+ *
+ * With [approveDevice] and [selfRoster] (the destinations shell only, CSD-149 §2.11) adding a device happens here:
+ * CSD-094's card and CSD-095's held changes are drawn above the list. Without them the page is today's grid's.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MyDevicesScreen(
     viewModel: IdentityManagementViewModel,
-    /** Approving a new device lives on My keys, because it adds a key to that roster. */
+    /** Today's grid: approving a new device lives on My keys, because it adds a key to that roster. */
     onAddDevice: () -> Unit,
     onClaim: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The destinations shell: CSD-094's card is drawn on this page. Null on today's grid. */
+    approveDevice: ApproveDeviceViewModel? = null,
+    /** The destinations shell: CSD-095's held changes are drawn under it. Null on today's grid. */
+    selfRoster: SelfRosterViewModel? = null,
+    /** When the devices are read again after a device was added. A test shortens it. */
+    seatReadAfterMs: List<Long> = SEAT_READ_AFTER_MS,
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
     val nodes by viewModel.ownedNodes.collectAsState()
@@ -61,6 +148,15 @@ fun MyDevicesScreen(
     val release by viewModel.release.collectAsState()
     val rows = ownedDevices(nodes)
     val body = devicesListBody(read, rows.size)
+    val parts = devicesPageParts(addingHere = approveDevice != null && selfRoster != null)
+    if (approveDevice != null) {
+        val approving by approveDevice.state.collectAsState()
+        val watch = remember { SeatedWatch() }
+        // Counted, so the reads below are not cut short by the card's next 3 s poll (which changes `approving`).
+        var added by remember { mutableIntStateOf(0) }
+        LaunchedEffect(approving) { if (watch.added(approving)) added += 1 }
+        LaunchedEffect(added) { if (added > 0) readUntilListed(viewModel, seatReadAfterMs) }
+    }
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -71,18 +167,36 @@ fun MyDevicesScreen(
                 .testable("screen_my_devices"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Spacer(Modifier.height(36.dp))
-            Text(
-                localizedString("nav.surface.my_devices"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (DevicesPagePart.TITLE in parts) {
+                Spacer(Modifier.height(36.dp))
+                Text(
+                    localizedString("nav.surface.my_devices"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             Text(localizedString("mobile.identity_nodes_desc"), fontSize = 13.sp)
+            if (DevicesPagePart.APPROVE_CARD in parts && approveDevice != null) {
+                ApproveDeviceCard(
+                    viewModel = approveDevice,
+                    openLabelKey = "mobile.identity_add_title",
+                    requestsFirst = true,
+                )
+            }
+            if (DevicesPagePart.ROSTER_CHANGES in parts && selfRoster != null) {
+                val occurrences by viewModel.occurrences.collectAsState()
+                SelfRosterCard(
+                    viewModel = selfRoster,
+                    labels = occurrences.mapNotNull { o -> o.label?.takeIf { it.isNotBlank() }?.let { o.occurrenceKeyId to it } }.toMap(),
+                )
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onAddDevice,
-                    modifier = Modifier.testableClickable("btn_my_devices_add") { onAddDevice() },
-                ) { Text(localizedString("mobile.identity_add_title")) }
+                if (DevicesPagePart.ADD_LINK in parts) {
+                    OutlinedButton(
+                        onClick = onAddDevice,
+                        modifier = Modifier.testableClickable("btn_my_devices_add") { onAddDevice() },
+                    ) { Text(localizedString("mobile.identity_add_title")) }
+                }
                 OutlinedButton(
                     onClick = onClaim,
                     modifier = Modifier.testableClickable("btn_my_devices_claim") { onClaim() },
@@ -140,6 +254,9 @@ fun MyDevicesScreen(
                 onRetry = { viewModel.retryRelease() },
                 onDismiss = { viewModel.cancelRelease() },
             )
+            // The destinations shell: the entry's other cards (the AI assistants you own) are this page's last row
+            // (CSD-149 §2.11). Null on today's grid, where nothing is drawn here.
+            ai.ciris.mobile.shared.ui.shell.LocalShellPageRows.current?.invoke()
         }
     }
 

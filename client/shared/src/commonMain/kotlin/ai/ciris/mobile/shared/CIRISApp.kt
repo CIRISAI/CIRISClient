@@ -3521,7 +3521,7 @@ fun CIRISApp(
             }
             } // close filesScreens
 
-            // Me: ID and Your devices, preferences, age and safety, privacy and consent, who may act for you,
+            // Me: ID and My devices, preferences, age and safety, privacy and consent, who may act for you,
             // Billing and your data.
             val meScreens: @Composable () -> Unit = {
             when (currentScreen) {
@@ -3787,6 +3787,10 @@ fun CIRISApp(
                     viewModel = identityManagementViewModel,
                     onAddDevice = { currentScreen = Screen.IdentityManagement },
                     onClaim = { currentScreen = Screen.ClaimNode },
+                    // The destinations shell (CSD-149 §2.11, CIRISClient#544): My devices opens on this page, and
+                    // CSD-094's card and CSD-095's held changes are drawn on it. Today's grid passes neither.
+                    approveDevice = approveDeviceViewModel.takeIf { shellIsDestinations() },
+                    selfRoster = selfRosterViewModel.takeIf { shellIsDestinations() },
                 )
             }
             is Screen.RemoteNode -> {

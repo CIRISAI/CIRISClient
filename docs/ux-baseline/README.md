@@ -16,8 +16,8 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 | Add someone to a group | `testing/gate/harness_runs/ux_before_group.yaml` | [group_member_invited.md](group_member_invited.md) | Linux, Android |
 | Noise: two runs of one build (A/A), and the variant reaching the app | `ux_before_chat.yaml`, `ux_before_group.yaml`, `demo_variant_ab.yaml` | [noise.md](noise.md) | Linux, Android, client 0.6.15 |
 
-[predicted.md](predicted.md) sets these beside arm B, the destinations shell of CSD-149: plans from the cards, not
-runs, since that shell is not built.
+[predicted.md](predicted.md) sets these beside arm B, the destinations shell of CSD-149: plans from the cards, and
+measured rows where a screen is built behind the variant (Task 2, CIRISClient#544).
 
 The last two tasks start on a device that already has a CIRIS ID. Their run specs take the app through the first
 run, then run the task as an engine journey (`ciris-harness plan <name> --mode node` prints its plan), so each run

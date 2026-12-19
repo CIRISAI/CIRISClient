@@ -21,7 +21,7 @@ internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
  *
  * A screen with no row of its own follows the card it opens from (§2.7, "Not in the map"), as [screenToSurface]
  * keeps that card lit: the Network tiles follow their hub, the trust root, duty conferral and the ceremony the Accord,
- * claiming and verifying a node the node list, another device of yours Your devices, and a call its room. Null is a
+ * claiming and verifying a node the node list, another device of yours My devices, and a call its room. Null is a
  * screen before the shell (startup, sign-in, first run), today's grid's own pages (a circle's tab, an instrument), and
  * the screens §2.7 gives no row: the self hub, the Local community hub, and adding a federation ID, which has no one
  * card to follow.
@@ -42,7 +42,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     is Screen.Files -> ShellDestination.FILES
 
-    // Me: ID and Your devices, preferences, age and safety, privacy and consent, who may act for you, Billing,
+    // Me: ID and My devices, preferences, age and safety, privacy and consent, who may act for you, Billing,
     // your data.
     Screen.IdentityManagement, Screen.MyDevices, is Screen.RemoteNode, Screen.OwnedAgents,
     Screen.Settings, Screen.VizSettings, Screen.ChildSafety, Screen.ManageConsent, Screen.Consent,
@@ -196,7 +196,7 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
 }
 
 /**
- * The rows drawn above [screen] when it is the page an entry opens on (§2.11, "An entry that opens on one card's
+ * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's
  * page"): the entry's other cards on this build, each reached by today's tag (`CirclesNav.navTag`). Empty elsewhere.
  */
 internal fun pageRows(screen: Screen, hasAgent: Boolean): List<NavSurface> {

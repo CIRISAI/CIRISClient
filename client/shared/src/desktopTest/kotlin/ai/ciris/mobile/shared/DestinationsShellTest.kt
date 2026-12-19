@@ -1,7 +1,10 @@
 package ai.ciris.mobile.shared
 
+import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.UxVariants
 import ai.ciris.mobile.shared.ui.nav.NavSurface
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -56,7 +59,7 @@ class DestinationsShellTest {
     fun anEntryOpensItsOneCardThePageItOpensOnOrItsList() {
         val me = ShellEntry.ME_BILLING
         assertEquals(Screen.Billing, openEntry(me, hasAgent = true))
-        assertEquals(Screen.MyDevices, openEntry(ShellEntry.ME_DEVICES, hasAgent = true), "Your devices opens on the device list (§6.3, 12)")
+        assertEquals(Screen.MyDevices, openEntry(ShellEntry.ME_DEVICES, hasAgent = true), "My devices opens on the device list (§6.3, 12)")
         assertEquals(Screen.IdentityManagement, openEntry(ShellEntry.ME_ID, hasAgent = true), "the key roster is the ID entry's")
         assertEquals(Screen.MePage("privacy"), openEntry(ShellEntry.ME_PRIVACY, hasAgent = true))
         assertEquals(Screen.MePage("preferences"), openEntry(ShellEntry.ME_PREFERENCES, hasAgent = true))
@@ -83,7 +86,7 @@ class DestinationsShellTest {
         assertEquals(Screen.MorePage("device"), destinationsBack(Screen.Logs, hasAgent = true))
         assertEquals(Screen.MorePage(), destinationsBack(Screen.MorePage("device"), hasAgent = true))
         assertEquals(Screen.MePage(), destinationsBack(Screen.Billing, hasAgent = true))
-        assertEquals(Screen.MyDevices, destinationsBack(Screen.OwnedAgents, hasAgent = true), "a row on the page Your devices opens on")
+        assertEquals(Screen.MyDevices, destinationsBack(Screen.OwnedAgents, hasAgent = true), "a row on the page My devices opens on")
         assertEquals(Screen.MePage(), destinationsBack(Screen.MyDevices, hasAgent = true))
         assertEquals(Screen.Contacts, destinationsBack(Screen.LayerFamily, hasAgent = true), "a group's page is People's")
         assertNull(destinationsBack(Screen.CommunityChats, hasAgent = true), "a first page has no back")
@@ -96,6 +99,46 @@ class DestinationsShellTest {
         assertEquals(listOf(NavSurface.OwnedAgents), pageRows(Screen.MyDevices, hasAgent = true))
         assertEquals(emptyList(), pageRows(Screen.Billing, hasAgent = true))
         assertEquals(emptyList(), pageRows(Screen.OwnedAgents, hasAgent = true))
+    }
+
+    /** The frame composed around an empty page, read through the tags a driver sees: tag -> (top edge, text). */
+    private fun frame(screen: Screen): Map<String, Pair<Int, String?>> {
+        val drawn = mutableMapOf<String, Pair<Int, String?>>()
+        TestAutomation.configure(
+            onRegister = { tag, _, y, _, _, text -> drawn[tag] = y to text },
+            onUnregister = { drawn.remove(it) }, onSetScreen = {}, onClear = { drawn.clear() }, isEnabled = { true },
+        )
+        try {
+            ImageComposeScene(width = 1200, height = 800) {
+                ai.ciris.mobile.shared.ui.shell.DestinationsShell(
+                    screen = screen, hasAgent = false, hostsComposer = false, onBack = {}, onDestination = {}, onStop = {}, onOpen = {},
+                ) {}
+            }.use {
+                it.render().close()
+                it.render().close()
+                return drawn.toMap()
+            }
+        } finally {
+            TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
+        }
+    }
+
+    @Test
+    fun theTopBarNamesTheOpenedThingOnce() {
+        // CSD-149 §2.1, 1. Run 50469585585's still read "Me", "My devices" and "My devices" again.
+        val page = frame(Screen.MyDevices)
+        val title = page["shell_card_title"]
+        assertTrue(title != null, "the opened thing is named: ${page.keys}")
+        val stop = page.getValue("btn_stop_everything")
+        val back = page.getValue("btn_nav_back")
+        assertTrue(title!!.first < back.first, "the name is in the top bar, above the header that keeps the back arrow")
+        assertTrue(kotlin.math.abs(title.first - stop.first) < 24, "on the stop's line: ${title.first} and ${stop.first}")
+        // The entry's other cards are the page's to draw, as its last row: the frame draws none above it.
+        assertNull(page["nav_epistemic_owned_agents"], "nothing sits above what waits for an answer: ${page.keys}")
+        // A destination's first page: the top bar names the destination, and nothing is an opened thing.
+        assertNull(frame(Screen.MePage())["shell_card_title"])
+        // An entry's list is an opened thing too.
+        assertTrue(frame(Screen.MePage("privacy"))["shell_card_title"] != null)
     }
 
     private fun app(): String {

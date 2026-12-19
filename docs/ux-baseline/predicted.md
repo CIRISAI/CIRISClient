@@ -4,9 +4,10 @@ The UX refactor's four acceptance tasks (CIRISClient#385) in two arms. Arm A is 
 and tabs. Arm B is the shell CSD-149 describes: five destinations, the app opening on Chats.
 
 **Arm B's numbers are plans from cards, not runs, except where a row says measured.** The app draws the shell's frame
-under the variant since CIRISClient#543 (CSD-149 is `building`) and the Chats list since CIRISClient#382; task 3 has a
-measured arm-B row (below). The group's row a person presses inside People is still `proposed` in CSD-149 §2.11. Every
-other number below for arm B is what the cards predict a person does, read
+under the variant since CIRISClient#543 (CSD-149 is `building`), the Chats list since CIRISClient#382 and My devices
+with adding a device on it since CIRISClient#544; tasks 2 and 3 have measured arm-B rows (below). The group's row a
+person presses inside People is still `proposed` in CSD-149 §2.11. Every other number below for arm B is what the cards
+predict a person does, read
 from CSD-149 §2.11 (how a person reaches each card), CSD-110 (the Chats list) and the cards each task already walks.
 Arm A is measured where [README.md](README.md) has a recording, and planned from the cards where it has none; each
 row says which.
@@ -74,6 +75,16 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
 | approving (desktop) | with an agent | planned | 4 | 6 | 3 | 3 | 5 | 2 |
 | new (phone) | device only | measured (Android, run 49226253460) | 4 | 9 | 0 | 4 | 9 | 0 |
 
+Measured under arm B (CIRISClient#544; the app with `CIRIS_VARIANT_SHELL=destinations`). Steps and navigation are the
+run's own; a run records no screen count, so screens are the plan's.
+
+| Device | Mode | Where | B: screens (plan) | B: steps (measured) | B: navigation (measured) | Predicted steps |
+|---|---|---|---|---|---|---|
+| approving (desktop) | device only | measured on a leg (Linux, run 50469585585, arm B; client `c07a5e6c`, server v0.7.2; the new device an Android phone on a second runner; scene passed, 67 of 67 steps) | 3 | 5 | 2 | 5 |
+| approving (desktop) | device only | the same run's arm A (Linux; scene passed, 68 of 68 steps) | 4 | 6 | 3 | 6 |
+| approving (desktop) | device only | measured locally (two macOS desktop apps on one Mac, each with its own ciris-server 0.7.2, the second dialling the first; client `feat/544-your-devices`, 2026-12-19; scene passed, 67 of 67 steps) | 3 | 5 | 2 | 5 |
+| approving (desktop) | device only | the same run with the variant unset (arm A, 68 of 68 steps) | 4 | 6 | 3 | 6 |
+
 - Arm A's navigation is My things, Devices & keys, then the keys row (`btn_my_things`, `nav_instrument_devices_keys`,
   `nav_epistemic_identity_management`). In the recording the engine pressed these three; the recording's page counts
   them apart from the person's three steps (start accepting requests, the request's approve, Approve on the sheet).
@@ -85,11 +96,22 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
   and one under arm B (67), and every step after the approver's first visit moves with them, so its stills are named
   by act (`testing/gate/harness_runs/ux_before_add_device.yaml`). `testing/test_journeys.py` holds 6 and 5 through
   the dial.
-- Arm B's navigation is Me, then Your devices (`destination_me`, `nav_me_devices`). CSD-149 §6.3, 12 is decided (the
-  client lead, 2026-12-18): Your devices opens on CSD-133's device list, and CSD-094's card, with "Add a device", is
-  drawn on that page (CSD-149 §2.11, "One card drawn on another card's page"). Before the decision Your devices listed
+- **Arm B, measured.** The approving device's five steps in the run are `destination_me`, `nav_me_devices`, then
+  CSD-094's `device_open` ("Add a device" on the devices page), `device_approve_open` and the confirm `device_approve`.
+  The prediction was 5, 2 of them navigation; the leg took 5, 2 of them navigation, and so did the local run. Arm A
+  took 6 in both (three presses to My keys, then the same three). The app on the arm B legs reported
+  `CIRIS_VARIANT_SHELL: destinations` on `/state`.
+- **Run 50469585585's arm B legs read `error`, and the scene on them passed.** The error is the stills: the spec
+  names two moments by arm A's step number (`phone_match`, `owner_approved`), and under arm B each number is the
+  other device's step, so the leg records "step 50 never ran on device a" (Linux, 3 of 4 stills taken) and "step 44
+  never ran on device b" (Android, 2 of 3). The stills named by act were taken on both arms. One spec is both arms, so
+  this stays until a moment can be named without a number (CIRISHarness#82).
+- Arm B's navigation is Me, then My devices (`destination_me`, `nav_me_devices`). CSD-149 §6.3, 12 is decided (the
+  client lead, 2026-12-18): My devices opens on CSD-133's device list, and CSD-094's card, with "Add a device", is
+  drawn on that page (CSD-149 §2.11, "One card drawn on another card's page"). Before the decision My devices listed
   its three cards and the keys row was a third press (`nav_epistemic_identity_management`): 6 steps, as in arm A.
-  `testing/test_journeys.py` holds the 5 and fails on the old reading.
+  `testing/test_journeys.py` holds the 5 and fails on the old reading. The page is built behind the variant
+  (CIRISClient#544).
 - The phone's 9 steps count the wizard's step-opening reads as the app's, as the recording's page does.
 
 ## Task 3: find a chat with a person and send a message
@@ -151,18 +173,22 @@ Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIAN
 | with an agent | wide | measured on main (Linux, run 50432352636; client 5fd3808c, server v0.7.1, agent 3.0.11, mock model) | 4 | 7 | 3 | 3 | 6 | 2 |
 | with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 5 | 8 | 4 | 3 | 6 | 2 |
 
-**Arm B, measured.** One row for this task; its other arm B numbers are still plans (a local run on one desktop, not a recorded leg).
+**Arm B, measured.** Two rows for this task, both device only on a wide window; its other arm B numbers are still plans.
 
 | Mode | Window | Arm B | Screens | Steps the person takes | Of which navigation |
 |---|---|---|---|---|---|
 | device only | wide | measured (macOS desktop, local, 2026-12-19; the branch of CIRISClient#383, server 0.7.2, `--bootstrap none`; journey `group_member_invited_destinations`, 15 of 15 steps driven, every hold passed) | 3 | 6 | 1 |
+| device only | wide | measured (Linux, run 50472499732, leg `linux-b`; client 34600c65, server v0.7.2; the same journey, 15 of 15 steps driven) | 3 | 6 | 1 |
 
 - The measured row is the journey `group_member_invited_destinations`, which walks CSD-005 to the group's row: the
   row is that card's own act (`open_group`), so it counts as a step of the person's and not as navigation. The
   planned rows take the row as a shell press and count it as navigation. The person's steps are the same six either
   way: People, the group's row, Invite someone, the contact's row, Invite, Send invitation. The screens are Chats
   (where the app opens), People and the group's page; the run records no screen count, so 3 is the plan's.
-- Not measured: with an agent, a compact window, and any platform but this Mac's desktop.
+- Run 50472499732 is an A/B of one spec (`ux_after_group`), so its other leg, `linux-a`, drove arm B's path on
+  today's grid and stopped where the card draws the Groups section (4 of 14 steps): that is the gap
+  `people-group-rows`, not a regression. Arm A's own numbers are the rows above, from `ux_before_group`.
+- Not measured: with an agent, a compact window, and Windows, Android and iOS.
 
 - Arm A: the People tab, then Community members (and, with an agent, the Communities circle first). On a phone
   with an agent the back arrow comes before the circle: the agent's chat puts the circle bar away (#186). The plan
@@ -183,7 +209,7 @@ Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIAN
 - With an agent, the shell removes the navigation of task 3: 1 press, on a desktop and on a phone. That press was
   measured on iOS, where the plan had said 2. In task 4 it removes one press on a desktop and two on a phone, where
   the back arrow out of the agent's chat is also gone. The app opens on Chats, and People is one press from
-  anywhere. Task 2 takes one press fewer under arm B (5 steps, not 6), because Your devices opens on the page the
+  anywhere. Task 2 takes one press fewer under arm B (5 steps, not 6), because My devices opens on the page the
   approve card is drawn on.
 - These are counts of steps the cards give, on the shortest path from where the app opens. They say nothing about
   whether a person finds that path without help, which is the acceptance in CIRISClient#385 and needs people.

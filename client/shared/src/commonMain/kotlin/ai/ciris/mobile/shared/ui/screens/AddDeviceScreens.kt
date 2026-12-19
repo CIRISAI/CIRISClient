@@ -436,10 +436,27 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
  * The window gates what is SHOWN: a code shown while it is closed is denied by the node. When it closes
  * the codes already listed stay decidable, and "Stop accepting" closes it now.
  */
+/**
+ * Are the request rows drawn before the window and the code? Only where the page asks for it (the destinations
+ * shell) and only when there is a row: the empty sentence stays under the window line, which it speaks about.
+ */
+internal fun requestRowsFirst(requestsFirst: Boolean, rows: Int): Boolean = requestsFirst && rows > 0
+
 @Composable
 fun ApproveDeviceCard(
     viewModel: ApproveDeviceViewModel,
     modifier: Modifier = Modifier,
+    /**
+     * What the press that opens the window is called. On the devices page under the destinations shell it is that
+     * page's "Add a device" (CSD-133 §2, CSD-094 `device_open`); on My keys it is "Accept new requests".
+     */
+    openLabelKey: String = "mobile.approve_device_open",
+    /**
+     * The destinations shell (CSD-094, "Where the requests are drawn"): a request waits for the person's answer, so
+     * the rows are the first thing in the card, above the window line and the code. A list with no row keeps its
+     * empty sentence under the window line. False on My keys, where the rows stay under the code.
+     */
+    requestsFirst: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()
     val t = CirisTheme.tokens
@@ -489,6 +506,26 @@ fun ApproveDeviceCard(
             }
         }
 
+        // The list's own state, valued as the card's StateBlock is (CSD-094 `device_requests`): an answered
+        // list is `empty` or `populated`. Only loading and error carried the root before, so a run could not
+        // tell an answered list from a stale one (found driving two desktop apps, 2026-12-10).
+        val requests: @Composable () -> Unit = {
+            Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, if (state.requests.isEmpty()) "empty" else "populated")) {
+                if (state.requests.isEmpty()) {
+                    StateBlock(
+                        ListState.Empty(localizedString("mobile.approve_device_empty")),
+                        tag = AddDeviceTags.APPROVE_EMPTY,
+                        inline = true,
+                    )
+                }
+                state.requests.forEach { row -> RequestRow(row, state.shownSecsAgoAt(row, now), viewModel) }
+            }
+        }
+        val rowsFirst = requestRowsFirst(requestsFirst, state.requests.size)
+        if (answered && rowsFirst) {
+            requests()
+            Spacer(Modifier.height(10.dp))
+        }
         if (answered) {
             val windowLeft = state.windowSecsLeftAt(now)
             if (state.open) {
@@ -518,25 +555,15 @@ fun ApproveDeviceCard(
                 Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.APPROVE_WINDOW, "closed"))
                 Spacer(Modifier.height(8.dp))
                 CirisButton(
-                    label = localizedString("mobile.approve_device_open"),
+                    label = localizedString(openLabelKey),
                     tag = AddDeviceTags.APPROVE_OPEN,
                     onClick = { viewModel.open() },
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-            // The list's own state, valued as the card's StateBlock is (CSD-094 `device_requests`): an answered
-            // list is `empty` or `populated`. Only loading and error carried the root before, so a run could not
-            // tell an answered list from a stale one (found driving two desktop apps, 2026-12-10).
-            Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, if (state.requests.isEmpty()) "empty" else "populated")) {
-                if (state.requests.isEmpty()) {
-                    StateBlock(
-                        ListState.Empty(localizedString("mobile.approve_device_empty")),
-                        tag = AddDeviceTags.APPROVE_EMPTY,
-                        inline = true,
-                    )
-                }
-                state.requests.forEach { row -> RequestRow(row, state.shownSecsAgoAt(row, now), viewModel) }
+            if (!rowsFirst) {
+                Spacer(Modifier.height(10.dp))
+                requests()
             }
         }
 

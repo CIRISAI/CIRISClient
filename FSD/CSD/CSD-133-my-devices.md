@@ -1,10 +1,10 @@
 # CSD-133 — My devices (My things › Devices & keys)
 
 **CSD**: CSD-133 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the steward's ruling of 2026-11-04: self keys, devices and agents are three rosters, so three cards, because removing an occurrence is destructive and belongs on its own card
-**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device), CSD-149 (the destinations shell: Your devices opens on this page)
-**Under the destinations shell**: Your devices (Me) opens on this card's page, with "Add a device" on it (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12). "Add a device" there is CSD-094's act, and CSD-094's card (the window, its code and the requests with their Approve) and CSD-095's held changes are drawn on this page above the list (CSD-149 §2.11).
-**Flow**: none yet — release is driven under CSD-037's tags
-**Built**: `ui/screens/MyDevicesScreen.kt`, `NavSurface.MyDevices`, `ownedDevices()` (`models/federation/NodeCode.kt`); tested by `OwnedAgentsTest`. Read against the 0.6 candidate, CIRISServer `e06b8e71`; 0.5 is retired and this card has no 0.5 path
+**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device), CSD-149 (the destinations shell: My devices opens on this page)
+**Under the destinations shell**: My devices (Me) opens on this card's page, with "Add a device" on it (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12). "Add a device" there is CSD-094's act, and CSD-094's card (the window, its code and the requests with their Approve) and CSD-095's held changes are drawn on this page above the list (CSD-149 §2.11). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544); today's grid is the default and draws what it drew.
+**Flow**: `testing/flows/csd-133-my-devices.yaml` (floor `>=0.6.15`): the page, its list and where "Add a device" is in each shell. Release is driven under CSD-037's tags
+**Built**: `ui/screens/MyDevicesScreen.kt` (`devicesPageParts`: what the page draws in each shell), `NavSurface.MyDevices`, `ownedDevices()` (`models/federation/NodeCode.kt`); tested by `OwnedAgentsTest` and `MyDevicesPageTest`. Read against the 0.6 candidate, CIRISServer `e06b8e71`; 0.5 is retired and this card has no 0.5 path
 
 ```yaml csd:stage
 stage: building
@@ -35,11 +35,21 @@ window, and the request a new device then makes is approved or denied; CSD-093
 is the new device's side. Under the destinations shell (decided 2026-12-18,
 CSD-149 §6.3, 12) CSD-094's card is drawn on this page, above the list, so "Add
 a device" opens the window here and the request is answered here, and the new
-device appears in the list below it (§2.2, open question 1). That is one press
-fewer than opening My keys first. Today "Add a device" leaves for My keys
-(`Screen.IdentityManagement`), where CSD-094's card is placed (gap
-`add-device-leaves-for-my-keys`). This card's model keeps `add` as that press: the
-window, the requests and their writes are CSD-094's model, not this one's.
+device appears in the list below it (§2.2, open question 1): the page reads the
+devices again when a request it draws becomes `seated`. That is one press
+fewer than opening My keys first. The page under that shell, top to bottom: the
+intro, CSD-094's card (its press that opens the window reads "Add a device"
+here, and a request that waits is the first thing in it, above the code),
+CSD-095's held changes, Claim a device, the list, and last the row that opens
+the AI assistants you own (CSD-132; CSD-149 §2.11). The page draws no title of
+its own there: the shell's top bar names it, once (CSD-149 §2.1), with the
+words the app ships for it, "My devices". On today's grid, which
+is the default, "Add a device" is a button that leaves for My keys
+(`Screen.IdentityManagement`), where CSD-094's card is placed, and this page
+draws neither card. This card's model keeps `add` as that press, which is true
+of the grid and of nothing under the destinations shell (gap
+`add-is-the-grids-press`): the window, the requests and their writes are
+CSD-094's model, not this one's.
 **Claim a device** is CSD-085.
 
 ```yaml csd:shows
@@ -141,9 +151,9 @@ acts:
   - {id: entry, effect: [{ask: owned}, {ask: roster}]}
   # Under a read that failed (no answer, or a status with no reason id): ask again. `load()` reads the roster too.
   - {id: list_retry, present: "owned = failed", effect: [{ask: owned}, {ask: roster}]}
-  # Add a device: hands to CSD-094's card, which opens the window (CSD-094 `device_open`). Under the destinations
-  # shell that card is on this page (decided 2026-12-18); today the press opens My keys, where it is placed (gap
-  # `add-device-leaves-for-my-keys`). This card sends nothing.
+  # Add a device: hands to CSD-094's card, which opens the window (CSD-094 `device_open`). On today's grid the press
+  # opens My keys, where that card is placed. Under the destinations shell the card is on this page (decided
+  # 2026-12-18) and this press is not drawn (gap `add-is-the-grids-press`). This card sends nothing.
   - {id: add, effect: [{leave: true}]}
   # Claim a device: opens CSD-085's screen.
   - {id: claim, effect: [{leave: true}]}
@@ -164,6 +174,13 @@ Read against CIRISServer `e06b8e71` (`src/auth/bootstrap.rs` `owned_nodes_of`,
   that may run an agent looks, so `ownedDevices()` keeps every node not known to run an agent, and the same node
   may also sit on AI assistants you own as "May run an agent". The server has not checked this on a running pair; a
   two-device run decides (CSD-094 §5). `GET /v1/self/device-rows` is not a list and is not read here.
+* **Observed on a running pair, ciris-server 0.7.2 (2026-12-19, two desktops, the destinations shell): the
+  owner's device lists the new device a few seconds after its request reads `seated`.** At `seated`
+  `GET /v1/setup/owned-nodes` still answered one node; read again later it answered two, the new one with
+  `roster_member: false` and no `agents` (so it is on this page, as the paragraph above expects). Under the
+  destinations shell the page therefore reads the devices again when a request it draws becomes `seated`: at once,
+  3 s later and 8 s after that, stopping when one more device is listed (`SEAT_READ_AFTER_MS`). On today's grid the
+  page has no request to watch, and lists the device on its next visit.
 * **0.6.0, observed on a running pair (2026-12-06), a stated limit: a device added for an owner who already
   has a contact lists no devices here.** On that new device `GET /v1/setup/owned-nodes` answers the owner with
   `nodes: []`, because a row the owner's node addressed to the contact reaches it unreadable and every reading over
@@ -267,11 +284,11 @@ The model has no `release_hidden`: every node serves the release. The model also
 leaves out that the offer to force is drawn by the code only after `self.release_self_requires_force`, that the code reads the list again after `self.release_incomplete` and `self.evict_incomplete` (the model's refusal does not).
 
 ```yaml csd:code_gaps
-- id: add-device-leaves-for-my-keys
-  card: 'under the destinations shell Your devices opens on this page, and "Add a device" on it is CSD-094''s act: CSD-094''s card (the window, its code, the requests and their Approve) is drawn here above the list, CSD-095''s held changes under it (section 2, decided 2026-12-18, CSD-149 section 6.3, 12)'
-  code: 'Add a device navigates to Screen.IdentityManagement (My keys), where ApproveDeviceCard and SelfRosterCard are placed; this screen draws no part of CSD-094''s card nor CSD-095''s held changes'
+- id: add-is-the-grids-press
+  card: 'the model draws `add` in every state: a press on this page that leaves for CSD-094''s card (section 2.1). That is today''s grid. Under the destinations shell the page has no such press: CSD-094''s card is drawn on it and "Add a device" is that card''s `device_open` (section 2, decided 2026-12-18)'
+  code: 'under CIRIS_VARIANT_SHELL=destinations the page draws CSD-094''s card and CSD-095''s held changes and no btn_my_devices_add; on the grid it draws btn_my_devices_add, which opens Screen.IdentityManagement. The model''s `add` goes, and CSD-094 is composed on this page in the model, when the destinations shell is the default'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
-  open_while: 'testableClickable\("btn_my_devices_add"\) \{ onAddDevice\(\) \}'
+  open_while: 'DevicesPagePart\.ADD_LINK in parts'
   blocked_on: 'CIRISClient#385'
 ```
 
@@ -289,23 +306,47 @@ needs no session and is loopback only; the writes need the owner's session. Sour
 | shared reads of the view model (CSD-037), not drawn here | `GET /v1/federation/self-key-record` (a node with no minted record answers `200 null`), `GET /v1/system/health` | read on entry by `IdentityManagementViewModel.load()` | |
 | another owned node's metrics and logs | `POST /v1/mesh/relay` | **0.6: pending (CIRISServer).** Not served: a bare 404 | |
 
-The routes behind **Add a device** (`POST/GET/DELETE /v1/self/add-device`, `…/{link}/confirm`,
-`…/{link}/deny` on the owner's device; `POST/GET/DELETE /v1/setup/add-device` and
-`POST /v1/setup/add-device/session` on the new one) are CSD-094's and CSD-093's. This card
-calls none of them.
+**Under the destinations shell this page draws two more cards, and their routes are theirs.** CSD-094's card and
+CSD-095's held changes are drawn here (§2), so this screen calls the routes below. Each is specified in its own card,
+answers and refusals included; this card adds nothing to them. On today's grid the same two cards are drawn on My
+keys, so until the grid goes each write below has two doors (`packaging/csd_routes_baseline.json` records them as
+duplicates of `IdentityManagement`).
+
+| value | endpoint | whose |
+|---|---|---|
+| the window and the requests | `GET /v1/self/add-device` | CSD-094 |
+| Add a device (open the window, show the code) | `POST /v1/self/add-device` | CSD-094 |
+| Stop accepting | `DELETE /v1/self/add-device` | CSD-094 |
+| Approve, behind CSD-094's sheet | `POST /v1/self/add-device/{link}/confirm` | CSD-094 |
+| Deny | `POST /v1/self/add-device/{link}/deny` | CSD-094 |
+| the held changes | `GET /v1/self/roster/proposals` | CSD-095 |
+| Agree | `POST /v1/self/roster/proposals/{id}/assent` | CSD-095 |
+| Object | `POST /v1/self/roster/proposals/{id}/object` | CSD-095 |
+
+The new device's side (`POST/GET/DELETE /v1/setup/add-device` and `POST /v1/setup/add-device/session`) is CSD-093's,
+on the new device. This card calls none of them.
 
 ## 4. Flow (how)
 
 1. My things › Devices & keys › My devices: `card_my_devices_page`. Under the destinations shell: Me › Your
-   devices, which opens on this page (CSD-149 §2.11).
-2. After CSD-094's confirm, the new device is listed (see §2.2 for what blocks that today).
-3. `btn_identity_release_{key}` opens CSD-037's release confirm.
-4. A held release reads as held, never as done.
+   devices (`destination_me`, `nav_me_devices`), which opens on this page (CSD-149 §2.11).
+2. Under the destinations shell, "Add a device" on this page opens the window and shows the code; a request the new
+   device makes is drawn here with its Approve, which opens CSD-094's sheet. On the grid, "Add a device" opens My keys.
+3. After CSD-094's confirm, the new device is listed (see §2.2 for what blocks that today).
+4. `btn_identity_release_{key}` opens CSD-037's release confirm.
+5. A held release reads as held, never as done.
 
 ## 5. QA plan
 
 `OwnedAgentsTest.everyOwnedNodeIsOnExactlyOneCardSoEachReleaseHasOneHome`, and the nav test that
 keys, devices and agents are three cards in that order. Release itself is pinned under CSD-037.
+`MyDevicesPageTest` composes the page in each shell and reads its tags: the grid's link, Claim and list with neither
+card; under the destinations shell CSD-094's card and CSD-095's held changes with no link, "Add a device" opening the
+window on the page, a waiting request with its Approve and the sheet, the list's own empty and failed states under the
+card, and the devices read again when a request becomes seated. It also reads where each part is drawn: under the
+destinations shell a waiting request and its Approve are above the window line and the code, the empty sentence stays
+under the window line, and on My keys the rows stay under the code. `DestinationsShellTest` holds that the top bar
+names the page once. The flow drives the page on a node.
 `check_csd5.py` walks the gated part (the list, its rows, Add and Claim) and finds no law
 broken; Release is under the fence (§2.3). **Read from source, not observed on a node:** every
 row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 404 of the relay.
