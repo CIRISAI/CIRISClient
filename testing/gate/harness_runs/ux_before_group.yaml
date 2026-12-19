@@ -3,7 +3,7 @@
 # (testing/gate/case_overlays/destinations/group_member_invited.yaml), planned and driven by the engine.
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_before_group -f platforms="linux android" \
-#        -f capture=clips -f server_version=v0.6.13 -f duration_minutes=25
+#        -f capture=clips -f server_version=v0.7.3 -f duration_minutes=25
 #
 # What a leg does, and why the stills name acts and answers, are said once, in ux_before_chat.yaml.
 # A PHONE RUNS IT WITH THE AGENT SET UP, ON THE MOCK MODEL (the client lead, 2026-12-14). The phone apps carry the

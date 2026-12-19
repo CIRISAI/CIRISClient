@@ -6453,7 +6453,7 @@ trust_root.bundle_unlabelled	client	client	literal	-	-	-	-
 trust_root.genesis_unreadable	server	server	-	-	-	-	-
 trust_root.head_unknown	server	server	-	-	-	-	-
 trust_root.import_refused	server	server	-	-	-	-	-
-trust_root.later_bundle_unconfirmed	server	server	-	-	-	-	-
+trust_root.later_bundle_unconfirmed	unclaimed	-	-	-	-	-	-
 trust_root.malformed_body	server	server	-	-	-	-	-
 trust_root.no_root	server	client,server	literal	-	-	-	-
 trust_root.no_transit_row	unclaimed	-	-	-	-	-	-
