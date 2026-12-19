@@ -95,7 +95,7 @@ class PendingContactWireTest {
             waits += ms
             holdFirstWait?.await()
             delay(10)
-        }).also { made += it }
+        }).also { made += it; it.load() }
     }
 
     private val waits = CopyOnWriteArrayList<Long>()

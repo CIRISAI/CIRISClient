@@ -58,7 +58,7 @@ class PeopleListStatesTest {
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
     private fun vm(node: PeopleNode) =
-        ContactsViewModel(CIRISApiClient(baseUrl = NODE), { NODE }, node).also { made += it }
+        ContactsViewModel(CIRISApiClient(baseUrl = NODE), { NODE }, node).also { made += it; it.load() }
 
     /** The state the screen draws, exactly as ContactsScreen computes it. */
     private fun ContactsViewModel.drawn() = peopleListState(
