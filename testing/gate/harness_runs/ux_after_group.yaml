@@ -12,9 +12,13 @@ duration_minutes: 25
 pace: {step_s: 1.0, end_s: 3.0}
 devices:
   app: {destination: group_member_invited_destinations}
+# THE STILLS ARE READ AS ux_before_*'s ARE (CIRISClient#546): the same minimum floor and the same masks on a moment
+# both arms take, so `ab compare` over arm A's leg of the before spec and arm B's leg of this one reads the two
+# screens by the same rule. A moment named the same in both specs is the same moment of the task.
+stills_floor: {minimum: 0.0025}
 stills:
-  - {name: people, device: app, after: CSD-005.groups, caption: "People: the groups above the contacts"}
-  - {name: members, device: app, after: CSD-103.group, caption: "the group's page: its members"}
-  - {name: picker, device: app, after: CSD-103.contacts, caption: "Invite someone: the contacts to pick from"}
-  - {name: confirm, device: app, after: CSD-103.add_submit_invite, caption: "the invitation, before it is confirmed"}
-  - {name: invited, device: app, caption: "the invitation sent"}
+  - {name: people, device: app, after: CSD-005.groups, mask: [{tag: "contacts_row_*", why: "a contact's row: its key id is minted each run"}], caption: "People: the groups above the contacts"}
+  - {name: members, device: app, after: CSD-103.group, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the group's page: its members"}
+  - {name: picker, device: app, after: CSD-103.contacts, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "Invite someone: the contacts to pick from"}
+  - {name: confirm, device: app, after: CSD-103.add_submit_invite, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}, {tag: "txt_community_roster_invited", why: "the invite's deadline, to the minute"}], caption: "the invitation sent"}

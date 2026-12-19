@@ -348,7 +348,9 @@ def test_the_desktop_locate_part_puts_a_tag_in_the_still_and_only_a_desktop_regi
 
 
 @pytest.mark.parametrize("spec, destination", [("ux_before_chat_agent", "chat_with_person"),
-                                               ("ux_before_group_agent", "group_member_invited")])
+                                               ("ux_before_group_agent", "group_member_invited"),
+                                               ("ux_after_chat_agent", "chat_with_person_destinations"),
+                                               ("ux_after_group_agent", "group_member_invited_destinations")])
 def test_the_with_ai_task_specs_name_the_agent_a_leg_runs_and_the_same_journey(spec, destination):
     """CIRISClient#542. A with-AI run (`model: mock:llm`) off iOS runs the spec's ciris-agent on the runner
     (platform_host.agent_component), so the spec names one, `pin`, and wins over the caller's `agent: none` (the

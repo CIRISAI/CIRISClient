@@ -5,13 +5,15 @@
 #
 # IT IS ARM B'S RUN, so it is dispatched with the variant:
 #
-#     gh workflow run harness-five-platform.yml -f spec=ux_after_chat -f platforms=linux \
-#        -f ab_variant=CIRIS_VARIANT_SHELL=destinations -f capture=stills -f duration_minutes=25
+#     gh workflow run harness-five-platform.yml -f spec=ux_after_chat -f platforms="linux android" \
+#        -f ab_variant=CIRIS_VARIANT_SHELL=destinations -f capture=stills -f server_version=v0.7.3 -f duration_minutes=25
 #
 # `ab_variant` makes each leg two arms on one spec. ARM A OF THIS RUN IS EXPECTED TO FAIL, at CSD-110: without the
 # variant the app draws the grid, where the chat is not a row of a list the app opens on, so this journey has no
-# path there. Arm A's measured path is ux_before_chat's. Read arm B's record (`journey-<leg>.json`) for the counts;
-# an A/B page that compares the two arms of this run compares a pass with that expected failure, not two paths.
+# path there. THE A/B OF THE TASK (CIRISClient#546) IS TWO DISPATCHES ON ONE COMMIT AND ONE SERVER: ux_before_chat
+# with the same variant (its arm A is today's path on today's app) and this spec (its arm B is the shell's path on the
+# shell). `ciris-harness ab compare` then reads arm A's records of the first and arm B's of the second
+# (docs/ux-baseline/ab.md, "How the arms are paired"). Each leg builds the dispatched commit, as within one run.
 #
 # Locally, on a desktop (docs/ux-baseline/predicted.md has the lines): the app with CIRIS_VARIANT_SHELL=destinations
 # and its own CIRIS_HOME, CIRIS_NODE_URL and CIRIS_TEST_PORT; `python -m ciris_harness run new_id`, then
@@ -24,9 +26,13 @@ duration_minutes: 25
 pace: {step_s: 1.0, end_s: 3.0}
 devices:
   app: {destination: chat_with_person_destinations}
+# THE STILLS ARE READ AS ux_before_*'s ARE (CIRISClient#546): the same minimum floor and the same masks on a moment
+# both arms take, so `ab compare` over arm A's leg of the before spec and arm B's leg of this one reads the two
+# screens by the same rule. A moment named the same in both specs is the same moment of the task.
+stills_floor: {minimum: 0.0025}
 stills:
   # CSD-110's `rooms` answered: Chats, as the app opens on it, with the chat's row, its circle and the filter.
   - {name: chats, device: app, after: CSD-110.rooms, caption: "where the app opens: Chats, with the chat's row"}
   # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
-  - {name: chat_open, device: app, after: CSD-091.room, caption: "the chat with that person, open"}
-  - {name: sent, device: app, caption: "the message sent, in the chat"}
+  - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the chat with that person, open"}
+  - {name: sent, device: app, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the message sent, in the chat"}
