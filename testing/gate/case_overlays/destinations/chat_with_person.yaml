@@ -57,6 +57,15 @@ cards:
     # It is not a control" (`list_poll`).
     auto: [load]
     poll: [list_poll]
+    # What the card's model draws on this path and the code does not, by the `csd:code_gaps` entry that declares it:
+    # the Groups section above the contacts (#537), its rows and pills, and the notes line under them. The contacts
+    # screen reads no groups and no notes (`people-group-rows`, blocked on CIRISClient#383); when #383 draws them the
+    # gap closes, the engine refuses this line by name, and it goes.
+    not_drawn:
+      groups: people-group-rows
+      group: people-group-rows
+      group_scope: people-group-rows
+      notes_unread: people-group-rows
   CSD-091:
     # The screen opens the room when it is composed (`load`); the open room reads itself again every 5 s
     # (`room_poll`). Neither is a control.

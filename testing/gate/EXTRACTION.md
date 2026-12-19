@@ -169,11 +169,15 @@ any copy of the engine in this tree (a `ciris_harness` directory, or a file name
 shims), the engine imported from this tree, and a pin that disagrees with the caller's tag or the installed version.
 Its plants: a shim with a `def`, a shim that does not bind itself, a vendored package and a stray module, and five
 pin disagreements.
-One file shares an engine module's name and is not the engine: `packaging/cards_bundle.py` builds the release's
-cards bundle, and CIRISHarness 0.6.0 named the module that fetches it `cards_bundle`. The test exempts it by its
-exact path (`NAMESAKES`), and fails the exemption when the file is gone, when the engine has no module of that name,
-or when the file defines half or more of the engine module's functions and classes. Its plants: the engine's own
-`cards_bundle.py` at that path, the same name at another path, a missing file and a name that is no module's.
+Two files share an engine module's name and are not the engine. `packaging/cards_bundle.py` builds the release's
+cards bundle, and CIRISHarness 0.6.0 named the module that fetches it `cards_bundle`. `testing/gate/call_matrix.py`
+is this repository's call matrix runner, and CIRISHarness 0.12.0 named its own `call_matrix` (`ciris-harness
+call-matrix`, which runs the manifest's `call_matrix` member); it is the older of the two and not a copy, and
+CIRISClient#528 step 3 replaces it with the engine's command, which deletes its exemption too. The test
+exempts each by its exact path (`NAMESAKES`), and fails an exemption when the file is gone, when the engine has no
+module of that name, or when the file defines half or more of the engine module's functions and classes. Its
+plants, for each: the engine's own module at that path, the same name at another path, and a missing file; and a
+name that is no module's.
 
 The move's only edit inside the modules was the package name (`from testing.gate import card_plan` became
 `from ciris_harness import card_plan`). The package's own tests are in CIRISHarness's `tests/` and need nothing of
@@ -212,8 +216,9 @@ CLI. The boundary is `ciris_harness.csd_engine` (CIRISHarness).
   registers that module as `check_csd5`, so the gate's tests and the runner share one module object.
 
 The split was not done because it cannot be done mechanically. The self-test plants defects by assigning the
-module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `PART_BUDGET`, `MAX_STATES`, `CARDS`,
-`BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and `Explorer` read those globals when they run.
+module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `FACETS`, `FORCE_FACETS`, `facet_mentioned`,
+`PART_BUDGET`, `MAX_STATES`, `CARDS`, `BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and
+`Explorer` read those globals when they run.
 If `Model` and `Explorer` moved into their own module, those assignments would patch names the moved code no longer
 reads. The self-test would still report 171/171 while testing less, and nothing would show it. Doing the split
 properly means changing the self-test to patch the engine module and showing each plant still goes red. That is a

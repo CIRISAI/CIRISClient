@@ -637,6 +637,7 @@ python3 packaging/check_csd5.py                 # registry, every CSD/5 card, Ko
 python3 packaging/check_csd5.py FSD/CSD/CSD-070-commons.md
 python3 packaging/check_csd5.py --tags CSD-070  # old tag -> derived tag
 python3 packaging/check_csd5.py --parts CSD-065 # derive a csd:parts block for a card that is over the budget
+python3 packaging/check_csd5.py --where CSD-005 # where a card's states go: what each group of inputs multiplies them by (§7.4)
 python3 packaging/check_csd5.py --write-tla     # regenerate formal/csd5/<card>.tla, .cfg and .join.json
 python3 packaging/check_csd5.py --write-baseline  # refuses if a card is in error or has a law problem; --debts also re-records L5
 python3 packaging/check_csd5.py --self-test     # plant defects; each must go red
@@ -688,9 +689,10 @@ What the gate fails on:
   refuses (rc 1, nothing written) when any card does not load or has a law
   problem, or when it is given one card.
 
-`--self-test` plants 181 defects, one or more per law plus the Kotlin, TLA+ and
-ratchet checks, a `confirm:` that disagrees with CC's table, and a registry
-edited here instead of re-vendored. It fails unless every one goes red. Twenty-two
+`--self-test` plants 185 defects, one or more per law plus the Kotlin, TLA+ and
+ratchet checks, a `confirm:` that disagrees with CC's table, a registry
+edited here instead of re-vendored, and four against the display-only facets
+and their bound (§7.4). It fails unless every one goes red. Twenty-two
 of them are draft 4's, planted on a small card written inside the self-test (a
 room's composer, an invitation's decline, an upload in flight): a row forwarded
 in one step, a message in its own room behind a confirm, a surface the card is
@@ -708,7 +710,7 @@ things that must stay green: an exit sent in one step from an Action, with no
 sheet; and that small card as written, where a message at the scope of its
 surface, a decline and a write in flight with its Stop each take one step.
 The first planted defect is the one that shipped: editing the dismissal grounds
-while the dry run stays held. With `--tlc` it plants five more, 59 in all: four
+while the dry run stays held. With `--tlc` it plants five more, 190 in all: four
 modules, each generated from the card with one defect planted (L2, L7, L11,
 L12), where TLC must name an invariant of that law as violated; and the clean
 module held against a state count that is off by one. No TLC twin is planted for
@@ -763,7 +765,7 @@ parts:
   form:   {inputs: [group_key, ...],   instances: [file, ...]}
 ```
 
-What the gate does. Each part is the card cut down to its inputs, view instances and acts, and is explored on its own; every law is checked in each part, and a problem found there is reported with `(part <id>)`. The gate prints the per-part sum and the product, and the budget (`PART_BUDGET`, 300,000) applies to the **largest part**, not to the sum or the product. A card with no `csd:parts` is bound only by the 3,000,000 ceiling, and one that is over the budget is told to run `--parts`.
+What the gate does. Each part is the card cut down to its inputs, view instances and acts, and is explored on its own; every law is checked in each part, and a problem found there is reported with `(part <id>)`. The gate prints the per-part sum and the product, and the budget (`PART_BUDGET`, 300,000) applies to the **largest part**, not to the sum or the product. A card with no `csd:parts` is bound only by the 3,000,000 ceiling, on its whole count and on the states the explorer stores (§7.4), and one that is over the budget is told to run `--parts`.
 
 Why the split is sound, and what fails. A part sees every other part only through a crossing, and a crossing must be a local, a context key or a read. Where something outside the part changes a crossing, the part gets a free step standing for it (`free_<name>`, a Field for text and a Choice otherwise, for a local; `free_ask_<name>` and `free_drop_<name>` for a read), so the part sees it change at any time. A free step is no binder of the value, so L12 is never satisfied by one. The gate FAILS, naming the part and the name, when:
 
@@ -794,6 +796,16 @@ Why it is sound. The status is read by three things: a guard or a `states:` (whi
 **A re-read of a read nothing draws is not a re-read (L3).** §5.1's three outcomes ask the unknown branch to `ask:` a read again so the screen re-reads what it may have written. If every read that branch asks is one of these (nothing in the card draws or guards on it), the re-read tells the person nothing, so it does not count: the same `on_fail` must also `set:` a local that a line of the view (a non-Action instance's `present`, `shown`, `while` or `states`) shows, the "not known" or "not confirmed" line. The failure reads "re-reads only `r`, which nothing on the screen draws". Planted both ways: a ghost read re-read alone is red, a ghost read re-read with a local no line shows is red, and the same with a local a line shows is accepted. This is a ruling on L3's wording, not a result of the reduction; the reduction only makes the case decidable.
 
 What is reduced shows in the state count only: a read nothing observes is a constant `idle` slot in the TLA module and has no answer action.
+
+### 7.4 A carried value only a drawn line reads
+
+A read's carries multiply the search too, and some only decide what a line draws: CSD-005's `contacts.flagged` picks which small lines a row carries, and nothing the person can do depends on it. The explorer does not STORE such a value, when nothing in `csd:inputs`, `csd:view` or `csd:acts` names it but these: the `present:` of a drawn line (a view instance that is no control, so no Action, Field, Choice or ConfirmSheet, and has no effect of its own) and its own read's `where:`, directly or through a def only those use. An act's guard, a Field's or a Choice's, an `enabled`, a sheet's `while`, a `states:`, a `shown:`, a `lives_while`, `terminal`, another read's `where`, a Metric's `sent:`, a write's `observed_by:` and prose in those three blocks each make it part of the flow (`Model.display_facets`, `facet_mentioned`; it over-reads on purpose, and CSD/3's prose blocks are not read).
+
+What the explorer does. A read that carries such a value (a display-only facet) is answered once per value of its other carries, with the facets of the first answer that has those values; that state stands for itself with every value of the facets the read's `where:` allows beside its other carries. Each of those states is checked against every law, counted and, where it is a dead end, counted as one, so the gate's verdict, the state count, the dead ends and the TLA module are those of the whole model; only the states kept in memory are fewer. The bound (`MAX_STATES`, 3,000,000) applies twice: to the states the explorer stores, and to the whole count. The second is TLC's bound: TLC is not reduced, it stores every state, and `csd5 (TLC)` takes as long as the whole count makes it, so a card over 3,000,000 states fails exactly as it did before this section, whatever it stores. The gate prints both: `CSD-005 contacts: 2,818,380 states (… stored)`. A law broken in a state only a facet value reaches is reported with the stored state's steps, the last answer of that read giving the values it holds there, which is a run of the whole model.
+
+Why it is exact. A facet is set only by an answer of its read and forgotten only by an `ask:` or a `drop:` of it (the read is then not answered, and a facet of a read that is not answered is `-`). No transition guard, effect, normalisation (`lives_while`, a sheet's `while`), leaving Action or `terminal:` reads it, so every value of it has the same successors, with the facets carried along, the same normalisation and the same dead-end verdict. Where the read is answered, the run to a stored state passes through its last answer, and that answer could have given any facet value the `where:` allows beside the same other carries, with nothing after it reading or setting them. So the reachable states are exactly the stored states, each with every allowed value of its facets, and breadth first visits them at the same depth. The gate re-checks every card it reduces, and every part of a split card, from the PARSED model and not from the text the scan read: a facet that any compiled guard but a drawn line's `present:` and its own read's `where:` names (defs inlined), or that is a Metric's `sent:` or a write's `observed_by:`, is a `Facets` failure ("is explored apart from the flow ... and ... names it"). Planted in the self-test: on a small card, the states are exactly the full model's with every facet value stored; a line drawn from a read that is idle, present only for a facet value no stored state holds, is found (L3) with steps that replay on the full explorer; an act guard that reads the facet makes it flow again, with the same state count; a carried value an act reads, forced into the set, and again with the text scan blinded, is refused; and a card whose whole count is over the bound while what it stores is under it is refused. With `--tlc`, TLC's count of the small card's module is the explorer's, with the facets stored and not.
+
+`--where CSD-NNN` explores a card once and prints where its states go: for each group of inputs (each context key, each local, each read with its carries, each preview, each write in flight and the open sheet) how much it multiplies the count, its own number of values, and the states left, and of those stored, when it is projected out; then each read's display-only facets on their own. It is exact (each stored state weighted by the facet values it stands for; the self-test holds every row against a projection of every state of its small card), and it reads only the card. A group that is independent of the rest multiplies the count by its own values; less, and the rest decides it in part.
 
 ## 8. What adoption found on its first card
 

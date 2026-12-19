@@ -702,7 +702,31 @@ def _anthropic_call(model: str, system: str, messages: List[dict]) -> Reply:
 
 
 #: Per-model output caps for the OpenRouter path (see the body below).
-MAX_OUTPUT_TOKENS = {"openai/gpt-5-pro": 32000}
+#: OpenRouter pre-authorizes max_tokens x output price on every call, against the
+#: account balance or the key's credit limit, and answers 402 when that hold does
+#: not fit: at the default 64000 Opus held $1.60 a call and was refused on every
+#: call of #527's batch 1 while the cheaper rungs went through. A request carries
+#: at most CHUNK (40) keys. In #527 the one single-call Opus figure was 13,876
+#: output tokens (ja), and the busiest run averaged 13.1k a call (65,509 over 5),
+#: so 24000 leaves headroom. A reply cut off at the cap is asked again in halves
+#: by _ask, so the cap costs a retry, never a key.
+MAX_OUTPUT_TOKENS = {"openai/gpt-5-pro": 32000, "anthropic/claude-opus-5": 24000}
+
+
+def _http_error(e: Exception, key: str) -> RuntimeError:
+    """An HTTP error with the provider's own explanation in it. OpenRouter's 402
+    body says how many tokens the key can afford; without it a run reports
+    "Payment Required" and nobody can tell a low balance from a high hold. The
+    body carries no secret, and the key is stripped from it anyway."""
+    try:
+        body = e.read().decode("utf-8", errors="replace")  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001 — the error is the point, not its body
+        body = ""
+    if key:
+        body = body.replace(key, "[key]")
+    body = " ".join(body.split())[:600]
+    return RuntimeError(f"HTTP Error {getattr(e, 'code', '?')}: {getattr(e, 'reason', '')}"
+                        + (f" — {body}" if body else ""))
 
 
 def _openrouter_call(model: str, system: str, messages: List[dict]) -> Reply:
@@ -710,6 +734,7 @@ def _openrouter_call(model: str, system: str, messages: List[dict]) -> Reply:
     cache_control lever does not survive this path, which is priced in: it buys
     access to every rung of the ladder, including a family Anthropic's SDK
     cannot reach, and the `:batch` slugs still halve it."""
+    import urllib.error
     import urllib.request
 
     flat = "\n\n".join(part["text"] for m in messages for part in m["content"])
@@ -728,13 +753,17 @@ def _openrouter_call(model: str, system: str, messages: List[dict]) -> Reply:
         # cost and not only an estimate from PRICE (CIRISClient#527).
         "usage": {"include": True},
     }).encode()
+    key = os.environ['OPENROUTER_API_KEY']
     req = urllib.request.Request(
         "https://openrouter.ai/api/v1/chat/completions", data=body,
-        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
+        headers={"Authorization": f"Bearer {key}",
                  "Content-Type": "application/json",
                  "X-Title": "CIRISClient localization"})
-    with urllib.request.urlopen(req, timeout=900) as resp:
-        data = json.loads(resp.read())
+    try:
+        with urllib.request.urlopen(req, timeout=900) as resp:
+            data = json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        raise _http_error(e, key) from None
     if "error" in data:
         raise RuntimeError(f"openrouter: {data['error']}")
     usage = data.get("usage") or {}
@@ -1922,6 +1951,29 @@ def self_test() -> int:
         ("past --max-spend the run stops before the next language and fails",
          rc == 1 and rep.get("ja", {}).get("not_started") == "--max-spend reached"
          and "[refuse]" in log and "fr" in rep and "not_started" not in rep["fr"]),
+    ]
+
+    # 10. A 402 from OpenRouter: the run says what the provider said (how many
+    # tokens the key can afford), never the key; and the priciest rung asks for
+    # no more than a 40-key chunk needs, so its pre-authorized hold fits.
+    import io
+    import urllib.error
+    secret = "sk-or-v1-selftest"
+    said = ('{"error":{"code":402,"message":"This request requires more credits, or fewer '
+            'max_tokens. You requested up to 64000 tokens, but can only afford 21000. '
+            'key ' + secret + '"}}')
+    err = _http_error(urllib.error.HTTPError(
+        "https://openrouter.ai", 402, "Payment Required", {}, io.BytesIO(said.encode())), secret)
+    silent = _http_error(urllib.error.HTTPError(
+        "https://openrouter.ai", 402, "Payment Required", {}, None), secret)
+    opus = MAX_OUTPUT_TOKENS.get(_LADDERS["openrouter"][-1], 64000)
+    checks += [
+        ("an HTTP error carries the provider's body",
+         "can only afford 21000" in str(err) and str(err).startswith("HTTP Error 402")),
+        ("an HTTP error never carries the key", secret not in str(err) and "[key]" in str(err)),
+        ("an HTTP error with no body still names the status", str(silent) == "HTTP Error 402: Payment Required"),
+        ("the last rung's output cap fits a 40-key chunk and no more",
+         _LADDERS["openrouter"][-1] == "anthropic/claude-opus-5" and 16000 <= opus <= 32000),
     ]
 
     bad = [name for name, good in checks if not good]

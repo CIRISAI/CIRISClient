@@ -3,7 +3,8 @@ name: build
 # One client, built once, in two flavors, packaged as wheels.
 #
 #   checks   — localization parity + vendoring drift. Seconds, no toolchain.
-#   gradle   — :shared and the desktop uber-jar, per flavor. JDK 17 + Android SDK.
+#   gradle   — :shared compiled for desktop and Android, its largest method held
+#              under a budget, the desktop tests, the uber-jar. JDK 17 + Android SDK.
 #   wheels   — stages what gradle produced and builds the three distributions.
 #
 # All three are REQUIRED. `gradle` shipped advisory (continue-on-error) for
@@ -223,7 +224,8 @@ jobs:
             testing/test_csd093_scan_variant.py testing/test_model_pin.py \
             testing/test_capture_parts.py testing/test_display_name_hook.py testing/test_harness_stills.py \
             testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
-            testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py -q
+            testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py \
+            testing/test_journeys.py testing/test_gate_state_assertions.py -q
 
       - name: A published version must offer a universal wheel
         # Only for versions already on the index — a PR's VERSION is normally
@@ -462,8 +464,11 @@ jobs:
 
 
   # ── The client itself. ONE build ────────────────────────────────────────────
-  # Starts when client/, the version, a file Gradle reads from outside client/
-  # or the e2e runner changed (packaging/ci_scope.py, `gradle`).
+  # Starts when client/, the version, a file Gradle reads from outside client/,
+  # a script it runs or the e2e runner changed (packaging/ci_scope.py, `gradle`).
+  # It compiles :shared for desktop AND Android (CIRISClient#535): the JVM
+  # targets a pull request can break. iOS is ios-kotlin's; the web target is
+  # compiled by no pull request run, only by publish.yml's `wheel (wasm)`.
   gradle:
     name: gradle
     needs: [scope]
@@ -490,7 +495,8 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         # :shared applies com.android.library, so the Android SDK is needed to
-        # CONFIGURE the build even when only the desktop target is compiled.
+        # CONFIGURE the build whatever is compiled, and the Android compile
+        # below compiles against it.
         #
         # `packages` IS NAMED, because the action's default is not safe. With
         # no `with:` this step asks sdkmanager for `tools platform-tools`, and
@@ -536,6 +542,45 @@ jobs:
       - name: Compile :shared (desktop target)
         working-directory: client
         run: ./gradlew --no-daemon :shared:compileKotlinDesktop
+
+      - name: Compile :shared (Android target)
+        # CIRISClient#535. From 2026-12-16 to 2026-12-18 main did not compile for
+        # Android: the shell's screen switch, one method, passed the JVM's limit
+        # of 65,535 bytes of code there, and :shared:compileDebugKotlinAndroid
+        # died with MethodTooLargeException. This job compiled desktop alone,
+        # where the same method was 63,017 bytes, so no pull request run said so;
+        # the scheduled five-platform run's Android leg failed at "Build" four
+        # runs in a row before anyone looked. Before this step, androidMain was
+        # compiled by no run of this workflow at all.
+        #
+        # A STEP HERE, NOT A JOB OF ITS OWN: the cheaper of the two in runner
+        # minutes (CIRISClient#429). A job would start for exactly the paths this
+        # one starts for, pay for a runner again (checkout, JDK, SDK, the Gradle
+        # cache: 19-30 s on this job's seven runs before this step, before any
+        # Gradle ran) and keep a Gradle cache entry of its own. Here it costs
+        # Gradle's configuration and :shared's Kotlin for Android, and the
+        # Android dependencies it resolves go into this job's cache, which
+        # main's runs write. What it costs instead is wall clock on this job,
+        # which is not a run's longest path when common Kotlin changed: on the
+        # same seven runs this job took 13-17 min, ios-kotlin 20-25 and csd5
+        # (TLC) 28-40. The Kotlin daemon the desktop compile started is reused,
+        # and it is gone before the tests below begin, as before.
+        working-directory: client
+        run: ./gradlew --no-daemon :shared:compileDebugKotlinAndroid
+
+      - name: No method of :shared near the JVM's limit (desktop and Android)
+        # Every method of every class the two compiles above wrote, read from
+        # the class files (packaging/check_method_size.py, stdlib), against a
+        # budget well under 65,535 bytes. The number and why it is that number
+        # are written beside it in the script, and so is what to do when it
+        # fails: split the method; do not raise the budget. Android's debug
+        # output is the larger of the two (the Compose compiler's source
+        # information), so it is the one that decides. The self-test plants
+        # each defect first: over the budget, no directory, no class, no method,
+        # a truncated class, an output a failed compile cut short.
+        run: |
+          python3 packaging/check_method_size.py --self-test
+          python3 packaging/check_method_size.py --top 10
 
       - name: Test :shared (desktop target)
         working-directory: client

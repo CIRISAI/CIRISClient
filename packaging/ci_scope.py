@@ -88,6 +88,9 @@ RULES: tuple = (
     Rule("files the Gradle build reads from outside client/", DESKTOP | IOS, (
         "packaging/aom/**", "THIRD_PARTY_NOTICES.txt")),
     Rule("the virtual microphone of the gradle job's call tests", DESKTOP, ("packaging/virtual_audio.sh",)),
+    # The gradle job runs it over the classes it has just compiled (CIRISClient#535); wheels follows gradle in plan().
+    Rule("the method-size budget the gradle job holds :shared to", frozenset({"gradle"}), (
+        "packaging/check_method_size.py",)),
 
     # ── the card walk: check_csd5.py, what it imports, and the data its constants name ──
     Rule("cards, models, the registry and the checkers the walk imports", CARDS, (
