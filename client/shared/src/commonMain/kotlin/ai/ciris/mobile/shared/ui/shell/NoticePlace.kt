@@ -45,9 +45,9 @@ import kotlinx.coroutines.launch
  */
 object Notice {
     /** The shell's tag for the owner's stop (registry draft 7, the `notice` prefix). */
-    const val STOP_TAG = "notice_stop"
-    const val RESUME_TAG = "btn_notice_resume"
-    const val NOT_RESUMED_TAG = "txt_notice_not_resumed"
+    const val NOTICE_STOP_TAG = "notice_stop"
+    const val NOTICE_RESUME_TAG = "btn_notice_resume"
+    const val NOTICE_NOT_RESUMED_TAG = "txt_notice_not_resumed"
     const val TEXT_KEY = "notice.stop.text"
     const val NOT_RESUMED_KEY = "notice.stop.not_resumed"
     /** "Resume", which every locale already has. */
@@ -138,7 +138,7 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
             .clip(CirisShape.card)
             .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
             .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.card)
-            .testable(Notice.STOP_TAG, localizedString(Notice.TEXT_KEY))
+            .testable(Notice.NOTICE_STOP_TAG, localizedString(Notice.TEXT_KEY))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -155,7 +155,7 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
                     modifier = Modifier
                         .clip(CirisShape.chip)
                         .border(CirisShape.hairlineWidth, t.brand, CirisShape.chip)
-                        .testableClickable(Notice.RESUME_TAG, label) { if (enabled) onResume() }
+                        .testableClickable(Notice.NOTICE_RESUME_TAG, label) { if (enabled) onResume() }
                         .alpha(if (enabled) 1f else 0.5f)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -166,7 +166,7 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
                 localizedString(Notice.NOT_RESUMED_KEY),
                 style = type.label,
                 color = t.danger,
-                modifier = Modifier.testable(Notice.NOT_RESUMED_TAG),
+                modifier = Modifier.testable(Notice.NOTICE_NOT_RESUMED_TAG),
             )
         }
     }

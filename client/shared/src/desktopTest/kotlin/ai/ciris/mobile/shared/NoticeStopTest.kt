@@ -113,6 +113,6 @@ class NoticeStopTest {
         // CSD-149 §6.3, 13: one notice has no order, no control that puts it away, and sends no notification.
         val place = src("ui/shell/NoticePlace.kt")
         for (kind in listOf("notice_halt", "notice_call", "notice_update")) assertFalse(place.contains(kind), kind)
-        assertEquals("notice_stop", Notice.STOP_TAG)
+        assertEquals("notice_stop", Notice.NOTICE_STOP_TAG)
     }
 }
