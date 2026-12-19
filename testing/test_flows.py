@@ -917,7 +917,7 @@ def test_the_real_nav_map_reaches_the_seeded_flows_first_screens():
 
 def test_under_the_destinations_shell_the_runner_walks_that_shells_presses():
     """An app that says it draws the destinations shell (`/state` variants) has none of the grid's tags, so the
-    runner walks CSD-149 section 2.11's: Me, then Your devices, to the devices page (CIRISClient#544). A screen
+    runner walks CSD-149 section 2.11's: Me, then My devices, to the devices page (CIRISClient#544). A screen
     behind a tag nothing draws yet has no hop there. Today's grid is the default and its hops do not move."""
     grid, _ = run_flows.nav_hops(has_agent=False)
     assert grid == run_flows.nav_hops(has_agent=False, shell="control")[0]

@@ -287,6 +287,9 @@ private fun RailMark(open: Boolean, label: String) {
 
 // ── The open card: its name, and the one back ────────────────────────────────
 
+/** The opened thing's name: in the grid's card header, and in the destinations shell's top bar. */
+internal const val SHELL_CARD_TITLE_TAG = "shell_card_title"
+
 /**
  * ONE BACK, ONE TITLE. A card screen inside the shell draws neither: this row
  * does, directly under the tabs, so back always sits in the same place and
@@ -325,18 +328,27 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
             Spacer(Modifier.width(6.dp))
         }
         if (published != null) {
-            Box(modifier = Modifier.testable("shell_card_title")) {
+            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG)) {
                 ProvideTextStyle(CirisTheme.type.title.copy(color = t.ink)) { published() }
             }
         } else if (title != null) {
-            Text(
-                title,
-                style = CirisTheme.type.title, color = t.ink,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testable("shell_card_title"),
-            )
+            ShellCardTitle(title)
         }
     }
+}
+
+/**
+ * The opened thing's name, drawn once: in the grid's card header, and in the destinations shell's top bar
+ * (CSD-149 §2.1, 1). One composable, so the tag has one place it is drawn from.
+ */
+@Composable
+internal fun ShellCardTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        style = CirisTheme.type.title, color = CirisTheme.tokens.ink,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.testable(SHELL_CARD_TITLE_TAG),
+    )
 }
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────

@@ -43,7 +43,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * **The devices page** (CSD-133; CIRISClient#544). Under the destinations shell, Your devices opens on this page and
+ * **The devices page** (CSD-133; CIRISClient#544). Under the destinations shell, My devices opens on this page and
  * adding a device happens on it: CSD-094's card, with "Add a device" and each request's Approve, is drawn above the
  * list, and CSD-095's held changes under it (CSD-149 §2.11). On today's grid the page is what it was: a link to My
  * keys, Claim and the list.
@@ -54,6 +54,8 @@ import kotlin.test.assertTrue
 class MyDevicesPageTest {
 
     private val registered = mutableMapOf<String, String?>()
+    /** Where each tag is drawn, top edge, in the scene's pixels. */
+    private val top = mutableMapOf<String, Int>()
     private val made = mutableListOf<ViewModel>()
 
     @BeforeTest
@@ -131,7 +133,7 @@ class MyDevicesPageTest {
     ): T {
         registered.clear()
         TestAutomation.configure(
-            onRegister = { tag, _, _, _, _, text -> registered[tag] = text },
+            onRegister = { tag, _, y, _, _, text -> registered[tag] = text; top[tag] = y },
             onUnregister = { registered.remove(it) },
             onSetScreen = {},
             onClear = { registered.clear() },
@@ -185,14 +187,16 @@ class MyDevicesPageTest {
     @Test
     fun the_parts_of_the_page_in_each_shell() {
         assertEquals(
-            listOf(DevicesPagePart.ADD_LINK, DevicesPagePart.CLAIM, DevicesPagePart.LIST), devicesPageParts(addingHere = false),
-            "today's grid: the link to My keys, Claim, the list",
+            listOf(DevicesPagePart.TITLE, DevicesPagePart.ADD_LINK, DevicesPagePart.CLAIM, DevicesPagePart.LIST),
+            devicesPageParts(addingHere = false),
+            "today's grid: the page's title, the link to My keys, Claim, the list",
         )
         assertEquals(
             listOf(DevicesPagePart.APPROVE_CARD, DevicesPagePart.ROSTER_CHANGES, DevicesPagePart.CLAIM, DevicesPagePart.LIST),
             devicesPageParts(addingHere = true),
             "the destinations shell: CSD-094's card above the list, CSD-095's held changes under it (CSD-149 §2.11)",
         )
+        assertFalse(DevicesPagePart.TITLE in devicesPageParts(addingHere = true), "the shell's top bar names the page, once")
     }
 
     // ── Today's grid: what it drew before, and nothing else ─────────────────────────────────────────────────────
@@ -272,6 +276,49 @@ class MyDevicesPageTest {
             assertFalse(AddDeviceTags.APPROVE_WINDOW in registered, "no window line under a read that failed")
             assertFalse(AddDeviceTags.APPROVE_OPEN in registered)
             assertTrue("identity_node_row_node-here" in registered)
+        }
+    }
+
+    // ── A request that waits is the first thing in the card ─────────────────────────────────────────────────────
+
+    @Test
+    fun under_the_destinations_shell_a_waiting_request_is_drawn_above_the_code() {
+        // Run 50469585585's still: on a 1200 x 800 window the request was under the QR and the long code.
+        val owner = Owner(AddDeviceList(open = true, windowSecsLeft = 500, requests = listOf(held)))
+        val approve = approving(owner)
+        runBlocking { approve.open() ; approve.refreshNow() }
+        page(Devices(listOf(here)), owner, approve = approve) {
+            val request = top.getValue(AddDeviceTags.requestRow("7"))
+            val window = top.getValue(AddDeviceTags.APPROVE_WINDOW)
+            val code = top.getValue(AddDeviceTags.APPROVE_CONTACT_CODE)
+            assertTrue(request < window && request < code, "the request ($request) is above the window line ($window) and the code ($code)")
+            assertTrue(top.getValue(AddDeviceTags.approve("7")) < code, "and so is its Approve")
+        }
+        assertTrue(requestRowsFirst(requestsFirst = true, rows = 1))
+        assertFalse(requestRowsFirst(requestsFirst = true, rows = 0), "the empty sentence stays under the window line it speaks about")
+        assertFalse(requestRowsFirst(requestsFirst = false, rows = 3), "My keys on today's grid keeps the rows under the code")
+    }
+
+    @Test
+    fun with_no_request_the_empty_sentence_stays_under_the_window_line() {
+        page(Devices(listOf(here)), Owner()) {
+            assertTrue(top.getValue(AddDeviceTags.APPROVE_WINDOW) < top.getValue(AddDeviceTags.APPROVE_EMPTY), "$top")
+        }
+    }
+
+    @Test
+    fun on_my_keys_the_card_keeps_the_rows_under_the_code() {
+        val owner = Owner(AddDeviceList(open = true, windowSecsLeft = 500, requests = listOf(held)))
+        val approve = approving(owner)
+        runBlocking { approve.open(); approve.refreshNow() }
+        registered.clear(); top.clear()
+        TestAutomation.configure(
+            onRegister = { tag, _, y, _, _, text -> registered[tag] = text; top[tag] = y },
+            onUnregister = { registered.remove(it) }, onSetScreen = {}, onClear = { registered.clear() }, isEnabled = { true },
+        )
+        ImageComposeScene(width = 900, height = 2400) { ApproveDeviceCard(viewModel = approve) }.use {
+            settle(it)
+            assertTrue(top.getValue(AddDeviceTags.APPROVE_CONTACT_CODE) < top.getValue(AddDeviceTags.requestRow("7")), "$top")
         }
     }
 

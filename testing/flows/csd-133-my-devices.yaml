@@ -5,7 +5,7 @@ description: >-
   CSD-133's page, driven on every leg. On today's grid (My things > Devices &
   keys > My devices) it is the intro, "Add a device" as a link to My keys,
   Claim a device and the list. Under the destinations shell
-  (CIRIS_VARIANT_SHELL=destinations; Me > Your devices opens on this page,
+  (CIRIS_VARIANT_SHELL=destinations; Me > My devices opens on this page,
   CSD-149 section 2.11, CIRISClient#544) CSD-094's card and CSD-095's held
   changes are drawn on it above the list, and "Add a device" is that card's
   press. One of the two shell steps runs and the other skips: the runner

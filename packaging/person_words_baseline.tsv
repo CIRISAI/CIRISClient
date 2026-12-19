@@ -16,7 +16,7 @@
 #   [new-device]  a claim-remote refusal: when a person adds a device (CSD-093, CSD-094), the code is their new
 #                 device's.
 #   [nodes]       the Nodes list (CSD-035) holds the person's own devices (CC 3.2's self cohort) beside servers.
-#                 Which rows say "your devices" is #544's (Your devices).
+#                 Which rows say "your devices" is #544's (My devices).
 #   [own-pair]    replication between two nodes the person owns (ManageConsentScreen: "fewer than two owned
 #                 nodes"): their devices.
 #   [server-text] a reason id whose English the server writes, carried here as written. It changes when the
@@ -57,7 +57,7 @@ mobile.claim_node_step_connect	node	[claim]
 mobile.claim_node_step_decode	node	[claim]
 mobile.claim_node_step_pin	node	[claim]
 mobile.claim_node_title	node	[claim] the screen's title
-mobile.delegations_rel_steward_body	node	sends the person to 'Nodes' for a device they are responsible for; CSD-149 puts devices under Me, Your devices
+mobile.delegations_rel_steward_body	node	sends the person to 'Nodes' for a device they are responsible for; CSD-149 puts devices under Me, My devices
 mobile.final_genesis_amend_desc	node	'your own local node' is this device
 mobile.install_agent	agent	the System screen's install card labels the AI assistant's version 'Agent'; it is surface until the card is the closed technical detail of This device (CSD-149 §2.2)
 mobile.install_node	node	the same card labels this device's server version 'Node'; surface until the card is closed technical detail (CSD-149 §2.2)

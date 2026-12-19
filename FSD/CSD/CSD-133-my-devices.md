@@ -1,8 +1,8 @@
 # CSD-133 — My devices (My things › Devices & keys)
 
 **CSD**: CSD-133 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the steward's ruling of 2026-11-04: self keys, devices and agents are three rosters, so three cards, because removing an occurrence is destructive and belongs on its own card
-**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device), CSD-149 (the destinations shell: Your devices opens on this page)
-**Under the destinations shell**: Your devices (Me) opens on this card's page, with "Add a device" on it (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12). "Add a device" there is CSD-094's act, and CSD-094's card (the window, its code and the requests with their Approve) and CSD-095's held changes are drawn on this page above the list (CSD-149 §2.11). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544); today's grid is the default and draws what it drew.
+**Reads with**: CSD-037 (My keys: the self-key roster, and the release confirm this card shares), CSD-132 (AI assistants you own), CSD-085 (claim), CSD-094 (approve a new device, on the owner's device), CSD-093 (add this device to an existing CIRIS ID, on the new device), CSD-149 (the destinations shell: My devices opens on this page)
+**Under the destinations shell**: My devices (Me) opens on this card's page, with "Add a device" on it (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12). "Add a device" there is CSD-094's act, and CSD-094's card (the window, its code and the requests with their Approve) and CSD-095's held changes are drawn on this page above the list (CSD-149 §2.11). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544); today's grid is the default and draws what it drew.
 **Flow**: `testing/flows/csd-133-my-devices.yaml` (floor `>=0.6.15`): the page, its list and where "Add a device" is in each shell. Release is driven under CSD-037's tags
 **Built**: `ui/screens/MyDevicesScreen.kt` (`devicesPageParts`: what the page draws in each shell), `NavSurface.MyDevices`, `ownedDevices()` (`models/federation/NodeCode.kt`); tested by `OwnedAgentsTest` and `MyDevicesPageTest`. Read against the 0.6 candidate, CIRISServer `e06b8e71`; 0.5 is retired and this card has no 0.5 path
 
@@ -39,7 +39,10 @@ device appears in the list below it (§2.2, open question 1): the page reads the
 devices again when a request it draws becomes `seated`. That is one press
 fewer than opening My keys first. The page under that shell, top to bottom: the
 intro, CSD-094's card (its press that opens the window reads "Add a device"
-here), CSD-095's held changes, Claim a device, the list. On today's grid, which
+here, and a request that waits is the first thing in it, above the code),
+CSD-095's held changes, Claim a device, the list. The page draws no title of
+its own there: the shell's top bar names it, once (CSD-149 §2.1), with the
+words the app ships for it, "My devices". On today's grid, which
 is the default, "Add a device" is a button that leaves for My keys
 (`Screen.IdentityManagement`), where CSD-094's card is placed, and this page
 draws neither card. This card's model keeps `add` as that press, which is true
@@ -339,7 +342,10 @@ keys, devices and agents are three cards in that order. Release itself is pinned
 `MyDevicesPageTest` composes the page in each shell and reads its tags: the grid's link, Claim and list with neither
 card; under the destinations shell CSD-094's card and CSD-095's held changes with no link, "Add a device" opening the
 window on the page, a waiting request with its Approve and the sheet, the list's own empty and failed states under the
-card, and the devices read again when a request becomes seated. The flow drives the page on a node.
+card, and the devices read again when a request becomes seated. It also reads where each part is drawn: under the
+destinations shell a waiting request and its Approve are above the window line and the code, the empty sentence stays
+under the window line, and on My keys the rows stay under the code. `DestinationsShellTest` holds that the top bar
+names the page once. The flow drives the page on a node.
 `check_csd5.py` walks the gated part (the list, its rows, Add and Claim) and finds no law
 broken; Release is under the fence (§2.3). **Read from source, not observed on a node:** every
 row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 404 of the relay.

@@ -36,7 +36,7 @@ exists and why it is not optional.
 
 ── The four inputs every request carries ──────────────────────────────────────
 
-1. GLOSSARY — `localization/glossaries/{code}_glossary.md`, 3,045 canonical term
+1. GLOSSARY — `localization/glossaries/{code}_glossary.md`, 3,689 canonical term
    pairs across 28 languages, plus each language's standing prose rules (use the
    formal እርስዎ; never omit Yoruba's dot-below). Only the terms that occur in the
    batch are sent. Glossary-first is the one practice the retrospectives credit
@@ -126,7 +126,7 @@ Say so plainly rather than implying a human is coming.
    which is also the workflow's loop guard.
 2. SHARED CACHEABLE PREFIX — system + a chunk's English source are
    byte-identical across the 28 language requests.
-3. RELEVANT glossary and anchors only — not 3,045 pairs.
+3. RELEVANT glossary and anchors only — not 3,689 pairs.
 4. ESCALATION IS SPARING — the expensive rungs see only what the cheap rung
    refused or the judge rejected.
 5. BATCH MODE — the translate lane's first rung at 50% off, for backfills
