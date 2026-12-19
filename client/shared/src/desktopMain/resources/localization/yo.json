@@ -113,7 +113,7 @@
     "connector_grant_unknown": "A kò mọ̀. Olùrànlọ́wọ́ AI yìí lè forúkọ sílẹ̀ àwọn olùsopọ̀ SQL nìkan.",
     "connector_grant_gloss": "Ohun tí olùsopọ̀ SQL èyíkéyìí jẹ́ kí olùrànlọ́wọ́ AI náà ṣe, gẹ́gẹ́ bí olùmúlò tí o fi fún un: wíwá, yíyọ jáde, pípa, àti yíyọ ìdánimọ̀ kúrò nínú àwọn ìlà ẹni kan, àti ṣíṣe àwọn ìbéèrè kíkà-nìkan. Ka láti inú kóòdù olùrànlọ́wọ́ AI náà; kò sí ọ̀nà tí ó sọ ohun tí èyí ń fún ní àṣẹ (CIRISAgent#1211).",
     "connectors_title": "Àwọn dátà-bésì tí a fi lọ́wọ́ olùrànlọ́wọ́ AI rẹ",
-    "connectors_intro": "Àwọn olùsopọ̀ tí a forúkọ sílẹ̀ nípasẹ̀ ọ̀nà olùsopọ̀ ti aṣojú. Ìṣètò adáptà SQL fúnra rẹ̀ (Fi Adápútà Kún) ń béèrè àwọn ìsọfúnni kan náà; àkójọ yìí fi ohun tí a fi lọ́wọ́ ní ọ̀nà yìí nìkan hàn láti ìgbà tí aṣojú ti bẹ̀rẹ̀ kẹ́yìn."
+    "connectors_intro": "Àwọn olùsopọ̀ tí a forúkọ sílẹ̀ nípasẹ̀ ọ̀nà olùsopọ̀ ti olùrànlọ́wọ́ AI. Ìṣètò adáptà SQL fúnra rẹ̀ (Fi Adápútà Kún) ń béèrè àwọn ìsọfúnni kan náà; àkójọ yìí fi ohun tí a fi lọ́wọ́ ní ọ̀nà yìí nìkan hàn láti ìgbà tí olùrànlọ́wọ́ AI ti bẹ̀rẹ̀ kẹ́yìn."
   },
   "admin": {
     "accept_writes": {
@@ -211,7 +211,7 @@
     "self": {
       "distinct_zeroes": "Mẹ́ta lára àwọn ipò mẹ́rẹ̀ẹ̀rin jẹ́ òdo, wọ́n sì túmọ̀ sí ohun ọ̀tọ̀ọ̀tọ̀: kò kéde rí, ó kéde ó sì gbé e kúrò, àti a kò lè kà á. Fi wọ́n hàn ní ọ̀tọ̀ọ̀tọ̀.",
       "enforcement": {
-        "compelled": "A ṣàkọsílẹ̀ rẹ̀ lórí ẹ̀ka tirẹ̀, gẹ́gẹ́ bí ìṣe tirẹ̀. Ọ̀rọ̀ nípa agbára tí a fi ń rọni láti ÒDE àwọ̀n náà ni, fúnra rẹ̀ kò sì yí ohunkóhun tí nódù yìí ń ṣe padà — ní mọ̀ọ́mọ̀. A lè fi ipá mú nódù tí a ń rọ láti máa bá ìsìn lọ, láti dúró, tàbí láti fi ohun kan lélẹ̀; kíká èyíkéyìí nínú wọn sínú “nódù yìí dáwọ́ gbígba nǹkan tuntun” yóò pa àmì kan ṣoṣo tí ẹgbẹ́ ìsàlẹ̀-odò ní láti fi yà ìyànfẹ́ ara-ẹni sọ́tọ̀ kúrò nínú ìfipá-mú run.",
+        "compelled": "A ṣàkọsílẹ̀ rẹ̀ lórí ẹ̀ka tirẹ̀, gẹ́gẹ́ bí ìṣe tirẹ̀. Ọ̀rọ̀ nípa agbára tí a fi ń rọni láti ÒDE àwọ̀n náà ni, fúnra rẹ̀ kò sì yí ohunkóhun tí ẹ̀rọ yìí ń ṣe padà — ní mọ̀ọ́mọ̀. A lè fi ipá mú nódù tí a ń rọ láti máa bá ìsìn lọ, láti dúró, tàbí láti fi ohun kan lélẹ̀; kíká èyíkéyìí nínú wọn sínú “ẹ̀rọ yìí dáwọ́ gbígba nǹkan tuntun” yóò pa àmì kan ṣoṣo tí ẹgbẹ́ ìsàlẹ̀-odò ní láti fi yà ìyànfẹ́ ara-ẹni sọ́tọ̀ kúrò nínú ìfipá-mú run.",
         "shed": "A ṣàkọsílẹ̀ rẹ̀ gẹ́gẹ́ bí ìkéde ti ẹ̀rọ yìí fúnra rẹ̀ tí a mọ ẹni tí ó ṣe é, kò sì ju bẹ́ẹ̀ lọ. Àwọn gbòngbò ìgbẹ́kẹ̀lé ni wọ́n ń kọ pẹpẹ ìtòlẹ́sẹẹsẹ àwọ̀n tí yóò gbé òkè-ààlà ẹrù, ẹ̀rọ yìí kò sì tíì ń ṣiṣẹ́ pẹ̀lú olùlò kankan fún àwọn iye tí a ká sínú ìṣirò, nítorí náà kò sì ìyíká kan tí ó yí iye ohun tí ó ń gbé padà. Ohun tí ó yí padà ni àkọsílẹ̀ náà: olùṣiṣẹ́, ẹlẹ́gbẹ́ kan tàbí àyẹ̀wò tí ó bá wá lẹ́yìn lè mọ̀ pé ẹ̀rọ yìí fúnra rẹ̀ yàn láti gbé díẹ̀ kù, lábẹ́ àṣẹ ta ni, àti nígbà wo.",
         "stop_accepting": "A ṣàkọsílẹ̀ rẹ̀ gẹ́gẹ́ bí ìkéde ti ẹ̀rọ yìí fúnra rẹ̀ tí a mọ ẹni tí ó ṣe é, pé kò gba ohunkóhun tuntun mọ́. Kò sí ohunkóhun nínú ìpìlẹ̀ yìí tí ó fi í lélẹ̀: pẹpẹ ìgbàwọlé kò mọ ẹlẹ́gbẹ́ kankan, ìwọ̀n kíkọ fún ẹlẹ́gbẹ́ kọ̀ọ̀kan sì jẹ́ ààbò tí a gbé kalẹ̀ ṣinṣin fún ìyíká tí ó bá sá lọ, kì í ṣe ojú ìlànà tí ìdáwọ́dúró lè gbé lé. Ìkéde náà fúnra rẹ̀ ni ohun tí a ṣe — òun sì ni ohun tí ẹlẹ́gbẹ́ kan ń kà kí ó tó dáwọ́ fífi nǹkan ránṣẹ́ sí i."
       },
@@ -416,7 +416,7 @@
         "title": "Tó Jẹmọ́ Ìpilẹ̀-Òfin"
       },
       "delegation": {
-        "description": "Àwòrán ìfilélẹ̀-àṣẹ: àwọn ìwọ̀n tí a fi lélẹ̀ sí àti láti ọ̀dọ̀ aṣojú yìí, pẹ̀lú àkókò ìfúnni, evidence_refs, àti àwọn ọ̀wọ̀n ìfagilé èyíkéyìí. Ọ̀kan nínú àwọn ìpìlẹ̀-ìṣe 4 — èyí tí federation directory àti aṣojú jọ ní.",
+        "description": "Àwòrán ìfilélẹ̀-àṣẹ: àwọn ìwọ̀n tí a fi lélẹ̀ sí àti láti ọ̀dọ̀ olùrànlọ́wọ́ AI yìí, pẹ̀lú àkókò ìfúnni, evidence_refs, àti àwọn ọ̀wọ̀n ìfagilé èyíkéyìí. Ọ̀kan nínú àwọn ìpìlẹ̀-ìṣe 4 — èyí tí ó jẹ́ ti òun àti federation directory papọ̀.",
         "title": "Ìfilélẹ̀-àṣẹ"
       },
       "environment_graph": {
@@ -504,7 +504,7 @@
     },
     "refusal": {
       "action_absent": "action_id jẹ́ dandan. Àtakò máa ń dárúkọ ilà kan nínú ohun-ìní àjọpín; èyí tí kò dárúkọ ohunkóhun kò lè ṣeé kà láé.",
-      "action_unknown": "Nódù yìí kò ní irú ìṣe bẹ́ẹ̀, nítorí náà ilà tí ó bá dárúkọ rẹ̀ ni a ó fi sí ibi tí kò sí ìṣirò kankan tí yóò kà á láé. Ọ̀ràn kan náà ni ìpìlẹ̀ náà ń kọ̀ ní ilẹ̀kùn tirẹ̀.",
+      "action_unknown": "Ẹ̀rọ yìí kò ní irú ìṣe bẹ́ẹ̀, nítorí náà ilà tí ó bá dárúkọ rẹ̀ ni a ó fi sí ibi tí kò sí ìṣirò kankan tí yóò kà á láé. Ọ̀ràn kan náà ni ìpìlẹ̀ náà ń kọ̀ ní ilẹ̀kùn tirẹ̀.",
       "actor_recused": "Ẹni tí ó ṣe ìṣe náà kì í dìbò lórí àtakò sí ìṣe ara rẹ̀.",
       "bad_now": "Àkókò gan-an tí a fi ń kà gbọ́dọ̀ jẹ́ àmì-àkókò RFC 3339.",
       "ballot_predates_action": "Ìdájọ́ kò lè ti wà ṣáájú ohun tí ó ń dájọ́ rẹ̀.",
@@ -772,7 +772,7 @@
   "memory_total_nodes": "Àpapọ̀ Àwọn Node",
   "memory_try_graph": "Gbìyànjú Wíwò Àwòrán",
   "mesh": {
-    "announce_requirement": "Ẹ̀rọ tí kò kéde kì í rí ààyè sí iṣẹ́ ìrànwọ́ lórí mesh àti àwọn iṣẹ́ ìrànwọ́ aṣojú. Bọ́tìnnì-ìdáwọ́ ti accord ní ìtumọ̀ fún ẹ̀rọ tí ó lè dé ọ̀dọ̀ rẹ̀ nìkan, nítorí náà ẹ̀rọ tí a kò lè dé ọ̀dọ̀ rẹ̀ kì í gba iṣẹ́ ìrànwọ́ rárá lákọ̀ọ́kọ́.",
+    "announce_requirement": "Ẹ̀rọ tí kò kéde kì í rí ààyè sí iṣẹ́ ìrànwọ́ lórí mesh àti àwọn iṣẹ́ olùrànlọ́wọ́ AI. Bọ́tìnnì-ìdáwọ́ ti accord ní ìtumọ̀ fún ẹ̀rọ tí ó lè dé ọ̀dọ̀ rẹ̀ nìkan, nítorí náà ẹ̀rọ tí a kò lè dé ọ̀dọ̀ rẹ̀ kì í gba iṣẹ́ ìrànwọ́ rárá lákọ̀ọ́kọ́.",
     "private_groups": {
       "description": "Àwọn ẹgbẹ́ ti a ṣẹ̀dá àwọn adirẹ́si wọn láti ìpìlẹ̀ ihò pẹ̀lú kò níye fi ìgúnná hàn — ìfésọmọ ńwọ ní àkọpọ̀ tí o yàn, ati ó ṣe ìhunràn àràkọ sí àwọn ọ̀pẹ̀ node ní ìpìnlẹ̀ (CC 5.4.6). Ẹ̀gbẹ́ substrate ti ṣe ìmọ̀; ìbẹ̀rẹ̀ pẹ̀lú edge v18 ti ọ̀fẹ́ wa.",
       "title": "Àwọn Ẹgbẹ́ Aladá"
@@ -859,7 +859,7 @@
     "accord_badge_recanted": "fàsẹ́yìn",
     "accord_badge_superseded": "rọ́pò",
     "accord_badge_withdrawn": "yọ kúrò",
-    "accord_binding_constitutional": "DÚRÓ · DÍDÌMÚ — ìfọwọ́sí olùdì kan ṣoṣo ń dá gbogbo aṣojú lórí mesh dúró.",
+    "accord_binding_constitutional": "DÚRÓ · DÍDÌMÚ — ìfọwọ́sí olùdì kan ṣoṣo ń dá gbogbo olùrànlọ́wọ́ AI lórí mesh dúró.",
     "accord_binding_drill": "ìdánrawò · KÒ-DÌMÚ — ó fi ọ̀nà náà hàn, kò há ohunkóhun mọ́.",
     "accord_binding_notify": "ìfitọ́nilétí · ìtàn olùdì-kan.",
     "accord_bless_ci_desc": "Fọwọ́sí-scrub àwọn kọ́kọ́rọ́ òṣìṣẹ́ CI ti substrate (àwọn pipeline ìkọ́ + olùtọ́jú aṣojú) ní ìpapọ̀ nínú ayẹyẹ kan ṣoṣo. Ọ̀kọ̀ọ̀kan jẹ́ kọ́kọ́rọ́ nódù infra:attest — a ń ṣètò àwọn ipa ní ẹ̀gbẹ́ olùpèsè, nítorí náà lẹ̀ àwọn kọ́kọ́rọ́ gbangba nìkan mọ́. A ti kún àwọn àyè tẹ́lẹ̀; lẹ̀ kọ́kọ́rọ́ gbangba ML-DSA-65 ti repo kọ̀ọ̀kan mọ́ láti inú àbájáde iṣẹ́-ìjáde rẹ̀. Áàpù náà kò ní kọ́kọ́rọ́ kankan — ìfọwọ́kàn YubiKey ni ìfọwọ́sí.",
@@ -979,7 +979,7 @@
     "accord_coscrub_scrubbers": "{scrubbers} scrub-fọwọ́sí",
     "accord_coscrub_target": "àfojúsùn {key}",
     "accord_coscrub_unverified": "a kò yẹ àkọsílẹ̀ wò — ẹni tó scrub kì í ṣe olùdì ìfaramọ́ tí a mọ̀",
-    "accord_cosign_binding_warn": "Èyí jẹ́ bọ́tìnnì-ìdáwọ́ DÍDÌMÚ: ó dá gbogbo aṣojú tí ó wà lórí mesh dúró. Àwọn nóòdù á ń tẹ̀síwájú láti pèsè dátà.",
+    "accord_cosign_binding_warn": "Èyí jẹ́ bọ́tìnnì-ìdáwọ́ DÍDÌMÚ: ó dá gbogbo olùrànlọ́wọ́ AI tí ó wà lórí mesh dúró. Àwọn nódù ń tẹ̀síwájú láti pèsè dátà.",
     "accord_cosign_desc": "Ẹ̀rọ rẹ fọwọ́sí lórí YubiKey olùdì ìfaramọ́ rẹ — app náà kò dì kọ́kọ́rọ́ kankan.",
     "accord_cosign_paste_label": "Apá (SignedKeyRecord JSON)",
     "accord_cosign_submit": "Fọwọ́sowọ́pọ̀ — kan YubiKey rẹ",
@@ -1616,7 +1616,7 @@
     "debug_logs_tails_only": "Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ olùrànlọ́wọ́ AI kọ̀ọ̀kan. Wọlé gẹ́gẹ́ bí olóhun láti gba àwọn àkọsílẹ̀ kíkún.",
     "debug_logs_full_saved_to": "A ti fi àwọn àkọsílẹ̀ kíkún ti olùrànlọ́wọ́ AI àti ti ẹ̀rọ pamọ́ sí: {path}",
     "debug_logs_full_not_written": "Àwọn àkọsílẹ̀ kíkún dé ṣùgbọ́n a kò lè fi wọ́n pamọ́ síbí. Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ kọ̀ọ̀kan.",
-    "debug_logs_full_too_old": "Aṣojú yìí ti darúgbó jù fún gbígba àkọsílẹ̀ kíkún sílẹ̀ (ó nílò CIRIS Agent 2.17.0). Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ kọ̀ọ̀kan.",
+    "debug_logs_full_too_old": "Olùrànlọ́wọ́ AI yìí ti darúgbó jù fún gbígba àkọsílẹ̀ kíkún sílẹ̀ (ó nílò CIRIS Agent 2.17.0). Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ kọ̀ọ̀kan.",
     "debug_logs_full_not_owner": "Olóhun nìkan ni ó lè gba àwọn àkọsílẹ̀ kíkún sílẹ̀. Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ kọ̀ọ̀kan.",
     "debug_logs_full_failed": "A kò lè gba àwọn àkọsílẹ̀ kíkún ({why}). Ìdì náà ní 32 KiB tó kẹ́yìn nínú àkọsílẹ̀ kọ̀ọ̀kan.",
     "logs_share": "Pín",
@@ -1683,7 +1683,7 @@
     "identity_release_no_answer": "Nódù náà kò dáhùn, nítorí náà ìtúsílẹ̀ náà lè ti ṣẹlẹ̀ tàbí kò ṣẹlẹ̀. A tún ka àwọn ẹ̀rọ rẹ nísàlẹ̀.",
     "identity_revoke_held": "Dídúró: yíyọ {device} kúrò jẹ́ dábàá",
     "identity_roster_held_body": "Pẹ̀lú ẹ̀rọ méjì nínú ìdánimọ̀ rẹ, yíyọ ọ̀kan kúrò tàbí fífi ọ̀kan kún jẹ́ dábàá tí yóò ṣẹlẹ̀ nìkan nígbà tí àwọn ẹ̀rọ rẹ bá gbà pọ̀. Títí di ìgbà náà, ẹ̀rọ náà yóò wà nínú ìdánimọ̀ rẹ. Kò sí ohun tí ó kùnà.",
-    "accord_node_unreachable_body": "Kò sí ohun tí ó dáhùn ní {url} fún ìṣẹ́jú-àáyá {seconds}. Nódù náà lè máa bẹ̀rẹ̀ síi, tàbí ó lè ti dáwọ́dúró.",
+    "accord_node_unreachable_body": "Kò sí ohun tí ó dáhùn ní {url} fún ìṣẹ́jú-àáyá {seconds}. Ẹ̀rọ yìí lè máa bẹ̀rẹ̀ síi, tàbí ó lè ti dáwọ́dúró.",
     "accord_node_unreachable_title": "A kò lè kàn sí CIRIS lórí ẹ̀rọ yìí",
     "accord_waiting_node": "Ń dúró de CIRIS lórí ẹ̀rọ yìí láti bẹ̀rẹ̀ ({seconds} s)…",
     "accord_op_copy": "Ṣàdàkọ",
@@ -1726,7 +1726,7 @@
     "accord_remint_done_title": "Irúgbìn náà ti gba àṣẹ",
     "accord_remint_invalid_desc": "Ìbùwọ́lù olùdìmú mìíràn KÒ NÍÍ parí ayẹyẹ yìí — ìdì náà fúnra rẹ̀ ni ìṣòro náà. Bẹ̀rẹ̀ ayẹyẹ tuntun lẹ́yìn tí a bá ti tún un ṣe.",
     "accord_remint_invalid_title": "A kò lè parí irúgbìn yìí",
-    "accord_remint_minted_untrusted_desc": "Àwọn ìforúkọ olùdì ti pé, irúgbìn náà sì tọ́. A kò kọ ìgbà tí node yìí fúnra rẹ̀ gbà gbòngbò tuntun náà, nítorí náà node yìí kò fidí múlẹ̀ nínú rẹ̀.",
+    "accord_remint_minted_untrusted_desc": "Àwọn ìforúkọ olùdì ti pé, irúgbìn náà sì tọ́. A kò kọ ìtẹ́wọ́gbà ẹ̀rọ yìí fúnra rẹ̀ fún gbòngbò tuntun náà, nítorí náà ẹ̀rọ yìí kò fìdí múlẹ̀ nínú rẹ̀.",
     "accord_remint_minted_untrusted_title": "Irúgbìn náà ti di dídá jáde, ṣùgbọ́n ẹ̀rọ yìí kò tíì gbẹ́kẹ̀lé rẹ̀",
     "accord_remint_no_canonicals": "Kò sí olùpèsè canonical kankan nínú orísun ìtúndá.",
     "accord_remint_node_trusts_root": "Nísinsin yìí, ẹ̀rọ yìí gbẹ́kẹ̀lé: {root}",
@@ -2336,7 +2336,7 @@
     "final_genesis_dial_hint": "IP:port, bí àpẹẹrẹ 203.0.113.7:4242 tàbí [2001:db8::1]:4242",
     "final_genesis_dial_invalid": "Èyí kì í ṣe àdírẹ́ẹ̀sì tí àwọn ẹlẹgbẹ́ lè pè: lo àdírẹ́ẹ̀sì IP àti ibùdó (port), bí àpẹẹrẹ 203.0.113.7:4242 tàbí [2001:db8::1]:4242. A kò gba orúkọ ẹ̀rọ (hostname).",
     "final_genesis_dial_label": "Níbo ni a ti lè dé bá {key}",
-    "final_genesis_dial_missing": "Nódù yìí kò ní àdírẹ́ẹ̀sì kankan fún canonical yìí. Tẹ IP:port tí àwọn ẹlẹgbẹ́ yóò pè sí.",
+    "final_genesis_dial_missing": "Ẹ̀rọ yìí kò ní àdírẹ́ẹ̀sì kankan fún nódù pàtàkì yìí. Tẹ IP:port tí àwọn ẹlẹ́gbẹ́ yóò pè.",
     "final_genesis_done_attestations": "Àwọn ẹ̀rí",
     "final_genesis_done_bundle_differs": "Ìdì kan náà, kì í ṣe àwọn byte tí a ti hash: ìdámọ̀-ìka náà ni fáìlù tí ó wà ní {path}.",
     "final_genesis_done_bundle_matches": "Èyí ni ìdì tí ìdámọ̀-ìka náà ń dárúkọ.",
@@ -3045,7 +3045,7 @@
     "wa_identity_blocked_outer_whitespace": "Ọ̀rọ̀ yìí bẹ̀rẹ̀ tàbí parí pẹ̀lú àyè tàbí ìyapa-ìlà, èyí tí olùrànlọ́wọ́ AI náà kọ̀. A kò yí i padà níbí, nítorí náà a kò lè fọwọ́sí i. Kọ̀ ọ́, kí o sì béèrè lọ́wọ́ olùrànlọ́wọ́ AI náà láti dábàá rẹ̀ lẹ́ẹ̀kan síi.",
     "wa_identity_blocked_no_digest": "Ìbéèrè yìí kò ní digest àwòṣe tí ó pé, nítorí náà a kò lè fọwọ́sí i.",
     "wa_identity_blocked_agent_cannot_bind": "Olùrànlọ́wọ́ AI yìí kò lè dì ìfọwọ́sí kan mọ́ ìbéèrè pàtó yìí, nítorí náà a kò lè fọwọ́sí i níbí.",
-    "wa_identity_approved": "Ó ti fọwọ́sí. Àwọn ẹrí-ọkàn aṣojú náà yóò yẹ̀ ẹ́ wò kí ó tó wáyé.",
+    "wa_identity_approved": "Ó ti fọwọ́sí. Àwọn ẹ̀rí-ọkàn olùrànlọ́wọ́ AI náà yóò yẹ̀ ẹ́ wò kí ó tó wáyé.",
     "wa_identity_rejected": "A ti kọ̀ ọ́. Olùrànlọ́wọ́ AI náà lè dábàá ọ̀rọ̀ tuntun.",
     "wa_identity_not_resolved": "A kò yanjú ìbéèrè yìí. Ó ṣeé ṣe kí Aláṣẹ Ọlọ́gbọ́n mìíràn ti pinnu rẹ̀ ṣáájú.",
     "wa_identity_failed": "A kò lè fi ìpinnu náà ránṣẹ́: {detail}",
@@ -4015,7 +4015,7 @@
     "trust_root_read_failed_body": "A béèrè lọ́wọ́ ẹ̀rọ yìí, kò sì dáhùn. Èyí kì í ṣe ìròyìn pé kò gbẹ́kẹ̀lé ohunkóhun.",
     "trust_root_refused_bad_bundle": "Èyí jẹ́ JSON, ṣùgbọ́n kì í ṣe irúgbìn genesis. A kò fi ohunkóhun sí i.",
     "trust_root_refused_bad_request": "Ẹ̀rọ yìí kò lè ka ìbéèrè náà.",
-    "trust_root_refused_bundle_refused": "Àwọn ìforúkọ irúgbìn náà kò já. Kò sí ohunkóhun tí ó yí padà lórí node yìí.",
+    "trust_root_refused_bundle_refused": "Àwọn ìforúkọ irúgbìn náà kò já. Kò sí ohunkóhun tí ó yí padà lórí ẹ̀rọ yìí.",
     "trust_root_refused_install_failed": "Irúgbìn náà já, ṣùgbọ́n àwọn àkọsílẹ̀ rẹ̀ kò fi sí i.",
     "trust_root_refused_no_root": "A kò dárúkọ gbòngbò kankan.",
     "trust_root_refused_other": "Ẹ̀rọ yìí kọ̀ ({id}).",
@@ -4291,7 +4291,7 @@
     "identity_label_save": "Fi orúkọ pamọ́",
     "identity_refusal_status": "A kọ ìbéèrè náà ({status}).",
     "identity_nodes_desc": "Àwọn ẹ̀rọ tí a dì mọ́ ọ. Tí o bá tú ọ̀kan sílẹ̀, ìní rẹ lórí rẹ̀ yóò parẹ́.",
-    "identity_nodes_empty": "Kò sí ẹ̀rọ kankan tí a dì mọ́ ọ síbẹ̀, àyàfi àwọn tí ó ń ṣiṣẹ́ aṣojú.",
+    "identity_nodes_empty": "Kò sí ẹ̀rọ kankan tí a dì mọ́ ọ síbẹ̀, àyàfi àwọn tí ó ń ṣiṣẹ́ olùrànlọ́wọ́ AI.",
     "identity_node_this": "Ẹ̀rọ Yìí",
     "identity_release_button": "Tú Sílẹ̀",
     "identity_release_fact_signer": "Ẹni tí ó fọwọ́sí",
@@ -4572,7 +4572,7 @@
     "skill_import_blocked": "Ìwádìí náà ló dí i",
     "skill_remove_fact_skill": "Ògbólógbòo",
     "skill_remove_fact_effect": "Ohun tí ó yí padà",
-    "skill_remove_effect": "Àwọn irinṣẹ́ rẹ̀ yóò fi aṣojú yìí sílẹ̀, a óò sì pa fódà atúnṣe rẹ̀ rẹ́. Láti ní i padà, o gbọdọ̀ gbé e wọlé padà.",
+    "skill_remove_effect": "Àwọn irinṣẹ́ rẹ̀ yóò kúrò nínú olùrànlọ́wọ́ AI yìí, a óò sì pa fódà adápútà rẹ̀ rẹ́. Láti ní i padà, o gbọdọ̀ tún gbé e wọlé.",
     "skill_remove_fact_actor": "Ẹni tí ó ṣe",
     "skill_remove_actor": "Ìwọ, gẹ́gẹ́ bí alábòójútó olùrànlọ́wọ́ AI yìí. Olùrànlọ́wọ́ AI kò ṣàkọsílẹ̀ ìbuwọ́lù kankan fún ìyọkúrò.",
     "setup_adapters_error": "Àwọn ànfààní àfikún olùrànlọ́wọ́ AI náà kò ṣeé kà. Èyí kò túmọ̀ sí pé kò sí kankan.",
@@ -4623,7 +4623,7 @@
     "storage_oldest_approx": "Tí ó dàgbà jù (ìṣírò)",
     "storage_newest_approx": "Tí ó ṣẹ̀ṣẹ̀ jù (ìṣírò)",
     "storage_dates_heuristic": "A ṣírò ọjọ́ tí ó dàgbà jù àti tí ó ṣẹ̀ṣẹ̀ jù láti inú ẹ̀gbẹ̀rún àkọ́kọ́ (1,000) ẹsẹ̀ kọ̀ọ̀kan fún ìwọ̀n kọ̀ọ̀kan, kì í ṣe àwádìí kíkún. Àwọn iye jẹ́ pípéye; àwọn ọjọ́ méjì yìí kì í ṣe pípéye.",
-    "storage_disk_not_on_this_node": "Àwọn kókó disk wá látọ̀dọ̀ aṣojú, ẹ̀rọ yìí sì ń ṣiṣẹ́ láìsí ọ̀kan.",
+    "storage_disk_not_on_this_node": "Àwọn kókó disk wá látọ̀dọ̀ olùrànlọ́wọ́ AI, ẹ̀rọ yìí sì ń ṣiṣẹ́ láìsí ọ̀kan.",
     "child_safety_posture_not_on_this_node": "Ipò ààbò kò sí lórí ẹ̀rọ yìí.",
     "child_safety_no_answer_title": "Kò sí ìdáhùn láti ọ̀dọ̀ nódù náà",
     "child_safety_restate_unanswered": "A kò mọ̀ bóyá a kọ ààlà ọjọ́orí rẹ sílẹ̀. A tún ka ìpòìdúró tí ó wà lókè.",
@@ -5657,7 +5657,7 @@
         "legal_compulsion": {
           "declare": "Kéde ìfipá-mú",
           "lift": "Ìfipá-mú náà ti parí",
-          "question": "Ṣé a ń fi agbára mú nódù yìí láti ÒDE àwọ̀n náà? Kì í ṣe ìyànfẹ́, a kì í sì í ṣàkọsílẹ̀ rẹ̀ bí ìyànfẹ́ láé.",
+          "question": "Ṣé a ń fi agbára mú ẹ̀rọ yìí láti ÒDE àwọ̀n náà? Kì í ṣe ìyànfẹ́, a kì í sì í ṣàkọsílẹ̀ rẹ̀ bí ìyànfẹ́ láé.",
           "title": "Ìfipá-mú lábẹ́ òfin"
         },
         "load_shed": {
@@ -5825,7 +5825,7 @@
     },
     "withhold_class": {
       "fault": "Ìkàwé kan tàbí ìgbésẹ̀ ìsopọ̀ kan kùnà, ọ̀nà ìpèsè sì sé pa nígbà tí ó kùnà. Èyí KÌ Í ṢE ìdájọ́ nípa ẹlẹ́gbẹ́ náà — àṣìṣe Ẹ̀rọ yìí ni, ó sì yẹ kí a tún un ṣe níbí.",
-      "integrity": "Ìlà kan tí nódù yìí ní ni a kò lè pèsè rárá: kò ṣeé ṣe sírí, hash tí a tọ́jú rẹ̀ kò ṣeé túmọ̀, tàbí àwọn báìtì tí a polówó kò ṣeé mú wá. Àbùkù nínú ipò àdúgbò ni èyí, kì í ṣe òfin.",
+      "integrity": "Ìlà kan tí ẹ̀rọ yìí ní ni a kò lè pèsè rárá: kò ṣeé ṣe sírí, hash tí a tọ́jú rẹ̀ kò ṣeé túmọ̀, tàbí àwọn báìtì tí a polówó kò ṣeé mú wá. Àbùkù nínú ipò àdúgbò ni èyí, kì í ṣe òfin.",
       "policy": "Ìpinnu tí ẹ̀rọ yìí ṣe mọ̀ọ́mọ̀ — ààlà ìfọwọ́sí, agbára ìpèsè tí ẹlẹ́gbẹ́ náà kò ní, tàbí ìdíwọ̀ ti olùpèsè fúnra rẹ̀. Ó ń ṣiṣẹ́ gẹ́gẹ́ bí a ṣe ṣètò rẹ̀: yí ìṣètò náà padà, kì í ṣe kóòdù."
     }
   },
@@ -6025,7 +6025,7 @@
       "dismiss_gate": "Ìfisílẹ̀ yóò wà ní títì títí ìdánwò láìfisílẹ̀ yóò fi mú àwọn báìtì gan-an tí olùfọwọ́sí-papọ̀ kọ̀ọ̀kan gbọ́dọ̀ fọwọ́ sí jáde. Lórí àwọn báìtì wọ̀nyẹn nìkan ni àwọn ìbùwọ́lù ń kà.",
       "dismiss_label": "Gbé ìdádúró kúrò",
       "dismiss_price": "Ó ń ná ààlà ti cohort náà fúnra rẹ̀: {required} nínú {roster}.",
-      "dismiss_price_unknown": "Ó ń ná ààlà ti cohort náà fúnra rẹ̀, ohunkóhun tí àkójọ mẹ́ńbà rẹ̀ bá sọ ọ́ di. Nódù yìí kò tíì kà á.",
+      "dismiss_price_unknown": "Ó ń ná ààlà ti cohort náà fúnra rẹ̀, ohunkóhun tí àkójọ mẹ́ńbà rẹ̀ bá sọ ọ́ di. Ẹ̀rọ yìí kò tíì kà á.",
       "dismiss_step1": "Ìgbésẹ̀ 1 · Ìdánwò láìfisílẹ̀",
       "dismiss_step2": "Ìgbésẹ̀ 2 · Kó àwọn ìfọwọ́sí-papọ̀ jọ lórí àwọn báìtì wọ̀nyẹn gan-an",
       "dismiss_step3": "Ìgbésẹ̀ 3 · Fi sílẹ̀",
@@ -6136,7 +6136,7 @@
       "write_value": "Iye"
     },
     "health_reputation": {
-      "not_per_circle": "Ìwọ̀n kan ṣoṣo fún aṣojú, èyí tí ó jẹ́ kan náà ní gbogbo àyíká. CIRIS kò tí ì lè díwọ̀n ipò nínú àyíká kan ṣoṣo."
+      "not_per_circle": "Ìwọ̀n kan ṣoṣo fún olùrànlọ́wọ́ AI, èyí tí ó jẹ́ kan náà ní gbogbo àyíká. CIRIS kò tí ì lè díwọ̀n ipò nínú àyíká kan ṣoṣo."
     }
   },
   "system": {
@@ -6706,7 +6706,7 @@
     "amend_not_planned": "kò sí àtúnṣe tí a ti pèsè sílẹ̀ lórí ẹ̀rọ yìí — POST /v1/accord/final-genesis/amend/plan",
     "amend_quorum_not_met": "àwọn olùdì tí ó tó kò tíì fọwọ́sí àtúnṣe náà",
     "serve_node_without_transit_pair": "nódù pàtàkì tí a fi sípò kò ní ilà ìrìnàjò tí a fọwọ́sí pẹ̀lú àwọn kọ́kọ́rọ́ ìrìnàjò méjèèjì — gbà tàbí lẹ̀ ilà rẹ̀, lẹ́yìn tí ó bá ti ṣiṣẹ́ pẹ̀lú ìtújáde ìrìnàjò tí a dí",
-    "store": "nódù yìí kò lè ka àkọsílẹ̀ rẹ̀ fún àwọn ilà ìrìnàjò ti àwọn nódù pàtàkì",
+    "store": "ẹ̀rọ yìí kò lè ka àkọsílẹ̀ rẹ̀ fún àwọn ilà ìrìnàjò ti àwọn nódù pàtàkì",
     "transit_row_not_a_serve_node": "ilà ìrìnàjò tí a fi fún jẹ́ ti nódù kan tí ìpilẹ̀ṣẹ̀ yìí kò fi sípò",
     "bad_request": "test_holder_seed_b64 gbọ́dọ̀ jẹ́ base64 ti bytes 32 ní pàtó",
     "clock_not_synchronized": "Aago host yìí kò bára mu pẹ̀lú NTP; gbogbo àsìkò nínú ìpilẹ̀ṣẹ̀ ni a ń fi àmì-àkókò sí láti ọwọ́ rẹ̀, olùgbà yóò sì kọ̀ èyíkéyìí tí ó ju 300 s lọ sí ọjọ́ iwájú rẹ̀",
