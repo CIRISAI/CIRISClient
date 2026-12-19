@@ -191,7 +191,7 @@ def test_the_destinations_follow_the_cards_rule():
     # Your devices holds several cards and opens on one card's page (§2.11): that card is the entry, the others a row
     assert hops["MyDevices"]["chain"] == ["destination_me", "nav_me_devices"]
     assert hops["OwnedAgents"]["chain"] == ["destination_me", "nav_me_devices", "nav_epistemic_owned_agents"]
-    assert hops["OwnedAgents"]["proposed"] == [True, True, False]
+    assert hops["OwnedAgents"]["proposed"] == [False, False, False]   # the frame draws Me and Your devices (#543)
     assert hops["CommunityRoster"]["chain"] == ["destination_people", "row_contacts_group.<group>"]
     assert hops["UserChat"]["chain"][0] == "destination_chats"
 
@@ -204,7 +204,7 @@ def test_more_s_agent_row_is_there_only_with_an_agent():
 def test_the_open_destination_is_not_pressed_again():
     place = nav_map.opening_destinations()
     assert nav_map.hops_destinations(place, "CommunityChats", has_agent=False) == ([], [])
-    assert nav_map.hops_destinations(place, "Contacts", has_agent=False) == (["destination_people"], [True])
+    assert nav_map.hops_destinations(place, "Contacts", has_agent=False) == (["destination_people"], [False])
 
 
 def test_a_placement_the_frame_cannot_reach_fails_loudly(monkeypatch):
@@ -232,7 +232,7 @@ def test_a_card_drawn_on_another_card_s_page_is_reached_there():
         assert nav_map.card_screen("CSD-094", nav_map.DESTINATIONS, has_agent) == "MyDevices"
         assert nav_map.card_screen("CSD-094", nav_map.GRID, has_agent) == "IdentityManagement"
         assert nav_map.hops_destinations(place, "CSD-094", has_agent=has_agent) == (
-            ["destination_me", "nav_me_devices"], [True, True])
+            ["destination_me", "nav_me_devices"], [False, False])
         assert nav_map.card_screen("CSD-037", nav_map.DESTINATIONS, has_agent) == "IdentityManagement"
 
 

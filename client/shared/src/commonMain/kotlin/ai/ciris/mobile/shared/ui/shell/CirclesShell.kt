@@ -295,7 +295,7 @@ private fun RailMark(open: Boolean, label: String) {
  * and the arrow is absent rather than disabled.
  */
 @Composable
-private fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Composable () -> Unit)?) {
+internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Composable () -> Unit)?) {
     if (title == null && onBack == null && published == null) return
     val t = CirisTheme.tokens
     Row(

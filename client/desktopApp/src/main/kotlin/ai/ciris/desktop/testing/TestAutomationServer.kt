@@ -367,6 +367,7 @@ class TestAutomationServer(
                         nodeUrl = ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl,
                         circle = ai.ciris.mobile.shared.testing.TestAutomationState.circle,
                         tab = ai.ciris.mobile.shared.testing.TestAutomationState.tab,
+                        destination = ai.ciris.mobile.shared.testing.TestAutomationState.destination,
                         displayName = ai.ciris.mobile.shared.testing.TestDisplayName.current().orEmpty(),
                         variants = ai.ciris.mobile.shared.testing.UxVariants.reported(),
                         onDeviceModel = ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered(),

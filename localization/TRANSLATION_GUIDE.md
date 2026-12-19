@@ -211,6 +211,11 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   cites a row the glossary does not have is void, and a repair must not act on
   it. In #527 a judge rejected Hausa because "the glossary specifies that
   Delete must be rendered as Share"; no glossary has that row.
+- **A bare "Me" is not "Just me".** "Me" as a navigation label is the
+  person's own place, the plain first-person word ("Yo", "Я"); "Just me" is
+  the name of a circle. In #543 the drafters wrote the circle's name ("Solo
+  yo", "Только я") for "Me" in Spanish and Russian, adding an "only" the
+  English does not say, and every rung of the repair kept it.
 
 ## 4. Writing them in
 
