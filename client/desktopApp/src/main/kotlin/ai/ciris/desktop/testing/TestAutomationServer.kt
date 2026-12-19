@@ -81,6 +81,28 @@ class TestAutomationServer(
     private val originX: Int get() = contentOrigin().first
     private val originY: Int get() = contentOrigin().second
 
+    /**
+     * Where `/screenshot`'s image sits in `/tree`'s coordinates: the content
+     * area's origin (the one [registerElement] adds) and its size in the
+     * image's pixels. An element's `x - origin.x` is its x in the image, so a
+     * harness can mask a still by test tag (CIRISHarness#83, the host's
+     * `locate` part in testing/gate/host_adapters.py). Null before the window
+     * is attached.
+     */
+    private fun contentFrame(): ContentFrame? {
+        val w = awtWindow ?: return null
+        return runCatching {
+            val ins = w.insets
+            val scale = w.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
+            ContentFrame(
+                x = originX,
+                y = originY,
+                width = ((w.width - (ins?.left ?: 0) - (ins?.right ?: 0)) * scale).toInt(),
+                height = ((w.height - (ins?.top ?: 0) - (ins?.bottom ?: 0)) * scale).toInt(),
+            )
+        }.getOrNull()
+    }
+
     // Current screen name
     @Volatile
     var currentScreen: String = "unknown"
@@ -317,7 +339,8 @@ class TestAutomationServer(
                     call.respond(TreeResponse(
                         screen = currentScreen,
                         elements = tree,
-                        count = tree.size
+                        count = tree.size,
+                        content = contentFrame(),
                     ))
                 }
 
@@ -1008,8 +1031,13 @@ data class HealthResponse(
 data class TreeResponse(
     val screen: String,
     val elements: List<ElementInfo>,
-    val count: Int
+    val count: Int,
+    val content: ContentFrame? = null,
 )
+
+/** The window's content area: its origin in `/tree`'s coordinates, its size in `/screenshot`'s pixels. */
+@Serializable
+data class ContentFrame(val x: Int, val y: Int, val width: Int, val height: Int)
 
 @Serializable
 data class UndrivableResponse(
