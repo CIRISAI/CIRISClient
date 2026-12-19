@@ -7017,5 +7017,11 @@
     "removal_delegated": "只有您本人才能移除您的设备之一。",
     "removal_request_unknown": "本设备无法找到该移除请求，它可能已经结束。",
     "removal_objection_refused": "您关于本设备仍属于您的回答无法保存。请稍后重试。"
+  },
+  "notice": {
+    "stop": {
+      "text": "此设备上的 AI 助手已停止。在其所有者将其恢复之前，它将保持停止状态。",
+      "not_resumed": "您的 AI 助手未被恢复。未做任何更改。"
+    }
   }
 }

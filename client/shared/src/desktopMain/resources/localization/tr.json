@@ -7017,5 +7017,11 @@
     "removal_delegated": "Cihazlarınızdan birini yalnızca siz kaldırabilirsiniz.",
     "removal_request_unknown": "Bu cihaz bu kaldırma isteğini bulamıyor. İstek zaten sona ermiş olabilir.",
     "removal_objection_refused": "Bu cihazın hâlâ size ait olduğuna dair yanıtınız kaydedilemedi. Birazdan tekrar deneyin."
+  },
+  "notice": {
+    "stop": {
+      "text": "Bu cihazdaki yapay zeka asistanınız durduruldu. Sahibi onu devam ettirene kadar durdurulmuş kalır.",
+      "not_resumed": "Yapay zeka asistanınız devam ettirilmedi. Hiçbir şey değişmedi."
+    }
   }
 }

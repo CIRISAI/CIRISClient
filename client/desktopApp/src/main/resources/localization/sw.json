@@ -7017,5 +7017,11 @@
     "removal_delegated": "Wewe pekee ndiye unayeweza kuondoa kimoja cha vifaa vyako.",
     "removal_request_unknown": "Kifaa hiki hakiwezi kupata ombi hilo la kuondoa kifaa. Huenda tayari limeisha.",
     "removal_objection_refused": "Jibu lako kwamba kifaa hiki bado ni chako halikuweza kuhifadhiwa. Jaribu tena baada ya muda mfupi."
+  },
+  "notice": {
+    "stop": {
+      "text": "Msaidizi wako wa AI kwenye kifaa hiki amesimamishwa. Anaendelea kuwa amesimamishwa mpaka mmiliki wake amwanzishe tena.",
+      "not_resumed": "Msaidizi wako wa AI hakuanzishwa tena. Hakuna kilichobadilika."
+    }
   }
 }
