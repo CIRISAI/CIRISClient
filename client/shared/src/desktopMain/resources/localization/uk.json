@@ -5251,7 +5251,11 @@
     "rail_open": "Показати бічну панель",
     "rail_close": "Приховати бічну панель",
     "back": "Назад",
-    "instrument_line": "Ваші власні речі — не в колі"
+    "instrument_line": "Ваші власні речі — не в колі",
+    "destination": {
+      "me": "Я",
+      "more": "Більше"
+    }
   },
   "network": {
     "announces": {

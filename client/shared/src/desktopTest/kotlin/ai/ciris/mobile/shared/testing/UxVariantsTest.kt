@@ -15,8 +15,8 @@ class UxVariantsTest {
     fun absent_is_control_and_the_demo_variant_is_reported() {
         UxVariants.load(mapOf("PATH" to "/bin"), testMode = true)
         assertEquals(UxVariants.CONTROL, UxVariants.of(UxVariants.DEMO))
-        assertEquals(mapOf("CIRIS_VARIANT_DEMO" to "control"), UxVariants.reported())
-        assertEquals(mapOf("CIRIS_VARIANT_DEMO" to "control"), TestAutomationHandler.handleState().variants)
+        assertEquals(mapOf("CIRIS_VARIANT_DEMO" to "control", "CIRIS_VARIANT_SHELL" to "control"), UxVariants.reported())
+        assertEquals(mapOf("CIRIS_VARIANT_DEMO" to "control", "CIRIS_VARIANT_SHELL" to "control"), TestAutomationHandler.handleState().variants)
     }
 
     @Test
@@ -26,7 +26,7 @@ class UxVariantsTest {
         assertEquals("on", UxVariants.of("CIRIS_VARIANT_DEMO"))
         assertEquals("refactor", UxVariants.of("ONBOARDING"))
         assertEquals(
-            mapOf("CIRIS_VARIANT_DEMO" to "on", "CIRIS_VARIANT_ONBOARDING" to "refactor"),
+            mapOf("CIRIS_VARIANT_DEMO" to "on", "CIRIS_VARIANT_SHELL" to "control", "CIRIS_VARIANT_ONBOARDING" to "refactor"),
             TestAutomationHandler.handleState().variants,
         )
     }
@@ -37,6 +37,21 @@ class UxVariantsTest {
         val got = UxVariants.load(mapOf("CIRIS_VARIANT_DEMO" to "on"), testMode = false)
         assertTrue(got.isEmpty())
         assertEquals(UxVariants.CONTROL, UxVariants.of(UxVariants.DEMO))
+    }
+
+    @Test
+    fun test_mode_holds_the_animation_still_unless_motion_is_asked_for() {
+        UxVariants.load(emptyMap(), testMode = false)
+        assertEquals(false, UxVariants.holdsStill())
+        UxVariants.load(mapOf("CIRIS_VARIANT_DEMO" to "on"), testMode = true)
+        assertEquals(true, UxVariants.holdsStill())
+        assertEquals(null, UxVariants.reported()["CIRIS_VARIANT_MOTION"], "MOTION is reported only when given")
+        UxVariants.load(mapOf("CIRIS_VARIANT_MOTION" to "on"), testMode = true)
+        assertEquals(false, UxVariants.holdsStill())
+        // MOTION is not a known variant: /state reports it only when given
+        assertEquals("on", UxVariants.reported()["CIRIS_VARIANT_MOTION"])
+        UxVariants.load(mapOf("CIRIS_VARIANT_MOTION" to "on"), testMode = false)
+        assertEquals(false, UxVariants.holdsStill())
     }
 
     @Test

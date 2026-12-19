@@ -5251,7 +5251,11 @@
     "rail_open": "Afficher le panneau latéral",
     "rail_close": "Masquer le panneau latéral",
     "back": "Retour",
-    "instrument_line": "Vos propres affaires — pas dans un cercle"
+    "instrument_line": "Vos propres affaires — pas dans un cercle",
+    "destination": {
+      "me": "Moi",
+      "more": "Plus"
+    }
   },
   "network": {
     "announces": {

@@ -5251,7 +5251,11 @@
     "rail_open": "Onyesha upande",
     "rail_close": "Ficha upande",
     "back": "Rudi",
-    "instrument_line": "vitu vyako mwenyewe — sio kwenye duara"
+    "instrument_line": "vitu vyako mwenyewe — sio kwenye duara",
+    "destination": {
+      "me": "Mimi",
+      "more": "Zaidi"
+    }
   },
   "network": {
     "announces": {

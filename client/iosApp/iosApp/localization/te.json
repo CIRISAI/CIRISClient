@@ -5251,7 +5251,11 @@
     "rail_open": "పక్క పట్టీని చూపు",
     "rail_close": "పక్క పట్టీని దాచు",
     "back": "వెనుకకు",
-    "instrument_line": "మీ స్వంత వస్తువులు — వలయంలో కాదు"
+    "instrument_line": "మీ స్వంత వస్తువులు — వలయంలో కాదు",
+    "destination": {
+      "me": "నేను",
+      "more": "మరిన్ని"
+    }
   },
   "network": {
     "announces": {

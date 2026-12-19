@@ -5251,7 +5251,11 @@
     "rail_open": "साइड दिखाएं",
     "rail_close": "साइड छिपाएं",
     "back": "वापस",
-    "instrument_line": "आपकी अपनी चीज़ें — किसी सर्कल में नहीं"
+    "instrument_line": "आपकी अपनी चीज़ें — किसी सर्कल में नहीं",
+    "destination": {
+      "me": "मैं",
+      "more": "और"
+    }
   },
   "network": {
     "announces": {

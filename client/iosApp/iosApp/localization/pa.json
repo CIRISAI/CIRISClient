@@ -5251,7 +5251,11 @@
     "rail_open": "ਸਾਈਡ ਦਿਖਾਓ",
     "rail_close": "ਸਾਈਡ ਲੁਕਾਓ",
     "back": "ਪਿੱਛੇ",
-    "instrument_line": "ਤੁਹਾਡੀਆਂ ਆਪਣੀਆਂ ਚੀਜ਼ਾਂ — ਕਿਸੇ ਦਾਇਰੇ ਵਿੱਚ ਨਹੀਂ"
+    "instrument_line": "ਤੁਹਾਡੀਆਂ ਆਪਣੀਆਂ ਚੀਜ਼ਾਂ — ਕਿਸੇ ਦਾਇਰੇ ਵਿੱਚ ਨਹੀਂ",
+    "destination": {
+      "me": "ਮੈਂ",
+      "more": "ਹੋਰ"
+    }
   },
   "network": {
     "announces": {

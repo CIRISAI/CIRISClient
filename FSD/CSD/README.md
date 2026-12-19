@@ -13,14 +13,14 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**105 cards** — 10 envisioned · 18 sketched · 70 building · 7 testable. **13 reserved**, **5 retired**.
+**105 cards** — 9 envisioned · 18 sketched · 71 building · 7 testable. **14 reserved**, **5 retired**.
 
 ## Cards
 
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **36 cards, 230 gaps** today.
+ahead of, or behind, its code: **36 cards, 232 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,14 +32,14 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**31 of 105 cards are modelled**, with **829 cases, 238 covered**.
+**31 of 105 cards are modelled**, with **827 cases, 237 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | — | — | — | — | — | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 2,802 | 14 | 0 | **2** | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | — | — | — | — | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 2,818,380 | 37 | 17 | **8** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 429,344 | 35 | 16 | **10** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | — | — | — | — | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 978,653 | 20 | 6 | **8** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
@@ -140,7 +140,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
-| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `envisioned` | yes | 34 | 2 | 0 | **9** | none yet |
+| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **9** | none yet |
 
 ## Reserved
 
@@ -162,6 +162,7 @@ this directory yet.
 | CSD-127 | First contact, and leaving a root | [#179](https://github.com/CIRISAI/CIRISClient/issues/179) | global-commons |
 | CSD-128 | The protected reporter channel | [#179](https://github.com/CIRISAI/CIRISClient/issues/179) | local-community / safety |
 | CSD-129 | Drill, halt, announce: end to end | CIRISServer FSD/CONSTITUTIONAL_HALT.md | used by the server's CSD/4 catalogue (T8, T19; packaging/csd4/requirements.yaml); no client card yet |
+| CSD-146 | What holds now: the notice on every screen | PR [#358](https://github.com/CIRISAI/CIRISClient/issues/358) | the shell's `notice` (CIRISConstitution#251, registry draft 7); cited by CSD-010, CSD-145 and CSD-149; the card is drafted in PR #358 and not landed |
 
 ## Retired
 
@@ -179,4 +180,4 @@ this directory yet.
 
 ## Unassigned
 
-Below CSD-149, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130, 146. Numbers above CSD-149 are free too, up to the test range.
+Below CSD-149, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-149 are free too, up to the test range.

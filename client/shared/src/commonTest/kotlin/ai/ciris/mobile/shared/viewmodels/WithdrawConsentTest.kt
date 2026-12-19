@@ -131,7 +131,7 @@ class WithdrawConsentTest {
         api = FakeContactsApi(),
         withdraw = fake,
         readContacts = { listReads += 1; ContactListResponse(listOf(Contact(PERSON)), 1) },
-    ).also { made += it }
+    ).also { made += it; it.load() }
 
     @Test
     fun remainingGrantsAreNeverReadAsRemoved() {
@@ -170,7 +170,7 @@ class WithdrawConsentTest {
 
     @Test
     // csd-case: CSD-005 remove=done
-    // csd-case: CSD-005 remove_result=answered
+    // csd-case: CSD-005 result=removed
     fun aRemovalReReadsTheList() {
         val vm = contactsVm(FakeWithdraw())
         val before = listReads
@@ -208,7 +208,7 @@ class WithdrawConsentTest {
             api = FakeContactsApi(),
             withdraw = fake,
             readContacts = { reads += node; ContactListResponse(listOf(Contact("$PERSON@$node")), 1) },
-        )
+        ).also { it.load() }
     }
 
     @Test
@@ -260,7 +260,7 @@ class WithdrawConsentTest {
                 node = OTHER_NODE_URL
                 ContactListResponse(listOf(Contact("$PERSON@$from")), 1)
             },
-        ).also { made += it }
+        ).also { made += it; it.load() }
         assertTrue(vm.contacts.value.isEmpty(), "published ${vm.contacts.value.map { it.keyId }} from a node no longer active")
     }
 
@@ -279,7 +279,7 @@ class WithdrawConsentTest {
                 node = OTHER_NODE_URL
                 throw NodeRefusal(null, null, 404)
             },
-        ).also { made += it }
+        ).also { made += it; it.load() }
         assertEquals(ContactsRead.NotAsked, vm.listRead.value, "node A's bare 404 was published as node B's")
         assertNull(vm.error.value)
         assertFalse(vm.contactsLoaded.value, "a read of another node does not count as this node having answered")
@@ -301,13 +301,13 @@ class WithdrawConsentTest {
             }),
             withdraw = FakeWithdraw(),
             readContacts = { ContactListResponse(listOf(Contact(PERSON)), 1) },
-        ).also { made += it }
+        ).also { made += it; it.load() }
         assertNull(vm.error.value, "node A's peer-read failure was published as node B's")
     }
 
     @Test
     // csd-case: CSD-005 remove=failed
-    // csd-case: CSD-005 remove_result=failed
+    // csd-case: CSD-005 result=remove_failed
     fun aBare404OnARemovalIsNotKnownNotARefusal() {
         // Every node serves the route, so a 404 with no reason id is no answer:
         // it is not known whether they were removed, and the list is read again.
@@ -318,7 +318,7 @@ class WithdrawConsentTest {
 
     @Test
     // csd-case: CSD-005 remove=refused
-    // csd-case: CSD-005 remove_result=refused
+    // csd-case: CSD-005 result=remove_refused
     fun a404WithAnIdIsARealRefusal() {
         val vm = contactsVm(FakeWithdraw(remove = { throw NodeRefusal("contacts.not_a_contact", "no grant", 404) }))
         vm.removeContact(PERSON)

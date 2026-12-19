@@ -58,7 +58,7 @@ class PeopleListStatesTest {
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
     private fun vm(node: PeopleNode) =
-        ContactsViewModel(CIRISApiClient(baseUrl = NODE), { NODE }, node).also { made += it }
+        ContactsViewModel(CIRISApiClient(baseUrl = NODE), { NODE }, node).also { made += it; it.load() }
 
     /** The state the screen draws, exactly as ContactsScreen computes it. */
     private fun ContactsViewModel.drawn() = peopleListState(
@@ -157,7 +157,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=refused
-    // csd-case: CSD-005 add_result=refused
+    // csd-case: CSD-005 result=add_refused
     fun aRefusedAddIsARefusalByItsIdAndCanBeDismissed() {
         val node = PeopleNode(add = { throw NodeRefusal("contacts.self_contact", "that is you", 400) })
         val vm = vm(node)
@@ -172,7 +172,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=failed
-    // csd-case: CSD-005 add_result=failed
+    // csd-case: CSD-005 result=add_failed
     fun anAddWithNoAnswerIsNotKnownNeverARefusalAndTheListIsReadAgain() {
         val node = PeopleNode(add = { throw IllegalStateException("connection reset") })
         val vm = vm(node)
@@ -188,7 +188,7 @@ class PeopleListStatesTest {
 
     @Test
     // csd-case: CSD-005 add=done:user
-    // csd-case: CSD-005 add_result=answered
+    // csd-case: CSD-005 result=added
     fun anAnsweredAddIsShownUntilItIsLetGo() {
         val vm = vm(PeopleNode())
         vm.addContact("CIRIS-V4-THEIRS")

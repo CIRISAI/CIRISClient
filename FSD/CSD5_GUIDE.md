@@ -152,8 +152,9 @@ cards, and a tag that two cards derive fails the gate.
 
 A screen is decided by three kinds of input and nothing else (L8).
 
-1. **`context:`** which of `circle`, `window`, `mode` the screen reads. Leave out
-   the ones it ignores; each one multiplies the states.
+1. **`context:`** which of `circle`, `window`, `mode`, `camera` the screen reads.
+   Leave out the ones it ignores; each one multiplies the states. A context value
+   is settled before the screen opens and is never a node's answer (`CSD5.md` §1).
 2. **`local:`** everything the person types, picks or opens. Types are `bool`,
    `text` and `enum`. A text is only ever blank or filled in the model. Give a
    value `lives_while:` when the part of the screen holding it can go away: when

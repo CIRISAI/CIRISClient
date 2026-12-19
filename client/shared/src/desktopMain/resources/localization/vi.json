@@ -5251,7 +5251,11 @@
     "rail_open": "Hiển thị thanh bên",
     "rail_close": "Ẩn thanh bên",
     "back": "Quay lại",
-    "instrument_line": "những thứ của riêng bạn — không nằm trong một vòng tròn"
+    "instrument_line": "những thứ của riêng bạn — không nằm trong một vòng tròn",
+    "destination": {
+      "me": "Tôi",
+      "more": "Thêm"
+    }
   },
   "network": {
     "announces": {

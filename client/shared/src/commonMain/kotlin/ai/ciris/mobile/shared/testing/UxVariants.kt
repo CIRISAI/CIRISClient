@@ -27,19 +27,44 @@ object UxVariants {
      */
     const val DEMO = "DEMO"
 
+    /**
+     * THE SHELL (CSD-149, CIRISClient#543): [SHELL_DESTINATIONS] draws the destinations shell (Chats, People, Files, Me,
+     * More) in place of today's grid of circles and tabs; any other value is the grid. Read through
+     * `shellIsDestinations()` where the shell is drawn, never kept from the first frame: iOS loads the variants in a
+     * LaunchedEffect, after CIRISApp's first composition, and [values] is not Compose state.
+     */
+    const val SHELL = "SHELL"
+    const val SHELL_DESTINATIONS = "destinations"
+
     /** The variants this build knows; each is reported, as [CONTROL] when not given. */
-    val KNOWN: List<String> = listOf(DEMO)
+    val KNOWN: List<String> = listOf(DEMO, SHELL)
 
     private val NAME = Regex("[A-Z][A-Z0-9_]{0,47}")
     private val VALUE = Regex("[A-Za-z0-9._:/@+,-]{0,128}")
 
+    /**
+     * MOTION IN TEST MODE. Not reported and not known: given as `CIRIS_VARIANT_MOTION=on`, it lets the first run's
+     * school swim in test mode, for footage of a scene. Absent, [holdsStill] is true in test mode.
+     */
+    const val MOTION = "MOTION"
+
     private var values: Map<String, String> = emptyMap()
+    private var testMode: Boolean = false
+
+    /**
+     * Whether the app holds its looping animation still: in test mode unless `CIRIS_VARIANT_MOTION=on`. Read where
+     * the animation is drawn (SchoolBand), so two runs of one build take the same still of the first run's header.
+     * CIRISClient#541 measured the school as 2 to 4.6% of a still's pixels differing between two identical arms, and
+     * between two frames of one arm 0.4 s apart. Outside test mode it is false and motion is the person's own setting.
+     */
+    fun holdsStill(): Boolean = testMode && of(MOTION) != "on"
 
     /**
      * Take the CIRIS_VARIANT_* pairs of [source] (anything else is ignored). With [testMode] false nothing is taken
      * and what was loaded is forgotten. Returns what is in force, by short name (`DEMO` -> `on`).
      */
     fun load(source: Map<String, String>, testMode: Boolean): Map<String, String> {
+        this.testMode = testMode
         if (!testMode) {
             values = emptyMap()
             return values

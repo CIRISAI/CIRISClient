@@ -5468,6 +5468,8 @@ nav.circle_sub.family	unclaimed	-	-	-	48	same	-
 nav.circle_sub.global_commons	unclaimed	-	-	-	-	-	-
 nav.circle_sub.global_communities	unclaimed	-	-	-	-	-	-
 nav.circle_sub.local_community	unclaimed	-	-	-	-	-	-
+nav.destination.me	client	client	literal	-	-	-	-
+nav.destination.more	client	client	literal	-	-	-	-
 nav.empty.chats	unclaimed	-	-	-	-	-	-
 nav.empty.chats_agent	client	client	literal	-	-	-	-
 nav.empty.decisions	unclaimed	-	-	-	-	-	-

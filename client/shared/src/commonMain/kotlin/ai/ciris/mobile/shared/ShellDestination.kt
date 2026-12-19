@@ -1,0 +1,206 @@
+package ai.ciris.mobile.shared
+
+import ai.ciris.mobile.shared.ui.nav.NavSurface
+
+/**
+ * THE FIVE DESTINATIONS OF THE SHELL (CSD-149 §2.2), in the frame's order.
+ *
+ * Today they decide one thing: which composable draws a screen. `CIRISApp`'s screen switch is one composable per
+ * destination and one for the screens no destination holds (CIRISClient#535), because the switch was one method and
+ * that method passed the JVM's 64 KB on Android (`mainScreenContent`, d8d2dc84). What is drawn around a screen is
+ * still today's grid (`CirclesNav.kt`), and nothing here changes it. The destinations shell, CIRISClient#543, draws its
+ * frame from [destinationOf], behind `CIRIS_VARIANT_SHELL=destinations`.
+ */
+internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
+
+/**
+ * Where CSD-149 §2.7 places [screen]: one of the five destinations, or null for a screen §2.7 keeps out of the map.
+ *
+ * By the screen's kind, never its fields. One composable draws every chat, so a chat's state is kept as it was when
+ * one room's chat gives way to another's.
+ *
+ * A screen with no row of its own follows the card it opens from (§2.7, "Not in the map"), as [screenToSurface]
+ * keeps that card lit: the Network tiles follow their hub, the trust root, duty conferral and the ceremony the Accord,
+ * claiming and verifying a node the node list, another device of yours Your devices, and a call its room. Null is a
+ * screen before the shell (startup, sign-in, first run), today's grid's own pages (a circle's tab, an instrument), and
+ * the screens §2.7 gives no row: the self hub, the Local community hub, and adding a federation ID, which has no one
+ * card to follow.
+ *
+ * `testing/gate/nav_map.py` reads the same placements from the card for arm B's plans
+ * (`build_destinations`); the two agreed on every screen the card places when this was written.
+ */
+internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
+    // Chats: the AI assistant's conversation, notes, the rooms, a chat with a person and its call.
+    Screen.Interact, Screen.Notes, Screen.CommunityChats, Screen.AffiliationsChats,
+    is Screen.UserChat, is Screen.Call,
+    -> ShellDestination.CHATS
+
+    // People: contacts, and each group's page with its members and its moderation.
+    Screen.Contacts, Screen.LayerFamily, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
+    Screen.HouseholdMembers, Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.Moderation,
+    -> ShellDestination.PEOPLE
+
+    is Screen.Files -> ShellDestination.FILES
+
+    // Me: ID and Your devices, preferences, age and safety, privacy and consent, who may act for you, Billing,
+    // your data.
+    Screen.IdentityManagement, Screen.MyDevices, is Screen.RemoteNode, Screen.OwnedAgents,
+    Screen.Settings, Screen.VizSettings, Screen.ChildSafety, Screen.ManageConsent, Screen.Consent,
+    Screen.Delegations, Screen.Billing, Screen.DataManagement,
+    // Me's own rows and an entry's list (CIRISClient#543).
+    is Screen.MePage,
+    -> ShellDestination.ME
+
+    // More, the agent.
+    Screen.LLMSettings, Screen.Adapters, Screen.SkillStudio, Screen.Services, Screen.Telemetry,
+    Screen.Runtime, Screen.Sessions, Screen.Tickets, Screen.Scheduler, Screen.Tools,
+    // More, this device.
+    Screen.Users, Screen.LayerGlobalCommons, Screen.NetworkIdentity, Screen.NetworkTrustGraph,
+    Screen.NetworkPeers, Screen.NetworkInterfaces, Screen.NetworkPaths, Screen.NetworkAnnounces,
+    Screen.NetworkQueue, Screen.NetworkDiagnostics, Screen.NetworkContent, is Screen.NetworkPeerDetail,
+    Screen.Trust, Screen.Storage, Screen.ManageNodes, Screen.ClaimNode, Screen.VerifyAgent,
+    Screen.Transport, Screen.NetworkOps, Screen.Config, Screen.Logs, Screen.System, Screen.Memory,
+    Screen.GraphMemory, Screen.NodeSelfStanding,
+    // More, rules.
+    Screen.Accord, Screen.TrustRoot, Screen.DutyConferral, Screen.AccordCeremony,
+    Screen.ProvisionAccordHolder, Screen.Constitutional,
+    // More, decisions; the record; help.
+    Screen.HealthReputation, Screen.EnvironmentInfo, Screen.Commons, Screen.WiseAuthority,
+    Screen.Audit, Screen.Help,
+    // More's own rows and a row's list (CIRISClient#543).
+    is Screen.MorePage,
+    -> ShellDestination.MORE
+
+    // No destination.
+    Screen.Startup, is Screen.MeshUpgraded, Screen.Login, Screen.Setup, Screen.ServerConnection,
+    is Screen.CircleTab, is Screen.Instrument,
+    Screen.LayerAgent, Screen.LayerLocalCommunity, Screen.AddFederationId,
+    -> null
+}
+
+// ── The destinations shell, behind CIRIS_VARIANT_SHELL=destinations (CIRISClient#543) ─────────────────────────────
+
+/**
+ * Is the destinations shell drawn? Only when arm B of an A/B run said so: `CIRIS_VARIANT_SHELL=destinations`, which
+ * [ai.ciris.mobile.shared.testing.UxVariants] takes in test mode only. Called where the shell is drawn and where the
+ * app goes home, never kept from the first frame: iOS loads the variants in a LaunchedEffect after CIRISApp's first
+ * composition, so a value taken then would be today's grid for the whole run.
+ */
+internal fun shellIsDestinations(): Boolean =
+    ai.ciris.mobile.shared.testing.UxVariants.of(ai.ciris.mobile.shared.testing.UxVariants.SHELL) ==
+        ai.ciris.mobile.shared.testing.UxVariants.SHELL_DESTINATIONS
+
+/** The destination's name as `/state` and the harness say it (`chats` ... `more`), and its tag (CSD-149 §2.11). */
+internal val ShellDestination.id: String get() = name.lowercase()
+internal val ShellDestination.tag: String get() = "destination_$id"
+
+/**
+ * A row of Me or More (CSD-149 §2.2, §2.11): its tag, its label, and the cards §2.7 places under it, in §2.7's order.
+ * [opensOn] is §2.11's "An entry that opens on one card's page": that card's page, with the other cards as rows on it.
+ * `testing/test_platform_host.py` holds these against `nav_map.build_destinations`, which reads the same from the card.
+ */
+internal enum class ShellEntry(
+    val destination: ShellDestination,
+    val tag: String,
+    val labelKey: String,
+    val surfaces: List<NavSurface>,
+    val opensOn: NavSurface? = null,
+) {
+    ME_ID(ShellDestination.ME, "nav_me_id", "nav.surface.identity_management", listOf(NavSurface.IdentityManagement)),
+    ME_DEVICES(ShellDestination.ME, "nav_me_devices", "nav.surface.my_devices", listOf(NavSurface.MyDevices, NavSurface.OwnedAgents), opensOn = NavSurface.MyDevices),
+    // "sign-in and lock" (nav_me_sign_in): §2.7 places no card under it, so it is not drawn (the client lead, 2026-12-19).
+    ME_SAFETY(ShellDestination.ME, "nav_me_safety", "nav.tab.safety", listOf(NavSurface.ChildSafety)),
+    ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "nav.surface.consent", listOf(NavSurface.ManageConsent, NavSurface.Consent)),
+    ME_DATA(ShellDestination.ME, "nav_me_data", "nav.surface.data", listOf(NavSurface.Data)),
+    ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
+    ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
+    ME_PREFERENCES(ShellDestination.ME, "nav_me_preferences", "mobile.settings_preferences", listOf(NavSurface.AgentSettings, NavSurface.ClientInterface)),
+    MORE_AGENT(
+        ShellDestination.MORE, "nav_more_agent", "nav.instrument.this_agent",
+        listOf(NavSurface.LLMSettings, NavSurface.Adapters, NavSurface.Services, NavSurface.Telemetry, NavSurface.Runtime, NavSurface.Sessions, NavSurface.Tickets, NavSurface.Scheduler, NavSurface.Tools, NavSurface.Skills),
+    ),
+    MORE_DEVICE(
+        ShellDestination.MORE, "nav_more_device", "nav.instrument.this_node",
+        listOf(
+            NavSurface.Users, NavSurface.LayerGlobalCommons, NavSurface.Trust, NavSurface.Storage, NavSurface.Nodes, NavSurface.Transport, NavSurface.NetworkOps, NavSurface.Config,
+            NavSurface.Logs, NavSurface.System, NavSurface.Memory, NavSurface.GraphMemory, NavSurface.NodeSelf,
+        ),
+    ),
+    MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.ProvisionAccordHolder, NavSurface.Constitutional)),
+    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority)),
+    MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
+    MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
+
+    /** The entry's id in [Screen.MePage] and [Screen.MorePage]: its tag without `nav_me_` / `nav_more_`. */
+    val id: String get() = tag.substringAfter("nav_${destination.id}_")
+
+    /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
+    fun cards(hasAgent: Boolean): List<NavSurface> =
+        surfaces.filter { hasAgent || !ai.ciris.mobile.shared.ui.nav.CirclesNav.isAgentOnly(it) }
+
+    companion object {
+        /** The entries drawn on this build, in order: an entry that holds no card on it is not drawn. */
+        fun of(destination: ShellDestination, hasAgent: Boolean): List<ShellEntry> =
+            entries.filter { it.destination == destination && it.cards(hasAgent).isNotEmpty() }
+
+        fun byId(destination: ShellDestination, id: String?): ShellEntry? =
+            entries.firstOrNull { it.destination == destination && it.id == id }
+
+        /** The entry that holds [surface], or null for a surface no Me entry or More row holds. */
+        fun holding(surface: NavSurface): ShellEntry? = entries.firstOrNull { surface in it.surfaces }
+    }
+}
+
+/**
+ * The page a destination opens on (CSD-149 §2.11, rule 2): the card's list on Chats, People and Files, the rows on Me
+ * and More. Pressing the open destination again comes back here; nothing restores the last screen under it, because
+ * the plans start every press of a destination here (the client lead, 2026-12-19).
+ */
+internal fun firstPage(destination: ShellDestination): Screen = when (destination) {
+    ShellDestination.CHATS -> Screen.CommunityChats
+    ShellDestination.PEOPLE -> Screen.Contacts
+    ShellDestination.FILES -> Screen.Files()
+    ShellDestination.ME -> Screen.MePage()
+    ShellDestination.MORE -> Screen.MorePage()
+}
+
+/** The destination's own page for an entry: [Screen.MePage] or [Screen.MorePage] with that entry, or none. */
+internal fun entryPage(entry: ShellEntry?, destination: ShellDestination): Screen =
+    if (destination == ShellDestination.ME) Screen.MePage(entry?.id) else Screen.MorePage(entry?.id)
+
+/**
+ * What pressing [entry] opens (§2.11, rule 3): the page it opens on, where it has one; its one card; else the list of
+ * its cards.
+ */
+internal fun openEntry(entry: ShellEntry, hasAgent: Boolean): Screen {
+    entry.opensOn?.let { return surfaceToScreen(it) }
+    val cards = entry.cards(hasAgent)
+    return if (cards.size == 1) surfaceToScreen(cards[0]) else entryPage(entry, entry.destination)
+}
+
+/**
+ * Where back goes in the destinations shell, once the screen's own back map (`legacyBack`) has said nothing: from an
+ * entry's list to its destination's rows; from a card to the page it was opened from; from any other screen of a
+ * destination to its first page. Null on a first page, and on a screen no destination holds.
+ */
+internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
+    val destination = destinationOf(screen) ?: return null
+    if (screen == firstPage(destination)) return null
+    if (screen is Screen.MePage || screen is Screen.MorePage) return firstPage(destination)
+    val surface = screenToSurface(screen) ?: return firstPage(destination)
+    val entry = ShellEntry.holding(surface)?.takeIf { it.destination == destination } ?: return firstPage(destination)
+    // The entry opened this very card: back is the destination's rows. Else the card was a row on the page the entry
+    // opened (its list, or the page it opens on), and back is that page.
+    val opened = openEntry(entry, hasAgent)
+    return if (opened == screen) firstPage(destination) else opened
+}
+
+/**
+ * The rows drawn above [screen] when it is the page an entry opens on (§2.11, "An entry that opens on one card's
+ * page"): the entry's other cards on this build, each reached by today's tag (`CirclesNav.navTag`). Empty elsewhere.
+ */
+internal fun pageRows(screen: Screen, hasAgent: Boolean): List<NavSurface> {
+    val surface = screenToSurface(screen) ?: return emptyList()
+    val entry = ShellEntry.entries.firstOrNull { it.opensOn == surface } ?: return emptyList()
+    return entry.cards(hasAgent).filter { it != surface }
+}

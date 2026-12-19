@@ -92,6 +92,8 @@ data class StateResponse(
     /** The circle and tab the shell stands in — see `TestAutomationState.circle`. */
     val circle: String = "",
     val tab: String = "",
+    /** The destination the destinations shell stands on — see `TestAutomationState.destination`. */
+    val destination: String = "",
     /**
      * A blocking overlay the host draws OVER the app, outside Compose, so no tag
      * shows it: on iOS "resuming" or "restart_required". Empty when none. A

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2818380 distinct states with this model; TLC
+   The Python explorer reaches 429344 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,23 +18,20 @@ Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_refused = "-
 Ask_groups(s) == [s EXCEPT !.r_groups = "pending", !.c_groups_kind = "-", !.c_groups_any = "-"]
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_waiting = "-"]
 Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_names = "-"]
-Ask_scanner(s) == [s EXCEPT !.r_scanner = "pending", !.c_scanner_camera = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
-Set_add_result_answered(s) == [s EXCEPT !.l_add_result = "answered"]
-Set_add_result_device_code(s) == [s EXCEPT !.l_add_result = "device_code"]
-Set_add_result_failed(s) == [s EXCEPT !.l_add_result = "failed"]
-Set_add_result_none(s) == [s EXCEPT !.l_add_result = "none"]
-Set_add_result_refused(s) == [s EXCEPT !.l_add_result = "refused"]
-Set_decline_result_failed(s) == [s EXCEPT !.l_decline_result = "failed"]
-Set_decline_result_none(s) == [s EXCEPT !.l_decline_result = "none"]
-Set_decline_result_refused(s) == [s EXCEPT !.l_decline_result = "refused"]
 Set_forgot_true(s) == [s EXCEPT !.l_forgot = "true"]
 Set_receipt_open_false(s) == [s EXCEPT !.l_receipt_open = "false"]
 Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
-Set_remove_result_answered(s) == [s EXCEPT !.l_remove_result = "answered"]
-Set_remove_result_failed(s) == [s EXCEPT !.l_remove_result = "failed"]
-Set_remove_result_none(s) == [s EXCEPT !.l_remove_result = "none"]
-Set_remove_result_refused(s) == [s EXCEPT !.l_remove_result = "refused"]
+Set_result_add_failed(s) == [s EXCEPT !.l_result = "add_failed"]
+Set_result_add_refused(s) == [s EXCEPT !.l_result = "add_refused"]
+Set_result_added(s) == [s EXCEPT !.l_result = "added"]
+Set_result_decline_failed(s) == [s EXCEPT !.l_result = "decline_failed"]
+Set_result_decline_refused(s) == [s EXCEPT !.l_result = "decline_refused"]
+Set_result_device_code(s) == [s EXCEPT !.l_result = "device_code"]
+Set_result_none(s) == [s EXCEPT !.l_result = "none"]
+Set_result_remove_failed(s) == [s EXCEPT !.l_result = "remove_failed"]
+Set_result_remove_refused(s) == [s EXCEPT !.l_result = "remove_refused"]
+Set_result_removed(s) == [s EXCEPT !.l_result = "removed"]
 Toggle_add_open(s) == [s EXCEPT !.l_add_open = IF @ = "true" THEN "false" ELSE "true"]
 Drop_add_key(s) == [s EXCEPT !.l_add_key = "blank"]
 Drop_forgot(s) == [s EXCEPT !.l_forgot = "false"]
@@ -42,7 +39,6 @@ Drop_notes(s) == [s EXCEPT !.r_notes = "idle", !.c_notes_names = "-"]
 Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
 Match_contacts(s) == TRUE
 Match_invites(s) == TRUE
-Match_scanner(s) == TRUE
 Match_groups(s) == TRUE
 Match_notes(s) == TRUE
 
@@ -56,13 +52,12 @@ Norm(s) ==
 
 Init == st \in {
         [x_window |-> window0,
+         x_camera |-> camera0,
          l_add_open |-> "false",
          l_add_key |-> "blank",
-         l_add_result |-> "none",
+         l_result |-> "none",
          l_receipt_open |-> "false",
          l_forgot |-> "false",
-         l_remove_result |-> "none",
-         l_decline_result |-> "none",
          r_contacts |-> "idle",
          c_contacts_refused |-> "-",
          c_contacts_rows |-> "-",
@@ -72,15 +67,13 @@ Init == st \in {
          c_contacts_trust_sent |-> "-",
          r_invites |-> "idle",
          c_invites_waiting |-> "-",
-         r_scanner |-> "idle",
-         c_scanner_camera |-> "-",
          r_groups |-> "idle",
          c_groups_kind |-> "-",
          c_groups_any |-> "-",
          r_notes |-> "idle",
          c_notes_names |-> "-",
          sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+        window0 \in {"compact", "wide"}, camera0 \in {"ready", "none"}}
 
 Answers_contacts == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, keys_missing : {"false", "true"}, held : {"false", "true"}, flagged : {"false", "true"}, trust_sent : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.keys_missing = "true"))) /\ ((a.rows = "true") \/ (~(a.flagged = "true"))) /\ ((~(a.refused = "true")) \/ (~(a.held = "true"))) /\ ((a.rows = "true") \/ (~(a.trust_sent = "true")))}
 
@@ -95,13 +88,6 @@ Answer_invites ==
     /\ st.r_invites = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_invites = "failed"])
        \/ \E a \in Answers_invites : st' = Norm([st EXCEPT !.r_invites = "ok", !.c_invites_waiting = a.waiting])
-
-Answers_scanner == {a \in [camera : {"false", "true"}] : TRUE}
-
-Answer_scanner ==
-    /\ st.r_scanner = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_scanner = "failed"])
-       \/ \E a \in Answers_scanner : st' = Norm([st EXCEPT !.r_scanner = "ok", !.c_scanner_camera = a.camera])
 
 Answers_groups == {a \in [kind : {"listed", "refused"}, any : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.any = "true")))}
 
@@ -127,11 +113,11 @@ Cancel_accept ==
 
 Edit_add_key ==
     /\ st.sheet = "none"
-    /\ (((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))))))) \/ (st.l_add_result # "none"))
+    /\ ((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_add_key /\ (c = "blank"))
-         /\ st' \in {Norm(t) : t \in {Set_add_result_none([st EXCEPT !.l_add_key = c])}}
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_add_key = c]}}
 
 Press_back ==
     /\ st.sheet = "none"
@@ -149,13 +135,13 @@ Press_load ==
     /\ st.sheet = "none"
     /\ (st.r_contacts = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_notes(Ask_groups(Ask_scanner(Ask_invites(Ask_contacts(st)))))}}
+    /\ st' \in {Norm(t) : t \in {Drop_notes(Ask_groups(Ask_invites(Ask_contacts(st))))}}
 
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.r_contacts # "pending")
-    /\ st' \in {Norm(t) : t \in {Drop_notes(Ask_groups(Ask_scanner(Ask_invites(Ask_contacts(st)))))}}
+    /\ st' \in {Norm(t) : t \in {Drop_notes(Ask_groups(Ask_invites(Ask_contacts(st))))}}
 
 Press_load_notes ==
     /\ st.sheet = "none"
@@ -195,21 +181,21 @@ Press_add_open ==
 
 Press_add_submit ==
     /\ st.sheet = "none"
-    /\ (((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))))))) \/ (st.l_add_result # "none"))
+    /\ ((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))))
     /\ (st.l_add_key # "blank")
-    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_add_result_failed(st))} \cup {Ask_contacts(Set_add_result_answered(st))} \cup {Ask_contacts(Set_add_result_device_code(st))} \cup {Set_add_result_refused(st)})}
+    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_result_add_failed(st))} \cup {Ask_contacts(Drop_add_key(Set_result_added(st)))} \cup {Ask_contacts(Drop_add_key(Set_result_device_code(st)))} \cup {Set_result_add_refused(st)})}
 
 Press_add_open_chat ==
     /\ st.sheet = "none"
-    /\ ((((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))))))) \/ (st.l_add_result # "none")) /\ (st.l_add_result = "answered"))
+    /\ (st.l_result = "added")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
-Press_add_dismiss ==
+Press_result_dismiss ==
     /\ st.sheet = "none"
-    /\ ((((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))))))) \/ (st.l_add_result # "none")) /\ (st.l_add_result # "none"))
+    /\ (st.l_result # "none")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_add_key(Set_add_result_none(st))}}
+    /\ st' \in {Norm(t) : t \in {Set_result_none(st)}}
 
 Press_pending_retry ==
     /\ st.sheet = "none"
@@ -239,13 +225,7 @@ Press_chat_decline ==
     /\ st.sheet = "none"
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_invites(Set_decline_result_failed(st))} \cup {Ask_invites(Set_decline_result_none(st))} \cup {Set_decline_result_refused(st)})}
-
-Press_chat_decline_refusal_dismiss ==
-    /\ st.sheet = "none"
-    /\ (st.l_decline_result # "none")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_decline_result_none(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_invites(Set_result_decline_failed(st))} \cup {Ask_invites(Set_result_none(st))} \cup {Set_result_decline_refused(st)})}
 
 Press_receipt ==
     /\ st.sheet = "none"
@@ -263,18 +243,11 @@ Press_remove ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_remove_result_failed(Set_receipt_open_false(st)))} \cup {Ask_contacts(Set_remove_result_answered(Set_receipt_open_false(st)))} \cup {Set_remove_result_refused(Set_receipt_open_false(st))})}
-
-Press_remove_dismiss ==
-    /\ st.sheet = "none"
-    /\ (st.l_remove_result # "none")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_remove_result_none(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_result_remove_failed(Set_receipt_open_false(st)))} \cup {Ask_contacts(Set_result_removed(Set_receipt_open_false(st)))} \cup {Set_result_remove_refused(Set_receipt_open_false(st))})}
 
 Next ==
     \/ Answer_contacts
     \/ Answer_invites
-    \/ Answer_scanner
     \/ Answer_groups
     \/ Answer_notes
     \/ Confirm_accept
@@ -292,23 +265,20 @@ Next ==
     \/ Press_add_open
     \/ Press_add_submit
     \/ Press_add_open_chat
-    \/ Press_add_dismiss
+    \/ Press_result_dismiss
     \/ Press_pending_retry
     \/ Press_pending_forget
     \/ Press_chat
     \/ Press_chat_accept
     \/ Press_chat_decline
-    \/ Press_chat_decline_refusal_dismiss
     \/ Press_receipt
     \/ Press_receipt_close
     \/ Press_remove
-    \/ Press_remove_dismiss
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_contacts # "idle" => Match_contacts(st))
     /\ (st.r_invites # "idle" => Match_invites(st))
-    /\ (st.r_scanner # "idle" => Match_scanner(st))
     /\ (st.r_groups # "idle" => Match_groups(st))
     /\ (st.r_notes # "idle" => Match_notes(st))
 Inv_L2_groups_exactly_one_state ==

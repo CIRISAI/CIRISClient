@@ -5251,7 +5251,11 @@
     "rail_open": "Seitenleiste anzeigen",
     "rail_close": "Seitenleiste ausblenden",
     "back": "Zurück",
-    "instrument_line": "Ihre eigenen Sachen – nicht in einem Kreis"
+    "instrument_line": "Ihre eigenen Sachen – nicht in einem Kreis",
+    "destination": {
+      "me": "Nur ich",
+      "more": "Mehr"
+    }
   },
   "network": {
     "announces": {

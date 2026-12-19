@@ -5251,7 +5251,11 @@
     "rail_open": "سائیڈ دکھائیں",
     "rail_close": "سائیڈ چھپائیں",
     "back": "واپس",
-    "instrument_line": "آپ کی اپنی چیزیں — کسی دائرے میں نہیں"
+    "instrument_line": "آپ کی اپنی چیزیں — کسی دائرے میں نہیں",
+    "destination": {
+      "me": "میں",
+      "more": "مزید"
+    }
   },
   "network": {
     "announces": {
