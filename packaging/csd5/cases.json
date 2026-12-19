@@ -3,7 +3,7 @@
  "order": "locals, then reads (ok, failed), then carried enums, then writes (done, refused, failed)",
  "counts": {
   "CSD-003": 14,
-  "CSD-005": 37,
+  "CSD-005": 35,
   "CSD-007": 20,
   "CSD-008": 41,
   "CSD-010": 13,
@@ -168,94 +168,104 @@
    "view_tags": []
   },
   {
-   "id": "CSD-005 add_result=answered",
+   "id": "CSD-005 result=added",
    "card": "CSD-005",
-   "member": "add_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "answered",
-   "confirm_before": false,
+   "outcome": "added",
+   "confirm_before": null,
    "view_tags": [
     "btn_contacts_add_open_chat",
     "txt_contacts_add_answered"
    ]
   },
   {
-   "id": "CSD-005 add_result=device_code",
+   "id": "CSD-005 result=device_code",
    "card": "CSD-005",
-   "member": "add_result",
+   "member": "result",
    "kind": "write",
    "outcome": "device_code",
-   "confirm_before": false,
+   "confirm_before": null,
    "view_tags": [
     "txt_contacts_add_device_code"
    ]
   },
   {
-   "id": "CSD-005 add_result=refused",
+   "id": "CSD-005 result=add_refused",
    "card": "CSD-005",
-   "member": "add_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
+   "outcome": "add_refused",
+   "confirm_before": null,
    "view_tags": [
     "txt_contacts_add_refusal"
    ]
   },
   {
-   "id": "CSD-005 add_result=failed",
+   "id": "CSD-005 result=add_failed",
    "card": "CSD-005",
-   "member": "add_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
+   "outcome": "add_failed",
+   "confirm_before": null,
    "view_tags": [
     "txt_contacts_add_not_known"
    ]
   },
   {
-   "id": "CSD-005 remove_result=answered",
+   "id": "CSD-005 result=removed",
    "card": "CSD-005",
-   "member": "remove_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "answered",
-   "confirm_before": false,
-   "view_tags": []
+   "outcome": "removed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_remove_result"
+   ]
   },
   {
-   "id": "CSD-005 remove_result=refused",
+   "id": "CSD-005 result=remove_refused",
    "card": "CSD-005",
-   "member": "remove_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
+   "outcome": "remove_refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_remove_result"
+   ]
   },
   {
-   "id": "CSD-005 remove_result=failed",
+   "id": "CSD-005 result=remove_failed",
    "card": "CSD-005",
-   "member": "remove_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
+   "outcome": "remove_failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_remove_result"
+   ]
   },
   {
-   "id": "CSD-005 decline_result=refused",
+   "id": "CSD-005 result=decline_refused",
    "card": "CSD-005",
-   "member": "decline_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
+   "outcome": "decline_refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_chat_decline_refusal"
+   ]
   },
   {
-   "id": "CSD-005 decline_result=failed",
+   "id": "CSD-005 result=decline_failed",
    "card": "CSD-005",
-   "member": "decline_result",
+   "member": "result",
    "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
+   "outcome": "decline_failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_chat_decline_refusal"
+   ]
   },
   {
    "id": "CSD-005 contacts=ok",
@@ -290,24 +300,6 @@
    "id": "CSD-005 invites=failed",
    "card": "CSD-005",
    "member": "invites",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-005 scanner=ok",
-   "card": "CSD-005",
-   "member": "scanner",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-005 scanner=failed",
-   "card": "CSD-005",
-   "member": "scanner",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

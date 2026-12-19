@@ -358,7 +358,7 @@ class Frozen(unittest.TestCase):
         self.assertEqual(c["armed"], {"verb": "POST", "path": "/v1/contacts", "answer": {"kind": "drop"}, "before": "act"})
         kinds = {f["kind"] for f in c["check"]["probes"][-1]["facts"]}
         self.assertLessEqual({"drawn", "request", "field", "screen"}, kinds)
-        self.assertEqual(c["same_run_as"], "CSD-005 add_result=failed")
+        self.assertEqual(c["same_run_as"], "CSD-005 result=add_failed")
 
     def test_a_file_changed_after_it_was_frozen_is_refused(self) -> None:
         import tempfile

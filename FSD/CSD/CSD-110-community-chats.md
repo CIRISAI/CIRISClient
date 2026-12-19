@@ -138,6 +138,24 @@ answered. The model keeps two values, `all` and `circle`, where `circle`
 stands for any one circle picked: what one circle draws, every circle draws,
 and the Kotlin keys the option by the circle's id.
 
+**Unread: this card draws no unread marker and no Unread filter, by ruling
+(CIRISConstitution#281, ruled 2026-12-19).** The registry already has the
+parts, so no registry change is waited for. Whether a conversation has
+something unread is a declared bool of the list read's answer, per row, drawn
+as a `Chip` that declares the row's `per:`; a count may be drawn too, as a
+`Metric` with a `shown:` guard, where the node sends one (L4), and the card
+does not require a count. "Unread" is one more option of the filter's
+`Choice`, a local, beside the circle options, and like them it is not context.
+How far a person has read is held by that person's own node, so it is a read:
+it is not a local, and it is not this device's memory of what it showed. Under
+L3 nothing is drawn until the node answers, and a failed read draws no marker
+and never "nothing unread". The mark is the reader's own: nothing draws one
+person's read position to another. **No node serves that read yet**
+(CIRISServer#1028, item 2, after CIRISServer#460's watermark), and L9 refuses
+an instance no reachable state draws, so the blocks of §2.1 declare neither
+the `Chip` nor the option. Both are added, with the read, when a node serves
+it. The read's shape is CIRISServer's and is not written here.
+
 **Waiting for you.** Above the list, a section of what waits for the person's
 answer, each row with its pill, each opening the card where it is answered
 (CSD-149 §2.5: it keeps its permanent home there). The model holds the rule
@@ -336,7 +354,7 @@ from `CommunityTags` constants and builders, and each old tag is claimed under
 never drawn: a room of more than two opens by its id now, so no row carries it.
 
 ```yaml csd:inputs
-# The list is opened in no one circle: it reads no `circle` (L6, registry draft 6). `mode` decides the agent's row.
+# The list is opened in no one circle: it reads no `circle` (L6, since registry draft 6). `mode` decides the agent's row.
 context: [mode]
 local:
   # The circle filter: All, or one circle picked (`circle` stands for any one; §2.0). Local: no effect, no read.
@@ -714,6 +732,7 @@ agent's.
 | the room just selected | `GET /v1/communities/{id}` | `CommunitiesViewModel.select` | after founding, the list opens the new room |
 | opening a room of more than two | `GET /v1/chat/{id}/messages`, `POST /v1/chat/{id}/messages` | `contacts_chat.rs` (CIRISServer#594) | not called here — the row hands the room's id to CSD-091's chat screen |
 | a room's last message time | none | — | **0.6: pending (CIRISServer)**: no read serves it (§2.2) |
+| whether a conversation has something unread | none | — | **0.6: pending (CIRISServer#1028)**: no read says how far a person has read, so the list draws no unread marker and no Unread filter (§2.0; CIRISConstitution#281) |
 | a room's files | the files panel of CSD-091 (`btn_chat_files`), this room's drive | CIRISServer | **live** (0.5.242) — CSD-091 §3 has the routes |
 
 ## 4. Flow (how)
