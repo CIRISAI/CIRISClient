@@ -14,6 +14,7 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.screenToSurface
 import ai.ciris.mobile.shared.surfaceToScreen
+import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.tag
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
@@ -93,9 +94,12 @@ internal fun DestinationsShell(
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), which another change draws; here the place is empty.
         CardHeader(null, onBack, publishedTitle.value)
-        PageRows(screen, hasAgent, onOpen)
+        // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
+        // draws them where its own content ends, so nothing sits above what waits for the person's answer.
+        val rows = pageRows(screen, hasAgent)
+        val pageRowsSlot: (@Composable () -> Unit)? = if (rows.isEmpty()) null else ({ PageRows(rows, onOpen) })
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            CompositionLocalProvider(LocalShellCardTitle provides publishedTitle) { content() }
+            CompositionLocalProvider(LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot) { content() }
         }
     }
     if (band.rail) {
@@ -186,14 +190,19 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
     }
 }
 
-/** §2.11's "An entry that opens on one card's page": the entry's other cards, as rows above that page. */
+/**
+ * The rows a page draws as its last (CSD-149 §2.11, "An entry that opens on one card's page"): the entry's other
+ * cards. Null on today's grid and on a page no entry opens on. The page that an entry opens on calls it where its
+ * own content ends; the frame draws nothing above the page.
+ */
+internal val LocalShellPageRows = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** §2.11's "An entry that opens on one card's page": the entry's other cards, as rows of that page. */
 @Composable
-private fun PageRows(screen: Screen, hasAgent: Boolean, onOpen: (Screen) -> Unit) {
-    val rows = pageRows(screen, hasAgent)
-    if (rows.isEmpty()) return
+private fun PageRows(rows: List<NavSurface>, onOpen: (Screen) -> Unit) {
     val t = CirisTheme.tokens
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         for (s in rows) {

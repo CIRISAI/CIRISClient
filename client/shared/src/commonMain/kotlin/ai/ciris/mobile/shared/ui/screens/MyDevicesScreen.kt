@@ -254,6 +254,9 @@ fun MyDevicesScreen(
                 onRetry = { viewModel.retryRelease() },
                 onDismiss = { viewModel.cancelRelease() },
             )
+            // The destinations shell: the entry's other cards (the AI assistants you own) are this page's last row
+            // (CSD-149 §2.11). Null on today's grid, where nothing is drawn here.
+            ai.ciris.mobile.shared.ui.shell.LocalShellPageRows.current?.invoke()
         }
     }
 

@@ -133,6 +133,8 @@ class DestinationsShellTest {
         val back = page.getValue("btn_nav_back")
         assertTrue(title!!.first < back.first, "the name is in the top bar, above the header that keeps the back arrow")
         assertTrue(kotlin.math.abs(title.first - stop.first) < 24, "on the stop's line: ${title.first} and ${stop.first}")
+        // The entry's other cards are the page's to draw, as its last row: the frame draws none above it.
+        assertNull(page["nav_epistemic_owned_agents"], "nothing sits above what waits for an answer: ${page.keys}")
         // A destination's first page: the top bar names the destination, and nothing is an opened thing.
         assertNull(frame(Screen.MePage())["shell_card_title"])
         // An entry's list is an opened thing too.

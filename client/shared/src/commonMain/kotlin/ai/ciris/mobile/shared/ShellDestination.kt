@@ -196,7 +196,7 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
 }
 
 /**
- * The rows drawn above [screen] when it is the page an entry opens on (§2.11, "An entry that opens on one card's
+ * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's
  * page"): the entry's other cards on this build, each reached by today's tag (`CirclesNav.navTag`). Empty elsewhere.
  */
 internal fun pageRows(screen: Screen, hasAgent: Boolean): List<NavSurface> {
