@@ -7,6 +7,7 @@
     python3 localization/localize.py --lane evaluate --keys 'commons_surface.*'
     python3 localization/localize.py --lane repair   --keys 'nav.*' --lang yo
     python3 localization/localize.py --lane evaluate --only-untranslated   # values still in English
+    python3 localization/localize.py --lane evaluate --only-old-words      # values still saying node/agent
     python3 localization/localize.py --self-test                 # the red paths, no call made
 
 THREE LANES, ONE DIRECTION. `--lane` chooses where a run ENTERS; every run then
@@ -518,8 +519,30 @@ def untranslated_by_language(en_flat: dict, langs: Sequence[str], keys: Sequence
     return out
 
 
+def old_words_by_language(en_flat: dict, langs: Sequence[str], keys: Sequence[str],
+                          values: Optional[Dict[str, dict]] = None) -> Dict[str, List[str]]:
+    """Per language, the `keys` whose value still says this language's word for
+    node or agent where the English names neither (localization/old_words.py).
+
+    The wording pass of CIRISClient#527 selected the 700 keys whose English it
+    reworded; this selects by the rule instead, so it reaches the values whose
+    English changed at another time or never named a node (#560). `values`
+    (lang -> flat bundle) is for the self-test; by default the bundles are read."""
+    out: Dict[str, List[str]] = {}
+    for lang in langs:
+        lang_flat = (values or {}).get(lang)
+        if lang_flat is None:
+            lang_flat = guard.flat_values(load(CANONICAL / f"{lang}.json"))
+        hit = [k for k in keys if not k.startswith("prompts.")
+               and old_words.stale(lang, lang_flat.get(k), en_flat.get(k))]
+        if hit:
+            out[lang] = hit
+    return out
+
+
 def select(patterns: Sequence[str], langs: Sequence[str], *, only_missing: bool,
-           only_untranslated: bool = False) -> Tuple[dict, Dict[str, List[str]]]:
+           only_untranslated: bool = False, only_old_words: bool = False
+           ) -> Tuple[dict, Dict[str, List[str]]]:
     """Resolve --keys/--lang into {lang: [keys]}.
 
     `--keys` is fnmatch over FLAT dotted keys, repeatable, so
@@ -530,6 +553,10 @@ def select(patterns: Sequence[str], langs: Sequence[str], *, only_missing: bool,
     `only_untranslated` narrows it to values still identical to their English
     (untranslated_by_language), and is a selection on its own: without `--keys`
     it is every such value, which is bounded by what the check fails on.
+
+    `only_old_words` is the same shape for localization/old_words.py: values
+    that still say node or agent where their English names neither. The two
+    narrowings are different questions and are not combined.
     """
     en_flat, missing = missing_by_language()
     wanted_langs = list(langs) or target_languages()
@@ -537,9 +564,13 @@ def select(patterns: Sequence[str], langs: Sequence[str], *, only_missing: bool,
     if unknown:
         raise SystemExit(f"[refuse] not languages this bundle ships: {', '.join(unknown)}")
 
-    if only_untranslated:
+    if only_untranslated and only_old_words:
+        raise SystemExit("[refuse] --only-untranslated and --only-old-words are two "
+                         "selections; run them one at a time")
+    if only_untranslated or only_old_words:
         keys = sorted(k for k in en_flat if not patterns or any(fnmatch.fnmatch(k, p) for p in patterns))
-        return en_flat, untranslated_by_language(en_flat, wanted_langs, keys)
+        pick = untranslated_by_language if only_untranslated else old_words_by_language
+        return en_flat, pick(en_flat, wanted_langs, keys)
 
     if not patterns:
         if not only_missing:
@@ -1549,16 +1580,19 @@ def insert(lang: str, values: Dict[str, str], en: dict, *, overwrite: bool) -> L
 
 def run(lane: str, patterns: Sequence[str], langs: Sequence[str], *, max_keys: int,
         mode: str, dry_run: bool, report_path: Optional[Path], overwrite: bool = False,
-        only_untranslated: bool = False, max_spend: Optional[float] = None) -> int:
+        only_untranslated: bool = False, max_spend: Optional[float] = None,
+        only_old_words: bool = False) -> int:
     global REVIEW_MODEL  # noqa: PLW0603 - resolved once per run; see _review_model
     REVIEW_MODEL = _review_model()
 
     en_flat, selection = select(patterns, langs, only_missing=(lane == "translate" and not patterns
-                                                               and not only_untranslated),
-                                only_untranslated=only_untranslated)
+                                                               and not only_untranslated
+                                                               and not only_old_words),
+                                only_untranslated=only_untranslated, only_old_words=only_old_words)
     if not selection:
         print("nothing selected — every requested key is already present in every "
               "requested language" + (" and translated" if only_untranslated else "")
+              + (" and says neither node nor agent where its English does not" if only_old_words else "")
               + "; no API call made")
         return 0
 
@@ -2238,6 +2272,37 @@ def self_test() -> int:
          secret not in logs and secret[:12] not in logs),
     ]
 
+    # 15. --only-old-words selects by the old-word rule, and nothing else.
+    en15 = {"selftest.a": "Restart this device", "selftest.b": "Restart this device",
+            "selftest.c": "Restart the node", "prompts.x": "Restart this device"}
+    ja15 = {"selftest.a": "このノードを再起動", "selftest.b": "このデバイスを再起動",
+            "selftest.c": "ノードを再起動", "prompts.x": "このノードを再起動"}
+    picked = old_words_by_language(en15, ["ja", "fr"], sorted(en15),
+                                   values={"ja": ja15, "fr": {}})
+    try:
+        select([], ["ja"], only_missing=False, only_untranslated=True, only_old_words=True)
+        both = False
+    except SystemExit:
+        both = True
+    g15 = globals()
+    stub = {"missing_by_language": lambda: (en15, {}), "target_languages": lambda: ["ja"],
+            "old_words_by_language": lambda e, l, k, values=None: {"ja": ["by-old-words"]},
+            "untranslated_by_language": lambda e, l, k: {"ja": ["by-untranslated"]}}
+    kept15 = {k: g15[k] for k in stub}
+    try:
+        g15.update(stub)
+        routed = (select([], ["ja"], only_missing=False, only_old_words=True)[1],
+                  select([], ["ja"], only_missing=False, only_untranslated=True)[1])
+    finally:
+        g15.update(kept15)
+    checks += [
+        ("select() routes --only-old-words to the old-word rule, --only-untranslated to its own",
+         routed == ({"ja": ["by-old-words"]}, {"ja": ["by-untranslated"]})),
+        ("--only-old-words picks a value still saying node, and only that one",
+         picked == {"ja": ["selftest.a"]}),
+        ("--only-old-words and --only-untranslated are refused together", both),
+    ]
+
     bad = [name for name, good in checks if not good]
     for name in bad:
         print(f"[FAIL] self-test: {name}")
@@ -2277,6 +2342,10 @@ def main() -> int:
                          "localization/english_identical_allow.tsv does not excuse (what "
                          "packaging/check_english_fragments.py fails on); with --keys, only "
                          "among those keys")
+    ap.add_argument("--only-old-words", action="store_true",
+                    help="select only values that still say this language's word for node or "
+                         "agent where the English names neither (localization/old_words.py); "
+                         "with --keys, only among those keys")
     ap.add_argument("--max-spend", type=float, default=None, metavar="DOLLARS",
                     help="stop between languages once the run has spent more than this")
     ap.add_argument("--self-test", action="store_true",
@@ -2308,6 +2377,7 @@ def main() -> int:
                mode=args.mode, dry_run=args.dry_run,
                report_path=Path(args.report) if args.report else None,
                overwrite=args.overwrite, only_untranslated=args.only_untranslated,
+               only_old_words=args.only_old_words,
                max_spend=args.max_spend)
 
 
