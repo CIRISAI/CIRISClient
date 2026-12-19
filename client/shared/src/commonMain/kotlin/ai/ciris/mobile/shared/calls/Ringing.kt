@@ -159,7 +159,9 @@ interface RingTransport {
  *
  * The stream is reopened when it drops, with a growing wait (1 s doubling to 30 s,
  * reset once a frame arrives), and every opening frame replaces what was held, so a
- * ring that ended while the stream was down does not linger.
+ * ring that ended while the stream was down does not linger. Every (re)connect also
+ * reads `GET /v1/calls/ringing` and the live-call list once, so a ring or a call that
+ * began while the stream was down is shown even if the stream never delivers a frame.
  *
  * In the background ([AppVisibility]) an open stream stays open and still rings;
  * past the grace, with nothing ringing, a dropped stream is reopened when the app
@@ -210,11 +212,44 @@ class RingWatcher(
         }
     }
 
+    /** Counts the stream's ring frames, so a [readRinging] older than one of them is dropped. */
+    private var ringFrames = 0L
+    private var ringRead: Job? = null
+
+    /**
+     * Reads what is ringing now (`GET /v1/calls/ringing`) and replaces what is held, unless the
+     * stream said something about rings while the read was in flight: the frame is newer. A
+     * failed read keeps what is held.
+     */
+    private fun readRinging() {
+        ringRead?.cancel()
+        val since = ringFrames
+        ringRead = scope.launch {
+            val now = try {
+                transport.ringingNow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.i(TAG, "[ring] ringing not read: ${e::class.simpleName}")
+                return@launch
+            }
+            if (ringFrames != since) return@launch
+            PlatformLogger.i(TAG, "[ring] read on connect ringing=${now.size}")
+            replace(now)
+        }
+    }
+
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
             var wait = MIN_WAIT_MS
             while (isActive) {
+                // Every (re)connect reads what the node says now, whether or not the stream
+                // ever delivers a frame (CIRISClient#585): a stream held by a buffering proxy
+                // said nothing for 120 s at a time, so the live-call list was never read and a
+                // ring that began while the stream was down was never shown.
+                readRinging()
+                readLive()
                 try {
                     transport.stream { event ->
                         wait = MIN_WAIT_MS
@@ -240,12 +275,15 @@ class RingWatcher(
         _notices.value = emptyList()
         liveRead?.cancel()
         liveRead = null
+        ringRead?.cancel()
+        ringRead = null
         _live.value = emptyMap()
     }
 
     internal suspend fun apply(event: RingEvent) {
         when (event) {
             is RingEvent.Now -> {
+                ringFrames++
                 replace(event.ringing)
                 // The stream just opened: a call that began before it is only in the list.
                 readLive()
@@ -264,6 +302,7 @@ class RingWatcher(
                 _live.value = _live.value - event.room
             }
             is RingEvent.Ringing -> {
+                ringFrames++
                 handled.remove(event.ring.room)
                 setRinging(_ringing.value.filterNot { it.room == event.ring.room } + event.ring)
             }
@@ -277,10 +316,12 @@ class RingWatcher(
                 }
             }
             is RingEvent.Ended -> {
+                ringFrames++
                 PlatformLogger.i(TAG, "[ring] ended room=${event.room} why=${event.why.wire ?: "other"}")
                 setRinging(_ringing.value.filterNot { it.room == event.room && (event.callId.isEmpty() || it.callId == event.callId) })
             }
             RingEvent.Resync -> {
+                ringFrames++
                 replace(runCatching { transport.ringingNow() }.getOrElse { _ringing.value })
                 readLive()
             }
