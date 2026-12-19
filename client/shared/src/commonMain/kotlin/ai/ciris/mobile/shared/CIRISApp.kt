@@ -1631,6 +1631,7 @@ fun CIRISApp(
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
     // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
     var groupPage by remember { mutableStateOf<String?>(null) }
+    var groupPageName by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -3395,8 +3396,11 @@ fun CIRISApp(
                     remember {
                         ai.ciris.mobile.shared.ui.screens.PeopleDestination(
                             camera = ai.ciris.mobile.shared.ui.screens.settledCameraAccess(scanPlatform.access()),
+                            founding = communityViewModel,
+                            invitations = invitationsViewModel,
                             onOpenGroup = { room ->
                                 groupPage = room.communityId
+                                groupPageName = ai.ciris.mobile.shared.viewmodels.groupName(room)
                                 currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
                             },
                         )
@@ -6415,6 +6419,8 @@ fun CIRISApp(
                     onDestination = { d -> currentScreen = firstPage(d) },
                     onStop = { interactViewModel.clearStopOutcome(); showStop = true },
                     onOpen = { target -> currentScreen = target },
+                    // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
+                    openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
                 ) {
                     CompositionLocalProvider(
                         ai.ciris.mobile.shared.ui.nav.LocalInsideShell provides true,

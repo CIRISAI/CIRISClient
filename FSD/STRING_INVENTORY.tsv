@@ -2235,7 +2235,7 @@ mobile.community_cosign_title	client	client	dynamic	-	-	-	-
 mobile.community_create_members	client	client	dynamic	-	84	same	-
 mobile.community_create_members_none	client	client	dynamic	-	-	-	-
 mobile.community_create_name	client	client	dynamic	-	198	differs:24	-
-mobile.community_create_open	client	client	literal	-	199	same	-
+mobile.community_create_open	client	client	dynamic	-	199	same	-
 mobile.community_create_open_affiliations	client	client	dynamic	-	200	differs:1	-
 mobile.community_create_quorum_m	client	client	dynamic	-	-	-	-
 mobile.community_create_rule	client	client	dynamic	-	-	-	-
@@ -3179,6 +3179,8 @@ mobile.graph_time_range	client	client	dynamic	-	78	differs:9	-
 mobile.graph_title	client	client	dynamic	-	79	differs:12	-
 mobile.graph_try_filter	client	client	dynamic	-	-	-	-
 mobile.graph_updated	client	client	dynamic	-	-	-	-
+mobile.group_page_history_note	client	client	literal	-	-	-	-
+mobile.group_page_late_note	client	client	literal	-	-	-	-
 mobile.help_a_app_slow	client	client	literal	-	-	-	-
 mobile.help_a_attestation	client	client	literal	-	-	-	-
 mobile.help_a_byok	client	client	literal	-	-	-	-
@@ -3935,6 +3937,8 @@ mobile.owned_agents_verify	client	client	literal	-	-	-	-
 mobile.owned_nodes_read_failed	client	client	literal	-	-	-	-
 mobile.owned_nodes_read_failed_body	client	client	literal	-	-	-	-
 mobile.owned_nodes_read_refused	client	client	literal	-	-	-	-
+mobile.people_chat_open	client	client	literal	-	-	-	-
+mobile.people_group_new	client	client	literal	-	-	-	-
 mobile.people_groups_empty	client	client	literal	-	-	-	-
 mobile.people_groups_order	client	client	literal	-	176	differs:13	-
 mobile.people_groups_read_failed	client	client	literal	-	-	-	-
@@ -3942,6 +3946,7 @@ mobile.people_groups_title	client	client	literal	-	-	-	-
 mobile.people_notes_unread	client	client	literal	-	-	-	-
 mobile.people_result_decline	client	client	literal	-	-	-	-
 mobile.people_result_remove	client	client	literal	-	-	-	-
+mobile.people_search_hint	client	client	literal	-	-	-	-
 mobile.people_title	client	client	literal	-	305	differs:3	-
 mobile.person_unnamed	client	client	literal	-	306	same	-
 mobile.person_unnamed_title	client	client	literal	-	306	same	-
