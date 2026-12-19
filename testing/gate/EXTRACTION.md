@@ -216,8 +216,9 @@ CLI. The boundary is `ciris_harness.csd_engine` (CIRISHarness).
   registers that module as `check_csd5`, so the gate's tests and the runner share one module object.
 
 The split was not done because it cannot be done mechanically. The self-test plants defects by assigning the
-module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `PART_BUDGET`, `MAX_STATES`, `CARDS`,
-`BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and `Explorer` read those globals when they run.
+module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `FACETS`, `FORCE_FACETS`, `facet_mentioned`,
+`PART_BUDGET`, `MAX_STATES`, `CARDS`, `BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and
+`Explorer` read those globals when they run.
 If `Model` and `Explorer` moved into their own module, those assignments would patch names the moved code no longer
 reads. The self-test would still report 171/171 while testing less, and nothing would show it. Doing the split
 properly means changing the self-test to patch the engine module and showing each plant still goes red. That is a
