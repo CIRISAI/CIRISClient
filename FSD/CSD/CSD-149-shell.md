@@ -1,9 +1,9 @@
 # CSD-149 — The shell (five places named for the task; the circle is a label and a filter)
 
 **CSD**: CSD-149 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.10) · **Origin**: CIRISClient#385 (the shell is a grid), with #381, #382 and #383; Eric, 2026-12-10 and again 2026-12-13: option 1 of #385, the circle as a label; his bar: *"best in class usable, which means a simple UX implementing best practices"*
-**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it: unassigned, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
+**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`: number reserved, drafted in PR #358), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
 **Placed**: this card is the frame every placed card is drawn in: the top bar with the stop, the five destinations, and what the frame draws while a destination's list is read or could not be. **No screen of its own** (§2). The lists are their cards' (§6.3, 5): Chats is CSD-110, People CSD-005, Files CSD-007.
-**Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`, the pin). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
+**Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`), and #251 and #281 on 2026-12-19; the pin is registry draft 7 (rc24-pre3, `6fb9daef`). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
 **Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part reads the variant): a prediction from the cards, not a run.
 
 ```yaml csd:stage
@@ -68,10 +68,28 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    circle. It never names one circle over a list that spans several. The stop
    (CSD-145, `btn_stop_everything`) is at its end, in every destination, in the
    same place. This card adds nothing to the stop and changes nothing in it.
-2. **Conditions notice.** Shown under the top bar when it has something to
-   say, and absent otherwise. It is CSD-146's, which is not assigned yet (a
-   draft is in PR #358). This card reserves the place and says nothing about
-   its content.
+2. **Conditions notice.** The place under the top bar is the shell's
+   `notice` (CIRISConstitution#251, ruled 2026-12-19; registry draft 7, CC
+   `csd/CSD.md` §5.2). A `notice_<kind>` is a standing state that the shell
+   draws on every screen, outside every card; the kinds are `halt`, `stop`
+   (an owner's stop), `call` (a ringing call) and `update`. What the ruling
+   fixes, and this card takes as written:
+   * A notice is present only while the answer it is drawn from says the
+     state holds (L3). Its absence says nothing: a failed read draws no
+     notice and no "all clear".
+   * A control in a notice is an Action, bound by L5, L6 and L12.
+   * A standing state is an answer and never context: it can begin while a
+     screen is open. The shell reads it to draw the notice, and a card whose
+     controls depend on it declares that read itself.
+   * Resuming after an owner's stop is one step. The stop and its clearing
+     sign no row, and a write that signs no row is confirmed only when it
+     cannot be undone (L6); a clearing is undone by stopping again.
+
+   `notice_stop` is built first (the ruling's order), so the frame does not
+   ship the place empty. What each notice says and reads is CSD-146's (number
+   reserved in `numbers.tsv`; the draft is PR #358), not this card's. Three
+   things the ruling leaves open are §6.3, 13. The frame's model (§2.10)
+   declares no notice: a notice is drawn outside every card.
 3. **Destinations.** The five of §2.2, always in the same order. On a
    `compact` window they are a bottom bar; on a `wide` window, a side rail
    (`window` is the registry's context key). Nothing else differs between the
@@ -186,7 +204,7 @@ Wherever a person can write, send or share, the screen states who will be able
 to see it **before** the act:
 
 The rules below are CIRISConstitution's ruling on #278 (2026-12-13), held in
-registry draft 6 as L6 (`a6405c2c`, the pin).
+registry draft 6 as L6 (`a6405c2c`); the pin, draft 7, keeps it unchanged.
 
 1. **On a row.** An act on a row is entered at the scope of that row's item
    (`entered_at: item`), on four conditions: every act that issues the write
@@ -675,7 +693,8 @@ The shell calls no route of its own. Each list's reads are the cards' in
 | a row's circle and group | that row's own read | per card. A read that does not carry its circle cannot be listed under All, and its card says so |
 | a time on every Chats row | that row's own read | per card |
 | what waits for the person | each kind's own read (§2.5) | per card. No one read serves all of them, and none is asked for here |
-| an unread marker | nothing | not in the registry, and no read serves it (§6.3, 3) |
+| an unread marker | nothing | the registry has the parts (a `Chip` on the row, an option of the filter); no node serves the read, so nothing is drawn (§6.3, 3; CIRISServer#1028) |
+| a standing state for a notice (a halt, an owner's stop, a ringing call, an update) | each kind's own read | CSD-146's (§2.1, 2). A failed read draws no notice |
 
 ## 4. Flow (how)
 
@@ -820,7 +839,7 @@ this card and what a new person meets today.
 Until 2026-12-13 a CSD/5 model of this card had nothing to stand on:
 `context.circle` is one circle, fixed for a run, and Chats, People, Files and
 the record list rows of several circles. CIRISConstitution ruled #278 without
-adding a value for that. `mixed` is refused, and registry draft 6 (pinned at
+adding a value for that. `mixed` is refused, and registry draft 6 (at
 `a6405c2c`) says what such a list is instead: a surface opened in no one
 circle, which reads no `circle`; a write entered on it says `entered_at:
 self`; a write drawn on a row whose pill draws its item's scope says
@@ -852,10 +871,17 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
    community) is the client's own grouping. It is the client's to draw as a
    filter, and it is never what a pill draws. The filter's own list stays the
    client lead's.
-3. **An unread marker and an unread filter.** The registry has no slot or
-   state for unread, and no read says how far a person has read. This card
-   draws neither. **To ask of CIRISConstitution** (the registry) and of
-   CIRISServer (the read). Not filed with CC, so CC has not ruled it.
+3. **An unread marker and an unread filter: ruled** (CIRISConstitution#281,
+   2026-12-19). The registry already carries both, with no new slot, state
+   or draft: the marker is a `Chip` on the row, from a declared bool of the
+   list read's answer (a count may be a `Metric` under a `shown:` guard,
+   L4), and "Unread" is one more option of the list's filter `Choice`, a
+   local. How far a person has read is a read of that person's own node,
+   never a local and never this device's memory, and it is the reader's
+   own: nothing draws one person's read position to another. No node serves
+   it yet, so CSD-110 declares neither and says so (its §2.0), and adds both
+   when the read exists. **Waits on: CIRISServer#1028** (item 2, the
+   watermark). Closed for the registry.
 4. **A list drawn from several reads: answered** (the ruling on #278). No
    registry change. `StateBlock` is "One block per read, so one surface may
    hold several", and L4 holds a number to its read. A count summed over
@@ -882,9 +908,10 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
    **Decided** (the client lead, 2026-12-14, as recommended): the first is
    kept, as a stated exception to "nothing else differs" (§2.1, 3); the second
    is dropped (gap `rail-can-be-put-away`).
-8. **CSD-146's number.** Three cards cite it, the card is in PR #358, and
-   `numbers.tsv` has no row for it, so the roster lists 146 as free.
-   **Decides: the client lead.**
+8. **CSD-146's number: reserved** (2026-12-19). Three cards cite it and
+   the card is in PR #358, so `numbers.tsv` now has a `reserved` row for
+   146 and the roster no longer lists it as free. The card itself lands
+   with PR #358, which is the client lead's.
 9. **What §2.8 leaves open:** whether three cards split, and CSD-055's
    0.6 line. **Decides: the client lead.** The eight placements themselves
    are decided (§2.8).
@@ -909,6 +936,19 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     steps, two of them navigation). The code lags (CSD-133 gap
     `add-device-leaves-for-my-keys`).
 
+13. **What the ruling on the notice leaves open** (CIRISConstitution#251,
+    2026-12-19: "not stated in draft 7"). Each stays open here and in
+    CSD-146, and nothing in this card guesses at it:
+    * the order when several notices hold;
+    * whether a person may put a notice away, and whether it returns;
+    * what an operating-system notification or a lock screen may carry.
+
+    **Decides: CIRISConstitution** (CIRISConstitution#251 stays open for
+    them). Until it does, the frame builds the place for `notice_stop`
+    alone and so that it needs none of the three: one notice has no order,
+    it is given no control that puts it away, and it sends no
+    operating-system notification.
+
 ### 6.4 What moves with the shell, and is not changed by this card
 
 * **The cards that name a circle and a tab** in their title or their placement
@@ -931,7 +971,7 @@ is changed in this PR. Each names who would change it.
 | 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo. The registry needs no change: one `StateBlock` per read, several on one surface (§6.3, 4) |
 | 3 | The standard encodes the grid this card retires: a surface's hop is derived as circle, tab, row, and `csd:surface` is resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | CSD/3, in this repo, in the PR that changes the tree |
 | 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | nobody: ruled on #278 (§6.3, 2). The pill cites the registry's list and the filter the client's |
-| 5 | CSD-146 is cited by three cards and has no row in `numbers.tsv`, so the roster lists it as free | `FSD/CSD/numbers.tsv` | this repo: a `reserved` row, or PR #358 landing |
+| 5 | CSD-146 was cited by three cards with no row in `numbers.tsv`, so the roster listed it as free | `FSD/CSD/numbers.tsv` | done 2026-12-19: a `reserved` row (§6.3, 8) |
 | 6 | `csd:code_gaps` wants one pattern per mismatch. For a shell that is not built, most of this card's gaps are one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
 | 7 | AGENTS.md says every card has `csd:surface`, `csd:shows` and `csd:states`; the checker asks only for `csd:stage` at `envisioned`, and `CSD.md` §1 asks for the mission and the families touched | AGENTS.md, `check_csd_v3.py` `REQUIRED_AT` | CSD/3, in this repo: the three do not agree |
 | 8 | An instance's tag is derived from its primitive's prefix, and the shell's prefixes (`destination`, `nav`, `circle`, `tab`) are owned by no primitive. So the frame's bar and rows are a `Choice` and Actions whose derived tags are not the shell tags the Kotlin will draw (§2.10) | the registry's `grammar` and `shell_prefixes` | CIRISConstitution (the registry): a way for an instance to take a shell prefix, or a primitive that owns one. Not filed |
