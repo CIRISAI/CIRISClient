@@ -1385,7 +1385,7 @@ mobile.accord_history_empty	client	client	literal	-	-	-	-
 mobile.accord_holder_attested	client	client	literal	-	-	-	-
 mobile.accord_holders_desc	client	client	dynamic	-	-	-	-
 mobile.accord_holders_empty	client	client	literal	-	-	-	-
-mobile.accord_holders_not_judged	client	client	literal	-	132	differs:4	-
+mobile.accord_holders_not_judged	client	client	literal	-	132	differs:7	-
 mobile.accord_holders_title	client	client	dynamic	-	-	-	-
 mobile.accord_invocations_empty	client	client	dynamic	-	-	-	-
 mobile.accord_invocations_title	client	client	dynamic	-	-	-	-
@@ -1492,7 +1492,7 @@ mobile.accord_scrub_cancel	client	client	literal	-	42	differs:7	-
 mobile.accord_scrub_holder_select	client	client	literal	-	111	same	-
 mobile.accord_scrub_module_hint	client	client	literal	-	-	-	-
 mobile.accord_scrub_module_label	client	client	literal	-	-	-	-
-mobile.accord_scrub_no_holders	client	client	literal	-	134	same	-
+mobile.accord_scrub_no_holders	client	client	literal	-	134	differs:1	-
 mobile.accord_scrub_pin_label	client	client	literal	-	112	differs:9	-
 mobile.accord_scrub_usb_label	client	client	literal	-	115	same	-
 mobile.accord_section_accord	client	client	literal	-	-	-	-
@@ -1505,7 +1505,7 @@ mobile.accord_section_pending	client	client	literal	-	-	-	-
 mobile.accord_sign_as_holder_browse	client	client	dynamic	-	64	differs:3	-
 mobile.accord_sign_as_holder_desc	client	client	dynamic	-	-	-	-
 mobile.accord_sign_as_holder_needed	client	client	dynamic	-	-	-	-
-mobile.accord_sign_as_holder_no_holders	client	client	dynamic	-	134	same	-
+mobile.accord_sign_as_holder_no_holders	client	client	dynamic	-	134	differs:1	-
 mobile.accord_sign_as_holder_pin_label	client	client	dynamic	-	112	differs:9	-
 mobile.accord_sign_as_holder_select	client	client	dynamic	-	111	same	-
 mobile.accord_sign_as_holder_title	client	client	dynamic	-	-	-	-
@@ -1529,7 +1529,7 @@ mobile.accord_supersede_who	client	client	literal	-	-	-	-
 mobile.accord_supersede_who_unnamed	client	client	literal	-	-	-	-
 mobile.accord_title	client	client	literal	-	135	same	-
 mobile.accord_trust_1of1	client	client	literal	-	-	-	-
-mobile.accord_waiting_node	client	client	literal	-	136	same	-
+mobile.accord_waiting_node	client	client	literal	-	136	differs:11	-
 mobile.accord_written_by	client	client	literal	-	-	-	-
 mobile.adapter_add	client	client	literal	-	-	-	-
 mobile.adapter_browser_hint	client	client	literal	-	-	-	-
@@ -1709,7 +1709,7 @@ mobile.approve_device_effect	client	client	literal	-	-	-	-
 mobile.approve_device_empty	client	client	literal	-	-	-	-
 mobile.approve_device_expires	client	client	dynamic	-	-	-	-
 mobile.approve_device_fact_code	client	client	literal	-	-	-	fact
-mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:16	fact
+mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:2	fact
 mobile.approve_device_fact_effect	client	client	literal	-	-	-	fact
 mobile.approve_device_fact_signing	client	client	literal	-	157	differs:23	fact
 mobile.approve_device_give_code	client	client	dynamic	-	-	-	-
@@ -2042,7 +2042,17 @@ mobile.chat_withdraw_effect_body_kept	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_unknown	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_words_removed	client	client	literal	-	-	-	-
 mobile.chat_you	client	client	literal	-	-	-	-
-mobile.chat_your_agent	client	client	literal	-	175	differs:4	-
+mobile.chat_your_agent	client	client	literal	-	175	differs:3	-
+mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
+mobile.chats_empty	client	client	literal	-	-	-	-
+mobile.chats_filter_empty	client	client	literal	-	-	-	-
+mobile.chats_new_chat	client	client	literal	-	-	-	-
+mobile.chats_order_by_name	client	client	literal	-	-	-	-
+mobile.chats_person_unknown	client	client	literal	-	-	-	-
+mobile.chats_read_failed	client	client	literal	-	-	-	-
+mobile.chats_start_confirm	client	client	literal	-	-	-	-
+mobile.chats_start_effect	client	client	literal	-	-	-	-
+mobile.chats_start_signs	client	client	literal	-	-	-	-
 mobile.child_safety_audit_missing	client	client	literal	-	-	-	-
 mobile.child_safety_class_csam	client	client	literal	-	-	-	-
 mobile.child_safety_class_label	client	client	literal	-	-	-	-
@@ -2194,12 +2204,12 @@ mobile.community_affiliations_terms_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_applied	client	client	dynamic	-	-	-	-
 mobile.community_applied_create	client	client	dynamic	-	-	-	-
 mobile.community_appoint_unavailable	client	client	dynamic	-	-	-	-
-mobile.community_chat_not_a_contact	client	client	dynamic	-	-	-	-
-mobile.community_chat_pair	client	client	dynamic	-	-	-	-
-mobile.community_chat_room	client	client	dynamic	-	-	-	-
-mobile.community_chat_room_one	client	client	dynamic	-	-	-	-
+mobile.community_chat_not_a_contact	client	client	literal	-	-	-	-
+mobile.community_chat_pair	client	client	literal	-	-	-	-
+mobile.community_chat_room	client	client	literal	-	-	-	-
+mobile.community_chat_room_one	client	client	literal	-	-	-	-
 mobile.community_chat_room_unopenable	client	client	dynamic	-	-	-	-
-mobile.community_chat_roster_unknown	client	client	dynamic	-	-	-	-
+mobile.community_chat_roster_unknown	client	client	literal	-	-	-	-
 mobile.community_confirm_dissolve_go	client	client	dynamic	-	85	differs:6	-
 mobile.community_confirm_dissolve_title	client	client	dynamic	-	-	-	-
 mobile.community_confirm_dissolve_what	client	client	dynamic	-	-	-	-
@@ -2225,7 +2235,7 @@ mobile.community_cosign_title	client	client	dynamic	-	-	-	-
 mobile.community_create_members	client	client	dynamic	-	84	same	-
 mobile.community_create_members_none	client	client	dynamic	-	-	-	-
 mobile.community_create_name	client	client	dynamic	-	197	differs:24	-
-mobile.community_create_open	client	client	dynamic	-	198	same	-
+mobile.community_create_open	client	client	literal	-	198	same	-
 mobile.community_create_open_affiliations	client	client	dynamic	-	199	differs:1	-
 mobile.community_create_quorum_m	client	client	dynamic	-	-	-	-
 mobile.community_create_rule	client	client	dynamic	-	-	-	-
@@ -2257,7 +2267,7 @@ mobile.community_moderation_pick_unreadable	client	client	dynamic	-	-	-	-
 mobile.community_moderators_none	client	client	dynamic	-	-	-	-
 mobile.community_moderators_not_sent	client	client	dynamic	-	-	-	-
 mobile.community_moderators_unreadable	client	client	dynamic	-	-	-	-
-mobile.community_not_on_this_node	client	client	dynamic	-	-	-	-
+mobile.community_not_on_this_node	client	client	literal	-	-	-	-
 mobile.community_open_moderation	client	client	dynamic	-	-	-	-
 mobile.community_paste_malformed	client	client	literal	-	-	-	-
 mobile.community_pending_add_signature	client	client	dynamic	-	-	-	-
@@ -2280,7 +2290,7 @@ mobile.community_protocol_quorum_body	client	client	dynamic	-	-	-	-
 mobile.community_protocol_unanimous	client	client	dynamic	-	201	differs:4	-
 mobile.community_protocol_unanimous_body	client	client	dynamic	-	-	-	-
 mobile.community_read_failed	client	client	dynamic	-	-	-	-
-mobile.community_read_failed_body	client	client	dynamic	-	-	-	-
+mobile.community_read_failed_body	client	client	literal	-	-	-	-
 mobile.community_removal_cannot_conclude	client	client	dynamic	-	-	-	-
 mobile.community_removal_held	client	client	dynamic	-	-	-	-
 mobile.community_removal_voices_needed	client	client	dynamic	-	-	-	-
@@ -2372,7 +2382,7 @@ mobile.constitutional_holders_count	client	client	literal	-	-	-	-
 mobile.constitutional_holders_count_m_unknown	client	client	literal	-	-	-	-
 mobile.constitutional_holders_error	client	client	literal	-	-	-	-
 mobile.constitutional_holders_none	client	client	literal	-	-	-	-
-mobile.constitutional_holders_not_judged	client	client	literal	-	132	differs:4	-
+mobile.constitutional_holders_not_judged	client	client	literal	-	132	differs:7	-
 mobile.constitutional_holders_not_on_node	client	client	literal	-	-	-	-
 mobile.constitutional_holders_refused	client	client	literal	-	-	-	-
 mobile.constitutional_killswitch_disarmed	client	client	dynamic	-	-	-	-
@@ -2779,7 +2789,7 @@ mobile.device_class_phone	client	client	dynamic	-	-	-	-
 mobile.device_class_server	client	client	dynamic	-	225	differs:3	-
 mobile.device_of	client	client	literal	-	-	-	-
 mobile.device_unnamed_title	client	client	literal	-	-	-	-
-mobile.device_yours	client	client	literal	-	226	differs:14	-
+mobile.device_yours	client	client	literal	-	226	differs:3	-
 mobile.device_yours_named	client	client	literal	-	-	-	-
 mobile.directory_picker_approve	client	client	literal	-	227	differs:16	-
 mobile.directory_picker_save_title	client	client	literal	-	-	-	-
@@ -2985,7 +2995,7 @@ mobile.files_withheld	client	client	literal	-	-	-	-
 mobile.files_written	client	client	literal	-	-	-	-
 mobile.files_written_nobody	client	client	literal	-	-	-	-
 mobile.files_written_partial	client	client	literal	-	-	-	-
-mobile.filter_all	client	client	dynamic	-	-	-	-
+mobile.filter_all	client	client	literal	-	-	-	-
 mobile.filter_clear	client	client	dynamic	-	-	-	-
 mobile.filter_error	client	client	dynamic	-	68	same	-
 mobile.filter_failure	client	client	dynamic	-	69	differs:6	-
@@ -3148,7 +3158,7 @@ mobile.final_genesis_title	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_browse	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_hint	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_label	client	client	literal	-	-	-	-
-mobile.final_genesis_waiting_node	client	client	literal	-	136	same	-
+mobile.final_genesis_waiting_node	client	client	literal	-	136	differs:11	-
 mobile.graph_edges	client	client	dynamic	-	-	-	-
 mobile.graph_filters	client	client	dynamic	-	72	differs:7	-
 mobile.graph_include_metrics	client	client	dynamic	-	-	-	-
@@ -3184,7 +3194,7 @@ mobile.help_a_memory	client	client	literal	-	-	-	-
 mobile.help_a_no_response	client	client	literal	-	-	-	-
 mobile.help_a_tools	client	client	literal	-	-	-	-
 mobile.help_a_what_is_ciris	client	client	literal	-	-	-	-
-mobile.help_about_name	client	client	literal	-	240	differs:1	-
+mobile.help_about_name	client	client	literal	-	240	same	-
 mobile.help_copyright	client	client	literal	-	-	-	-
 mobile.help_documentation	client	client	literal	-	-	-	-
 mobile.help_q_app_slow	client	client	literal	-	-	-	-
@@ -3249,7 +3259,7 @@ mobile.identity_refusal_status	client	client	literal	-	90	same	-
 mobile.identity_release_button	client	client	literal	-	-	-	-
 mobile.identity_release_effect	client	client	literal	-	-	-	-
 mobile.identity_release_fact_effect	client	client	literal	-	2	differs:18	fact
-mobile.identity_release_fact_node	client	client	literal	-	156	differs:16	fact
+mobile.identity_release_fact_node	client	client	literal	-	156	differs:2	fact
 mobile.identity_release_fact_session	client	client	literal	-	-	-	fact
 mobile.identity_release_fact_signer	client	client	literal	-	219	differs:15	fact
 mobile.identity_release_force_confirm	client	client	literal	-	-	-	-
@@ -3414,7 +3424,7 @@ mobile.interact_send_needs_content	client	client	dynamic	-	-	-	-
 mobile.interact_send_unconfirmed	client	client	literal	-	-	-	-
 mobile.interact_send_unconfirmed_mark	client	client	literal	-	215	differs:8	-
 mobile.interact_send_unreachable	client	client	literal	-	-	-	-
-mobile.interact_sender_ciris	client	client	literal	-	240	differs:1	-
+mobile.interact_sender_ciris	client	client	literal	-	240	same	-
 mobile.interact_sender_you	client	client	literal	-	-	-	-
 mobile.interact_shed_gave_up	client	client	literal	-	-	-	-
 mobile.interact_shed_retrying	client	client	literal	-	-	-	-
@@ -3450,7 +3460,7 @@ mobile.interact_viz_select	client	client	dynamic	-	-	-	-
 mobile.interact_viz_think	client	client	dynamic	-	-	-	-
 mobile.interact_viz_title	client	client	dynamic	-	-	-	-
 mobile.interact_welcome_hint	client	client	literal	-	-	-	-
-mobile.interact_welcome_subtitle	client	client	literal	-	175	differs:4	-
+mobile.interact_welcome_subtitle	client	client	literal	-	175	differs:3	-
 mobile.interact_welcome_title	client	client	literal	-	-	-	-
 mobile.invites_accept	client	client	literal	-	204	differs:4	-
 mobile.invites_accept_go	client	client	literal	-	204	differs:4	-
@@ -3623,7 +3633,7 @@ mobile.login_signin_google	client	client	literal	-	-	-	-
 mobile.login_signin_provider	client	client	literal	-	-	-	-
 mobile.login_submit	client	client	literal	-	-	-	-
 mobile.login_tagline	client	client	literal	-	-	-	-
-mobile.login_title	client	client	literal	-	240	differs:1	-
+mobile.login_title	client	client	literal	-	240	same	-
 mobile.login_username	client	client	literal	-	275	differs:9	-
 mobile.login_wrong_account_body	client	client	literal	-	-	-	-
 mobile.login_wrong_account_body_generic	client	client	literal	-	-	-	-
@@ -4021,7 +4031,7 @@ mobile.remote_node_refresh	client	client	literal	-	44	differs:12	-
 mobile.remote_node_send_failed	client	client	literal	-	-	-	-
 mobile.remote_node_snapshot_at	client	client	literal	-	-	-	-
 mobile.remote_node_timeout	client	client	literal	-	-	-	-
-mobile.remote_node_title	client	client	literal	-	226	differs:14	-
+mobile.remote_node_title	client	client	literal	-	226	differs:3	-
 mobile.remote_node_unreachable	client	client	literal	-	-	-	-
 mobile.remote_node_view	client	client	dynamic	-	-	-	-
 mobile.reset_still_running	client	client	literal	-	-	-	-
@@ -4586,7 +4596,7 @@ mobile.setup_private_visible	client	client	literal	-	-	-	-
 mobile.setup_private_visible_cost	client	client	literal	-	-	-	-
 mobile.setup_review_age	client	client	literal	-	-	-	-
 mobile.setup_review_apply	client	client	literal	-	330	differs:6	-
-mobile.setup_review_assistant	client	client	literal	-	331	differs:5	-
+mobile.setup_review_assistant	client	client	literal	-	331	differs:1	-
 mobile.setup_review_every_time	client	client	literal	-	-	-	-
 mobile.setup_review_eyebrow	client	client	literal	-	332	differs:20	-
 mobile.setup_review_hardware	client	client	literal	-	-	-	-
@@ -4840,8 +4850,8 @@ mobile.skill_tool_when_placeholder	client	client	literal	-	-	-	-
 mobile.skill_validate	client	client	dynamic	-	-	-	-
 mobile.skill_workshop	client	client	dynamic	-	-	-	-
 mobile.skill_workshop_desc	client	client	dynamic	-	-	-	-
-mobile.source_agent	client	client	literal	-	331	differs:5	-
-mobile.source_device	client	client	literal	-	156	differs:16	-
+mobile.source_agent	client	client	literal	-	331	differs:1	-
+mobile.source_device	client	client	literal	-	156	differs:2	-
 mobile.startup_api_ready	client	client	literal	-	-	-	-
 mobile.startup_attestation	client	client	literal	startup	325	differs:23	-
 mobile.startup_attestation_complete	client	client	literal	startup	-	-	-
@@ -5482,12 +5492,12 @@ nav.empty.people	unclaimed	-	-	-	-	-	-
 nav.empty.record	unclaimed	-	-	-	-	-	-
 nav.empty.rules	unclaimed	-	-	-	-	-	-
 nav.empty.safety	unclaimed	-	-	-	-	-	-
-nav.group.agent	unclaimed	-	-	-	331	differs:5	-
+nav.group.agent	unclaimed	-	-	-	331	differs:1	-
 nav.group.client	unclaimed	-	-	-	360	differs:4	-
 nav.group.commons_layers	unclaimed	-	-	-	361	differs:4	-
 nav.group.federation	unclaimed	-	-	-	-	-	-
 nav.group.manage	unclaimed	-	-	-	-	-	-
-nav.group.node	unclaimed	-	-	-	156	differs:16	-
+nav.group.node	unclaimed	-	-	-	156	differs:2	-
 nav.group.safety	unclaimed	-	-	-	362	differs:5	-
 nav.instrument.devices_keys	client	client	literal	-	-	-	-
 nav.instrument.everything_i_shared	client	client	literal	-	-	-	-
@@ -5668,7 +5678,7 @@ network.mode_card.server_disk_gate	client	client	literal	-	-	-	-
 network.mode_card.server_label	client	client	literal	-	225	differs:3	-
 network.mode_card.set_in_settings	client	client	literal	-	-	-	-
 network.mode_card.subtitle	unclaimed	-	-	-	-	-	-
-network.mode_card.title	client	client	literal	-	372	differs:1	-
+network.mode_card.title	client	client	literal	-	372	differs:2	-
 network.paths.empty	client	client	literal	-	-	-	-
 network.paths.kind_added	client	client	literal	-	149	differs:9	-
 network.paths.kind_changed	client	client	literal	-	-	-	-
@@ -5749,7 +5759,7 @@ network.peers.add_peer_scan_qr	client	client	literal	-	244	differs:8	-
 network.peers.add_peer_scan_qr_unavailable	unclaimed	-	-	-	-	-	-
 network.peers.add_peer_submit	client	client	literal	-	-	-	-
 network.peers.add_peer_title	client	client	literal	-	-	-	-
-network.peers.canonical_chip	client	client	literal	-	240	differs:1	-
+network.peers.canonical_chip	client	client	literal	-	240	same	-
 network.peers.empty_subtitle	client	client	literal	-	-	-	-
 network.peers.empty_title	client	client	literal	-	-	-	-
 network.peers.filter_all	client	client	literal	-	-	-	-
@@ -6148,7 +6158,7 @@ server_state	client	client	literal	-	-	-	-
 session.state.handled_elsewhere	server	server	-	-	-	-	-
 session.state.handled_here	server	server	-	-	-	-	-
 settings.agent_mode_section.subtitle	client	client	literal	-	-	-	-
-settings.agent_mode_section.title	client	client	literal	-	372	differs:1	-
+settings.agent_mode_section.title	client	client	literal	-	372	differs:2	-
 settings.brightness	client	client	literal	-	287	differs:5	-
 settings.brightness_dark	client	client	literal	-	-	-	-
 settings.brightness_light	client	client	literal	-	-	-	-

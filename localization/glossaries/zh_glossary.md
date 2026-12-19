@@ -275,6 +275,7 @@ Decided for client 0.5.239 so these terms stop being left in English. "corpus" m
 | attestation level | 证明级别 | zhengming jibie | corpus: how strongly a device has proven its identity and integrity (a numbered level) |
 | memory consolidation | 记忆整合 | jiyi zhenghe | corpus: the agent's periodic pass that summarises and reorganises what it remembers |
 | setup wizard | 设置向导 | shezhi xiangdao | corpus: the step-by-step screens that set up the app the first time |
+| peer | 对等节点 | duideng jiedian | corpus: another device or server this one exchanges records with (33 shipped values under English "peer"; 对等方 in 25 more). The word for "peer", NOT the retired word for "this device": localization/old_words.py keeps it out of the old-word rule (NOT_OLD). Decided 2026-12-19, CIRISClient#560 |
 | Secure Enclave | Secure Enclave | Secure Enclave | Apple's product name; keep in English as Apple writes it |
 
 ## Version History
@@ -283,6 +284,7 @@ Decided for client 0.5.239 so these terms stop being left in English. "corpus" m
 |---------|------|---------|
 | 1.0 | 2025-01-XX | Initial glossary |
 | 1.1 | 2026-05-31 | Added Commons / Cohort-Scope vocabulary (2.9.4) |
+| 1.2 | 2026-12-19 | Added "peer" → 对等节点 to Mesh, Keys and Review Terms (CIRISClient#560) |
 
 ---
 

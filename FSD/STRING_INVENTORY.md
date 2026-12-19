@@ -9,11 +9,11 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
 
-**6491 keys in 29 languages.**
+**6501 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5346 |
+| client | 5356 |
 | server | 393 |
 | agent | 28 |
 | unclaimed | 724 |
@@ -32,10 +32,10 @@ bound: the node serves that screen once it answers.
 
 387 English strings sit under 1058 keys.
 
-- **Same in every language:** 87 groups, 183 keys.
+- **Same in every language:** 86 groups, 183 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 280 groups, 831 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 20 groups, 44 keys.
+- **Short, and differ in at least one language:** 279 groups, 827 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 22 groups, 48 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -58,12 +58,14 @@ Sentences that differ, most languages first:
 | Use a different account | 2 | 14 |
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
+| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
 | someone in this room | 2 | 11 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
-| This device has not judged its accord holders yet. This is not a | 2 | 4 |
+| This device has not judged its accord holders yet. This is not a | 2 | 7 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
-| AI assistant network mode | 2 | 1 |
+| AI assistant network mode | 2 | 2 |
+| No accord holders on this device yet. | 2 | 1 |
 
 ## Dead root keys
 
