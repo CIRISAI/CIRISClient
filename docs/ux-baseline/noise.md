@@ -16,12 +16,14 @@ All runs are `harness-five-platform.yml` on Linux and Android, against `ciris-se
 | [50422978186](https://github.com/CIRISAI/CIRISClient/actions/runs/50422978186) | `ux_before_group`, `ab=aa`, clips | `30707353` | ciris-harness 0.12.1 | pass, 4 of 4 legs |
 | [50427417318](https://github.com/CIRISAI/CIRISClient/actions/runs/50427417318) | `ux_before_chat`, `ab=aa`, stills | `30707353` | ciris-harness 0.12.1 | pass, 4 of 4 legs |
 | [50437272128](https://github.com/CIRISAI/CIRISClient/actions/runs/50437272128) | `ux_before_group`, `ab=aa`, stills | `30707353` | ciris-harness 0.12.1 | pass, 4 of 4 legs |
+| [50442263443](https://github.com/CIRISAI/CIRISClient/actions/runs/50442263443) | `demo_variant_ab` again, with the school held still | `25272870` | ciris-harness 0.13.0 | pass, 4 of 4 legs |
 
 Between 0.10.0 and 0.12.1 the engine's `ab.py`, `stills.py`, `capture.py`, `journey.py`, `platform_leg.py`,
 `first_run.py` and `card_plan.py` did not change, so the two pins compare and capture alike. `30707353` is this
 branch rebased on #557 (CSD-005's groups overlay, without which the chat journey failed at its second step). It
 holds the first run's school of fish still in test mode (below), so the variant run, at `59917aef`, is the only one
-here that shows the moving school.
+here that shows the moving school. The second variant run, at `25272870` (this branch with main merged in, so
+the engine pin is 0.13.0), is the same spec with the school held still.
 
 ## How the pairs were made and compared
 
@@ -123,17 +125,19 @@ journey, with the seed, the capture's start and the pace in it.
 | group | `invited` | Linux | 0.093% | 0, 0 | true | the founder's key id; the invite's deadline (one digit) |
 | group | `invited` | Android | 0.282% | 0, 0 | true | the key id; the deadline; the status-bar clock |
 
-The group run's verdict job was still waiting for a runner when these were read, so its figures come from the same
-`ciris-harness ab compare` run over the run's own artifacts (`ab.py` is the same at 0.10.0 and 0.12.1): A/A pass,
-2 moments within the floor, 6 beyond it.
-
 - **The school of fish.** The first run draws an animated school at the top of its first and last steps. Two frames
   of one arm 0.4 s apart differ by 1.9 to 2.9%, so two arms differ by as much. Every differing region of these
   stills is in the top fifth of the screen, where the school swims. The 4.43% that CIRISHarness#28 read as a
   blinking caret (run 49042962093) is the same school: its regions are two boxes across the top 18 to 21% of the
   still. This branch holds the school still in test mode (`UxVariants.holdsStill()`, read in `SchoolBand`); a scene
-  that wants the motion asks with `CIRIS_VARIANT_MOTION=on`.
-- **A still taken mid-transition.** Linux's `done` landed on the start-up screen in one arm ("Ready", 1.0 s) and
+  that wants the motion asks with `CIRIS_VARIANT_MOTION=on`. **With it held still** (run 50442263443),
+  `you_step` is identical between the arms on Linux (0.0, the same sha256) and 0.0148% on Android, against
+  1.531% before. What is left on Android is the status-bar clock (300 pixels, the box at x 0.069, y 0.010) and
+  14 pixels that differ by one level. Both arms' floors are 0, so `beyond_noise` is true there, which is the
+  zero floor again (CIRISHarness#83); with the status bar masked (CIRISHarness#81), it is 14 pixels (0.0007%).
+- **A still taken mid-transition.** In the second variant run `done` again caught the start-up screen leaving: on
+  Linux both stills are the same and both floors are 1.0; on Android arm A was still at "Loading services" and arm B
+  at "Ready", 2.6% apart, within arm A's own floor of 2.6%. Linux's `done` in the first run landed on the start-up screen in one arm ("Ready", 1.0 s) and
   on "Verifying token with backend" in the other (2.0 s), and arm A's second frame was already the next screen, so
   its floor was 1.0, the whole still. The engine takes a still when the step returns, not when the screen settles
   (CIRISHarness#81). The screen it landed on, Contacts reading "missing bearer session token", is CIRISClient#554.
@@ -184,6 +188,4 @@ that follow the data, and the rest is for the A/B's owner (#546) to decide.
 - iOS, macOS and Windows were not run.
 - Each figure is from one pair. Two or three more pairs would make a range, not a point; the thresholds above have
   a margin for that and should be re-read when the A/B's first runs are in.
-- The school held still is compiled and unit-tested here, not yet filmed: no run at `30707353` takes a first-run
-  still. The next `demo_variant_ab` run shows it (its `you_step` should differ between arms by the floor of a
-  settled screen, 0).
+- The school held still was measured in one variant pair (run 50442263443), on Linux and Android only.
