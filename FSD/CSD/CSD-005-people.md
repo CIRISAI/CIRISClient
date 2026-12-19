@@ -45,19 +45,23 @@ screen: Contacts
 lead's decision of 2026-12-14, CSD-149 §6.3, 5): the People destination opens
 on it. It holds two sections, **Groups** above **Contacts** (the client lead,
 2026-12-18, CSD-149 §6.3, 10, as recommended). A chat with a person also opens
-from its row on Chats (CSD-110); the row's Open chat here stays. Until the
-shell is built, today's placement below holds, and the code draws contacts only
-(gap `people-group-rows`).
+from its row on Chats (CSD-110); the row's Open chat here stays. The app draws
+this under `CIRIS_VARIANT_SHELL=destinations` (test mode only; CIRISClient#383,
+`PeopleDestination.kt`). Without the variant today's placement below holds, and
+the screen draws contacts only (gap `people-group-rows`).
 
 **Groups: one row per group the person is in, each opening that group's page.**
 The section is the same read CSD-103 makes, `GET /v1/communities`, and a row
 opens CSD-103 for that group (`row_contacts_group.<group>`, the tag CSD-149
 §2.11 plans through). A row draws the group's name as the node serves it and
-its circle as a `ScopePill` with the group (CSD-149 §2.3: this list spans
-circles); on 0.6 every room says `cohort_scope: community`, and 0.6 founds no
-household (§2.1, the acceptance). The rows are in the order of their names,
-which the section says above them (CSD-149 §2.6, 4). Adding, inviting and
-removing a member are on the group's page and not here (CSD-149 §2.2).
+its circle as a `ScopePill` (CSD-149 §2.3: this list spans circles). The pill
+has no `group` slot here: the row is titled by the group's name, so the slot
+would say it twice (the same call CSD-110 makes for a room's row). On 0.6 every
+room says `cohort_scope: community`, and 0.6 founds no household (§2.1, the
+acceptance). The rows are in the order of their names, which the section says
+above them ("Sorted by name.", CSD-149 §2.6, 4). The row's press and its Open
+chip are one act (`open_group`). Adding, inviting and removing a member are on
+the group's page and not here (CSD-149 §2.2).
 
 **Which rooms are groups.** Every room the read lists that the node does not
 call a pair (`is_pair_room`, 0.5 `kind: pair`): a pair's roster is fixed and
@@ -72,8 +76,11 @@ answered with any group, and a room whose id that answer names in `self_rooms`
 (CSD-008 §3) is left out, by the same rule as CSD-110 §2.0 (the client lead,
 2026-12-18, open question 11). Where the notes read did not answer, the room
 cannot be told from a group of one and is drawn as one, with CSD-110's line for
-the same read under the section ("Your notes couldn't be read from this
-device."). A re-read of the groups lets the notes answer go and asks it again.
+the same read under the section ("Your notes couldn't be loaded."). A re-read of
+the groups lets the notes answer go and asks it again. Where every listed group
+is a room the notes answer names, no row is left, and the section says "You
+aren't in a group yet." inside its populated block: the model checks one
+group, so it cannot say "none left", and the sentence is the empty state's.
 
 **The Groups section is its own read.** It asks when People opens and when the
 person presses Refresh, and a read that failed or was refused is said in the
@@ -277,8 +284,15 @@ a person never saw the loading or the error. As context it has none of them: whe
 the sentence that says to paste. A permission granted or refused while the screen is open
 is a change of a context value, which ends the run: the screen opens again under the new
 value and its locals start over (the add card as it opens, the field empty, no outcome
-line). Context never carries a node's answer. The code still asks the platform when the
-control is composed and on each tap (§6: `camera-asked-inside-the-card`).
+line). Context never carries a node's answer. Under the destinations shell the app settles
+the value where the shell opens People (`CIRISApp.kt`, `settledCameraAccess`), before the
+screen is composed: a camera this app may use, or may still ask to use, is `ready`; access
+refused, or no camera, is `none`. The prompt is then the person's own press on the scan
+control, and an answer that changes the value opens the screen again
+(`ContactsScreen.kt`, `key(cameraContextOf(access))`). A run can say which value it has
+(`CIRIS_VARIANT_CAMERA=ready|none`, test mode only), so a machine with a camera can show
+what one without draws. Today's grid still asks the platform when the control is composed
+and on each tap (§6: `camera-asked-inside-the-card`).
 
 **One outcome line for the three writes that report on this screen (CIRISConstitution#282,
 ruling 2).** The add, the remove and the decline each used to keep a line of their own,
@@ -307,7 +321,11 @@ add empties the field, because the code was taken; a refused or unanswered one k
 code so it can be corrected, and the line stays until the next result or Close. "Open
 chat" is offered on the line while it says a person was added. The retry of a held code
 and the accept do not write to the line: the first is shown on the held row, the second
-leaves the screen. The code still draws three lines (§6: `one-outcome-line`).
+leaves the screen. The line names its act above its words ("Add contact", "Remove contact",
+"Decline invitation"), because a refusal's own sentence is the node's reason and need not
+say which act it refused. Under the destinations shell the app draws this line
+(`PeopleDestination.kt` `PeopleOutcomeLine`, from `ContactsViewModel.outcome`, a snapshot
+taken when the write ended). Today's grid still draws three lines (§6: `one-outcome-line`).
 
 The
 screen asks the contacts, the invitations, the peers and the groups when it opens, so `idle`
@@ -506,6 +524,8 @@ the row carries a `trust` member and not otherwise, and a 0.6 row never carries 
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  # The body People draws as the destinations shell's second place: the Groups section and the one outcome line.
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleDestination.kt
 instances:
   # ── Groups, above the contacts (§2). Its own block: a failed groups read never hides the contacts, nor the reverse. ──
   - id: groups
@@ -519,8 +539,9 @@ instances:
       empty:     "groups = ok and groups.kind = listed and not groups.any"
       populated: has_groups
   # One row per group, opening that group's page (CSD-103). Its circle and group as the read serves them (CSD-149 §2.3).
-  - {id: group, primitive: ItemRow, of: groups, per: group, present: group_row}
-  - {id: group_scope, primitive: ScopePill, of: groups, per: group, present: group_row, slots: [group]}
+  - {id: group, primitive: ItemRow, of: groups, per: group, present: group_row, was: "row_contacts_group.$id"}
+  # The pill draws the circle the read serves. It has no `group` slot here: the row is titled by the group's name.
+  - {id: group_scope, primitive: ScopePill, of: groups, per: group, present: group_row, was: "scope_contacts_group_scope.$id"}
   # Where the notes read got no answer, the notes room cannot be told from a group of one and is drawn as one; this line
   # says the notes could not be read, CSD-110's line for the same read ('Your notes couldn't be read from this device.').
   - {id: notes_unread, primitive: FieldRow, present: "has_groups and notes = failed"}
@@ -607,7 +628,7 @@ acts:
   # The Groups section's own Try again, under a groups read that failed or was refused; the contacts stay.
   - {id: groups_retry, present: "groups = failed or (groups = ok and groups.kind = refused)", effect: [{ask: groups}, {drop: [notes]}]}
   # A group's row opens that group's page (CSD-103), and signs nothing.
-  - {id: open_group, per: group, present: has_groups, effect: [{leave: true}]}
+  - {id: open_group, per: group, present: has_groups, effect: [{leave: true}], was: "btn_contacts_open_group.$id"}
   # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
   # drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list.
   # The code keeps the rows across the quiet read, and one that fails draws nothing (gap
@@ -943,7 +964,8 @@ five-platform gate leans on; no tag it drives has changed.
 
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses on `contacts` and `invites` are read from the 0.5 server source §3 cites; the
-`groups` read is CSD-103's (its §3.2 A1), read from source and drawn by no code yet.
+`groups` read is CSD-103's (its §3.2 A1), read from source; the Groups section was drawn on a
+real 0.7.2 node under the destinations shell on 2026-12-19 (CIRISClient#383).
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
 0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every
 state of §2.1 and holds the thirteen laws in each: **429,344 states** (79,328 stored), over the 300,000 one
@@ -963,6 +985,20 @@ no loading state while the first read was out. Each is changed in the card and t
 pinned in `PeopleListStatesTest`. None has been re-run on a node since the change, and the
 flow `people.yaml` still asserts the old drawing (`contacts_empty` absent over a fresh node's
 empty list).
+
+**People as a destination, driven on a real node (2026-12-19, CIRISClient#383).** The desktop app on macOS under
+`CIRIS_VARIANT_SHELL=destinations`, against ciris-server 0.7.2 started `--bootstrap none`, with a second person and a
+group seeded (`testing/gate/task_seed.py`): the journey `group_member_invited_destinations`
+(`testing/gate/case_overlays/destinations/group_member_invited.yaml`) drove 15 of 15 steps and every hold passed. It
+presses People, waits for the contacts, the group and the notes answer, presses the group's row, and invites the
+contact on the group's page. Read off the app's tree in the same session: the Groups section populated with the
+group's row and its pill; the add card with the scan control where `camera = ready` and with the paste sentence
+(`scan_contacts_code_paste__paste`) where the run set `camera = none`; and after an add the node refused (400
+`contacts.malformed_code`), the one line under `txt_contacts_add_refusal` with `btn_contacts_result_dismiss`, the
+code still in the field. One desktop, one node, the wide window. Not driven: a refused or failed groups read, the
+notes room, a removal's and a decline's line, a real camera's permission prompt, a phone. Those are held below the
+screen in `PeopleDestinationTest` (26 tests: the groups read's states, the notes rule, the two context values, every
+value of `result`).
 
 **Not tested here.** The long-press gesture (no `/long-press` endpoint); the
 hamburger is the drivable equivalent. The camera half of the scan: it needs the
@@ -1003,22 +1039,22 @@ commit that closes it.
 ```yaml csd:code_gaps
 - id: people-group-rows
   card: 'People draws a Groups section above the contacts, one row per room the node does not call a pair (GET /v1/communities, the read CSD-103 makes), each with its pill and opening that group''s page, CSD-103; the room the notes answer names in `self_rooms` is never a group row, and where the notes read did not answer it is a group of one with the notes line (section 2; the client lead, 2026-12-18)'
-  code: 'the contacts screen reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. This one gap covers the notes rule too: there is no Groups section for it to differ in'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
-  open_until: 'row_contacts_group'
-  blocked_on: 'CIRISClient#383'
+  code: 'drawn only under the destinations shell (CIRIS_VARIANT_SHELL=destinations, test mode): the app hands the screen a PeopleDestination there and nowhere else. Today''s grid, which is what a person gets, reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. It closes when the destinations shell is the shell'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'val peopleDestination = if \(shellIsDestinations\(\)'
+  blocked_on: 'CIRISClient#385'
 - id: camera-asked-inside-the-card
   card: 'whether this device can scan is context, `camera`: ready or none, settled before People opens; a permission granted or refused while the screen is open opens the screen again with its locals at their start (CIRISConstitution#282, ruling 1; registry draft 7)'
-  code: 'QrScanAction asks the platform when the control is composed, inside the open add card, and again on each tap; nothing is settled before the screen opens, and a change of permission changes the control in place and keeps the screen''s locals'
+  code: 'under the destinations shell the value is settled where the shell opens People and handed to the control (`settled`), and a change of it opens the screen again. Today''s grid hands the control nothing: QrScanAction then asks the platform when it is composed, inside the open add card, and again on each tap, and a change of permission changes the control in place and keeps the screen''s locals. It closes when the destinations shell is the shell'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/QrScanAction.kt
-  open_while: 'qrScanInitial\(platform\.access\(\)\)'
-  blocked_on: 'CIRISClient#383'
+  open_while: 'else qrScanInitial\(platform\.access\(\)\)'
+  blocked_on: 'CIRISClient#385'
 - id: one-outcome-line
   card: 'one outcome line, in one place, for the add, the remove and the decline: it says what the last of them left, names the act it answers, is replaced by the next result, and has one Close that changes nothing else; it is not part of the add card and does not hold it open; an answered add empties the field (CIRISConstitution#282, ruling 2)'
-  code: 'three lines held apart, each with its own Close: the add''s inside the add card, which it keeps open and whose Close also empties the field and which a changed code lets go of; the removal''s banner; the decline''s refusal line. A person can have all three showing'
+  code: 'under the destinations shell the one line is drawn (PeopleOutcomeLine) and the three below are not. Today''s grid still draws three lines held apart, each with its own Close: the add''s inside the add card, which it keeps open and whose Close also empties the field and which a changed code lets go of; the removal''s banner; the decline''s refusal line. A person can have all three showing. It closes when the destinations shell is the shell'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'tag = PeopleTags\.DECLINE_REFUSAL'
-  blocked_on: 'CIRISClient#383'
+  blocked_on: 'CIRISClient#385'
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
   code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'
@@ -1093,8 +1129,9 @@ commit that closes it.
 13. **One outcome line for several writes. Closed (CIRISConstitution#282, ruled
    2026-12-19):** allowed, where every result is drawn when its write ends, no answer
    is kept apart from refused, and the line is attributable to one write. This card
-   keeps one line that names the act it answers (§2.1). The code keeps three until
-   CIRISClient#383 (§6: `one-outcome-line`).
+   keeps one line that names the act it answers (§2.1). The app draws it under the
+   destinations shell (CIRISClient#383); today's grid keeps three until that shell is the
+   shell (§6: `one-outcome-line`).
 9. **Should People's add take a device's code at all? Closed (CIRISServer, 2026-12-05):**
    no. From the next wheel `POST /v1/contacts` refuses a device's code on a person-add
    with 400 `contacts.code_names_a_device` and leaves no row. The add's refused outcome
@@ -1110,8 +1147,9 @@ commit that closes it.
    client lead, 2026-12-18): People leaves it out by the same rule as CSD-110. A room
    whose id the notes answer names in `self_rooms` is never a group row while the notes
    read is answered; where the notes read did not answer it is drawn as a group of one,
-   with CSD-110's line for the notes read. The code has no Groups section yet, so the gap
-   is `people-group-rows`, which says so. When CIRISServer#1027 puts a member on the room
+   with CSD-110's line for the notes read. The app draws the section under the
+   destinations shell only (CIRISClient#383), so the gap `people-group-rows` stays open
+   for today's grid and says so. When CIRISServer#1027 puts a member on the room
    row that says what the room is, the notes read here can go.
 12. **Splitting this card into parts. Not needed (2026-12-19).** With its Groups section
    and its notes rule the card was 2,818,380 states explored whole, 181,620 under the

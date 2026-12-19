@@ -57,16 +57,37 @@ fun QrScanAction(
      * it cannot see (CIRISClient#415).
      */
     statusTag: String = "${tag}_status",
+    /**
+     * Whether this device can scan, SETTLED BEFORE THE SCREEN OPENED (CSD-005 `camera`, CIRISConstitution#282 ruling
+     * 1): given, the control asks the platform nothing when it is composed or tapped, and starts from this. Null is
+     * today's behaviour: the control asks the platform itself (CSD-005 gap `camera-asked-inside-the-card`).
+     */
+    settled: ai.ciris.mobile.shared.platform.QrCameraAccess? = null,
+    /** With [settled]: the person answered the permission prompt, so access is now this. The caller owns what follows. */
+    onAccess: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit = {},
 ) {
     val platform = rememberQrScanPlatform()
-    var state by remember(platform) { mutableStateOf(qrScanInitial(platform.access())) }
+    var state by remember(platform) {
+        mutableStateOf(if (settled != null) qrScanInitial(settled) else qrScanInitial(platform.access()))
+    }
+    // What is known of access since: the settled value, then the person's own answer to the prompt.
+    var known by remember(platform) { mutableStateOf(settled) }
+    val latestOnAccess by rememberUpdatedState(onAccess)
     val latestOnScanned by rememberUpdatedState(onScanned)
     val t = CirisTheme.tokens
     val type = CirisTheme.type
 
     if (state == QrScanState.Asking) {
         LaunchedEffect(Unit) {
-            platform.requestAccess { granted -> state = state.on(QrScanEvent.PermissionResult(granted)) }
+            platform.requestAccess { granted ->
+                state = state.on(QrScanEvent.PermissionResult(granted))
+                if (settled != null) {
+                    val now = if (granted) ai.ciris.mobile.shared.platform.QrCameraAccess.Granted
+                    else ai.ciris.mobile.shared.platform.QrCameraAccess.Denied
+                    known = now
+                    latestOnAccess(now)
+                }
+            }
         }
     }
 
@@ -86,7 +107,7 @@ fun QrScanAction(
             QrScanState.Idle, QrScanState.PermissionDenied, QrScanState.CameraFailed -> CirisTextButton(
                 label = localizedString(if (s == QrScanState.Idle) "mobile.qr_scan_button" else "mobile.qr_scan_retry"),
                 tag = tag,
-                onClick = { state = state.on(QrScanEvent.Tap(platform.access())) },
+                onClick = { state = state.on(QrScanEvent.Tap(known ?: platform.access())) },
             )
             QrScanState.Asking -> Unit
             QrScanState.Scanning -> {

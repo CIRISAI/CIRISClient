@@ -22,6 +22,7 @@ ciris-harness plan chat_with_person --mode node|agent [--window compact]
 ciris-harness plan group_member_invited --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited --mode node|agent [--window compact]
+CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited_destinations --mode node|agent [--window compact]
 python3 -m testing.gate.nav_map --screen CSD-094 [--node] [--variant destinations]
 [CIRIS_VARIANT_SHELL=destinations] python3 -m testing.gate.first_run dial plan testing/gate/dials/five_devices.yaml
 ```
@@ -172,16 +173,34 @@ Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIAN
 | with an agent | wide | measured on main (Linux, run 50432352636; client 5fd3808c, server v0.7.1, agent 3.0.11, mock model) | 4 | 7 | 3 | 3 | 6 | 2 |
 | with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 5 | 8 | 4 | 3 | 6 | 2 |
 
+**Arm B, measured.** Two rows for this task, both device only on a wide window; its other arm B numbers are still plans.
+
+| Mode | Window | Arm B | Screens | Steps the person takes | Of which navigation |
+|---|---|---|---|---|---|
+| device only | wide | measured (macOS desktop, local, 2026-12-19; the branch of CIRISClient#383, server 0.7.2, `--bootstrap none`; journey `group_member_invited_destinations`, 15 of 15 steps driven, every hold passed) | 3 | 6 | 1 |
+| device only | wide | measured (Linux, run 50472499732, leg `linux-b`; client 34600c65, server v0.7.2; the same journey, 15 of 15 steps driven) | 3 | 6 | 1 |
+
+- The measured row is the journey `group_member_invited_destinations`, which walks CSD-005 to the group's row: the
+  row is that card's own act (`open_group`), so it counts as a step of the person's and not as navigation. The
+  planned rows take the row as a shell press and count it as navigation. The person's steps are the same six either
+  way: People, the group's row, Invite someone, the contact's row, Invite, Send invitation. The screens are Chats
+  (where the app opens), People and the group's page; the run records no screen count, so 3 is the plan's.
+- Run 50472499732 is an A/B of one spec (`ux_after_group`), so its other leg, `linux-a`, drove arm B's path on
+  today's grid and stopped where the card draws the Groups section (4 of 14 steps): that is the gap
+  `people-group-rows`, not a regression. Arm A's own numbers are the rows above, from `ux_before_group`.
+- Not measured: with an agent, a compact window, and Windows, Android and iOS.
+
 - Arm A: the People tab, then Community members (and, with an agent, the Communities circle first). On a phone
   with an agent the back arrow comes before the circle: the agent's chat puts the circle bar away (#186). The plan
   had missed that, and the iOS drive found it.
 - Arm B: People, then the group's row (`destination_people`, `row_contacts_group.<group>`). The group's page is
   CSD-103's, and the four steps on it are the same in both arms: Invite someone, the contact's row, Invite, and Send
   invitation on the sheet.
-- The group's row on People is in CSD-005's model (its Groups section, CSD-149 §6.3, 10, decided 2026-12-18); its
-  tag stays proposed until the shell is built. CSD-103's page is one group's (§6.3, 11, decided the same day), and
-  the plan presses Invite someone on it; today's app lists every group in sections (CSD-103 gap
-  `one-group-per-page`), and the count is the same either way.
+- The group's row on People is in CSD-005's model (its Groups section, CSD-149 §6.3, 10, decided 2026-12-18), and
+  the app draws it under the variant (CIRISClient#383). CSD-103's page is one group's (§6.3, 11, decided the same
+  day): under the variant the row opens the page for that group alone, and the plan presses Invite someone on it.
+  Today's app lists every group in sections (CSD-103 gap `one-group-per-page`), and the count is the same either
+  way.
 
 ## What the predictions say, and what they do not
 

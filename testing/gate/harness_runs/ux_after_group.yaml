@@ -1,0 +1,20 @@
+# TASK 4 UNDER CSD-149'S SHELL (arm B): add someone to a group, from where the app opens under
+# CIRIS_VARIANT_SHELL=destinations. The same task as ux_before_group.yaml, by the path a person takes under that
+# shell: People, the group's row in its Groups section (CSD-005), and that group's page (CSD-103; CIRISClient#383).
+# The journey is `group_member_invited_destinations` (testing/gate/case_overlays/destinations/group_member_invited.yaml).
+# A leg that runs this exports the variant (the harness's `ab_variant`); without it the app draws today's grid and
+# the run stops at its first press, `destination_people`.
+harness_run: 1
+run: ux_after_group
+says: "task 4 under the destinations shell: People, the group's row, and on the group's page invite a contact"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 25
+pace: {step_s: 1.0, end_s: 3.0}
+devices:
+  app: {destination: group_member_invited_destinations}
+stills:
+  - {name: people, device: app, after: CSD-005.groups, caption: "People: the groups above the contacts"}
+  - {name: members, device: app, after: CSD-103.group, caption: "the group's page: its members"}
+  - {name: picker, device: app, after: CSD-103.contacts, caption: "Invite someone: the contacts to pick from"}
+  - {name: confirm, device: app, after: CSD-103.add_submit_invite, caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, caption: "the invitation sent"}
