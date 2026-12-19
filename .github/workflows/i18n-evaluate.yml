@@ -34,6 +34,11 @@ on:
         required: false
         default: false
         type: boolean
+      only_old_words:
+        description: "Only values that still say the language's word for node or agent where the English names neither (localization/old_words.py). Alone, every such value; with keys, only among them."
+        required: false
+        default: false
+        type: boolean
       max_spend:
         description: "Dollars. The run stops between languages once it has spent more. Empty = no cap."
         required: false
@@ -59,5 +64,6 @@ jobs:
       max_keys: ${{ inputs.max_keys }}
       mode: ${{ inputs.mode }}
       only_untranslated: ${{ inputs.only_untranslated }}
+      only_old_words: ${{ inputs.only_old_words }}
       max_spend: ${{ inputs.max_spend }}
       commit: true

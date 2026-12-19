@@ -45,6 +45,11 @@ on:
         required: false
         default: false
         type: boolean
+      only_old_words:
+        description: "select only values that still say node or agent where the English names neither (localization/old_words.py)"
+        required: false
+        default: false
+        type: boolean
       max_spend:
         description: "dollars; the run stops between languages once it has spent more. Empty = no cap"
         required: false
@@ -116,6 +121,7 @@ jobs:
           for p in ${{ inputs.keys }}; do args="$args --keys $p"; done
           for l in ${{ inputs.langs }}; do args="$args --lang $l"; done
           if [ "${{ inputs.only_untranslated }}" = "true" ]; then args="$args --only-untranslated"; fi
+          if [ "${{ inputs.only_old_words }}" = "true" ]; then args="$args --only-old-words"; fi
           if [ -n "${{ inputs.max_spend }}" ]; then args="$args --max-spend ${{ inputs.max_spend }}"; fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
           python3 localization/localize.py --lane "${{ inputs.lane }}" $args \
