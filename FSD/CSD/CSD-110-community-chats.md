@@ -943,7 +943,7 @@ the circle alone, because the row's title is the group's name. Both are proposed
   blocked_on: 'CIRISClient#382'
 - id: chats-waiting-above
   card: 'Waiting for you above the list: invitations, contact requests and devices asking to join, each with its pill, a count only when every read answered'
-  code: 'not built in either build. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row: every room''s invitations under the variant, one tier''s in the default build. No section, no pills, no count; contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
+  code: 'not built in either build. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row: every room''s invitations under the variant, one tier''s in the default build. No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY'
   blocked_on: 'CIRISClient#385'
