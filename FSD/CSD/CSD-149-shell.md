@@ -639,7 +639,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | Me: who may act for you | `nav_me_delegations` | who may act for you | drawn |
 | Me: Billing | `nav_me_billing` | Billing | drawn |
 | Me: preferences | `nav_me_preferences` | preferences | drawn |
-| People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page | proposed |
+| People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page | drawn |
 | Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list | drawn |
 
 A conversation's row on Chats is CSD-110's, and its list draws it under the
@@ -647,11 +647,14 @@ variant (CIRISClient#382), with the act that opens it on the row
 (`btn_community_chats_open_pair.<room>`, `btn_community_chats_open_room.<room>`).
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
-decided): the tag is the one its `ItemRow` derives, and it stays proposed until
-the shell is built (CSD-005 gap `people-group-rows`). A group's row opens that group's page (CSD-103,
-which takes the group as its input; §6.3, 11, decided). Today one page lists
-every group the person is in, each in its own section (CSD-103 gap
-`one-group-per-page`).
+decided): the tag is the one its `ItemRow` derives, and the app draws it under
+the variant (CIRISClient#383; CSD-005 gap `people-group-rows` stays open for
+today's grid). A group's row opens that group's page (CSD-103, which takes the
+group as its input; §6.3, 11, decided), and under the variant the page draws
+that one group. Today's grid lists every group of a tier on one page, each in
+its own section (CSD-103 gap `one-group-per-page`). A household's row is not
+drawn: `GET /v1/communities` lists no household and a 0.6 node founds none
+(CSD-103 gap `households-on-this-page`).
 
 **Your devices opens on the device list** (the client lead, 2026-12-18, §6.3,
 12). Your devices is the one entry that holds several cards and does not list

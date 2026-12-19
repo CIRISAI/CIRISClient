@@ -31,6 +31,12 @@ interface ContactsApi {
      */
     suspend fun listRooms(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> = emptyList()
 
+    /**
+     * `GET {nodeUrl}/v1/notes`, read for `self_rooms` only: which listed room is the notes room a 0.6 node keeps
+     * (CSD-005 `notes`, CIRISServer#1027). A node that names none (0.5 answers one `room`) answers that one or none.
+     */
+    suspend fun notesRooms(nodeUrl: String): List<String> = emptyList()
+
     /** `PUT {nodeUrl}/v1/contacts/{key_id}/name {display_name}`: the owner's own label for a person; null clears it (#380). */
     suspend fun setContactName(nodeUrl: String, keyId: String, name: String?): Unit =
         throw UnsupportedOperationException("setContactName")
@@ -67,6 +73,7 @@ class ClientContactsApi(private val client: CIRISApiClient) : ContactsApi {
     override suspend fun listContacts(nodeUrl: String): ContactListResponse = client.listContacts(nodeUrl)
     override suspend fun listPeers(): FederationPeerListResponse = client.listFederationPeers()
     override suspend fun listRooms(nodeUrl: String) = client.listCommunities(nodeUrl).communities
+    override suspend fun notesRooms(nodeUrl: String): List<String> = client.readNotes(nodeUrl).selfRooms
     override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) = client.putContactName(keyId, name, nodeUrl)
     override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse =
         client.addContact(keyId, nodeUrl = nodeUrl)

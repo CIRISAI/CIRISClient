@@ -84,6 +84,8 @@ class ContactsViewModel(
      */
     private val readRooms: suspend () -> List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
         { api.listRooms(nodeUrl()) },
+    /** The rooms the notes answer names (`GET /v1/notes` `self_rooms`), asked only for People's Groups section. */
+    private val readNotesRooms: suspend () -> List<String> = { api.notesRooms(nodeUrl()) },
 ) : BaseFederationViewModel(apiClient) {
 
     /** The node's edition now. Edition 2 is a 0.6 node, where a contact is a local entry. */
@@ -296,6 +298,108 @@ class ContactsViewModel(
     // first read is the screen's when it opens (CSD-005 `load`), or the session's when it arrives
     // ([sessionStarted]), whichever comes first; [nodeChanged] reads only after one of them.
 
+    // ── Groups (CSD-005 §2: People under the destinations shell, CIRISClient#383) ──
+
+    /**
+     * What the node said to the Groups section's read, `GET /v1/communities` (CSD-005 §2.1, `groups`). Its own read:
+     * nothing here is drawn from the contacts read, nor the reverse. [GroupsRead.NotAsked] until the People
+     * destination asks ([loadGroups]); today's grid never does, so it reads no groups and no notes.
+     */
+    private val _groupsRead = MutableStateFlow<GroupsRead>(GroupsRead.NotAsked)
+    val groupsRead: StateFlow<GroupsRead> = _groupsRead.asStateFlow()
+
+    /**
+     * Which listed rooms the notes answer names (`GET /v1/notes` `self_rooms`, CSD-005 `notes`): read only to keep the
+     * notes room out of Groups until the room row says what a room is (CIRISServer#1027). Asked once the groups
+     * answered with any group; every ask of the groups lets it go.
+     */
+    private val _notesRooms = MutableStateFlow<NotesRoomsRead>(NotesRoomsRead.NotAsked)
+    val notesRooms: StateFlow<NotesRoomsRead> = _notesRooms.asStateFlow()
+
+    /** The People destination asked for the groups once: [refresh] asks them again with the contacts. */
+    private var groupsWanted = false
+
+    /** Bumped per groups read, so an answer to an older ask is dropped. */
+    private var groupsRequest = 0L
+
+    /**
+     * Ask the groups (CSD-005 `load`, `refresh`, `groups_retry`). The last answer is dropped first, and the notes
+     * answer with it: the section draws loading until the node answers. A non-2xx with a reason id is a refusal;
+     * anything else that is not a list (no answer, a 5xx, a bare 404) is a read that failed, never a kind of node.
+     */
+    fun loadGroups() {
+        groupsWanted = true
+        val epoch = sessionEpoch
+        val url = nodeUrl()
+        val request = ++groupsRequest
+        _groupsRead.value = GroupsRead.Loading
+        _notesRooms.value = NotesRoomsRead.NotAsked
+        viewModelScope.launch {
+            fun mine() = current(epoch, url) && request == groupsRequest
+            try {
+                val groups = peopleGroups(readRooms())
+                if (!mine()) return@launch
+                _groupsRead.value = GroupsRead.Listed(groups)
+                // Only a list that holds a group can hold the notes room (CSD-005 `load_notes`).
+                if (groups.isNotEmpty()) loadNotesRooms(::mine)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                if (!mine()) return@launch
+                _groupsRead.value = if (e.reasonId != null) GroupsRead.Refused(e) else GroupsRead.Failed(e.detail)
+                PlatformLogger.w(tag, "[loadGroups] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+            } catch (e: Exception) {
+                if (!mine()) return@launch
+                _groupsRead.value = GroupsRead.Failed(e.message ?: e::class.simpleName)
+                PlatformLogger.w(tag, "[loadGroups] failed: ${e::class.simpleName}")
+            }
+        }
+    }
+
+    private suspend fun loadNotesRooms(mine: () -> Boolean) {
+        _notesRooms.value = NotesRoomsRead.Loading
+        try {
+            val named = readNotesRooms().toSet()
+            if (mine()) _notesRooms.value = NotesRoomsRead.Answered(named)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Not answered: the notes room cannot be told from a group of one, and the section says so.
+            if (mine()) _notesRooms.value = NotesRoomsRead.Failed
+            PlatformLogger.w(tag, "[loadGroups] notes not read: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+        }
+    }
+
+    private fun dropGroups() {
+        groupsRequest += 1
+        _groupsRead.value = GroupsRead.NotAsked
+        _notesRooms.value = NotesRoomsRead.NotAsked
+    }
+
+    // ── The one outcome line (CSD-005 `result`, CIRISConstitution#282 ruling 2) ──
+
+    /**
+     * What the last add, remove or decline left, as it was when that write ended: the next one's result replaces it.
+     * A snapshot, so nothing that happens later (a held code's retry, a quiet read) rewrites it. Drawn by the People
+     * destination only; today's grid draws the three flows each write also publishes, unchanged.
+     */
+    private val _outcome = MutableStateFlow<PeopleOutcome>(PeopleOutcome.None)
+    val outcome: StateFlow<PeopleOutcome> = _outcome.asStateFlow()
+
+    /** Bumped with every [outcome] a write publishes, so the screen can act once per result (an answered add empties the field). */
+    private val _outcomeSeq = MutableStateFlow(0L)
+    val outcomeSeq: StateFlow<Long> = _outcomeSeq.asStateFlow()
+
+    private fun publishOutcome(o: PeopleOutcome) {
+        _outcome.value = o
+        _outcomeSeq.value += 1
+    }
+
+    /** The line's one Close (CSD-005 `result_dismiss`), and leaving the screen: it puts the line away and changes nothing else. */
+    fun dismissOutcome() {
+        _outcome.value = PeopleOutcome.None
+    }
+
     /** The first read, and the screen's on entry. Safe to call from a LaunchedEffect. */
     fun load() {
         refresh()
@@ -314,6 +418,8 @@ class ContactsViewModel(
     fun refresh() {
         refreshContacts()
         refreshPeers()
+        // People under the destinations shell reads its groups with its contacts (CSD-005 `refresh`).
+        if (groupsWanted) loadGroups()
     }
 
     /** Pull a fresh contact list (browse mode). */
@@ -505,10 +611,13 @@ class ContactsViewModel(
                 api.declinePairRoomInvite(url, invite.proposalId)
                 if (!current(epoch, url)) return@launch
                 _pairInvites.value = _pairInvites.value - contactKeyId
+                // Answered: no line of its own. The invitation leaving the row is what shows it.
+                publishOutcome(PeopleOutcome.None)
                 refreshPairInvites(epoch, url)
             } catch (e: NodeRefusal) {
                 if (!current(epoch, url)) return@launch
                 _declineRefusal.value = e
+                publishOutcome(if (e.isNoAnswer()) PeopleOutcome.DeclineFailed else PeopleOutcome.DeclineRefused(e.reasonId, e.detail))
                 if (e.isNoAnswer()) refreshPairInvites(epoch, url)
                 PlatformLogger.w(tag, "[declinePairInvite] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
@@ -516,6 +625,7 @@ class ContactsViewModel(
                 // No answer: the decline may already be signed and recorded. Say it
                 // isn't known, and re-read what is still waiting.
                 _declineRefusal.value = NodeRefusal(null, null, 0)
+                publishOutcome(PeopleOutcome.DeclineFailed)
                 refreshPairInvites(epoch, url)
                 PlatformLogger.e(tag, "[declinePairInvite] ${e.message}", e)
             } finally {
@@ -606,6 +716,8 @@ class ContactsViewModel(
         _pairInvites.value = emptyMap()
         _declineRefusal.value = null
         _removal.value = null
+        _outcome.value = PeopleOutcome.None
+        dropGroups()
         // A pending code was pasted on the node that answered 202; POSTing it
         // at another node would add the contact THERE. Dropped, like the list.
         dropPending()
@@ -668,6 +780,7 @@ class ContactsViewModel(
                 _addNotKnown.value = false
                 _justAdded.value = existing
                 _addOutcome.value = AddContactOutcome.ALREADY
+                publishOutcome(PeopleOutcome.Added(existing, AddContactOutcome.ALREADY))
                 return
             }
         }
@@ -686,17 +799,24 @@ class ContactsViewModel(
                     PlatformLogger.i(tag, "[addContact] the node's not-yet names a listed contact; shown as that contact")
                     _justAdded.value = existing
                     _addOutcome.value = AddContactOutcome.ALREADY
+                    publishOutcome(PeopleOutcome.Added(existing, AddContactOutcome.ALREADY))
                 } else if (added.pending) {
                     recordPending(trimmed, added)
                     _addOutcome.value = AddContactOutcome.PENDING
+                    publishOutcome(PeopleOutcome.Added(null, AddContactOutcome.PENDING, heldCode = trimmed))
                     startPendingLoop(trimmed, immediate = false)
                 } else {
                     publishAdded(trimmed, added)
+                    publishOutcome(
+                        if (added.namesADevice) PeopleOutcome.DeviceCode
+                        else PeopleOutcome.Added(_justAdded.value, _addOutcome.value ?: AddContactOutcome.ADDED),
+                    )
                 }
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
                 if (e.isNoAnswer()) {
                     _addNotKnown.value = true
+                    publishOutcome(PeopleOutcome.AddFailed)
                     refreshContacts()
                     return@launch
                 }
@@ -706,6 +826,7 @@ class ContactsViewModel(
                     if (ContactCodeFormat.refusalMeansNewer(e.reasonId, ContactCodeFormat.tokenOf(e.body), trimmed)) ContactCodeFormat.NEWER_LINE
                     else e.reasonId
                 _addError.value = e.detail
+                publishOutcome(PeopleOutcome.AddRefused(_addRefusalReasonId.value, e.detail))
                 PlatformLogger.w(
                     tag,
                     "[addContact] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
@@ -713,6 +834,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
                 _addNotKnown.value = true
+                publishOutcome(PeopleOutcome.AddFailed)
                 refreshContacts()
                 PlatformLogger.e(tag, "[addContact] ${e.message}", e)
             } finally {
@@ -1026,6 +1148,7 @@ class ContactsViewModel(
                 val resp = withdraw.removeContact(url, trimmed)
                 if (epoch != sessionEpoch) return@launch
                 _removal.value = contactRemovalOf(resp, edition())
+                _removal.value?.let { publishOutcome(PeopleOutcome.Removed(it)) }
                 PlatformLogger.i(
                     tag,
                     "[removeContact] ${trimmed.take(16)}… withdrawn=${resp.withdrawn.size} " +
@@ -1042,10 +1165,15 @@ class ContactsViewModel(
                 } else {
                     ContactRemoval.Refused(trimmed, e.reasonId, e.detail)
                 }
+                publishOutcome(
+                    if (e.isNoAnswer() || e.isRouteMissing()) PeopleOutcome.RemoveFailed(trimmed)
+                    else PeopleOutcome.RemoveRefused(trimmed, e.reasonId, e.detail),
+                )
                 PlatformLogger.w(tag, "[removeContact] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
                 _removal.value = ContactRemoval.NotKnown(trimmed)
+                publishOutcome(PeopleOutcome.RemoveFailed(trimmed))
                 refreshContacts()
                 PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
@@ -1377,6 +1505,9 @@ class ContactsViewModel(
         dropContactCode()
         _removing.value = null
         _removal.value = null
+        _outcome.value = PeopleOutcome.None
+        groupsWanted = false
+        dropGroups()
     }
 }
 
@@ -1462,3 +1593,100 @@ fun contactRemovalOf(resp: RemoveContactResponse, edition: NodeEdition = NodeEdi
     } else {
         ContactRemoval.StillActive(resp.keyId, resp.withdrawn.size, resp.remainingGrants)
     }
+
+// ── People under the destinations shell (CSD-005 §2, §2.1; CIRISClient#383) ──────────────────────────────────────
+
+/** What the node said to the Groups section's read, `GET /v1/communities` (CSD-005 `groups`). Exactly one at a time. */
+sealed interface GroupsRead {
+    data object NotAsked : GroupsRead
+    data object Loading : GroupsRead
+
+    /** The node answered with its rooms; [groups] is the ones People lists ([peopleGroups]), which may be none. */
+    data class Listed(val groups: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>) : GroupsRead
+
+    /** The node answered no, with a reason id. */
+    data class Refused(val refusal: NodeRefusal) : GroupsRead
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id (a bare 404 included). */
+    data class Failed(val detail: String?) : GroupsRead
+}
+
+/** What the notes read said about which rooms are the notes room (CSD-005 `notes`). */
+sealed interface NotesRoomsRead {
+    data object NotAsked : NotesRoomsRead
+    data object Loading : NotesRoomsRead
+    data class Answered(val rooms: Set<String>) : NotesRoomsRead
+    data object Failed : NotesRoomsRead
+}
+
+/**
+ * Which rooms are groups on People (CSD-005 §2, "Which rooms are groups"): every room the node does not call a pair,
+ * a room of two included, in the order of their names. The rule CSD-103's roster reads
+ * ([CommunitiesViewModel.rosterRoomsFor]), across tiers: People spans circles.
+ */
+fun peopleGroups(
+    rooms: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,
+): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
+    rooms.filter { !it.isPair }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
+
+/** A group's name as the node serves it: its `display_name` where the row has one, else its `name`. */
+fun groupName(room: ai.ciris.mobile.shared.models.federation.CommunityRoom): String =
+    room.servedName?.takeIf { it.isNotBlank() } ?: room.name
+
+/**
+ * The groups drawn as rows (CSD-005 `group_row`): every listed group but a room the notes ANSWER names. While the
+ * notes read is out, or where it did not answer, the notes room cannot be told from a group of one and is drawn.
+ */
+fun groupRows(
+    groups: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,
+    notes: NotesRoomsRead,
+): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
+    if (notes is NotesRoomsRead.Answered) groups.filter { it.communityId !in notes.rooms } else groups
+
+/** The card's `result` values (CSD-005 `csd:inputs`), one per outcome a write can leave on the line. */
+enum class PeopleResult {
+    NONE, ADDED, DEVICE_CODE, ADD_REFUSED, ADD_FAILED, REMOVED, REMOVE_REFUSED, REMOVE_FAILED, DECLINE_REFUSED, DECLINE_FAILED
+}
+
+/**
+ * What the one outcome line holds (CSD-005 `result`). Each value is one act's outcome, so the line is attributable
+ * to one write; no answer (`*Failed`) is its own value and never a refusal.
+ */
+sealed interface PeopleOutcome {
+    val result: PeopleResult
+
+    data object None : PeopleOutcome { override val result = PeopleResult.NONE }
+
+    /**
+     * The add's `kind: user` answer, in one of its three wordings ([how]): added, already a contact, or accepted and
+     * waiting for their key ([heldCode] is then the code the held row carries). [contact] is whom "Open chat" opens;
+     * null while waiting, when there is no contact yet.
+     */
+    data class Added(val contact: Contact?, val how: AddContactOutcome, val heldCode: String? = null) : PeopleOutcome {
+        override val result = PeopleResult.ADDED
+    }
+
+    /** The add's `kind: node` answer: a device's code, not a person's. */
+    data object DeviceCode : PeopleOutcome { override val result = PeopleResult.DEVICE_CODE }
+
+    data class AddRefused(val reasonId: String?, val detail: String?) : PeopleOutcome {
+        override val result = PeopleResult.ADD_REFUSED
+    }
+
+    data object AddFailed : PeopleOutcome { override val result = PeopleResult.ADD_FAILED }
+
+    /** The removal's answer, as the node reported it (removed, removed from this device's list, or some grants still active). */
+    data class Removed(val removal: ContactRemoval) : PeopleOutcome { override val result = PeopleResult.REMOVED }
+
+    data class RemoveRefused(val keyId: String, val reasonId: String?, val detail: String?) : PeopleOutcome {
+        override val result = PeopleResult.REMOVE_REFUSED
+    }
+
+    data class RemoveFailed(val keyId: String) : PeopleOutcome { override val result = PeopleResult.REMOVE_FAILED }
+
+    data class DeclineRefused(val reasonId: String?, val detail: String?) : PeopleOutcome {
+        override val result = PeopleResult.DECLINE_REFUSED
+    }
+
+    data object DeclineFailed : PeopleOutcome { override val result = PeopleResult.DECLINE_FAILED }
+}

@@ -69,8 +69,12 @@ no family kind to the rooms it founds, CSD-005 §2.1), so on 0.6 the page reads
 the community routes; a household's own routes are CSD-101's (§3 there),
 **0.6: pending (CIRISServer)**.
 
-Today the screen is the tier's roster: it lists every room of the circle it is
-opened in, each in its own section (gap `one-group-per-page`).
+Under `CIRIS_VARIANT_SHELL=destinations` (test mode only; CIRISClient#383) the
+page is one group's: a group's row on People opens it for that group, and it
+draws that group's section alone, titled "Members". It still reads the list
+(`GET /v1/communities`) and picks the group out of it. Without the variant the
+screen is the tier's roster: it lists every room of the circle it is opened in,
+each in its own section (gap `one-group-per-page`, which covers both).
 
 **The Chats list moved to CSD-110.** This card's first edition also described
 `community-chats` and `affiliations-chats`. Those are `CommunityChatsScreen`,
@@ -528,10 +532,10 @@ observed on a running node.** The exact shapes are §3.2.
 ```yaml csd:code_gaps
 - id: one-group-per-page
   card: 'the page takes one group and draws that group from GET /v1/communities/{community_id}: its members, its invitations, Invite or Add, Remove; a group the person is no longer in is `gone` (section 1, decided 2026-12-18, CSD-149 section 6.3, 11)'
-  code: 'CommunityRosterScreen takes no group: it reads GET /v1/communities and draws every room of its tier in its own section, each with its own add control'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'rooms = \{ CommunitiesViewModel\.rosterRoomsFor\(it, viewModel\.tier\) \}'
-  blocked_on: 'CIRISClient#383'
+  code: 'under the destinations shell (CIRIS_VARIANT_SHELL=destinations, test mode) the page is handed the group whose row on People opened it and draws that group alone, but from the list read (GET /v1/communities, filtered to the group), not from GET /v1/communities/{community_id}; a group the list no longer holds is drawn as gone, in the node''s sentence for community.not_found. Today''s grid hands it no group: CommunityRosterScreen then draws every room of its tier in its own section, each with its own add control. It closes when the destinations shell is the shell and the page reads the one group'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'group = groupPage\.takeIf \{ shellIsDestinations\(\) \}'
+  blocked_on: 'CIRISClient#385'
 - id: chat-details-open-no-group-page
   card: 'a chat''s details offer its group''s page for every room the node does not call a pair, so a group of two reaches its members, rule and Leave from the chat (section 1; CIRISClient#523)'
   code: 'the chat screen opens no group page: its details are a message''s attestation details, and nothing in the chat leads to the roster'
