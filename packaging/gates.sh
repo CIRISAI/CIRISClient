@@ -102,6 +102,10 @@ python3 packaging/check_english_fragments.py
 # English, a refusal and a rejection each fail the run with the keys named (CIRISClient#527).
 # No call is made and nothing is written; .github/workflows/i18n-lane.yml runs it before every lane.
 python3 localization/localize.py --self-test
+# A person reads "this device" and "AI assistant"; "node" and "agent" stay only where
+# packaging/person_words_technical.tsv says why (CIRISClient#381). Ratchet: packaging/person_words_baseline.tsv.
+python3 packaging/check_person_words.py --self-test
+python3 packaging/check_person_words.py
 # A person is shown a name, "your <device>" or a stated fallback; a urn, key id or row hash never
 # fills a title, a header or a sentence (CIRISClient#406). Ratchet: packaging/raw_ids_baseline.json.
 python3 packaging/check_no_raw_ids.py --self-test
