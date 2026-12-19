@@ -915,6 +915,24 @@ def test_the_real_nav_map_reaches_the_seeded_flows_first_screens():
         assert start in hops or start in flow_only, f"{spec.flow}: no way to Screen.{start}"
 
 
+def test_under_the_destinations_shell_the_runner_walks_that_shells_presses():
+    """An app that says it draws the destinations shell (`/state` variants) has none of the grid's tags, so the
+    runner walks CSD-149 section 2.11's: Me, then Your devices, to the devices page (CIRISClient#544). A screen
+    behind a tag nothing draws yet has no hop there. Today's grid is the default and its hops do not move."""
+    grid, _ = run_flows.nav_hops(has_agent=False)
+    assert grid == run_flows.nav_hops(has_agent=False, shell="control")[0]
+    assert grid["MyDevices"][0] == "btn_my_things"
+    dest, _ = run_flows.nav_hops(has_agent=False, shell="destinations")
+    assert dest["MyDevices"] == ["destination_me", "nav_me_devices"]
+    assert dest["Contacts"] == ["destination_people"]
+    assert not any(t.startswith(("circle_", "tab_", "btn_my_things")) for chain in dest.values() for t in chain)
+    from testing.gate import nav_map
+    proposed = {sc for sc, v in nav_map.build_destinations(has_agent=False).items() if any(v["proposed"])}
+    assert not proposed & set(dest), "a hop through a tag nothing draws"
+    with pytest.raises(ValueError):
+        run_flows.nav_hops(has_agent=False, shell="destination")
+
+
 def test_navigate_opens_the_single_card_when_a_compact_tab_lists_it():
     """Phones list a one-card tab before opening it (iOS, #97); the runner
     opens the only row instead of reporting 'landed on CircleTab'."""

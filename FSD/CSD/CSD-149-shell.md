@@ -663,8 +663,8 @@ above the list; CSD-095's held changes to your devices are drawn under them
 row on that page. The key roster (CSD-037) is the ID entry's. Approving a new
 device is then Me, Your devices, Add a device, the request's Approve, and
 Approve on the sheet: five steps, two of them navigation, one press fewer than
-a list of three cards. The app lags (Add a device leaves for My keys, CSD-133
-gap `add-device-leaves-for-my-keys`).
+a list of three cards. Built behind the variant (CIRISClient#544): the page
+draws both cards there, and the grid keeps its link to My keys (CSD-133).
 
 The two tables below say it in the form the host's shell part reads
 (`testing/gate/nav_map.py`, with §2.7 and the table of tags above). A card in
@@ -941,8 +941,8 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     recommended). Your devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new
     device (§2.11, "Your devices opens on the device list"; planned at five
-    steps, two of them navigation). The code lags (CSD-133 gap
-    `add-device-leaves-for-my-keys`).
+    steps, two of them navigation). Built behind the variant
+    (CIRISClient#544, CSD-133).
 
 13. **What the ruling on the notice leaves open** (CIRISConstitution#251,
     2026-12-19: "not stated in draft 7"). Each stays open here and in

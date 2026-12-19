@@ -45,8 +45,9 @@ stills:
   - {name: phone_first_step, device: b, after: CSD-083.you_add_device, caption: "the iPhone: step 1, after choosing to add this device"}
   # NO ACT NAMES THIS MOMENT, so it is today's step number (arm A's plan): after the node's second answer to the
   # phone's `join` (kind=joined), which follows `send`. `after: CSD-093.send` would be the press, before the answer
-  # and before the number is drawn. Under the destinations shell this moment is one step earlier; that arm stops
-  # before the approver on a leg until the shell is built (CSD-149). testing/test_harness_caller.py holds the step.
+  # and before the number is drawn. Under the destinations shell this moment is one step earlier, and the
+  # numbered step there is the other device's, so that arm does not take this still (CIRISHarness#82; see
+  # ux_before_add_device.yaml). testing/test_harness_caller.py holds the step.
   - {name: phone_match, device: b, after: 44, caption: "the iPhone: the request is sent; the number and words"}
   # After the press on device_approve_open, not after device_match: on a 1200 x 800 window the request and its
   # number are below the fold until the owner scrolls to it, which that press does. Run 49221559712.

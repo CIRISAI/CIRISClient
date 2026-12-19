@@ -54,14 +54,18 @@ stills:
   - {name: phone_first_step, device: b, after: CSD-083.you_add_device, caption: "the phone: step 1, after choosing to add this device"}
   # NO ACT NAMES THIS MOMENT, so it is today's step number (arm A's plan): after the node's second answer to the
   # phone's `join` (kind=joined), which follows `send`. `after: CSD-093.send` would be the press, before the answer
-  # and before the number is drawn. Under the destinations shell this moment is one step earlier; that arm stops
-  # before the approver on a leg until the shell is built (CSD-149). testing/test_harness_caller.py holds the step.
+  # and before the number is drawn. Under the destinations shell (arm B) the plan is one step shorter before this
+  # moment, so step 44 there is the next step, the engine's `agree` on the desktop, which is not a step of the phone:
+  # arm B does not take this still, and the leg says so as an error of its stills with the scene passed (run
+  # 50469585585: "step 44 never ran on device b"; CIRISHarness#82 asks for a name for the moment). Arm B runs past
+  # the approver since CIRISClient#544. testing/test_harness_caller.py holds the step, and that arm B takes neither.
   - {name: phone_match, device: b, after: 44, caption: "the phone: the request is sent; the number and words"}
   # After the press on device_approve_open, not after device_match: on a 1200 x 800 window the request and its
   # number are below the fold until the owner scrolls to it, which that press does. Run 49221559712.
   - {name: owner_match, device: a, after: CSD-094.device_approve_open, caption: "the desktop: the request with its number and words, and the question"}
   # NO ACT NAMES THIS MOMENT either: after the node's answer to the approval (requests, phase=confirmed), which
-  # follows the confirm `device_approve`; the act would be the press, before the answer. Today's step number.
+  # follows the confirm `device_approve`; the act would be the press, before the answer. Today's step number. Under
+  # arm B step 50 is the phone's next press (`you_next`), not a step of the desktop: not taken there either.
   - {name: owner_approved, device: a, after: 50, caption: "the desktop: after the owner approved"}
   - {name: phone_done, device: b, after: end, caption: "the phone: where the wizard ends, signed in"}
   - {name: owner_end, device: a, after: end, caption: "the desktop at the end: the request's line says Added"}
