@@ -1529,7 +1529,7 @@
     "accord_op_view_details": "Voir les détails",
     "accord_op_withdraw": "Retirer…",
     "accord_open_trust_root": "La confiance de cet appareil dans la racine",
-    "accord_open_trust_root_meta": "Quelles racines ce nœud approuve, adopter une graine, retirer sa confiance à une racine",
+    "accord_open_trust_root_meta": "À quelles racines cet appareil fait confiance, adopter une graine, retirer sa confiance à une racine",
     "accord_pending_empty": "Aucune cosignature en attente.",
     "accord_post_announce": "Publier l'annonce",
     "accord_quorum": "Quorum {signed} / {threshold}",
@@ -6444,7 +6444,7 @@
       "hardware_custody_unavailable": "Cet appareil ne dispose d'aucun matériel capable de sceller une clé (pas de TPM ni d'enclave sécurisée), donc rien n'a été configuré. Vous pouvez utiliser la garde logicielle à la place : la clé est conservée dans un fichier chiffré sur cet appareil."
     },
     "announce_not_your_node": "cet appareil ne vous appartient pas, il ne vous revient donc pas de l'annoncer",
-    "announce_refused": "la propriété de ce nœud n'a pas pu être annoncée depuis cet appareil",
+    "announce_refused": "la propriété de cet appareil n'a pas pu être annoncée depuis cet appareil",
     "sessions_unavailable": "Impossible de déterminer lequel de vos appareils répond. Réessayez dans un instant.",
     "roster_proposal_unknown": "Il n'existe aucune modification ouverte de vos appareils portant cet identifiant.",
     "roster_own_proposal": "Cet appareil a proposé cette modification ; un autre de vos appareils y répond.",
