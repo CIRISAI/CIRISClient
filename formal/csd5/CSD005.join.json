@@ -370,8 +370,7 @@
    "per": "group",
    "present": "group_row",
    "tags": {
-    "root": "scope_contacts_group_scope.<group>",
-    "group": "scope_contacts_group_scope__group.<group>"
+    "root": "scope_contacts_group_scope.<group>"
    }
   },
   {

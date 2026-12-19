@@ -206,7 +206,12 @@ data class FileWritten(
 data class NoteListing(
     val room: String = "",
     val notes: List<Note> = emptyList(),
-)
+    /** Every room the answer names as the notes room (0.6 `self_rooms`); a 0.5 answer names [room] alone. */
+    @kotlinx.serialization.Transient
+    val selfRoomsNamed: List<String>? = null,
+) {
+    val selfRooms: List<String> get() = selfRoomsNamed ?: listOfNotNull(room.takeIf { it.isNotBlank() })
+}
 
 @Serializable
 data class Note(

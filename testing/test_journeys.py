@@ -178,15 +178,33 @@ def test_the_chat_s_own_path_under_arm_b_is_one_press_to_people(j, has_agent):
 
 @pytest.mark.parametrize("has_agent", [False, True])
 @pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_reaches_the_group_through_people_s_drawn_tag_and_a_proposed_row(j, has_agent, window):
+def test_arm_b_reaches_the_group_through_people_s_tag_and_the_group_s_row_both_drawn(j, has_agent, window):
     p = _plan_b(j, "group_member_invited", has_agent, window)
     assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
     nav = [s.inst for s in p.steps if s.other.get("navigation")]
     assert nav == ["destination_people", "row_contacts_group.<group>"]
     # the engine's step carries no `proposed`; the map says the frame draws People's tag (CIRISClient#543) and the
-    # group's row is CSD-005's, still proposed (CSD-149 §2.11's last column)
+    # group's row, CSD-005's, is drawn under the variant too (CIRISClient#383; CSD-149 §2.11's last column)
     tags, proposed = nav_map.hops_destinations(B.opening(has_agent), "CommunityRoster", has_agent=has_agent)
-    assert tags == nav and proposed == [False, True]
+    assert tags == nav and proposed == [False, False]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_arm_b_s_own_group_journey_walks_people_s_card_to_the_group_s_row(j, has_agent, window):
+    """`group_member_invited_destinations` (CIRISClient#383): the group's row is CSD-005's own act, so the journey
+    walks that card (its reads included) and does not take the row as a bare shell press. The person's steps are the
+    same six as the shell-only plan above: People, the row, and the page's four."""
+    p = _plan_b(j, "group_member_invited_destinations", has_agent, window)
+    assert p.counts() == {"steps": 15, "person": 6, "navigation": 1, "app": 3, "node": 6}
+    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
+    person = [s.label.split(" (")[0] for s in p.steps if s.by == "person"]
+    assert person == ["press destination_people", "press open_group", "press add_open", "pick add_contact.contact",
+                      "press add_submit_invite", "confirm invite"]
+    row = next(s for s in p.steps if s.label.startswith("press open_group"))
+    assert "btn_contacts_open_group.$id" in row.tags       # the tag the screen draws (PeopleTags.groupOpen)
+    # nothing of People's is left unasked on this path: the Groups section is drawn under the variant
+    assert "CSD-005" not in p.not_asked()
 
 
 #: Task 2's own steps on the approving device, after the navigation: Add a device (CSD-094 `device_open`), the
@@ -340,6 +358,12 @@ def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_dr
     card = nav_map.shell_card()
     drawn_by_card = {t for t, p in card["proposed"].items() if not p}
     drawn_by_app = {f"destination_{d}" for d in nav_map.DESTINATION_NAMES} | {e["tag"] for e in k["entries"]}
+    # A row inside a destination's list is its card's screen's, not the frame's: People's group row (CIRISClient#383)
+    # is drawn where the screen's tag builder makes it and the app hands the screen its destination under the variant.
+    people = (SHELL_KT.parent / "ui" / "screens" / "PeopleSupport.kt").read_text(encoding="utf-8")
+    app = (SHELL_KT.parent / "CIRISApp.kt").read_text(encoding="utf-8")
+    if 'fun group(id: String) = "row_contacts_group.$id"' in people and "destination = peopleDestination" in app:
+        drawn_by_app.add("row_contacts_group.<group>")
     assert drawn_by_app == drawn_by_card, (sorted(drawn_by_app ^ drawn_by_card))
 
 

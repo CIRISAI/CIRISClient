@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.viewmodels.ContactsRead
+import ai.ciris.mobile.shared.platform.messageKey
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.Contact
@@ -115,6 +116,125 @@ object PeopleTags {
     const val ACCEPT_CONFIRM_PREFIX = "contacts_chat_accept"
     const val DECLINE_CONFIRM_PREFIX = "contacts_chat_decline"
     const val DECLINE_REFUSAL = "contacts_chat_decline_refusal"
+
+    // ── People under the destinations shell (CSD-005 §2, §2.1; CIRISClient#383). The names the card derives. ──
+    /** The contacts' own state block under the destinations shell, by the names the card derives (CSD-005 `list`). */
+    const val LIST_LOADING = "state_contacts_list__loading"
+    const val LIST_ERROR = "state_contacts_list__error"
+    const val LIST_REFUSED = "state_contacts_list__refused"
+    const val LIST_EMPTY = "state_contacts_list__empty"
+    const val LIST_POPULATED = "state_contacts_list__populated"
+    /** The Groups section's own state block, one tag per state (CSD-005 `groups`). */
+    const val GROUPS_LOADING = "state_contacts_groups__loading"
+    const val GROUPS_ERROR = "state_contacts_groups__error"
+    const val GROUPS_REFUSED = "state_contacts_groups__refused"
+    const val GROUPS_EMPTY = "state_contacts_groups__empty"
+    const val GROUPS_POPULATED = "state_contacts_groups__populated"
+    /** The section's own Try again, under a groups read that failed or was refused. */
+    const val GROUPS_RETRY = "btn_contacts_groups_retry"
+    /** A group's row, which opens that group's page (CSD-103); CSD-149 §2.11's tag. */
+    fun group(id: String) = "row_contacts_group.$id"
+    /** The row's Open, the act the row's press also does. */
+    fun groupOpen(id: String) = "btn_contacts_open_group.$id"
+    /** The row's circle, as the read serves it. */
+    fun groupScope(id: String) = "scope_contacts_group_scope.$id"
+    /** Under the section where the notes read got no answer. */
+    const val NOTES_UNREAD = "txt_contacts_notes_unread"
+    /** The paste sentence drawn in place of the scan control where `camera = none`. */
+    const val SCAN_PASTE = "scan_contacts_code_paste__paste"
+    /** The one outcome line (CSD-005 `result`): one tag per act and kind of result, one Close. */
+    const val RESULT_ADD_ANSWERED = "txt_contacts_add_answered"
+    const val RESULT_ADD_REFUSED = "txt_contacts_add_refusal"
+    const val RESULT_REMOVE = "txt_contacts_remove_result"
+    const val RESULT_DECLINE = "txt_contacts_chat_decline_refusal"
+    const val RESULT_DISMISS = "btn_contacts_result_dismiss"
+}
+
+/** The registry's context key `camera` (draft 7; CIRISConstitution#282, ruling 1): can this device scan a code. */
+enum class CameraContext { READY, NONE }
+
+/**
+ * The context value for what the platform said BEFORE the screen opened. A camera this app may use, or may ask
+ * to use, is [CameraContext.READY]: the scan control is drawn, and the prompt is the person's own press. Access
+ * refused, or no camera, is [CameraContext.NONE]: the sentence that says to paste. There is no third value: no
+ * loading and no error of it.
+ */
+fun cameraContextOf(access: ai.ciris.mobile.shared.platform.QrCameraAccess): CameraContext = when (access) {
+    ai.ciris.mobile.shared.platform.QrCameraAccess.Granted,
+    ai.ciris.mobile.shared.platform.QrCameraAccess.Askable,
+    -> CameraContext.READY
+    ai.ciris.mobile.shared.platform.QrCameraAccess.Denied,
+    is ai.ciris.mobile.shared.platform.QrCameraAccess.Unavailable,
+    -> CameraContext.NONE
+}
+
+/** The sentence drawn where `camera = none`, as a localization key: why there is nothing to scan with, and to paste. */
+fun cameraNoneMessageKey(access: ai.ciris.mobile.shared.platform.QrCameraAccess): String = when (access) {
+    is ai.ciris.mobile.shared.platform.QrCameraAccess.Unavailable ->
+        ai.ciris.mobile.shared.platform.QrScanState.Unavailable(access.reason).messageKey()
+    else -> ai.ciris.mobile.shared.platform.QrScanState.PermissionDenied.messageKey()
+} ?: "mobile.qr_scan_unavailable_platform"
+
+/**
+ * A run can say which value the context has (`CIRIS_VARIANT_CAMERA=ready|none`, test mode only, through
+ * [ai.ciris.mobile.shared.testing.UxVariants]); anything else is what the platform says. So a machine with a camera
+ * can show the screen a machine without one draws, and the reverse.
+ */
+fun settledCameraAccess(
+    platform: ai.ciris.mobile.shared.platform.QrCameraAccess,
+    forced: String = ai.ciris.mobile.shared.testing.UxVariants.of("CAMERA"),
+): ai.ciris.mobile.shared.platform.QrCameraAccess = when (forced) {
+    "ready" -> ai.ciris.mobile.shared.platform.QrCameraAccess.Granted
+    "none" -> ai.ciris.mobile.shared.platform.QrCameraAccess.Unavailable(ai.ciris.mobile.shared.platform.QrScanUnavailable.NO_CAMERA)
+    else -> platform
+}
+
+/** The one state the Groups section is in (CSD-005 §2.1, the `groups` StateBlock). */
+enum class GroupsSectionState { IDLE, LOADING, ERROR, REFUSED, EMPTY, POPULATED }
+
+fun groupsSectionState(read: ai.ciris.mobile.shared.viewmodels.GroupsRead): GroupsSectionState = when (read) {
+    ai.ciris.mobile.shared.viewmodels.GroupsRead.NotAsked -> GroupsSectionState.IDLE
+    ai.ciris.mobile.shared.viewmodels.GroupsRead.Loading -> GroupsSectionState.LOADING
+    is ai.ciris.mobile.shared.viewmodels.GroupsRead.Failed -> GroupsSectionState.ERROR
+    is ai.ciris.mobile.shared.viewmodels.GroupsRead.Refused -> GroupsSectionState.REFUSED
+    is ai.ciris.mobile.shared.viewmodels.GroupsRead.Listed ->
+        if (read.groups.isEmpty()) GroupsSectionState.EMPTY else GroupsSectionState.POPULATED
+}
+
+/**
+ * The outcome line's tag for [result] (CSD-005 §2.1): each act's line under its own name, and no answer to an add
+ * never under the refusal's.
+ */
+fun outcomeTag(result: ai.ciris.mobile.shared.viewmodels.PeopleResult): String? = when (result) {
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.NONE -> null
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADDED -> PeopleTags.RESULT_ADD_ANSWERED
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DEVICE_CODE -> PeopleTags.ADD_DEVICE_CODE
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADD_REFUSED -> PeopleTags.RESULT_ADD_REFUSED
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADD_FAILED -> PeopleTags.ADD_NOT_KNOWN
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVE_REFUSED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVE_FAILED,
+    -> PeopleTags.RESULT_REMOVE
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DECLINE_REFUSED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DECLINE_FAILED,
+    -> PeopleTags.RESULT_DECLINE
+}
+
+/** The act the line answers, as a localization key: the line names it (CIRISConstitution#282, ruling 2). */
+fun outcomeActKey(result: ai.ciris.mobile.shared.viewmodels.PeopleResult): String? = when (result) {
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.NONE -> null
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADDED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DEVICE_CODE,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADD_REFUSED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.ADD_FAILED,
+    -> "mobile.contacts_add_open"
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVE_REFUSED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.REMOVE_FAILED,
+    -> "mobile.people_result_remove"
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DECLINE_REFUSED,
+    ai.ciris.mobile.shared.viewmodels.PeopleResult.DECLINE_FAILED,
+    -> "mobile.people_result_decline"
 }
 
 /** How a trust state reads: a glyph and a tone. Never a colour. */

@@ -1614,6 +1614,8 @@ fun CIRISApp(
     // The room whose card opened Moderation (CSD-102 → CSD-065); Moderation's
     // community picker hands it back once, so that room arrives filled in.
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
+    // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
+    var groupPage by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -3334,10 +3336,25 @@ fun CIRISApp(
                 // the WIDER peer store — a delegation target need not be a
                 // contact).
                 PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
+                // People as a destination (CSD-005 §2; CIRISClient#383), under the destinations shell only: whether this
+                // device can scan is settled here, before the screen opens, and a group's row opens that group's page.
+                val scanPlatform = ai.ciris.mobile.shared.platform.rememberQrScanPlatform()
+                val peopleDestination = if (shellIsDestinations() && contactsPickerSourceScreen == null) {
+                    remember {
+                        ai.ciris.mobile.shared.ui.screens.PeopleDestination(
+                            camera = ai.ciris.mobile.shared.ui.screens.settledCameraAccess(scanPlatform.access()),
+                            onOpenGroup = { room ->
+                                groupPage = room.communityId
+                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
+                            },
+                        )
+                    }
+                } else null
                 ContactsScreen(
                     viewModel = contactsViewModel,
                     requests = contactRequestsViewModel,
                     ownIdentity = ownIdentityBlock,
+                    destination = peopleDestination,
                     onBack = {
                         val src = contactsPickerSourceScreen
                         contactsPickerSourceScreen = null
@@ -3418,8 +3435,9 @@ fun CIRISApp(
                 invitations = invitationsViewModel,
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel)
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel)
+            // Under the destinations shell the page is one group's, the one whose row on People opened it (CSD-103 §1).
+            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel, group = groupPage.takeIf { shellIsDestinations() })
+            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel, group = groupPage.takeIf { shellIsDestinations() })
             // Households (CSD-101): the roster on Family › People.
             Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
                 viewModel = householdsViewModel,

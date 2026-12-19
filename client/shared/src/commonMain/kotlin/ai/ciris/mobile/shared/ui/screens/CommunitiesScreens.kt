@@ -962,7 +962,15 @@ private fun CosignCard(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
+fun CommunityRosterScreen(
+    viewModel: CommunitiesViewModel,
+    /**
+     * THE ONE GROUP THIS PAGE IS FOR (CSD-103 §1; CIRISClient#383): the group whose row on People opened it, under
+     * the destinations shell. Given, the page draws that group alone: its members, its invitations, Invite or Add,
+     * and Remove. Null is today's roster, every room of the tier in its own section (gap `one-group-per-page`).
+     */
+    group: String? = null,
+) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val read by viewModel.rooms.collectAsState()
@@ -995,7 +1003,8 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(s("community_roster_title"), style = type.title, color = t.ink, modifier = Modifier.weight(1f))
+            // One group's page is titled for what it lists; the group's own name is on its section below.
+            Text(s(if (group != null) "community_detail_members" else "community_roster_title"), style = type.title, color = t.ink, modifier = Modifier.weight(1f))
             CirisTextButton(localizedString("common_refresh"), tag = CommunityTags.ROSTER_REFRESH, onClick = { viewModel.refresh() })
         }
         Text(
@@ -1025,12 +1034,18 @@ fun CommunityRosterScreen(viewModel: CommunitiesViewModel) {
 
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.rosterRoomsFor(it, viewModel.tier) },
+            // One group's page: that group, whatever its tier (a pair's roster is fixed and has no page, CSD-103 §1).
+            // Today's roster: every room of the tier.
+            rooms = { all ->
+                if (group != null) all.filter { it.communityId == group && !it.isPair }
+                else CommunitiesViewModel.rosterRoomsFor(all, viewModel.tier)
+            },
             loadingTag = CommunityTags.ROSTER_LOADING,
+            // On one group's page this is `gone`: the person is not in the group (any more), or it is not there.
             emptyTag = CommunityTags.ROSTER_EMPTY,
             errorTag = CommunityTags.ROSTER_ERROR,
             notOnThisNodeTag = CommunityTags.ROSTER_NOT_ON_THIS_NODE,
-            emptyMessage = s("community_roster_empty"),
+            emptyMessage = if (group != null) localizedString("community.not_found") else s("community_roster_empty"),
         ) ?: return@Column
 
         // The populated state, as one literal tag over the per-room sections.

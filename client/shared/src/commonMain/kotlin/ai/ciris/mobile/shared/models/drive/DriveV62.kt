@@ -175,6 +175,7 @@ data class V62Notes(
     fun toListing(): NoteListing = NoteListing(
         room = selfRooms.firstOrNull().orEmpty(),
         notes = notes.map { it.toNote() },
+        selfRoomsNamed = selfRooms,
     )
 }
 

@@ -115,6 +115,36 @@ fun ContactsScreen(
     requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel? = null,
     /** The person's own federation ID by name, drawn at the top of Share my ID (CIRISClient#405). */
     ownIdentity: (@Composable () -> Unit)? = null,
+    /**
+     * People as the destinations shell's second place (CSD-005 §2, CSD-149; CIRISClient#383): the Groups section, the
+     * camera as context and the one outcome line. Null is today's grid, which draws the screen as it always has.
+     */
+    destination: PeopleDestination? = null,
+) {
+    if (destination == null) {
+        ContactsScreenBody(viewModel, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, null, {})
+        return
+    }
+    // `camera` is context (CIRISConstitution#282, ruling 1): settled before the screen opened. A permission the
+    // person grants or refuses while it is open that changes the value ends the run: the screen opens again under
+    // the new value, its locals at their start (the add card as it opens, the field empty, no outcome line).
+    var access by remember { mutableStateOf(destination.camera) }
+    androidx.compose.runtime.key(cameraContextOf(access)) {
+        ContactsScreenBody(viewModel, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, destination.copy(camera = access)) { access = it }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContactsScreenBody(
+    viewModel: ContactsViewModel,
+    onBack: () -> Unit,
+    onOpenChat: (Contact) -> Unit,
+    onPeerPicked: ((LocalPeerState) -> Unit)?,
+    requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel?,
+    ownIdentity: (@Composable () -> Unit)?,
+    destination: PeopleDestination?,
+    onCamera: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit,
 ) {
     val pickerMode = onPeerPicked != null
     val t = CirisTheme.tokens
@@ -146,8 +176,10 @@ fun ContactsScreen(
     val toggleCode = { if (codeOpen) viewModel.closeContactCode() else viewModel.openContactCode() }
 
     LaunchedEffect(Unit) { viewModel.load() }
-    // What the last add said is about this visit: it does not outlive the screen.
-    DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome() } }
+    // The People destination asks its groups when it opens, with its contacts (CSD-005 `load`).
+    if (destination != null) LaunchedEffect(Unit) { viewModel.loadGroups() }
+    // What the last add said is about this visit: it does not outlive the screen. Leaving lets go of the outcome line too.
+    DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome(); viewModel.dismissOutcome() } }
 
     // The add card is ALWAYS presented over an empty contact list — that is the
     // "land on Add a Contact" rule. Over a non-empty list it is opt-in so the
@@ -161,6 +193,14 @@ fun ContactsScreen(
     val pendingContacts by viewModel.pendingContacts.collectAsState()
     var addExpanded by remember { mutableStateOf(false) }
     var addKeyId by remember { mutableStateOf("") }
+    // An answered add took the code: the field empties. A refused or unanswered one keeps it, to be corrected.
+    if (destination != null) {
+        val outcomeSeq by viewModel.outcomeSeq.collectAsState()
+        LaunchedEffect(outcomeSeq) {
+            val r = viewModel.outcome.value.result
+            if (r == ai.ciris.mobile.shared.viewmodels.PeopleResult.ADDED || r == ai.ciris.mobile.shared.viewmodels.PeopleResult.DEVICE_CODE) addKeyId = ""
+        }
+    }
     val listIsEmpty = contacts.isEmpty() && pendingContacts.isEmpty() && searchQuery.isBlank()
     // Exactly one state for the list (CSD-005 `list`). A held code is a row, so a
     // list of only held codes is not empty.
@@ -316,6 +356,39 @@ fun ContactsScreen(
                     placeholder = if (pickerMode) localizedString("mobile.contacts_search_peers_hint")
                     else localizedString("mobile.contacts_search_hint"),
                 )
+            }
+
+            // ── People as a destination: one list in the card's order (PeopleDestination.kt) ──
+            if (destination != null && !pickerMode) {
+                PeopleDestinationBody(
+                    viewModel = viewModel,
+                    requests = requests,
+                    host = PeopleBodyHost(
+                        addExpanded = addExpanded,
+                        addKey = addKeyId,
+                        onAddKey = { addKeyId = it },
+                        onOpenChat = openOrAccept,
+                        onOpenAdded = { c -> viewModel.dismissOutcome(); addExpanded = false; onOpenChat(c) },
+                        receiptOf = { contact ->
+                            contactReceipt(
+                                contact, attesterGloss, openChatLabel, scopeNote,
+                                onOpenChat = { receiptFor = null; openOrAccept(contact) },
+                                removeLabel = removeLabel.takeIf { removing == null },
+                                onRemove = { receiptFor = null; confirmRemove = contact },
+                                renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
+                                onRename = { receiptFor = null; viewModel.startRename(contact) },
+                                edition = viewModel.edition(),
+                                localDimension = localizedString("mobile.receipt_contact_local"),
+                            )
+                        },
+                        onOpenReceipt = { receiptFor = it },
+                        onDecline = { confirmDecline = it },
+                        camera = destination.camera,
+                        onCamera = onCamera,
+                        onOpenGroup = destination.onOpenGroup,
+                    ),
+                )
+                return@Column
             }
 
             // ── Error (list-level) — an error, never mistaken for an empty list ──
@@ -690,7 +763,7 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
  * carry, which is the designed degradation rather than an error.
  */
 @Composable
-private fun AddContactCard(
+internal fun AddContactCard(
     keyId: String,
     onKeyIdChange: (String) -> Unit,
     busy: Boolean,
@@ -708,11 +781,20 @@ private fun AddContactCard(
     edition2: Boolean = false,
     /** The add got no answer: it isn't known whether they were added. */
     notKnown: Boolean = false,
+    /** The card's own 16 dp inset; off inside a list that already has one. */
+    inset: Boolean = true,
+    /**
+     * Whether this device can scan, settled before the screen opened (CSD-005 `camera`). Given, the card draws the
+     * scan control where it is ready and the sentence that says to paste where it is none. Null is today's
+     * control, which asks the platform itself.
+     */
+    camera: ai.ciris.mobile.shared.platform.QrCameraAccess? = null,
+    onCamera: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit = {},
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     CardShell(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = if (inset) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier,
         tag = PeopleTags.ADD_CARD,
         accent = t.brand,
     ) {
@@ -738,11 +820,25 @@ private fun AddContactCard(
                 )
             },
         )
-        QrScanAction(
-            onScanned = { scanned -> onKeyIdChange(scanned.trim()) },
-            tag = PeopleTags.SCAN,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        if (camera == null) {
+            QrScanAction(
+                onScanned = { scanned -> onKeyIdChange(scanned.trim()) },
+                tag = PeopleTags.SCAN,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        } else if (cameraContextOf(camera) == CameraContext.READY) {
+            QrScanAction(
+                onScanned = { scanned -> onKeyIdChange(scanned.trim()) },
+                tag = PeopleTags.SCAN,
+                modifier = Modifier.padding(top = 6.dp),
+                settled = camera,
+                onAccess = onCamera,
+            )
+        } else {
+            // No camera to scan with: the sentence that says to paste, and no button.
+            val paste = localizedString(cameraNoneMessageKey(camera))
+            Text(paste, style = type.body, color = t.dim, modifier = Modifier.padding(top = 6.dp).testable(PeopleTags.SCAN_PASTE, paste))
+        }
 
         // ── The typed refusal ─────────────────────────────────────────────────
         // No answer and a refusal are two outcomes with two tags. Each has its
@@ -868,7 +964,7 @@ internal fun pendingWho(p: PendingContact): String? =
  * Forget drops the code and changes nothing on the node.
  */
 @Composable
-private fun PendingRow(
+internal fun PendingRow(
     pending: PendingContact,
     onRetry: () -> Unit,
     onForget: () -> Unit,
@@ -921,7 +1017,7 @@ private fun PendingRow(
 private const val CONTACTS_POLL_MS = 10_000L
 
 @Composable
-private fun ContactRow(
+internal fun ContactRow(
     contact: Contact,
     /**
      * The live consent grant does not cover `chat:` — messages to this contact

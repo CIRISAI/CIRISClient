@@ -1,0 +1,437 @@
+package ai.ciris.mobile.shared.ui.screens
+
+import ai.ciris.mobile.shared.ceg.cohortScopeOf
+import ai.ciris.mobile.shared.ceg.shortKey
+import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.platform.QrCameraAccess
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
+import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.Chip
+import ai.ciris.mobile.shared.ui.primitives.ChipKind
+import ai.ciris.mobile.shared.ui.primitives.ChipSpec
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.Receipt
+import ai.ciris.mobile.shared.ui.primitives.ScopePill
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.theme.CirisShape
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.ui.theme.Tone
+import ai.ciris.mobile.shared.ui.theme.tone
+import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
+import ai.ciris.mobile.shared.viewmodels.ContactRemoval
+import ai.ciris.mobile.shared.viewmodels.ContactsRead
+import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
+import ai.ciris.mobile.shared.viewmodels.GroupsRead
+import ai.ciris.mobile.shared.viewmodels.NotesRoomsRead
+import ai.ciris.mobile.shared.viewmodels.PeopleOutcome
+import ai.ciris.mobile.shared.viewmodels.PeopleResult
+import ai.ciris.mobile.shared.viewmodels.groupName
+import ai.ciris.mobile.shared.viewmodels.groupRows
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+
+/**
+ * PEOPLE AS A DESTINATION (CSD-005 §2 and §2.1; CSD-149 §2.2; CIRISClient#383). What the shell hands the People list
+ * when it is the destinations shell's second place: whether this device can scan, settled before the screen opened
+ * (the context key `camera`), and where a group's row goes (that group's page, CSD-103). Null for today's grid,
+ * which draws the screen as it always has.
+ */
+data class PeopleDestination(
+    val camera: QrCameraAccess,
+    val onOpenGroup: (CommunityRoom) -> Unit,
+)
+
+/** What the destination's body needs of the screen that hosts it: the locals and the sheets stay the screen's. */
+internal class PeopleBodyHost(
+    val addExpanded: Boolean,
+    val addKey: String,
+    val onAddKey: (String) -> Unit,
+    val onOpenChat: (Contact) -> Unit,
+    val onOpenAdded: (Contact) -> Unit,
+    val receiptOf: @Composable (Contact) -> Receipt,
+    val onOpenReceipt: (Receipt) -> Unit,
+    val onDecline: (Contact) -> Unit,
+    val camera: QrCameraAccess,
+    val onCamera: (QrCameraAccess) -> Unit,
+    val onOpenGroup: (CommunityRoom) -> Unit,
+)
+
+/**
+ * The body of People under the destinations shell, one scrolling list in the card's order: the one outcome line,
+ * the Groups section, then the contacts with their own state, the add card and the requests. A groups read that
+ * failed never hides the contacts, nor the reverse: each section draws from its own read.
+ */
+@Composable
+internal fun PeopleDestinationBody(
+    viewModel: ContactsViewModel,
+    requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel?,
+    host: PeopleBodyHost,
+) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val contacts by viewModel.contacts.collectAsState()
+    val pendingContacts by viewModel.pendingContacts.collectAsState()
+    val loading by viewModel.contactsLoading.collectAsState()
+    val listRead by viewModel.listRead.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val addBusy by viewModel.addBusy.collectAsState()
+    val chatIneligible by viewModel.chatIneligible.collectAsState()
+    val pairInvites by viewModel.pairInvites.collectAsState()
+    val declining by viewModel.declining.collectAsState()
+    val groupsRead by viewModel.groupsRead.collectAsState()
+    val notesRooms by viewModel.notesRooms.collectAsState()
+    val outcome by viewModel.outcome.collectAsState()
+
+    val listState = peopleListState(listRead, loading, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
+    // The outcome line is not part of the add card and does not hold it open (CSD-005 `add_card`).
+    val showAddCard = addCardShown(host.addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
+    val populated = listState == PeopleListState.POPULATED
+
+    // ── The one outcome line: one place, under the header and above the Groups section. Outside the list, so a
+    // result is on screen when its write ends wherever the list is scrolled to. ──
+    if (outcome.result != PeopleResult.NONE) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            PeopleOutcomeLine(
+                outcome = outcome,
+                edition = viewModel.edition(),
+                onOpenChat = host.onOpenAdded,
+                onDismiss = viewModel::dismissOutcome,
+            )
+        }
+    }
+    LazyColumn(
+        state = rememberTestableLazyListState(name = "people"),
+        modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+
+        // ── Groups ──
+        item(key = "groups") {
+            PeopleGroupsSection(
+                read = groupsRead,
+                notes = notesRooms,
+                onOpen = host.onOpenGroup,
+                onRetry = viewModel::loadGroups,
+            )
+        }
+
+        // ── Contacts ──
+        item(key = "contacts_title") { PeopleSectionTitle(localizedString("mobile.contacts_title")) }
+        when (listState) {
+            PeopleListState.ERROR -> item(key = "contacts_error") {
+                StateBlock(
+                    ListState.Error(
+                        title = localizedString("mobile.contacts_read_failed_title"),
+                        body = localizedString("mobile.contacts_read_failed_body"),
+                        detail = (listRead as? ContactsRead.Failed)?.detail,
+                    ),
+                    tag = PeopleTags.LIST_ERROR, inline = true,
+                    action = { CirisTextButton(localizedString("mobile.common_retry"), tag = PeopleTags.LIST_RETRY, onClick = { viewModel.refresh() }) },
+                )
+            }
+            PeopleListState.REFUSED -> item(key = "contacts_error") {
+                val refusal = (listRead as? ContactsRead.Refused)?.refusal
+                val words = refusal?.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+                StateBlock(
+                    ListState.Error(
+                        title = words ?: refusal?.detail ?: refusal?.reasonId.orEmpty(),
+                        detail = refusal?.detail?.takeIf { words != null },
+                    ),
+                    tag = PeopleTags.LIST_REFUSED, inline = true,
+                )
+            }
+            PeopleListState.LOADING -> item(key = "contacts_loading") { StateBlock(ListState.Loading, tag = PeopleTags.LIST_LOADING, inline = true) }
+            PeopleListState.EMPTY -> item(key = "contacts_empty") {
+                StateBlock(
+                    ListState.Empty(
+                        message = if (searchQuery.isNotBlank()) localizedString("mobile.contacts_no_match", "query", searchQuery)
+                        else localizedString("mobile.contacts_empty_title"),
+                        glyph = GlyphName.PERSON,
+                    ),
+                    tag = PeopleTags.LIST_EMPTY, inline = true,
+                )
+            }
+            PeopleListState.IDLE, PeopleListState.POPULATED -> Unit
+        }
+        if (showAddCard) {
+            item(key = "add_card") {
+                AddContactCard(
+                    keyId = host.addKey,
+                    // A changed code changes nothing else: the outcome line stays until the next result or Close.
+                    onKeyIdChange = host.onAddKey,
+                    busy = addBusy,
+                    emptyState = listState == PeopleListState.EMPTY && searchQuery.isBlank(),
+                    // The card draws no result of its own: the outcome line above is where every result is said.
+                    refusalReasonId = null,
+                    refusalDetail = null,
+                    justAdded = null,
+                    addOutcome = null,
+                    pendingWho = null,
+                    onSubmit = { viewModel.addContact(host.addKey) },
+                    onOpenChat = {},
+                    onDismissAdded = {},
+                    edition2 = viewModel.edition() == NodeEdition.EDITION_2,
+                    inset = false,
+                    camera = host.camera,
+                    onCamera = host.onCamera,
+                )
+            }
+        }
+        if (requests != null) item(key = "contact_requests") { ContactRequestsSection(requests) }
+        items(pendingContacts, key = { "pending:" + it.code }) { pending ->
+            PendingRow(
+                pending = pending,
+                onRetry = { viewModel.retryPending(pending.code) },
+                onForget = { viewModel.forgetPending(pending.code) },
+            )
+        }
+        items(contacts, key = { "contact:" + it.keyId }) { contact ->
+            ContactRow(
+                contact = contact,
+                chatIneligible = contact.keyId in chatIneligible,
+                receipt = host.receiptOf(contact),
+                onOpenChat = { host.onOpenChat(contact) },
+                onOpenReceipt = host.onOpenReceipt,
+                invited = contact.keyId in pairInvites,
+                declining = declining == contact.keyId,
+                onAccept = { host.onOpenChat(contact) },
+                onDecline = { host.onDecline(contact) },
+            )
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun PeopleSectionTitle(title: String, note: String? = null) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = type.title, color = t.ink)
+        if (note != null) Text(note, style = type.body, color = t.mute)
+    }
+}
+
+/**
+ * The Groups section (CSD-005 §2): one row per group the person is in, each opening that group's page. Its own
+ * read and its own states; a failed or refused read has its own line and its own Try again.
+ */
+@Composable
+internal fun PeopleGroupsSection(
+    read: GroupsRead,
+    notes: NotesRoomsRead,
+    onOpen: (CommunityRoom) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val retry: @Composable () -> Unit = {
+        CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val state = groupsSectionState(read)
+        // The rows are in the order of their names, and the section says so above them (CSD-149 §2.6, 4).
+        PeopleSectionTitle(
+            localizedString("mobile.people_groups_title"),
+            note = localizedString("mobile.people_groups_order").takeIf { state == GroupsSectionState.POPULATED },
+        )
+        when (state) {
+            // Not asked yet: the frame, and no sentence.
+            GroupsSectionState.IDLE -> Unit
+            GroupsSectionState.LOADING -> StateBlock(ListState.Loading, tag = PeopleTags.GROUPS_LOADING, inline = true)
+            GroupsSectionState.ERROR -> StateBlock(
+                ListState.Error(
+                    title = localizedString("mobile.people_groups_read_failed"),
+                    detail = (read as? GroupsRead.Failed)?.detail,
+                ),
+                tag = PeopleTags.GROUPS_ERROR, inline = true, action = retry,
+            )
+            GroupsSectionState.REFUSED -> {
+                val refusal = (read as GroupsRead.Refused).refusal
+                val words = refusal.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+                StateBlock(
+                    ListState.Error(
+                        title = words ?: refusal.detail ?: refusal.reasonId.orEmpty(),
+                        detail = refusal.detail?.takeIf { words != null },
+                    ),
+                    tag = PeopleTags.GROUPS_REFUSED, inline = true, action = retry,
+                )
+            }
+            GroupsSectionState.EMPTY -> StateBlock(
+                ListState.Empty(localizedString("mobile.people_groups_empty"), glyph = GlyphName.PERSON),
+                tag = PeopleTags.GROUPS_EMPTY, inline = true,
+            )
+            GroupsSectionState.POPULATED -> {
+                val rows = groupRows((read as GroupsRead.Listed).groups, notes)
+                Column(
+                    Modifier.fillMaxWidth().testable(PeopleTags.GROUPS_POPULATED),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (room in rows) GroupRow(room, onOpen = { onOpen(room) })
+                    // Every listed room was the notes room: nothing is left to list, and the section says so.
+                    if (rows.isEmpty()) Text(localizedString("mobile.people_groups_empty"), style = type.body, color = t.mute)
+                }
+                // The notes read got no answer: the notes room cannot be told from a group of one, and is drawn as one.
+                if (notes == NotesRoomsRead.Failed) {
+                    val line = localizedString("mobile.people_notes_unread")
+                    Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.NOTES_UNREAD, line))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
+    val id = room.communityId
+    // The circle the read serves for this group (CSD-149 §2.3): never a grouping of the client's own.
+    val scope = (room.cohortScope ?: room.tier).let { cohortScopeOf(it) }
+    ItemRow(
+        glyph = GlyphName.PERSON,
+        title = groupName(room).ifBlank { localizedString("mobile.chat_title_fallback") },
+        // How many people the node counts in it; nothing where it sent no count. Never the group's id.
+        secondary = room.peopleCount.takeIf { it > 0 }?.let { localizedString("mobile.community_chat_room", "count", it.toString()) },
+        tag = PeopleTags.group(id),
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (scope != null) ScopePill(scope, tag = PeopleTags.groupScope(id))
+                Chip(ChipSpec(
+                    label = localizedString("mobile.files_open"),
+                    tag = PeopleTags.groupOpen(id),
+                    kind = ChipKind.CHOICE,
+                    tone = Tone.BRAND,
+                    onClick = onOpen,
+                ))
+            }
+        },
+        onClick = onOpen,
+    )
+}
+
+/**
+ * THE ONE OUTCOME LINE (CSD-005 `result`; CIRISConstitution#282, ruling 2): what the last add, remove or decline
+ * left. It names the act it answers, says a refusal by its reason id and no answer as no answer, and has one Close
+ * that puts it away and changes nothing else. "Open chat" is offered while it says a person was added.
+ */
+@Composable
+internal fun PeopleOutcomeLine(
+    outcome: PeopleOutcome,
+    edition: NodeEdition,
+    onOpenChat: (Contact) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val tag = outcomeTag(outcome.result) ?: return
+    val act = outcomeActKey(outcome.result)?.let { localizedString(it) }.orEmpty()
+    val words = outcomeWords(outcome)
+    val tone = when (outcome.result) {
+        PeopleResult.ADD_REFUSED, PeopleResult.ADD_FAILED, PeopleResult.REMOVE_REFUSED, PeopleResult.REMOVE_FAILED,
+        PeopleResult.DECLINE_REFUSED, PeopleResult.DECLINE_FAILED,
+        -> Tone.DANGER
+        PeopleResult.ADDED -> if ((outcome as PeopleOutcome.Added).how == AddContactOutcome.PENDING) Tone.DIM else Tone.OK
+        PeopleResult.REMOVED -> if ((outcome as PeopleOutcome.Removed).removal is ContactRemoval.StillActive) Tone.INK else Tone.OK
+        else -> Tone.DIM
+    }
+    val line = t.tone(tone)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(CirisShape.card)
+            .background(t.raised)
+            .border(CirisShape.hairlineWidth, if (tone == Tone.DANGER) line else t.hairline, CirisShape.card)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(act.uppercase(), style = type.label, color = t.mute)
+        Text(words.line, style = type.body, color = line, modifier = Modifier.testable(tag, words.line))
+        words.detail?.let { Text(it, style = type.body, color = t.dim) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val added = (outcome as? PeopleOutcome.Added)?.contact
+            if (added != null) {
+                CirisTextButton(localizedString("mobile.contacts_open_chat"), tag = PeopleTags.ADD_OPEN_CHAT, onClick = { onOpenChat(added) })
+            }
+            CirisTextButton(localizedString("common_close"), tag = PeopleTags.RESULT_DISMISS, onClick = onDismiss)
+        }
+    }
+}
+
+/** Whom a removal's line names: the person's name where this device knows it, never their key (CIRISClient#406). */
+private fun personOf(keyId: String): String =
+    ai.ciris.mobile.shared.ceg.PersonNames.known(keyId) ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
+
+private class OutcomeWords(val line: String, val detail: String? = null)
+
+/** A refusal's words: the bundle's sentence for the reason id, the node's own English under it only where it adds something. */
+@Composable
+private fun refusalWords(reasonId: String?, detail: String?, fallbackKey: String): OutcomeWords {
+    val byId = reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+    val title = byId ?: detail?.takeIf { it.isNotBlank() } ?: reasonId ?: localizedString(fallbackKey)
+    return OutcomeWords(title, ai.ciris.mobile.shared.ceg.distinctDetail(title, detail?.takeIf { byId != null }))
+}
+
+@Composable
+private fun outcomeWords(outcome: PeopleOutcome): OutcomeWords = when (outcome) {
+    PeopleOutcome.None -> OutcomeWords("")
+    is PeopleOutcome.Added -> when (outcome.how) {
+        AddContactOutcome.ALREADY -> OutcomeWords(localizedString("mobile.contacts_add_already"))
+        AddContactOutcome.PENDING -> OutcomeWords(localizedString("mobile.contacts_add_pending_unnamed"))
+        else -> {
+            // Their name when one is known; else a sentence of its own. Never the key (CIRISClient#406, #414).
+            val named = outcome.contact?.let { it.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(it.keyId) }
+            OutcomeWords(
+                named?.let { localizedString("mobile.contacts_added", "who", it) } ?: localizedString("mobile.contacts_added_unnamed"),
+            )
+        }
+    }
+    PeopleOutcome.DeviceCode -> OutcomeWords(localizedString("mobile.contacts_add_device_code"))
+    is PeopleOutcome.AddRefused -> {
+        // "From a newer CIRIS" is the whole answer: the node's token behind it would only confuse.
+        val newer = outcome.reasonId == ai.ciris.mobile.shared.platform.util.ContactCodeFormat.NEWER_LINE
+        refusalWords(outcome.reasonId, outcome.detail.takeIf { !newer }, "mobile.contacts_add_not_known")
+    }
+    PeopleOutcome.AddFailed -> OutcomeWords(localizedString("mobile.contacts_add_not_known"))
+    is PeopleOutcome.Removed -> {
+        val who = personOf(outcome.removal.keyId)
+        when (val r = outcome.removal) {
+            is ContactRemoval.StillActive -> OutcomeWords(
+                localizedString("mobile.contacts_remove_remaining_title", "who", who),
+                (listOf(localizedString("mobile.contacts_remove_remaining_body", "count", r.withdrawn.toString())) + r.remainingGrants)
+                    .joinToString("\n"),
+            )
+            is ContactRemoval.RemovedFromList -> OutcomeWords(localizedString("mobile.contacts_removed_local", "who", who))
+            else -> OutcomeWords(localizedString("mobile.contacts_removed", "who", who))
+        }
+    }
+    is PeopleOutcome.RemoveRefused -> refusalWords(outcome.reasonId, outcome.detail, "mobile.contacts_remove_not_known")
+    is PeopleOutcome.RemoveFailed ->
+        OutcomeWords(localizedString("mobile.contacts_remove_not_known", "who", personOf(outcome.keyId)))
+    is PeopleOutcome.DeclineRefused -> refusalWords(outcome.reasonId, outcome.detail, "mobile.contacts_chat_decline_failed")
+    PeopleOutcome.DeclineFailed -> OutcomeWords(localizedString("mobile.contacts_chat_decline_not_known"))
+}
