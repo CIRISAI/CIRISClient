@@ -5251,7 +5251,11 @@
     "rail_open": "إظهار الشريط الجانبي",
     "rail_close": "إخفاء الشريط الجانبي",
     "back": "رجوع",
-    "instrument_line": "أشياؤك الخاصة — خارج أي دائرة"
+    "instrument_line": "أشياؤك الخاصة — خارج أي دائرة",
+    "destination": {
+      "me": "أنا",
+      "more": "المزيد"
+    }
   },
   "network": {
     "announces": {

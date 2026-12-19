@@ -79,7 +79,7 @@ fun InstrumentPage(
  * while sitting one flick below the fold for a person.
  */
 @Composable
-private fun SurfaceList(surfaces: List<NavSurface>, tag: String, onOpen: (NavSurface) -> Unit, badges: Map<NavSurface, Int> = emptyMap()) {
+internal fun SurfaceList(surfaces: List<NavSurface>, tag: String, onOpen: (NavSurface) -> Unit, badges: Map<NavSurface, Int> = emptyMap()) {
     val t = CirisTheme.tokens
     Column(
         modifier = Modifier

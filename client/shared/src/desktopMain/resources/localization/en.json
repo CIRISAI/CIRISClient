@@ -5394,7 +5394,11 @@
     "rail_open": "Show the side panel",
     "rail_close": "Hide the side panel",
     "back": "Back",
-    "instrument_line": "your own things — not in a circle"
+    "instrument_line": "your own things — not in a circle",
+    "destination": {
+      "me": "Me",
+      "more": "More"
+    }
   },
   "network": {
     "announces": {

@@ -13,7 +13,7 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**105 cards** — 10 envisioned · 18 sketched · 70 building · 7 testable. **14 reserved**, **5 retired**.
+**105 cards** — 9 envisioned · 18 sketched · 71 building · 7 testable. **14 reserved**, **5 retired**.
 
 ## Cards
 
@@ -140,7 +140,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
-| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `envisioned` | yes | 34 | 2 | 0 | **9** | none yet |
+| [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **9** | none yet |
 
 ## Reserved
 

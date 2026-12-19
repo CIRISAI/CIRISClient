@@ -7,7 +7,7 @@
 **Flow**: none. The shell this card describes is not built (§6.1); its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part reads the variant): a prediction from the cards, not a run.
 
 ```yaml csd:stage
-stage: envisioned
+stage: building
 day_one: true
 owner: CIRISClient
 ```
@@ -592,9 +592,11 @@ acts:
 This is the data `testing/gate/nav_map.py` reads for the destinations shell
 (`--variant destinations`, or `CIRIS_VARIANT_SHELL=destinations`, the
 harness's `ab_variant` form): §2.7's "Moves to" column, and the tags below.
-The tags are **proposed**: no Kotlin draws them, so a plan made from them is a
-prediction until the shell is built. Today's grid is derived from
-`CirclesNav.kt` and is unchanged.
+The frame draws its tags under `CIRIS_VARIANT_SHELL=destinations`
+(`ui/shell/DestinationsShell.kt`, CIRISClient#543), and the table's last
+column says which: **drawn**, or **proposed** for a tag nothing draws yet (a
+plan through one is a prediction). Today's grid is the default, is derived
+from `CirclesNav.kt`, and is unchanged.
 
 **The rule.** A person reaches a placed card by pressing, in order:
 
@@ -611,30 +613,30 @@ prediction until the shell is built. Today's grid is derived from
 
 The same on `compact` and `wide` (§2.1, 3).
 
-| Place | Tag (proposed) | Named in §2.7 as |
-|---|---|---|
-| Chats | `destination_chats` | **Chats** |
-| People | `destination_people` | **People** |
-| Files | `destination_files` | **Files** |
-| Me | `destination_me` | **Me** |
-| More | `destination_more` | **More** |
-| More: the agent | `nav_more_agent` | the agent |
-| More: this device | `nav_more_device` | this device |
-| More: rules | `nav_more_rules` | rules |
-| More: decisions | `nav_more_decisions` | decisions |
-| More: the record | `nav_more_record` | the record |
-| More: help | `nav_more_help` | help |
-| Me: ID | `nav_me_id` | ID |
-| Me: Your devices | `nav_me_devices` | Your devices |
-| Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock |
-| Me: age and safety | `nav_me_safety` | age and safety |
-| Me: privacy and consent | `nav_me_privacy` | privacy and consent |
-| Me: your data | `nav_me_data` | your data |
-| Me: who may act for you | `nav_me_delegations` | who may act for you |
-| Me: Billing | `nav_me_billing` | Billing |
-| Me: preferences | `nav_me_preferences` | preferences |
-| People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page |
-| Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list |
+| Place | Tag | Named in §2.7 as | Drawn |
+|---|---|---|---|
+| Chats | `destination_chats` | **Chats** | drawn |
+| People | `destination_people` | **People** | drawn |
+| Files | `destination_files` | **Files** | drawn |
+| Me | `destination_me` | **Me** | drawn |
+| More | `destination_more` | **More** | drawn |
+| More: the agent | `nav_more_agent` | the agent | drawn |
+| More: this device | `nav_more_device` | this device | drawn |
+| More: rules | `nav_more_rules` | rules | drawn |
+| More: decisions | `nav_more_decisions` | decisions | drawn |
+| More: the record | `nav_more_record` | the record | drawn |
+| More: help | `nav_more_help` | help | drawn |
+| Me: ID | `nav_me_id` | ID | drawn |
+| Me: Your devices | `nav_me_devices` | Your devices | drawn |
+| Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock | proposed |
+| Me: age and safety | `nav_me_safety` | age and safety | drawn |
+| Me: privacy and consent | `nav_me_privacy` | privacy and consent | drawn |
+| Me: your data | `nav_me_data` | your data | drawn |
+| Me: who may act for you | `nav_me_delegations` | who may act for you | drawn |
+| Me: Billing | `nav_me_billing` | Billing | drawn |
+| Me: preferences | `nav_me_preferences` | preferences | drawn |
+| People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page | proposed |
+| Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list | proposed |
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
 decided): the tag is the one its `ItemRow` derives, and it stays proposed until
@@ -754,6 +756,14 @@ each list reads (the cards in §2.7).
   threshold goes with the tabs.
 * **What already matches.** The stop is in the top bar of every circle and tab
   (CSD-145). The bar becomes a rail on a wide window.
+* **The destinations shell, behind a variant** (CIRISClient#543). Under
+  `CIRIS_VARIANT_SHELL=destinations`, in test mode only, `DestinationsShell.kt`
+  draws this card's frame around today's screens, placed by `destinationOf`
+  (`ShellDestination.kt`): the five destinations, the stop, Me's entries and
+  More's rows, opening on Chats. The grid stays the default, so every gap below
+  is still true of what a person's app draws; each closes when the
+  destinations shell becomes the default and the grid goes, or with its own
+  issue. "Sign-in and lock" holds no card, so it is not drawn.
 
 ```yaml csd:code_gaps
 - id: shell-circle-first

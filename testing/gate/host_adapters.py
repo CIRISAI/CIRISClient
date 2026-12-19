@@ -134,9 +134,10 @@ class _Shell:
     CIRIS_VARIANT_SHELL=destinations` is exported on a B leg, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan
     <journey>` plans arm B at a desk. A misspelt variant is an error (nav_map.variant), never today's shell.
 
-    Arm B is a PREDICTION: that shell is not built and every tag of its frame is `proposed:` in CSD-149. On a leg it
-    stops before the first step: the opening it names (`destination: chats`) is not where today's app stands, and the
-    engine refuses a journey that does not start where the app opens.
+    The app draws arm B's frame under the same variant (CIRISClient#543): it opens on Chats and `/state` says
+    `destination: chats` with circle and tab empty, the opening named here, so a B leg starts where its plan does. A hop
+    through a tag CSD-149 §2.11 still marks proposed (a conversation's row, a group's row: their cards draw them) is a
+    prediction until it is drawn.
     """
 
     def __init__(self, variant: str | None = None):

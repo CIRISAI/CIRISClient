@@ -178,14 +178,15 @@ def test_the_chat_s_own_path_under_arm_b_is_one_press_to_people(j, has_agent):
 
 @pytest.mark.parametrize("has_agent", [False, True])
 @pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_reaches_the_group_through_people_on_proposed_tags(j, has_agent, window):
+def test_arm_b_reaches_the_group_through_people_s_drawn_tag_and_a_proposed_row(j, has_agent, window):
     p = _plan_b(j, "group_member_invited", has_agent, window)
     assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
     nav = [s.inst for s in p.steps if s.other.get("navigation")]
     assert nav == ["destination_people", "row_contacts_group.<group>"]
-    # the engine's step carries no `proposed`; the map says every one of these is a tag CSD-149 only proposes
+    # the engine's step carries no `proposed`; the map says the frame draws People's tag (CIRISClient#543) and the
+    # group's row is CSD-005's, still proposed (CSD-149 §2.11's last column)
     tags, proposed = nav_map.hops_destinations(B.opening(has_agent), "CommunityRoster", has_agent=has_agent)
-    assert tags == nav and all(proposed)
+    assert tags == nav and proposed == [False, True]
 
 
 #: Task 2's own steps on the approving device, after the navigation: Add a device (CSD-094 `device_open`), the
@@ -266,3 +267,89 @@ def test_a_leg_of_arm_b_stops_before_its_first_step_on_today_s_app():
     here = B.place("app", _TodaysApp())
     assert not jr.at_place(here, B.opening(False))
     assert jr.at_place(here, host_adapters._Shell(nav_map.GRID).opening(False))
+
+
+# ── Arm B's plans are what the destinations shell draws (CIRISClient#543) ───────────────────────────────────────────
+#
+# The host's shell part plans arm B from CSD-149 (nav_map.build_destinations); the app draws it from
+# ShellDestination.kt (`destinationOf`, the `ShellEntry` table, `firstPage`) under CIRIS_VARIANT_SHELL=destinations.
+# These read the Kotlin as text, as nav_map reads CirclesNav.kt, and hold the two to the same placements and presses.
+
+SHELL_KT = ROOT / "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt"
+
+
+def _kotlin_shell(text: str | None = None) -> dict:
+    """destinationOf (screen -> destination or 'none'), the ShellEntry rows, and firstPage, read from the Kotlin."""
+    import re
+    src = SHELL_KT.read_text(encoding="utf-8") if text is None else text
+    body = src[src.index("= when (screen) {"):src.index("\n}\n", src.index("= when (screen) {"))]
+    dest = {}
+    for m in re.finditer(r"((?:(?:is\s+)?Screen\.\w+\s*,?\s*(?://[^\n]*\n\s*)*)+)->\s*(?:ShellDestination\.(\w+)|null)", body):
+        for s in re.findall(r"Screen\.(\w+)", m.group(1)):
+            dest[s] = (m.group(2) or "none").lower()
+    entries = []
+    for m in re.finditer(r'^\s+(?:ME|MORE)_\w+\(\s*ShellDestination\.(\w+),\s*"(\w+)",\s*"[\w.]+",\s*listOf\(([^)]*)\)'
+                         r'(?:,\s*opensOn = NavSurface\.(\w+))?', src, re.M):
+        entries.append({"destination": m.group(1).lower(), "tag": m.group(2),
+                        "surfaces": re.findall(r"NavSurface\.(\w+)", m.group(3)), "opens_on": m.group(4)})
+    first = dict(re.findall(r"ShellDestination\.(\w+) -> Screen\.(\w+)", src[src.index("fun firstPage"):]))
+    if len(dest) < 80 or len(entries) < 10 or len(first) != 5:
+        raise AssertionError(f"ShellDestination.kt parsed to {len(dest)} screens, {len(entries)} entries, {len(first)} "
+                             "first pages: the parser is wrong, not the app")
+    return {"dest": dest, "entries": entries, "first": {k.lower(): v for k, v in first.items()}}
+
+
+def _kotlin_chain(k: dict, screen: str, surface: str | None, has_agent: bool) -> list[str]:
+    """The presses the Kotlin draws to reach `screen` from another destination (ShellEntry, openEntry)."""
+    d = k["dest"][screen]
+    chain = [f"destination_{d}"]
+    if d not in ("me", "more"):
+        return chain
+    shape = nav_map.structure()["surfaces"]
+    ids = nav_map._surface_ids(nav_map.NAV.read_text(encoding="utf-8"))
+    entry = next(e for e in k["entries"] if surface in e["surfaces"])
+    cards = [s for s in entry["surfaces"] if has_agent or not shape[s]["agent_only"]]
+    chain.append(entry["tag"])
+    if (entry["opens_on"] and surface != entry["opens_on"]) or (not entry["opens_on"] and len(cards) > 1):
+        chain.append(nav_map.nav_tag(ids[surface]))
+    return chain
+
+
+@pytest.mark.parametrize("has_agent", [True, False])
+def test_the_destinations_shell_draws_what_arm_b_plans(has_agent):
+    k = _kotlin_shell()
+    plans = nav_map.build_destinations(has_agent=has_agent)
+    assert len(plans) > 40
+    wrong = []
+    for screen, plan in plans.items():
+        if k["dest"].get(screen) != plan["destination"]:
+            wrong.append(f"{screen}: the app places it on {k['dest'].get(screen)}, the plan on {plan['destination']}")
+            continue
+        drawn = _kotlin_chain(k, screen, plan["surface"], has_agent)
+        planned = plan["chain"][:len(drawn)] if plan["destination"] not in ("me", "more") else plan["chain"]
+        if drawn != planned:
+            wrong.append(f"{screen}: the app's presses {drawn}, the plan's {plan['chain']}")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_drawn():
+    k = _kotlin_shell()
+    opening = nav_map.opening_destinations()
+    assert k["first"][opening["destination"]] == opening["screen"]
+    assert {d: k["first"][d] for d in ("chats", "people", "files")} == nav_map.shell_card()["first_screen"]
+    card = nav_map.shell_card()
+    drawn_by_card = {t for t, p in card["proposed"].items() if not p}
+    drawn_by_app = {f"destination_{d}" for d in nav_map.DESTINATION_NAMES} | {e["tag"] for e in k["entries"]}
+    assert drawn_by_app == drawn_by_card, (sorted(drawn_by_app ^ drawn_by_card))
+
+
+def test_the_shell_check_goes_red_on_a_misplaced_card():
+    src = SHELL_KT.read_text(encoding="utf-8")
+    planted = src.replace('"nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)',
+                          '"nav_more_record", "nav.tab.record", listOf(NavSurface.Audit, NavSurface.Help)', 1)
+    planted = planted.replace('"nav_more_help", "nav.instrument.help", listOf(NavSurface.Help)',
+                              '"nav_more_help", "nav.instrument.help", listOf()', 1)
+    assert planted != src
+    k = _kotlin_shell(planted)
+    plan = nav_map.build_destinations(has_agent=True)["Help"]
+    assert _kotlin_chain(k, "Help", plan["surface"], True) != plan["chain"]
