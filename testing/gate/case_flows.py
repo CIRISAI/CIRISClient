@@ -567,11 +567,15 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         ref = (card.extras["writes"].get(write) or {}).get("refused") or {}
         keyed = ref.get("keyed_on")
         if not keyed:
-            flow = next((f for _, n, p, f, _ in csd5.enum_members(card.text) if n in (case.member, f"{write}_result")), "")
+            # the local that holds the refusal: `<write>_result` by name, or whichever local the write's `on_refused`
+            # sets (CSD-005 keeps one `result` for three writes, CIRISConstitution#282)
+            holds = {case.member, f"{write}_result"} | {k for e in issue.get("on_refused") or [] if isinstance(e, dict)
+                                                         for k in (e.get("set") or {})}
+            flow = next((f for _, n, p, f, _ in csd5.enum_members(card.text) if n in holds), "")
             k = re.search(r"keyed_on:\s*['\"]?([A-Za-z_]\w*)", flow)
             keyed = k.group(1) if k else None
         if not keyed:
-            return Underivable(case, R_KEYED, f"`{write}` = refused: no `keyed_on:` names the member of the node's answer that carries the reason id (on the write, or on `{write}_result`), so the proxy cannot say no the way the node does")
+            return Underivable(case, R_KEYED, f"`{write}` = refused: no `keyed_on:` names the member of the node's answer that carries the reason id (on the write, or on the local its `on_refused` sets), so the proxy cannot say no the way the node does")
         if not ref.get("status"):
             return Underivable(case, R_ANSWER, f"writes.{write}.refused.status: the card does not say which status the node refuses `{write}` with")
         plan.answer, plan.reason = _wire({"status": ref["status"], "keyed_on": keyed, "reasons": ref.get("reasons")}, case)

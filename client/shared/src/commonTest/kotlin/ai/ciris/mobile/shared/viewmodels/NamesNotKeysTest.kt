@@ -88,7 +88,7 @@ class NamesNotKeysTest {
         assertFalse(names(null, isPair = true).showsDuties)
     }
 
-    // csd-case: CSD-005 add_result=refused
+    // csd-case: CSD-005 result=add_refused
     @Test
     fun aRefusalsDetailIsNotItsHeadlineSaidAgain() {
         val line = "That code didn't come through whole. Ask the person to share it again and paste the new one."
