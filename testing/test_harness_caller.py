@@ -72,7 +72,15 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     mode = caller["on"]["workflow_dispatch"]["inputs"]["mode"]
     assert (mode["default"], mode["options"]) == ("run", ["run", "scene"])
     assert job["with"]["mode"] == "${{ inputs.mode || 'run' }}"
-    assert (job["with"]["target"], job["with"]["model"]) == ("new_id", "mock")
+    assert job["with"]["target"] == "new_id"
+    # model: node-only (`mock`) unless a dispatch asks for the with-AI legs on the mock model (CIRISClient#542). A
+    # provider's model is not offered: no secret is passed, so it could only be refused. A schedule runs `mock`.
+    model = caller["on"]["workflow_dispatch"]["inputs"]["model"]
+    assert (model["type"], model["default"], model["options"]) == ("choice", "mock", ["mock", "mock:llm"])
+    assert job["with"]["model"] == "${{ inputs.model || 'mock' }}" and _default(job["with"]["model"]) == "mock"
+    # the spec names the agent: the caller leaves `agent` at the reusable workflow's default, so the spec wins
+    assert job["with"]["agent"] == "none" == harness["on"]["workflow_call"]["inputs"]["agent"]["default"]
+    assert harness["on"]["workflow_call"]["inputs"]["model"]["default"] == "mock"
     # The gate now: nightly, as five-platform-live-qa.yml was. `schedule` has no inputs, so every input the caller
     # forwards falls back to a literal (an empty `platforms` would run no leg at all).
     assert [s["cron"] for s in caller["on"]["schedule"]] == ["0 6 * * *"]
@@ -142,13 +150,63 @@ def test_the_demo_variant_a_b_spec_resolves_on_every_leg():
     assert 'const val DEMO = "DEMO"' in kt.read_text(encoding="utf-8")
 
 
-def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone():
+def _still_steps(spec: dict, sp) -> dict:
+    """{still: the step its camera takes it after}, as stills.Camera does on each device's own leg: an act at the
+    first step on it on that device, a number at that step (None: that step is another device's), `end` at the
+    device's last step."""
+    from ciris_harness import stills  # noqa: PLC0415
+    out = {}
+    for s in spec["stills"]:
+        mine = [st for st in sp.steps if st.device == s["device"]]
+        after = s.get("after", "end")
+        out[s["name"]] = mine[-1] if after == "end" else next((st for st in mine if stills.after_matches(after, st)), None)
+    return out
+
+
+#: What each still of the add-a-device scene is taken after, on its own device: (card, kind, instance or member).
+ADD_DEVICE_STILLS = {
+    "owner_code": ("CSD-094", "read", "device_contact_code"),
+    "phone_first_step": ("CSD-083", "press", "you_add_device"),
+    "phone_match": ("CSD-093", "answer", "join"),            # kind=joined: the node's second answer to `join`
+    "owner_match": ("CSD-094", "press", "device_approve_open"),
+    "owner_approved": ("CSD-094", "answer", "requests"),     # phase=confirmed: the answer to the approval
+    "phone_done": ("-", "signout", None),
+    "owner_end": ("-", "signout", None),
+}
+
+
+def _assert_add_device_stills(spec: dict, sp, numbered_too: bool = True) -> None:
+    """`numbered_too`: also the two stills no act names, which only today's shell (arm A) plans at their numbers."""
+    got = _still_steps(spec, sp)
+    for name, (card, kind, what) in ADD_DEVICE_STILLS.items():
+        if not numbered_too and name in ("phone_match", "owner_approved"):
+            continue
+        st = got[name]
+        assert (st.card, st.kind, st.inst if kind != "answer" else st.member) == (card, kind, what), (name, st.label)
+    if numbered_too:
+        assert "kind=joined" in got["phone_match"].label and "phase=confirmed" in got["owner_approved"].label
+        # a still named by number is after the answer that follows the act a person takes
+        by_n = {st.n: st for st in sp.steps}
+        assert by_n[got["phone_match"].n - 2].inst == "send"
+        assert by_n[got["owner_approved"].n - 1].inst == "device_approve"
+    # every other still is named by act or `end`, so it is taken at the same moment whichever shell planned the run
+    numbered = {s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)}
+    assert numbered == {"phone_match", "owner_approved"}, numbered
+
+
+@pytest.mark.parametrize("variant", ["control", "destinations"])   # nav_map.GRID, nav_map.DESTINATIONS
+def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone(variant, monkeypatch):
     """testing/gate/harness_runs/ux_before_add_device.yaml, the "before" of the UX refactor's acceptance task "add
     a second device" (CIRISClient#385): a desktop to `new_id`, a phone to `add_device` of it, cut into beats. The
     steps are the cards'; a beat that names an act the cards do not plan is refused by the planner here, as it is
-    by resolve. Laid over its two legs, the device of the first beat coordinates and the other is its worker."""
+    by resolve. Laid over its two legs, the device of the first beat coordinates and the other is its worker.
+
+    Under each shell (`variant`, CIRIS_VARIANT_SHELL as a B leg exports it): the approver reaches CSD-094 by that
+    shell's presses (CIRISHarness#74), so the steps move and the stills named by act do not."""
     from ciris_harness import capture, crossrun
     from ciris_harness import scene as sc
+    from testing.gate import host_adapters, nav_map
+    monkeypatch.setenv("CIRIS_VARIANT_SHELL", variant)
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     spec = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
     assert "ab" not in spec, "the same spec is both arms of an A/B: it names no arm B of its own"
@@ -170,7 +228,8 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     landed = next(b for b in sp.beats if b.name == "both_landed")
     assert landed.kind == "wait" and sp.beats.index(landed) == len(sp.beats) - 2
     ends = {s["name"]: s["after"] for s in spec["stills"] if s["name"] in ("phone_done", "owner_end")}
-    assert by_n[ends["phone_done"]].kind == "observe" and by_n[ends["owner_end"]].kind == "signout"
+    assert ends == {"phone_done": "end", "owner_end": "end"}
+    assert [s.kind for s in sp.steps[-3:]] == ["observe", "signout", "signout"]    # the sign-outs leave the screens
     for name, inst in (("owner_makes_id", "auto_open"), ("owner_shows_code", "device_contact_code"),
                        ("phone_first_step", "you_add_device"), ("phone_sends_code", "send"),
                        ("same_number_and_words", "device_match"), ("owner_approves", "device_approve")):
@@ -178,12 +237,19 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
         assert (by_n[last].device, by_n[last].inst) == (device, inst), (name, by_n[last].label)
     assert by_n[cut["same_number_and_words"][2]].kind == "agree"
     assert by_n[cut["phone_finishes"][2]].device == "b"
-    # the task itself starts after the owner's own first run: every later step is on CSD-094, CSD-083/093 or CSD-147
-    assert {s.card for s in sp.steps if cut["owner_makes_id"][2] < s.n <= cut["phone_finishes"][2]} == {
-        "CSD-094", "CSD-083", "CSD-093", "CSD-147"}
-    # each still is after a step its own device runs (a leg's camera sees only its own device's steps)
-    for s in spec["stills"]:
-        assert by_n[s["after"]].device == s["device"], s
+    # the task itself starts after the owner's own first run: every later step is on CSD-094, CSD-083/093 or CSD-147,
+    # or the shell's presses that bring the owner to CSD-094, the person's own and counted as navigation
+    task = [s for s in sp.steps if cut["owner_makes_id"][2] < s.n <= cut["phone_finishes"][2]]
+    assert {s.card for s in task} == {"shell", "CSD-094", "CSD-083", "CSD-093", "CSD-147"}
+    shell = host_adapters._Shell(variant)
+    presses = [s for s in task if s.card == "shell"]
+    assert [s.inst for s in presses] == shell.hops(shell.opening(False), "CSD-094", False, "wide")
+    assert all(s.device == "a" and s.other.get("navigation") for s in presses)
+    assert len(presses) == (2 if variant == nav_map.DESTINATIONS else 3)
+    assert presses[0].n == cut["owner_shows_code"][1], "the owner's task starts with the presses to the approver"
+    # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps);
+    # the two no act names are today's numbers, and arm B stops before them on a leg until its shell is built
+    _assert_add_device_stills(spec, sp, numbered_too=variant == nav_map.GRID)
     # across runners: one leg per device, the first beat's device the coordinator
     assert capture.leg_device(spec, "linux") == ("a", "") and capture.leg_device(spec, "android") == ("b", "")
     cross = crossrun.plan(spec, ["linux", "android"], sc.app_devices(spec), "1-1")
@@ -211,10 +277,35 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
     by_n = {s.n: s for s in sp.steps}
     assert sp.devices["b"]["context"] == {"mode": "agent"} and sp.devices["a"]["context"] == {"mode": "node"}
     assert {"run_agent", "run_anchor"} <= {s.inst for s in sp.steps if s.device == "b"}, "the agent's Apply items"
-    for s in apple["stills"]:
-        assert by_n[s["after"]].device == s["device"], s
+    _assert_add_device_stills(apple, sp)
+    assert [(s["name"], s["after"]) for s in apple["stills"] if not isinstance(s["after"], int)] == [
+        (s["name"], s["after"]) for s in linux["stills"] if not isinstance(s["after"], int)], "the same acts"
     cross = crossrun.plan(apple, ["macos", "ios"], sc.app_devices(apple), "1-1")
     assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
+
+
+@pytest.mark.parametrize("spec, destination", [("ux_before_chat_agent", "chat_with_person"),
+                                               ("ux_before_group_agent", "group_member_invited")])
+def test_the_with_ai_task_specs_name_the_agent_a_leg_runs_and_the_same_journey(spec, destination):
+    """CIRISClient#542. A with-AI run (`model: mock:llm`) off iOS runs the spec's ciris-agent on the runner
+    (platform_host.agent_component), so the spec names one, `pin`, and wins over the caller's `agent: none` (the
+    reusable workflow's default, resolve.pick); the node spec of the same task names none. The device's destination is
+    the same journey, whose owner on an agent is `new_id_with_agent`, and the stills land on Linux and Android."""
+    from ciris_harness import capture, resolve
+    from ciris_harness import card_plan as cp
+    from ciris_harness import journey as jr
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    doc = run_spec.load(run_spec.find(spec, cfg.runs, ROOT))
+    node = run_spec.load(run_spec.find(spec.removesuffix("_agent"), cfg.runs, ROOT))
+    assert doc["components"]["agent"] == "pin" and node["components"]["agent"] == "none"
+    assert resolve.pick({"agent": "none"}, doc, "agent", doc["components"]["agent"]) == "pin"
+    assert doc["devices"] == node["devices"] == {"app": {"destination": destination}}
+    assert jr.load(cp.Journey(cfg=cfg), destination).owned_by_for("agent") == "new_id_with_agent"
+    assert capture.stills_problems(doc, ["linux", "android"]) == []
+    assert "model" not in doc, "the model is the run's `model` input; the spec's `model:` is only its rules"
+    # what a person reads says "AI assistant", never "agent" (the spec's words reach the record and the stills)
+    for words in [doc["says"]] + [s["caption"] for s in doc["stills"]]:
+        assert "agent" not in words.lower(), words
 
 
 def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():

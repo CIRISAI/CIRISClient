@@ -117,9 +117,12 @@ stay, working.
 
 **What the caller cannot express yet** (for CIRISClient#400; each was covered by the old workflow):
 
-1. **With-AI legs** (`linux-ai`, `windows-ai`, `ios-ai`, the release gate): the caller can pass `agent` and `model`, but
-   the engine reports a `run` with a model other than `mock` `unimplemented`. Needs: the agent installed per leg, the
-   key handling (the old `LlmChoice`, the secret scan before upload), `new_id_with_agent` driven on a leg.
+1. **With-AI legs on a provider's model** (`linux-ai`, `windows-ai`, `ios-ai`, the release gate). On the agent's mock
+   model they are expressed (CIRISClient#542): the caller's `model: mock:llm`, an `_agent` run spec naming the
+   `components.agent`, the host installing and starting that ciris-agent on every leg but iOS
+   (`platform_host.ClientPlatform`, `install`, `node`, `ai`; Android's app reaches it through `adb reverse`), and the
+   engine driving `new_id_with_agent`. A provider's model still needs the key handling (the old `LlmChoice`, the
+   secret scan before upload) and a caller that passes its secret.
 2. **Call-video** (CSD-134, `--call-video`): a second desktop client on the peer. Needs a suite with its own CLI and
    a placeholder for the leg's desktop jar (and a jar on the mobile legs).
 3. **The screenshot gallery**: `capture: stills` is `unimplemented` in the workflow (H20 needs the platform job).
@@ -216,8 +219,9 @@ CLI. The boundary is `ciris_harness.csd_engine` (CIRISHarness).
   registers that module as `check_csd5`, so the gate's tests and the runner share one module object.
 
 The split was not done because it cannot be done mechanically. The self-test plants defects by assigning the
-module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `PART_BUDGET`, `MAX_STATES`, `CARDS`,
-`BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and `Explorer` read those globals when they run.
+module's own globals (`COLLAPSE`, `FORCE_COLLAPSE`, `read_mentioned`, `FACETS`, `FORCE_FACETS`, `facet_mentioned`,
+`PART_BUDGET`, `MAX_STATES`, `CARDS`, `BASELINE`, `DEAD_ENDS_BASELINE`, `ROWLESS_BASELINE`), and `Model` and
+`Explorer` read those globals when they run.
 If `Model` and `Explorer` moved into their own module, those assignments would patch names the moved code no longer
 reads. The self-test would still report 171/171 while testing less, and nothing would show it. Doing the split
 properly means changing the self-test to patch the engine module and showing each plant still goes red. That is a
@@ -446,7 +450,7 @@ were), and what it does not yet.**
 | old step or job | the caller | what it needs, when not covered |
 |---|---|---|
 | `server` job: one server version for every leg | covered by `resolve` (components, `server: pin` or the input); each leg reads `HARNESS_COMPONENTS` | |
-| `server` job: one agent version (with AI) | not covered | the `ai` job (requirements §2.4 item 6) |
+| `server` job: one agent version (with AI) | covered by `resolve` (`components.agent` of the run spec: the `_agent` specs say `pin`, CIRISAgent's latest release); `ClientPlatform.install` installs exactly that | |
 | CIRISAgent checkout, apt `xvfb xauth nasm`, Python 3.10 for Chaquopy, the §2 wheels rehydrated, a candidate server's Android wheels | covered by the hook | |
 | setup-java 17, PyYAML | covered (the declaration's `java`; the harness's own dependency) | |
 | the node binary downloaded per platform | covered (`ClientPlatform.install`, `gh release download` of the run's tag) | |
@@ -463,7 +467,7 @@ were), and what it does not yet.**
 | optional-skips ratchet (per leg, and over all legs in the gallery job) | not covered | a suite with `needs: [flows]` that judges `flows.json`; `optional_skips` reads run_platform's report shape today |
 | iOS logs: os_log, the app's Documents logs, `kotlin_crash.log`, DiagnosticReports | covered in part (`teardown` copies them into the evidence) | the identity-dir listing, the `.ips` frame summary in the log, `MANIFEST.txt` and `substrate.lock.json` |
 | `ios_agent_ref` | not covered (the hook builds against the agent's default branch) | a spec value read by the hook |
-| `linux-ai`, `windows-ai`, `ios-ai` (with AI, the release gate) | not covered: `model` other than mock makes the card first run `unimplemented` | the agent installed (`ciris-agent` action), the key handling (`LlmChoice`, the secret scan before upload), the with-AI wizard in the card runner |
+| `linux-ai`, `windows-ai`, `ios-ai` (with AI, the release gate) | covered on the mock model (`model: mock:llm`): the agent installed and started as the `ciris-agent` action did (`ClientPlatform.install`, `node`), the host's `ai` part, `new_id_with_agent` driven by the engine's first run | a provider's model: the key handling (`LlmChoice`, the secret scan before upload) and a caller that passes the secret |
 | the screenshot gallery (`build_qa_gallery`) | not covered | a verdict-side step over `harness-evidence-platform-*`; the gallery reads run_platform's `reports/<leg>.json` |
 | board line per leg | covered (the engine's; with the server version and mesh seconds) | the optional-skip count and the embedded node version are not on it |
 | three runners for five targets (linux+android, macos+ios) | not kept: one runner per leg (two macOS runners) | pairing in `resolve`'s matrix |

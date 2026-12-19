@@ -25,7 +25,10 @@ something else (the binding to CIRISConstitution's model). The roster says so
 per card, with the model's distinct states (`formal/csd5/<card>.join.json`) and
 its generated cases and how many a test covers (`packaging/csd5/cases.json`,
 `uncovered_cases_baseline.json`). It READS those committed files and never runs
-check_csd5.py, so regenerate the roster after `--write-tla` or `--cases`.
+check_csd5.py, so regenerate the roster after `--write-tla` or `--cases`. The
+states are the whole model's, the count TLC agrees with (and the 3,000,000 bound,
+TLC's). The explorer may store fewer (FSD/CSD5.md §7.4); that count is the search's,
+not the card's, so no generated file carries it and the roster does not show it.
 `--check` also fails when a card's `**Standard**:` line and its blocks disagree
 about CSD/5, in either direction: six gated cards did not say so, and a reader
 who trusted the headers got the count wrong.
@@ -286,8 +289,11 @@ def render(cards: dict[int, dict], rows: list[dict]) -> str:
         "**CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and",
         "`csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module",
         "is generated in `formal/csd5/`. (`csd:model` is a different block: the binding to",
-        "CIRISConstitution's model.) **States** is the model's distinct states; a card checked",
-        "in independent parts shows their sum. **Cases** is one per member and outcome the card",
+        "CIRISConstitution's model.) **States** is the model's distinct states, the number TLC",
+        "must agree with; a card checked in independent parts shows their sum. The checker bounds it",
+        "at 3,000,000, and also the states it stores, which can be fewer: a value only a drawn line",
+        "reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both counts.",
+        "**Cases** is one per member and outcome the card",
         "declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card",
         "that is not modelled has no cases, whatever its Flow column says.",
         f"**{sum(1 for c in cards.values() if c['gated'])} of {len(cards)} cards are modelled**, with "

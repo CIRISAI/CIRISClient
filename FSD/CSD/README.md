@@ -25,8 +25,11 @@ ahead of, or behind, its code: **36 cards, 230 gaps** today.
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
 is generated in `formal/csd5/`. (`csd:model` is a different block: the binding to
-CIRISConstitution's model.) **States** is the model's distinct states; a card checked
-in independent parts shows their sum. **Cases** is one per member and outcome the card
+CIRISConstitution's model.) **States** is the model's distinct states, the number TLC
+must agree with; a card checked in independent parts shows their sum. The checker bounds it
+at 3,000,000, and also the states it stores, which can be fewer: a value only a drawn line
+reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both counts.
+**Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
 **31 of 105 cards are modelled**, with **829 cases, 238 covered**.
