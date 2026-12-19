@@ -1,0 +1,109 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-146",
+ "surface": "notice",
+ "registry_draft": 7,
+ "distinct_states": 32,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "refused": {
+   "type": "bool",
+   "lives_while": "resume = done"
+  }
+ },
+ "reads": {
+  "conditions": {
+   "of": [],
+   "carries": {
+    "stopped": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "owner": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/conditions"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "stopped_now": "mode = agent and conditions = ok and conditions.stopped"
+ },
+ "writes": {
+  "resume": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "resume",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notice_resume"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "stopped_now and conditions.owner and resume != pending",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "conditions",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/emergency/resume"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "stop",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stopped_now",
+   "tags": {
+    "root": "txt_notice_stop"
+   }
+  },
+  {
+   "id": "resuming",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stopped_now and resume = pending",
+   "tags": {
+    "root": "txt_notice_resuming"
+   }
+  },
+  {
+   "id": "not_resumed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stopped_now and (resume = failed or (resume = done and refused))",
+   "tags": {
+    "root": "txt_notice_not_resumed"
+   }
+  }
+ ]
+}

@@ -7022,5 +7022,11 @@
     "removal_delegated": "Ìwọ nìkan ni o lè yọ ọ̀kan nínú àwọn ẹ̀rọ rẹ kúrò.",
     "removal_request_unknown": "Ẹ̀rọ yìí kò lè rí ìbéèrè yíyọkúrò yẹn. Ó lè ti parí tẹ́lẹ̀.",
     "removal_objection_refused": "A kò lè fi ìdáhùn rẹ pé ẹ̀rọ yìí ṣì jẹ́ tìrẹ pamọ́. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́."
+  },
+  "notice": {
+    "stop": {
+      "text": "Olùrànlọ́wọ́ AI rẹ lórí ẹ̀rọ yìí ti dúró. Yóò máa dúró títí tí olóhun rẹ̀ yóò fi tún un bẹ̀rẹ̀.",
+      "not_resumed": "A kò tún olùrànlọ́wọ́ AI rẹ bẹ̀rẹ̀. Kò sí ohun tí ó yí padà."
+    }
   }
 }

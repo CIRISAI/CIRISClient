@@ -7022,5 +7022,11 @@
     "removal_delegated": "Nur Sie können eines Ihrer Geräte entfernen.",
     "removal_request_unknown": "Dieses Gerät kann diese Entfernungsanfrage nicht finden. Sie wurde möglicherweise bereits abgeschlossen.",
     "removal_objection_refused": "Ihre Antwort, dass dieses Gerät noch Ihnen gehört, konnte nicht gespeichert werden. Versuchen Sie es in Kürze erneut."
+  },
+  "notice": {
+    "stop": {
+      "text": "Ihr KI-Assistent auf diesem Gerät ist gestoppt. Er bleibt gestoppt, bis sein Eigentümer ihn fortsetzt.",
+      "not_resumed": "Ihr KI-Assistent wurde nicht fortgesetzt. Es wurde nichts geändert."
+    }
   }
 }

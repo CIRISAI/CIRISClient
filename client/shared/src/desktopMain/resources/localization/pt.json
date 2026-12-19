@@ -7022,5 +7022,11 @@
     "removal_delegated": "Somente você pode remover um dos seus dispositivos.",
     "removal_request_unknown": "Este dispositivo não consegue encontrar essa solicitação de remoção. Ela pode já ter terminado.",
     "removal_objection_refused": "Sua resposta de que este dispositivo ainda é seu não pôde ser salva. Tente novamente em instantes."
+  },
+  "notice": {
+    "stop": {
+      "text": "Seu assistente de IA neste dispositivo está interrompido. Ele permanece interrompido até que seu proprietário o retome.",
+      "not_resumed": "Seu assistente de IA não foi retomado. Nada foi alterado."
+    }
   }
 }

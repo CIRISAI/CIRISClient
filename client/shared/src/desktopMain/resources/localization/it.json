@@ -7022,5 +7022,11 @@
     "removal_delegated": "Solo tu puoi rimuovere uno dei tuoi dispositivi.",
     "removal_request_unknown": "Questo dispositivo non riesce a trovare quella richiesta di rimozione. Potrebbe essere già terminata.",
     "removal_objection_refused": "Non è stato possibile salvare la tua risposta secondo cui questo dispositivo è ancora tuo. Riprova tra poco."
+  },
+  "notice": {
+    "stop": {
+      "text": "Il tuo assistente IA su questo dispositivo è fermo. Rimane fermo finché il suo proprietario non lo riprende.",
+      "not_resumed": "Il tuo assistente IA non è stato ripreso. Nulla è cambiato."
+    }
   }
 }

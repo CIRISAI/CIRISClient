@@ -13,14 +13,14 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**105 cards** — 9 envisioned · 18 sketched · 71 building · 7 testable. **14 reserved**, **5 retired**.
+**106 cards** — 9 envisioned · 18 sketched · 72 building · 7 testable. **13 reserved**, **5 retired**.
 
 ## Cards
 
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **36 cards, 233 gaps** today.
+ahead of, or behind, its code: **37 cards, 238 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**31 of 105 cards are modelled**, with **827 cases, 253 covered**.
+**32 of 106 cards are modelled**, with **832 cases, 258 covered**.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -139,6 +139,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
+| [CSD-146](CSD-146-notice.md) | What holds now (the notice on every screen) | `building` | yes | 32 | 5 | 5 | **5** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **9** | none yet |
 
@@ -162,7 +163,6 @@ this directory yet.
 | CSD-127 | First contact, and leaving a root | [#179](https://github.com/CIRISAI/CIRISClient/issues/179) | global-commons |
 | CSD-128 | The protected reporter channel | [#179](https://github.com/CIRISAI/CIRISClient/issues/179) | local-community / safety |
 | CSD-129 | Drill, halt, announce: end to end | CIRISServer FSD/CONSTITUTIONAL_HALT.md | used by the server's CSD/4 catalogue (T8, T19; packaging/csd4/requirements.yaml); no client card yet |
-| CSD-146 | What holds now: the notice on every screen | PR [#358](https://github.com/CIRISAI/CIRISClient/issues/358) | the shell's `notice` (CIRISConstitution#251, registry draft 7); cited by CSD-010, CSD-145 and CSD-149; the card is drafted in PR #358 and not landed |
 
 ## Retired
 

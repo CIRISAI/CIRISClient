@@ -7022,5 +7022,11 @@
     "removal_delegated": "Ku kaɗai za ku iya cire ɗaya daga cikin na'urorinku.",
     "removal_request_unknown": "Wannan na'urar ba za ta iya samun wannan buƙatar cirewa ba. Wataƙila ta riga ta ƙare.",
     "removal_objection_refused": "Ba a iya ajiye amsarku cewa wannan na'ura naku ce tukuna ba. Ku sake gwadawa bayan ɗan lokaci."
+  },
+  "notice": {
+    "stop": {
+      "text": "Mataimakin AI ɗinku a wannan na'ura ya tsaya. Zai ci gaba da tsayawa har sai mai mallakarsa ya sake kunna shi.",
+      "not_resumed": "Mataimakin AI ɗinku ba a sake kunna shi ba. Babu abin da ya canza."
+    }
   }
 }

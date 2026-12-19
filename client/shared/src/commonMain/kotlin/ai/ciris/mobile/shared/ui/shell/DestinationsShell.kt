@@ -84,6 +84,8 @@ internal fun DestinationsShell(
      * screen for every group, and the top bar reads that group's name (CSD-103 §1). Null is the card's name.
      */
     openedName: String? = null,
+    /** The notice under the top bar (CSD-146): drawn by the caller, absent when nothing holds. */
+    notice: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val band = LocalLayoutBand.current
@@ -97,7 +99,8 @@ internal fun DestinationsShell(
         TopBar(open, opened, onStop, compact = !band.rail)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
-        // (CIRISConstitution#251, registry draft 7), which another change draws; here the place is empty.
+        // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).
+        notice()
         CardHeader(null, onBack, publishedTitle.value)
         // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
         // draws them where its own content ends, so nothing sits above what waits for the person's answer.

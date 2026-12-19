@@ -6421,6 +6421,14 @@ fun CIRISApp(
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
                     openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
+                    // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
+                    notice = {
+                        ai.ciris.mobile.shared.ui.shell.NoticePlace(
+                            hasAgent = hasAgentNow,
+                            read = { apiClient.getAgentConditions() },
+                            resume = { agent -> apiClient.resumeOwnerStop(agent) },
+                        )
+                    },
                 ) {
                     CompositionLocalProvider(
                         ai.ciris.mobile.shared.ui.nav.LocalInsideShell provides true,

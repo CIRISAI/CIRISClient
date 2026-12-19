@@ -5983,6 +5983,8 @@ notes.no_self_room	unclaimed	-	-	-	-	-	-
 notes.not_found	unclaimed	-	-	-	-	-	-
 notes.not_yours	server	server	-	-	-	-	-
 notes.owner_session_required	unclaimed	-	-	-	-	-	-
+notice.stop.not_resumed	client	client	literal	-	-	-	-
+notice.stop.text	client	client	literal	-	-	-	-
 onion_tier_unavailable_floor	unclaimed	-	-	-	384	same	-
 onion_tier_unavailable_liveness	unclaimed	-	-	-	384	same	-
 operator.carriage.idle	unclaimed	-	-	-	-	-	-
