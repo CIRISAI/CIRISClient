@@ -1385,7 +1385,7 @@ mobile.accord_history_empty	client	client	literal	-	-	-	-
 mobile.accord_holder_attested	client	client	literal	-	-	-	-
 mobile.accord_holders_desc	client	client	dynamic	-	-	-	-
 mobile.accord_holders_empty	client	client	literal	-	-	-	-
-mobile.accord_holders_not_judged	client	client	literal	-	132	differs:8	-
+mobile.accord_holders_not_judged	client	client	literal	-	132	differs:7	-
 mobile.accord_holders_title	client	client	dynamic	-	-	-	-
 mobile.accord_invocations_empty	client	client	dynamic	-	-	-	-
 mobile.accord_invocations_title	client	client	dynamic	-	-	-	-
@@ -1529,7 +1529,7 @@ mobile.accord_supersede_who	client	client	literal	-	-	-	-
 mobile.accord_supersede_who_unnamed	client	client	literal	-	-	-	-
 mobile.accord_title	client	client	literal	-	135	same	-
 mobile.accord_trust_1of1	client	client	literal	-	-	-	-
-mobile.accord_waiting_node	client	client	literal	-	136	differs:8	-
+mobile.accord_waiting_node	client	client	literal	-	136	differs:10	-
 mobile.accord_written_by	client	client	literal	-	-	-	-
 mobile.adapter_add	client	client	literal	-	-	-	-
 mobile.adapter_browser_hint	client	client	literal	-	-	-	-
@@ -1709,7 +1709,7 @@ mobile.approve_device_effect	client	client	literal	-	-	-	-
 mobile.approve_device_empty	client	client	literal	-	-	-	-
 mobile.approve_device_expires	client	client	dynamic	-	-	-	-
 mobile.approve_device_fact_code	client	client	literal	-	-	-	fact
-mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:8	fact
+mobile.approve_device_fact_device	client	client	dynamic	-	156	differs:4	fact
 mobile.approve_device_fact_effect	client	client	literal	-	-	-	fact
 mobile.approve_device_fact_signing	client	client	literal	-	157	differs:23	fact
 mobile.approve_device_give_code	client	client	dynamic	-	-	-	-
@@ -2372,7 +2372,7 @@ mobile.constitutional_holders_count	client	client	literal	-	-	-	-
 mobile.constitutional_holders_count_m_unknown	client	client	literal	-	-	-	-
 mobile.constitutional_holders_error	client	client	literal	-	-	-	-
 mobile.constitutional_holders_none	client	client	literal	-	-	-	-
-mobile.constitutional_holders_not_judged	client	client	literal	-	132	differs:8	-
+mobile.constitutional_holders_not_judged	client	client	literal	-	132	differs:7	-
 mobile.constitutional_holders_not_on_node	client	client	literal	-	-	-	-
 mobile.constitutional_holders_refused	client	client	literal	-	-	-	-
 mobile.constitutional_killswitch_disarmed	client	client	dynamic	-	-	-	-
@@ -2779,7 +2779,7 @@ mobile.device_class_phone	client	client	dynamic	-	-	-	-
 mobile.device_class_server	client	client	dynamic	-	225	differs:3	-
 mobile.device_of	client	client	literal	-	-	-	-
 mobile.device_unnamed_title	client	client	literal	-	-	-	-
-mobile.device_yours	client	client	literal	-	226	differs:7	-
+mobile.device_yours	client	client	literal	-	226	differs:4	-
 mobile.device_yours_named	client	client	literal	-	-	-	-
 mobile.directory_picker_approve	client	client	literal	-	227	differs:16	-
 mobile.directory_picker_save_title	client	client	literal	-	-	-	-
@@ -3148,7 +3148,7 @@ mobile.final_genesis_title	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_browse	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_hint	client	client	literal	-	-	-	-
 mobile.final_genesis_usb_label	client	client	literal	-	-	-	-
-mobile.final_genesis_waiting_node	client	client	literal	-	136	differs:8	-
+mobile.final_genesis_waiting_node	client	client	literal	-	136	differs:10	-
 mobile.graph_edges	client	client	dynamic	-	-	-	-
 mobile.graph_filters	client	client	dynamic	-	72	differs:7	-
 mobile.graph_include_metrics	client	client	dynamic	-	-	-	-
@@ -3249,7 +3249,7 @@ mobile.identity_refusal_status	client	client	literal	-	90	same	-
 mobile.identity_release_button	client	client	literal	-	-	-	-
 mobile.identity_release_effect	client	client	literal	-	-	-	-
 mobile.identity_release_fact_effect	client	client	literal	-	2	differs:18	fact
-mobile.identity_release_fact_node	client	client	literal	-	156	differs:8	fact
+mobile.identity_release_fact_node	client	client	literal	-	156	differs:4	fact
 mobile.identity_release_fact_session	client	client	literal	-	-	-	fact
 mobile.identity_release_fact_signer	client	client	literal	-	219	differs:15	fact
 mobile.identity_release_force_confirm	client	client	literal	-	-	-	-
@@ -4021,7 +4021,7 @@ mobile.remote_node_refresh	client	client	literal	-	44	differs:12	-
 mobile.remote_node_send_failed	client	client	literal	-	-	-	-
 mobile.remote_node_snapshot_at	client	client	literal	-	-	-	-
 mobile.remote_node_timeout	client	client	literal	-	-	-	-
-mobile.remote_node_title	client	client	literal	-	226	differs:7	-
+mobile.remote_node_title	client	client	literal	-	226	differs:4	-
 mobile.remote_node_unreachable	client	client	literal	-	-	-	-
 mobile.remote_node_view	client	client	dynamic	-	-	-	-
 mobile.reset_still_running	client	client	literal	-	-	-	-
@@ -4841,7 +4841,7 @@ mobile.skill_validate	client	client	dynamic	-	-	-	-
 mobile.skill_workshop	client	client	dynamic	-	-	-	-
 mobile.skill_workshop_desc	client	client	dynamic	-	-	-	-
 mobile.source_agent	client	client	literal	-	331	differs:1	-
-mobile.source_device	client	client	literal	-	156	differs:8	-
+mobile.source_device	client	client	literal	-	156	differs:4	-
 mobile.startup_api_ready	client	client	literal	-	-	-	-
 mobile.startup_attestation	client	client	literal	startup	325	differs:23	-
 mobile.startup_attestation_complete	client	client	literal	startup	-	-	-
@@ -5485,7 +5485,7 @@ nav.group.client	unclaimed	-	-	-	360	differs:4	-
 nav.group.commons_layers	unclaimed	-	-	-	361	differs:4	-
 nav.group.federation	unclaimed	-	-	-	-	-	-
 nav.group.manage	unclaimed	-	-	-	-	-	-
-nav.group.node	unclaimed	-	-	-	156	differs:8	-
+nav.group.node	unclaimed	-	-	-	156	differs:4	-
 nav.group.safety	unclaimed	-	-	-	362	differs:5	-
 nav.instrument.devices_keys	client	client	literal	-	-	-	-
 nav.instrument.everything_i_shared	client	client	literal	-	-	-	-

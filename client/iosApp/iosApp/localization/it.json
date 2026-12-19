@@ -4769,7 +4769,7 @@
     "call_h264_licence_hide": "Nascondi la licenza",
     "wa_identity_amendment_title": "Richiesta di modifica dell'identità di questo assistente IA",
     "wa_identity_base_link_title": "Ancora l'identità di questo assistente IA al proprio modello",
-    "wa_identity_base_link_custom_note": "Questo agente usa un modello personalizzato. Approvalo come base dell'identità di questo agente.",
+    "wa_identity_base_link_custom_note": "Questo assistente IA usa un modello personalizzato. Approvalo come base dell'identità di questo assistente IA.",
     "wa_identity_reapproval_title": "Riapprova una modifica dell'identità esistente",
     "wa_identity_unreadable_title": "Una modifica dell'identità che questa app non può leggere",
     "wa_identity_unreadable_note": "Questa app non può mostrare questa richiesta per intero, quindi non può essere approvata qui. Il riepilogo e i dettagli sono riportati di seguito. Rifiutala indicando un motivo, oppure aprila con una versione più recente dell'app.",
@@ -5072,7 +5072,7 @@
       "delegations_not_returned": "Questo dispositivo non restituisce ancora gli ID delle tue deleghe (richiede 0.5.218), quindi incolla l'ID di una delega che porti l'ambito di questo gradino.",
       "delegations_unreadable": "Non è stato possibile leggere gli ID delle tue deleghe da questo dispositivo ({detail}). Incolla l'ID di una delega che porti l'ambito di questo gradino.",
       "delegations_none": "Questo dispositivo non detiene alcuna tua delega. Questo gradino richiede una delega che porti {scope}.",
-      "delegations_wrong_scope": "Questo nodo ha restituito {count} tue deleghe, che portano {carried}. Nessuna porta {scope}, richiesto da questo gradino, quindi nessuna viene proposta: il nodo la rifiuterebbe. Incolla l'id di una delega che lo porti.",
+      "delegations_wrong_scope": "Questo dispositivo ha restituito {count} tue deleghe, che portano {carried}. Nessuna porta {scope}, richiesto da questo gradino, quindi nessuna viene proposta: questo dispositivo la rifiuterebbe. Incolla l'id di una delega che lo porti.",
       "delegations_pick": "Le tue deleghe su questo dispositivo che portano {scope}:"
     },
     "proposal": {

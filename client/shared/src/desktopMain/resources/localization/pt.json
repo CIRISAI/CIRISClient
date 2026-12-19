@@ -3529,7 +3529,7 @@
     "trust_root_state_entrenched": "Enraizada: toda verificação que precisa de uma raiz pode passar",
     "trust_root_state_pre_genesis": "Ainda não enraizada: o trecho {leg} não está instalado",
     "trust_root_state_unknown": "Este dispositivo relatou um estado que este aplicativo não conhece: {state}",
-    "trust_root_state_unreadable": "Desconhecido: o nó não conseguiu ler seu próprio trecho {leg}",
+    "trust_root_state_unreadable": "Desconhecido: este dispositivo não conseguiu ler seu próprio trecho {leg}",
     "trust_root_title": "A raiz de confiança deste dispositivo",
     "trust_root_unknown": "Este dispositivo não informou",
     "trust_root_untrust_btn": "Remover confiança",
@@ -5815,7 +5815,7 @@
     "trust_root": {
       "no_self_key": "O host nunca declarou o id da chave própria deste dispositivo, portanto nada de escopo próprio pôde ser percorrido. Isto é uma afirmação sobre o leitor, não sobre este dispositivo: declare a chave na inicialização e todos os sinais de escopo próprio abaixo passam a ter resposta.",
       "no_trust_edges": "Este dispositivo declarou-se a si mesmo e não mantém nenhuma aresta de confiança ativa para nenhuma raiz: ele não se enraíza em nada. Um mau resultado conhecido, não uma leitura ausente.",
-      "no_valid_root": "Este nó confia numa ou mais raízes e nenhuma delas valida. O veredito por etapa ao lado nomeia qual etapa falhou.",
+      "no_valid_root": "Este dispositivo confia numa ou mais raízes e nenhuma delas valida. O veredito por etapa ao lado nomeia qual etapa falhou.",
       "unreadable": "A caminhada pela raiz de confiança não pôde ser lida. Um diretório ilegível não é um diretório não confiável — não leia isto como um nó sem raiz.",
       "valid": "Este dispositivo enraíza-se numa raiz de confiança que confere por completo: uma aresta de confiança ativa, uma carta autodeclarante com um compromisso de recuperação, e nenhuma interrupção travada."
     },

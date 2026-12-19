@@ -159,7 +159,7 @@
       "not_withheld": "Cette clé n'est pas actuellement retenue ici, il n'y a donc rien à libérer."
     },
     "reader": {
-      "advisory": "Un jugement émis n'a qu'une valeur consultative pour chaque lecteur. `reader_fold` est ce que la politique de CE lecteur fait de ce qu'il détient ; `node_fold` est ce que font aujourd'hui les chemins de service de ce nœud, à savoir honorer chaque marqueur que le substrat a admis. Les deux peuvent différer, et lorsqu'ils diffèrent, l'écart est la lacune du substrat : il n'existe aucun point d'accroche pour la politique du lecteur dans le repliement côté service, si bien que le fait de décliner est consigné et rapporté sans encore empêcher ce nœud de retenir.",
+      "advisory": "Un jugement émis n'a qu'une valeur consultative pour chaque lecteur. `reader_fold` est ce que la politique de CE lecteur fait de ce qu'il détient ; `node_fold` est ce que font aujourd'hui les chemins de service de cet appareil, à savoir honorer chaque marqueur que le substrat a admis. Les deux peuvent différer, et lorsqu'ils diffèrent, l'écart est la lacune du substrat : il n'existe aucun point d'accroche pour la politique du lecteur dans le repliement côté service, si bien que le fait de décliner est consigné et rapporté sans encore empêcher cet appareil de retenir.",
       "decision": {
         "declined": "Ce lecteur a décliné ce jugement. C'est une issue normale : un jugement émis n'a qu'une valeur consultative pour chaque lecteur, et le décliner est précisément la propriété pour laquelle tout cet échelon existe.",
         "honoured_by_subscription": "Aucune décision explicite n'a été consignée ; ce lecteur est abonné au signataire, le jugement est donc honoré par politique.",
@@ -2425,7 +2425,7 @@
     "filter_type": "Type :",
     "filter_warn": "Avertissement",
     "final_genesis_all_signed": "Les trois détenteurs ont signé chaque élément. Terminer assemble et vérifie le paquet.",
-    "final_genesis_amend_too_old": "Ce nœud est trop ancien pour le nouveau scrub",
+    "final_genesis_amend_too_old": "Cet appareil est trop ancien pour le re-scrub",
     "final_genesis_amend_too_old_body": "Il ne dispose d'aucune route d'amendement. Mettez cet appareil à niveau vers CIRISServer 0.5.232 ou une version ultérieure, puis rouvrez ceci.",
     "final_genesis_amend_limits": "Ce que cela vérifie : cet appareil vérifie le paquet amendé avec les mêmes portes qu'exécute un nœud au démarrage. Ce que cela ne vérifie pas : si l'adresse ou la paire de transit du canonique est bien celle voulue par son opérateur — comparez l'empreinte avec l'hôte du canonique.",
     "final_genesis_amend_mode_label": "Mode",
@@ -4087,7 +4087,7 @@
     "trust_root_state_entrenched": "Enraciné : chaque vérification nécessitant une racine peut réussir",
     "trust_root_state_pre_genesis": "Pas encore enraciné : le volet {leg} n'est pas installé",
     "trust_root_state_unknown": "Cet appareil a signalé un état que cette application ne connaît pas : {state}",
-    "trust_root_state_unreadable": "Inconnu : le nœud n'a pas pu lire son propre volet {leg}",
+    "trust_root_state_unreadable": "Inconnu : cet appareil n'a pas pu lire son propre volet {leg}",
     "trust_root_title": "La racine de confiance de cet appareil",
     "trust_root_unknown": "Cet appareil ne l'a pas précisé",
     "trust_root_untrust_btn": "Retirer la confiance",
@@ -5614,7 +5614,7 @@
       "dimension": "Dimension",
       "fold": {
         "agrees": "Les deux concordent.",
-        "diverges": "Les deux diffèrent — c'est le lecteur qui décide. Le fait de décliner est consigné et rapporté ; cela n'empêche pas encore ce nœud de retenir.",
+        "diverges": "Les deux diffèrent — c'est le lecteur qui décide. Le fait de décliner est consigné et rapporté ; cela n'empêche pas encore cet appareil de retenir.",
         "node": "Les chemins de service de cet appareil",
         "reader": "Le repli de ce lecteur"
       },
@@ -6158,7 +6158,7 @@
     "radio_apply": "Appliquer",
     "radio_bandwidth": "Bande passante (Hz)",
     "radio_coding_rate": "Taux de codage (5–8)",
-    "radio_desktop_only": "La prise en charge de la radio est réservée au bureau — un nœud mobile en bac à sable ne peut pas ouvrir de port série. Appliquer persiste tout de même cette configuration ; elle s'activera sur un nœud de bureau doté du backend radio.",
+    "radio_desktop_only": "La prise en charge de la radio est réservée au bureau — un téléphone en bac à sable ne peut pas ouvrir de port série. Appliquer persiste tout de même cette configuration ; elle s'activera sur un ordinateur de bureau doté du backend radio.",
     "radio_enable": "Activer la radio",
     "radio_frequency": "Fréquence (Hz)",
     "radio_serial_port": "Port série",
@@ -6176,7 +6176,7 @@
     "bundle_unlabelled": "ce paquet a été émis avant que les lignes de racine de confiance ne portent leurs étiquettes de fonction (trust:charter:v1) ; sur cet appareil, il s'installerait comme une absence totale de charte. Importez plutôt un paquet issu de la genèse finale (FSD/FINAL_GENESIS.md). Rien n'a changé sur cet appareil.",
     "bundle_not_in_force": "Cet appareil n'est pas encore en cours d'exécution sur le paquet qu'il porte ; il n'en sert donc aucun.",
     "not_a_serve_node": "cet appareil n'est pas un nœud de service du paquet qu'il porte, il ne sert donc aucune ligne de transit",
-    "no_transit_row": "ce nœud n'a encore publié aucune ligne de route (route row) signée avec une paire KEX de transit — il doit faire tourner son transport sous une version « sealed-transport » (CIRISEdge v43+)",
+    "no_transit_row": "cet appareil n'a encore publié aucune ligne de route (route row) signée avec une paire KEX de transit — il doit faire tourner son transport sous une version « sealed-transport » (CIRISEdge v43+)",
     "store_unavailable": "cet appareil n'a pas pu lire ses propres lignes de route",
     "genesis_unreadable": "Cet appareil n'a pas pu lire ses enregistrements de genèse.",
     "import_refused": "Cet appareil n'a pas accepté ces déclarations de genèse.",
@@ -6430,7 +6430,7 @@
     "not_your_device": "Cette clé n'est pas l'un de vos appareils.",
     "not_your_node": "Cet appareil ne vous appartient pas, vous ne pouvez donc pas le libérer.",
     "owner_session_required": "Vos appareils sont gérés par le propriétaire. Connectez-vous en tant que propriétaire de cet appareil.",
-    "release_incomplete": "La libération a été signée, mais le nœud continue de répertorier ce nœud comme vous appartenant : un enregistrement de propriété qu'il ne peut pas voir reste actif. Ce qu'il a pu retirer reste retiré.",
+    "release_incomplete": "La libération a été signée, mais cet appareil répertorie toujours cet autre appareil comme le vôtre : un enregistrement de propriété que cet appareil ne peut pas voir est toujours actif. Ce qu'il a pu retirer reste retiré.",
     "evict_incomplete": "Une partie de la suppression de cet appareil ne s'est pas terminée. Ce qui a été fait le reste ; la réponse indique ce qui ne l'a pas été.",
     "release_self_requires_force": "C'est l'appareil auquel cette application est connectée. Le libérer mettrait fin à votre propriété ici, y compris cette session.",
     "store_unavailable": "Cet appareil n'a pas pu lire ou écrire son magasin d'identité. Rien n'a été modifié.",

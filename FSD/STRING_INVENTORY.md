@@ -59,10 +59,10 @@ Sentences that differ, most languages first:
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
 | someone in this room | 2 | 11 |
+| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
-| This device has not judged its accord holders yet. This is not a | 2 | 8 |
-| Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 8 |
+| This device has not judged its accord holders yet. This is not a | 2 | 7 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
 | AI assistant network mode | 2 | 2 |
 | No accord holders on this device yet. | 2 | 1 |

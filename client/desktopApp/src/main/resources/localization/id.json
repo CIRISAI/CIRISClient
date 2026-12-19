@@ -5614,7 +5614,7 @@
       "dimension": "Dimensi",
       "fold": {
         "agrees": "Keduanya sepakat.",
-        "diverges": "Keduanya berbeda — dan itulah pembaca yang sedang memutuskan. Keputusan untuk tidak menghormati dicatat dan dilaporkan; hal itu belum menghentikan node ini menahan baris-baris tersebut.",
+        "diverges": "Keduanya berbeda — dan itulah pembaca yang sedang memutuskan. Keputusan untuk tidak menghormati dicatat dan dilaporkan; hal itu belum menghentikan perangkat ini menahan baris-baris tersebut.",
         "node": "Jalur penyajian perangkat ini",
         "reader": "Fold pembaca ini"
       },
