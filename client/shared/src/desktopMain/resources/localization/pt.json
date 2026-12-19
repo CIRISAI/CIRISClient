@@ -159,7 +159,7 @@
       "not_withheld": "Esta chave não está atualmente retida aqui, portanto não há nada a liberar."
     },
     "reader": {
-      "advisory": "Um julgamento emitido é consultivo para cada leitor. `reader_fold` é o que a política DESTE leitor faz daquilo que ele detém; `node_fold` é o que os caminhos de serviço deste nó fazem hoje, ou seja, honrar todo marcador que o substrato admitiu. Os dois podem divergir e, quando divergem, a diferença é a lacuna do substrato: não há nenhum ponto de encaixe para a política do leitor na incorporação do lado do serviço, portanto uma recusa é registrada e relatada, mas ainda não faz este nó deixar de reter.",
+      "advisory": "Um julgamento emitido é consultivo para cada leitor. `reader_fold` é o que a política DESTE leitor faz daquilo que ele detém; `node_fold` é o que os caminhos de serviço deste dispositivo fazem hoje, ou seja, honrar todo marcador que o substrato admitiu. Os dois podem divergir e, quando divergem, a diferença é a lacuna do substrato: não há nenhum ponto de encaixe para a política do leitor na incorporação do lado do serviço, portanto uma recusa é registrada e relatada e ainda não faz este dispositivo deixar de reter.",
       "decision": {
         "declined": "Este leitor recusou este julgamento. É um desfecho normal: um julgamento emitido é consultivo para cada leitor, e poder recusá-lo é exatamente a propriedade pela qual todo este degrau existe.",
         "honoured_by_subscription": "Nenhuma decisão explícita foi registrada; este leitor é assinante do signatário, portanto o julgamento é honrado por política.",
@@ -772,7 +772,7 @@
   "memory_total_nodes": "Total de Nós",
   "memory_try_graph": "Ver Visualização de Grafo",
   "mesh": {
-    "announce_requirement": "Um dispositivo que não se anuncia não obtém acesso a serviços na mesh nem serviços de agente. O interruptor de emergência do acordo só tem significado para um dispositivo que ele consiga alcançar, portanto um dispositivo inalcançável nunca é atendido, de início.",
+    "announce_requirement": "Um dispositivo que não se anuncia não obtém acesso a serviços na mesh nem a serviços de assistente de IA. O interruptor de emergência do acordo só tem significado para um dispositivo que ele consiga alcançar, portanto um dispositivo inalcançável nunca é atendido, de início.",
     "private_groups": {
       "description": "Grupos cujos endereços são derivados do estado do diretório e nunca anunciados — a associação é anônima no escopo que você escolher, e criptograficamente opaca aos operadores de nó em repouso (CC 5.4.6). O lado do substrato está armado; a superfície chega com a adoção da edge v18.",
       "title": "Grupos Privados"
@@ -859,7 +859,7 @@
     "accord_badge_recanted": "retratado",
     "accord_badge_superseded": "suplantado",
     "accord_badge_withdrawn": "retirado",
-    "accord_binding_constitutional": "PARAR · VINCULANTE — a assinatura de um titular pausa todos os assistentes de IA na malha.",
+    "accord_binding_constitutional": "PARAR · VINCULANTE — a assinatura de um titular pausa todos os assistentes de IA na mesh.",
     "accord_binding_drill": "ensaio · NÃO VINCULANTE — comprova o caminho, não trava nada.",
     "accord_binding_notify": "notificação · difusão de titular único.",
     "accord_bless_ci_desc": "Faça o scrub em lote das chaves dos workers de CI do substrato (pipelines de build + o steward do agente) numa única cerimónia. Cada uma é uma chave de nó infra:attest — os papéis são definidos do lado do servidor, por isso cole apenas as chaves públicas. Os campos estão pré-preenchidos; cole a chave pública ML-DSA-65 de cada repositório a partir do artefacto do seu export job. A aplicação não guarda chaves — o toque na YubiKey é o consentimento.",
@@ -2134,7 +2134,7 @@
     "final_genesis_refused_status": "Este dispositivo recusou (status {status}).",
     "final_genesis_replace_confirm": "Descartar e planejar novamente",
     "final_genesis_replace_fact_discards": "Descarta",
-    "final_genesis_replace_fact_discards_value": "A cerimônia já planejada neste nó, e todas as assinaturas coletadas para ela.",
+    "final_genesis_replace_fact_discards_value": "A cerimônia já planejada neste dispositivo, e todas as assinaturas coletadas para ela.",
     "final_genesis_replace_fact_resign": "Depois",
     "final_genesis_replace_fact_resign_value": "Os três titulares assinam as duas rodadas novamente.",
     "final_genesis_replace_fact_restamps": "Registra novamente",
@@ -4119,7 +4119,7 @@
     "skill_import_blocked": "Bloqueado pela verificação",
     "skill_remove_fact_skill": "Habilidade",
     "skill_remove_fact_effect": "O que muda",
-    "skill_remove_effect": "As ferramentas dela deixam este agente e a pasta do adaptador dela é excluída. Para tê-la novamente, importe-a novamente.",
+    "skill_remove_effect": "Suas ferramentas são removidas deste assistente de IA e sua pasta de adaptador é excluída. Para tê-lo novamente, você o importa novamente.",
     "skill_remove_fact_actor": "Quem age",
     "skill_remove_actor": "Você, como administrador deste assistente de IA. O assistente de IA não registra assinatura para uma remoção.",
     "setup_adapters_error": "Os recursos opcionais do assistente de IA não puderam ser lidos. Isso não significa que não haja nenhum.",
@@ -4254,7 +4254,7 @@
     "data_delete_traces_fact_who": "Traços registrados sob {hash} no CIRISLens.",
     "data_delete_traces_fact_changes": "Uma solicitação de exclusão é registrada no CIRISLens e o consentimento de compartilhamento local é revogado. Nenhum prazo e nenhuma conclusão retornam, portanto este cartão dirá solicitado — nunca concluído.",
     "data_delete_traces_fact_signs": "Ninguém. O assistente de IA registra a solicitação sob sua sessão; ele não a assina como você (CIRISAgent#1212).",
-    "data_accord_not_on_this_node": "As configurações de compartilhamento residem em um assistente de IA, e este dispositivo é executado sem um. Nada foi compartilhado a partir daqui.",
+    "data_accord_not_on_this_node": "As configurações de compartilhamento ficam com um assistente de IA, e este dispositivo é executado sem um. Nada foi compartilhado a partir daqui.",
     "data_lens_deletion_label": "Exclusão",
     "data_lens_deletion_requested": "Solicitado — não concluído",
     "data_lens_deletion_lens_label": "CIRISLens",
@@ -4403,7 +4403,7 @@
     "call_save_unavailable": "Salvar chamadas ainda não está disponível.",
     "trust_hosts_verified": "{verified} de {checked} hosts de raiz de confiança verificados",
     "trust_hosts_unreachable": "{count} hosts de raiz de confiança não puderam ser alcançados. Isso não é uma falha: eles podem estar fora do ar ou bloqueados nesta rede.",
-    "trust_hosts_disagree": "Dois hosts de raiz de confiança deram respostas diferentes, portanto nenhuma raiz de confiança foi escolhida. Este nó fica restrito até que eles concordem.",
+    "trust_hosts_disagree": "Dois hosts de raiz de confiança deram respostas diferentes, portanto nenhuma raiz de confiança foi escolhida. Este dispositivo fica restrito até que eles concordem.",
     "trust_host_verified": "Verificado",
     "trust_host_unreachable": "Inalcançável",
     "trust_host_not_verified": "Alcançado, não verificado",
@@ -4961,7 +4961,7 @@
     "graph_legend_partnership": "Parceria / delegação — você entrega um dever A um assistente de IA (ou a uma pessoa de confiança).",
     "graph_legend_consent": "Consentimento — um fluxo de dados com escopo definido e revogável de um ponto a outro.",
     "graph_legend_trust": "Confiança — autoridade delegada sobre um domínio inteiro (por exemplo, médico, jurídico).",
-    "graph_legend_delegate_steward": "Delegar → assistente de IA/pessoa · Tutelar → dispositivo/comunidade/criança"
+    "graph_legend_delegate_steward": "Delegado → assistente de IA/pessoa · Tutor → dispositivo/comunidade/criança"
   },
   "moderation": {
     "ladder": {
@@ -5305,7 +5305,7 @@
       "cap_reticulum": "Reticulum",
       "cap_signing": "Assinatura",
       "copy_key_id": "Copiar ID da chave",
-      "hint": "O endereço que os servidores de registry e lens usam para alcançar este assistente de IA.",
+      "hint": "O endereço que os servidores de registro e de lente usam para alcançar este assistente de IA.",
       "initializing": "Inicializando identidade…",
       "pubkey_label": "Chave Ed25519",
       "title": "ID de federação"
@@ -5881,7 +5881,7 @@
   "server_state": "Estado do Servidor",
   "settings": {
     "agent_mode_section": {
-      "subtitle": "Alterar como este assistente de IA participa da federação. Espelha a tela de Rede.",
+      "subtitle": "Alterar como este assistente de IA participa da Federação. Espelha a tela de Rede.",
       "title": "Modo de rede do assistente de IA"
     },
     "brightness": "Brilho",
@@ -6674,7 +6674,7 @@
     "receipt_is_delivery_not_holding": "Um recibo de entrega prova que um dispositivo recebeu o arquivo inteiro. Não prova que o dispositivo ainda o possui: remover uma cópia ainda não retira seu recibo.",
     "receipt_time_unknown": "O horário em que cada dispositivo recebeu o arquivo ainda não está disponível.",
     "receipts_admitted_on_author_device": "Os recibos de entrega são coletados pelo dispositivo que escreveu o arquivo. Este dispositivo lista apenas os recibos que possui; peça ao dispositivo que o escreveu para obter a resposta completa.",
-    "receipt_signer_not_your_device": "Alguns recibos foram assinados por dispositivos que não estão entre os seus dispositivos (outro membro da sala, ou a própria chave de um agente); eles são listados separadamente.",
+    "receipt_signer_not_your_device": "Alguns recibos foram assinados por dispositivos que não estão entre os seus dispositivos (outro membro da sala, ou a própria chave de um assistente de IA); eles são listados separadamente.",
     "receipts_unreadable": "Este dispositivo não conseguiu ler seus recibos de entrega agora; quais dispositivos receberam o arquivo é desconhecido até que consiga.",
     "commons_readable_by_holders": "Este arquivo é público: qualquer pessoa que tenha os bytes pode lê-los, portanto não há uma lista de quem pode abri-lo.",
     "no_copy_reports_pending": "Seus outros dispositivos ainda não podem informar que não possuem cópia; esses relatórios chegam junto com as confirmações de custódia dentro do grupo. Até então, um dispositivo sem recibo de entrega é exibido como desconhecido.",
