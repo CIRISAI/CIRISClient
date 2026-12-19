@@ -152,14 +152,21 @@ def test_the_demo_variant_a_b_spec_resolves_on_every_leg():
 
 def _still_steps(spec: dict, sp) -> dict:
     """{still: the step its camera takes it after}, as stills.Camera does on each device's own leg: an act at the
-    first step on it on that device, a number at that step (None: that step is another device's), `end` at the
+    first step on it on that device, the node's answer to an act (`{act, answered: true}`, CIRISHarness#82) at the
+    first settled answer after it, a number at that step (None: that step is another device's), `end` at the
     device's last step."""
     from ciris_harness import stills  # noqa: PLC0415
     out = {}
     for s in spec["stills"]:
         mine = [st for st in sp.steps if st.device == s["device"]]
         after = s.get("after", "end")
-        out[s["name"]] = mine[-1] if after == "end" else next((st for st in mine if stills.after_matches(after, st)), None)
+        if stills.answered_form(after):
+            n, why = stills.answered_step(after, mine)
+            out[s["name"]] = next((st for st in mine if st.n == n), None) if n is not None else None
+            assert n is not None, (s["name"], why)
+        else:
+            out[s["name"]] = mine[-1] if after == "end" else next(
+                (st for st in mine if stills.after_matches(after, st)), None)
     return out
 
 
@@ -175,32 +182,22 @@ ADD_DEVICE_STILLS = {
 }
 
 
-def _assert_add_device_stills(spec: dict, sp, numbered_too: bool = True) -> None:
-    """`numbered_too`: also the two stills no act names, which only today's shell (arm A) plans at their numbers."""
+def _assert_add_device_stills(spec: dict, sp) -> None:
+    """Every still lands on the step it means, under whichever shell planned the run: none is a step number, so
+    none moves with the plan's length (CIRISHarness#74 for acts, #82 for the node's answer to an act)."""
+    from ciris_harness import stills  # noqa: PLC0415
+    assert stills.plan_problems(spec, sp.steps) == []
     got = _still_steps(spec, sp)
     for name, (card, kind, what) in ADD_DEVICE_STILLS.items():
-        if not numbered_too and name in ("phone_match", "owner_approved"):
-            continue
         st = got[name]
+        assert st is not None and st.device == next(s["device"] for s in spec["stills"] if s["name"] == name), name
         assert (st.card, st.kind, st.inst if kind != "answer" else st.member) == (card, kind, what), (name, st.label)
-    if numbered_too:
-        assert "kind=joined" in got["phone_match"].label and "phase=confirmed" in got["owner_approved"].label
-        # a still named by number is after the answer that follows the act a person takes
-        by_n = {st.n: st for st in sp.steps}
-        assert by_n[got["phone_match"].n - 2].inst == "send"
-        assert by_n[got["owner_approved"].n - 1].inst == "device_approve"
-    else:
-        # arm B's plan is one step shorter before each of the two (two presses to the approver, not three), so the
-        # number names the step after the moment, and that step is the other device's. A still is taken after a step
-        # of its own device, so under arm B neither is taken (CIRISHarness#82 asks for a name for these moments).
-        by_n = {st.n: st for st in sp.steps}
-        after = {s["name"]: s["after"] for s in spec["stills"] if isinstance(s.get("after"), int)}
-        assert got["phone_match"] is None and got["owner_approved"] is None
-        assert "kind=joined" in by_n[after["phone_match"] - 1].label and by_n[after["phone_match"]].device == "a"
-        assert "phase=confirmed" in by_n[after["owner_approved"] - 1].label and by_n[after["owner_approved"]].device == "b"
-    # every other still is named by act or `end`, so it is taken at the same moment whichever shell planned the run
-    numbered = {s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)}
-    assert numbered == {"phone_match", "owner_approved"}, numbered
+    assert "kind=joined" in got["phone_match"].label and "phase=confirmed" in got["owner_approved"].label
+    # the two named by the node's answer are after the press a person takes, and after that act's own answer
+    by_n = {st.n: st for st in sp.steps}
+    assert by_n[got["phone_match"].n - 2].inst == "send" and by_n[got["phone_match"].n - 1].member == "send"
+    assert by_n[got["owner_approved"].n - 1].inst == "device_approve"
+    assert not [s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)], "no still is a step number"
 
 
 @pytest.mark.parametrize("variant", ["control", "destinations"])   # nav_map.GRID, nav_map.DESTINATIONS
@@ -256,9 +253,9 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     assert all(s.device == "a" and s.other.get("navigation") for s in presses)
     assert len(presses) == (2 if variant == nav_map.DESTINATIONS else 3)
     assert presses[0].n == cut["owner_shows_code"][1], "the owner's task starts with the presses to the approver"
-    # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps);
-    # the two no act names are today's numbers; under arm B each number is the other device's next step
-    _assert_add_device_stills(spec, sp, numbered_too=variant == nav_map.GRID)
+    # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps),
+    # under either shell
+    _assert_add_device_stills(spec, sp)
     # across runners: one leg per device, the first beat's device the coordinator
     assert capture.leg_device(spec, "linux") == ("a", "") and capture.leg_device(spec, "android") == ("b", "")
     cross = crossrun.plan(spec, ["linux", "android"], sc.app_devices(spec), "1-1")
@@ -287,8 +284,8 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
     assert sp.devices["b"]["context"] == {"mode": "agent"} and sp.devices["a"]["context"] == {"mode": "node"}
     assert {"run_agent", "run_anchor"} <= {s.inst for s in sp.steps if s.device == "b"}, "the agent's Apply items"
     _assert_add_device_stills(apple, sp)
-    assert [(s["name"], s["after"]) for s in apple["stills"] if not isinstance(s["after"], int)] == [
-        (s["name"], s["after"]) for s in linux["stills"] if not isinstance(s["after"], int)], "the same acts"
+    assert [(s["name"], s["after"]) for s in apple["stills"]] == [
+        (s["name"], s["after"]) for s in linux["stills"]], "the same acts"
     cross = crossrun.plan(apple, ["macos", "ios"], sc.app_devices(apple), "1-1")
     assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
 
