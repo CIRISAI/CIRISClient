@@ -14,6 +14,7 @@ run's artifacts expire after 14 days. Each file there has its sha256 in `SHA256S
 | Add a second device | `testing/gate/harness_runs/ux_before_add_device.yaml` | [add_device.md](add_device.md) | a Linux desktop and an Android phone, on two runners |
 | Find a chat with a person | `testing/gate/harness_runs/ux_before_chat.yaml` | [chat_with_person.md](chat_with_person.md) | Linux, Android |
 | Add someone to a group | `testing/gate/harness_runs/ux_before_group.yaml` | [group_member_invited.md](group_member_invited.md) | Linux, Android |
+| Noise: two runs of one build (A/A), and the variant reaching the app | `ux_before_chat.yaml`, `ux_before_group.yaml`, `demo_variant_ab.yaml` | [noise.md](noise.md) | Linux, Android, client 0.6.15 |
 
 [predicted.md](predicted.md) sets these beside arm B, the destinations shell of CSD-149: plans from the cards, not
 runs, since that shell is not built.
