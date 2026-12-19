@@ -80,7 +80,7 @@ class PairRoomInvitationTest {
     @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
-    private fun vm(node: FakeInboxNode) = ContactsViewModel(CIRISApiClient(baseUrl = "http://agent.invalid:8080"), { NODE }, node).also { made += it }
+    private fun vm(node: FakeInboxNode) = ContactsViewModel(CIRISApiClient(baseUrl = "http://agent.invalid:8080"), { NODE }, node).also { made += it; it.load() }
 
     @Test
     fun aPairRoomInvitationLandsOnTheContactWhoseRoomItIs() {
