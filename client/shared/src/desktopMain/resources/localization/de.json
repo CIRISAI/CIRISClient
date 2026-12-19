@@ -416,7 +416,7 @@
         "title": "Verfassungsmäßig"
       },
       "delegation": {
-        "description": "Delegationsgraph: Bereiche, die an und von diesem Agenten delegiert werden, mit Erteilungszeitstempeln, evidence_refs und etwaigen Widerrufsketten. Eine der 4 strukturellen Primitive — gemeinsam mit dem Föderationsverzeichnis besessen.",
+        "description": "Delegationsgraph: Bereiche, die an und von diesem KI-Assistenten delegiert werden, mit Erteilungszeitstempeln, Evidenzreferenzen und etwaigen Widerrufsketten. Eines der 4 strukturellen Grundelemente — gemeinsam mit dem Föderationsverzeichnis verwaltet.",
         "title": "Delegation"
       },
       "environment_graph": {
