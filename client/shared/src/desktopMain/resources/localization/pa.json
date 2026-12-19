@@ -2770,7 +2770,7 @@
     "moderation_check_moderator": "ਨਾਮਜ਼ਦ ਸੰਚਾਲਕ ਜਾਂਚੋ",
     "moderation_community_label": "ਕਮਿਊਨਿਟੀ key_id",
     "moderation_community_section": "ਕਮਿਊਨਿਟੀ",
-    "moderation_delegate_body": "You can moderate as yourself, or delegate the moderate duty to your agent or a trusted party. The delegate's actions are signed by them and traceable to you via the delegation chain — and you can revoke at any time.",
+    "moderation_delegate_body": "ਸੰਚਾਲਨ ਇੱਕ ਸੌਂਪਣਯੋਗ ਜ਼ਿੰਮੇਵਾਰੀ ਹੈ, ਕੋਈ ਭੂਮਿਕਾ ਨਹੀਂ। ਮਨੁੱਖਤਾ ਅਕੌਰਡ ਆਪਣੇ ਕੋਰਮ ਨਾਲ ਇਸਨੂੰ ਕਿਸੇ ਫੈਡਰੇਸ਼ਨ ਆਈਡੀ ਨੂੰ ਸੌਂਪਦਾ ਹੈ — ਮਨਜ਼ੂਰੀ ਦੇਣ ਜਾਂ ਵਧਾਉਣ ਲਈ ਅਕੌਰਡ ਕਾਰਡ ਖੋਲ੍ਹੋ। ਇਹ ਕਾਰਡ ਉਸ ਜ਼ਿੰਮੇਵਾਰੀ ਨੂੰ ਨਿਭਾਉਣ ਲਈ ਹੈ ਜੋ ਤੁਹਾਡੇ ਕੋਲ ਪਹਿਲਾਂ ਤੋਂ ਹੈ।",
     "moderation_delegate_section": "Delegate the duty",
     "moderation_duty_label": "ਡਿਊਟੀ",
     "moderation_duty_moderate": "ਸੰਚਾਲਨ (ਫਲੈਗ / ModerationEvent)",

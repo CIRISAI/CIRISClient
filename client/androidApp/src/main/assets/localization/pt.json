@@ -592,7 +592,7 @@
     "agent_binding_held": "A ligação entre este dispositivo e seu assistente de IA está em espera, portanto nada foi alterado.",
     "agent_binding_failed": "Este dispositivo não conseguiu configurar sua ligação com o assistente de IA, portanto nada foi alterado. Tente novamente em breve.",
     "consent_row_invalid": "Este dispositivo não conseguiu criar um registro válido desta escolha, portanto nada foi alterado.",
-    "consent_put_refused": "Este nó não armazenou esta escolha, portanto nada foi alterado."
+    "consent_put_refused": "Este dispositivo não armazenou esta escolha, portanto nada foi alterado."
   },
   "consent_about_desc": "Compartilhe dados agregados e anônimos para melhorar o CIRIS",
   "consent_about_title": "Sobre Compartilhamento de Consentimento",

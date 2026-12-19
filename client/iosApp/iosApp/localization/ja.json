@@ -2146,7 +2146,7 @@
     "data_traces_disabled": "トレースが無効",
     "data_traces_not_known": "トレースが取得されているかどうかを読み取れませんでした。",
     "data_community_consent_not_known": "あなたのトレースが共有されているかどうかは、現在分かりません。",
-    "data_capture_on_node": "トレースを取得するかどうかは、このノードの設定です。ここで変更すると、ノード側でも変更されます。",
+    "data_capture_on_node": "トレースを取得するかどうかは、このアプリだけでなく、このデバイスの設定です。ここで変更すると、デバイスの設定が変わります。",
     "data_capture_reread": "読み直す",
     "data_capture_write_done": "変更は受け入れられました。",
     "data_capture_write_refused": "変更は拒否されました。",

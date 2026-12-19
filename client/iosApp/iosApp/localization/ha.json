@@ -3270,7 +3270,7 @@
     "moderation_check_moderator": "Duba mai sa ido da aka naɗa",
     "moderation_community_label": "key_id na al'umma",
     "moderation_community_section": "Al'umma",
-    "moderation_delegate_body": "Kana iya daidaitawa da kanka, ko ka wakilta aikin daidaitawa ga wakilinka ko wani amintacce. Ayyukan wakilin suna sa hannu da su kuma ana iya bin diddiginsu zuwa gare ka ta hanyar sarkar wakilci — kuma kana iya soke shi a kowane lokaci.",
+    "moderation_delegate_body": "Sa Ido wajibi ne da za a iya wakilta, ba matsayi ba. Yarjejeniyar Bil'adama tana ba da shi ga ID na Tarayya bisa ƙorum ɗinta — buɗe katin Yarjejeniya don bayar da izini ko tsawaita shi. Wannan katin na gudanar da wajibin da kake riƙe da shi tuni ne.",
     "moderation_delegate_section": "Wakilta aikin",
     "moderation_duty_label": "Wajibi",
     "moderation_duty_moderate": "Sa ido (tuta / ModerationEvent)",
@@ -6948,7 +6948,7 @@
     "bad_request": "Ba a fahimci wannan saitin ba.",
     "not_set": "Ba a saita wannan saitin ba.",
     "owner_row_in_force": "Mai mallaka ya riga ya saita wannan kuma ba za a iya canza shi a nan ba.",
-    "key_undecided": "Ba a yanke shawara kan wannan saitin ba tukuna a kan wannan kumburi.",
+    "key_undecided": "Ba a yanke shawara kan wannan saitin ba tukuna a kan wannan na'ura.",
     "store_unavailable": "Ba za a iya ajiye saituna a yanzu ba. Ku sake gwadawa daga baya."
   },
   "families": {

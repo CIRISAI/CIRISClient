@@ -2768,7 +2768,7 @@
     "moderation_check_moderator": "Comprobar el moderador designado",
     "moderation_community_label": "key_id de la comunidad",
     "moderation_community_section": "Comunidad",
-    "moderation_delegate_body": "Puedes moderar tú mismo o delegar el deber de moderar en tu agente o en una parte de confianza. Las acciones del delegado las firma él y son rastreables hasta ti a través de la cadena de delegación, y puedes revocarlas en cualquier momento.",
+    "moderation_delegate_body": "La moderación es un deber delegable, no un rol. El Accord de la Humanidad lo confiere a un ID de federación con su propio quórum: abre la tarjeta de accord para otorgar o ampliar una concesión. Esta tarjeta sirve para ejercer un deber que ya tienes.",
     "moderation_delegate_section": "Delegar el deber",
     "moderation_duty_label": "Deber",
     "moderation_duty_moderate": "Moderar (señalar / ModerationEvent)",
