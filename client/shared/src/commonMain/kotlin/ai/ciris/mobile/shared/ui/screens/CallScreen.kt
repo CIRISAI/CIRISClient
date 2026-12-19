@@ -436,8 +436,9 @@ private fun LiveCall(
 ) {
     val state by call.state.collectAsState()
     val muted by call.muted.collectAsState()
-    // The app going to the background leaves the call, from any screen: the app holds that
-    // rule where it holds the call (CIRISApp.kt, ActiveCalls.backgrounded; CSD-134 §2.3).
+    // A phone app going to the background leaves the call, from any screen; a desktop window
+    // does not: the app holds that rule where it holds the call (CIRISApp.kt,
+    // ActiveCalls.backgrounded; CSD-134 §2, §2.3; CIRISClient#584).
     when (val s = state) {
         ai.ciris.mobile.shared.calls.CallState.Idle,
         ai.ciris.mobile.shared.calls.CallState.Joining -> Text(
