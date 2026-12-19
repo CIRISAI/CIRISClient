@@ -28,8 +28,8 @@
 # destinations, nav_map.hops_destinations): the app opens on Chats, and a `reach:` is that shell's presses. A journey
 # has one `path:`, so the task as a person does it under that shell is its own journey, `chat_with_person_destinations`
 # below: from Chats, the chat's row. `chat_with_person` under the variant is the same path through People with that
-# shell's presses. That shell is not built and its tags are `proposed:`, so either is a PREDICTION from the cards; on
-# a leg the run stops before its first step, since the app does not open where that shell would.
+# shell's presses. The app draws that shell's frame under the variant (CIRISClient#543) and opens on Chats, so a B leg
+# starts where these plans do; a step through a row CSD-149 §2.11 still marks proposed is a PREDICTION from the cards.
 #
 # `holds:` takes `{name}` in a route or a value (a seed's value, or a text the run typed), `name[k=v]` in a pick, and
 # `host: peer` (any host the seed made).

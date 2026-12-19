@@ -132,6 +132,7 @@ object TestAutomationHandler {
         nodeUrl = TestAutomationState.nodeUrl,
         circle = TestAutomationState.circle,
         tab = TestAutomationState.tab,
+        destination = TestAutomationState.destination,
         hostOverlay = TestAutomationState.hostOverlay?.invoke().orEmpty(),
         displayName = TestDisplayName.current().orEmpty(),
         variants = UxVariants.reported(),

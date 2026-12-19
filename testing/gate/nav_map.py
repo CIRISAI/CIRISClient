@@ -482,10 +482,11 @@ def structure() -> dict:
 # ─── arm B: the destinations shell (CSD-149), a prediction from the card ─────────
 #
 # TODAY'S GRID is derived from CirclesNav.kt above. THE DESTINATIONS SHELL is not built: it exists as CSD-149, an
-# `envisioned` card, and this map is derived from that card alone, from its placement map (§2.7, the "Moves to"
-# column) and its table of the frame's tags and the rule that reaches a placed card (§2.11). Every tag of the frame is
-# `proposed:` there, so a hop here is a PREDICTION: no Kotlin draws it, and a plan made from it says so. The card is
-# the one source; nothing here restates a placement. A card row the parser cannot place is an error, never a guess.
+# card, and this map is derived from that card alone, from its placement map (§2.7, the "Moves to" column) and its
+# table of the frame's tags and the rule that reaches a placed card (§2.11). The table's last column says whether the
+# frame draws each tag (under the variant, CIRISClient#543) or it is still proposed; a hop through a proposed tag is a
+# PREDICTION, and a plan made from it says so. The card is the one source; nothing here restates a placement. A card
+# row the parser cannot place is an error, never a guess.
 #
 # The variant is chosen the way the harness's A/B chooses arm B (`ab_variant: CIRIS_VARIANT_<NAME>=<value>`): the
 # environment variable CIRIS_VARIANT_SHELL=destinations, or an argument that says so. Absent, or `control`, is today.
@@ -542,12 +543,15 @@ def shell_card(text: str | None = None) -> dict:
     if not m:
         raise ValueError(f"{SHELL_CARD.name} §2.11: rule 2 names no three cards — the parser is wrong, not the card")
     first_card = dict(zip(("chats", "people", "files"), m.groups()))
-    dest_tag, entries, group_row, chat_row = {}, {}, None, None
+    dest_tag, entries, group_row, chat_row, proposed = {}, {}, None, None, {}
     for line in rules.splitlines():
         if not line.startswith("| ") or "`" not in line:
             continue
-        place, tag, named = _cells(line)[:3]
+        cells = _cells(line)
+        place, tag, named = cells[:3]
         tag = tag.strip("`")
+        # The last column: `drawn` (the frame draws it, under the variant), else proposed. No column is proposed.
+        proposed[tag] = (cells[3] if len(cells) > 3 else "proposed") != "drawn"
         if ":" not in place:
             dest_tag[place.lower()] = tag
             continue
@@ -602,7 +606,8 @@ def shell_card(text: str | None = None) -> dict:
     rows_in_chats = re.findall(r"`Screen\.(\w+)`", np.group(1)) if np else []
     return {"destination_tag": dest_tag, "entries": entries, "group_row": group_row, "chat_row": chat_row,
             "first_card": first_card, "first_screen": {d: _card_screen(c) for d, c in first_card.items()},
-            "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on}
+            "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on,
+            "proposed": proposed}
 
 
 def _table(section: str, lead: str) -> list[list[str]]:
@@ -656,14 +661,15 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
         if surface in agent_only and not has_agent:
             continue
         screen, dest = screen_of_surface[surface], p["destination"]
-        chain = [(d["destination_tag"][dest], True)]
+        is_proposed = lambda tag: d["proposed"].get(tag, True)  # noqa: E731
+        chain = [(d["destination_tag"][dest], is_proposed(d["destination_tag"][dest]))]
         if dest in ("chats", "people", "files"):
             if d["first_card"][dest] in p["cards"][:1]:
                 pass                                            # the destination's first page: its card's list
             elif dest == "chats":
-                chain.append((d["chat_row"]["tag"], True))      # a conversation: a row of the Chats list
+                chain.append((d["chat_row"]["tag"], is_proposed(d["chat_row"]["tag"])))  # a row of the Chats list
             elif dest == "people" and p["entry"] in d["group_row"]["named"]:
-                chain.append((d["group_row"]["tag"], True))     # a group's page: the group's row on People
+                chain.append((d["group_row"]["tag"], is_proposed(d["group_row"]["tag"])))  # the group's row on People
             elif dest == "people" and p["entry"] == "contacts":
                 pass
             else:
@@ -675,7 +681,7 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
                                  f"§2.11's {[e['name'] for e in d['entries'][dest]]}")
             if entry["named"] == "the agent" and not has_agent:
                 continue                                        # More's agent row is drawn only with an agent
-            chain.append((entry["tag"], True))
+            chain.append((entry["tag"], is_proposed(entry["tag"])))
             home = d["opens_on"].get((dest, entry["named"]))
             if home is not None:
                 if surface != home:
@@ -685,7 +691,9 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
         out.setdefault(screen, {"chain": [t for t, _ in chain], "proposed": [x for _, x in chain],
                                 "destination": dest, "surface": surface})
     for screen in d["rows_in_chats"]:
-        out.setdefault(screen, {"chain": [d["destination_tag"]["chats"], d["chat_row"]["tag"]], "proposed": [True, True],
+        out.setdefault(screen, {"chain": [d["destination_tag"]["chats"], d["chat_row"]["tag"]],
+                                "proposed": [d["proposed"].get(d["destination_tag"]["chats"], True),
+                                             d["proposed"].get(d["chat_row"]["tag"], True)],
                                 "destination": "chats", "surface": None})
     return out
 
@@ -749,7 +757,7 @@ def main(argv: list[str]) -> int:
     if variant(args.variant) == DESTINATIONS:
         b = build_destinations(has_agent=not args.node)
         hops = {s: v["chain"] for s, v in b.items()}
-        note = "  (the destinations shell, CSD-149 §2.11: every tag but nav_epistemic_* is proposed; a prediction)"
+        note = "  (the destinations shell, CSD-149 §2.11: a hop through a proposed tag is a prediction)"
     else:
         hops, note = build(has_agent=not args.node), ""
     if args.screen:
