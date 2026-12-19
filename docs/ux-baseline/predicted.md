@@ -3,8 +3,9 @@
 The UX refactor's four acceptance tasks (CIRISClient#385) in two arms. Arm A is today's app, the grid of circles
 and tabs. Arm B is the shell CSD-149 describes: five destinations, the app opening on Chats.
 
-**Arm B's numbers are plans from cards, not runs.** The shell is not built. Its card is `envisioned`, its tags are
-`proposed:`, and no Kotlin draws them. Each number below for arm B is what the cards predict a person does, read
+**Arm B's numbers are plans from cards, not runs.** The app draws the shell's frame under the variant since
+CIRISClient#543 (CSD-149 is `building`), but no B leg has been recorded, and the rows a person presses inside Chats and
+People are still `proposed` in CSD-149 §2.11. Each number below for arm B is what the cards predict a person does, read
 from CSD-149 §2.11 (how a person reaches each card), CSD-110 (the Chats list) and the cards each task already walks.
 Arm A is measured where [README.md](README.md) has a recording, and planned from the cards where it has none; each
 row says which.
@@ -27,8 +28,8 @@ The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_v
 selects arm B. The engine passes no variant: this repository's `shell` part (`testing/gate/host_adapters.py`) reads
 it and answers from CSD-149 through `nav_map`. A journey has one `path:`, so arm B's chat, which a person finds on the
 Chats list and not through People, is its own journey, `chat_with_person_destinations`, with the same seed, end and
-holds. On a leg, arm B stops before its first step: the opening it names is not where today's app stands, and the
-engine refuses a journey that does not start where the app opens. Task 2 is a first run and a dial, not a journey. Since
+holds. On a leg, arm B opens where its plan starts (Chats; CIRISClient#543); a step through a row CSD-110 or CSD-005
+does not draw yet stops there. Task 2 is a first run and a dial, not a journey. Since
 v0.13.0 (CIRISHarness#74) the dial asks the shell part for CSD-094's card, and its plan is the person's presses to it,
 marked navigation, in place of one `navigate` step to the card's own screen (`--screen CSD-094`: `IdentityManagement`
 today; the page CSD-149 §2.11 draws it on under arm B). So both arms count that navigation the same way, as presses. `testing/test_journeys.py` holds every number below

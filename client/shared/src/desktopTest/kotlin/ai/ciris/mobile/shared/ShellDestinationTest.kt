@@ -26,7 +26,7 @@ class ShellDestinationTest {
     private val every: List<Screen> = run {
         val chat = Screen.UserChat(contactKeyId = "k1", communityId = "pair-1", contactLabel = "Ada")
         listOf(
-            Screen.CircleTab("agent", "chats"), Screen.Instrument("help"), Screen.Startup, Screen.Login, Screen.Setup,
+            Screen.CircleTab("agent", "chats"), Screen.Instrument("help"), Screen.MePage(), Screen.MorePage("device"), Screen.Startup, Screen.Login, Screen.Setup,
             Screen.MeshUpgraded(Screen.Setup), Screen.Interact, Screen.Settings, Screen.Billing, Screen.Telemetry,
             Screen.Sessions, Screen.Adapters, Screen.WiseAuthority, Screen.Services, Screen.Audit, Screen.Logs,
             Screen.Transport, Screen.Memory, Screen.GraphMemory, Screen.Config, Screen.Consent, Screen.System,
