@@ -80,7 +80,7 @@ permissions:
 
 jobs:
   qa:
-    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.12.1
+    uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.13.0
     # Nothing on the platform path writes, and a scene across runners does not either: its mailbox is the run's own
     # artifacts, with the credential every job already holds for them, so no `issues: write` and no secret
     # (CIRISHarness docs/cross-runner.md). No attestation. No secrets: these legs are node-only (`model: mock`);

@@ -199,6 +199,30 @@ def test_the_approving_device_reaches_the_approve_card_in_three_presses_today_an
         assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == ["destination_me", "nav_me_id"]
 
 
+#: Task 2 as a dial: a desktop makes the ID, then a phone is added to it; the desktop approves, on CSD-094.
+TASK_2_DIAL = {"dial": "task_2", "texts": {"username": "qaadmin", "password": "QaAdmin!2345", "confirm": "QaAdmin!2345"},
+               "devices": {"a": {"platform": "linux", "destination": "new_id",
+                                 "answers": {"name": "QA Owner", "age": "adult", "visible": False}},
+                           "b": {"platform": "android", "destination": "add_device", "of": "a",
+                                 "answers": {"visible": False}}}}
+
+
+@pytest.mark.parametrize("variant, nav", [
+    (nav_map.GRID, ["btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]),
+    (nav_map.DESTINATIONS, ["destination_me", "nav_me_devices"]),
+])
+def test_task_2_through_the_dial_is_the_shell_s_presses_to_the_approve_card_and_its_three_steps(j, variant, nav):
+    # CIRISHarness#74: the dial asks the shell for CSD-094, the card, and plans the presses to the page it is drawn on
+    from ciris_harness import card_dial as cd  # noqa: PLC0415
+    shell = host_adapters._Shell(variant)
+    p = cd.resolve(cd.parse_dial(TASK_2_DIAL, ov=j.ov), j, shell=shell)
+    approver = [s for s in p.steps if s.device == "a" and s.card in (jr.SHELL, "CSD-094") and s.kind in cp.PERSON]
+    assert [s.inst for s in approver if s.other.get("navigation")] == nav
+    assert nav == shell.hops(shell.opening(False), "CSD-094", False, "wide")      # the same presses as nav_map's
+    assert [s.inst for s in approver[len(nav):]] == ["device_open", "device_approve_open", "device_approve"]
+    assert len(approver) == len(nav) + TASK_2_OWN_STEPS == (5 if variant == nav_map.DESTINATIONS else 6)
+
+
 def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
     a, b = j.ov.destinations["chat_with_person"].body, j.ov.destinations["chat_with_person_destinations"].body
     for k in ("ends", "ends_on", "holds", "then", "unreadable"):
