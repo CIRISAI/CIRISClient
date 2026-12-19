@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "Olùrànlọ́wọ́ AI náà ṣì ń bẹ̀rẹ̀; a ń tẹ̀síwájú bẹ́ẹ̀",
     "reset_still_running": "A ti pa dátà àdúgbò rẹ́. CIRIS ní {address} ṣì ń ṣiṣẹ́ pẹ̀lú ipò rẹ̀ tẹ́lẹ̀ — tún un bẹ̀rẹ̀ láti parí àtúntò náà.",
     "version_mismatch_banner": "Ẹ̀rọ yìí ń lo CIRIS v{server}; a kọ app náà fún v{client}. A gbani nímọ̀ràn láti ṣe ìmúdójúìwọ̀n.",
+    "node_too_old_for_app": "App yìí nílò CIRIS tí ó tuntun jù lórí ẹ̀rọ yìí. Ṣe ìmúdójúìwọ̀n CIRIS níhìín, lẹ́yìn náà tún ṣí app náà.",
     "startup_runtime_ready": "CIRIS ti ṣetán",
     "consent_partnership_submitted": "A ti rán ìbéèrè àjọṣepọ̀ rẹ lọ fún àyẹ̀wò.",
     "consent_partnership_declined": "A kọ ìbéèrè àjọṣepọ̀ rẹ.",

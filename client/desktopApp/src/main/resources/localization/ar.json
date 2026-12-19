@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "لا يزال مساعد الذكاء الاصطناعي في طور البدء؛ سنتابع على أي حال",
     "reset_still_running": "حُذِفت البيانات المحلية. لا يزال CIRIS عند {address} يعمل بحالته السابقة — أعد تشغيله لإتمام إعادة الضبط.",
     "version_mismatch_banner": "يشغّل هذا الجهاز CIRIS v{server}؛ بينما بُنِي التطبيق للإصدار v{client}. يُنصَح بالتحديث.",
+    "node_too_old_for_app": "يحتاج هذا التطبيق إلى إصدار أحدث من CIRIS على هذا الجهاز. حدّث CIRIS هنا، ثم افتح التطبيق مرة أخرى.",
     "startup_runtime_ready": "CIRIS جاهز",
     "consent_partnership_submitted": "أُرسِل طلب الشراكة الخاص بك للمراجعة.",
     "consent_partnership_declined": "رُفض طلب الشراكة الخاص بك.",

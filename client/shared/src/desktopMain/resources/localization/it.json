@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "L'assistente IA si sta ancora avviando; si continua comunque",
     "reset_still_running": "Dati locali cancellati. CIRIS all'indirizzo {address} è ancora in esecuzione con il suo stato precedente — riavvialo per completare il reset.",
     "version_mismatch_banner": "Questo dispositivo esegue CIRIS v{server}; l'app è stata compilata per v{client}. Aggiornamento consigliato.",
+    "node_too_old_for_app": "Questa app richiede una versione più recente di CIRIS su questo dispositivo. Aggiorna CIRIS qui, poi apri di nuovo l'app.",
     "startup_runtime_ready": "CIRIS è pronto",
     "consent_partnership_submitted": "La tua richiesta di partnership è stata inviata per la revisione.",
     "consent_partnership_declined": "La tua richiesta di partnership è stata rifiutata.",

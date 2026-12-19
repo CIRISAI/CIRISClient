@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "Asisten AI masih dalam proses memulai; tetap dilanjutkan",
     "reset_still_running": "Data lokal dihapus. CIRIS di {address} masih berjalan dengan status sebelumnya — mulai ulang untuk menyelesaikan reset.",
     "version_mismatch_banner": "Perangkat ini menjalankan CIRIS v{server}; aplikasi dibuat untuk v{client}. Disarankan untuk memperbarui.",
+    "node_too_old_for_app": "Aplikasi ini memerlukan CIRIS yang lebih baru di perangkat ini. Perbarui CIRIS di sini, lalu buka aplikasi ini lagi.",
     "startup_runtime_ready": "CIRIS siap",
     "consent_partnership_submitted": "Permintaan kemitraan Anda telah dikirim untuk ditinjau.",
     "consent_partnership_declined": "Permintaan kemitraan Anda ditolak.",

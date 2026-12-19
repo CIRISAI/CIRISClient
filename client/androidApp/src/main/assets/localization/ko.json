@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "AI 어시스턴트가 아직 시작 중이지만, 그대로 진행합니다",
     "reset_still_running": "로컬 데이터가 삭제되었습니다. {address}의 CIRIS는 이전 상태로 아직 실행 중입니다 — 초기화를 완료하려면 다시 시작하세요.",
     "version_mismatch_banner": "이 기기는 CIRIS v{server}를 실행 중이고, 앱은 v{client}용으로 빌드되었습니다. 업데이트를 권장합니다.",
+    "node_too_old_for_app": "이 앱은 이 기기에서 더 새로운 버전의 CIRIS가 필요합니다. 여기서 CIRIS를 업데이트한 후 앱을 다시 여세요.",
     "startup_runtime_ready": "CIRIS가 준비되었습니다",
     "consent_partnership_submitted": "파트너십 요청이 검토를 위해 전송되었습니다.",
     "consent_partnership_declined": "파트너십 요청이 거절되었습니다.",

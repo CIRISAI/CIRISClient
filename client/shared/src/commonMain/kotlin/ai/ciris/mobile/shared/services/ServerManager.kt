@@ -11,7 +11,8 @@ import kotlinx.coroutines.delay
  * Extracted from MainActivity.kt (lines 1241-1660) for KMP shared module
  */
 class ServerManager(
-    private val serverUrl: String = "http://127.0.0.1:8080"
+    // The node, never the AI assistant's :8080 (CIRISServer#1041).
+    private val serverUrl: String = "http://127.0.0.1:4243"
 ) {
     companion object {
         private const val TAG = "ServerManager"

@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "Yapay zeka asistanı hâlâ başlatılıyor; yine de devam ediliyor",
     "reset_still_running": "Yerel veriler silindi. {address} adresindeki CIRIS önceki durumu ile çalışmaya devam ediyor — sıfırlamayı tamamlamak için onu yeniden başlatın.",
     "version_mismatch_banner": "Bu cihaz CIRIS v{server} çalıştırıyor; uygulama v{client} için derlenmiş. Güncelleme önerilir.",
+    "node_too_old_for_app": "Bu uygulama, bu cihazda daha yeni bir CIRIS'e ihtiyaç duyar. CIRIS'i burada güncelleyin, ardından uygulamayı tekrar açın.",
     "startup_runtime_ready": "CIRIS hazır",
     "consent_partnership_submitted": "Ortaklık isteğiniz incelemeye gönderildi.",
     "consent_partnership_declined": "Ortaklık isteğiniz reddedildi.",

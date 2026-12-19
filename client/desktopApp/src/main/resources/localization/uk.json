@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "AI-асистент усе ще запускається; продовжуємо попри це",
     "reset_still_running": "Локальні дані стерто. CIRIS за адресою {address} усе ще працює в попередньому стані — перезапустіть його, щоб завершити скидання.",
     "version_mismatch_banner": "Цей пристрій працює на CIRIS v{server}; застосунок зібрано для v{client}. Рекомендовано оновити.",
+    "node_too_old_for_app": "Цьому застосунку потрібен новіший CIRIS на цьому пристрої. Оновіть CIRIS тут, а потім знову відкрийте застосунок.",
     "startup_runtime_ready": "CIRIS готовий",
     "consent_partnership_submitted": "Ваш запит на партнерство надіслано на розгляд.",
     "consent_partnership_declined": "Ваш запит на партнерство було відхилено.",

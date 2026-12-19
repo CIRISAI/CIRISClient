@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "የAI ረዳቱ አሁንም በመጀመር ላይ ነው፤ ያም ሆኖ ይቀጥላል",
     "reset_still_running": "የአካባቢ ውሂብ ተሰርዟል። በ{address} ላይ የሚገኘው CIRIS አሁንም በቀድሞው ሁኔታ እየሰራ ነው — ዳግም ማስጀመሩን ለማጠናቀቅ እንደገና ያስጀምሩት።",
     "version_mismatch_banner": "ይህ መሣሪያ CIRIS v{server}ን ያሄዳል፤ መተግበሪያው ግን የተገነባው ለv{client} ነው። ማዘመን ይመከራል።",
+    "node_too_old_for_app": "ይህ መተግበሪያ በዚህ መሣሪያ ላይ የበለጠ አዲስ CIRIS ያስፈልገዋል። CIRISን እዚህ ያዘምኑ፣ ከዚያ መተግበሪያውን እንደገና ይክፈቱ።",
     "startup_runtime_ready": "CIRIS ዝግጁ ነው",
     "consent_partnership_submitted": "የእርስዎ የአጋርነት ጥያቄ ለግምገማ ተልኳል።",
     "consent_partnership_declined": "የእርስዎ የአጋርነት ጥያቄ ውድቅ ተደርጓል።",

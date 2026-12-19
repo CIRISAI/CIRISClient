@@ -117,6 +117,11 @@ error:     {tag: txt_server_error, renders: "the transport's reason; the status 
 | what a remote node's setup state is | `GET /v1/setup/status`, `GET /v1/setup/owned-nodes` | CIRISServer | **wrong-host by construction** — both are loopback-only and 403 off-host (`docs/FSD-remote-first-run-claim.md` §3.1, measured on 0.5.190). This client cannot ask a remote node whether it is set up or whether it has an owner |
 | recent connections | local storage | CIRISClient | live |
 
+**One base, the node (CIRISServer#1041; server 0.7.4).** An address typed or remembered on the AI
+assistant's port (`:8080`) is taken as that assistant's node on the same host, `:4243`
+(`platform/NodeRoutes.kt`); the app sends nothing to `:8080`, and the node forwards the assistant's
+routes. The `:8080` examples above are what a person may type, not where the app connects.
+
 **The card-vs-CC delta.** The Locked Spec has no "server connection" concept:
 which node is answering is a property of the attachment, and
 `FSD/ONE_CLIENT_N_NODES.md` §1 is explicit that capability is one bit today

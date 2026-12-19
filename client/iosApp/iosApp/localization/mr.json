@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "AI सहाय्यक अजूनही सुरू होत आहे; तरीही पुढे चालू ठेवत आहोत",
     "reset_still_running": "स्थानिक डेटा मिटवला गेला आहे. {address} वरील CIRIS अजूनही त्याच्या आधीच्या स्थितीसह चालू आहे — रीसेट पूर्ण करण्यासाठी त्याला रीस्टार्ट करा.",
     "version_mismatch_banner": "हे डिव्हाइस CIRIS v{server} चालवत आहे; ॲप v{client} साठी तयार केले आहे. अद्ययावत करणे शिफारसीय आहे.",
+    "node_too_old_for_app": "या अॅपला या डिव्हाइसवर नवीन CIRIS आवश्यक आहे. येथे CIRIS अपडेट करा, मग अॅप पुन्हा उघडा.",
     "startup_runtime_ready": "CIRIS तयार आहे",
     "consent_partnership_submitted": "तुमची भागीदारी विनंती पुनरावलोकनासाठी पाठवली आहे.",
     "consent_partnership_declined": "तुमची भागीदारी विनंती नाकारली गेली.",

@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "ผู้ช่วย AI กำลังเริ่มทำงานอยู่ แต่ระบบจะดำเนินการต่อไปอยู่ดี",
     "reset_still_running": "ลบข้อมูลในเครื่องแล้ว CIRIS ที่ {address} ยังคงทำงานอยู่ด้วยสถานะก่อนหน้า — รีสตาร์ท CIRIS เพื่อเสร็จสิ้นการรีเซ็ต",
     "version_mismatch_banner": "อุปกรณ์นี้ใช้งาน CIRIS v{server}; แอปถูกสร้างมาสำหรับ v{client} แนะนำให้อัปเดต",
+    "node_too_old_for_app": "แอปนี้ต้องการ CIRIS เวอร์ชันใหม่กว่าบนอุปกรณ์นี้ อัปเดต CIRIS ที่นี่ แล้วเปิดแอปอีกครั้ง",
     "startup_runtime_ready": "CIRIS พร้อมใช้งานแล้ว",
     "consent_partnership_submitted": "คำขอเป็นพาร์ทเนอร์ของคุณถูกส่งไปให้ตรวจสอบแล้ว",
     "consent_partnership_declined": "คำขอเป็นพาร์ทเนอร์ของคุณถูกปฏิเสธ",

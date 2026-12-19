@@ -227,7 +227,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
 
         // SmartStartup: Check for existing server from previous instance
         if (isOrphanServerRunning()) {
-            Log.i(TAG, "[SmartStartup] Detected existing server on :8080 - attaching to it")
+            Log.i(TAG, "[SmartStartup] Detected existing server on :4243 - attaching to it")
             serverStarted = true
             return
         }
@@ -238,7 +238,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             // Call main() which starts the full CIRIS runtime
             mobileMain.callAttr("main")
             serverStarted = true
-            Log.i(TAG, "CIRIS server started on localhost:8080")
+            Log.i(TAG, "CIRIS server started (node read API on :4243)")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start CIRIS server", e)
             throw e
@@ -250,7 +250,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
      */
     private fun isOrphanServerRunning(): Boolean {
         return try {
-            val url = java.net.URL("http://localhost:8080/v1/system/health")
+            val url = java.net.URL("http://127.0.0.1:4243/v1/system/health" /* the node, never the assistant: CIRISServer#1041 */)
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.connectTimeout = 1000
             connection.readTimeout = 1000
@@ -268,7 +268,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
      */
     private fun shutdownOrphanServer() {
         try {
-            val url = java.net.URL("http://localhost:8080/v1/system/local-shutdown")
+            val url = java.net.URL("http://127.0.0.1:4243/v1/system/local-shutdown" /* the node forwards it (0.7.4): CIRISServer#1041 */)
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.connectTimeout = 3000
             connection.readTimeout = 5000

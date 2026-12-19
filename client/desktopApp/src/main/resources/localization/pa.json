@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "AI ਸਹਾਇਕ ਹਾਲੇ ਸ਼ੁਰੂ ਹੋ ਰਿਹਾ ਹੈ; ਫਿਰ ਵੀ ਅੱਗੇ ਵਧ ਰਹੇ ਹਾਂ",
     "reset_still_running": "ਲੋਕਲ ਡਾਟਾ ਮਿਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ। {address} ਉੱਤੇ CIRIS ਹਾਲੇ ਵੀ ਆਪਣੀ ਪਿਛਲੀ ਹਾਲਤ ਨਾਲ ਚੱਲ ਰਿਹਾ ਹੈ — ਰੀਸੈੱਟ ਪੂਰਾ ਕਰਨ ਲਈ ਇਸਨੂੰ ਮੁੜ ਚਾਲੂ ਕਰੋ।",
     "version_mismatch_banner": "ਇਹ ਡਿਵਾਈਸ CIRIS v{server} ਚਲਾ ਰਹੀ ਹੈ; ਐਪ v{client} ਲਈ ਬਣੀ ਹੈ। ਅੱਪਡੇਟ ਕਰਨ ਦੀ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।",
+    "node_too_old_for_app": "ਇਸ ਐਪ ਨੂੰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਨਵੇਂ CIRIS ਦੀ ਲੋੜ ਹੈ। ਇੱਥੇ CIRIS ਨੂੰ ਅੱਪਡੇਟ ਕਰੋ, ਫਿਰ ਐਪ ਨੂੰ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
     "startup_runtime_ready": "CIRIS ਤਿਆਰ ਹੈ",
     "consent_partnership_submitted": "ਤੁਹਾਡੀ ਭਾਈਵਾਲੀ ਦੀ ਬੇਨਤੀ ਸਮੀਖਿਆ ਲਈ ਭੇਜੀ ਗਈ ਹੈ।",
     "consent_partnership_declined": "ਤੁਹਾਡੀ ਭਾਈਵਾਲੀ ਦੀ ਬੇਨਤੀ ਅਸਵੀਕਾਰ ਕਰ ਦਿੱਤੀ ਗਈ।",

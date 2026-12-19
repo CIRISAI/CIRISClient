@@ -4947,6 +4947,7 @@
     "status_agent_ready_timeout": "AI معاون ابھی بھی شروع ہو رہا ہے؛ بہرحال جاری رکھا جا رہا ہے",
     "reset_still_running": "مقامی ڈیٹا مٹا دیا گیا۔ {address} پر CIRIS ابھی بھی اپنی پچھلی حالت کے ساتھ چل رہا ہے — ری سیٹ مکمل کرنے کے لیے اسے دوبارہ شروع کریں۔",
     "version_mismatch_banner": "یہ آلہ CIRIS v{server} چلا رہا ہے؛ ایپ v{client} کے لیے بنائی گئی تھی۔ اپ ڈیٹ کی سفارش کی جاتی ہے۔",
+    "node_too_old_for_app": "اس ایپ کو اس آلے پر CIRIS کے نئے ورژن کی ضرورت ہے۔ یہاں CIRIS کو اپ ڈیٹ کریں، پھر ایپ دوبارہ کھولیں۔",
     "startup_runtime_ready": "CIRIS تیار ہے",
     "consent_partnership_submitted": "آپ کی شراکت داری کی درخواست جائزے کے لیے بھیج دی گئی ہے۔",
     "consent_partnership_declined": "آپ کی شراکت داری کی درخواست مسترد کر دی گئی۔",
