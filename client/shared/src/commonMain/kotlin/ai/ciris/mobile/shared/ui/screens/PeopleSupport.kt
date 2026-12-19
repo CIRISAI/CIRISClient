@@ -405,3 +405,14 @@ fun addResultOf(notKnown: Boolean, refused: Boolean, answered: Boolean): AddResu
     answered -> AddResult.ANSWERED
     else -> AddResult.NONE
 }
+
+/**
+ * The words under a group's row on People: the bundle key and its `{count}`, or null
+ * where the node sent no count. One person reads "1 person", as Chats says it
+ * (`ChatPeople.One`); never "1 people".
+ */
+fun groupPeopleLine(count: Int): Pair<String, String?>? = when {
+    count <= 0 -> null
+    count == 1 -> "mobile.community_chat_room_one" to null
+    else -> "mobile.community_chat_room" to count.toString()
+}

@@ -346,7 +346,7 @@ auth.owner_login.node_unresolved	server	server	-	-	-	-	-
 auth.owner_login.not_the_owner	server	server	-	-	-	-	-
 auth.owner_login.owner_unreadable	server	server	-	-	-	-	-
 auth.owner_login.store_unavailable	server	server	-	-	-	-	-
-auth.owner_login.unowned	server	server	-	-	29	differs:28	-
+auth.owner_login.unowned	server	server	-	-	29	differs:10	-
 auth.owner_password.bad_request	server	client,server	literal	-	30	differs:14	-
 auth.owner_password.not_owner	server	client,server	literal	-	-	-	-
 auth.owner_password.too_short	server	client,server	literal	-	-	-	-
@@ -658,7 +658,7 @@ config.delegation_denied	unclaimed	-	-	-	-	-	-
 config.invalid_session	server	server	-	-	-	-	-
 config.key_undecided	server	server	-	-	-	-	-
 config.missing_bearer	server	server	-	-	-	-	-
-config.node_unowned	server	server	-	-	29	differs:28	-
+config.node_unowned	server	server	-	-	29	differs:10	-
 config.not_owner	server	server	-	-	-	-	-
 config.not_set	server	server	-	-	-	-	-
 config.owner_row_in_force	server	server	-	-	-	-	-
@@ -891,7 +891,7 @@ errors.time_not_available	unclaimed	-	-	-	-	-	-
 errors.updated	unclaimed	-	-	-	-	-	-
 errors.wa_not_available	unclaimed	-	-	-	-	-	-
 families.awaits_persist_family_scope	unclaimed	-	-	-	-	-	-
-families.not_in_0_6	server	client,server	literal	-	66	differs:27	-
+families.not_in_0_6	server	client,server	literal	-	66	differs:15	-
 family.already_member	unclaimed	-	-	-	-	-	-
 family.author_signer_unavailable	unclaimed	-	-	-	-	-	-
 family.bad_change	unclaimed	-	-	-	-	-	-
@@ -1053,7 +1053,7 @@ households.notice_proposed	client	client	dynamic	-	-	-	-
 households.notice_removed	client	client	dynamic	-	-	-	-
 households.notice_role_changed	client	client	dynamic	-	-	-	-
 households.notice_signed	client	client	dynamic	-	-	-	-
-households.pending_on_this_node	client	client	literal	-	66	differs:27	-
+households.pending_on_this_node	client	client	literal	-	66	differs:15	-
 households.protocol_choice_founder_only	client	client	dynamic	-	89	same	-
 households.protocol_choice_majority	client	client	dynamic	-	-	-	-
 households.protocol_choice_unanimous	client	client	dynamic	-	-	-	-
@@ -1748,7 +1748,7 @@ mobile.att_history_superseded_at	client	client	literal	-	130	differs:18	-
 mobile.att_history_time_unknown	client	client	literal	-	-	-	-
 mobile.att_history_written_by	client	client	literal	-	-	-	-
 mobile.attestation_actions_desc	client	client	literal	-	-	-	-
-mobile.attestation_unavailable	client	client	literal	-	159	differs:28	-
+mobile.attestation_unavailable	client	client	literal	-	159	differs:13	-
 mobile.audit_context	client	client	dynamic	-	15	differs:8	-
 mobile.audit_hash_chain	client	client	dynamic	-	16	differs:1	-
 mobile.audit_load_more	client	client	dynamic	-	-	-	-
@@ -1975,11 +1975,11 @@ mobile.chat_flag_author	client	client	dynamic	-	167	same	-
 mobile.chat_input_hint	client	client	literal	-	-	-	-
 mobile.chat_length_counter	client	client	literal	-	-	-	-
 mobile.chat_moderate_author	client	client	literal	-	168	same	-
-mobile.chat_moderation_not_on_this_node	client	client	literal	-	159	differs:28	-
+mobile.chat_moderation_not_on_this_node	client	client	literal	-	159	differs:13	-
 mobile.chat_moderator_badge	client	client	literal	-	-	-	-
 mobile.chat_no_answer	client	client	literal	-	-	-	-
 mobile.chat_not_sent	client	client	literal	-	-	-	-
-mobile.chat_op_no_route	client	client	literal	-	159	differs:28	-
+mobile.chat_op_no_route	client	client	literal	-	159	differs:13	-
 mobile.chat_op_not_permitted	client	client	literal	-	-	-	-
 mobile.chat_pair_awaiting_body	client	client	literal	-	-	-	-
 mobile.chat_pair_awaiting_title	client	client	literal	-	-	-	-
@@ -2930,7 +2930,7 @@ mobile.files_custody_on_n_of_m	client	client	literal	-	-	-	-
 mobile.files_custody_other_keys	client	client	literal	-	-	-	-
 mobile.files_custody_remove_from	client	client	literal	-	-	-	-
 mobile.files_custody_reported_at	client	client	literal	-	-	-	-
-mobile.files_custody_this_device	client	client	literal	-	230	differs:28	-
+mobile.files_custody_this_device	client	client	literal	-	230	differs:3	-
 mobile.files_custody_title	client	client	literal	-	231	same	-
 mobile.files_custody_unnamed_device	client	client	literal	-	158	differs:11	-
 mobile.files_custody_v62_footnote	client	client	literal	-	-	-	-
@@ -3248,7 +3248,7 @@ mobile.identity_label_field	client	client	literal	-	243	differs:2	-
 mobile.identity_label_hint	client	client	literal	-	-	-	-
 mobile.identity_label_save	client	client	literal	-	244	differs:1	-
 mobile.identity_no_bound_owner	client	client	literal	-	-	-	-
-mobile.identity_node_this	client	client	literal	-	230	differs:28	-
+mobile.identity_node_this	client	client	literal	-	230	differs:3	-
 mobile.identity_nodes_desc	client	client	literal	-	-	-	-
 mobile.identity_nodes_empty	client	client	literal	-	-	-	-
 mobile.identity_portable_button	client	client	literal	-	-	-	-
@@ -3310,7 +3310,7 @@ mobile.identity_signed_in_as	client	client	literal	-	-	-	-
 mobile.identity_signed_in_password	client	client	literal	-	-	-	-
 mobile.identity_signed_in_via	client	client	literal	-	-	-	-
 mobile.identity_subtitle	client	client	literal	-	-	-	-
-mobile.identity_this_device_title	client	client	literal	-	230	differs:28	-
+mobile.identity_this_device_title	client	client	literal	-	230	differs:3	-
 mobile.identity_title	client	client	literal	-	247	same	-
 mobile.install_agent	client	client	literal	-	-	-	-
 mobile.install_app	client	client	literal	-	-	-	-
@@ -4133,7 +4133,7 @@ mobile.runtime_tokens	client	client	literal	-	-	-	-
 mobile.runtime_tokens_label	client	client	literal	-	-	-	-
 mobile.runtime_updates	client	client	literal	-	-	-	-
 mobile.safety_no_answer	client	client	literal	-	311	differs:24	-
-mobile.scheduler_cognitive	client	client	literal	-	312	differs:11	-
+mobile.scheduler_cognitive	client	client	literal	-	312	differs:10	-
 mobile.scheduler_create_hint	client	client	literal	-	-	-	-
 mobile.scheduler_create_title	client	client	literal	-	-	-	-
 mobile.scheduler_cron	client	client	literal	-	-	-	-
@@ -4963,7 +4963,7 @@ mobile.system_agent_half_absent	client	client	literal	-	-	-	-
 mobile.system_channel_messages	client	client	literal	-	-	-	-
 mobile.system_channel_type	client	client	literal	-	-	-	-
 mobile.system_channels	client	client	literal	-	-	-	-
-mobile.system_cognitive_state	client	client	literal	-	312	differs:11	-
+mobile.system_cognitive_state	client	client	literal	-	312	differs:10	-
 mobile.system_disk	client	client	literal	-	-	-	-
 mobile.system_environmental	client	client	literal	-	-	-	-
 mobile.system_open_runtime	client	client	literal	-	-	-	-
@@ -5516,7 +5516,7 @@ nav.instrument.everything_i_shared	client	client	literal	-	-	-	-
 nav.instrument.help	client	client	literal	-	291	differs:8	-
 nav.instrument.someone_i_trust	client	client	literal	-	-	-	-
 nav.instrument.this_agent	client	client	literal	-	-	-	-
-nav.instrument.this_node	client	client	literal	-	230	differs:28	-
+nav.instrument.this_node	client	client	literal	-	230	differs:3	-
 nav.instrument_line	client	client	literal	-	-	-	-
 nav.my_things	client	client	literal	-	-	-	-
 nav.rail_close	client	client	literal	-	-	-	-
@@ -5641,7 +5641,7 @@ network.identity_card.copy_node_code	client	client	literal	-	-	-	-
 network.identity_card.crate_version	client	client	literal	-	-	-	-
 network.identity_card.device_code_hint	client	client	literal	-	-	-	-
 network.identity_card.device_code_title	client	client	literal	-	-	-	-
-network.identity_card.node_key_label	client	client	literal	-	230	differs:28	-
+network.identity_card.node_key_label	client	client	literal	-	230	differs:3	-
 network.identity_card.owner_key_label	client	client	literal	-	246	same	-
 network.identity_card.peers_canonical	client	client	literal	-	110	differs:22	-
 network.identity_card.peers_total	client	client	literal	-	-	-	-
@@ -5744,7 +5744,7 @@ network.peer_detail.sas_mismatch	client	client	literal	-	-	-	-
 network.peer_detail.sas_mismatch_advice	client	client	literal	-	-	-	-
 network.peer_detail.sas_mismatch_title	client	client	literal	-	-	-	-
 network.peer_detail.sas_mismatch_untrusted	client	client	literal	-	-	-	-
-network.peer_detail.sas_mismatch_untrusted_label	client	client	literal	-	230	differs:28	-
+network.peer_detail.sas_mismatch_untrusted_label	client	client	literal	-	230	differs:3	-
 network.peer_detail.sas_modal_title	unclaimed	-	-	-	-	-	-
 network.peer_detail.sas_not_in_directory	client	client	literal	-	-	-	-
 network.peer_detail.sas_not_on_this_node	client	client	literal	-	-	-	-
@@ -5947,7 +5947,7 @@ network_ops.self.dialog.review	client	client	literal	-	333	differs:20	-
 network_ops.self.dialog.working	client	client	literal	-	-	-	-
 network_ops.self.event	client	client	literal	-	374	differs:3	-
 network_ops.self.lift_disabled_hint	client	client	literal	-	-	-	-
-network_ops.self.node_key	client	client	literal	-	230	differs:28	-
+network_ops.self.node_key	client	client	literal	-	230	differs:3	-
 network_ops.self.partition_only	client	client	literal	-	-	-	-
 network_ops.self.reason_label	client	client	literal	-	-	-	-
 network_ops.self.recorded_title	client	client	literal	-	359	differs:5	-
@@ -6387,7 +6387,7 @@ surfaces.mesh_config.history_total	client	client	literal	-	-	-	-
 surfaces.mesh_config.hours	client	client	literal	-	-	-	-
 surfaces.mesh_config.in_force	client	client	literal	-	-	-	-
 surfaces.mesh_config.knob	client	client	literal	-	-	-	-
-surfaces.mesh_config.node	client	client	literal	-	230	differs:28	-
+surfaces.mesh_config.node	client	client	literal	-	230	differs:3	-
 surfaces.mesh_config.not_in_force	client	client	literal	-	-	-	-
 surfaces.mesh_config.payload_sha256	client	client	literal	-	-	-	-
 surfaces.mesh_config.per_root	client	client	literal	-	-	-	-
@@ -6422,7 +6422,7 @@ surfaces.mesh_config.write_value	client	client	literal	-	-	-	-
 system.health	unclaimed	-	-	-	-	-	-
 system.metrics	unclaimed	-	-	-	141	differs:6	-
 system.services	unclaimed	-	-	-	297	differs:8	-
-system.system_cognitive_state	client	client	literal	-	312	differs:11	-
+system.system_cognitive_state	client	client	literal	-	312	differs:10	-
 system.system_queue_depth	client	client	literal	-	339	differs:12	-
 task_id	client	client	literal	-	-	-	-
 telemetry_online	client	client	literal	-	386	differs:6	-

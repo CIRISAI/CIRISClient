@@ -396,7 +396,9 @@ private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
         glyph = GlyphName.PERSON,
         title = groupName(room).ifBlank { localizedString("mobile.chat_title_fallback") },
         // How many people the node counts in it; nothing where it sent no count. Never the group's id.
-        secondary = room.peopleCount.takeIf { it > 0 }?.let { localizedString("mobile.community_chat_room", "count", it.toString()) },
+        secondary = groupPeopleLine(room.peopleCount)?.let { (key, n) ->
+            if (n == null) localizedString(key) else localizedString(key, "count", n)
+        },
         tag = PeopleTags.group(id),
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
