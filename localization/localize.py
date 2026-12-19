@@ -202,8 +202,14 @@ def _each(fn: Callable, items: Sequence) -> List:
     """fn(item) for every item, PARALLEL at a time, results in the items' order."""
     if len(items) <= 1 or PARALLEL <= 1:
         return [fn(i) for i in items]
-    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
-        return list(pool.map(fn, items))
+    pool = ThreadPoolExecutor(max_workers=PARALLEL)
+    try:
+        futures = [pool.submit(fn, i) for i in items]
+        return [f.result() for f in futures]
+    finally:
+        # On a failure (OutOfCredit), nothing queued is started; what is already
+        # in flight finishes, and its next call meets the same refusal.
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def _names(keys: Sequence[str], n: int = 4) -> str:
@@ -720,20 +726,48 @@ def _anthropic_call(model: str, system: str, messages: List[dict]) -> Reply:
 MAX_OUTPUT_TOKENS = {"openai/gpt-5-pro": 32000, "anthropic/claude-opus-5": 24000}
 
 
+class OutOfCredit(RuntimeError):
+    """The provider refused a call because the key or the account cannot cover
+    it: a 402 whose body names a credit or key limit. Asking again, or in
+    halves, cannot help (a half asks for the same max_tokens), so the run stops
+    at once. Batch 2 of #527 sent 270 such calls, all refused, before it ended."""
+
+
+#: Set by the first OutOfCredit of a run. A worker thread takes the next queued
+#: chunk as soon as it is free, so cancelling the queue comes too late; every
+#: call checks this instead, and none is sent after the first refusal.
+_OUT_OF_CREDIT = threading.Event()
+
+
 def _http_error(e: Exception, key: str) -> RuntimeError:
-    """An HTTP error with the provider's own explanation in it. OpenRouter's 402
-    body says how many tokens the key can afford; without it a run reports
-    "Payment Required" and nobody can tell a low balance from a high hold. The
-    body carries no secret, and the key is stripped from it anyway."""
+    """An HTTP error with the provider's explanation, and nothing else from it.
+
+    Only the error's message and code are kept: OpenRouter's 402 says how many
+    tokens the key can afford, which tells a low limit from a high hold. Its
+    body also carries a dashboard link naming the key, and the run log is
+    readable by anyone who can read the repository, so a sentence holding a
+    link, any long hex run and the key itself are dropped. A body that is not
+    the provider's JSON error is not logged at all."""
+    code = getattr(e, "code", "?")
+    head = f"HTTP Error {code}: {getattr(e, 'reason', '')}"
     try:
-        body = e.read().decode("utf-8", errors="replace")  # type: ignore[attr-defined]
+        body = json.loads(e.read().decode("utf-8", errors="replace"))  # type: ignore[attr-defined]
+        err = body.get("error") if isinstance(body, dict) else None
+        message = str(err.get("message", "")) if isinstance(err, dict) else ""
+        meta = err.get("metadata") if isinstance(err, dict) else None
+        where = " ".join(str(meta.get(f, "")) for f in ("limit_source", "scope")) \
+            if isinstance(meta, dict) else ""
+        err_code = err.get("code", code) if isinstance(err, dict) else code
     except Exception:  # noqa: BLE001 — the error is the point, not its body
-        body = ""
+        message, where, err_code = "", "", code
+    said = [x for x in re.split(r"(?<=[.!?])\s+", " ".join(message.split()))
+            if x and "://" not in x and "www." not in x]
+    message = re.sub(r"\b[0-9a-fA-F]{16,}\b", "[id]", " ".join(said))
     if key:
-        body = body.replace(key, "[key]")
-    body = " ".join(body.split())[:600]
-    return RuntimeError(f"HTTP Error {getattr(e, 'code', '?')}: {getattr(e, 'reason', '')}"
-                        + (f" — {body}" if body else ""))
+        message = message.replace(key, "[key]")
+    text = head + (f" — {message[:300]} (code {err_code})" if message else "")
+    limited = code == 402 and re.search(r"credit|limit", f"{message} {where}", re.I)
+    return (OutOfCredit if limited else RuntimeError)(text)
 
 
 def _openrouter_call(model: str, system: str, messages: List[dict]) -> Reply:
@@ -951,8 +985,13 @@ def _ask(lang: str, lane: str, model: str, system: str,
     def once(part: List[str], pause: bool = False) -> Tuple[Optional[dict], str]:
         if pause:
             time.sleep(RETRY_PAUSE)  # a failed call is often a rate limit or a blip
+        if _OUT_OF_CREDIT.is_set():
+            raise OutOfCredit("an earlier call in this run was refused for lack of credit")
         try:
             reply = call_model(model, system, build(part), batch=batch)
+        except OutOfCredit:
+            _OUT_OF_CREDIT.set()
+            raise  # halving asks for the same hold; the run stops instead
         except Exception as e:  # noqa: BLE001 — a dead call must not kill the run
             return None, f"{model} failed: {e}"
         spend.add(model, reply, batch=batch)
@@ -1115,6 +1154,22 @@ def is_unreviewed(errors: Sequence[dict]) -> bool:
     """True when no review reached the key. That is not a verdict, so there is
     nothing to repair: the key is withheld and the run fails."""
     return any(isinstance(e, dict) and e.get("unreviewed") for e in errors)
+
+
+def evaluate_summary(lang: str, findings: Dict[str, List[dict]]
+                     ) -> Tuple[str, Dict[str, List[dict]], List[str], Dict[str, int]]:
+    """The per-language line, with unreviewed keys counted apart. A key no
+    review reached has no findings and no score; counting it as a finding with
+    an MQM score reports a verdict nobody gave."""
+    unreviewed = sorted(k for k, e in findings.items() if is_unreviewed(e))
+    read = {k: e for k, e in findings.items() if k not in unreviewed}
+    flagged = {k: e for k, e in read.items() if e}
+    scores = {k: mqm_score(e) for k, e in read.items()}
+    line = (f"[evaluate] {lang}: {len(flagged)}/{len(read)} reviewed key(s) with findings"
+            + (f", worst MQM score {min(scores.values())}" if scores else ""))
+    if unreviewed:
+        line += f"; {len(unreviewed)} UNREVIEWED (no score: nobody read them)"
+    return line, flagged, unreviewed, scores
 
 
 def person_facing_rows(lang: str) -> Dict[str, str]:
@@ -1492,129 +1547,148 @@ def run(lane: str, patterns: Sequence[str], langs: Sequence[str], *, max_keys: i
     report: Dict[str, dict] = {}
     rc = 0
 
-    for lang, keys in sorted(selection.items()):
-        # ── enter ────────────────────────────────────────────────────────────
-        if lane == "translate":
-            values, could_not = translate_lane(lang, keys, en_flat, spend,
-                                               batch=(mode == "batch"))
-            if could_not:
-                unresolved[lang] = could_not
-        else:
-            current = current_values(lang)
-            values = {k: str(current[k]) for k in keys
-                      if k in current and str(current[k]).strip()}
-            skipped = [k for k in keys if k not in values]
-            if skipped:
-                print(f"[{lane}] {lang}: {len(skipped)} key(s) have nothing to "
-                      f"review yet — run the translate lane for those")
+    in_hand = None
+    _OUT_OF_CREDIT.clear()
+    try:
+        for lang, keys in sorted(selection.items()):
+            in_hand = lang
+            # ── enter ────────────────────────────────────────────────────────────
+            if lane == "translate":
+                values, could_not = translate_lane(lang, keys, en_flat, spend,
+                                                   batch=(mode == "batch"))
+                if could_not:
+                    unresolved[lang] = could_not
+            else:
+                current = current_values(lang)
+                values = {k: str(current[k]) for k in keys
+                          if k in current and str(current[k]).strip()}
+                skipped = [k for k in keys if k not in values]
+                if skipped:
+                    print(f"[{lane}] {lang}: {len(skipped)} key(s) have nothing to "
+                          f"review yet — run the translate lane for those")
 
-        # ── always: evaluate ─────────────────────────────────────────────────
-        findings = evaluate_lane(lang, values, en_flat, spend, exclude=keys)
-        flagged = {k: e for k, e in findings.items() if e}
-        scores = {k: mqm_score(e) for k, e in findings.items()}
-        worst = min(scores.values()) if scores else 100
-        print(f"[evaluate] {lang}: {len(flagged)}/{len(findings)} key(s) with "
-              f"findings, worst MQM score {worst}")
+            # ── always: evaluate ─────────────────────────────────────────────────
+            findings = evaluate_lane(lang, values, en_flat, spend, exclude=keys)
+            line, flagged, unreviewed, scores = evaluate_summary(lang, findings)
+            print(line)
 
-        # ── always: repair. Not conditional — when the review found nothing,
-        # `repair_lane` has nothing to correct and makes no call. That is the
-        # difference between "the lane ran and was satisfied" and "the lane was
-        # skipped", and only the first is a statement about the strings.
-        # Repair walks the ladder on the REVIEWER's verdict, re-reviewing after
-        # each rung, so a rung that returns well-formed but rejected text is
-        # escalated rather than accepted. What survives every rung is named with
-        # what happened to it: a verdict, a refusal, or no usable reply at all.
-        old_flagged = sorted(k for k, e in findings.items() if any(x.get("stale_word") for x in e))
-        fixes, unrepaired, fate, disputes = repair_until_clean(lang, values, findings, en_flat, spend,
-                                                               exclude=keys)
-        values.update(fixes)
-        for k in fixes:
-            findings[k] = []
-            scores[k] = 100
-        for k, errs in unrepaired.items():
-            findings[k] = errs
-            scores[k] = mqm_score(errs)
+            # ── always: repair. Not conditional — when the review found nothing,
+            # `repair_lane` has nothing to correct and makes no call. That is the
+            # difference between "the lane ran and was satisfied" and "the lane was
+            # skipped", and only the first is a statement about the strings.
+            # Repair walks the ladder on the REVIEWER's verdict, re-reviewing after
+            # each rung, so a rung that returns well-formed but rejected text is
+            # escalated rather than accepted. What survives every rung is named with
+            # what happened to it: a verdict, a refusal, or no usable reply at all.
+            old_flagged = sorted(k for k, e in findings.items() if any(x.get("stale_word") for x in e))
+            fixes, unrepaired, fate, disputes = repair_until_clean(lang, values, findings, en_flat, spend,
+                                                                   exclude=keys)
+            values.update(fixes)
+            for k in fixes:
+                findings[k] = []
+                scores[k] = 100
+            for k, errs in unrepaired.items():
+                findings[k] = errs
+                if not is_unreviewed(errs):
+                    scores[k] = mqm_score(errs)
 
-        if fate:
-            # Rejected text is still rejected text, and a string no model
-            # produced or no judge read is not a string at all. Writing either
-            # and exiting 0 would put it through a structural gate that cannot
-            # see what is wrong with it.
-            by_kind = Counter(fate_kind(f) for f in fate.values())
-            print(f"[repair] {lang}: {len(fate)} key(s) not accepted ("
-                  + ", ".join(f"{n} {kind}" for kind, n in sorted(by_kind.items())) + ") — "
-                  + _names(sorted(fate), 5))
-            rc = 1
-            not_written[lang] = dict(fate)
-
-        report[lang] = {
-            "keys": len(findings),
-            "flagged": len(flagged),
-            "repaired": sorted(fixes),
-            "worst_score": min(scores.values()) if scores else 100,
-            "mean_score": round(sum(scores.values()) / len(scores), 1) if scores else 100.0,
-            "findings": {k: e for k, e in findings.items() if e},
-            "unresolved": unresolved.get(lang, {}),
-            # key -> what happened, first word the kind: rejected, refused,
-            # unreviewed, "no usable reply". Only "rejected" is a verdict.
-            "not_written": not_written.get(lang, {}),
-            "not_written_by_kind": dict(Counter(fate_kind(f) for f in not_written.get(lang, {}).values())),
-            "rejected_unrepaired": {k: f for k, f in not_written.get(lang, {}).items()
-                                    if fate_kind(f) == REJECTED},
-            # The old-word rule (localization/old_words.py): every key it flagged
-            # on entry, and every flag a repair model disputed, with the judge's
-            # verdict. Its precision is measured from these.
-            "old_word_flagged": old_flagged,
-            "old_word_disputed": disputes,
-        }
-
-        # BANK THE ACCEPTED WORK, WITHHOLD THE REST.
-        #
-        # This used to write everything — accepted and rejected alike — and then
-        # exit 1, which failed the job before the Commit step and threw the
-        # WHOLE RUN away. On a 21-key job across 28 languages that is 588 pairs
-        # discarded because one of them came back clumsy, and it happened seven
-        # times in a row on one branch: every run failed on a different single
-        # pair, so every run binned 587 good translations and cost a full lane to
-        # do it.
-        #
-        # The guarantee is unchanged and is what makes this safe: a value not
-        # accepted is NOT written, so nothing semantically bad or unreviewed
-        # reaches a bundle and English never appears under a non-English locale.
-        # The run still exits 1. In the translate lane the key stays missing and
-        # the strict guard blocks the merge until it is filled; in the evaluate
-        # and repair lanes the value already in the bundle stays as it was.
-        withheld = set(fate)
-        writable = {k: v for k, v in values.items() if k not in withheld}
-        if writable:
-            # The translate lane fills what is missing and never replaces a
-            # value unless asked: an existing value may be a hand-written
-            # overrule (TRANSLATION_GUIDE §1), and a broad --keys pattern would
-            # otherwise clobber it. --overwrite is the explicit ask.
-            kept = insert(lang, writable, en, overwrite=(lane != "translate" or overwrite))
-            written = len(writable) - len(kept)
-            print(f"[write] {lang}: {written} value(s) written, 4 mirrors"
-                  + (f" ({len(withheld)} withheld — not accepted)" if withheld else "")
-                  + (f"; {len(kept)} KEPT — already present: {', '.join(kept[:5])}"
-                     f"{' …' if len(kept) > 5 else ''}" if kept else ""))
-            if kept:
-                # A run asked to translate these and changed nothing about
-                # them: that is not a success.
-                print(f"[write] {lang}: to replace existing values, re-run with --overwrite, "
-                      f"or use --lane evaluate to review them against the current English")
+            if fate:
+                # Rejected text is still rejected text, and a string no model
+                # produced or no judge read is not a string at all. Writing either
+                # and exiting 0 would put it through a structural gate that cannot
+                # see what is wrong with it.
+                by_kind = Counter(fate_kind(f) for f in fate.values())
+                print(f"[repair] {lang}: {len(fate)} key(s) not accepted ("
+                      + ", ".join(f"{n} {kind}" for kind, n in sorted(by_kind.items())) + ") — "
+                      + _names(sorted(fate), 5))
                 rc = 1
-        elif withheld:
-            print(f"[write] {lang}: nothing written — all {len(withheld)} withheld")
-        print(f"[spend] after {lang}: ~${spend.total():.2f} so far", flush=True)
-        left = [l for l in sorted(selection) if l > lang]
-        if max_spend is not None and left and spend.total() > max_spend:
-            # A budget is a decision someone made; a run that spends past it
-            # unattended has taken that decision back. Stop between languages.
-            print(f"[refuse] ~${spend.total():.2f} spent, past --max-spend ${max_spend:.2f}: "
-                  f"stopping before {', '.join(left)}. Nothing was started for them.")
-            report.update({l: {"not_started": "--max-spend reached"} for l in left})
-            rc = 1
-            break
+                not_written[lang] = dict(fate)
+
+            report[lang] = {
+                "keys": len(findings),
+                "flagged": len(flagged),
+                # Keys no review reached. Not findings, and not in the scores: an
+                # unread key has no MQM score (batch 2 of #527 reported "700/700
+                # with findings, worst MQM score 90" for 700 keys nobody read).
+                "unreviewed": len(unreviewed),
+                "repaired": sorted(fixes),
+                "worst_score": min(scores.values()) if scores else None,
+                "mean_score": round(sum(scores.values()) / len(scores), 1) if scores else None,
+                "findings": {k: e for k, e in findings.items() if e},
+                "unresolved": unresolved.get(lang, {}),
+                # key -> what happened, first word the kind: rejected, refused,
+                # unreviewed, "no usable reply". Only "rejected" is a verdict.
+                "not_written": not_written.get(lang, {}),
+                "not_written_by_kind": dict(Counter(fate_kind(f) for f in not_written.get(lang, {}).values())),
+                "rejected_unrepaired": {k: f for k, f in not_written.get(lang, {}).items()
+                                        if fate_kind(f) == REJECTED},
+                # The old-word rule (localization/old_words.py): every key it flagged
+                # on entry, and every flag a repair model disputed, with the judge's
+                # verdict. Its precision is measured from these.
+                "old_word_flagged": old_flagged,
+                "old_word_disputed": disputes,
+            }
+
+            # BANK THE ACCEPTED WORK, WITHHOLD THE REST.
+            #
+            # This used to write everything — accepted and rejected alike — and then
+            # exit 1, which failed the job before the Commit step and threw the
+            # WHOLE RUN away. On a 21-key job across 28 languages that is 588 pairs
+            # discarded because one of them came back clumsy, and it happened seven
+            # times in a row on one branch: every run failed on a different single
+            # pair, so every run binned 587 good translations and cost a full lane to
+            # do it.
+            #
+            # The guarantee is unchanged and is what makes this safe: a value not
+            # accepted is NOT written, so nothing semantically bad or unreviewed
+            # reaches a bundle and English never appears under a non-English locale.
+            # The run still exits 1. In the translate lane the key stays missing and
+            # the strict guard blocks the merge until it is filled; in the evaluate
+            # and repair lanes the value already in the bundle stays as it was.
+            withheld = set(fate)
+            writable = {k: v for k, v in values.items() if k not in withheld}
+            if writable:
+                # The translate lane fills what is missing and never replaces a
+                # value unless asked: an existing value may be a hand-written
+                # overrule (TRANSLATION_GUIDE §1), and a broad --keys pattern would
+                # otherwise clobber it. --overwrite is the explicit ask.
+                kept = insert(lang, writable, en, overwrite=(lane != "translate" or overwrite))
+                written = len(writable) - len(kept)
+                print(f"[write] {lang}: {written} value(s) written, 4 mirrors"
+                      + (f" ({len(withheld)} withheld — not accepted)" if withheld else "")
+                      + (f"; {len(kept)} KEPT — already present: {', '.join(kept[:5])}"
+                         f"{' …' if len(kept) > 5 else ''}" if kept else ""))
+                if kept:
+                    # A run asked to translate these and changed nothing about
+                    # them: that is not a success.
+                    print(f"[write] {lang}: to replace existing values, re-run with --overwrite, "
+                          f"or use --lane evaluate to review them against the current English")
+                    rc = 1
+            elif withheld:
+                print(f"[write] {lang}: nothing written — all {len(withheld)} withheld")
+            print(f"[spend] after {lang}: ~${spend.total():.2f} so far", flush=True)
+            left = [l for l in sorted(selection) if l > lang]
+            if max_spend is not None and left and spend.total() > max_spend:
+                # A budget is a decision someone made; a run that spends past it
+                # unattended has taken that decision back. Stop between languages.
+                print(f"[refuse] ~${spend.total():.2f} spent, past --max-spend ${max_spend:.2f}: "
+                      f"stopping before {', '.join(left)}. Nothing was started for them.")
+                report.update({l: {"not_started": "--max-spend reached"} for l in left})
+                rc = 1
+                break
+    except OutOfCredit as e:
+        # One line, and nothing more is sent: every later call would meet the
+        # same refusal. Nothing was written for the language in hand; the
+        # values already in its bundle stay.
+        left = [l for l in sorted(selection) if in_hand is None or l > in_hand]
+        print(f"[refuse] {in_hand}: the provider refused for lack of credit, so the run "
+              f"stops now and sends nothing more. {e}. Raise the key's limit, then run "
+              f"again; nothing was written for {in_hand}"
+              + (f" and nothing was started for {', '.join(left)}." if left else "."))
+        if in_hand is not None:
+            report[in_hand] = {"stopped": f"provider credit limit: {e}"}
+        report.update({l: {"not_started": "provider credit limit"} for l in left})
+        rc = 1
 
     print("\nspend (estimate — billing is what the API bills):")
     print(spend.report())
@@ -1961,24 +2035,46 @@ def self_test() -> int:
     ]
 
     # 10. A 402 from OpenRouter: the run says what the provider said (how many
-    # tokens the key can afford), never the key; and the priciest rung asks for
-    # no more than a 40-key chunk needs, so its pre-authorized hold fits.
-    import io
+    # tokens the key can afford), and nothing else from the body: no dashboard
+    # link, no key identifier, never the key. The priciest rung asks for no more
+    # than a 40-key chunk needs, so its pre-authorized hold fits.
     import urllib.error
     secret = "sk-or-v1-selftest"
-    said = ('{"error":{"code":402,"message":"This request requires more credits, or fewer '
-            'max_tokens. You requested up to 64000 tokens, but can only afford 21000. '
-            'key ' + secret + '"}}')
-    err = _http_error(urllib.error.HTTPError(
-        "https://openrouter.ai", 402, "Payment Required", {}, io.BytesIO(said.encode())), secret)
-    silent = _http_error(urllib.error.HTTPError(
-        "https://openrouter.ai", 402, "Payment Required", {}, None), secret)
+    key_id = "b717248200f653645fef8cac775ff1929e079b4c51d24bce1740023f855aa654"
+
+    def http(code: int, body: Optional[str]) -> RuntimeError:
+        raw = io.BytesIO(body.encode()) if body is not None else None
+        return _http_error(urllib.error.HTTPError(
+            "https://openrouter.ai", code, "Payment Required" if code == 402 else "Error", {}, raw),
+            secret)
+
+    said = json.dumps({"error": {
+        "message": ("This request requires more credits, or fewer max_tokens. You requested "
+                    "up to 64000 tokens, but can only afford 21000. To increase, visit "
+                    f"https://openrouter.ai/workspaces/default/keys/{key_id} and adjust the "
+                    f"key's weekly limit. Key {secret} (ref {key_id})."),
+        "code": 402,
+        "metadata": {"limit_source": "openrouter_key_limit", "scope": "key_limit",
+                     "manage_url": f"https://openrouter.ai/workspaces/default/keys/{key_id}"}}})
+    err = http(402, said)
+    plain = http(402, json.dumps({"error": {"message": "Payment required.", "code": 402}}))
+    silent = http(402, None)
+    raw_html = http(402, f"<html>{secret} {key_id}</html>")
+    busy = http(429, json.dumps({"error": {"message": "Rate limit exceeded.", "code": 429}}))
     opus = MAX_OUTPUT_TOKENS.get(_LADDERS["openrouter"][-1], 64000)
     checks += [
-        ("an HTTP error carries the provider's body",
-         "can only afford 21000" in str(err) and str(err).startswith("HTTP Error 402")),
-        ("an HTTP error never carries the key", secret not in str(err) and "[key]" in str(err)),
-        ("an HTTP error with no body still names the status", str(silent) == "HTTP Error 402: Payment Required"),
+        ("an HTTP error carries the provider's message and code",
+         "can only afford 21000" in str(err) and "(code 402)" in str(err)
+         and str(err).startswith("HTTP Error 402")),
+        ("an HTTP error never carries a link, a key identifier or the key",
+         "://" not in str(err) and key_id not in str(err) and secret not in str(err)
+         and "workspaces" not in str(err) and "manage_url" not in str(err)),
+        ("an HTTP error whose body is not the provider's JSON logs the status alone",
+         str(raw_html) == "HTTP Error 402: Payment Required"
+         and str(silent) == "HTTP Error 402: Payment Required"),
+        ("a 402 naming a credit or key limit is OutOfCredit, and no other error is",
+         isinstance(err, OutOfCredit) and not isinstance(plain, OutOfCredit)
+         and not isinstance(busy, OutOfCredit) and not isinstance(silent, OutOfCredit)),
         ("the last rung's output cap fits a 40-key chunk and no more",
          _LADDERS["openrouter"][-1] == "anthropic/claude-opus-5" and 16000 <= opus <= 32000),
     ]
@@ -1993,6 +2089,43 @@ def self_test() -> int:
          all("**A terminology finding quotes its glossary row.**" in t for t in prompts)),
         ("no prompt forbids moving a placeholder",
          not any(re.search(r"\breorder\b", t) for t in prompts)),
+    ]
+
+    # 12. Out of credit: the run stops at once with one line. No halving, no
+    # other language started, nothing written.
+    def s15(kind, model, asked):
+        raise OutOfCredit("HTTP Error 402: Payment Required — can only afford 21000. (code 402)")
+    keys12 = [f"selftest.k{i}" for i in range(1, 6)]
+    rc, calls, writes, rep, log = run_case(s15, keys12, langs=("fr", "ja"))
+    rc2, calls2, _, rep2, _ = run_case(s15, sorted(en_flat), langs=("fr", "ja"), parallel=2)
+    checks += [
+        ("out of credit, the run sends no second request and fails",
+         rc == 1 and len(calls) == 1 and not writes),
+        ("out of credit, the run says so in one line",
+         log.count("refused for lack of credit") == 1 and "[refuse] fr:" in log
+         and "in two halves" not in log and "nothing was started for ja" in log),
+        ("out of credit, the report names the language stopped and the one not started",
+         "stopped" in rep.get("fr", {}) and rep.get("ja", {}).get("not_started") == "provider credit limit"),
+        ("out of credit with requests in flight, nothing queued is started",
+         rc2 == 1 and len(calls2) <= 2 and "stopped" in rep2.get("fr", {})),
+    ]
+
+    # 13. Unreviewed keys are counted as unreviewed, not as findings with a score.
+    def s16(kind, model, asked):
+        if kind == "review":
+            return ok({})  # the judge read nothing
+        return ok({"translations": {x: fixed[x] for x in asked}, "refusals": {}})
+    rc, calls, writes, rep, log = run_case(s16, ["selftest.k1", "selftest.k2"])
+    mixed = evaluate_summary("ja", {"a": [], "b": term, "c": [_unreviewed("no reply")]})[0]
+    checks += [
+        ("a language nobody reviewed reports 0 reviewed, N unreviewed, and no score",
+         "0/0 reviewed key(s) with findings; 2 UNREVIEWED" in log and "MQM" not in
+         next((x for x in log.splitlines() if x.startswith("[evaluate] ja: 0/0")), "MQM")
+         and rep.get("unreviewed") == 2 and rep.get("flagged") == 0
+         and rep.get("worst_score") is None and rc == 1 and not writes),
+        ("a mixed language scores only the keys a review reached",
+         mixed.startswith("[evaluate] ja: 1/2 reviewed key(s) with findings, worst MQM score ")
+         and mixed.endswith("; 1 UNREVIEWED (no score: nobody read them)")),
     ]
 
     bad = [name for name, good in checks if not good]
