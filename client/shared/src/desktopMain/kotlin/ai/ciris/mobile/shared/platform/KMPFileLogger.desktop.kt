@@ -30,7 +30,15 @@ actual fun getCurrentTimestamp(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 }
 
-actual fun getKMPLogDir(): String {
-    val home = System.getProperty("user.home") ?: "/tmp"
-    return "$home/ciris/logs"
+actual fun getKMPLogDir(): String = kmpLogDir(System.getenv("CIRIS_HOME"), System.getProperty("user.home"))
+
+/**
+ * Where this install's app log is kept: `<home>/logs`, the home being `CIRIS_HOME`, else `~/ciris`, the rule the
+ * rest of the desktop uses (`UiHeartbeat.defaultHome`, `DesktopSecureScope.home`). It used to be `~/ciris/logs`
+ * whatever `CIRIS_HOME` said, so an app started on another home wrote into the default install's log
+ * (CIRISClient#567).
+ */
+internal fun kmpLogDir(cirisHome: String?, userHome: String?): String {
+    val home = cirisHome?.takeIf { it.isNotBlank() } ?: "${userHome ?: "/tmp"}/ciris"
+    return "${home.trimEnd('/')}/logs"
 }
