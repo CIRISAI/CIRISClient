@@ -85,8 +85,13 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
 | device only | wide | measured (Linux, run 49232342526) | 2 | 3 | 0 | 2 | 3 | 0 |
 | device only | compact | measured (Android, run 49232342526) | 2 | 3 | 0 | 2 | 3 | 0 |
 | with an agent | wide | planned | 3 | 4 | 1 | 2 | 3 | 0 |
+| with an agent | wide | measured on main (Linux, run 50420676603; client 5fd3808c, server v0.7.1, agent 3.0.11, mock model) | 3 | 4 | 1 | 2 | 3 | 0 |
 | with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 3 | 4 | 1 | 2 | 3 | 0 |
 
+- The "measured on main" rows are runs of today's app with the agent on the runner (#542), not the A/B (#546). The
+  steps and navigation are the run's; the run records no screen count, so screens are the plan's. Client 5fd3808c is
+  main plus #552's harness-only commit. Android ran in the chat run too and stopped in the first run, before the task:
+  its wizard's AI assistant step never reached the agent (#210, reopened with that run).
 - Arm A: the app opens on People without an agent, where the chat opens from the person's row (Open chat). With an
   agent it opens on the agent's chat in Just me; the person presses the People tab, which opens Contacts at once on
   a phone as on a desktop. The phone's plan used to add the Contacts row (5 steps, 2 navigation). The iOS drive
@@ -109,6 +114,7 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
 | device only | wide | measured (Linux, run 49226892189) | 3 | 6 | 2 | 3 | 6 | 2 |
 | device only | compact | measured (Android, run 49226892189) | 3 | 6 | 2 | 3 | 6 | 2 |
 | with an agent | wide | planned | 4 | 7 | 3 | 3 | 6 | 2 |
+| with an agent | wide | measured on main (Linux, run 50432352636; client 5fd3808c, server v0.7.1, agent 3.0.11, mock model) | 4 | 7 | 3 | 3 | 6 | 2 |
 | with an agent | compact | measured (iOS, local simulator, mock model, 2026-12-14) | 5 | 8 | 4 | 3 | 6 | 2 |
 
 - Arm A: the People tab, then Community members (and, with an agent, the Communities circle first). On a phone

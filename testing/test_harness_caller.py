@@ -72,7 +72,15 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     mode = caller["on"]["workflow_dispatch"]["inputs"]["mode"]
     assert (mode["default"], mode["options"]) == ("run", ["run", "scene"])
     assert job["with"]["mode"] == "${{ inputs.mode || 'run' }}"
-    assert (job["with"]["target"], job["with"]["model"]) == ("new_id", "mock")
+    assert job["with"]["target"] == "new_id"
+    # model: node-only (`mock`) unless a dispatch asks for the with-AI legs on the mock model (CIRISClient#542). A
+    # provider's model is not offered: no secret is passed, so it could only be refused. A schedule runs `mock`.
+    model = caller["on"]["workflow_dispatch"]["inputs"]["model"]
+    assert (model["type"], model["default"], model["options"]) == ("choice", "mock", ["mock", "mock:llm"])
+    assert job["with"]["model"] == "${{ inputs.model || 'mock' }}" and _default(job["with"]["model"]) == "mock"
+    # the spec names the agent: the caller leaves `agent` at the reusable workflow's default, so the spec wins
+    assert job["with"]["agent"] == "none" == harness["on"]["workflow_call"]["inputs"]["agent"]["default"]
+    assert harness["on"]["workflow_call"]["inputs"]["model"]["default"] == "mock"
     # The gate now: nightly, as five-platform-live-qa.yml was. `schedule` has no inputs, so every input the caller
     # forwards falls back to a literal (an empty `platforms` would run no leg at all).
     assert [s["cron"] for s in caller["on"]["schedule"]] == ["0 6 * * *"]
@@ -207,6 +215,30 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
         assert by_n[s["after"]].device == s["device"], s
     cross = crossrun.plan(apple, ["macos", "ios"], sc.app_devices(apple), "1-1")
     assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
+
+
+@pytest.mark.parametrize("spec, destination", [("ux_before_chat_agent", "chat_with_person"),
+                                               ("ux_before_group_agent", "group_member_invited")])
+def test_the_with_ai_task_specs_name_the_agent_a_leg_runs_and_the_same_journey(spec, destination):
+    """CIRISClient#542. A with-AI run (`model: mock:llm`) off iOS runs the spec's ciris-agent on the runner
+    (platform_host.agent_component), so the spec names one, `pin`, and wins over the caller's `agent: none` (the
+    reusable workflow's default, resolve.pick); the node spec of the same task names none. The device's destination is
+    the same journey, whose owner on an agent is `new_id_with_agent`, and the stills land on Linux and Android."""
+    from ciris_harness import capture, resolve
+    from ciris_harness import card_plan as cp
+    from ciris_harness import journey as jr
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    doc = run_spec.load(run_spec.find(spec, cfg.runs, ROOT))
+    node = run_spec.load(run_spec.find(spec.removesuffix("_agent"), cfg.runs, ROOT))
+    assert doc["components"]["agent"] == "pin" and node["components"]["agent"] == "none"
+    assert resolve.pick({"agent": "none"}, doc, "agent", doc["components"]["agent"]) == "pin"
+    assert doc["devices"] == node["devices"] == {"app": {"destination": destination}}
+    assert jr.load(cp.Journey(cfg=cfg), destination).owned_by_for("agent") == "new_id_with_agent"
+    assert capture.stills_problems(doc, ["linux", "android"]) == []
+    assert "model" not in doc, "the model is the run's `model` input; the spec's `model:` is only its rules"
+    # what a person reads says "AI assistant", never "agent" (the spec's words reach the record and the stills)
+    for words in [doc["says"]] + [s["caption"] for s in doc["stills"]]:
+        assert "agent" not in words.lower(), words
 
 
 def test_every_placeholder_a_suite_uses_is_one_the_leg_provides():

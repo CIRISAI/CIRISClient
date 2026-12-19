@@ -1,9 +1,9 @@
 # The five-platform run through the harness: CIRISClient as the reusable workflow's first caller (H3, H11).
 #
 # THE GATE. five-platform-live-qa.yml is retired (its runner code with it); this caller replaces it, nightly schedule
-# included. What the old workflow covered that the harness cannot express yet (the with-AI legs, call-video, the
-# gallery, the optional-skip ratchet, candidate_version, ios_agent_ref) is listed in testing/gate/EXTRACTION.md
-# section 0 and in CIRISClient#400.
+# included. What the old workflow covered that the harness cannot express yet (the with-AI legs on a provider's model,
+# call-video, the gallery, the optional-skip ratchet, candidate_version, ios_agent_ref) is listed in
+# testing/gate/EXTRACTION.md section 0 and in CIRISClient#400. With-AI legs on the mock model are the `model` input.
 #
 # THE ENGINE AND ITS WORKFLOW COME FROM CIRISAI/CIRISHarness, at the tag testing/requirements.txt pins. A `uses:`
 # cannot read a file, so the tag is written twice: there and on the `uses:` below. testing/test_harness_layering.py
@@ -70,6 +70,16 @@ on:
         default: "run"
         type: choice
         options: [run, scene]
+      # WITH AN AGENT (CIRISClient#542). `mock` is the gate: node-only legs. `mock:llm` makes every leg a with-AI leg
+      # on the agent's mock model: the first run is `new_id_with_agent` (a journey's `owned_by.agent`), the host runs
+      # the spec's ciris-agent with `--mock-llm` (iOS: the app's own, with CIRIS_MOCK_LLM=true), and no key is asked
+      # for. A provider's model is not offered: this caller passes no secret, so it could only be refused.
+      model:
+        description: "mock (node-only legs) or mock:llm (with-AI legs on the agent's mock model; use an _agent spec)"
+        required: false
+        default: "mock"
+        type: choice
+        options: [mock, "mock:llm"]
   # Nightly, not per push: it boots an emulator and a simulator. A nightly failure lands before the next tag, which is
   # the moment that matters. `schedule` has no inputs, so every `with:` below falls back to the dispatch defaults.
   schedule:
@@ -83,8 +93,8 @@ jobs:
     uses: CIRISAI/CIRISHarness/.github/workflows/harness.yml@v0.12.1
     # Nothing on the platform path writes, and a scene across runners does not either: its mailbox is the run's own
     # artifacts, with the credential every job already holds for them, so no `issues: write` and no secret
-    # (CIRISHarness docs/cross-runner.md). No attestation. No secrets: these legs are node-only (`model: mock`);
-    # the with-AI legs are not wired (section 0).
+    # (CIRISHarness docs/cross-runner.md). No attestation. No secrets: a leg is node-only (`model: mock`) or with-AI
+    # on the mock model (`mock:llm`), which needs no key; a provider's model would need its secret, and is not offered.
     permissions:
       contents: read
     with:
@@ -96,8 +106,11 @@ jobs:
       platforms: ${{ inputs.platforms || 'all' }}
       server: ${{ inputs.server_version || 'pin' }}
       client: pin
+      # `none` is the reusable workflow's default, so the run spec's `components.agent` wins (resolve.pick): an
+      # `_agent` spec names the ciris-agent a with-AI leg runs.
       agent: none
-      model: mock
+      # Empty on a schedule (no inputs): the gate, node-only.
+      model: ${{ inputs.model || 'mock' }}
       strictness: ${{ inputs.first_run == 'card-lenient' && 'lenient' || 'strict' }}
       # fromJSON: a workflow_dispatch number reaches `inputs` as the STRING '50', and a reusable workflow's
       # number input refuses it ("Unexpected value '50'", run 48818861855, the caller's first run). A schedule

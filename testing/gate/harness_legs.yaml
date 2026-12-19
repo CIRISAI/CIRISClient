@@ -5,24 +5,33 @@
 # packaging/gradle_retry.sh ran it for the retired five-platform-live-qa.yml. `${NAME}` is the job's environment: the
 # HARNESS_SERVER_* the harness exported from the run's one server, and what this repo's setup hook
 # (.github/actions/harness-platform) exported. The bring-up itself is testing/gate/platform_host.py.
+#
+# LIMITS ARE CEILINGS, raised where a with-AI leg (a run whose `model` is `mock:<name>` or a provider's) does more in a
+# step than a node leg: `install` also pip-installs the run's ciris-agent (90 MB wheel, its pinned ciris-server and
+# ciris-client, some forty dependencies) and `node` starts it, a first run that folds its node in (the retired
+# ciris-agent action allowed 240 s for that). A node leg is not slowed by a ceiling it never reaches.
 harness_legs: 1
 java: "17"
 legs:
   linux:
     build: "./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain"
     cwd: client
+    limits: {install: 900, node: 420}
   macos:
     build: "./gradlew :desktopApp:packageUberJarForCurrentOS --console=plain"
     cwd: client
+    limits: {install: 900, node: 420}
   # A process started without a shell cannot run `./gradlew` on Windows; cmd runs the wrapper's .bat.
   windows:
     build: "cmd.exe /c gradlew.bat :desktopApp:packageUberJarForCurrentOS --console=plain"
     cwd: client
+    limits: {install: 900, node: 420}
   # -PcirisServerVersion: the APK's embedded `ciris-server==` is the run's release, not a hand-bumped literal
   # (androidApp/build.gradle). The agent root and the Chaquopy Python come from the hook.
   android:
     build: "./gradlew :androidApp:assembleDebug -PcirisAgentRoot=${CIRIS_AGENT_ROOT} -PcirisServerVersion=${HARNESS_SERVER_PYPI} -PchaquopyBuildPython=${CIRIS_CHAQUOPY_PYTHON} --console=plain"
     cwd: client
+    limits: {install: 1200, node: 420}
   ios:
     build: null
     why: "the setup hook builds the simulator app with .github/actions/ios-sim-app (the agent's substrate, the simulator natives, the XCFramework, the app) and boots an iPhone"
