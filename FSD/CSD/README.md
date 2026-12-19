@@ -126,7 +126,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-126](CSD-126-affiliation-keys.md) | Affiliation keys (register, rotate, revoke, escrow — and the registry holds nothing) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-132](CSD-132-owned-agents.md) | AI assistants you own (My things › Devices & keys) | `building` | — | — | — | — | — | none yet |
-| [CSD-133](CSD-133-my-devices.md) | My devices (My things › Devices & keys) | `building` | yes | 25 | 4 | 2 | **1** | none yet |
+| [CSD-133](CSD-133-my-devices.md) | My devices (My things › Devices & keys) | `building` | yes | 25 | 4 | 2 | **1** | `testing/flows/csd-133-my-devices.yaml` |
 | [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | yes | 2,836,008 | 25 | 2 | **9** | none yet |
 | [CSD-135](CSD-135-feeds.md) | Feeds (what this node holds, by circle: mine, my communities', everyone's) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | — | — | — | — | — | none yet |

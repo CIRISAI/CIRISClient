@@ -440,6 +440,11 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
 fun ApproveDeviceCard(
     viewModel: ApproveDeviceViewModel,
     modifier: Modifier = Modifier,
+    /**
+     * What the press that opens the window is called. On the devices page under the destinations shell it is that
+     * page's "Add a device" (CSD-133 §2, CSD-094 `device_open`); on My keys it is "Accept new requests".
+     */
+    openLabelKey: String = "mobile.approve_device_open",
 ) {
     val state by viewModel.state.collectAsState()
     val t = CirisTheme.tokens
@@ -518,7 +523,7 @@ fun ApproveDeviceCard(
                 Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.APPROVE_WINDOW, "closed"))
                 Spacer(Modifier.height(8.dp))
                 CirisButton(
-                    label = localizedString("mobile.approve_device_open"),
+                    label = localizedString(openLabelKey),
                     tag = AddDeviceTags.APPROVE_OPEN,
                     onClick = { viewModel.open() },
                 )

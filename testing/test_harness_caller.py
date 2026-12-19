@@ -181,6 +181,15 @@ def _assert_add_device_stills(spec: dict, sp, numbered_too: bool = True) -> None
         by_n = {st.n: st for st in sp.steps}
         assert by_n[got["phone_match"].n - 2].inst == "send"
         assert by_n[got["owner_approved"].n - 1].inst == "device_approve"
+    else:
+        # arm B's plan is one step shorter before each of the two (two presses to the approver, not three), so the
+        # number names the step after the moment, and that step is the other device's. A still is taken after a step
+        # of its own device, so under arm B neither is taken (CIRISHarness#82 asks for a name for these moments).
+        by_n = {st.n: st for st in sp.steps}
+        after = {s["name"]: s["after"] for s in spec["stills"] if isinstance(s.get("after"), int)}
+        assert got["phone_match"] is None and got["owner_approved"] is None
+        assert "kind=joined" in by_n[after["phone_match"] - 1].label and by_n[after["phone_match"]].device == "a"
+        assert "phase=confirmed" in by_n[after["owner_approved"] - 1].label and by_n[after["owner_approved"]].device == "b"
     # every other still is named by act or `end`, so it is taken at the same moment whichever shell planned the run
     numbered = {s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)}
     assert numbered == {"phone_match", "owner_approved"}, numbered
@@ -240,7 +249,7 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     assert len(presses) == (2 if variant == nav_map.DESTINATIONS else 3)
     assert presses[0].n == cut["owner_shows_code"][1], "the owner's task starts with the presses to the approver"
     # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps);
-    # the two no act names are today's numbers, and arm B stops before them on a leg until its shell is built
+    # the two no act names are today's numbers; under arm B each number is the other device's next step
     _assert_add_device_stills(spec, sp, numbered_too=variant == nav_map.GRID)
     # across runners: one leg per device, the first beat's device the coordinator
     assert capture.leg_device(spec, "linux") == ("a", "") and capture.leg_device(spec, "android") == ("b", "")
