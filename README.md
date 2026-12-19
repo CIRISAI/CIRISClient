@@ -24,7 +24,7 @@ section says so.
 | 4 | **Manifests** | `manifests/transitions.json` (every family's transitions: who may sign, under which policy, whether it needs a confirm), `namespace_registry.json` (the families), `ui_primitives.json` (the screen's primitives and laws) | CIRISConstitution | generated from the text and the models there |
 | 5 | **Cards** | One CSD per screen in [`FSD/CSD/`](FSD/CSD/README.md) ([`CSD.md`](CSD.md)): its mission (why, in M-1's terms), what it shows, the states it draws, the acts it offers, the routes it calls, its tests | this repo | see "The card's bindings" below |
 | 6 | **Code** | The Kotlin client in `client/`: screens, view models, the API client | this repo | the card's bindings, plus unit tests |
-| 7 | **Words** | `en.json` and 28 locales, the glossaries, the server's reason ids | this repo | `check_localization_sync.py`, `check_english_fragments.py`, `check_person_words.py` ("this device" and "AI assistant" on the English surface, #381), the MQM lanes |
+| 7 | **Words** | `en.json` and 28 locales, the glossaries, the server's reason ids | this repo | `check_localization_sync.py`, `check_english_fragments.py`, `check_person_words.py` ("this device" and "AI assistant" on the English surface, #381), `check_issue_refs.py` (no repository-and-issue reference in a string a person reads), the MQM lanes |
 | 8 | **Running proof** | Flows under `testing/flows/`, the desktop e2e walk, the five-platform run with AI, `compat/matrix.json` | this repo | CI on every PR; the five-platform run gates every release |
 
 ### The card's bindings

@@ -142,12 +142,27 @@ object PeopleTags {
     const val NOTES_UNREAD = "txt_contacts_notes_unread"
     /** The paste sentence drawn in place of the scan control where `camera = none`. */
     const val SCAN_PASTE = "scan_contacts_code_paste__paste"
+    /** "New group" at the Groups section's header: it opens CSD-102's founding card, drawn here (CSD-005 `group_new`). */
+    const val GROUP_NEW = "btn_contacts_group_new"
+    const val FOUNDING = "card_contacts_founding"
     /** The one outcome line (CSD-005 `result`): one tag per act and kind of result, one Close. */
     const val RESULT_ADD_ANSWERED = "txt_contacts_add_answered"
     const val RESULT_ADD_REFUSED = "txt_contacts_add_refusal"
     const val RESULT_REMOVE = "txt_contacts_remove_result"
     const val RESULT_DECLINE = "txt_contacts_chat_decline_refusal"
     const val RESULT_DISMISS = "btn_contacts_result_dismiss"
+}
+
+/**
+ * WHICH ROWS OF A LIST SHOW A FRAGMENT OF THEIR KEY (CSD-005 §2, CSD-103 §2; the client lead, 2026-12-19). A row
+ * shows a name and not a key. The fragment stays only where it is what tells rows apart: the row has no known name
+ * ([names] holds null for it), or another row of the same list is titled the same. Compared as a person reads
+ * them: trimmed, case ignored. Returns the indexes that keep their fragment.
+ */
+fun rowsThatShowTheirKey(names: List<String?>): Set<Int> {
+    val titled = names.map { it?.trim()?.lowercase()?.takeIf { n -> n.isNotEmpty() } }
+    val shared = titled.filterNotNull().groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return titled.indices.filter { titled[it] == null || titled[it] in shared }.toSet()
 }
 
 /** The registry's context key `camera` (draft 7; CIRISConstitution#282, ruling 1): can this device scan a code. */
@@ -389,4 +404,15 @@ fun addResultOf(notKnown: Boolean, refused: Boolean, answered: Boolean): AddResu
     refused -> AddResult.REFUSED
     answered -> AddResult.ANSWERED
     else -> AddResult.NONE
+}
+
+/**
+ * The words under a group's row on People: the bundle key and its `{count}`, or null
+ * where the node sent no count. One person reads "1 person", as Chats says it
+ * (`ChatPeople.One`); never "1 people".
+ */
+fun groupPeopleLine(count: Int): Pair<String, String?>? = when {
+    count <= 0 -> null
+    count == 1 -> "mobile.community_chat_room_one" to null
+    else -> "mobile.community_chat_room" to count.toString()
 }

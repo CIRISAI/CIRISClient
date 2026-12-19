@@ -7,13 +7,17 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 429344,
+ "distinct_states": 858688,
  "context": [
   "window",
   "camera"
  ],
  "locals": {
   "add_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "founding": {
    "type": "bool",
    "lives_while": null
   },
@@ -381,6 +385,16 @@
    "present": "has_groups and notes = failed",
    "tags": {
     "root": "txt_contacts_notes_unread"
+   }
+  },
+  {
+   "id": "founding",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "founding",
+   "tags": {
+    "root": "card_contacts_founding"
    }
   },
   {

@@ -154,6 +154,7 @@ RULES: tuple = (
         "packaging/localization_bundle.py", "packaging/xcframework_key.py", "packaging/gates.sh",
         "packaging/build_*_local.sh", "packaging/gradle_retry.sh", "packaging/run_with_watchdog.sh",
         "packaging/*_baseline.json", "packaging/server_routes_not_client.tsv", "packaging/person_words_*.tsv",
+        "packaging/issue_refs_*.tsv",
         "packaging/wasm/**")),
     Rule("tests, flows and the card runner's host code", NONE, (
         "testing/test_*.py", "testing/card_fake_app.py", "testing/*.md", "testing/flows/**", "testing/fixtures/**",
