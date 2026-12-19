@@ -6007,6 +6007,81 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * What holds the agent — `GET {agent}/v1/agent/conditions`, with the session (CSD-146 §3, row 1). Throws on a
+     * refusal or no answer: a failed read draws no notice (L3), never "nothing holds".
+     */
+    suspend fun getAgentConditions(): ai.ciris.mobile.shared.models.AgentConditions {
+        val method = "getAgentConditions"
+        val client = agentHttpClient()
+        return try {
+            val response = client.get("$baseUrl/v1/agent/conditions") { authHeader()?.let { header("Authorization", it) } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw RuntimeException("get agent conditions failed: ${response.status}")
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.AgentConditions.serializer(), raw)
+        } catch (e: Exception) {
+            logException(method, e, "baseUrl=$baseUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The owner's resume, one step (CSD-146 §2.2, §3 rows 2 and 3): this device's node composes the signed RESUME for
+     * [targetAgentId] — `POST {node}/v1/self/emergency-shutdown/resume/compose` — and the agent is given it unchanged,
+     * `POST {agent}/v1/emergency/resume`. Throws [ai.ciris.mobile.shared.models.OwnerResumeRefused] on a refusal or no
+     * answer at either step. The node writes the resume's reason; the app sends none.
+     */
+    suspend fun resumeOwnerStop(
+        targetAgentId: String,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ) {
+        val method = "resumeOwnerStop"
+        val node = federationHttpClient()
+        val composed: String = try {
+            val response = node.post("$nodeUrl/v1/self/emergency-shutdown/resume/compose") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(kotlinx.serialization.json.buildJsonObject {
+                    put("target_agent_id", kotlinx.serialization.json.JsonPrimitive(targetAgentId))
+                }.toString())
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("compose", response.status.value, raw.take(160))
+            }
+            raw
+        } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
+            logException(method, e, "nodeUrl=$nodeUrl"); throw e
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw ai.ciris.mobile.shared.models.OwnerResumeRefused("compose", null, e.message ?: e::class.simpleName ?: "")
+        } finally {
+            node.close()
+        }
+        val agent = agentHttpClient()
+        try {
+            val response = agent.post("$baseUrl/v1/emergency/resume") {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(composed)
+            }
+            if (!response.status.isSuccess()) {
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("resume", response.status.value, response.bodyAsText().take(160))
+            }
+            logInfo(method, "resume accepted")
+        } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
+            logException(method, e, "baseUrl=$baseUrl"); throw e
+        } catch (e: Exception) {
+            logException(method, e, "baseUrl=$baseUrl")
+            throw ai.ciris.mobile.shared.models.OwnerResumeRefused("resume", null, e.message ?: e::class.simpleName ?: "")
+        } finally {
+            agent.close()
+        }
+    }
+
+    /**
      * The read-only halt-latch state (the enforceable kill-switch) —
      * `GET {nodeUrl}/v1/accord/halt-status` (CIRISServer#41). Public read; drives
      * the unmissable ACTIVE-HALT banner. Never writes or clears the latch.
