@@ -3275,7 +3275,7 @@
     "skill_security_layer_1": "Cada skill se revisa contra 8 tipos de ataques conocidos",
     "skill_security_layer_2": "Skills peligrosos se bloquean automáticamente",
     "skill_security_layer_3": "Skills importados siempre piden permiso antes de actuar",
-    "skill_security_layer_4": "Cada acción es revisada por la conciencia del agente",
+    "skill_security_layer_4": "Cada acción es revisada por la conciencia del asistente de IA",
     "skill_security_layer_5": "Cada acción se firma y registra para tu seguridad",
     "skill_security_layers_title": "Cómo CIRIS te protege",
     "skill_security_probably_safe": "Probablemente seguro, pero bueno saberlo.",
