@@ -296,7 +296,7 @@ These are read from the registry's list of parts, slots and states. Each needs c
 3. Setup cut to one screen, and scan-to-link for a second device. These are Tasks 1 and 2 and never depended on #278.
 4. Wording, measured by the check in CIRISClient#381, alongside each of the above.
 
-The registry now allows steps 1 and 2 (draft 6, pinned by the client at `a6405c2c`). They can still be built behind a variant and compared first.
+The registry now allows steps 1 and 2 (since draft 6 at `a6405c2c`; the client pins draft 7 at `6fb9daef` since 2026-12-19). They can still be built behind a variant and compared first.
 
 ## The cards this touches, and the mission each states
 
@@ -319,7 +319,7 @@ The cards answer the question the shell decision turned on. A circle is a rule a
 ### What has no card today
 
 - **The shell:** the circle bar, the tab row, the circle's name and its line of copy. A test pins that nothing is orphaned or placed twice, but no card said why the shell is the shape it is. That card now exists: CSD-149, merged on 2026-12-13, with the mission, the five destinations and where each of today's 59 placed screens goes (Chats 4, People 8, Files 1, Me 11, More 32 behind six rows, 2 with no row, and the wallet removed by the owner's ruling).
-- **The notice on every screen** (a halt, an owner's stop, a ringing call): it is cited as CSD-146, and that number is unassigned.
+- **The notice on every screen** (a halt, an owner's stop, a ringing call): it is cited as CSD-146. The number is reserved (2026-12-19) and the card is drafted in PR #358; the registry has the shell `notice` for it since draft 7 (CIRISConstitution#251).
 
 ### How much moves
 
@@ -376,7 +376,7 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
 **Ours**
 
 - CIRISClient issues #385 (the refactor), #381 (wording), #382 (conversations), #383 (group members); CIRISConstitution#278 (the registry ruling)
-- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 6; plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
+- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 7 (draft 6 when this was written); plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
 
 ## Decisions and follow-ups, 2026-12-13
 
