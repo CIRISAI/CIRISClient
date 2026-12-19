@@ -1550,7 +1550,7 @@
     "final_genesis_amend_fetch_clear": "Hapus",
     "final_genesis_amend_fetch_too_old": "Node tersebut terlalu lama untuk melayani baris transitnya. Perbarui node kanonik ke CIRISServer 0.5.232 atau yang lebih baru terlebih dahulu.",
     "final_genesis_amend_rows_title": "Atau tempel atau lampirkan baris tersebut",
-    "final_genesis_amend_rows_desc": "Opsional. Baris transport_destination bertanda tangan milik node kanonik dalam bentuk JSON — satu objek, satu daftar, atau beberapa. Biarkan kosong jika Anda sudah mengambil barisnya, atau jika node ini sudah memilikinya.",
+    "final_genesis_amend_rows_desc": "Opsional. Baris transport_destination bertanda tangan milik node kanonik dalam bentuk JSON — satu objek, satu daftar, atau beberapa. Biarkan kosong jika Anda sudah mengambil barisnya, atau jika perangkat ini sudah memilikinya.",
     "final_genesis_amend_rows_hint": "{\"transport_destination\": {…}, \"signature\": …}",
     "final_genesis_amend_rows_attach": "Lampirkan berkas",
     "final_genesis_amend_rows_none": "Tidak ada baris yang diberikan: perangkat ini menggunakan baris yang sudah dimilikinya, dan menolak dengan menyebut nama jika sebuah node kanonik tidak memilikinya.",
