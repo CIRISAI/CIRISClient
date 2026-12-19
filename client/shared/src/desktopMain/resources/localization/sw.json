@@ -148,7 +148,7 @@
       "descend": "Haiwezi kutenduliwa kwa muundo wake. Ushushaji haukomi kwenye sifuri kamwe — ukungu na alama ya kaburi hubaki — lakini kilichoondolewa hakirudi.",
       "quarantine": "Alama iliyosainiwa, si amri: hakuna kinachofutwa na hakuna kinachoandikwa upya. Njia za utoaji huduma za kifaa hiki huacha kuwakabidhi wenza safu na mafungu ya data ya funguo zilizotajwa; mwenza anayekunja tofauti hapokei tu kutoka kwetu.",
       "re_admit": "Imerekodiwa kama utenguzi wenye mwandishi anayejulikana. Safu ya ubatilishaji hubaki na kila msomaji bado huikunja: vizuizi hujumuika lakini vilegezo havijumuiki, na hakuna tabaka la msingi huu linalotoa kitendo cha kutengua ubatilishaji.",
-      "refuse_writes": "Nodi hii inakataa uandishi unaofuata wa funguo zilizotajwa katika mkusanyiko wake yenyewe, katika mlango wa msingi wenyewe na kabla ya lango lingine lolote kufanya kazi. Ni ya KIENYEJI kwa muundo wake: hakuna nodi inayoamuru seti ya uandikishaji ya nodi nyingine, kwa sababu uondoaji wa uandikishaji wenye nguvu duniani kote wenyewe ungekuwa silaha ya udhibiti wa habari. Kutengwa kwa mtumiaji-vibaya wa kweli hujitokeza chenyewe — hufika pale nodi nyingi zinapofikia hitimisho lilelile kila moja kivyake — na kamwe hakuamuriwi kutoka hapa.",
+      "refuse_writes": "Kifaa hiki kinakataa uandishi unaofuata wa funguo zilizotajwa katika mkusanyiko wake wenyewe, katika mlango wa msingi wenyewe na kabla ya lango lingine lolote kufanya kazi. Ni cha NDANI kwa muundo wake: hakuna nodi inayoamuru seti ya uandikishaji ya nodi nyingine, kwa sababu uondoaji wa uandikishaji unaotumika duniani kote wenyewe ungekuwa silaha ya udhibiti wa habari. Kutengwa kwa mnyanyasaji wa kweli hujitokeza kwenyewe — hufika pale nodi nyingi zinapofikia hitimisho lilelile kila moja kivyake — na kamwe hakuamriwi kutoka hapa.",
       "throttle": "Imerekodiwa kama hukumu yenye mwandishi tu. Msingi huu hauna bajeti ya uandikishaji kwa kila ufunguo iliyowekwa na mpokeaji: kiwango cha uandishi cha mwenza ni kinga isiyobadilika dhidi ya mizunguko iliyokimbia, si uso wa sera ambao upunguzaji kasi unaweza kuutegemea. Hakuna kinachobadilika katika kile kifaa hiki kinakubali kutoka kwa funguo zilizotajwa."
     },
     "preview": {
@@ -159,7 +159,7 @@
       "not_withheld": "Ufunguo huu kwa sasa hauzuiliwi hapa, hivyo hakuna cha kuachiliwa."
     },
     "reader": {
-      "advisory": "Hukumu iliyotolewa ni ushauri kwa kila msomaji. `reader_fold` ni kile ambacho sera ya msomaji HUYU inakifanya kwa kile anachokishikilia; `node_fold` ni kile ambacho njia za utoaji huduma za nodi hii zinafanya leo, yaani kuheshimu kila alama ambayo msingi umeikubali. Vyaweza kutofautiana, na vinapotofautiana tofauti hiyo ndiyo pengo la msingi: hakuna kishikizo cha sera ya msomaji katika ukunjaji wa upande wa utoaji huduma, hivyo kukataa kunarekodiwa na kuripotiwa lakini bado hakuizuii nodi hii kuendelea kuzuia.",
+      "advisory": "Hukumu iliyotolewa ni ushauri kwa kila msomaji. `reader_fold` ni kile ambacho sera ya msomaji HUYU inakifanya kwa kile inachokishikilia; `node_fold` ni kile ambacho njia za utoaji huduma za kifaa hiki zinafanya leo, yaani kuheshimu kila alama ambayo msingi umeikubali. Vinaweza kutofautiana, na vinapotofautiana tofauti hiyo ndiyo pengo la msingi: hakuna kishikizo cha sera ya msomaji katika ukunjaji wa upande wa utoaji huduma, hivyo kukataa kunarekodiwa na kuripotiwa na bado hakikizuii kifaa hiki kuendelea kuzuia.",
       "decision": {
         "declined": "Msomaji huyu amekataa kuipokea hukumu hii. Ni matokeo ya kawaida: hukumu iliyotolewa ni ushauri kwa kila msomaji, na kuweza kuikataa ndiyo sifa hasa ambayo ngazi hii yote ipo kwa ajili yake.",
         "honoured_by_subscription": "Hakuna uamuzi wa wazi uliorekodiwa; msomaji huyu amejiandikisha kwa mtia-saini, hivyo hukumu inaheshimiwa kwa mujibu wa sera.",
@@ -200,7 +200,7 @@
     },
     "refuse_writes": {
       "already_refused": "Ufunguo huu tayari umeondolewa uandikishaji hapa, hivyo hakuna kilichoandikwa na hali haijabadilika.",
-      "not_reached": "Haifuti chochote kilichokwisha andikwa. Safu ambazo funguo hizi tayari ziliziandika hapa hazibadilishwi na bado zinatolewa — karantini ndiyo operesheni inayokomesha kuzitoa. Safu ambazo tayari zimejirudufu kwa wenza hazirejeshwi wala haziwezi kurejeshwa. Funguo hazijaondolewa, saini zao bado zinathibitika, na zinaendelea kuandika katika kila nodi nyingine, wakiwemo wenza wa nodi hii, ambako safu hizo zaweza kuwasili hapa tena kwa unakili. Msamaha mmoja unabaki kwa makusudi ili nodi iweze siku zote kuondoa katazo lake yenyewe, nao hauulizi ni nani anayeandika: ufunguo ulioondolewa uandikishaji bado waweza kuandika safu za uondoaji wa uandikishaji hapa (CIRISPersist#608).",
+      "not_reached": "Haifuti chochote kilichokwisha andikwa. Safu ambazo funguo hizi tayari ziliziandika hapa hazibadilishwi na bado zinatolewa — karantini ndiyo operesheni inayokomesha kuzitoa. Safu ambazo tayari zimejirudufu kwa wenza hazirejeshwi wala haziwezi kurejeshwa. Funguo hazijaondolewa, saini zao bado zinathibitika, na zinaendelea kuandika katika kila nodi nyingine, wakiwemo wenza wa kifaa hiki, ambako safu hizo zaweza kuwasili hapa tena kwa unakili. Msamaha mmoja unabaki kwa makusudi ili nodi iweze siku zote kuondoa katazo lake yenyewe, nao hauulizi ni nani anayeandika: ufunguo ulioondolewa uandikishaji bado waweza kuandika safu za uondoaji wa uandikishaji hapa (CIRISPersist#608).",
       "reversal": "Inatenguka, na utenguzi hufika kwenye msingi badala ya kurekodi tu mabadiliko ya nia: POST /v1/admin/accept-writes huondoa uondoaji wa uandikishaji na maandishi ya ufunguo huo yanakubaliwa hapa tena. Aina mbili za utenguzi katika ngazi hii hufika kwenye msingi — kuachilia karantini, ambako hurejesha kile ambacho kifaa hiki HUKITOA, na huu, ambao hurejesha kile ambacho HUKIKUBALI. Safu zote mbili hubaki na kuendelea kusomeka: 'ilikataliwa kisha ikaandikishwa tena' si jambo lilelile na 'haikuwahi kukataliwa'."
     },
     "reversal": {
@@ -233,7 +233,7 @@
   "approval_budget_amount": "Kiasi",
   "approval_budget_approve": "Idhinisha bajeti",
   "approval_budget_approve_and_start": "Idhinisha bajeti na kuanza kazi",
-  "approval_budget_exceeded_request": "Imeidhinishwa zaidi ya {requested} aliyoomba wakala",
+  "approval_budget_exceeded_request": "Imeidhinishwa zaidi ya {requested} ambayo msaidizi wa AI aliomba",
   "approval_budget_exceeded_request_unknown": "Imeidhinishwa zaidi ya ombi la msaidizi wa AI",
   "approval_budget_expires_at": "Inaisha",
   "approval_budget_expiry_hours": "Inaisha baada ya (saa)",
@@ -420,7 +420,7 @@
         "title": "Ukabidhi"
       },
       "environment_graph": {
-        "description": "Grafu ya mazingira inayotokana na Lens — alama za ulinganifu wa manifold kwa kila kundi, vipimo vya ufikiaji wa usambazaji, ugunduzi wa vitendo vinavyohusiana. Tabaka la grafu juu ya saraka ya shirikisho ambalo msaidizi wa AI anatumia kufikiri wakati wa kufanya maamuzi.",
+        "description": "Grafu ya mazingira inayotokana na Lens — alama za ulinganifu wa manifold kwa kila kundi, vipimo vya usambazaji wa ufikiaji, ugunduzi wa vitendo vinavyohusiana. Tabaka la grafu juu ya saraka ya shirikisho ambalo msaidizi wa AI hulirejelea wakati wa kufanya maamuzi.",
         "title": "Grafu ya Mazingira"
       },
       "participate": {
@@ -438,7 +438,7 @@
         "policies_description": "Sera zinazojitekeleza: kasi ya kubadilisha utambulisho, kuonyeshwa upya kwa ushuhuda, kile ambacho msaidizi wa AI yuko tayari kusaini kwa kiwango hiki.",
         "subtitle": "Msaidizi wa AI mwenyewe — nafsi iliyofichika katika kila kiwango.",
         "title": "Msaidizi wa AI (Nafsi)",
-        "trust_description": "Kujiamini ni msingi wa kila kitu. Kanuni ya Dhahabu ya Kujirudia haina vifungu vya msamaha — kile ambacho msaidizi wa AI anadai kutoka kwa wengine, lazima ajilazimishe pia."
+        "trust_description": "Kujiamini ni msingi wa kila kitu. Kanuni ya Dhahabu ya Kujirudia haina vifungu vya msamaha — kile ambacho msaidizi wa AI anawaomba wengine, lazima akizingatie yeye mwenyewe pia."
       },
       "badge": {
         "coming_soon": "INAKUJA HIVI KARIBUNI"
@@ -484,7 +484,7 @@
       "admitted": "Kura imeingia kwenye rekodi. HAINA nguvu yoyote peke yake: gharama yake hulipwa wakati wa kusoma dhidi ya kigawanyo ambacho bado hakipo wakati inapopigwa — kama bwawa litafikia kizingiti kilichopandishwa ngazi au la inategemea ni nani mwingine atakayejibu. Mwanachama anaweza kubadili nia yake; kura ya mwisho ndiyo inayotawala."
     },
     "dismissal": {
-      "admitted": "Pingamizi limeondolewa kwenye hesabu. Kizingiti hukokotolewa upya kutokana na orodha ya nodi hii yenyewe katika kila usomaji unaofuata, kwa hivyo utupiliaji mbali unaoacha kufikia kizingiti cha orodha iliyokua huacha kukandamiza pingamizi — na ulinzi uliokuwa umeondolewa hurejea."
+      "admitted": "Pingamizi limeondolewa kwenye hesabu. Kizingiti hukokotolewa upya kutokana na orodha ya kifaa hiki yenyewe katika kila usomaji unaofuata, kwa hivyo utupiliaji mbali unaoacha kufikia kizingiti cha orodha iliyokua huacha kukandamiza — na ulinzi uliokuwa umeondolewa hurejea."
     },
     "dry_run": "Hakuna kilichosainiwa na hakuna kilichowasilishwa. Hizi ndizo baiti kamili za kikanuni ambazo kila msaini-mwenza lazima azisaini ili scrub yake ihesabike katika uwasilishaji halisi — m-kati-ya-n hupimwa juu ya baiti hizi na si nyingine zozote.",
     "escalation": {
@@ -827,7 +827,7 @@
     "refusal": {
       "attribution_absent": "delegation_id inahitajika. Kitendo kisichobeba mamlaka yake mwenyewe hakiwezi kutofautishwa na kitendo kisicho na idhini pale mtendaji anapokuwa ameondoka.",
       "authority_not_a_delegation": "Kitambulisho cha ukabidhi kilichotajwa si safu ya delegates_to.",
-      "authority_unresolved": "Ukabidhi uliotajwa si safu ambayo nodi hii inaishikilia, hivyo mamlaka anayoyarekodi hayangetaja chochote. Kama kweli unaidhinisha kitendo hiki ni uamuzi wa msingi, unaotolewa mlangoni mwake mwenyewe.",
+      "authority_unresolved": "Ukabidhi uliotajwa si safu ambayo kifaa hiki kinaishikilia, hivyo mamlaka inayorekodiwa humo hayangetaja chochote. Iwapo kweli yanaidhinisha kitendo hiki ni uamuzi wa msingi, unaotolewa mlangoni mwake mwenyewe.",
       "grounds_absent": "grounds inahitajika. Kitufe kilichogeuzwa bila sababu iliyorekodiwa hakitofautishiki na kilichogeuzwa kwa sababu mbaya.",
       "node_unowned": "Kifaa hiki hakina mwajibikaji (kifungo cha umiliki), hivyo hakiripoti wala hakibadilishi usanidi wa mesh kwa niaba ya mtu yeyote. Dai umiliki kwanza.",
       "not_owner": "Uso wa usanidi wa mesh unahitaji wadhifa wa mmiliki (SYSTEM_ADMIN).",
@@ -2517,7 +2517,7 @@
     "final_genesis_plan_blocked": "Kupanga kunasubiri ufunguo wa kurejesha kwa {who}: soma akiba ya mshikilizi huyo kutoka kwenye tokeni yake kwanza.",
     "final_genesis_plan_blocked_unread": "Kupanga kunasubiri hadi kifaa hiki kitakapoeleza ni funguo gani za kurejesha kitakazoweka. Jaribu tena hapo juu.",
     "final_genesis_plan_busy": "Inapanga…",
-    "final_genesis_recovery_desc": "Ufunguo wa kurejesha wa kila mshikilizi ni akiba iliyorekodiwa kwenye sherehe ya accord. Alama ya vidole ni ahadi ambayo hati ya msingi itabeba. Kusoma akiba kutoka kwenye tokeni yake ni hiari — isipokuwa nodi haina rekodi yoyote kwa mshikilizi huyo.",
+    "final_genesis_recovery_desc": "Ufunguo wa kurejesha wa kila mshikilizi ni akiba iliyorekodiwa kwenye sherehe ya accord. Alama ya vidole ni ahadi ambayo hati ya msingi itabeba. Kusoma akiba kutoka kwenye tokeni yake ni hiari — isipokuwa kifaa hiki hakina rekodi yoyote kwa mshikilizi huyo.",
     "final_genesis_recovery_missing": "Hakuna rekodi — soma akiba {key} kutoka kwenye tokeni yake kabla ya kupanga.",
     "final_genesis_recovery_missing_unknown": "Hakuna rekodi, na hakuna akiba inayojulikana kwa mshikilizi huyu.",
     "final_genesis_recovery_none": "Hakuna ufunguo wa kurejesha uliorekodiwa kwa mshikilizi huyu.",
@@ -2546,7 +2546,7 @@
     "final_genesis_round_one": "Mzunguko 1 — rekodi na safu",
     "final_genesis_round_two": "Mzunguko 2 — rekodi za genesis na idhini",
     "final_genesis_round_two_waits": "Mzunguko 2 unafunguka washikilizi wote watatu watakapokuwa wametia saini hati ya msingi. Bado kusaini: {who}.",
-    "final_genesis_serve_desc": "Nodi rasmi za kuhudumia ambazo genesis hii inaziweka. Kila moja lazima iwe ufunguo ambao kifaa hiki kina rekodi kwa ajili yake, pamoja na anwani ya IP na port ambayo wenza wanaipigia.",
+    "final_genesis_serve_desc": "Nodi rasmi za kuhudumia ambazo genesis hii inaziweka. Kila moja lazima iwe ufunguo ambao kifaa hiki kina rekodi kwa ajili yake, pamoja na anwani ya IP na port ambayo wenza wanaunganisha nayo.",
     "final_genesis_serve_none": "Kifaa hiki hakiorodheshi seva yoyote rasmi ya kuweka.",
     "final_genesis_serve_title": "Nodi za kuhudumia",
     "final_genesis_sign": "Tia saini kama {holder}",
@@ -4544,7 +4544,7 @@
     "skill_import_blocked": "Imezuiwa na uchunguzi",
     "skill_remove_fact_skill": "Ujuzi",
     "skill_remove_fact_effect": "Nini kinachobadilika",
-    "skill_remove_effect": "Zana zake zitaondoka kwa wakala huyu na folda yake ya adapter itafutwa. Ili kuupata tena ujuzi huu, uuingize tena.",
+    "skill_remove_effect": "Zana zake zitaondoka kwa msaidizi huyu wa AI na folda yake ya adapter itafutwa. Ili kuupata tena ujuzi huu, uuingize tena.",
     "setup_adapters_error": "Vipengele vya hiari vya msaidizi wa AI havikuweza kusomwa. Hii haimaanishi kuwa hakuna.",
     "setup_adapters_empty": "Msaidizi wa AI huyu hana vipengele vya hiari vya kutoa kwenye kifaa hiki.",
     "server_status_error": "Haikuweza kuunganisha",
@@ -4616,7 +4616,7 @@
     "consent_stream_fact_who_value": "Wewe — rekodi yako ya idhini na msaidizi huyu wa AI (kwa sasa {from}).",
     "consent_stream_none": "hakuna",
     "consent_stream_fact_changes": "Nini kinabadilika",
-    "consent_stream_leave_partnered": "Ushirikiano wako unakomeshwa na mkondo wako unakuwa {stream}. Hii si kitendo cha kutengua: wakala hukata utambulisho wako mara moja na kuruhusu kile alichojifunza kutoka kwako kufifia kwa muda wa siku 90; mifumo ya usalama iliyofichwa utambulisho inaweza kuhifadhiwa.",
+    "consent_stream_leave_partnered": "Ushirikiano wako unakomeshwa na mkondo wako unakuwa {stream}. Hiki si kitendo cha kutengua: msaidizi wa AI hukata uhusiano na utambulisho wako mara moja na kuruhusu kile alichojifunza kutoka kwako kufifia kwa muda wa siku 90; mifumo ya usalama iliyofichwa utambulisho inaweza kuhifadhiwa.",
     "consent_stream_fact_signs": "Nani anasaini",
     "consent_stream_fact_signs_value": "Hakuna. Msaidizi wa AI huwasilisha mabadiliko kama rekodi isiyosainiwa chini ya kitambulisho chako cha kuingia, si chini ya ufunguo wako (CIRISServer#423).",
     "add_fedid_already": "Kifaa hiki tayari kina kitambulisho cha shirikisho. Hakuna kitu cha kuongeza — kitambulisho cha pili kingegongana nacho.",
@@ -4681,7 +4681,7 @@
     "data_wipe_key_fact_who": "Ufunguo wa kusaini wa kifaa hiki.",
     "data_delete_traces_fact_who": "Nyayo zilizowasilishwa chini ya {hash} kwenye CIRISLens.",
     "data_delete_traces_fact_changes": "Ombi la kufuta linawasilishwa kwa CIRISLens na idhini ya kushiriki ya ndani inabatilishwa. Hakuna muda wa mwisho na hakuna ukamilishaji unaorudishwa, hivyo kadi hii itasema imeombwa — kamwe haijakamilika.",
-    "data_delete_traces_fact_signs": "Hakuna. Wakala huwasilisha ombi chini ya kikao chako; hausaini kama wewe (CIRISAgent#1212).",
+    "data_delete_traces_fact_signs": "Hakuna. Msaidizi wa AI huwasilisha ombi chini ya kikao chako; hausaini kama wewe (CIRISAgent#1212).",
     "data_accord_not_on_this_node": "Mipangilio ya kushiriki hukaa na msaidizi wa AI, na kifaa hiki kinaendeshwa bila mmoja. Hakuna kilichoshirikiwa kutoka hapa.",
     "data_lens_deletion_label": "Ufutaji",
     "data_lens_deletion_requested": "Imeombwa — haijakamilika",
@@ -5071,7 +5071,7 @@
       "delegations_unreadable": "Haikuweza kusoma vitambulisho vya ukabidhi wako kutoka kifaa hiki ({detail}). Bandika kitambulisho cha ukabidhi unaobeba wigo wa hatua hii.",
       "delegations_none": "Kifaa hiki hakishikilii ukabidhi wowote wako. Hatua hii inahitaji ukabidhi unaobeba {scope}.",
       "delegations_wrong_scope": "Kifaa hiki kimerudisha ukabidhi {count} wako, unaobeba {carried}. Hakuna unaobeba {scope}, ambao hatua hii inauhitaji, hivyo hakuna unaotolewa: kifaa hiki kingeukataa. Bandika kitambulisho cha ukabidhi unaobeba wigo huo.",
-      "delegations_pick": "Makabidhiano yako kwenye nodi hii yanayobeba {scope}:",
+      "delegations_pick": "Makabidhiano yako kwenye kifaa hiki yanayobeba {scope}:",
       "tier_no_scope": "Tabaka {tier} · kifaa hiki hakitaji wigo wa mgawo wa mamlaka kwa hatua hii.",
       "reaches_substrate_yes": "Hii inabadilisha kile ambacho msingi unakubali: mlango umefungwa, si kubainishwa tu."
     },
@@ -5378,7 +5378,7 @@
       "insufficient_disk_error": "Hakuna diski huru ya kutosha kwa hali ya SERVER. {available} huru, {required} inavyohitajika.",
       "open_settings": "Fungua Mipangilio",
       "proxy_default_marker": "(chaguo-msingi)",
-      "proxy_description": "Wakala wa ndani na uso wa shirikisho la proksi.",
+      "proxy_description": "Msaidizi wa AI wa ndani mwenye kiolesura cha shirikisho cha proksi.",
       "proxy_label": "Proksi",
       "server_description": "Nodi kamili ya shirikisho.",
       "server_disk_gate": "Inahitaji diski huru ≥256 GB · {available} huru kati ya {required} inavyohitajika",
@@ -5614,7 +5614,7 @@
       "dimension": "Kipimo",
       "fold": {
         "agrees": "Hivi vinakubaliana.",
-        "diverges": "Hivi vinatofautiana — na hiyo ndiyo msomaji akiamua. Kukataa kunarekodiwa na kuripotiwa; bado hakuizuii nodi hii kuendelea kuzuia.",
+        "diverges": "Hivi vinatofautiana — na hilo hutokana na msomaji kuamua. Kukataa kunarekodiwa na kuripotiwa; bado hakikizuii kifaa hiki kuendelea kuzuia.",
         "node": "Njia za kuhudumia za kifaa hiki",
         "reader": "Ukunjaji wa msomaji huyu"
       },
@@ -5635,7 +5635,7 @@
       },
       "subject_label": "Kitambulisho cha ufunguo wa mhusika",
       "subscription": "Mizizi iliyojisajili",
-      "subtitle": "Hukumu za pande nyingine, na kile ambacho sera ya msomaji ya nodi HII inakifanya kwazo",
+      "subtitle": "Hukumu za pande nyingine, na jinsi sera ya msomaji ya kifaa HIKI inavyozichukulia",
       "title": "Kile ambacho msomaji huyu anakiheshimu (tabaka R)",
       "unreachable_body": "Tabaka R husoma kile ambacho kifaa hiki kinakishikilia, hivyo hakuna linaloweza kusemwa kuhusu mhusika hadi kitakapojibu. Tofauti na tabaka S, ngazi hii inakihitaji kifaa hiki.",
       "unreachable_title": "Kifaa hiki hakikuweza kufikiwa",
@@ -5657,7 +5657,7 @@
         "legal_compulsion": {
           "declare": "Tangaza kulazimishwa",
           "lift": "Kulazimishwa kumeisha",
-          "question": "Je, kuna nguvu inayotumika dhidi ya nodi hii kutoka NJE ya mtandao? Si uchaguzi, na kamwe hairekodiwi kama uchaguzi.",
+          "question": "Je, kuna nguvu inayotumika dhidi ya kifaa hiki kutoka NJE ya mtandao? Si uchaguzi, na kamwe hairekodiwi kama uchaguzi.",
           "title": "Kulazimishwa kisheria"
         },
         "load_shed": {
@@ -5681,7 +5681,7 @@
         "working": "Inarekodi…",
         "review": "Kagua",
         "delegation_supplied": "Imetajwa na kifaa hiki",
-        "delegation_none": "Nodi hii haina ukabidhi wowote kutoka kwa mmiliki wake ambao inaweza kutenda chini yake, hivyo haiwezi kurekodi tendo hili. Unganisha tena nodi hii na mmiliki wake kwanza.",
+        "delegation_none": "Kifaa hiki hakina ukabidhi wowote kutoka kwa mmiliki wake ambao kinaweza kutenda chini yake, hivyo hakiwezi kurekodi kitendo hiki. Funga tena kifaa hiki kwa mmiliki wake kwanza.",
         "delegation_unreadable": "Kifaa hiki hakikuweza kusoma ukabidhi wako kwa sasa, hivyo andika kitambulisho.",
         "delegation_not_supplied": "Kifaa hiki hakiwezi kutaja ukabidhi wako (ni cha zamani zaidi ya 0.5.218), hivyo andika kitambulisho cha delegates_to cha mmiliki mwenyewe. Ruhusa ya kutoa huduma kutoka kwa mtu wa tatu haitoshi."
       },
@@ -5736,8 +5736,8 @@
       "withholding": "Kifaa hiki kilikataa kuhudumia safu kilizoshikilia. `withholds_by_reason` hutaja tawi lililokataa na `recent_withholds` hutaja ni kwa nani — nodi iliyotulia hairipoti hata kimoja."
     },
     "consent_sla": {
-      "none_overdue": "Kila ubatilishaji wa ridhaa ambao nodi hii iliahidi kuupandisha uko ndani ya dirisha lake la SLA.",
-      "overdue": "Nodi hii IMECHELEWA kupandisha vibatilishaji vya ridhaa iliyojitolea kuvipandisha. Vitambulisho vya uthibitisho vilivyochukuliwa kama sampuli kando yake ndivyo vipini vinavyoondoa hali hii.",
+      "none_overdue": "Kila ubatilishaji wa ridhaa ambao kifaa hiki kiliahidi kuupandisha uko ndani ya dirisha lake la SLA.",
+      "overdue": "Kifaa hiki KIMECHELEWA kupandisha ubatilishaji wa ridhaa kilichojitolea kuupandisha. Vitambulisho vya ushuhuda vilivyochukuliwa kama sampuli kando yake ndivyo vipini vinavyoondoa hali hii.",
       "unreadable": "Foleni ya SLA ya ridhaa haikuweza kusomwa. Hiyo si 'hakuna kilichochelewa'."
     },
     "drill": {
@@ -5760,13 +5760,13 @@
       "not_exercised": "Hakuna kilichotolewa kwa njia ya upokeaji ya HTTP kwenye mchakato huu — hakuna fungu lililokubaliwa wala lililokataliwa. Sifuri hii haijajaribiwa, si safi.",
       "stuck_producer": "Kiwango KINACHOENDELEA cha vikataa kutoka kwa seti NDOGO na THABITI ya watia saini: mtayarishaji amekwama katika mzunguko wa kujaribu tena na hawezi kujirekebisha. Kila kimoja cha vikataa hivi ni sahihi — lango linafanya kazi — na ndiyo sababu hasa jumla inahitaji usomaji wake wenyewe. `top_signers` hutaja ni nani wa kwenda kumrekebisha.",
       "unattributed": "Mafungu yalikataliwa na HAKUNA hata moja lililotaja mtia saini: yalishindwa kabla hakujakuwa na kitambulisho cha kurekodi — baiti zilizoharibika, saini mbovu, toleo la skema lisilotegemezwa. Hakuna mtayarishaji wa kuwasiliana naye, na hili kwa makusudi haliripotiwi kama mtayarishaji aliyekwama: watia saini tofauti sifuri si seti ndogo thabiti ya vitambulisho.",
-      "unreadable": "Daftari la vikataa vya upokeaji la nodi hii halikuweza kusomwa, hivyo hakuna kitu hapa kinachoeleza kile ilichokikataa. Hii si 'hakuna kilichokataliwa' — ni 'hatukuweza kuuliza'."
+      "unreadable": "Daftari la vikataa vya upokeaji la kifaa hiki halikuweza kusomwa, hivyo hakuna kitu hapa kinachoeleza kile kilichokataliwa. Hii si 'hakuna kilichokataliwa' — ni 'hatukuweza kuuliza'."
     },
     "key_statements": {
       "stands": "Hakuna ubatilishaji ambao kifaa hiki kinashikilia unaogusa kauli inayotolewa sasa hivi.",
       "suspect_after_bound": "Ubatilishaji WENYE MPAKA wa kihistoria unagusa kauli inayotolewa sasa hivi: ufunguo huu umeondolewa uandikishaji kuanzia sasa, na historia yake ya uaminifu bado inasimama. Mpaka huo ni bora kwa kiasi kikubwa kuliko ubatilishaji usio na mpaka, na hausomeki vivyo hivyo.",
       "suspect_unbounded": "Ubatilishaji USIO NA MPAKA unagusa ufunguo huu, hivyo kila kitu ulichowahi kukisema kiko shakani — ubatilishaji ulikataa kusema vinginevyo.",
-      "unreadable": "Hadhi ya ufunguo wa nodi hii haikuweza kukokotolewa. Hiyo si 'inasimama' — swali lisiloulizwa halina jibu."
+      "unreadable": "Hadhi ya ufunguo wa kifaa hiki haikuweza kukokotolewa. Hiyo si 'inasimama' — swali lisiloulizwa halina jibu."
     },
     "peer_quota": {
       "clean": "Kiwango cha uandishi cha wenza kimetumika na hesabu yake ya kunyima nafasi bado inasimama.",
@@ -5821,12 +5821,12 @@
     },
     "volatility": {
       "clock_dependent_local": "Bendi hii inakokotolewa kwenye kifaa HIKI kutoka wakati uliohifadhiwa dhidi ya saa ya kusoma, hivyo inasogea kwa muda uliopita pekee — bila mabadiliko ya hali, bila safu mpya. Nodi inayoacha kukubali nyayo hutembea kutoka kijani hadi njano hadi nyekundu yenyewe, na ndiyo lengo: inakuwa nyekundu bila mtu yeyote kuiomba ifanye hivyo.",
-      "process_local": "Vihesabu vya uhudumiaji, utekelezaji na upokeaji ni vya mchakato pekee na hujilimbikiza tangu mchakato huu ulipoanza. Hurejea sifuri wakati wa kuanzisha upya, hutofautiana kati ya michakato inayohudumia nodi moja, na havihifadhiwi popote. Ni kipimo cha mchakato huu, si daftari la nodi hii."
+      "process_local": "Vihesabu vya usafirishaji, upokeaji na uingizaji ni vya mchakato pekee na hujilimbikiza tangu mchakato huu ulipoanza. Hurejea sifuri wakati wa kuanzisha upya, hutofautiana kati ya michakato inayohudumia nodi moja, na havihifadhiwi popote. Ni kipimo cha mchakato huu, si daftari la kifaa hiki."
     },
     "withhold_class": {
       "fault": "Usomaji au hatua ya uunganishaji ilishindwa na njia ya kuhudumia ilifungwa kwa usalama. Hii SI hukumu kuhusu mwenza — ni kasoro ya kifaa hiki chenyewe, na ni jukumu la kifaa hiki kuirekebisha.",
       "integrity": "Safu ambayo kifaa hiki kinaishikilia haikuweza kuhudumiwa kabisa: isingesawazishwa kuwa mfuatano, hashi yake iliyohifadhiwa isingefumbuliwa, au baiti zilizotangazwa hazikupatikana. Ni kasoro ya hali ya ndani, si sera.",
-      "policy": "Uamuzi ambao nodi hii iliufanya kwa makusudi — wigo wa ridhaa, uwezo wa kuhudumia ambao mwenza hana, au kizuizi cha mtayarishaji mwenyewe. Inafanya kazi kama ilivyosanidiwa: badilisha usanidi, si msimbo."
+      "policy": "Uamuzi ambao kifaa hiki kilifanya kwa makusudi — wigo wa ridhaa, uwezo wa kuhudumia ambao mwenza hana, au kizuizi cha mtayarishaji mwenyewe. Inafanya kazi kama ilivyosanidiwa: badilisha usanidi, si msimbo."
     }
   },
   "operator_ui": {
@@ -6610,7 +6610,7 @@
     "founder_needs_first_key": "Chumba cha umma huanzishwa kutoka kifaa chako cha kwanza. Kianzishe hapo, au mwombe mtu akianzishe na akualike."
   },
   "partnership_queue": {
-    "title": "Kushirikiana na wakala huyu",
+    "title": "Kushirikiana na msaidizi huyu wa AI",
     "always_covers": "Daima inahusisha",
     "may_add": "Inaweza pia kuhusisha",
     "categories_none": "hakuna iliyotajwa",
@@ -6622,7 +6622,7 @@
     "signed_by_label": "Kimetiwa saini na",
     "signed_by_nobody": "Hakuna mtu. Msaidizi wa AI huhifadhi ushirikiano kama rekodi zisizotiwa saini, zilizowekwa chini ya kitambulisho cha kuingia, si chini ya ufunguo wa mtu yeyote (CIRISServer#423).",
     "waiting_title": "Wanaosubiri msaidizi wako wa AI",
-    "admin_only": "Ni wasimamizi wa wakala huyu tu wanaoweza kuona nani anayemsubiri.",
+    "admin_only": "Ni wasimamizi wa msaidizi huyu wa AI tu wanaoweza kuona nani anayesubiri huduma yake.",
     "empty": "Hakuna anayemsubiri msaidizi wako wa AI kwa jibu.",
     "memory_note": "Hii ni kile msaidizi wa AI amehifadhi tangu alipoanzishwa mara ya mwisho. Kuanzishwa upya kunaifanya orodha hii kuwa tupu.",
     "metrics": "{pending} wanasubiri · {accepted} wamekubaliwa · {declined} wamekataliwa · {deferred} wamesitishwa",
@@ -6706,7 +6706,7 @@
     "amend_not_planned": "hakuna marekebisho yaliyopangwa kwenye kifaa hiki — POST /v1/accord/final-genesis/amend/plan",
     "amend_quorum_not_met": "washikilizi wa kutosha bado hawajaidhinisha marekebisho",
     "serve_node_without_transit_pair": "nodi rasmi iliyowekwa haina mstari wa usafirishaji uliotiwa saini wenye jozi ya ufunguo wa usafirishaji — chukua au bandika mstari wake, baada ya nodi hiyo kuendesha toleo la usafirishaji uliofungwa",
-    "store": "nodi hii haikuweza kusoma saraka yake kwa ajili ya mistari ya usafirishaji ya nodi rasmi",
+    "store": "kifaa hiki hakikuweza kusoma saraka yake kwa ajili ya mistari ya usafirishaji ya nodi rasmi",
     "transit_row_not_a_serve_node": "mstari wa usafirishaji uliotolewa ni wa nodi ambayo mwanzo huu wa mwisho hauiweki",
     "bad_request": "test_holder_seed_b64 lazima iwe base64 ya baiti 32 hasa",
     "clock_not_synchronized": "saa ya mwenyeji huyu haijasawazishwa kwa NTP; kila wakati katika mwanzo wa mwisho unatiwa muhuri kutoka kwayo, na mpokeaji hukataa wakati wowote ulio zaidi ya sekunde 300 mbele ya wakati wake ujao",
