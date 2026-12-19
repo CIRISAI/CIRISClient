@@ -40,7 +40,8 @@ devices again when a request it draws becomes `seated`. That is one press
 fewer than opening My keys first. The page under that shell, top to bottom: the
 intro, CSD-094's card (its press that opens the window reads "Add a device"
 here, and a request that waits is the first thing in it, above the code),
-CSD-095's held changes, Claim a device, the list. The page draws no title of
+CSD-095's held changes, Claim a device, the list, and last the row that opens
+the AI assistants you own (CSD-132; CSD-149 §2.11). The page draws no title of
 its own there: the shell's top bar names it, once (CSD-149 §2.1), with the
 words the app ships for it, "My devices". On today's grid, which
 is the default, "Add a device" is a button that leaves for My keys

@@ -26,6 +26,13 @@ import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
 import ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
+import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.shell.LocalShellPageRows
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
@@ -142,10 +149,15 @@ class MyDevicesPageTest {
         val vm = identity(devices)
         val changes = approve?.let { roster() }
         return ImageComposeScene(width = 900, height = 2400) {
-            MyDevicesScreen(
-                viewModel = vm, onAddDevice = onAddDevice, onClaim = {}, approveDevice = approve, selfRoster = changes,
-                seatReadAfterMs = readAfterMs,
-            )
+            // Under the destinations shell the frame hands the page its last row (the entry's other cards).
+            val lastRow: (@Composable () -> Unit)? =
+                if (approve == null) null else ({ Box(Modifier.testable("nav_epistemic_owned_agents")) { Text("AI assistants you own") } })
+            CompositionLocalProvider(LocalShellPageRows provides lastRow) {
+                MyDevicesScreen(
+                    viewModel = vm, onAddDevice = onAddDevice, onClaim = {}, approveDevice = approve, selfRoster = changes,
+                    seatReadAfterMs = readAfterMs,
+                )
+            }
         }.use {
             settle(it)
             read(it)
@@ -320,6 +332,19 @@ class MyDevicesPageTest {
             settle(it)
             assertTrue(top.getValue(AddDeviceTags.APPROVE_CONTACT_CODE) < top.getValue(AddDeviceTags.requestRow("7")), "$top")
         }
+    }
+
+    @Test
+    fun the_entrys_other_card_is_the_pages_last_row() {
+        // CSD-149 §2.11 and §6.3, 12: the AI assistants you own are a row under the device list, not above the page.
+        val owner = Owner(AddDeviceList(open = true, windowSecsLeft = 500, requests = listOf(held)))
+        page(Devices(listOf(here, phone)), owner) {
+            val row = top.getValue("nav_epistemic_owned_agents")
+            assertTrue(row > top.getValue("identity_node_row_node-phone"), "under the last device: $top")
+            assertTrue(row > top.getValue(AddDeviceTags.requestRow("7")), "and under the request that waits")
+        }
+        // Today's grid hands the page no row, and it draws none.
+        page(Devices(listOf(here))) { assertFalse("nav_epistemic_owned_agents" in registered) }
     }
 
     // ── The device a person approved is listed ──────────────────────────────────────────────────────────────────

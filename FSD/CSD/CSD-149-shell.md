@@ -660,8 +660,9 @@ that page and is CSD-094's act, so it opens the window there and then, and the
 requests a new device makes, with their Approve, are drawn on the same page,
 above the list; CSD-095's held changes to your devices are drawn under them
 (§2.5's "Me, under My devices"). The AI assistants you own (CSD-132) are a
-row on that page; this card does not say where on it, and the frame draws the
-row above the page's own content (`PageRows`), which is open (§6.3, 12). The key roster (CSD-037) is the ID entry's. Approving a new
+row on that page: its last, under the list of devices (the client lead,
+2026-12-19; §6.3, 12). It leads to another list and nothing on it waits for an
+answer, so it is never above a request that does. The key roster (CSD-037) is the ID entry's. Approving a new
 device is then Me, My devices, Add a device, the request's Approve, and
 Approve on the sheet: five steps, two of them navigation, one press fewer than
 a list of three cards. Built behind the variant (CIRISClient#544): the page
@@ -687,7 +688,7 @@ a tag, so the table of tags above reads neither row.
 
 | Entry | Opens on | The other cards it holds |
 |---|---|---|
-| Me: My devices | MyDevices | a row each on that page (OwnedAgents) |
+| Me: My devices | MyDevices | a row each on that page, its last (OwnedAgents) |
 
 ## 3. Contracts (who)
 
@@ -950,11 +951,10 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     steps, two of them navigation). Built behind the variant
     (CIRISClient#544, CSD-133). The entry is called "My devices", the words
     the app ships (`nav.surface.my_devices`, in 29 locales; the client lead,
-    2026-12-19); this card said "Your devices" before. **Open: where the AI
-    assistants row sits on that page.** The frame draws it above the page's
-    content, so it is above a request that waits. Proposed: under the list of
-    devices, as the page's last row, since it leads to another list and
-    nothing on it waits for an answer. **Decides: the client lead.**
+    2026-12-19); this card said "Your devices" before. **Where the AI assistants
+    row sits on that page: decided** (the client lead, 2026-12-19). It is the
+    page's last row, under the list of devices. The frame drew it above the
+    page's content, above a request that waits; the page draws it now.
 
 13. **What the ruling on the notice leaves open** (CIRISConstitution#251,
     2026-12-19: "not stated in draft 7"). Each stays open here and in
