@@ -2566,7 +2566,9 @@ fun CIRISApp(
 
             // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
             // Held by the app, not by the call screen: looking at another room keeps the
-            // call, which is then the call bar on every screen. The background still leaves it.
+            // call, which is then the call bar on every screen. On a phone the background still
+            // leaves it; a desktop window's ON_STOP (minimised, or another window took focus) does
+            // not (ActiveCalls.backgroundLeavesCall, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
             val activeCall by activeCalls.active.collectAsState()
             val activeCallState = activeCall?.call?.state?.collectAsState()?.value
