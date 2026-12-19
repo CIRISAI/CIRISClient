@@ -6415,6 +6415,14 @@ fun CIRISApp(
                     onDestination = { d -> currentScreen = firstPage(d) },
                     onStop = { interactViewModel.clearStopOutcome(); showStop = true },
                     onOpen = { target -> currentScreen = target },
+                    // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
+                    notice = {
+                        ai.ciris.mobile.shared.ui.shell.NoticePlace(
+                            hasAgent = hasAgentNow,
+                            read = { apiClient.getAgentConditions() },
+                            resume = { agent -> apiClient.resumeOwnerStop(agent) },
+                        )
+                    },
                 ) {
                     CompositionLocalProvider(
                         ai.ciris.mobile.shared.ui.nav.LocalInsideShell provides true,

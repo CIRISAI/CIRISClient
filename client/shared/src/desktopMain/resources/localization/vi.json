@@ -7017,5 +7017,11 @@
     "removal_delegated": "Chỉ bạn mới có thể gỡ bỏ một trong các thiết bị của bạn.",
     "removal_request_unknown": "Thiết bị này không thể tìm thấy yêu cầu gỡ bỏ đó. Yêu cầu có thể đã kết thúc.",
     "removal_objection_refused": "Câu trả lời của bạn rằng thiết bị này vẫn thuộc về bạn không thể được lưu. Hãy thử lại trong giây lát."
+  },
+  "notice": {
+    "stop": {
+      "text": "Trợ lý AI của bạn trên thiết bị này đã bị dừng. Nó sẽ vẫn ở trạng thái dừng cho đến khi chủ sở hữu của nó tiếp tục nó.",
+      "not_resumed": "Trợ lý AI của bạn chưa được tiếp tục. Không có gì bị thay đổi."
+    }
   }
 }

@@ -7017,5 +7017,11 @@
     "removal_delegated": "Vous seul pouvez supprimer l'un de vos appareils.",
     "removal_request_unknown": "Cet appareil ne trouve pas cette demande de suppression. Elle est peut-être déjà terminée.",
     "removal_objection_refused": "Votre réponse indiquant que cet appareil est toujours le vôtre n'a pas pu être enregistrée. Réessayez dans un instant."
+  },
+  "notice": {
+    "stop": {
+      "text": "Votre assistant IA sur cet appareil est arrêté. Il reste arrêté jusqu'à ce que son propriétaire le reprenne.",
+      "not_resumed": "Votre assistant IA n'a pas été repris. Rien n'a changé."
+    }
   }
 }
