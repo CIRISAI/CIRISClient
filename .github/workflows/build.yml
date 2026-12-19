@@ -181,6 +181,8 @@ jobs:
         run: |
           python3 packaging/check_person_words.py --self-test
           python3 packaging/check_person_words.py
+          python3 packaging/check_issue_refs.py --self-test
+          python3 packaging/check_issue_refs.py
 
       - name: The string inventory is current
         # FSD/TEXT_REFERENCES.md stage 1: every key has a row, regenerated from the

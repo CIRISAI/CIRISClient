@@ -71,7 +71,26 @@ the community routes; a household's own routes are CSD-101's (§3 there),
 
 Under `CIRIS_VARIANT_SHELL=destinations` (test mode only; CIRISClient#383) the
 page is one group's: a group's row on People opens it for that group, and it
-draws that group's section alone, titled "Members". It still reads the list
+draws that group's section alone.
+
+* **One title (CSD-149 §2.1, 1).** The shell's top bar reads the group's name,
+  once. The page draws no heading of its own: no "Members", and no second copy
+  of the group's name on its section.
+* **No issue numbers in what a person reads.** The two standing notes are plain
+  sentences there: "Someone added later can't read earlier messages yet."
+  (`mobile.group_page_late_note`) and "Who added whom isn't shown yet."
+  (`mobile.group_page_history_note`), under the same two tags. Why each is so is
+  below and in §2 (CIRISPersist#907, CIRISServer#650); the page does not name
+  them. Today's grid still draws the two older sentences, which do
+  (`packaging/check_issue_refs.py` holds them in its baseline).
+* **A member's row shows a name, not a key.** The fragment of the key stays on
+  a row only where it tells rows apart: the member has no name this device
+  knows, or another member of the group has the same name
+  (`rowsThatShowTheirKey`, the rule CSD-005 states for contacts). A member row
+  has no details of its own, so on those rows the fragment is the only place
+  the key shows. Today's grid shows it on every row.
+
+It still reads the list
 (`GET /v1/communities`) and picks the group out of it. Without the variant the
 screen is the tier's roster: it lists every room of the circle it is opened in,
 each in its own section (gap `one-group-per-page`, which covers both).

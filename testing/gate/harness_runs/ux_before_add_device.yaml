@@ -5,12 +5,12 @@
 # only say where the cuts fall.
 #
 #   python3 -m ciris_harness scene plan ux_before_add_device      # the beats and their steps, from the cards
-#   python3 -m ciris_harness scene run ux_before_add_device --run <unique> --devices devices.json   # on one machine
+#   python3 -m ciris_harness scene run ux_before_add_device --devices devices.json   # on one machine
 #
-# `--run <unique>` on a machine that is not a runner: each device's name and owner label are
-# `qa-<run>-<platform>-<device>`, set by the engine after `content` (so `content` cannot change them), and `--run`
-# defaults to the word `scene`. Two local scenes with the default share one name and, on macOS, one keychain item
-# (CIRISHarness#85). A leg's run id is its Actions run, so legs never share.
+# Each device's name and owner label are `qa-<run>-<platform>-<device>`, set by the engine after `content` (so
+# `content` cannot change them). Off CI `--run` defaults to `scene-<8 hex>`, minted per run and printed, so two local
+# scenes never share a name or, on macOS, a keychain item (CIRISHarness#85, v0.14.0). A leg's run id is its Actions
+# run, so legs never share.
 #   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device \
 #       -f platforms="linux android" -f capture=marketing -f duration_minutes=30
 #
@@ -50,28 +50,34 @@ beats:
   # THE END IS ON FILM. A clip stops after the last step, so both screens are held where the person lands:
   # the phone signed in, and the owner's desktop with the request's line saying Added.
   - {name: both_landed, wait: 5}
+# THE A/B READS A STILL AGAINST A MINIMUM FLOOR AND WITH ITS DATA MASKED (CIRISHarness#83, v0.14.0). A settled
+# screen's floor is 0, so one changed digit read as beyond noise; 0.25% of pixels is docs/ux-baseline/noise.md's
+# proposal ("A still, the floor"). Each still masks, by test tag, the data that differs every run by design (key
+# ids, timestamps, deadlines, codes). A key id under a row has no tag of its own, so its ROW is masked: the
+# cards declare the row tags, and a tag of the meta line alone would be one more for CSD-005 and CSD-103 to
+# model (csd5's L1 ratchet refuses it unclaimed). On the desktop the tag's bounds come from the host's `locate`
+# part (testing/gate/host_adapters.py), on a phone from the tree. A tag that finds nothing masks nothing; the
+# manifest's `mask_tags` says why.
+stills_floor: {minimum: 0.0025}
 stills:
   # NAMED BY ACT, NOT BY STEP NUMBER (CIRISHarness#74, v0.13.0): a dial asks the shell for CSD-094 and plans the
   # person's presses to it, so the steps before the approver move, and by a different number under each shell (three
   # presses today, two under CSD-149's destinations shell). An act is taken after the first step on it, on that
   # device, whichever arm planned the run (stills.after_matches); `end` is the device's last step, its sign-out at
   # the node, which leaves the app's screen as it is.
-  - {name: owner_code, device: a, after: CSD-094.device_contact_code, caption: "the desktop: the add-a-device window is open and the code is shown"}
+  - {name: owner_code, device: a, after: CSD-094.device_contact_code, mask: [{tag: "txt_identity_management_device_contact_code", why: "the contact code, new each run"}, {tag: "qr_identity_management_device_contact", why: "the contact code's QR, new each run"}], caption: "the desktop: the add-a-device window is open and the code is shown"}
   - {name: phone_first_step, device: b, after: CSD-083.you_add_device, caption: "the phone: step 1, after choosing to add this device"}
-  # NO ACT NAMES THIS MOMENT, so it is today's step number (arm A's plan): after the node's second answer to the
-  # phone's `join` (kind=joined), which follows `send`. `after: CSD-093.send` would be the press, before the answer
-  # and before the number is drawn. Under the destinations shell (arm B) the plan is one step shorter before this
-  # moment, so step 44 there is the next step, the engine's `agree` on the desktop, which is not a step of the phone:
-  # arm B does not take this still, and the leg says so as an error of its stills with the scene passed (run
-  # 50469585585: "step 44 never ran on device b"; CIRISHarness#82 asks for a name for the moment). Arm B runs past
-  # the approver since CIRISClient#544. testing/test_harness_caller.py holds the step, and that arm B takes neither.
-  - {name: phone_match, device: b, after: 44, caption: "the phone: the request is sent; the number and words"}
+  # AFTER THE NODE'S ANSWER (CIRISHarness#82, v0.14.0): the phone's `send` is a press, taken before the node
+  # answers and before the number is drawn, so the still is after the first settled answer to `join` that follows
+  # it (kind=joined). `send`'s own answer ("send is done") is not it, hence `answer: join`. Named so, it is the
+  # same moment under either shell; the step number it replaced (44) was the desktop's step under CSD-149's
+  # destinations shell (run 50469585585). testing/test_harness_caller.py holds where it lands on both.
+  - {name: phone_match, device: b, after: {act: CSD-093.send, answered: true, answer: join}, mask: [{tag: "text_add_device_match_code", why: "the match number, new each run"}, {tag: "text_add_device_match_words", why: "the match words, new each run"}, {tag: "text_add_device_owner", why: "the owner's key id, minted each run"}, {tag: "input_add_device_contact", why: "the pasted contact code, new each run"}], caption: "the phone: the request is sent; the number and words"}
   # After the press on device_approve_open, not after device_match: on a 1200 x 800 window the request and its
   # number are below the fold until the owner scrolls to it, which that press does. Run 49221559712.
-  - {name: owner_match, device: a, after: CSD-094.device_approve_open, caption: "the desktop: the request with its number and words, and the question"}
-  # NO ACT NAMES THIS MOMENT either: after the node's answer to the approval (requests, phase=confirmed), which
-  # follows the confirm `device_approve`; the act would be the press, before the answer. Today's step number. Under
-  # arm B step 50 is the phone's next press (`you_next`), not a step of the desktop: not taken there either.
-  - {name: owner_approved, device: a, after: 50, caption: "the desktop: after the owner approved"}
-  - {name: phone_done, device: b, after: end, caption: "the phone: where the wizard ends, signed in"}
-  - {name: owner_end, device: a, after: end, caption: "the desktop at the end: the request's line says Added"}
+  - {name: owner_match, device: a, after: CSD-094.device_approve_open, mask: [{tag: "text_approve_device_code_*", why: "the request's match number, new each run"}, {tag: "txt_identity_management_device_words.*", why: "the request's match words, new each run"}, {tag: "txt_identity_management_device_shown.*", why: "seconds since the request was shown"}, {tag: "confirm_device_request_fact_1", why: "the number and words in the confirm sheet, new each run"}], caption: "the desktop: the request with its number and words, and the question"}
+  # After the node's answer to the approval (requests, phase=confirmed), not the confirm `device_approve` itself,
+  # which is taken before the node answers (CIRISHarness#82).
+  - {name: owner_approved, device: a, after: {act: CSD-094.device_approve, answered: true}, mask: [{tag: "text_approve_device_code_*", why: "the request's match number, new each run"}, {tag: "txt_identity_management_device_words.*", why: "the request's match words, new each run"}, {tag: "txt_identity_management_device_shown.*", why: "seconds since the request was shown"}, {tag: "confirm_device_request_fact_1", why: "the number and words in the confirm sheet, new each run"}], caption: "the desktop: after the owner approved"}
+  - {name: phone_done, device: b, after: end, mask: [{tag: "text_add_device_owner", why: "the owner's key id, minted each run"}], caption: "the phone: where the wizard ends, signed in"}
+  - {name: owner_end, device: a, after: end, mask: [{tag: "text_approve_device_code_*", why: "the request's match number, new each run"}, {tag: "txt_identity_management_device_words.*", why: "the request's match words, new each run"}, {tag: "txt_identity_management_device_shown.*", why: "seconds since the request was shown"}], caption: "the desktop at the end: the request's line says Added"}
