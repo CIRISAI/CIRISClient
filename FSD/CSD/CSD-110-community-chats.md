@@ -367,7 +367,11 @@ say, CIRISServer#1027): both are `two`. The five other kinds of Waiting for you 
 `chats-other-waiting`). Answering a waiting thing here: a waiting row opens
 its card, where the answer is that card's write (CSD-106, CSD-109, CSD-094).
 Founding a group (`founding`) is CSD-102's write, drawn here as one
-`CardShell` as before.
+`CardShell` as before. Under the destinations shell the action beside New chat
+reads "New group" (`mobile.people_group_new`; the client lead, 2026-12-19), and
+the card is titled the same; it founds a private room and offers no public
+option. The same action is at the head of People's Groups section (CSD-005 §2).
+Today's grid keeps "Found a community".
 
 **The tie to the Kotlin.** `CommunitiesScreens.kt` builds the rooms list's tags
 from `CommunityTags` constants and builders, and each old tag is claimed under
