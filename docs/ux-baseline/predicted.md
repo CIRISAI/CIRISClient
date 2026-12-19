@@ -11,7 +11,8 @@ row says which.
 
 ## How the plans are made
 
-With the engine's journey planner (ciris-harness v0.10.0, `ciris_harness.journey`):
+With the engine's journey planner (ciris-harness v0.13.0, `ciris_harness.journey`; the journeys' plans are the
+same as v0.10.0's, step for step):
 
 ```
 ciris-harness plan chat_with_person --mode node|agent [--window compact]
@@ -19,6 +20,7 @@ ciris-harness plan group_member_invited --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
 CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited --mode node|agent [--window compact]
 python3 -m testing.gate.nav_map --screen CSD-094 [--node] [--variant destinations]
+[CIRIS_VARIANT_SHELL=destinations] python3 -m testing.gate.first_run dial plan testing/gate/dials/five_devices.yaml
 ```
 
 The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_variant` form, exported on a B leg)
@@ -26,9 +28,10 @@ selects arm B. The engine passes no variant: this repository's `shell` part (`te
 it and answers from CSD-149 through `nav_map`. A journey has one `path:`, so arm B's chat, which a person finds on the
 Chats list and not through People, is its own journey, `chat_with_person_destinations`, with the same seed, end and
 holds. On a leg, arm B stops before its first step: the opening it names is not where today's app stands, and the
-engine refuses a journey that does not start where the app opens. Task 2's navigation is the shell part's presses to
-CSD-094's card (`--screen CSD-094`: its own screen, `IdentityManagement`, today; the page CSD-149 §2.11 draws it on
-under arm B); it is a first run and a dial, not a journey. `testing/test_journeys.py` holds every number below
+engine refuses a journey that does not start where the app opens. Task 2 is a first run and a dial, not a journey. Since
+v0.13.0 (CIRISHarness#74) the dial asks the shell part for CSD-094's card, and its plan is the person's presses to it,
+marked navigation, in place of one `navigate` step to the card's own screen (`--screen CSD-094`: `IdentityManagement`
+today; the page CSD-149 §2.11 draws it on under arm B). So both arms count that navigation the same way, as presses. `testing/test_journeys.py` holds every number below
 that is planned.
 
 ## How the numbers are counted
@@ -71,6 +74,13 @@ devices opens on, CSD-133's, where CSD-149 §2.11 draws CSD-094's card.
   `nav_epistemic_identity_management`). In the recording the engine pressed these three; the recording's page counts
   them apart from the person's three steps (start accepting requests, the request's approve, Approve on the sheet).
   Here they are counted with the person's.
+- **Changed with ciris-harness v0.13.0 (CIRISHarness#74): the counts are now the dial's plan, not only this page's
+  sum.** The dial plans the approver's navigation as the person's presses under each shell: three under arm A, two
+  under arm B, each followed by the same three steps on CSD-094. The counts in the table do not move (6 and 5); what
+  moves is that the plan says so itself. The plan of `ux_before_add_device` gains two steps under arm A (68, not 66)
+  and one under arm B (67), and every step after the approver's first visit moves with them, so its stills are named
+  by act (`testing/gate/harness_runs/ux_before_add_device.yaml`). `testing/test_journeys.py` holds 6 and 5 through
+  the dial.
 - Arm B's navigation is Me, then Your devices (`destination_me`, `nav_me_devices`). CSD-149 §6.3, 12 is decided (the
   client lead, 2026-12-18): Your devices opens on CSD-133's device list, and CSD-094's card, with "Add a device", is
   drawn on that page (CSD-149 §2.11, "One card drawn on another card's page"). Before the decision Your devices listed
