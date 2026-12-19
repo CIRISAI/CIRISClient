@@ -106,8 +106,12 @@ Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIAN
 | Mode | Window | Arm B | B: screens | B: steps | B: navigation | The app's own steps | Answers of the device's server |
 |---|---|---|---|---|---|---|---|
 | device only | wide | measured (macOS desktop, local, 2026-12-19; the client of CIRISClient#382's branch, ciris-server v0.7.2, ciris-harness v0.13.0) | 2 | 3 | 0 | 2 | 4 |
+| device only | wide | measured (Linux, run 50468520507, arm B; client 39b32e7b, the compat pin's server, ciris-harness v0.13.0) | 2 | 3 | 0 | 2 | 4 |
 
-- The measured row is one local run, not a leg of an A/B: a desktop app with its own home against a scratch server on
+- The Linux row is arm B of run 50468520507 (spec `ux_after_chat`, `ab_variant=CIRIS_VARIANT_SHELL=destinations`,
+  stills): 9 of 9 steps, pass. Arm A of that run failed at CSD-110, as the spec says it must: without the variant
+  this journey has no path, so that run is not an A/B of two paths. Arm A's measured path is the table above.
+- The macOS row is one local run, not a leg of an A/B: a desktop app with its own home against a scratch server on
   this Mac, made owned by the first run `new_id` (28 steps, pass), then the journey: 9 of 9 steps driven, pass. The
   server lists the message as live with the words typed, and the other person's server lists it too. The run records
   no screen count, so screens are the plan's. A filmed leg and the with-an-agent rows are not measured.
