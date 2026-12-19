@@ -64,7 +64,8 @@ class ActiveCallsTest {
     }
 
     @Test fun theBackgroundLeavesTheCallFromAnyScreen() {
-        val calls = ActiveCalls<Fake>()
+        // A phone's rule (CIRISClient#584): a desktop window going to the background keeps the call.
+        val calls = ActiveCalls<Fake>(leavesOnBackground = true)
         val call = Fake(inCall)
         calls.hold("room-a", "http://node", "Ada", call)
         calls.screenLeft(call) // the person is elsewhere in the app
@@ -77,11 +78,17 @@ class ActiveCallsTest {
     }
 
     @Test fun theBackgroundLeavesNothingThatIsNotInACall() {
-        val calls = ActiveCalls<Fake>()
+        val calls = ActiveCalls<Fake>(leavesOnBackground = true)
         val call = Fake(CallState.Idle)
         calls.hold("room-a", "http://node", "Ada", call)
         calls.backgrounded()
         assertTrue(call.left.isEmpty())
+    }
+
+    @Test fun onlyAPhoneLeavesACallForTheBackground() {
+        assertTrue(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.ANDROID))
+        assertTrue(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.IOS))
+        assertFalse(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.DESKTOP))
     }
 
     @Test fun aCallInAnotherRoomAsksFirstAndLeavesNothingUntilAnswered() {
