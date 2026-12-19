@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.calls
 
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.getPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +19,16 @@ interface HeldCall {
  * another room left the call without being asked, and their rejoin opened a new one (Eric's
  * Linux and Windows call, 2026-12-15). Now a call that is joining or joined goes on while the
  * person is elsewhere in the app, as the call bar; one that never started, or has ended, is
- * let go as before. The app going to the background still leaves it.
+ * let go as before. On a phone the app going to the background still leaves it; on a desktop
+ * it does not ([leavesOnBackground], CIRISClient#584).
  *
  * One call at a time. The app asks before a call in another room ([needsConfirm]); nothing
- * here ends a call the person did not choose to end, except the background rule.
+ * here ends a call the person did not choose to end, except a phone's background rule.
  */
-class ActiveCalls<C : HeldCall> {
+class ActiveCalls<C : HeldCall>(
+    /** Whether the app going to the background leaves the call: [backgroundLeavesCall] for this platform. */
+    private val leavesOnBackground: Boolean = backgroundLeavesCall(),
+) {
 
     /** [room] is the room's community id; [nodeUrl] the node the call runs on; [label] the room's name. */
     data class Active<C>(val room: String, val nodeUrl: String, val label: String, val call: C)
@@ -55,8 +61,13 @@ class ActiveCalls<C : HeldCall> {
         call.close()
     }
 
-    /** The app went to the background: a call it is in is left, and the others are told why (CSD-134 §2). */
+    /**
+     * The app went to the background: on a phone a call it is in is left, and the others are
+     * told why (CSD-134 §2). On a desktop nothing happens: a window that lost focus or was
+     * minimised is still the app, and its call goes on.
+     */
     fun backgrounded() {
+        if (!leavesOnBackground) return
         val call = _active.value?.call ?: return
         if (call.state.value is CallState.InCall) call.leave(LeaveReason.BACKGROUNDED)
     }
@@ -100,6 +111,15 @@ class ActiveCalls<C : HeldCall> {
     }
 
     companion object {
+        /**
+         * Whether going to the background leaves a call on [platform] (CSD-134 §2, CIRISClient#584).
+         * A phone's OS takes the camera and microphone from an app in the background, so the call is
+         * left politely (`left: backgrounded`). A desktop window losing focus or being minimised
+         * (Compose's `ON_STOP` on a desktop window) is not that: Windows logged
+         * `[leave] reason=BACKGROUNDED` on a switch of windows, and the call dropped for the others.
+         */
+        fun backgroundLeavesCall(platform: Platform = getPlatform()): Boolean = platform != Platform.DESKTOP
+
         /** A call the person is in, or on the way into: it outlives its screen. */
         fun goesOn(state: CallState): Boolean = state is CallState.Joining || state is CallState.InCall
     }

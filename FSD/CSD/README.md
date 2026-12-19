@@ -39,7 +39,7 @@ that is not modelled has no cases, whatever its Flow column says.
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | — | — | — | — | — | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 2,802 | 14 | 0 | **2** | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | — | — | — | — | — | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 429,344 | 35 | 24 | **10** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 858,688 | 35 | 24 | **10** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | — | — | — | — | — | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 978,653 | 20 | 6 | **8** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |

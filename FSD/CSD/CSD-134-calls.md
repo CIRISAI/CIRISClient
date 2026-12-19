@@ -115,6 +115,7 @@ populated: {tag: call_screen, renders: "the tiles, participants, controls and th
 | A leaver rejoins | A new stream: a new tile, never the old one resumed |
 | Service tier changes | The tier is shown; video drops before audio, tile by tile |
 | The app goes to the background | The host app calls the node's `ciris_server.enter_background(deadline)` from its lifecycle callback (Android `onStop`; iOS `sceneDidEnterBackground` inside `beginBackgroundTask`), and the call leave runs in that path; the others see `attendee_left` with `left: backgrounded` (agreed by CIRISServer and CIRISEdge, 2026-11-10). Before joining, the screen says a call ends when the app leaves the screen; coming back offers Rejoin, which is a new stream. Nothing keeps a call running in the background in v1. **Not built: neither host app calls `enter_background` today** |
+| A desktop window loses focus or is minimised | Not the background: the call goes on, and nobody is told anything. A desktop app leaves a call only when the person presses Leave or the app quits (a quit with no leave reads as `lost`, as below). The background rule is a phone's, where the OS takes the camera and microphone from an app it has put away (CIRISClient#584: switching windows on Windows logged `[leave] reason=BACKGROUNDED`, and the other side saw the leg go down) |
 | Why someone left | `attendee_left.left` is `left` (chose to), `backgrounded`, `removed` (taken out of the room: the epoch rolls, their tiles stop) or `lost` (links died with no leave seen, about 160–240 ms on real links). `left`, `backgrounded` and `removed` are said in words on their tile, and so is a word this client does not know, which reads as lost. The node's own `lost` is not a departure: the node keeps that person on the call, so their tile stays and reads "Reconnecting…" (§2.4). For the others, their media tile goes when they do: on 0.6 `attendee_left.member` is the person's key while their media came from their node, so the tiles of that person's nodes go with it, and no "connecting" tile stands in for them while `in_call` catches up; an `attendee_joined` from them clears the departure. **Who is who, and who is named (0.6, CIRISServer 2026-12-05):** every call event's `member` is the person's room key, the same string as `in_call.people[].room_key`; node keys ride only in `node`/`nodes`. Tiles, departures and who was rung are keyed by that room key. `person` is their fed-ID, sent only when the node has opened that room key's binding (or the room is public), and is used for the name alone, matched against contacts; absent, the tile reads "someone in this room" and nothing is guessed. A node that sends no `room_key` is keyed as before, by `person`, else `member`. This device's own leave carries the same value as the socket's close reason, so "you were removed" is never shown as "you left" |
 | App killed before its callback | Nobody says anything; the others see `lost` once the links close, and that person's tile reads "Reconnecting…" until the call ends or they leave (§2.4). `backgrounded` is the polite path, `lost` the floor |
 | The link to someone drops | Their tile says "Reconnecting…" (`txt_call_tile_reconnecting.<member>`) while the node is trying again, and stops saying it when the link is back. They are not removed and nobody is told they left (§2.4) |
@@ -154,8 +155,9 @@ in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
 `txt_call_audio_unavailable`. Leaving the screen while joining or joined keeps the call,
-which is then the call bar on every other screen (§2.3, CIRISClient#500). The app going to
-the background leaves the call, from any screen.
+which is then the call bar on every other screen (§2.3, CIRISClient#500). On a phone the app
+going to the background leaves the call, from any screen; on a desktop a window losing focus or
+being minimised does not (`ActiveCalls.backgroundLeavesCall`, CIRISClient#584).
 
 **Capture and codecs.** Audio is Opus on every platform. Video:
 
@@ -904,8 +906,9 @@ acts:
   Voice or Video on the next screen: Call is the press that means joining there. Answering a
   ring leaves the current call without a second question, because the banner already says so
   (`txt_call_incoming_leaves_current`).
-* **The background leaves the call from any screen**, the app's lifecycle and not a press, so
-  it is not an act. It was the call screen's rule; the app holds it now, where it holds the call.
+* **The background leaves the call from any screen** on a phone, the app's lifecycle and not a
+  press, so it is not an act. It was the call screen's rule; the app holds it now, where it holds
+  the call. A desktop window going to the background leaves nothing (CIRISClient#584).
 * **The relay switch's press** (`row_call_relay__act.self`, `POST …/call/relay`, no row).
   Its tag is the row's `act` slot, and an ItemRow slot is not an Action the model can
   press. On 0.6 the answer is `relaying` as asked and `relaying_for: 0`
@@ -945,7 +948,7 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 | You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
 | The bar is the call | The call bar shows the room, the number of people, and three controls with words on them: Mute, Camera, Leave. It is on every screen while in a call and cannot be dismissed without leaving |
 | A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
-| The background still ends it | The app going to the background leaves the call, as in §2. The bar is for moving inside the app, not for a call that runs with the app closed |
+| The background still ends it, on a phone | A phone app going to the background leaves the call, as in §2. The bar is for moving inside the app, not for a call that runs with the app closed. A desktop window that loses focus or is minimised keeps the call; only Leave or quitting ends it (CIRISClient#584) |
 
 **Layout.**
 
@@ -1042,10 +1045,16 @@ Join). A call this person opened themselves says "You started this call."
 
 What the client knows is what the node lists. It is drawn from two reads, both held from
 sign-in by the ring watcher (`RingWatcher.live`): each room's `call` on `GET
-/v1/communities`, read when the event stream opens, falls behind or says a call began;
-and `call_live` and `call_over` on `GET /v1/calls/events`. The node's stream is silent
-about a call that began before the stream opened, so an app opened during a call learns
-of it from the list. The stream says a room's state when it changes between the node's
+/v1/communities`, read on every connect and reconnect of the event stream, and again when
+the stream opens, falls behind or says a call began; and `call_live` and `call_over` on
+`GET /v1/calls/events`. The node's stream is silent about a call that began before the
+stream opened, so an app opened during a call learns of it from the list. The list is read
+on the connect itself, not only on the stream's first frame (CIRISClient#585): a stream held
+back by a buffering proxy delivered no frame in 120 s at a time on the owner's Linux and
+Windows call (CIRISServer#1041), the list was never read, and the person who came to the
+room saw no bar. The same connect reads `GET /v1/calls/ringing` once, so a ring that began
+while the stream was down is shown, and one that ended goes; a ring frame that arrives while
+that read is in flight is newer, and the read is dropped. The stream says a room's state when it changes between the node's
 reads (every 5 s): a call opened seconds after another ended may bring no new
 `call_live`, and the bar goes by the last word the stream gave (observed).
 

@@ -1667,6 +1667,7 @@ fun CIRISApp(
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
     // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
     var groupPage by remember { mutableStateOf<String?>(null) }
+    var groupPageName by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -2602,7 +2603,9 @@ fun CIRISApp(
 
             // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
             // Held by the app, not by the call screen: looking at another room keeps the
-            // call, which is then the call bar on every screen. The background still leaves it.
+            // call, which is then the call bar on every screen. On a phone the background still
+            // leaves it; a desktop window's ON_STOP (minimised, or another window took focus) does
+            // not (ActiveCalls.backgroundLeavesCall, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
             val activeCall by activeCalls.active.collectAsState()
             val activeCallState = activeCall?.call?.state?.collectAsState()?.value
@@ -3431,8 +3434,11 @@ fun CIRISApp(
                     remember {
                         ai.ciris.mobile.shared.ui.screens.PeopleDestination(
                             camera = ai.ciris.mobile.shared.ui.screens.settledCameraAccess(scanPlatform.access()),
+                            founding = communityViewModel,
+                            invitations = invitationsViewModel,
                             onOpenGroup = { room ->
                                 groupPage = room.communityId
+                                groupPageName = ai.ciris.mobile.shared.viewmodels.groupName(room)
                                 currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
                             },
                         )
@@ -6451,6 +6457,8 @@ fun CIRISApp(
                     onDestination = { d -> currentScreen = firstPage(d) },
                     onStop = { interactViewModel.clearStopOutcome(); showStop = true },
                     onOpen = { target -> currentScreen = target },
+                    // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
+                    openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
                     // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
                     notice = {
                         ai.ciris.mobile.shared.ui.shell.NoticePlace(

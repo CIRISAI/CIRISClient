@@ -1,0 +1,3 @@
+# Where a string a person reads may name a repository and an issue (packaging/check_issue_refs.py). One key per
+# row: key<TAB>why. Only closed technical detail a person opens on purpose, where the reference is the point.
+# Empty when the check landed: nothing has argued its case yet.

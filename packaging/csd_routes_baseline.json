@@ -14,7 +14,7 @@
     "POST /v1/chat/{}/items/{}/rule :: Call, Files, UserChat",
     "POST /v1/chat/{}/messages :: Call, UserChat",
     "POST /v1/chat/{}/messages/{}/{} :: Call, UserChat",
-    "POST /v1/communities :: AffiliationsChats, CommunityChats, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
+    "POST /v1/communities :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/families/{}/changes/envelope :: HouseholdMembers, LayerFamily",
     "POST /v1/federation/announce :: AddFederationId, Contacts",
     "POST /v1/files :: Call, Files, UserChat",
