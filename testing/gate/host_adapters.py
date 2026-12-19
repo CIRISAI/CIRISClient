@@ -61,6 +61,35 @@ def still(device: str, drv, path: str) -> bool:
     return capture_parts.still(device, drv, path)
 
 
+def locate(device: str, drv, tag: str) -> list:
+    """A still's mask by test tag (CIRISHarness#83), on the desktop app: [{x, y, w, h}] in fractions of the still.
+
+    The desktop's `/tree` gives each element in SCREEN coordinates (the window's content origin added, so a mouse
+    click lands; TestAutomationServer.registerElement), and `/screenshot` is the content area alone, so the engine's
+    own reading of the tree (x, y in the still's pixels) would put every mask off by the window's position. The tree
+    also says where the content area is (`content`: its origin in the tree's coordinates and its size in the
+    screenshot's pixels), and this subtracts it. A client that predates `content` gets no rectangles: the mask finds
+    nothing and the manifest says so. Registered on a desktop leg only; on Android and iOS the tree's bounds are the
+    window's, which is the whole screen the still is (edge-to-edge), and the engine reads them itself."""
+    from ciris_harness import stills  # noqa: PLC0415
+    if drv is None:
+        return []
+    doc = drv._call("GET", "/tree")
+    frame = doc.get("content") if isinstance(doc, dict) else None
+    if not frame or not frame.get("width") or not frame.get("height"):
+        return []
+    ox, oy, fw, fh = (float(frame[k]) for k in ("x", "y", "width", "height"))
+    out = []
+    for e in doc.get("elements") or []:
+        if not isinstance(e, dict) or not stills.tag_matches(tag, e.get("testTag") or e.get("test_tag")):
+            continue
+        w, h = float(e.get("width") or 0), float(e.get("height") or 0)
+        if w > 0 and h > 0:
+            out.append({"x": (float(e.get("x") or 0) - ox) / fw, "y": (float(e.get("y") or 0) - oy) / fh,
+                        "w": w / fw, "h": h / fh})
+    return out
+
+
 def record(device: str, drv, path: str):
     from testing.gate import capture_parts  # noqa: PLC0415
     return capture_parts.record(device, drv, path)
@@ -194,9 +223,11 @@ class _Seed:
 
 
 def register_host() -> ports.Host:
+    from testing.gate import capture_parts  # noqa: PLC0415
+    desktop = capture_parts.platform_of() not in ("android", "ios")
     return ports.register("CIRISClient", screen=screen, navigator=navigator, failure=_failure(), platform=platform,
                           still=still, record=record, display_name=display_name, shell=_Shell(), seed=_Seed(),
-                          facts=facts)
+                          facts=facts, locate=locate if desktop else None)
 
 
 def pins() -> dict:

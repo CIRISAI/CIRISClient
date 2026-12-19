@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.ui.screens.cameraNoneMessageKey
 import ai.ciris.mobile.shared.ui.screens.groupsSectionState
 import ai.ciris.mobile.shared.ui.screens.outcomeActKey
 import ai.ciris.mobile.shared.ui.screens.outcomeTag
+import ai.ciris.mobile.shared.ui.screens.rowsThatShowTheirKey
 import ai.ciris.mobile.shared.ui.screens.settledCameraAccess
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -386,6 +387,29 @@ class PeopleDestinationTest {
         // The node completed it on the re-POST, which is shown on the held row and the list, not on the line.
         assertEquals(AddContactOutcome.PENDING, o.how)
         assertNull(o.contact, "nothing was added when the line was written, so no Open chat")
+    }
+
+    // ── A row shows a name; the key's fragment only where it tells rows apart ──
+
+    @Test
+    fun aRowWithAKnownNameNobodySharesShowsNoKey() {
+        assertEquals(emptySet(), rowsThatShowTheirKey(listOf("Sam Rivera", "Ada", "Book club")))
+        assertEquals(emptySet(), rowsThatShowTheirKey(emptyList()))
+    }
+
+    @Test
+    fun aRowWithNoKnownNameKeepsItsKey() {
+        // "Someone you haven't named yet" twice is two people a person can only tell apart by the fragment.
+        assertEquals(setOf(1, 3), rowsThatShowTheirKey(listOf("Sam Rivera", null, "Ada", null)))
+        assertEquals(setOf(0), rowsThatShowTheirKey(listOf("  ")), "a blank name is no name")
+    }
+
+    @Test
+    fun twoRowsWithOneNameBothKeepTheirKeyAndNobodyElseDoes() {
+        assertEquals(setOf(0, 2), rowsThatShowTheirKey(listOf("Sam Rivera", "Ada", "Sam Rivera")))
+        // Compared as a person reads them: the case and the spaces around a name do not make two names.
+        assertEquals(setOf(0, 1), rowsThatShowTheirKey(listOf("sam rivera ", "Sam Rivera", "Ada")))
+        assertEquals(setOf(0, 1, 2), rowsThatShowTheirKey(listOf("Ada", "Ada", null, "Bo")))
     }
 
     @Test

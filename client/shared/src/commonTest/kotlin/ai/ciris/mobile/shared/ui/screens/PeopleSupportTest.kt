@@ -148,6 +148,15 @@ class PeopleSupportTest {
         assertNotEquals(Tone.OK, PeerTrustState.UNTRUSTED.reading().second)
         assertNotEquals(Tone.OK, PeerTrustState.UNKNOWN.reading().second)
     }
+
+    @Test
+    fun aGroupOfOneReadsOnePersonNotOnePeople() {
+        assertNull(groupPeopleLine(0))
+        assertNull(groupPeopleLine(-1))
+        assertEquals("mobile.community_chat_room_one" to null, groupPeopleLine(1))
+        assertEquals("mobile.community_chat_room" to "2", groupPeopleLine(2))
+        assertEquals("mobile.community_chat_room" to "12", groupPeopleLine(12))
+    }
 }
 
 class PeopleEditionTest {

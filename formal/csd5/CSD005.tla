@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 429344 distinct states with this model; TLC
+   The Python explorer reaches 858688 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -20,6 +20,8 @@ Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_waiting = "-"]
 Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_names = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
 Set_forgot_true(s) == [s EXCEPT !.l_forgot = "true"]
+Set_founding_false(s) == [s EXCEPT !.l_founding = "false"]
+Set_founding_true(s) == [s EXCEPT !.l_founding = "true"]
 Set_receipt_open_false(s) == [s EXCEPT !.l_receipt_open = "false"]
 Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
 Set_result_add_failed(s) == [s EXCEPT !.l_result = "add_failed"]
@@ -54,6 +56,7 @@ Init == st \in {
         [x_window |-> window0,
          x_camera |-> camera0,
          l_add_open |-> "false",
+         l_founding |-> "false",
          l_add_key |-> "blank",
          l_result |-> "none",
          l_receipt_open |-> "false",
@@ -161,6 +164,18 @@ Press_open_group ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_group_new ==
+    /\ st.sheet = "none"
+    /\ (~(st.l_founding = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_founding_true(st)}}
+
+Press_found_cancel ==
+    /\ st.sheet = "none"
+    /\ (st.l_founding = "true")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_founding_false(st)}}
+
 Press_list_poll ==
     /\ st.sheet = "none"
     /\ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true"))
@@ -260,6 +275,8 @@ Next ==
     \/ Press_load_notes
     \/ Press_groups_retry
     \/ Press_open_group
+    \/ Press_group_new
+    \/ Press_found_cancel
     \/ Press_list_poll
     \/ Press_list_retry
     \/ Press_add_open
