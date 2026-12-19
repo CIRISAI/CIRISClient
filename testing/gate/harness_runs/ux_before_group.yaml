@@ -29,17 +29,19 @@ devices:
 # THE A/B READS A STILL AGAINST A MINIMUM FLOOR AND WITH ITS DATA MASKED (CIRISHarness#83, v0.14.0). A settled
 # screen's floor is 0, so one changed digit read as beyond noise; 0.25% of pixels is docs/ux-baseline/noise.md's
 # proposal ("A still, the floor"). Each still masks, by test tag, the data that differs every run by design (key
-# ids, timestamps, deadlines, codes): `txt_row_meta.<row>` is an ItemRow's meta line, mostly a key id. On the desktop
-# the tag's bounds come from the host's `locate` part (testing/gate/host_adapters.py), on a phone from the tree. A
-# tag that finds nothing masks nothing; the manifest's `mask_tags` says why.
+# ids, timestamps, deadlines, codes). A key id under a row has no tag of its own, so its ROW is masked: the
+# cards declare the row tags, and a tag of the meta line alone would be one more for CSD-005 and CSD-103 to
+# model (csd5's L1 ratchet refuses it unclaimed). On the desktop the tag's bounds come from the host's `locate`
+# part (testing/gate/host_adapters.py), on a phone from the tree. A tag that finds nothing masks nothing; the
+# manifest's `mask_tags` says why.
 stills_floor: {minimum: 0.0025}
 stills:
   # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section (the
   # card's read is the one group, GET /v1/communities/{community_id}; today's app reads the tier's list and draws the
   # same tags, gap `one-group-per-page`).
-  - {name: members, device: app, after: CSD-103.group, mask: [{tag: "txt_row_meta.row_community_member_*", why: "a member's key id, minted each run"}], caption: "the group's members, from where the app opens"}
+  - {name: members, device: app, after: CSD-103.group, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the group's members, from where the app opens"}
   # CSD-103's `contacts` answered: "Invite someone" pressed, the contacts to pick from.
-  - {name: picker, device: app, after: CSD-103.contacts, mask: [{tag: "txt_row_meta.row_community_add_contact_*", why: "a contact's key id, minted each run"}, {tag: "txt_row_meta.row_community_member_*", why: "a member's key id, minted each run"}], caption: "Invite someone: the contacts to pick from"}
+  - {name: picker, device: app, after: CSD-103.contacts, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "Invite someone: the contacts to pick from"}
   # `add_submit_invite` pressed: the sheet that says what inviting does, before it is confirmed.
-  - {name: confirm, device: app, after: CSD-103.add_submit_invite, mask: [{tag: "txt_row_meta.row_community_add_contact_*", why: "a contact's key id, minted each run"}, {tag: "txt_row_meta.row_community_member_*", why: "a member's key id, minted each run"}], caption: "the invitation, before it is confirmed"}
-  - {name: invited, device: app, mask: [{tag: "txt_row_meta.row_community_member_*", why: "a member's key id, minted each run"}, {tag: "txt_community_roster_invited", why: "the invite's deadline, to the minute"}], caption: "the invitation sent"}
+  - {name: confirm, device: app, after: CSD-103.add_submit_invite, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}, {tag: "txt_community_roster_invited", why: "the invite's deadline, to the minute"}], caption: "the invitation sent"}

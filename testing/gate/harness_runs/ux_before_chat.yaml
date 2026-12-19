@@ -40,13 +40,15 @@ devices:
 # THE A/B READS A STILL AGAINST A MINIMUM FLOOR AND WITH ITS DATA MASKED (CIRISHarness#83, v0.14.0). A settled
 # screen's floor is 0, so one changed digit read as beyond noise; 0.25% of pixels is docs/ux-baseline/noise.md's
 # proposal ("A still, the floor"). Each still masks, by test tag, the data that differs every run by design (key
-# ids, timestamps, deadlines, codes): `txt_row_meta.<row>` is an ItemRow's meta line, mostly a key id. On the desktop
-# the tag's bounds come from the host's `locate` part (testing/gate/host_adapters.py), on a phone from the tree. A
-# tag that finds nothing masks nothing; the manifest's `mask_tags` says why.
+# ids, timestamps, deadlines, codes). A key id under a row has no tag of its own, so its ROW is masked: the
+# cards declare the row tags, and a tag of the meta line alone would be one more for CSD-005 and CSD-103 to
+# model (csd5's L1 ratchet refuses it unclaimed). On the desktop the tag's bounds come from the host's `locate`
+# part (testing/gate/host_adapters.py), on a phone from the tree. A tag that finds nothing masks nothing; the
+# manifest's `mask_tags` says why.
 stills_floor: {minimum: 0.0025}
 stills:
   # CSD-005's `contacts` answered: People, as the app opens on it, with the person's row and its "Open chat".
-  - {name: people, device: app, after: CSD-005.contacts, mask: [{tag: "txt_row_meta.contacts_row_*", why: "the person's key id, minted each run"}], caption: "where the app opens: People, with the person's row"}
+  - {name: people, device: app, after: CSD-005.contacts, mask: [{tag: "contacts_row_*", why: "the person's row: its key id is minted each run"}], caption: "where the app opens: People, with the person's row"}
   # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
   - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the chat with that person, open"}
   - {name: sent, device: app, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the message sent, in the chat"}

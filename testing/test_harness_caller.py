@@ -295,7 +295,7 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
 def test_the_a_b_specs_mask_their_run_data_by_tag_and_read_against_a_minimum_floor(spec):
     """CIRISHarness#83. Each still of the A/B's specs masks the data that differs every run by design by test tag,
     and the floor is noise.md's 0.25%. Each tag is one the app draws: a literal, or the prefix of a tag built in
-    Kotlin (`txt_row_meta.$tag`, ItemRow; `txt_provenance_<kind>_<id>`, Attestation)."""
+    Kotlin (`txt_provenance_<kind>_<id>`, Attestation)."""
     from ciris_harness import stills
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
     doc = run_spec.load(run_spec.find(spec, cfg.runs, ROOT))
@@ -306,9 +306,6 @@ def test_the_a_b_specs_mask_their_run_data_by_tag_and_read_against_a_minimum_flo
     assert tags and all(x["why"] for x in tags)
     for x in tags:
         tag = x["tag"]
-        if tag.startswith("txt_row_meta."):
-            assert '"txt_row_meta.$tag"' in kotlin, tag
-            tag = tag.removeprefix("txt_row_meta.")
         if tag.startswith("confirm_device_request_fact_"):           # ConfirmSheet's facts, CSD-094's first
             assert '"confirm_device_request"' in kotlin and '"${tagPrefix}_fact_${i + 1}"' in kotlin, tag
             continue
@@ -334,13 +331,13 @@ def test_the_desktop_locate_part_puts_a_tag_in_the_still_and_only_a_desktop_regi
             assert (method, route) == ("GET", "/tree")
             return self.doc
 
-    els = [{"testTag": "txt_row_meta.contacts_row_ab", "x": 150, "y": 330, "width": 200, "height": 20},
-           {"testTag": "txt_row_meta.contacts_row_cd", "x": 150, "y": 380, "width": 0, "height": 0},
-           {"testTag": "contacts_row_ab", "x": 100, "y": 300, "width": 1000, "height": 60}]
+    els = [{"testTag": "contacts_row_ab", "x": 150, "y": 330, "width": 200, "height": 20},
+           {"testTag": "contacts_row_cd", "x": 150, "y": 380, "width": 0, "height": 0},
+           {"testTag": "btn_contacts_chat_ab", "x": 100, "y": 300, "width": 1000, "height": 60}]
     doc = {"elements": els, "content": {"x": 100, "y": 130, "width": 1200, "height": 800}}
-    got = host_adapters.locate("a", Drv(doc), "txt_row_meta.contacts_row_*")
+    got = host_adapters.locate("a", Drv(doc), "contacts_row_*")
     assert got == [{"x": 50 / 1200, "y": 200 / 800, "w": 200 / 1200, "h": 20 / 800}]
-    assert host_adapters.locate("a", Drv({"elements": els}), "txt_row_meta.contacts_row_*") == []
+    assert host_adapters.locate("a", Drv({"elements": els}), "contacts_row_*") == []
     assert host_adapters.locate("a", None, "x") == []
     try:
         for platform, has in (("linux", True), ("macos", True), ("android", False), ("ios", False)):
