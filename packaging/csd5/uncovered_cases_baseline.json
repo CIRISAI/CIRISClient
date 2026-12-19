@@ -587,24 +587,16 @@
  ],
  "CSD-110": [
   "CSD-110 agent=failed",
-  "CSD-110 agent=ok",
   "CSD-110 contacts=failed",
   "CSD-110 contacts=ok",
   "CSD-110 devices=failed",
   "CSD-110 devices=ok",
   "CSD-110 inbox=failed",
   "CSD-110 inbox=ok",
-  "CSD-110 notes=failed",
   "CSD-110 notes=ok",
   "CSD-110 rooms.kind=listed",
-  "CSD-110 rooms.kind=not_mounted",
   "CSD-110 rooms.kind=refused",
-  "CSD-110 rooms=failed",
-  "CSD-110 start=done",
-  "CSD-110 start=failed",
-  "CSD-110 start=refused",
-  "CSD-110 start_result=failed",
-  "CSD-110 start_result=refused"
+  "CSD-110 rooms=failed"
  ],
  "CSD-133": [
   "CSD-133 roster=failed",
