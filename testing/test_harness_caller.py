@@ -290,6 +290,66 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
     assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
 
 
+@pytest.mark.parametrize("spec", ["ux_before_chat", "ux_before_group", "ux_before_add_device",
+                                  "ux_before_add_device_apple"])
+def test_the_a_b_specs_mask_their_run_data_by_tag_and_read_against_a_minimum_floor(spec):
+    """CIRISHarness#83. Each still of the A/B's specs masks the data that differs every run by design by test tag,
+    and the floor is noise.md's 0.25%. Each tag is one the app draws: a literal, or the prefix of a tag built in
+    Kotlin (`txt_row_meta.$tag`, ItemRow; `txt_provenance_<kind>_<id>`, Attestation)."""
+    from ciris_harness import stills
+    cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
+    doc = run_spec.load(run_spec.find(spec, cfg.runs, ROOT))
+    assert stills.floor_minimum(doc) == (0.0025, "spec")
+    kotlin = "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "client").rglob("*.kt")
+                       if "/build/" not in str(f) and "Test" not in f.name)
+    tags = [x for m in stills.moments(doc) for x in m.mask if "tag" in x]
+    assert tags and all(x["why"] for x in tags)
+    for x in tags:
+        tag = x["tag"]
+        if tag.startswith("txt_row_meta."):
+            assert '"txt_row_meta.$tag"' in kotlin, tag
+            tag = tag.removeprefix("txt_row_meta.")
+        if tag.startswith("confirm_device_request_fact_"):           # ConfirmSheet's facts, CSD-094's first
+            assert '"confirm_device_request"' in kotlin and '"${tagPrefix}_fact_${i + 1}"' in kotlin, tag
+            continue
+        if tag.startswith("txt_provenance_"):
+            assert '"txt_provenance_${att.kind.name.lowercase()}_${att.id}"' in kotlin, tag
+            continue
+        stem = tag.rstrip("*")
+        assert stem in kotlin or stem.rstrip("._") in kotlin, f"{spec}: no tag {x['tag']} in the app"
+
+
+def test_the_desktop_locate_part_puts_a_tag_in_the_still_and_only_a_desktop_registers_it(monkeypatch):
+    """The desktop's /tree is in screen coordinates and its still is the content area; `locate` subtracts the
+    content's origin the tree reports and divides by its size. A client that predates `content` finds nothing.
+    On Android and iOS the engine reads the tree itself (the window is the screen), so the part is absent."""
+    from ciris_harness import harness_ports as ports
+    from testing.gate import host_adapters
+
+    class Drv:
+        def __init__(self, doc):
+            self.doc = doc
+
+        def _call(self, method, route, body=None):
+            assert (method, route) == ("GET", "/tree")
+            return self.doc
+
+    els = [{"testTag": "txt_row_meta.contacts_row_ab", "x": 150, "y": 330, "width": 200, "height": 20},
+           {"testTag": "txt_row_meta.contacts_row_cd", "x": 150, "y": 380, "width": 0, "height": 0},
+           {"testTag": "contacts_row_ab", "x": 100, "y": 300, "width": 1000, "height": 60}]
+    doc = {"elements": els, "content": {"x": 100, "y": 130, "width": 1200, "height": 800}}
+    got = host_adapters.locate("a", Drv(doc), "txt_row_meta.contacts_row_*")
+    assert got == [{"x": 50 / 1200, "y": 200 / 800, "w": 200 / 1200, "h": 20 / 800}]
+    assert host_adapters.locate("a", Drv({"elements": els}), "txt_row_meta.contacts_row_*") == []
+    assert host_adapters.locate("a", None, "x") == []
+    try:
+        for platform, has in (("linux", True), ("macos", True), ("android", False), ("ios", False)):
+            monkeypatch.setenv("HARNESS_PLATFORM", platform)
+            assert (host_adapters.register_host().locate is not None) == has, platform
+    finally:
+        ports.reset()
+
+
 @pytest.mark.parametrize("spec, destination", [("ux_before_chat_agent", "chat_with_person"),
                                                ("ux_before_group_agent", "group_member_invited")])
 def test_the_with_ai_task_specs_name_the_agent_a_leg_runs_and_the_same_journey(spec, destination):

@@ -110,7 +110,12 @@ fun ItemRow(
                 )
                 for (chip in chips) Chip(chip)
             }
-            if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // `txt_row_meta.<row tag>`: the meta line is mostly a key id, which differs every run, so a still masks it
+            // by this tag (CIRISHarness#83, testing/gate/harness_runs/ux_before_*.yaml).
+            if (meta != null) Text(
+                meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.testable("txt_row_meta.$tag", meta),
+            )
             if (secondary != null) Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             for (flag in flags) {
                 val m = if (flag.tag != null) Modifier.testable(flag.tag, flag.text) else Modifier

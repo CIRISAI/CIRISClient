@@ -486,7 +486,12 @@ fun AttestationCard(
             val provenance = buildProvenance(att)
             if (provenance.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(provenance, fontSize = 11.sp, color = style.onContainer)
+                // Tagged so a still can mask it: it carries the message's time, which differs every run
+                // (CIRISHarness#83, testing/gate/harness_runs/ux_before_chat.yaml).
+                Text(
+                    provenance, fontSize = 11.sp, color = style.onContainer,
+                    modifier = Modifier.testable("txt_provenance_${att.kind.name.lowercase()}_${att.id}", provenance),
+                )
             }
             // One optional kind-specific slot.
             inlineSlot?.let {

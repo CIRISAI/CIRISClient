@@ -72,8 +72,12 @@ class Stills(unittest.TestCase):
             self.assertEqual(s["sha256"], hashlib.sha256(png.read_bytes()).hexdigest())
             self.assertEqual(s["display_name"], "Maya Okafor")
         # Two moments, two frames each: since ciris-harness 0.8.0 a still takes a second frame 0.4 s later, for the
-        # noise floor (`stills_floor`, default {frames: 2}); the manifest lists it under the still's `frames`.
-        self.assertEqual(len(self.fake.shots), 4)
+        # noise floor (`stills_floor`, default {frames: 2}); the manifest lists it under the still's `frames`. Since
+        # 0.14.0 (CIRISHarness#81) the camera first reads the screen until two reads are the same (`stills_settle`),
+        # so a settled screen costs two reads more a still: four shots a moment.
+        self.assertEqual(len(self.fake.shots), 8)
+        for s in m["stills"]:
+            self.assertTrue(s["settle"]["settled"], s)
         for s in m["stills"]:
             self.assertEqual(len(s["frames"]), 1, s)
         # The record names the stills and the display name, which the host's display_name part applied in the app
