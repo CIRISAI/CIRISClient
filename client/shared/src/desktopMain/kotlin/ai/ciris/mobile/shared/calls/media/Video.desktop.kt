@@ -170,6 +170,9 @@ internal object Ffmpeg {
     val loaded: Boolean by lazy {
         try {
             av_log_set_level(AV_LOG_ERROR)
+            // Its errors go to the app's log, each kind a few times a minute, not to stderr
+            // once per frame (a dshow MJPEG camera: 11,378 lines in one call; FfmpegLog.kt).
+            FfmpegLog.install()
             true
         } catch (t: Throwable) { // UnsatisfiedLinkError, NoClassDefFoundError: no natives for this OS
             // The natives are not in the uber-jar: its Class-Path names them in the
