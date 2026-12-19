@@ -1042,10 +1042,16 @@ Join). A call this person opened themselves says "You started this call."
 
 What the client knows is what the node lists. It is drawn from two reads, both held from
 sign-in by the ring watcher (`RingWatcher.live`): each room's `call` on `GET
-/v1/communities`, read when the event stream opens, falls behind or says a call began;
-and `call_live` and `call_over` on `GET /v1/calls/events`. The node's stream is silent
-about a call that began before the stream opened, so an app opened during a call learns
-of it from the list. The stream says a room's state when it changes between the node's
+/v1/communities`, read on every connect and reconnect of the event stream, and again when
+the stream opens, falls behind or says a call began; and `call_live` and `call_over` on
+`GET /v1/calls/events`. The node's stream is silent about a call that began before the
+stream opened, so an app opened during a call learns of it from the list. The list is read
+on the connect itself, not only on the stream's first frame (CIRISClient#585): a stream held
+back by a buffering proxy delivered no frame in 120 s at a time on the owner's Linux and
+Windows call (CIRISServer#1041), the list was never read, and the person who came to the
+room saw no bar. The same connect reads `GET /v1/calls/ringing` once, so a ring that began
+while the stream was down is shown, and one that ended goes; a ring frame that arrives while
+that read is in flight is newer, and the read is dropped. The stream says a room's state when it changes between the node's
 reads (every 5 s): a call opened seconds after another ended may bring no new
 `call_live`, and the bar goes by the last word the stream gave (observed).
 
