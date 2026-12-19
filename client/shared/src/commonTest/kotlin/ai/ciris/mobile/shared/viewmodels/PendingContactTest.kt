@@ -77,7 +77,7 @@ class PendingContactTest {
     private fun vm(node: ScriptedNode) = ContactsViewModel(
         CIRISApiClient(baseUrl = NODE), { NODE }, node,
         pendingWait = { ms -> waits += ms },
-    ).also { made += it }
+    ).also { made += it; it.load() }
 
     @Test
     fun a202IsPendingNotAddedAndOffersNoChat() {

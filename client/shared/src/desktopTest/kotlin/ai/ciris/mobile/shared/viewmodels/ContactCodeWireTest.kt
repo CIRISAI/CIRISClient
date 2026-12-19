@@ -74,7 +74,7 @@ class ContactCodeWireTest {
         val api = object : ContactsApi by real {
             override suspend fun listPeers() = FederationPeerListResponse()
         }
-        return ContactsViewModel(client, { nodeUrl }, api).also { made += it }
+        return ContactsViewModel(client, { nodeUrl }, api).also { made += it; it.load() }
     }
 
     /** Only a timeout is "timed out": an exception from [condition] is its own failure and is reported as such. */

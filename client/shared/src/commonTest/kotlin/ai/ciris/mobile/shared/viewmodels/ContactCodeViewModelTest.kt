@@ -119,7 +119,8 @@ class ContactCodeViewModelTest {
     private fun vm(api: FakeContacts, client: CIRISApiClient = agentFrontedClient()) =
         // The app hands the VM a provider that follows the ACTIVE node (CIRISApp's
         // effectiveNodeUrl); here the same rule, from the client's mode.
-        ContactsViewModel(client, { contactsNodeUrl(client.isNodeMode(), client.baseUrl, NODE_URL) }, api).also { made += it }
+        // `load()` is the screen opening: the model reads nothing until then (CIRISClient#554).
+        ContactsViewModel(client, { contactsNodeUrl(client.isNodeMode(), client.baseUrl, NODE_URL) }, api).also { made += it; it.load() }
 
     // ── A row says what the node said about its chat, and nothing where it did not (#372) ──
 
