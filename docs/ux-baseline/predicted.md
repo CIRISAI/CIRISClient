@@ -79,6 +79,8 @@ run's own; a run records no screen count, so screens are the plan's.
 
 | Device | Mode | Where | B: screens (plan) | B: steps (measured) | B: navigation (measured) | Predicted steps |
 |---|---|---|---|---|---|---|
+| approving (desktop) | device only | measured on a leg (Linux, run 50469585585, arm B; client `c07a5e6c`, server v0.7.2; the new device an Android phone on a second runner; scene passed, 67 of 67 steps) | 3 | 5 | 2 | 5 |
+| approving (desktop) | device only | the same run's arm A (Linux; scene passed, 68 of 68 steps) | 4 | 6 | 3 | 6 |
 | approving (desktop) | device only | measured locally (two macOS desktop apps on one Mac, each with its own ciris-server 0.7.2, the second dialling the first; client `feat/544-your-devices`, 2026-12-19; scene passed, 67 of 67 steps) | 3 | 5 | 2 | 5 |
 | approving (desktop) | device only | the same run with the variant unset (arm A, 68 of 68 steps) | 4 | 6 | 3 | 6 |
 
@@ -95,8 +97,14 @@ run's own; a run records no screen count, so screens are the plan's.
   the dial.
 - **Arm B, measured.** The approving device's five steps in the run are `destination_me`, `nav_me_devices`, then
   CSD-094's `device_open` ("Add a device" on the devices page), `device_approve_open` and the confirm `device_approve`.
-  The prediction was 5, 2 of them navigation; the run took 5, 2 of them navigation. The same run with the variant
-  unset took arm A's 6 (three presses to My keys, then the same three).
+  The prediction was 5, 2 of them navigation; the leg took 5, 2 of them navigation, and so did the local run. Arm A
+  took 6 in both (three presses to My keys, then the same three). The app on the arm B legs reported
+  `CIRIS_VARIANT_SHELL: destinations` on `/state`.
+- **Run 50469585585's arm B legs read `error`, and the scene on them passed.** The error is the stills: the spec
+  names two moments by arm A's step number (`phone_match`, `owner_approved`), and under arm B each number is the
+  other device's step, so the leg records "step 50 never ran on device a" (Linux, 3 of 4 stills taken) and "step 44
+  never ran on device b" (Android, 2 of 3). The stills named by act were taken on both arms. One spec is both arms, so
+  this stays until a moment can be named without a number (CIRISHarness#82).
 - Arm B's navigation is Me, then Your devices (`destination_me`, `nav_me_devices`). CSD-149 §6.3, 12 is decided (the
   client lead, 2026-12-18): Your devices opens on CSD-133's device list, and CSD-094's card, with "Add a device", is
   drawn on that page (CSD-149 §2.11, "One card drawn on another card's page"). Before the decision Your devices listed

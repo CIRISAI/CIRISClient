@@ -56,8 +56,9 @@ stills:
   # phone's `join` (kind=joined), which follows `send`. `after: CSD-093.send` would be the press, before the answer
   # and before the number is drawn. Under the destinations shell (arm B) the plan is one step shorter before this
   # moment, so step 44 there is the next step, the engine's `agree` on the desktop, which is not a step of the phone:
-  # arm B does not take this still (CIRISHarness#82 asks for a name for the moment). Arm B runs past the approver
-  # since CIRISClient#544. testing/test_harness_caller.py holds the step, and that arm B takes neither.
+  # arm B does not take this still, and the leg says so as an error of its stills with the scene passed (run
+  # 50469585585: "step 44 never ran on device b"; CIRISHarness#82 asks for a name for the moment). Arm B runs past
+  # the approver since CIRISClient#544. testing/test_harness_caller.py holds the step, and that arm B takes neither.
   - {name: phone_match, device: b, after: 44, caption: "the phone: the request is sent; the number and words"}
   # After the press on device_approve_open, not after device_match: on a 1200 x 800 window the request and its
   # number are below the fold until the owner scrolls to it, which that press does. Run 49221559712.
