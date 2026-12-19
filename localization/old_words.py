@@ -38,8 +38,14 @@ from typing import Dict, List, Tuple
 #: The English names a node or an agent itself: the old word may be right there.
 ENGLISH_NAMES = re.compile(r"\b(?:nodes?|agents?)\b", re.I)
 
+#: The English names a device: exemptions are counted (see stale()).
+_DEVICE = re.compile(r"\bdevices?\b", re.I)
+
 #: Placeholders, URLs, inline code and identifier-shaped tokens: not words.
-_STRIP = re.compile(r"\{[^}]*\}|https?://\S+|`[^`]*`|\S*[_=/]\S*")
+#: An identifier is ASCII: a script written without spaces (zh, ja, th) puts
+#: a whole clause in one \S* run, and `\S*[_=/]\S*` took the clause with the
+#: identifier, old word and all (zh «此智能体……evidence_refs», CIRISClient#560).
+_STRIP = re.compile(r"\{[^}]*\}|https?://\S+|`[^`]*`|[A-Za-z0-9.\-]*[_=/][A-Za-z0-9._=/\-]*")
 
 #: Name-like tokens of the English (four or more characters, at least one capital
 #: or a #): removed from the value when it copies them.
@@ -55,7 +61,10 @@ WORDS: Dict[str, Tuple[str, str]] = {
     "bn": (r"নোড", r"এজেন্ট"),
     "de": (r"knoten", r"agent"),
     "es": (r"\bnodos?\b", r"\bagentes?\b"),
-    "fa": (r"\bگره", r"\bعامل"),            # word-start: not کارگرها (workers), not تعامل (interaction)
+    # Word-start: not کارگرها (workers), not تعامل (interaction), and not after a
+    # zero-width non-joiner, which joins a compound: سیستم‌عامل is "operating
+    # system" (CIRISClient#560). \b alone matches after U+200C.
+    "fa": (r"(?<![\w\u200c])گره", r"(?<![\w\u200c])عامل"),
     "fr": (r"\bn(?:œ|oe)uds?\b", r"\bagents?\b"),
     "ha": (r"\bkumburi\w*", r"\bwakili\w*"),
     "hi": (r"नोड", r"एजेंट"),
@@ -69,7 +78,9 @@ WORDS: Dict[str, Tuple[str, str]] = {
     "pt": (r"\bnó\b", r"\bagentes?\b"),      # not "nós": that is also "we"
     "ru": (r"\bузл\w*|\bузел\b", r"\bагент\w*"),
     "sw": (r"\bnodi\b", r"\bwakala\b"),
-    "ta": (r"முனை", r"முகவர்"),
+    # முனை, and the loanword நோடு / நோட் in all its case forms (CIRISClient#560);
+    # not நோட்ட-, as in a future நோட்டிஃபிகேஷன் (notification).
+    "ta": (r"முனை|நோட(?!்ட)", r"முகவர்|ஏஜென்ட்|ஏஜெண்ட்"),
     "te": (r"నోడ్", r"ఏజెంట్"),
     "th": (r"โหนด", r"เอเจนต์"),
     "tr": (r"\bdüğüm\w*", r"\bajan(?!da)\w*"),  # not "ajanda" (agenda)
@@ -84,6 +95,7 @@ WORDS: Dict[str, Tuple[str, str]] = {
 NOT_OLD: Dict[str, Tuple[str, ...]] = {
     "ta": ("இணைமுனை",),                      # "peer", the corpus's word for it
     "th": ("ระเบียนการผูกโหนดกับเจ้าของ",),     # the glossary's "owner binding"
+    "zh": ("对等节点",),                        # "peer", the corpus's word for it
 }
 
 #: (which word, English that makes it legitimate, languages or "*").
@@ -115,8 +127,19 @@ def stale(lang: str, value: object, english: object) -> List[str]:
     en = _STRIP.sub(" ", english)
     if ENGLISH_NAMES.search(en):
         return []
-    exempt = {which for which, pattern, langs in EXEMPT
-              if (langs == "*" or lang in langs.split()) and re.search(pattern, en, re.I)}
+    # An exemption excuses the whole value, unless the English also says
+    # "device": then it excuses as many hits as the English has matches.
+    # "This device has no address for this canonical" excuses one node word,
+    # and a second is still the old word for "this device" (CIRISClient#560:
+    # 7 wording-pass keys said both). Without "device" a translation may name
+    # the canonical node again where the English says "it", and that is the
+    # ellipsis restored (TRANSLATION_GUIDE §3), not the old word.
+    counted = bool(_DEVICE.search(en))
+    allow = {"node": 0, "agent": 0}
+    for which, pattern, langs in EXEMPT:
+        if langs == "*" or lang in langs.split():
+            n = len(re.findall(pattern, en, re.I))
+            allow[which] += n if counted else (10 ** 6 if n else 0)
     text = _STRIP.sub(" ", value)
     # A token copied verbatim from the English is a name or a reference
     # ("CIRISAgent#1211"), not this language's word for anything.
@@ -128,8 +151,7 @@ def stale(lang: str, value: object, english: object) -> List[str]:
     node, agent = _COMPILED[lang]
     hits: List[str] = []
     for which, pattern in (("node", node), ("agent", agent)):
-        if which not in exempt:
-            hits += [m.group(0) for m in pattern.finditer(text)]
+        hits += [m.group(0) for m in pattern.finditer(text)][allow[which]:]
     return hits
 
 
