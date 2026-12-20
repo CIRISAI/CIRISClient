@@ -300,6 +300,7 @@
       "node_code_missing": "初回起動時の ROOT 所有権取得には、このノードのアイデンティティを固定する必要があります：`node_code`（CIRIS-V1-...）、または `key_id` と `pubkey_ed25519_base64` を指定してください",
       "owner_binding_missing": "初回起動時の ROOT 所有権取得には、完全な `owner_binding`（ユーザーが署名した delegates_to: エンベロープ + 署名 + key_id + 公開鍵）が必要です",
       "owner_binding_rejected": "このノードは所有者バインディングを拒否したため、所有権は取得されませんでした。",
+      "owned_by_another": "このデバイスはすでに他の人のものです。クレームできるのは所有者のみです。",
       "store_unavailable": "このノードはストアに接続できなかったため、何も取得されませんでした。しばらくしてから再試行してください。",
       "wrong_node": "指定された NodeCode はこのノードのアイデンティティと一致しません — 誤ったノードに接続している可能性があります"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "AIアシスタントはまだ起動中ですが、そのまま続行します",
     "reset_still_running": "ローカルデータは消去されました。{address} 上の CIRIS は以前の状態のまま動作を続けています — リセットを完了するには、CIRIS を再起動してください。",
     "version_mismatch_banner": "このデバイスでは CIRIS v{server} が動作しており、アプリは v{client} 向けにビルドされています。アップデートを推奨します。",
+    "node_too_old_for_app": "このアプリには、このデバイス上でより新しいCIRISが必要です。ここでCIRISを更新してから、アプリをもう一度開いてください。",
     "startup_runtime_ready": "CIRIS の準備ができました",
     "consent_partnership_submitted": "あなたのパートナーシップ申請は審査のために送信されました。",
     "consent_partnership_declined": "あなたのパートナーシップ申請は却下されました。",

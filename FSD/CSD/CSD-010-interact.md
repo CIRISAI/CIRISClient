@@ -713,11 +713,15 @@ under `ciris_engine/logic/adapters/api/routes/`, node handlers in CIRISServer
 | the fleet-coherence cell signal (composite, fragility, category); the card is CSD-004 | `GET /v1/my-data/capacity` | CIRISAgent `my_data.py` (`_compute_local_capacity`) | called: `InteractViewModel.kt:630` (`refreshCapacity`, agent-only, skipped in node mode) | path and verb in the provisional OpenAPI; body unverified. The node does not forward `/v1/my-data`; the client calls the agent's port |
 | report a message (`btn_moderation_*` → `sheet_moderation_proposal`); the card is CSD-065 | `POST /v1/safety/reports` | **no handler on either host** | called: `ModerationViewModel.kt:96` → `CIRISApiClient.kt:1778`, and it fails every time: the agent forwards the unknown path to the node, which 404s. `blocked_by: CIRISServer#665`. Two more defects for CSD-065: the body puts a chat MESSAGE id into `target_key_id` (`InteractScreen.kt:1924` → `CIRISApiClient.kt:1784`), and the adult-only gate is not enforced (`ModerationViewModel.kt:55`) | `0.6: pending (CIRISServer)`. `/v1/safety/*` is not mounted on 0.6 and whether it returns is not stated (server owner, 2026-12-04); an unmounted route answers a bare 404, observed on the 0.6 candidate. The screen shows CSD-065's `not_on_this_node`, not a report that failed |
 
-**Wrong-host risk, stated once.** Every route above is the AGENT's unless a row
-says the node's. The client addresses the brain on `:8080` and the node on
-`:4243` and never conflates them (`CIRISApp.kt:338-347`). On a run-without-AI
-install `syncBackendFromEnv` re-points the agent client at the node, and
-`/v1/agent/*` does not exist there: which is exactly why `getMessages` is
+**One host, stated once.** Every route above is the AGENT's unless a row says
+the node's, and every one of them is SENT TO THE NODE's read API: from
+CIRISServer 0.7.4 the node forwards every route it does not serve to a folded
+AI assistant, streamed, WebSockets included, and the app sends nothing to the
+assistant's `:8080` (CIRISServer#1041; the owner's decision of 2026-12-19;
+`platform/NodeRoutes.kt`). On an install with an AI assistant a node that does
+not name `node:forwards-agent-routes` in `features` is refused before this
+screen is drawn. On a run-without-AI install there is no assistant behind the
+node and `/v1/agent/*` answers nothing: which is exactly why `getMessages` is
 `nodeSkip`-guarded and `sendMessage` is not reachable, because the card is
 `agentOnly`.
 

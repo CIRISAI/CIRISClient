@@ -1430,6 +1430,19 @@ person, which is CSD-147's ceremony); and the ends `removed`, `start_a_new_call`
 
 ## 3. Contracts (who)
 
+**Every route below goes to the node's read API, never to the AI assistant's port**
+(CIRISServer#1041; the owner's decisions of 2026-12-19). That covers the call routes, the call
+socket, `GET /v1/calls/events`, `GET /v1/calls/ringing` and the chat beside the call, on a
+node-only install and on one with an AI assistant, and the app sends nothing else anywhere else
+either: from CIRISServer 0.7.4 the node forwards every route it does not serve to a folded
+assistant, streamed, WebSockets included. A ring stream sent through the assistant's proxy never
+reached the app (Windows and Linux desktops on CIRISAgent 3.0.12 / CIRISServer 0.7.3:
+`ring stream dropped: Socket timeout … url=http://127.0.0.1:8080/v1/calls/events`). One place
+decides the base, `NodeRoutes` (`platform/NodeRoutes.kt`): an address on the assistant's :8080,
+which CIRISAgent's launcher still names, is its node on the same host at :4243. On an install with
+an AI assistant the node must name `node:forwards-agent-routes` in `features`; one that does not is
+refused before any screen is drawn. `NodeRoutesTableTest` holds the client to both.
+
 | value | endpoint | owner | state |
 |---|---|---|---|
 | join, publish, frames, layer policy, leave | `Edge::join_call` and its PyO3 twins | CIRISEdge | **live** at the v44 candidate; live and unkept only. 2-person calls verified (300/300 frames each way, p50 8–13 ms, direct legs) |

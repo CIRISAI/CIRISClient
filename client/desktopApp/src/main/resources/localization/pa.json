@@ -300,6 +300,7 @@
       "node_code_missing": "ਪਹਿਲੀ-ਵਾਰ ਦੇ ROOT ਦਾਅਵੇ ਨੂੰ ਇਸ ਨੋਡ ਦੀ ਪਛਾਣ ਨਿਸ਼ਚਿਤ ਕਰਨੀ ਲਾਜ਼ਮੀ ਹੈ: `node_code` (CIRIS-V1-...) ਜਾਂ `key_id` + `pubkey_ed25519_base64` ਦਿਓ",
       "owner_binding_missing": "ਪਹਿਲੀ-ਵਾਰ ਦੇ ROOT ਦਾਅਵੇ ਨਾਲ ਪੂਰੀ `owner_binding` ਹੋਣੀ ਲਾਜ਼ਮੀ ਹੈ (ਵਰਤੋਂਕਾਰ ਦੁਆਰਾ ਦਸਤਖ਼ਤ ਕੀਤਾ ਗਿਆ delegates_to: envelope + signatures + key_id + pubkeys)",
       "owner_binding_rejected": "ਇਸ ਨੋਡ ਨੇ ਮਾਲਕ ਬੰਧਨ ਨੂੰ ਇਨਕਾਰ ਕਰ ਦਿੱਤਾ, ਇਸ ਲਈ ਇਸਦਾ ਦਾਅਵਾ ਨਹੀਂ ਕੀਤਾ ਗਿਆ।",
+      "owned_by_another": "ਇਹ ਡਿਵਾਈਸ ਪਹਿਲਾਂ ਹੀ ਕਿਸੇ ਹੋਰ ਦੀ ਹੈ। ਸਿਰਫ਼ ਇਸਦਾ ਮਾਲਕ ਹੀ ਇਸ 'ਤੇ ਦਾਅਵਾ ਕਰ ਸਕਦਾ ਹੈ।",
       "store_unavailable": "ਇਹ ਨੋਡ ਆਪਣੇ ਸਟੋਰ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕਿਆ, ਇਸ ਲਈ ਕੁਝ ਵੀ ਦਾਅਵਾ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਜਲਦੀ ਹੀ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
       "wrong_node": "ਦਿੱਤਾ ਗਿਆ NodeCode ਇਸ ਨੋਡ ਦੀ ਪਛਾਣ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ — ਤੁਸੀਂ ਗਲਤ ਨੋਡ ਤੱਕ ਪਹੁੰਚ ਗਏ ਹੋ ਸਕਦੇ ਹੋ"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "AI ਸਹਾਇਕ ਹਾਲੇ ਸ਼ੁਰੂ ਹੋ ਰਿਹਾ ਹੈ; ਫਿਰ ਵੀ ਅੱਗੇ ਵਧ ਰਹੇ ਹਾਂ",
     "reset_still_running": "ਲੋਕਲ ਡਾਟਾ ਮਿਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ। {address} ਉੱਤੇ CIRIS ਹਾਲੇ ਵੀ ਆਪਣੀ ਪਿਛਲੀ ਹਾਲਤ ਨਾਲ ਚੱਲ ਰਿਹਾ ਹੈ — ਰੀਸੈੱਟ ਪੂਰਾ ਕਰਨ ਲਈ ਇਸਨੂੰ ਮੁੜ ਚਾਲੂ ਕਰੋ।",
     "version_mismatch_banner": "ਇਹ ਡਿਵਾਈਸ CIRIS v{server} ਚਲਾ ਰਹੀ ਹੈ; ਐਪ v{client} ਲਈ ਬਣੀ ਹੈ। ਅੱਪਡੇਟ ਕਰਨ ਦੀ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।",
+    "node_too_old_for_app": "ਇਸ ਐਪ ਨੂੰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਨਵੇਂ CIRIS ਦੀ ਲੋੜ ਹੈ। ਇੱਥੇ CIRIS ਨੂੰ ਅੱਪਡੇਟ ਕਰੋ, ਫਿਰ ਐਪ ਨੂੰ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
     "startup_runtime_ready": "CIRIS ਤਿਆਰ ਹੈ",
     "consent_partnership_submitted": "ਤੁਹਾਡੀ ਭਾਈਵਾਲੀ ਦੀ ਬੇਨਤੀ ਸਮੀਖਿਆ ਲਈ ਭੇਜੀ ਗਈ ਹੈ।",
     "consent_partnership_declined": "ਤੁਹਾਡੀ ਭਾਈਵਾਲੀ ਦੀ ਬੇਨਤੀ ਅਸਵੀਕਾਰ ਕਰ ਦਿੱਤੀ ਗਈ।",

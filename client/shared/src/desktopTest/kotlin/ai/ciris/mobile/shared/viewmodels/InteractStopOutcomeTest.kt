@@ -29,7 +29,7 @@ class InteractStopOutcomeTest {
      * Answers the shutdown route with [status] for the first [fails] calls, 200 after. [health], when set, is the
      * cognitive state `/v1/system/health` answers with; null leaves health unserved (404), as a stopped process is.
      */
-    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null) {
+    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null) {
         val calls = AtomicInteger()
         val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
@@ -37,6 +37,7 @@ class InteractStopOutcomeTest {
                 if (delayMs > 0) Thread.sleep(delayMs)
                 val path = ex.requestURI.path
                 val (status, out) = when {
+                    path == "/v1/system/health" && healthBody != null -> 200 to healthBody
                     path == "/v1/system/health" && health != null -> 200 to """{"data":{"status":"healthy","cognitive_state":"$health"}}"""
                     path != "/v1/system/shutdown" -> 404 to """{"detail":"no"}"""
                     calls.incrementAndGet() > fails -> 200 to """{"data":{"status":"ok"}}"""
@@ -81,6 +82,31 @@ class InteractStopOutcomeTest {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STOPPED, vm.outcome())
+        } finally { node.server.stop(0) }
+    }
+
+    // A separate node process outlives its assistant (CIRISServer 0.7.4): the node answers and says its
+    // folded assistant does not. That is stopped, not still running.
+    // csd-case: CSD-145 health=ok
+    @Test
+    fun anAcceptedStopWhoseNodeSaysTheAssistantIsGoneIsStopped() = runBlocking {
+        val node = Node(fails = 0, failStatus = 500, healthBody = """{"data":{"status":"healthy","agent":{"folded":true,"reachable":false}}}""")
+        try {
+            val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+        } finally { node.server.stop(0) }
+    }
+
+    // A node with its assistant answering is still running.
+    // csd-case: CSD-145 health=ok
+    @Test
+    fun anAcceptedStopWhoseNodeSaysTheAssistantAnswersIsStillRunning() = runBlocking {
+        val node = Node(fails = 0, failStatus = 500, healthBody = """{"data":{"status":"healthy","cognitive_state":"WORK","agent":{"folded":true,"reachable":true}}}""")
+        try {
+            val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STILL_RUNNING, vm.outcome())
         } finally { node.server.stop(0) }
     }
 

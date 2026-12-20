@@ -300,6 +300,7 @@
       "node_code_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ የዚህን ኖድ ማንነት መቸንከር አለበት፦ `node_code` (CIRIS-V1-...) ወይም `key_id` + `pubkey_ed25519_base64` ያቅርቡ",
       "owner_binding_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ ሙሉ `owner_binding` መያዝ አለበት (በተጠቃሚ የተፈረመ delegates_to: ጥቅል + ፊርማዎች + key_id + pubkeys)",
       "owner_binding_rejected": "ይህ ኖድ የባለቤት ማሰሪያውን ከልክሏል፣ ስለዚህ አልተያዘም።",
+      "owned_by_another": "ይህ መሣሪያ አስቀድሞ የሌላ ሰው ነው። ባለቤቱ ብቻ ሊይዘው ይችላል።",
       "store_unavailable": "ይህ ኖድ ማከማቻውን ማግኘት አልቻለም፣ ስለዚህ ምንም አልተያዘም። በቅርቡ እንደገና ይሞክሩ።",
       "wrong_node": "የቀረበው NodeCode ከዚህ ኖድ ማንነት ጋር አይዛመድም — የተሳሳተ ኖድ ላይ ደርሰው ይሆናል"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "የAI ረዳቱ አሁንም በመጀመር ላይ ነው፤ ያም ሆኖ ይቀጥላል",
     "reset_still_running": "የአካባቢ ውሂብ ተሰርዟል። በ{address} ላይ የሚገኘው CIRIS አሁንም በቀድሞው ሁኔታ እየሰራ ነው — ዳግም ማስጀመሩን ለማጠናቀቅ እንደገና ያስጀምሩት።",
     "version_mismatch_banner": "ይህ መሣሪያ CIRIS v{server}ን ያሄዳል፤ መተግበሪያው ግን የተገነባው ለv{client} ነው። ማዘመን ይመከራል።",
+    "node_too_old_for_app": "ይህ መተግበሪያ በዚህ መሣሪያ ላይ የበለጠ አዲስ CIRIS ያስፈልገዋል። CIRISን እዚህ ያዘምኑ፣ ከዚያ መተግበሪያውን እንደገና ይክፈቱ።",
     "startup_runtime_ready": "CIRIS ዝግጁ ነው",
     "consent_partnership_submitted": "የእርስዎ የአጋርነት ጥያቄ ለግምገማ ተልኳል።",
     "consent_partnership_declined": "የእርስዎ የአጋርነት ጥያቄ ውድቅ ተደርጓል።",

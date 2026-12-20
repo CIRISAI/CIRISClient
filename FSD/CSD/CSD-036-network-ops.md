@@ -569,7 +569,7 @@ expect:
   one_of: {row_netops_mode: [CLIENT, PROXY, SERVER]}
 ```
 
-On a node-only build (no brain answering 8080):
+On a node-only build (no AI assistant behind the node):
 
 ```yaml
 expect:

@@ -275,7 +275,8 @@ class CIRISApiClient internal constructor(
      * Note: Some generated API methods may still use the original URL until
      * a new CIRISApiClient instance is created.
      */
-    var baseUrl: String = baseUrl
+    // ONE BASE, THE NODE (CIRISServer#1041): an address on the AI assistant's port becomes its node.
+    var baseUrl: String = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl)
         private set
 
     // ─── The node-vs-agent gate (see CIRISApiClientProtocol.setClientMode) ────
@@ -310,8 +311,9 @@ class CIRISApiClient internal constructor(
      */
     fun updateBaseUrl(newUrl: String) {
         val method = "updateBaseUrl"
-        logInfo(method, "Updating baseUrl from $baseUrl to $newUrl")
-        baseUrl = newUrl
+        val base = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(newUrl)
+        logInfo(method, "Updating baseUrl from $baseUrl to $base (given $newUrl)")
+        baseUrl = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
     }
@@ -480,7 +482,7 @@ class CIRISApiClient internal constructor(
          *   so a later inference must not overwrite it. See [setInferredLocalNodeUrl].
          */
         fun setLocalNodeUrl(url: String, explicit: Boolean = false) {
-            val trimmed = url.trim().trimEnd('/')
+            val trimmed = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(url)
             require(trimmed.isNotEmpty()) { "local node url must not be blank" }
             if (trimmed != LOCAL_NODE_URL) {
                 PlatformLogger.i(TAG, "[setLocalNodeUrl] local node is $trimmed (was $LOCAL_NODE_URL)")
@@ -676,91 +678,91 @@ class CIRISApiClient internal constructor(
 
     // Generated API instances (var to allow recreation when baseUrl changes)
     private var agentApi = AgentApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var authApi = AuthenticationApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var setupApi = SetupApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var systemApi = SystemApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var telemetryApi = TelemetryApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var billingApi = BillingApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var wiseAuthorityApi = WiseAuthorityApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var configApi = ConfigApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var consentApi = ConsentApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var auditApi = AuditApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var memoryApi = MemoryApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var usersApi = UsersApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig
     )
 
     private var ticketsApi = TicketsApi(
-        baseUrl = baseUrl,
+        baseUrl = this.baseUrl,
         httpClientEngine = engine,
         httpClientConfig = httpClientConfig,
         jsonSerializer = jsonConfig

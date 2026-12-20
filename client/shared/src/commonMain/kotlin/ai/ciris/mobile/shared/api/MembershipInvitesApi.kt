@@ -28,8 +28,13 @@ interface MembershipInvitesApi {
 /** [MembershipInvitesApi] over the real client: the node at [nodeBaseUrl], with the client's session. */
 class ClientMembershipInvites(
     private val client: CIRISApiClient,
-    private val nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
+    /** The node, read at each call: it can move while this lives (CIRISServer#1041, [ai.ciris.mobile.shared.platform.NodeRoutes]). */
+    private val nodeUrl: () -> String,
 ) : MembershipInvitesApi {
+    constructor(client: CIRISApiClient, nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL) : this(client, { nodeBaseUrl })
+
+    private val nodeBaseUrl: String get() = nodeUrl()
+
     override suspend fun myInvites(): InviteInbox = client.listMyInvites(nodeBaseUrl)
     override suspend fun accept(proposalId: String): InviteAnswer = client.acceptInvite(proposalId, nodeBaseUrl)
     override suspend fun decline(proposalId: String): InviteAnswer = client.declineInvite(proposalId, nodeBaseUrl)

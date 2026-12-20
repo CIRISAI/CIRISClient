@@ -79,8 +79,13 @@ interface HouseholdsApi {
 /** [HouseholdsApi] over the real client: the node at [nodeBaseUrl], with the client's session. */
 class ClientHouseholds(
     private val client: CIRISApiClient,
-    private val nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
+    /** The node, read at each call: it can move while this lives (CIRISServer#1041, [ai.ciris.mobile.shared.platform.NodeRoutes]). */
+    private val nodeUrl: () -> String,
 ) : HouseholdsApi {
+    constructor(client: CIRISApiClient, nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL) : this(client, { nodeBaseUrl })
+
+    private val nodeBaseUrl: String get() = nodeUrl()
+
     override suspend fun listFamilies(after: String?): FamilyListResponse = client.listFamilies(after, nodeBaseUrl)
     override suspend fun createFamily(name: String, consensusProtocol: String?, members: List<String>): FamilyDto =
         client.createFamily(name, consensusProtocol, members, nodeBaseUrl)

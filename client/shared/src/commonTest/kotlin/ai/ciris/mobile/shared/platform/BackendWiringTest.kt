@@ -76,7 +76,8 @@ class BackendWiringTest {
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:4343")
         val endpoint = syncBackendFrom(FakeEnv("CIRIS_CONFIGURED=\"true\"\n"), api)
         assertEquals(AGENT_ENDPOINT, endpoint)
-        assertEquals("http://127.0.0.1:8080", api.baseUrl, "a with-AI home must not move the api client either")
+        // One base, the node (CIRISServer#1041): a client given the assistant's :8080 is on its node.
+        assertEquals("http://127.0.0.1:4243", api.baseUrl, "a with-AI home keeps the client on the node")
         assertEquals(
             "http://127.0.0.1:4343",
             CIRISApiClient.LOCAL_NODE_URL,
@@ -98,7 +99,7 @@ class BackendWiringTest {
         // hand-off.
         assertEquals(AGENT_ENDPOINT, syncBackendFrom(FakeEnv(null), api))
         assertEquals(AGENT_ENDPOINT, ActiveBackend.endpoint)
-        assertEquals("http://127.0.0.1:8080", api.baseUrl, "startup, before the answer exists")
+        assertEquals("http://127.0.0.1:4243", api.baseUrl, "startup: the node, never the assistant (CIRISServer#1041)")
         val after = syncBackendFrom(FakeEnv("CIRIS_RUN_WITHOUT_AI=true"), api)
         assertEquals(NODE_ONLY_ENDPOINT, after)
         assertTrue(CIRISApiClient.LOCAL_NODE_URL.endsWith(":4243"))
@@ -204,11 +205,14 @@ class BackendSyncAgentBranchTest {
     @AfterTest fun clean() = ActiveBackend.reset()
 
     @Test
-    fun `no env and a brain answering moves the client to the agent`() = runTest {
+    fun `no env and a brain answering keeps the client on the node`() = runTest {
+        // CIRISServer#1041 (0.7.4): the node forwards the assistant's routes; nothing goes to :8080.
         val api = CIRISApiClient(node, null)
-        val endpoint = syncBackendFrom(Env(null), api, agentAnswers = { true })
+        var asked = false
+        val endpoint = syncBackendFrom(Env(null), api, agentAnswers = { asked = true; true })
         assertEquals(AGENT_ENDPOINT, endpoint)
-        assertEquals(agent, api.baseUrl, "the with-AI install: brain-only routes must reach :8080")
+        assertEquals(node, api.baseUrl, "the with-AI install: every route reaches the node")
+        assertTrue(!asked, "nothing is probed on the assistant's port")
     }
 
     @Test

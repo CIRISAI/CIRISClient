@@ -131,13 +131,20 @@ class IdentityManagementViewModel(
      * card stays hidden — silently, and precisely in the deployment where the
      * damaged portable ID lives (Codex, PR #4).
      */
-    private val nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
+    private val nodeUrl: () -> String,
     /**
      * Every read this screen makes on load, and the 0.5.216 device writes
      * (label, release). A seam so tests drive a fake, never a live port.
      */
-    private val devices: SelfDevicesApi = ClientSelfDevices(apiClient, nodeBaseUrl),
+    private val devices: SelfDevicesApi = ClientSelfDevices(apiClient, nodeUrl),
 ) : ViewModel() {
+    /** A fixed node; the app hands the provider, so a node that moves is read where it is (CIRISServer#1041). */
+    constructor(
+        apiClient: CIRISApiClient,
+        nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
+        devices: SelfDevicesApi = ClientSelfDevices(apiClient, nodeBaseUrl),
+    ) : this(apiClient, { nodeBaseUrl }, devices)
+
 
     companion object {
         private const val TAG = "IdentityMgmtVM"
