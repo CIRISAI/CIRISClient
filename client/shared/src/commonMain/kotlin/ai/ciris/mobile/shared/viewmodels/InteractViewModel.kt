@@ -1344,18 +1344,26 @@ class InteractViewModel(
     internal var stopRereadEveryMs: Long = 1_000
 
     /**
-     * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread). Two
-     * unanswered reads in a row, or an answer whose cognitive state is SHUTDOWN, is stopped: on desktop
-     * the process ends and its port refuses. Still answering at the deadline is still running.
+     * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
+     * the node (CIRISServer#1041). An answer whose cognitive state is SHUTDOWN is stopped. Two reads in a
+     * row that find no assistant are stopped too, either of two ways: unanswered (an embedded install,
+     * desktop or phone, where the node stops with the assistant and its port refuses), or answered by a
+     * node that still runs and says its folded assistant does not (`data.agent` folded and not reachable,
+     * CIRISServer 0.7.4 `src/health.rs`; a separate node process outlives its assistant). Still answering
+     * at the deadline is still running.
      */
     private suspend fun rereadAfterStop(): StopOutcome {
         var unanswered = 0
         val deadline = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + stopRereadMs
         while (true) {
             try {
-                val h = apiClient.getSystemHealth()
-                unanswered = 0
+                val h = apiClient.getNodeHealth()
                 if (h.cognitiveState.equals("SHUTDOWN", ignoreCase = true)) return StopOutcome.STOPPED
+                if (h.agentFolded && !h.agentReachable) {
+                    if (++unanswered >= 2) return StopOutcome.STOPPED
+                } else {
+                    unanswered = 0
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

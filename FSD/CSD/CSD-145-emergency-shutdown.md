@@ -356,9 +356,12 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
   refuse the connection. Read from the v0.7.4 source (`8b61556b`), both hold: the node serves
   only `/v1/system/local-shutdown` (`src/local_shutdown.rs`), so `/v1/system/shutdown` is
   forwarded, and its health writes `{"folded": true, "reachable": false}` when the folded
-  assistant does not answer (`src/health.rs`). Read is not run: until a live 0.7.4 install
-  stops and re-reads through the node, the stop on an install with an AI assistant is not
-  claimed.
+  assistant does not answer (`src/health.rs`). CIRISServer confirmed both on #1041, also read
+  and not run: on an embedded install (desktop, phone) the node stops with the assistant, so
+  the re-read is refused; with a separate node process the node keeps answering and says the
+  assistant does not. The re-read counts either, twice in a row, as stopped
+  (`InteractViewModel.rereadAfterStop`). Read is not run: until a live 0.7.4 install stops and
+  re-reads through the node, the stop on an install with an AI assistant is not claimed.
 * **Phones (CIRISAgent's gate).** On Android and iOS the runtime is embedded and
   the process does not end; what `/v1/system/shutdown` does there, and therefore
   what the re-read will see, is unmeasured. Until a phone leg runs, only desktop
