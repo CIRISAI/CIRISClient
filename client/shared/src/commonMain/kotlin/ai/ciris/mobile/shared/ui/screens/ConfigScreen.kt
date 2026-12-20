@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -179,6 +180,8 @@ fun ConfigScreen(
 
                 // Configuration sections
                 LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "config_list"),
                     modifier = Modifier.fillMaxSize().testable("config_sections"),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)

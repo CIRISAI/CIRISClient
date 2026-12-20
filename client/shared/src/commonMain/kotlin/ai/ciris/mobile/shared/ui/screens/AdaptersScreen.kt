@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.platform.testable
@@ -206,6 +207,8 @@ fun AdaptersScreen(
                     // the failure is said above it rather than hidden.
                     listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", inline = true) }
                     LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "adapters_list"),
                         modifier = Modifier.fillMaxWidth().testable("adapters_list"),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {

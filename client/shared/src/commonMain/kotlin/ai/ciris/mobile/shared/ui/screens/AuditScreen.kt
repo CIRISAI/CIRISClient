@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -113,14 +114,6 @@ fun AuditScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Filters section
-            if (showFilters) {
-                AuditFiltersSection(
-                    filter = auditState.filter,
-                    onFilterChange = onFilterChange
-                )
-            }
-
             // A read that failed, or that this node has no route for, is said
             // here — and the empty card below is withheld (CSD-071).
             val readFailure = auditState.readFailure
@@ -162,10 +155,23 @@ fun AuditScreen(
 
             // Entries list
             LazyColumn(
+                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                state = rememberTestableLazyListState(name = "audit_list"),
                 modifier = Modifier.fillMaxSize().testable("list_audit_entries"),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // The filters are the list's first item, not a block above it: open
+                // above a list that takes what is left, they left a phone's list no
+                // height to scroll (the #427 pattern; check_scroll_reach.py).
+                if (showFilters) {
+                    item(key = "filters") {
+                        AuditFiltersSection(
+                            filter = auditState.filter,
+                            onFilterChange = onFilterChange
+                        )
+                    }
+                }
                 if (auditState.isLoading && auditState.entries.isEmpty()) {
                     item {
                         Box(

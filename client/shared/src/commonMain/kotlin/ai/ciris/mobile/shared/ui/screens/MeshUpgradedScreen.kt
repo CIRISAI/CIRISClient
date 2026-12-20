@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -30,7 +31,7 @@ import androidx.compose.ui.unit.dp
 fun MeshUpgradedScreen(onContinue: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().testable("screen_mesh_upgraded"), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().testableVerticalScroll(name = "mesh_upgraded").padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(

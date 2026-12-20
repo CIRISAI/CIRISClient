@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
@@ -1782,7 +1783,7 @@ private fun ChatMessageList(
     // Null hides the affordance (no moderation VM wired).
     onModerate: ((String) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberTestableLazyListState(name = "chat_message_list_list")
 
     // Use BoxWithConstraints to calculate responsive bubble width
     // Phone (<600.dp): 85%, Tablet (600-900.dp): 70%, Desktop (>900.dp): 55%

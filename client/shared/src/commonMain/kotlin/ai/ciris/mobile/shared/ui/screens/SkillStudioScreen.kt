@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -271,6 +272,8 @@ private fun EditingScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "editing_list"),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
@@ -514,6 +517,8 @@ private fun SecurityReviewScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "security_review_list"),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
@@ -671,6 +676,8 @@ private fun SkillMdPreview(markdown: String) {
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "skill_md_preview_list"),
             modifier = Modifier.padding(16.dp)
         ) {
             item {

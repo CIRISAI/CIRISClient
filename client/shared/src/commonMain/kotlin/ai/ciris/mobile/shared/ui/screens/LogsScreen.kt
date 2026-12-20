@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.LogOrigin
 import ai.ciris.mobile.shared.localization.localizedString
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ fun LogsScreen(
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var expandedLogId by remember { mutableStateOf<String?>(null) }
-    val listState = rememberLazyListState()
+    val listState = rememberTestableLazyListState(name = "logs_list")
     val coroutineScope = rememberCoroutineScope()
 
     // Auto-scroll to bottom when new logs arrive
@@ -176,6 +178,11 @@ fun LogsScreen(
                 }
             }
 
+            // The filters, the unread lines and the error: one block that takes at
+            // most half of what is left and scrolls inside it. Open above a list
+            // that took everything, the filters left a phone's list no height
+            // (the #427 pattern; check_scroll_reach.py).
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().testableVerticalScroll(name = "logs_header")) {
             // Filters section
             if (showFilters) {
                 LogsFiltersSection(
@@ -227,6 +234,7 @@ fun LogsScreen(
                     )
                 }
             }
+            } // logs_header
 
             // Stats bar
             LogsStatsBar(
@@ -236,9 +244,12 @@ fun LogsScreen(
             )
 
             // Logs list with dark terminal-like background
+            // Weighted, not fillMaxSize: a list that took all the height left the
+            // paused / auto-refresh line under it none, so it was never drawn.
             Surface(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(horizontal = 4.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = MaterialTheme.shapes.small

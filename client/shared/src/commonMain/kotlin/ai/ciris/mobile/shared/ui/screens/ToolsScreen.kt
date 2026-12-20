@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.ToolInfoData
 import ai.ciris.mobile.shared.api.ToolsMetadataData
 import ai.ciris.mobile.shared.localization.localizedString
@@ -109,6 +110,8 @@ fun ToolsScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "tools_list"),
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.api.ItemCategory
@@ -110,6 +111,8 @@ fun EnvironmentInfoScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "environment_info_list"),
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues),

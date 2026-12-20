@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import androidx.compose.foundation.background
@@ -122,6 +123,8 @@ fun ConsentScreen(
             }
         } else {
             LazyColumn(
+                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                state = rememberTestableLazyListState(name = "consent_list"),
                 modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues),
