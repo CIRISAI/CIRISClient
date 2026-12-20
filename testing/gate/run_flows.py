@@ -265,27 +265,44 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
 def nav_hops(has_agent: bool, shell: str = "control") -> tuple[dict, set]:
     """(Screen -> hop, flow-only screens) for this build, from the client source.
 
-    `shell` is the app's own word for the shell it draws (`/state` `variants.CIRIS_VARIANT_SHELL`). Under
-    `destinations` the hops are CSD-149 section 2.11's (nav_map.build_destinations): the destination, then the entry
+    `shell` is the app's own word for the shell it draws (`/state` `variants.CIRIS_VARIANT_SHELL`). Under the
+    default (`control`, or `destinations`; CIRISClient#547) the hops are CSD-149 section 2.11's (nav_map.build_destinations): the destination, then the entry
     or row. A screen reached through a tag nothing draws yet (`proposed`) has no hop, so its flow cannot start and
-    says so. Before this the runner walked the grid's tags on an app that draws none of them (CIRISClient#544)."""
+    says so. Under `circles`, the old grid a test-mode run can still ask for, they are the grid's (nav_map.build). Before
+    this the runner walked the grid's tags on an app that draws none of them (CIRISClient#544)."""
     from testing.gate import nav_map, screen_atlas  # noqa: PLC0415
-    if nav_map.variant(shell) == nav_map.DESTINATIONS:
-        hops = {screen: list(v["chain"]) for screen, v in nav_map.build_destinations(has_agent=has_agent).items()
-                if not any(v["proposed"])}
-        return hops, screen_atlas.flow_only()
-    return nav_map.build(has_agent=has_agent), screen_atlas.flow_only()
+    return nav_map.hops_for(has_agent=has_agent, shell=shell), screen_atlas.flow_only()
+
+
+def shell_refusal(spec: FlowSpec, shell: Optional[str]) -> Optional[str]:
+    """Why `spec` cannot run on an app that draws `shell`, or None. A flow that names no shell runs in either; with
+    no shell known (an older runner, a unit test), nothing is refused. The app's default, `control`, is the
+    destinations shell (CIRISClient#547)."""
+    if spec.shell is None or shell is None:
+        return None
+    drawn = "circles" if shell == "circles" else "destinations"
+    if spec.shell == drawn:
+        return None
+    return (f"this flow's door is in the {spec.shell} shell (`shell: {spec.shell}`) and the app draws the {drawn} "
+            f"shell; give the leg CIRIS_VARIANT_SHELL={spec.shell} to run it" if spec.shell == "circles" else
+            f"this flow's door is in the {spec.shell} shell (`shell: {spec.shell}`) and the app draws the {drawn} shell")
 
 
 async def run_one(spec: FlowSpec, helper, *, platform=None, artifacts: Optional[Path] = None,
                   client_version: Optional[str] = None, start_timeout: float = 30.0,
                   hops: Optional[dict] = None, flow_only: frozenset | set = frozenset(),
-                  variables: Optional[dict] = None, variable_notes: Sequence[str] = ()) -> FlowOutcome:
+                  variables: Optional[dict] = None, variable_notes: Sequence[str] = (),
+                  shell: Optional[str] = None) -> FlowOutcome:
     """Run one flow. With `hops` (nav_map's Screen -> chain), the runner first
-    WALKS to the flow's starting screen; without, it only waits for it."""
+    WALKS to the flow's starting screen; without, it only waits for it. `shell` is the shell the app draws
+    (`circles` or `destinations`); a flow that names another with `shell:` is refused, by name."""
     refusal = check_client_floor(spec.client_floor, client_version)
     if refusal:
         print(f"\n FLOW {spec.flow} ({spec.csd_id}) — REFUSED by its floor\n   {refusal}")
+        return FlowOutcome(spec.flow, spec.csd_id, REFUSED, refusal)
+    refusal = shell_refusal(spec, shell)
+    if refusal:
+        print(f"\n FLOW {spec.flow} ({spec.csd_id}) — REFUSED by its shell\n   {refusal}")
         return FlowOutcome(spec.flow, spec.csd_id, REFUSED, refusal)
 
     start = spec.steps[0].requires.screen
@@ -449,7 +466,7 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
         landed = sign_in(drv, username, password, llm=llm, artifacts=artifacts)
         print(f"  session: signed in, on {landed!r}")
 
-    hops, flow_only = None, frozenset()
+    hops, flow_only, shell = None, frozenset(), None
     if runnable and navigate_to_start:
         # The build decides the tree: a node client has no agentOnly rows, so a
         # hop derived for the agent build would click tags that are not there.
@@ -458,9 +475,10 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
             try:
                 state = drv.state()
                 mode = str(state.get("clientMode", ""))
-                # The shell the app says it draws (an A/B arm B: `destinations`); an unknown word is today's grid.
+                # The shell the app says it draws: the destinations shell unless a test-mode run asked for the old
+                # grid (`circles`, CIRISClient#547). The app draws an unknown word as its default, and so do the hops.
                 said = str((state.get("variants") or {}).get("CIRIS_VARIANT_SHELL", "") or "control")
-                shell = said if said in ("control", "destinations") else "control"
+                shell = "circles" if said == "circles" else "control"
             except Exception:  # noqa: BLE001 — unknown mode: the node tree, the subset
                 mode = ""
         hops, flow_only = nav_hops(has_agent=mode.upper() == "AGENT", shell=shell)
@@ -507,7 +525,7 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
             out.append(await run_one(s, helper, platform=platform, artifacts=artifacts,
                                      client_version=client_version, hops=hops,
                                      flow_only=flow_only, variables=variables,
-                                     variable_notes=notes))
+                                     variable_notes=notes, shell=shell))
         return out
 
     try:

@@ -1,5 +1,10 @@
 # Predicted: the four tasks under the destinations shell
 
+> **Since CIRISClient#547 (0.6.16) arm B is the app.** The destinations shell is what every person's app draws, on
+> every platform; the grid (arm A) is drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`. Read
+> `CIRIS_VARIANT_SHELL=destinations` below as the default (it still selects the same shell), and give
+> `CIRIS_VARIANT_SHELL=circles` to plan or run arm A. The numbers below were taken before the switch.
+
 The UX refactor's four acceptance tasks (CIRISClient#385) in two arms. Arm A is today's app, the grid of circles
 and tabs. Arm B is the shell CSD-149 describes: five destinations, the app opening on Chats.
 

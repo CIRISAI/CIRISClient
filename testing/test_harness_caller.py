@@ -200,7 +200,7 @@ def _assert_add_device_stills(spec: dict, sp) -> None:
     assert not [s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)], "no still is a step number"
 
 
-@pytest.mark.parametrize("variant", ["control", "destinations"])   # nav_map.GRID, nav_map.DESTINATIONS
+@pytest.mark.parametrize("variant", ["circles", "control", "destinations"])   # GRID; DESTINATIONS, the default twice
 def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone(variant, monkeypatch):
     """testing/gate/harness_runs/ux_before_add_device.yaml, the "before" of the UX refactor's acceptance task "add
     a second device" (CIRISClient#385): a desktop to `new_id`, a phone to `add_device` of it, cut into beats. The
@@ -251,7 +251,7 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     presses = [s for s in task if s.card == "shell"]
     assert [s.inst for s in presses] == shell.hops(shell.opening(False), "CSD-094", False, "wide")
     assert all(s.device == "a" and s.other.get("navigation") for s in presses)
-    assert len(presses) == (2 if variant == nav_map.DESTINATIONS else 3)
+    assert len(presses) == (3 if variant == nav_map.GRID else 2)
     assert presses[0].n == cut["owner_shows_code"][1], "the owner's task starts with the presses to the approver"
     # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps),
     # under either shell

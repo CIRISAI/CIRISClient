@@ -58,7 +58,7 @@ object TestAutomationState {
     var tab: String = ""
     /**
      * The destination the destinations shell stands on (CSD-149 §2.2: `chats`, `people`, `files`, `me`, `more`), under
-     * `CIRIS_VARIANT_SHELL=destinations` only; "" on today's grid and on a screen no destination holds. The harness's
+     * the default shell (CIRISClient#547); "" on the old grid (`CIRIS_VARIANT_SHELL=circles`) and on a screen no destination holds. The harness's
      * shell part reads it (`testing/gate/host_adapters.py` `_Shell.place`); that shell publishes `circle` and `tab` as "".
      */
     var destination: String = ""

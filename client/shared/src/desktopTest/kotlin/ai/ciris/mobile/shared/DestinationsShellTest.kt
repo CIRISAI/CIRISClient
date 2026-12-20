@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 
 /**
  * THE DESTINATIONS SHELL (CSD-149, CIRISClient#543): what each press opens, where back goes, and that the frame is
- * drawn only under `CIRIS_VARIANT_SHELL=destinations`, read where the shell is drawn. That arm B's presses are the ones
+ * the default (CIRISClient#547), the grid drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, read where the
+ * shell is drawn. That arm B's presses are the ones
  * the harness plans is held from the other side, against the card, by testing/test_journeys.py.
  */
 class DestinationsShellTest {
@@ -26,16 +27,21 @@ class DestinationsShellTest {
     }
 
     @Test
-    fun theShellIsDrawnOnlyWhenArmBSaysSoInTestMode() {
-        assertFalse(shellIsDestinations(), "no variant: the grid")
+    fun theShellIsTheDefaultAndTheGridIsDrawnOnlyWhenATestModeRunAsksForIt() {
+        assertTrue(shellIsDestinations(), "no variant: the destinations shell (CIRISClient#547)")
+        UxVariants.load(emptyMap(), testMode = false)
+        assertTrue(shellIsDestinations(), "a person's app draws the destinations shell")
         UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destinations"), testMode = true)
         assertTrue(shellIsDestinations())
         assertEquals("destinations", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destinations"), testMode = false)
-        assertFalse(shellIsDestinations(), "outside test mode a person's app is never arm B")
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destination"), testMode = true)
-        assertFalse(shellIsDestinations(), "a misspelt value is the grid, and /state reports what was given")
-        assertEquals("destination", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = true)
+        assertFalse(shellIsDestinations(), "the recorded arm A: the grid, in test mode")
+        assertEquals("circles", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = false)
+        assertTrue(shellIsDestinations(), "outside test mode a person's app is never put back on the grid")
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circle"), testMode = true)
+        assertTrue(shellIsDestinations(), "a misspelt value is the default, and /state reports what was given")
+        assertEquals("circle", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
     }
 
     @Test

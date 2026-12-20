@@ -1183,7 +1183,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.cards:
         ap.error("name at least one card")
-    hops = None if args.no_nav else nav_map.build(has_agent=args.with_agent)
+    hops = None if args.no_nav else nav_map.hops_for(has_agent=args.with_agent)
     if args.freeze:
         if hops is None:
             ap.error("--freeze needs the nav map")

@@ -1,3 +1,9 @@
+# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
+# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
+# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
+# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
+# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+#
 # Acceptance task 3 (CIRISClient#385) with an AI assistant set up: the same journey as ux_before_chat.yaml
 # (`chat_with_person`), on an app whose owner set up the assistant in the first run. It is the "with an agent" row of
 # docs/ux-baseline/predicted.md, on Linux (the wide window) and Android (the compact one), on the agent's mock model

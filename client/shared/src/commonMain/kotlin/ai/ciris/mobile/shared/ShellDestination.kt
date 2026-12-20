@@ -8,8 +8,8 @@ import ai.ciris.mobile.shared.ui.nav.NavSurface
  * Today they decide one thing: which composable draws a screen. `CIRISApp`'s screen switch is one composable per
  * destination and one for the screens no destination holds (CIRISClient#535), because the switch was one method and
  * that method passed the JVM's 64 KB on Android (`mainScreenContent`, d8d2dc84). What is drawn around a screen is
- * still today's grid (`CirclesNav.kt`), and nothing here changes it. The destinations shell, CIRISClient#543, draws its
- * frame from [destinationOf], behind `CIRIS_VARIANT_SHELL=destinations`.
+ * the destinations shell's frame, drawn from [destinationOf] (CIRISClient#543), the default since CIRISClient#547; today's
+ * grid (`CirclesNav.kt`) is drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`.
  */
 internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
 
@@ -78,17 +78,18 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     -> null
 }
 
-// ── The destinations shell, behind CIRIS_VARIANT_SHELL=destinations (CIRISClient#543) ─────────────────────────────
+// ── The destinations shell, the default (CIRISClient#547; the grid only under CIRIS_VARIANT_SHELL=circles) ───────
 
 /**
- * Is the destinations shell drawn? Only when arm B of an A/B run said so: `CIRIS_VARIANT_SHELL=destinations`, which
- * [ai.ciris.mobile.shared.testing.UxVariants] takes in test mode only. Called where the shell is drawn and where the
- * app goes home, never kept from the first frame: iOS loads the variants in a LaunchedEffect after CIRISApp's first
- * composition, so a value taken then would be today's grid for the whole run.
+ * Is the destinations shell drawn? Yes, on every platform and in and out of test mode (CIRISClient#547), unless a
+ * test-mode run asked for the old grid with `CIRIS_VARIANT_SHELL=circles` ([ai.ciris.mobile.shared.testing.UxVariants]
+ * takes variants in test mode only, so a person's app can never be put back on the grid). Called where the shell is
+ * drawn and where the app goes home, never kept from the first frame: iOS loads the variants in a LaunchedEffect
+ * after CIRISApp's first composition, so a value taken then would be the default for the whole run.
  */
 internal fun shellIsDestinations(): Boolean =
-    ai.ciris.mobile.shared.testing.UxVariants.of(ai.ciris.mobile.shared.testing.UxVariants.SHELL) ==
-        ai.ciris.mobile.shared.testing.UxVariants.SHELL_DESTINATIONS
+    ai.ciris.mobile.shared.testing.UxVariants.of(ai.ciris.mobile.shared.testing.UxVariants.SHELL) !=
+        ai.ciris.mobile.shared.testing.UxVariants.SHELL_CIRCLES
 
 /** The destination's name as `/state` and the harness say it (`chats` ... `more`), and its tag (CSD-149 §2.11). */
 internal val ShellDestination.id: String get() = name.lowercase()

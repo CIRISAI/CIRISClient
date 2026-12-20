@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * THE DESTINATIONS SHELL (CSD-149 §2.1), drawn only under `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#543).
+ * THE DESTINATIONS SHELL (CSD-149 §2.1, CIRISClient#543): what every app draws, on every platform (CIRISClient#547).
  *
  * The top bar names the open destination and carries CSD-145's stop at its end, in every destination, in the same
  * place. Under it is the place of the conditions notice, empty here. The five destinations, always in the same order,
@@ -65,8 +65,8 @@ import androidx.compose.ui.unit.sp
  * the two but the one stated exception: on a compact window the bar gives way to a chat's composer (CIRISClient#186).
  * The rail cannot be put away (CSD-149 §6.3, 7).
  *
- * Today's screens are drawn inside it unchanged, placed by [destinationOf] (§2.7). The grid (CirclesShell) stays the
- * default; this file is never composed without the variant.
+ * Today's screens are drawn inside it unchanged, placed by [destinationOf] (§2.7). The old grid (CirclesShell) is drawn
+ * in its place only under the test-mode `CIRIS_VARIANT_SHELL=circles`, until phase 2 of CIRISClient#547 deletes it.
  */
 @Composable
 internal fun DestinationsShell(

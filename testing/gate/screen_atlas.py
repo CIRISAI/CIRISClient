@@ -120,10 +120,10 @@ def sign_in(drv: TestAutomationServer, user: str, password: str, settle: float) 
     tags: set[str] = set()
     for _ in range(60):
         tags = drv.tags()
-        if tags & {"btn_local_login", "input_username", "btn_my_things", "circle_local_community"}:
+        if tags & ({"btn_local_login", "input_username"} | nav_map.SIGNED_IN_TAGS):
             break
         time.sleep(1.0)
-    if "btn_my_things" in tags or "circle_local_community" in tags:
+    if tags & nav_map.SIGNED_IN_TAGS:
         return "already signed in"
     if "btn_local_login" in tags:
         drv.click("btn_local_login")
@@ -136,7 +136,7 @@ def sign_in(drv: TestAutomationServer, user: str, password: str, settle: float) 
     # The submit is a network round trip; the sidebar appears only after it.
     for _ in range(60):
         time.sleep(1.0)
-        if "btn_my_things" in drv.tags() or "circle_local_community" in drv.tags():
+        if drv.tags() & nav_map.SIGNED_IN_TAGS:
             return "signed in"
     return "submitted, but no nav surface appeared"
 
@@ -356,7 +356,7 @@ def main() -> int:
 
         # The node build is a subset: an agent-only surface is not a miss on a
         # node capture, it is absent by design.
-        hops = nav_map.build(has_agent=(mode == "AGENT"))
+        hops = nav_map.hops_for(has_agent=(mode == "AGENT"))
         print(f"{len(hops)} screens in the nav tree ({mode})")
         results = capture(drv, shots, hops, args.settle)
 
