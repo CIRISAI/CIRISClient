@@ -422,15 +422,11 @@ private fun ContactsScreenBody(
             val listRetry: (@Composable () -> Unit)? =
                 if (pickerMode || listState != PeopleListState.ERROR) null
                 else ({ CirisTextButton(localizedString("mobile.common_retry"), tag = PeopleTags.LIST_RETRY, onClick = { viewModel.refresh() }) })
-            listError?.let { e ->
-                StateBlock(
-                    e, tag = PeopleTags.ERROR, inline = true,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    action = listRetry,
-                )
-            }
 
             // ── What the last removal did ─────────────────────────────────────
+            // The two outcome lines stay above the list, as People's outcome line
+            // does under the destinations shell: a result is on screen when its
+            // write ends wherever the list is scrolled to. Each is one block.
             removal?.let { r -> RemovalOutcome(r, onDismiss = viewModel::clearRemoval) }
 
             // ── A decline the node refused, by name ──────────────────────────
@@ -469,14 +465,16 @@ private fun ContactsScreenBody(
                     modifier = if (inline) Modifier.padding(horizontal = 16.dp, vertical = 4.dp) else Modifier,
                 )
             }
-            if (!pickerMode && listState == PeopleListState.EMPTY && showAddCard) emptyBlock(true)
-
             // ── Add someone ───────────────────────────────────────────────────
-            // Over a list with rows, the card and the requests are the list's
-            // first items, so the body scrolls as one. Above a LazyColumn that
-            // takes what is left, an open card on a phone left the list no
-            // height at all, and no row could be scrolled to, by a person or by
-            // the harness (CIRISClient#427).
+            // The card and the requests are the list's first items, so the body
+            // scrolls as one. Above a LazyColumn that takes what is left, an open
+            // card on a phone left the list no height at all, and no row could be
+            // scrolled to, by a person or by the harness (CIRISClient#427). Over
+            // an EMPTY list they used to be drawn into the plain Column instead,
+            // with nothing to scroll: on a phone the forced add card filled the
+            // window and a contact request that arrived under it (someone used
+            // this person's code) was drawn below the fold with no way to reach
+            // it (0.6.15, Android). Every branch is now this one list.
             val listEmptyNow = if (pickerMode) peers.isEmpty() else contacts.isEmpty() && pendingContacts.isEmpty()
             val addCard: @Composable () -> Unit = {
                 AddContactCard(
@@ -504,50 +502,59 @@ private fun ContactsScreenBody(
                     edition2 = viewModel.edition() == NodeEdition.EDITION_2,
                 )
             }
-            if (showAddCard && listEmptyNow) addCard()
-
             // ── Contact requests (CSD-109) ────────────────────────────────────
             // Above every list state: a person with no contacts yet is exactly
             // the one most likely to have someone asking to connect.
             val showRequests = !pickerMode && requests != null
-            if (showRequests && listEmptyNow) requests?.let { ContactRequestsSection(it) }
 
-            // ── Loading ───────────────────────────────────────────────────────
-            // A pending code is a row (never a contact), so a list of only
-            // pending rows is not empty.
-            if (loading && listEmptyNow) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    StateBlock(ListState.Loading, tag = PeopleTags.LOADING)
-                }
-                return@Column
-            }
-
-            // ── Empty ─────────────────────────────────────────────────────────
-            if (listEmptyNow) {
-                // Empty is drawn only for an answer. A read that failed or was
-                // refused has its block above and nothing here; with the add card
-                // on screen the empty block is already drawn above the card.
-                if (pickerMode || (listState == PeopleListState.EMPTY && !showAddCard)) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { emptyBlock(false) }
-                }
-                return@Column
-            }
-
-            // ── The list ──────────────────────────────────────────────────────
+            // ── The list: every branch, one drivable scroll container ─────────
             LazyColumn(
                 // Drivable: `/scroll` reaches this list, not a container beside it (#427).
                 state = rememberTestableLazyListState(name = PeopleTags.LIST),
-                modifier = Modifier.fillMaxSize().testable(PeopleTags.LIST),
+                // `contacts_list` is the populated state's tag (CSD-005 `list`): an
+                // empty, loading or failed list scrolls the same but is not tagged so.
+                modifier = Modifier.fillMaxSize().then(if (listEmptyNow) Modifier else Modifier.testable(PeopleTags.LIST)),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // The card and the requests carry their own 16 dp inset, as they do
-                // above an empty list; they bleed through the list's so they line up.
+                // The blocks and cards carry their own 16 dp inset; they bleed
+                // through the list's so they line up with the search field.
+                listError?.let { e ->
+                    item(key = "list_error") {
+                        Box(Modifier.bleedHorizontal(16.dp)) {
+                            StateBlock(
+                                e, tag = PeopleTags.ERROR, inline = true,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                action = listRetry,
+                            )
+                        }
+                    }
+                }
+                if (!pickerMode && listState == PeopleListState.EMPTY && showAddCard) {
+                    item(key = "empty_inline") { Box(Modifier.bleedHorizontal(16.dp)) { emptyBlock(true) } }
+                }
                 if (showAddCard) item(key = "add_card") { Box(Modifier.bleedHorizontal(16.dp)) { addCard() } }
                 if (showRequests) requests?.let { r ->
                     item(key = "contact_requests") { Box(Modifier.bleedHorizontal(16.dp)) { ContactRequestsSection(r) } }
                 }
-                if (pickerMode) {
+                // ── Loading / Empty ───────────────────────────────────────────
+                // A pending code is a row (never a contact), so a list of only
+                // pending rows is not empty. Empty is drawn only for an answer: a
+                // read that failed or was refused has its block above and nothing
+                // here; with the add card on screen the empty block is above it.
+                if (listEmptyNow) {
+                    if (loading) {
+                        item(key = "loading") {
+                            Box(Modifier.fillParentMaxWidth().fillParentMaxHeight(0.5f), contentAlignment = Alignment.Center) {
+                                StateBlock(ListState.Loading, tag = PeopleTags.LOADING)
+                            }
+                        }
+                    } else if (pickerMode || (listState == PeopleListState.EMPTY && !showAddCard)) {
+                        item(key = "empty") {
+                            Box(Modifier.fillParentMaxWidth().fillParentMaxHeight(0.5f), contentAlignment = Alignment.Center) { emptyBlock(false) }
+                        }
+                    }
+                } else if (pickerMode) {
                     peerPickerItems(peers) { peer -> onPeerPicked?.invoke(peer) }
                 } else {
                     // Codes still waiting for their key come first: they are

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.drive.Note
@@ -179,6 +180,8 @@ fun NotesScreen(
                         },
                     )
                     is NotesState.Listed -> LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "notes_list"),
                         modifier = Modifier.fillMaxSize().testable(NotesTags.LIST),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

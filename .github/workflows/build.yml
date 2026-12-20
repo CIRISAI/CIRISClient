@@ -305,6 +305,17 @@ jobs:
         # to click them via the coordinate fallback.
         run: python3 client/tools/check_row_layout.py
 
+      - name: Every screen scrolls, on every branch, in a container the harness can drive
+        # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact
+        # list People drew the forced add card and the contact requests into a plain Column, and a
+        # request that arrived under the card could not be scrolled to ("make sure we can scroll
+        # everywhere"). Flags a list or section drawn into an unscrolled Column of a screen body, and
+        # a verticalScroll or lazy list over a state /scroll cannot reach. The runtime half is
+        # CIRISHarness's scroll-reach option. --self-test plants each defect first.
+        run: |
+          python3 packaging/check_scroll_reach.py --self-test
+          python3 packaging/check_scroll_reach.py
+
       - name: A test that builds a view model stops it before resetting Main
         # A view-model coroutine parked in `delay` finishes cancelling only when
         # it is next resumed on Dispatchers.Main; after resetMain() there is no

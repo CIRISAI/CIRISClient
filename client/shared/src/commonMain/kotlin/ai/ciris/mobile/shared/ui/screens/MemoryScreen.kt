@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -7,9 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -176,6 +175,11 @@ fun MemoryScreen(
                 )
             )
 
+            // The filters, the error and the stats: one block that takes at most half
+            // of what is left and scrolls inside it. Above a list that took everything,
+            // open filters left a phone's list no height (the #427 pattern;
+            // check_scroll_reach.py). Everything below it is weighted to match.
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().testableVerticalScroll(name = "memory_header")) {
             // Filters section
             if (showFilters) {
                 MemoryFiltersSection(
@@ -209,14 +213,18 @@ fun MemoryScreen(
             if (memoryState.stats != null) {
                 MemoryStatsCard(stats = memoryState.stats)
             }
+            } // memory_header
 
             // Content area - either selected node details or search results
             if (memoryState.selectedNode != null) {
                 // Node details view
-                NodeDetailsCard(
-                    node = memoryState.selectedNode,
-                    onClose = onClearSelection
-                )
+                // A node's details are as long as its attributes: they scroll.
+                Column(Modifier.weight(1f).fillMaxWidth().testableVerticalScroll(name = "memory_node")) {
+                    NodeDetailsCard(
+                        node = memoryState.selectedNode,
+                        onClose = onClearSelection
+                    )
+                }
             } else if (memoryState.searchResults.isNotEmpty()) {
                 // Search results
                 Text(
@@ -226,14 +234,15 @@ fun MemoryScreen(
                     fontWeight = FontWeight.Bold
                 )
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(1),
+                // One column, so a list: a drivable lazy list, which a grid of one is not.
+                LazyColumn(
+                    state = rememberTestableLazyListState(name = "memory_results"),
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .testable("memory_list"),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(8.dp)
                 ) {
                     items(memoryState.searchResults) { node ->
@@ -253,8 +262,11 @@ fun MemoryScreen(
                 )
 
                 LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "memory_list"),
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .testable("memory_list"),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -269,7 +281,7 @@ fun MemoryScreen(
                 }
             } else if (memoryState.isLoading) {
                 Box(
-                    modifier = Modifier.fillMaxSize().testable("memory_loading"),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testable("memory_loading"),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator()
@@ -279,7 +291,7 @@ fun MemoryScreen(
                 // query is the error card above, alone; "No memories" under it
                 // would say the refusal was an empty memory (CSD-027).
                 Box(
-                    modifier = Modifier.fillMaxSize().testable("memory_empty"),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testable("memory_empty"),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
